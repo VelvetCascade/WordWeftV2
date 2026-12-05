@@ -48,10 +48,16 @@ const formatJoinDate = (dateStr?: string) => {
 
 // ── Main Component ──
 
+type AuthorPortfolio = { authorId: string; status: 'loading' | 'error' } | { authorId: string; status: 'ready'; books: Book[] };
+const noAuthorBooks: Book[] = [];
+
 export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onSignIn?: () => void }> = ({ authorId, currentUser = null, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const { trackEvent } = useAnalytics();
     const [author, setAuthor] = useState<Author | null>(null);
-    const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
+    const [portfolio, setPortfolio] = useState<AuthorPortfolio>({ authorId, status: 'loading' });
+    const [portfolioAttempt, setPortfolioAttempt] = useState(0);
+    const portfolioStatus = portfolio.authorId === authorId ? portfolio.status : 'loading';
+    const authorBooks = portfolio.authorId === authorId && portfolio.status === 'ready' ? portfolio.books : noAuthorBooks;
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -78,21 +84,26 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         let active = true;
         setIsLoading(true);
         setLoadError(null);
-        Promise.all([
-            api.getAuthorById(authorId),
-            api.getBooksByAuthor(authorId)
-        ]).then(([fetchedAuthor, fetchedBooks]) => {
-            if (!active) return;
-            setAuthor(fetchedAuthor);
-            setAuthorBooks(fetchedBooks);
-        }).catch((error) => {
+        api.getAuthorById(authorId).then(fetchedAuthor => {
+            if (active) setAuthor(fetchedAuthor);
+        }).catch(error => {
             if (!active) return;
             setAuthor(null);
-            setAuthorBooks([]);
             setLoadError(error instanceof Error ? error.message : 'This author profile could not be loaded.');
         }).finally(() => { if (active) setIsLoading(false); });
         return () => { active = false; };
     }, [authorId, loadAttempt]);
+
+    useEffect(() => {
+        let active = true;
+        setPortfolio({ authorId, status: 'loading' });
+        api.getBooksByAuthor(authorId).then(books => {
+            if (active) setPortfolio({ authorId, status: 'ready', books });
+        }).catch(() => {
+            if (active) setPortfolio({ authorId, status: 'error' });
+        });
+        return () => { active = false; };
+    }, [authorId, portfolioAttempt]);
 
     useEffect(() => {
         if (author) applyAuthorMetadata(author, pageBooks);
@@ -149,7 +160,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     }, [authorBooks, listedBooks]);
 
     // --- Loading skeleton ---
-    if (isLoading) {
+    if (isLoading || (author && author.id !== authorId)) {
         return (
             <div className="min-h-screen">
                 <div className="bg-white dark:bg-dark-surface border-b border-gray-200/80 dark:border-dark-border">
@@ -418,7 +429,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             </div>
                         )}
 
-                        {pageBooks.length > 0 ? (
+                        {portfolioStatus === 'loading' ? <p role="status" className="py-8 text-sm">Loading published stories…</p>
+                        : portfolioStatus === 'error' ? <div role="alert" className="ww-section-retry"><p>Published stories could not be loaded.</p><button type="button" className="v2-button secondary" onClick={() => setPortfolioAttempt(value => value + 1)}>Retry published stories</button></div>
+                        : pageBooks.length > 0 ? (
                             <div className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
                                 {pageBooks.map(book => (
                                     <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`}/>
@@ -431,7 +444,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <p className="text-sm text-gray-400 dark:text-gray-500">{page > 1 ? <a href={authorPath(author.id)}>Return to the first page of this portfolio.</a> : "Explore this member’s public shelves or community activity."}</p>
                             </div>
                         )}
-                        {(page > 1 || hasNextPage) && <nav className="seo-pagination" aria-label="Published stories pagination">
+                        {(page > 1 || (portfolioStatus === 'ready' && hasNextPage)) && <nav className="seo-pagination" aria-label="Published stories pagination">
                             {page > 1 && <a rel="prev" href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
                             <span>Page {page}</span>
                             {hasNextPage && <a rel="next" href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
