@@ -531,7 +531,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleReplyToReview = async (reviewId: string, content: string) => {
         if (!currentUser) return;
         const updatedReviews = await api.replyToReview(currentUser.id, bookId, reviewId, content);
-        setAllReviews(updatedReviews);
+        const updatedThread = updatedReviews.find(review => review.id === reviewId);
+        if (!updatedThread) throw new Error('The review thread could not be refreshed.');
+        // Replies in different threads can finish in any order. Apply only the matching thread.
+        setAllReviews(current => current.map(review => review.id === reviewId ? updatedThread : review));
     };
 
     const handleToggleChapterLike = async (chapterId: string) => {
