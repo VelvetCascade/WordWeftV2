@@ -44,8 +44,17 @@ test('writers can change story status filters with the keyboard and search by ti
   await page.goBack();
   await expect(page).toHaveURL('/write?view=stories');
   await expect(drafts).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('searchbox', { name: 'Search your stories' })).toHaveValue('  RIVER  ');
+  const search = page.getByRole('searchbox', { name: 'Search your stories' });
+  await expect(search).toHaveValue('  RIVER  ');
   await expect(page.getByText('The published chapter collection', { exact: true })).toHaveCount(0);
+  await search.fill('a title that does not exist');
+  await expect(page.getByRole('heading', { name: 'No matching stories.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear story filters' }).click();
+  await expect(search).toHaveValue('');
+  await expect(all).toHaveAttribute('aria-selected', 'true');
+  await expect(all).toBeFocused();
+  await expect(page.getByText('The published chapter collection', { exact: true })).toBeVisible();
+  await expect(page.getByText('A river draft', { exact: true })).toBeVisible();
 });
 
 for (const title of ['My scheduled chapter', '   ']) {
