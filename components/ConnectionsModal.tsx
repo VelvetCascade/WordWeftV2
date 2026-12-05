@@ -15,13 +15,15 @@ interface ConnectionsModalProps {
     type: 'followers' | 'following';
     viewerId?: string;
     onSignIn?: () => void;
+    onOwnUnfollow?: (targetId: string) => void;
 }
 
-export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onOwnUnfollow, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
+    const [notice, setNotice] = useState('');
     const [retry, setRetry] = useState(0);
     const [pendingUsers, setPendingUsers] = useState<Set<string>>(new Set());
 
@@ -31,6 +33,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             setIsLoading(true);
             setError('');
             setFollowErrors({});
+            setNotice('');
             const fetchFn = type === 'followers' ? api.getUserFollowers : api.getUserFollowing;
             fetchFn(userId).then(data => {
                 if (active) setUsers(data);
@@ -50,11 +53,18 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
         if (user.id === viewerId || pendingUsers.has(user.id)) return;
         const nextFollowing = !user.isFollowing;
         setFollowErrors(previous => ({ ...previous, [user.id]: '' }));
+        setNotice('');
         setPendingUsers(previous => new Set(previous).add(user.id));
         try {
             if (user.isFollowing) await api.unfollowUser(user.id);
             else await api.followUser(user.id);
-            setUsers(prev => prev.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
+            if (!nextFollowing && type === 'following' && userId === viewerId) {
+                setUsers(previous => previous.filter(item => item.id !== user.id));
+                setNotice(`Unfollowed ${user.name}. They are no longer in your Following list.`);
+                onOwnUnfollow?.(user.id);
+            } else {
+                setUsers(prev => prev.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
+            }
         } catch (failure) {
             setFollowErrors(previous => ({ ...previous, [user.id]: failure instanceof Error ? failure.message : 'This follow could not be updated.' }));
         } finally {
@@ -78,6 +88,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2">
+                    {notice && <p role="status" className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice}</p>}
                     {isLoading ? (
                         <div className="p-8 text-center text-gray-500" role="status">Loading connections…</div>
                     ) : error ? (

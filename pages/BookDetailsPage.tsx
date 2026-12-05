@@ -244,6 +244,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
     const reviewsRequested = new URLSearchParams(window.location.search).get('tab') === 'reviews';
     const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>(() => reviewsRequested ? 'Reviews' : 'Chapters');
+    const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
     const reviewEntryScrolled = useRef<string | null>(null);
     useEffect(() => {
         setActiveTab(reviewsRequested ? 'Reviews' : 'Chapters');
@@ -653,7 +654,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
-                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={readingProgress?.chapters?.[chapter.id]?.progress || 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => { setActiveTab('Chapters'); requestAnimationFrame(() => document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button></aside>
+                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={readingProgress?.chapters?.[chapter.id]?.progress || 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
+                        setActiveTab('Chapters');
+                        requestAnimationFrame(() => {
+                            const heading = chapterListHeadingRef.current;
+                            heading?.focus({ preventScroll: true });
+                            heading?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+                        });
+                    }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button></aside>
                 </section>
 
                 {/* Tab Navigation */}
@@ -686,7 +694,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <div className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
-                            <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
+                            <h3 ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-32 font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>
                             <div className="ww-story-full-contents">
                                 {book.chapters.map((chapter, i) => {
                                     const chapterProgress = readingProgress?.chapters?.[chapter.id]?.progress || 0;

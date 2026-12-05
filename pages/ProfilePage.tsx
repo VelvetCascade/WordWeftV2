@@ -55,7 +55,7 @@ const formatReadingTime = (minutes: number) => {
     return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
 };
 
-export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
+export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: string) => void }> = ({ user, onOwnUnfollow }) => {
     const [writtenBooks, setWrittenBooks] = useState<Book[]>([]);
     const [portfolioLoading, setPortfolioLoading] = useState(true);
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
@@ -145,7 +145,7 @@ export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
                 </section>}
             </main>
 
-            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} />
+            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} />
             <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} />
             <Footer />
         </div>

@@ -536,7 +536,12 @@ const App: React.FC = () => {
       case 'reading-growth':
         return <ReadingGrowthPage currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'profile':
-        return <ProfilePage user={currentUser!} />;
+        return <ProfilePage user={currentUser!} onOwnUnfollow={targetId => {
+          setCurrentUser(current => {
+            if (accountUpdateEpoch !== sessionEpoch.current || !current || current.id !== currentUser?.id || !current.following.includes(targetId)) return current;
+            return { ...current, following: current.following.filter(id => id !== targetId), followingCount: Math.max(0, (current.followingCount ?? current.following.length) - 1) };
+          });
+        }} />;
       case 'library':
         return <LibraryPage user={currentUser!} onUserUpdate={handleAccountUpdate} />;
       case 'edit-profile':
