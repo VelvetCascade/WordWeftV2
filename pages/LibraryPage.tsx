@@ -12,7 +12,7 @@ import {
     XMarkIcon,
 } from '../components/icons/Icons';
 import * as api from '../api/client';
-import { navigatePath, openReaderFromStory } from '../utils/navigation';
+import { chapterPath } from '../seo/metadata.mjs';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { completedChapterCount, hasStartedReading, isReadingFinished, parseReadingTimestamp, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
@@ -35,32 +35,38 @@ const isMatureBook = (book: LibraryBook | Book) => (
     !!(book.isMature || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21')
 );
 
+const libraryReadingHref = (book: LibraryBook, index: number | null) => {
+    if (index === null) return `/book/${encodeURIComponent(book.id)}`;
+    const chapterId = book.chapters[index]?.id;
+    return chapterId ? chapterPath(book.id, chapterId) : `/read/book/${encodeURIComponent(book.id)}/chapter/${index}`;
+};
+
 const LibraryBookCard: React.FC<{
     book: LibraryBook;
     progressInfo?: BookProgress;
-    onOpen: (book: LibraryBook) => void;
     onRemove: (bookId: string) => void;
     onRestart: (bookId: string) => void;
     selecting: boolean; selected: boolean; onSelect: (id: string) => void;
-}> = ({ book, progressInfo, onOpen, onRemove, onRestart, selecting, selected, onSelect }) => {
+}> = ({ book, progressInfo, onRemove, onRestart, selecting, selected, onSelect }) => {
     const isCompleted = isReadingFinished(book.chapters, progressInfo);
     const resumeIndex = resumeChapterIndex(book.chapters, progressInfo);
     const hasStarted = hasStartedReading(book.chapters, progressInfo);
     const chapterIndex = resumeIndex ?? 0;
     const chapter = book.chapters[chapterIndex];
+    const href = libraryReadingHref(book, resumeIndex);
     const actionLabel = resumeIndex === null ? 'Story details'
         : isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story'
         : hasStarted ? 'Continue reading' : 'Start reading';
     return (
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
             {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {book.title}</span></label>}
-            <button type="button" className="ww-library-book-cover" onClick={() => onOpen(book)} aria-label={`${actionLabel}: ${book.title}`}><ResilientImage src={book.coverUrl} alt={book.title} fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></button>
-            <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres[0] || 'A WordWeft story'}</span><button type="button" className="ww-library-book-title" onClick={() => onOpen(book)}><h3>{book.title}</h3></button><p className="ww-library-book-author">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary">{book.summary || book.description}</p>
+            <a className="ww-library-book-cover" href={href} aria-label={`${actionLabel}: ${book.title}`}><ResilientImage src={book.coverUrl} alt={book.title} fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></a>
+            <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres[0] || 'A WordWeft story'}</span><a className="ww-library-book-title" href={href}><h3>{book.title}</h3></a><p className="ww-library-book-author">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary">{book.summary || book.description}</p>
                 {isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `Chapter ${chapterIndex + 1}: ${chapter.title}` : 'Reading in progress'} · {readingProgressLabel(book.progress)} read</p></div> : <p className="ww-library-book-chapters">{book.chapters.filter(chapter => chapter.status === 'published').length} published {book.chapters.filter(chapter => chapter.status === 'published').length === 1 ? 'chapter' : 'chapters'} · Saved for later</p>}
             </div>
             {hasNewReleasedChapter(book.chapters, progressInfo) && <span className="ww-library-update-badge">New chapter released</span>}
             {hasStarted && !isCompleted && <p className="ww-library-next-unread">Next unread: chapter {nextUnreadChapterIndex(book.chapters, progressInfo) + 1}</p>}
-            <div className="ww-library-book-actions"><button type="button" onClick={() => onOpen(book)} className="ww-library-book-open" aria-label={`${actionLabel}: ${book.title}`}><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></button><div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${book.title} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${book.title}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
+            <div className="ww-library-book-actions"><a href={href} className="ww-library-book-open" aria-label={`${actionLabel}: ${book.title}`}><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></a><div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${book.title} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${book.title}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
         </article>
     );
 };
@@ -250,16 +256,6 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const caughtUpCount = allBooks.filter(book => book.readingStatus !== 'Completed' && isReadingFinished(book.chapters, allProgress[book.id])).length;
     const updatesCount = allBooks.filter(book => hasNewReleasedChapter(book.chapters, allProgress[book.id])).length;
 
-    const openBook = (book: LibraryBook) => {
-        const progress = allProgress[book.id];
-        const chapterIndex = resumeChapterIndex(book.chapters, progress);
-        if (chapterIndex === null) {
-            navigatePath(`/book/${encodeURIComponent(book.id)}`);
-            return;
-        }
-        openReaderFromStory(book.id, chapterIndex, book.chapters[chapterIndex]?.id);
-    };
-
     const createShelf = async () => {
         const name = newShelfName.trim();
         if (!name || isCreatingShelf) return;
@@ -307,7 +303,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const resumeChapter = resumeBook?.chapters[resumeIndex];
     const shelfBooks = resumeBook ? filteredBooks.filter(book => book.id !== resumeBook.id) : filteredBooks;
 
-    const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><ResilientImage src={resumeBook.coverUrl} alt={resumeBook.title} fallbackLabel={resumeBook.title} variant="cover" className="ww-library-resume-cover" /><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2>{resumeBook.title}</h2><p>{resumeBook.author.name}{resumeChapter && <> · Chapter {resumeIndex + 1}<br />{resumeChapter.title}</>}</p><div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{readingProgressLabel(resumeBook.progress)}</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, resumeBook.progress)}%` }} /></div><p>{completedChapterCount(resumeBook.chapters, resumeProgress)} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished · Your next chapter{resumeChapter ? ` · ${Math.round(resumeProgress?.chapters?.[resumeChapter.id]?.progress ?? 0)}% through this chapter` : ''}{resumeProgress?.pendingSync ? ' · Saved on this device; sync pending' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><button type="button" onClick={() => openBook(resumeBook)}>Continue{resumeChapter ? ` chapter ${resumeIndex + 1}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></button><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${resumeBook.title}`} title="Restart reading progress" onClick={() => openLibraryAction('restart', resumeBook.id)}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${resumeBook.title} from library`} title="Remove story from library" onClick={() => openLibraryAction('remove', resumeBook.id)}>Remove</button></div></div></section> : null;
+    const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><ResilientImage src={resumeBook.coverUrl} alt={resumeBook.title} fallbackLabel={resumeBook.title} variant="cover" className="ww-library-resume-cover" /><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2>{resumeBook.title}</h2><p>{resumeBook.author.name}{resumeChapter && <> · Chapter {resumeIndex + 1}<br />{resumeChapter.title}</>}</p><div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{readingProgressLabel(resumeBook.progress)}</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, resumeBook.progress)}%` }} /></div><p>{completedChapterCount(resumeBook.chapters, resumeProgress)} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished · Your next chapter{resumeChapter ? ` · ${Math.round(resumeProgress?.chapters?.[resumeChapter.id]?.progress ?? 0)}% through this chapter` : ''}{resumeProgress?.pendingSync ? ' · Saved on this device; sync pending' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><a className="ww-library-resume-primary" href={libraryReadingHref(resumeBook, resumeChapter ? resumeIndex : null)}>Continue{resumeChapter ? ` chapter ${resumeIndex + 1}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></a><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${resumeBook.title}`} title="Restart reading progress" onClick={() => openLibraryAction('restart', resumeBook.id)}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${resumeBook.title} from library`} title="Remove story from library" onClick={() => openLibraryAction('remove', resumeBook.id)}>Remove</button></div></div></section> : null;
 
     return (
         <div className="ww-reading-library-page ww-library-v2">
@@ -327,7 +323,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 <main>
                     {isProgressLoading ? <div className="ww-library-progress-loading" role="status"><span />Loading your reading place…</div> : <>
 
-                        {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2>{resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeShelf?.name ?? 'All stories'}</h2><span>{shelfBooks.length} {shelfBooks.length === 1 ? 'story' : 'stories'}</span></div><div className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{shelfBooks.slice(0, visibleBookCount).map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} onOpen={openBook} onRemove={bookId => openLibraryAction('remove', bookId)} onRestart={bookId => openLibraryAction('restart', bookId)} selecting={isOrganizing} selected={selectedBooks.has(book.id)} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={() => setVisibleBookCount(count => count + 20)}>Show 20 more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{query ? 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{query ? 'Try a different title, author, or genre.' : activeView === 'reading' && savedCount > 0 ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{query ? <button type="button" onClick={() => setQuery('')}>Clear search</button> : activeView === 'reading' && savedCount > 0 ? <button type="button" onClick={() => selectView('saved')}>Explore your saved stories</button> : <a href="/category">Find your next story</a>}</div></section>}
+                        {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2>{resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeShelf?.name ?? 'All stories'}</h2><span>{shelfBooks.length} {shelfBooks.length === 1 ? 'story' : 'stories'}</span></div><div className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{shelfBooks.slice(0, visibleBookCount).map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} onRemove={bookId => openLibraryAction('remove', bookId)} onRestart={bookId => openLibraryAction('restart', bookId)} selecting={isOrganizing} selected={selectedBooks.has(book.id)} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={() => setVisibleBookCount(count => count + 20)}>Show 20 more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{query ? 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{query ? 'Try a different title, author, or genre.' : activeView === 'reading' && savedCount > 0 ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{query ? <button type="button" onClick={() => setQuery('')}>Clear search</button> : activeView === 'reading' && savedCount > 0 ? <button type="button" onClick={() => selectView('saved')}>Explore your saved stories</button> : <a href="/category">Find your next story</a>}</div></section>}
                     </>}
                 </main>
             </div>

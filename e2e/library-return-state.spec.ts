@@ -33,7 +33,7 @@ test('returning from a story restores the library shelf, search, view and sort',
   await shelf.selectOption('custom-shelf');
   await sort.selectOption('title');
   await search.fill('river');
-  await page.getByRole('button', { name: 'Story details: ' + story.title }).last().click();
+  await page.getByRole('link', { name: 'Story details: ' + story.title }).last().click();
   await expect(page).toHaveURL('/book/' + story.id);
   await page.goBack();
   await expect(page).toHaveURL('/library');

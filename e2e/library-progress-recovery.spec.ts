@@ -82,8 +82,8 @@ test('a saved story with no released chapters opens its details instead of doing
 
   await page.goto('/library');
   const card = page.locator('.ww-library-book-v2').filter({ hasText: book.title });
-  await expect(card.getByRole('button', { name: /^Start reading/ })).toHaveCount(0);
-  await card.getByRole('button', { name: 'Story details: ' + book.title }).last().click();
+  await expect(card.getByRole('link', { name: /^Start reading/ })).toHaveCount(0);
+  await card.getByRole('link', { name: 'Story details: ' + book.title }).last().click();
   await expect(page).toHaveURL('/book/' + book.id);
   await expect(page.getByRole('heading', { name: book.title, exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Chapters coming soon' })).toBeDisabled();
@@ -138,7 +138,7 @@ test('an unavailable progress service still lets the right reader resume a local
   await expect(recovery.getByRole('button', { name: 'Retry' })).toBeVisible();
   const resume = page.getByRole('region', { name: 'Continue reading' });
   await expect(resume.getByRole('heading', { name: book.title })).toBeVisible();
-  await expect(resume.getByRole('button', { name: 'Continue chapter 2' })).toBeVisible();
+  await expect(resume.getByRole('link', { name: 'Continue chapter 2' })).toBeVisible();
   await expect(resume.getByText(/47% through this chapter.*sync pending/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Reading\s+1$/ })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /^Saved/ }).click();
@@ -223,7 +223,7 @@ test('a long story remains in Reading when its total rounds down to zero percent
 
   await page.goto('/library');
   const resume = page.getByRole('region', { name: 'Continue reading' });
-  await expect(resume.getByRole('button', { name: 'Continue chapter 7' })).toBeVisible({ timeout: 2500 });
+  await expect(resume.getByRole('link', { name: 'Continue chapter 7' })).toBeVisible({ timeout: 2500 });
   await expect(resume.getByText('25% through this chapter', { exact: false })).toBeVisible();
   await expect(resume.getByText('<1%', { exact: true })).toBeVisible();
   const tabs = page.getByRole('navigation', { name: 'Reading status' });
