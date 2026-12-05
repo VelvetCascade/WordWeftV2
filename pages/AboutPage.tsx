@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { useAnalytics } from '../contexts/AnalyticsContext';
@@ -6,10 +7,8 @@ import '../styles/support-v2.css';
 
 export const AboutPage: React.FC = () => {
     const { trackEvent } = useAnalytics();
-    useEffect(() => {
-        trackEvent('content', 'page_view', 'about');
-        window.scrollTo(0, 0);
-    }, []);
+    const [originOpen] = useState(() => readHistoryState()?.wordWeftAboutOriginOpen === true);
+    useEffect(() => { trackEvent('content', 'page_view', 'about'); }, []);
     return (
         <div className="wv-support">
             <main className="wv-support-shell">
@@ -31,7 +30,9 @@ export const AboutPage: React.FC = () => {
                     <p className="wv-lead">WordWeft is still growing. If you want to help shape it, join the Founding Writers Programme or share what would make reading and writing here better.</p>
                     <div className="wv-actions"><a href="/founding-writers" className="wv-button">Founding writers <ArrowRight size={18} /></a><a href="/feedback" className="wv-button wv-button-plain">Send feedback</a></div>
                 </section>
-                <details className="wv-about-origin wv-faq">
+                <details className="wv-about-origin wv-faq" open={originOpen} onToggle={event => {
+                    if (window.location.pathname === '/about') updateHistoryState({ wordWeftAboutOriginOpen: event.currentTarget.open });
+                }}>
                     <summary>Why we started WordWeft <ChevronDown size={18} aria-hidden="true" /></summary>
                     <div><p>We started WordWeft after seeing writers spend years building an audience on platforms where a change in policy or discovery rules could make that audience difficult to reach.</p><p>We want writers to have clear publishing tools, understandable policies and a direct way to build relationships with readers. We also want readers to have a calm place to find stories they enjoy.</p><p>WordWeft is built for readers and writers around the world. We are building it carefully, listening to the people using it and being open about what is available now and what is planned for later.</p></div>
                 </details>

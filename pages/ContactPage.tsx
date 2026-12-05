@@ -86,7 +86,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.'); }
         finally { setIsSubmitting(false); }
     };
-    const topics = helpTopics.filter(topic => topic.join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+    const keywords = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const topics = helpTopics.filter(topic => {
+        const text = topic.join(' ').toLowerCase();
+        return keywords.every(keyword => text.includes(keyword));
+    });
     return (
         <div className="wv-support">
             <main className="wv-support-shell">

@@ -85,6 +85,31 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
     );
 };
 
+const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
+    <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
+        {replies.map(reply => (
+            <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
+                <div className="ww-story-review-reply-byline flex items-center gap-2 mb-2">
+                    <img
+                        src={reply.user.avatarUrl}
+                        alt={reply.user.name}
+                        className="w-6 h-6 rounded-full cursor-pointer hover:opacity-80"
+                        onClick={() => window.location.hash = `/author/${reply.user.id}`}
+                    />
+                    <span
+                        className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent"
+                        onClick={() => window.location.hash = `/author/${reply.user.id}`}
+                    >
+                        {reply.user.name}
+                    </span>
+                    <span className="text-[10px] text-gray-400">{new Date(reply.timestamp).toLocaleDateString()}</span>
+                </div>
+                <p className="text-sm text-text-body dark:text-dark-text-body">{reply.content}</p>
+            </div>
+        ))}
+    </div>
+);
+
 const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void> }> = ({ review, currentUser, onReply }) => {
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
@@ -181,30 +206,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         </form>
                     )}
 
-                    {areRepliesExpanded && review.replies && (
-                        <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
-                            {review.replies.map(reply => (
-                                <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
-                                    <div className="ww-story-review-reply-byline flex items-center gap-2 mb-2">
-                                        <img
-                                            src={reply.user.avatarUrl}
-                                            alt={reply.user.name}
-                                            className="w-6 h-6 rounded-full cursor-pointer hover:opacity-80"
-                                            onClick={() => window.location.hash = `/author/${reply.user.id}`}
-                                        />
-                                        <span
-                                            className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent"
-                                            onClick={() => window.location.hash = `/author/${reply.user.id}`}
-                                        >
-                                            {reply.user.name}
-                                        </span>
-                                        <span className="text-[10px] text-gray-400">{new Date(reply.timestamp).toLocaleDateString()}</span>
-                                    </div>
-                                    <p className="text-sm text-text-body dark:text-dark-text-body">{reply.content}</p>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                    {areRepliesExpanded && review.replies && <ReviewReplies replies={review.replies} />}
                 </div>
             </div>
         </div>
@@ -719,7 +721,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" className="v2-button secondary" onClick={() => setReviewsAttempt(value => value + 1)}>Retry reviews</button></div>}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div className="flex items-center">{[...Array(5)].map((_, index) => <StarIcon key={index} className={`w-4 h-4 ${index < currentUserReview.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}</div><p>{currentUserReview.comment}</p></div> : <div><p>What stayed with you?</p><button onClick={() => openReviewComposer(false)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div className="flex items-center">{[...Array(5)].map((_, index) => <StarIcon key={index} className={`w-4 h-4 ${index < currentUserReview.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}</div><p>{currentUserReview.comment}</p>
+                                    {currentUserReview.replies && currentUserReview.replies.length > 0 && (
+                                        <details className="ww-story-own-review-replies">
+                                            <summary>{currentUserReview.replies.length} {currentUserReview.replies.length === 1 ? 'reply' : 'replies'} to your review</summary>
+                                            <ReviewReplies replies={currentUserReview.replies} />
+                                        </details>
+                                    )}
+                                </div> : <div><p>What stayed with you?</p><button onClick={() => openReviewComposer(false)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
                             </div>}
 
                             {/* Other Reviews */}

@@ -479,6 +479,13 @@
 .ww-story-page.ww-story-v2 .ww-story-own-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 12px; }
 .ww-story-page.ww-story-v2 .ww-story-own-review-heading h4 { font: 500 15px Rubik, sans-serif; }
 .ww-story-page.ww-story-v2 .ww-story-own-review-heading > div { display: flex; }
+.ww-story-page.ww-story-v2 .ww-story-own-review-replies > summary {
+  width: fit-content; max-width: 100%; min-height: 44px; padding-block: 11px;
+  color: var(--reading-umber); font: 500 13px/22px Rubik, sans-serif; cursor: pointer;
+}
+.ww-story-page.ww-story-v2 .ww-story-own-review-replies > summary:focus-visible {
+  outline: 2px solid var(--reading-umber); outline-offset: 2px; border-radius: 4px;
+}
 .ww-story-page.ww-story-v2 .ww-story-own-review-heading button,
 .ww-story-page.ww-story-v2 .ww-review-star-button { width: 44px; height: 44px; display: grid; place-items: center; }
 .ww-story-page.ww-story-v2 .ww-review-compose-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: #191C1C45; }

@@ -51,6 +51,25 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   }, []);
 
   useEffect(() => {
+    if (!pressed) return;
+    let frame = 0;
+    const releasePress = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => setPressed(false));
+    };
+    // Pointerup can occur outside the covers if the reader drags away.
+    window.addEventListener('pointerup', releasePress);
+    window.addEventListener('pointercancel', releasePress);
+    window.addEventListener('blur', releasePress);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('pointerup', releasePress);
+      window.removeEventListener('pointercancel', releasePress);
+      window.removeEventListener('blur', releasePress);
+    };
+  }, [pressed]);
+
+  useEffect(() => {
     if (available.length && !catalog[activeGroup].length) {
       setActiveGroup(available[0]); setPendingGroup(null); setEntering(false);
     }
