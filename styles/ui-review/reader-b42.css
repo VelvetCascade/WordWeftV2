@@ -1,0 +1,18 @@
+/* On narrow screens the chapter facts can wrap, but decorative separator
+   dots should not be left hanging at a line end. Group each fact instead. */
+@media (max-width: 360px) {
+  .reader-experience.reader-v2 .reader-chapter-meta:has(> i) {
+    gap: 6px 8px;
+  }
+
+  .reader-experience.reader-v2 .reader-chapter-meta > i {
+    display: none;
+  }
+
+  .reader-experience.reader-v2 .reader-chapter-meta:has(> i) > span {
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: var(--reader-accent-soft);
+    white-space: nowrap;
+  }
+}
