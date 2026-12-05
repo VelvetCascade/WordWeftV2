@@ -77,6 +77,15 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
     );
 };
 
+function formatReviewDate(value: string) {
+    // The review API returns LocalDate, not a time at midnight UTC to be shifted into the viewer's zone.
+    const calendarDate = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    return new Date(value).toLocaleDateString('en-US', {
+        year: 'numeric', month: 'long', day: 'numeric',
+        ...(calendarDate ? { timeZone: 'UTC' } : {}),
+    });
+}
+
 const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void> }> = ({ review, currentUser, onReply }) => {
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
@@ -123,7 +132,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             {review.user.name}
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
-                            Posted on {new Date(review.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                            Posted on <time dateTime={review.date}>{formatReviewDate(review.date)}</time>
                         </p>
                     </div>
                     <div className="flex items-center mb-2">

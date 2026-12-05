@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test';
 
+test.use({ timezoneId: 'America/Los_Angeles' });
+
 test('a failed review reply keeps the draft and allows one retry', async ({ page }) => {
   const book = { id: 'review-recovery-book', title: 'A story to discuss', summary: 'A review fixture.',
     author: { id: 'writer', name: 'Fixture Writer' }, coverUrl: '', genres: [], tags: [], chapters: [],
     publicationStatus: 'published', rating: 0, reviewsCount: 1, viewCount: 0, likesCount: 0, commentCount: 0 };
   const review = { id: 'review-one', userId: 'others', user: { id: 'others', name: 'Other Reader', avatarUrl: '/favicon.svg' },
-    date: '2026-12-01T10:00:00Z', rating: 5, comment: 'A thoughtful story.', replies: [] };
+    date: '2026-12-01', rating: 5, comment: 'A thoughtful story.', replies: [] };
   const replyText = 'The ending stayed with me.';
   let attempts = 0;
   let release!: () => void;
@@ -40,6 +42,7 @@ test('a failed review reply keeps the draft and allows one retry', async ({ page
   try {
     await page.goto('/book/' + book.id);
     await page.getByRole('button', { name: /^Reviews/ }).click();
+    await expect(page.getByText('Posted on December 1, 2026')).toBeVisible();
     await page.getByRole('button', { name: 'Reply', exact: true }).click();
     const draft = page.getByPlaceholder('Write a reply...');
     await draft.fill(replyText);
