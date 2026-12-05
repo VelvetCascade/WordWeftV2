@@ -77,8 +77,11 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const inspect = async (revision: ChapterRevision) => {
         if (busy) return;
         setBusy(revision.id); setError('');
-        try { setComparison(await api.getChapterRevision(bookId, chapterId, revision.id)); }
-        catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not open this version.'); }
+        try {
+            const snapshot = await api.getChapterRevision(bookId, chapterId, revision.id);
+            setCompareTo(current => current === snapshot.id ? 'draft' : current);
+            setComparison(snapshot);
+        } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not open this version.'); }
         finally { setBusy(''); }
     };
     const checkpoint = async (event: React.FormEvent) => {
@@ -120,7 +123,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 <small role="status">{notice}</small>
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3>{comparison.label || revisionReasonLabel(comparison.reason)}</h3><button type="button" onClick={() => setComparison(null)}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {new Date(revision.createdAt).toLocaleString()}</option>)}</select></label>
-                    <label>Compare to<select aria-label="Compare to" disabled={!!busy} value={compareTo} onChange={event => setCompareTo(event.target.value)}><option value="draft">Current draft (including unsaved changes)</option><option value="published">Published version</option>{revisions.map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {new Date(revision.createdAt).toLocaleString()}</option>)}</select></label>
+                    <label>Compare to<select aria-label="Compare to" disabled={!!busy} value={compareTo} onChange={event => setCompareTo(event.target.value)}><option value="draft">Current draft (including unsaved changes)</option><option value="published">Published version</option>{revisions.filter(revision => revision.id !== comparison.id).map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {new Date(revision.createdAt).toLocaleString()}</option>)}</select></label>
                 </div>
                 {destinationLoading && <p role="status">Opening comparison version…</p>}
                 {destinationError && <><p role="alert">{destinationError}</p><button onClick={() => setDestinationAttempt(value => value + 1)}>Retry comparison</button></>}

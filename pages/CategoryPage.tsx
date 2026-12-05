@@ -239,6 +239,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Loading genres…</p>
       : filteredGenres.length === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body">No genres match.</p> : null;
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
+  const storyCountLabel = `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
   const openFilters = () => { setDraftGenre(selectedGenres); setDraftSort(sortOption); setIsFilterOpen(true); };
 
@@ -346,7 +347,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             </div>
 
             <div className="flex items-center gap-2 bg-gray-100 dark:bg-dark-surface-alt p-1 rounded-lg">
-              {!isLoading && <span className="hidden sm:inline px-2 text-xs text-gray-500">{totalBooks.toLocaleString()} stories</span>}
+              {!isLoading && !loadError && <span className="hidden sm:inline px-2 text-xs text-gray-500">{storyCountLabel}</span>}
               <button type="button" aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')} className={`p-2 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface shadow-sm' : 'text-gray-500'}`}>
                 <Squares2X2Icon className="w-5 h-5" />
               </button>
@@ -367,7 +368,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           )}
         </div>
 
-        <p className="ww-catalog-summary" role="status">{isLoading ? 'Updating stories…' : `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        <p className="ww-catalog-summary" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
         {/* Books Display */}
         {isLoading ? (
           <CatalogPlaceholder view={viewMode} />
