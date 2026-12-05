@@ -942,7 +942,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-4">
                         {canRetry && <button type="button" className="rounded-full border border-accent px-4 py-2 text-sm font-semibold hover:underline" onClick={() => { setIsChapterLoading(true); setChapterLoadAttempt(attempt => attempt + 1); }}>Try again</button>}
-                        <a className="rounded-full px-4 py-2 text-sm font-semibold underline underline-offset-4" href={`/book/${encodeURIComponent(bookId)}`}>Return to story</a>
+                        <a
+                            className="rounded-full px-4 py-2 text-sm font-semibold underline underline-offset-4"
+                            href={`/book/${encodeURIComponent(bookId)}`}
+                            onClick={event => {
+                                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                event.preventDefault();
+                                returnToStory(bookId);
+                            }}
+                        >Return to story</a>
                     </div>
                 </div>
             </main>

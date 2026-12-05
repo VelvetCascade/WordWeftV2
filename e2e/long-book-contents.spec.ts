@@ -16,8 +16,8 @@ const storyPath = '/book/' + story.id;
 const last = story.chapters[11];
 const chapterPath = storyPath + '/chapter/' + last.id;
 
-for (const width of [390, 1440]) {
-  test(`chapter twelve is available in the rail and return restores its scroll at ${width}px`, async ({ page }) => {
+for (const { width, failedChapter } of [{ width: 390, failedChapter: false }, { width: 1440, failedChapter: false }, { width: 390, failedChapter: true }]) {
+  test(`returning from chapter twelve ${failedChapter ? 'after a load failure' : 'after reading'} restores the rail at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
     await page.addInitScript(() => {
       localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
@@ -28,6 +28,7 @@ for (const width of [390, 1440]) {
       if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
       if (path === '/api/books/' + story.id) return route.fulfill({ json: story });
       if (path === '/api/books/' + story.id + '/chapters/' + last.id + '/content') {
+        if (failedChapter) return route.fulfill({ status: 503, json: { message: 'Temporary failure' } });
         return route.fulfill({ json: {
           bookId: story.id, bookTitle: story.title, chapterId: last.id, chapterTitle: last.title,
           chapterIndex: 11, access: 'FULL', content: '<p>We finally crossed the river.</p>',
@@ -47,8 +48,13 @@ for (const width of [390, 1440]) {
     expect(railScrollBefore).toBeGreaterThan(0);
     await lateChapter.click();
     await expect(page).toHaveURL(chapterPath);
-    await expect(page.locator('.reader-copy')).toContainText('We finally crossed the river.');
-    await page.getByRole('button', { name: 'Back to A Long Story' }).click();
+    if (failedChapter) {
+      await expect(page.getByRole('heading', { name: 'This chapter could not be loaded' })).toBeVisible();
+      await page.getByRole('link', { name: 'Return to story' }).click();
+    } else {
+      await expect(page.locator('.reader-copy')).toContainText('We finally crossed the river.');
+      await page.getByRole('button', { name: 'Back to A Long Story' }).click();
+    }
     await expect(page).toHaveURL(storyPath);
     await expect(rail.getByRole('link')).toHaveCount(12);
     await expect.poll(() => railScroller.evaluate(el => el.scrollTop)).toBeGreaterThanOrEqual(railScrollBefore - 2);
