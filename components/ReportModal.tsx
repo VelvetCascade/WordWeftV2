@@ -42,7 +42,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     return (
         <div className="report-modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
             <section className="report-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="report-title">
-                <button type="button" className="report-modal-close" onClick={onClose} aria-label="Close report form"><XMarkIcon className="w-5 h-5" /></button>
+                <div className="report-modal-dismiss"><button type="button" className="report-modal-close" onClick={onClose} aria-label="Close report form"><XMarkIcon className="w-5 h-5" /></button></div>
                 {ticket ? <div className="report-success">
                     <CheckCircleIcon className="w-12 h-12" />
                     <p className="report-eyebrow">Report received</p><h2 id="report-title">Thank you for speaking up.</h2>

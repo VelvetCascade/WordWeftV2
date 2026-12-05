@@ -1,0 +1,12 @@
+/* A visible thread guide distinguishes replies from independent comments. */
+.ww-app .community-post-page .community-replies {
+    border-left-color: var(--ww-brand);
+}
+
+/* A tall sticky rules panel must remain readable on short desktop screens. */
+@media (min-width: 768px) {
+    .ww-app .community-post-page .community-detail-context {
+        max-height: calc(100dvh - 138px);
+        overflow-y: auto;
+    }
+}
