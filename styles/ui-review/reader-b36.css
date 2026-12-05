@@ -1,0 +1,15 @@
+/* Unlike the view and comment counters next to it, the chapter heart can
+   be pressed. Give this action a visible boundary and a full touch target. */
+@media (pointer: coarse) {
+  .ww-story-page.ww-story-v2 .ww-chapter-timeline-stats > button {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 8px;
+    border: 1px solid var(--reading-line);
+    border-radius: 8px;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-chapter-timeline-stats > button[aria-pressed="true"] {
+    border-color: currentColor;
+  }
+}
