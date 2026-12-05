@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { useDialog } from '../hooks/useDialog';
 import { X, RotateCcw, RotateCw, Grid3x3, ZoomIn, ZoomOut, Check, Crop, Move, Maximize2 } from 'lucide-react';
 
@@ -46,6 +46,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     onCancel,
 }) => {
     const dialogRef = useDialog(true, onCancel);
+    const keyboardHelpId = useId();
     // Image loading
     const [imgSrc, setImgSrc] = useState('');
     const [natW, setNatW] = useState(0);
@@ -162,6 +163,37 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         requestAnimationFrame(() => {
             computeLayout(nw, nh, 0);
             setLoaded(true);
+        });
+    };
+
+    const handleCropKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || !loaded || isExporting) return;
+        const key = event.key;
+        const step = event.shiftKey ? 20 : 4;
+        const arrows: Record<string, [number, number]> = {
+            ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step],
+        };
+        const move = Object.hasOwn(arrows, key) ? arrows[key] : undefined;
+        const sizeFactor = key === '+' || key === '=' ? 1.1 : key === '-' ? 1 / 1.1 : 0;
+        if (!move && !sizeFactor) return;
+        event.preventDefault();
+        setCrop(previous => {
+            const limit = (value: number, max: number) => Math.max(0, Math.min(value, max));
+            if (move) return {
+                ...previous,
+                x: limit(previous.x + move[0], dispW - previous.w),
+                y: limit(previous.y + move[1], dispH - previous.h),
+            };
+            const maximum = Math.min(dispW / previous.w, dispH / previous.h);
+            const minimum = Math.min(maximum, Math.max(MIN_CROP_PX / previous.w, MIN_CROP_PX / previous.h));
+            const scale = Math.max(minimum, Math.min(maximum, sizeFactor));
+            const w = previous.w * scale;
+            const h = previous.h * scale;
+            return {
+                w, h,
+                x: limit(previous.x + (previous.w - w) / 2, dispW - w),
+                y: limit(previous.y + (previous.h - h) / 2, dispH - h),
+            };
         });
     };
 
@@ -642,9 +674,16 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                             </div>
                         )}
 
+                        {loaded && <p id={keyboardHelpId} className="sr-only">Use arrow keys to move the selection. Hold Shift for larger steps. Press plus or minus to resize it.</p>}
                         {loaded && (
                             <div
                                 ref={imgContainerRef}
+                                role="group"
+                                aria-label="Crop selection"
+                                aria-describedby={keyboardHelpId}
+                                tabIndex={0}
+                                className="crop-keyboard-selection"
+                                onKeyDown={handleCropKey}
                                 style={{
                                     position: 'relative',
                                     width: dispW,
@@ -708,7 +747,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                                 )}
 
                                 {/* Crop border */}
-                                <div style={{
+                                <div className="crop-selection-frame" style={{
                                     position: 'absolute',
                                     left: crop.x, top: crop.y,
                                     width: crop.w, height: crop.h,
@@ -774,11 +813,11 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                             <p className="crop-tip-heading">Tips</p>
                             <div className="crop-tip-item">
                                 <Move className="w-3.5 h-3.5" />
-                                <span>Drag to reposition</span>
+                                <span>Drag or use arrow keys to reposition</span>
                             </div>
                             <div className="crop-tip-item">
                                 <Maximize2 className="w-3.5 h-3.5" />
-                                <span>Corner handles to resize</span>
+                                <span>Corner handles or + / − to resize</span>
                             </div>
                             <div className="crop-tip-item">
                                 <ZoomIn className="w-3.5 h-3.5" />
