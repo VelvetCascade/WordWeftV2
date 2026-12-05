@@ -6,6 +6,12 @@ import { XMarkIcon } from './icons/Icons';
 
 const unsavedNotes = new Map<string, string>();
 const FIND_PAGE_SIZE = 50;
+const FIND_EXCERPT_LENGTH = 180;
+const findExcerpt = (text: string, matchOffset: number) => {
+    const start = Math.max(0, matchOffset - 40);
+    const end = Math.min(text.length, start + FIND_EXCERPT_LENGTH);
+    return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+};
 
 export const ReaderPassageTools: React.FC<{
     open: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
@@ -39,7 +45,10 @@ export const ReaderPassageTools: React.FC<{
     useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
     const blocks = open ? getParagraphs() : [];
-    const matches = useMemo(() => query.trim() ? blocks.map((text, index) => ({ text, index })).filter(block => block.text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : [], [query, blocks.join('\n')]);
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const matches = useMemo(() => normalizedQuery ? blocks
+        .map((text, index) => ({ text, index, offset: text.toLocaleLowerCase().indexOf(normalizedQuery) }))
+        .filter(block => block.offset >= 0) : [], [normalizedQuery, blocks.join('\n')]);
     const maxFindPage = Math.max(0, Math.ceil(matches.length / FIND_PAGE_SIZE) - 1);
     const activeFindPage = Math.min(findPage, maxFindPage);
     const firstMatch = activeFindPage * FIND_PAGE_SIZE;
@@ -81,7 +90,7 @@ export const ReaderPassageTools: React.FC<{
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(activeFindPage - 1); }}>Previous matches</button>
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(activeFindPage + 1); }}>Next matches</button>
                 </nav>}
-                <div id="reader-find-results" ref={findResultsRef} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}><strong>Passage {match.index + 1}</strong><span>{match.text.length > 180 ? `${match.text.slice(Math.max(0, match.text.toLowerCase().indexOf(query.toLowerCase()) - 40), Math.max(0, match.text.toLowerCase().indexOf(query.toLowerCase()) - 40) + 180)}…` : match.text}</span></button>)}</div>
+                <div id="reader-find-results" ref={findResultsRef} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}><strong>Passage {match.index + 1}</strong><span>{match.text.length > FIND_EXCERPT_LENGTH ? findExcerpt(match.text, match.offset) : match.text}</span></button>)}</div>
             </>}
             {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{blocks[paragraphIndex]}</blockquote><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" maxLength={4000} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p><button type="button" className="reader-tools-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
             {status && <p role="status">{status}</p>}{error && <p role="alert">{error}<button type="button" onClick={() => setAttempt(value => value + 1)}>Reload saved passages</button></p>}

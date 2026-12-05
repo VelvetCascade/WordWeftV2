@@ -309,9 +309,10 @@ const ConfirmDialog: React.FC<{
     processingLabel?: string;
     isProcessing?: boolean;
     tone?: 'danger' | 'warning' | 'primary';
+    error?: string;
     onConfirm: () => void;
     onCancel: () => void;
-}> = ({ isOpen, title, message, confirmLabel = 'Delete', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', onConfirm, onCancel }) => {
+}> = ({ isOpen, title, message, confirmLabel = 'Delete', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', error, onConfirm, onCancel }) => {
     const dialogRef = useDialog(isOpen, onCancel, !isProcessing);
     if (!isOpen) return null;
     return (
@@ -319,6 +320,7 @@ const ConfirmDialog: React.FC<{
             <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-modal="true" aria-busy={isProcessing}>
                 <h3 className="text-lg font-bold text-text-rich dark:text-dark-text-rich mb-2">{title}</h3>
                 <p className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
+                {error && <p role="alert" className="ww-studio-alert">{error}</p>}
                 <div className="flex justify-end gap-3">
                     <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">Cancel</button>
                     <button
@@ -542,6 +544,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [activeTab, setActiveTab] = useState<Tab>(readTab);
     useEffect(() => { const sync = () => setActiveTab(readTab()); window.addEventListener('wordweft:navigate', sync); window.addEventListener('popstate', sync); return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); }; }, [bookId]);
     const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string } | null>(null);
+    const [deleteChapterError, setDeleteChapterError] = useState('');
     const [showDeleteBookConfirm, setShowDeleteBookConfirm] = useState(false);
     // W4: Chapter share state
     const [shareChapter, setShareChapter] = useState<Chapter | null>(null);
@@ -655,14 +658,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const action = `delete-chapter:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setDeleteChapterError('');
         try {
             const updatedUser = await api.deleteChapter(bookId, chapterId);
             onUserUpdate(updatedUser);
             setDeleteChapterTarget(null);
             setErrorMsg(null);
         } catch (e: any) {
-            setErrorMsg(e.message || 'The chapter could not be deleted. Please try again.');
-            setTimeout(() => setErrorMsg(null), 5000);
+            setDeleteChapterError(e.message || 'The chapter could not be deleted. Please try again.');
         } finally {
             setPendingAction(null);
         }
@@ -859,7 +862,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     isBusy={pendingAction !== null}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
                                     onCancelSchedule={() => handleCancelSchedule(chapter.id)}
-                                    onDelete={() => setDeleteChapterTarget({ id: chapter.id, title: chapter.title })}
+                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapter.title }); }}
                                     onShare={() => setShareChapter(chapter)}
                                     onDuplicate={() => performChapterAction(chapter.id)}
                                     onMove={direction => performChapterAction(chapter.id, direction)}
@@ -971,7 +974,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 title="Delete Chapter"
                 message={`Are you sure you want to delete "${deleteChapterTarget?.title}"? This action cannot be undone.`}
                 onConfirm={() => deleteChapterTarget && handleDeleteChapter(deleteChapterTarget.id)}
-                onCancel={() => setDeleteChapterTarget(null)}
+                onCancel={() => { setDeleteChapterTarget(null); setDeleteChapterError(''); }}
+                error={deleteChapterError}
                 isProcessing={!!deleteChapterTarget && pendingAction === `delete-chapter:${deleteChapterTarget.id}`}
                 processingLabel="Deleting chapter…"
             />

@@ -152,7 +152,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [privacyAccepted, setPrivacyAccepted] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
-    const [resetRequested, setResetRequested] = useState(false);
+    const [resetRequestedEmail, setResetRequestedEmail] = useState<string | null>(null);
+    const resetRequested = resetRequestedEmail !== null && resetRequestedEmail === email;
     const [resetCooldown, setResetCooldown] = useState(0);
     useEffect(() => { if (!resetCooldown) return; const timer = window.setTimeout(() => setResetCooldown(value => Math.max(0, value - 1)), 1000); return () => window.clearTimeout(timer); }, [resetCooldown]);
     const [isLoading, setIsLoading] = useState(false);
@@ -405,7 +406,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             } else if (view === 'forgot') {
                 if (resetCooldown > 0) return;
                 await api.forgotPassword(email);
-                setResetRequested(true);
+                setResetRequestedEmail(email);
                 setResetCooldown(60);
                 setSuccessMsg('If an account uses this email, a reset link is on its way. Check your inbox and spam folder.');
             }
@@ -494,7 +495,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const resetForm = (newView: 'login' | 'signup' | 'forgot') => {
         setView(newView);
-        setResetRequested(false);
+        setResetRequestedEmail(null);
         setResetCooldown(0);
         setError(null);
         setSuccessMsg(null);
@@ -686,14 +687,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {error && <p role="alert" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
-                        {successMsg && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
+                        {successMsg && (view !== 'forgot' || resetRequested) && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
 
                         <button type="submit" disabled={isLoading || (view === 'otp' && otp.length !== 6) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100">
                             {isLoading ? 'Processing...' : (
                                 view === 'login' ? 'Sign In' :
                                     view === 'signup' ? 'Create an account' :
                                         view === 'otp' ? 'Verify' :
-                                        resetRequested ? (resetCooldown > 0 ? `Resend available in ${resetCooldown}s` : 'Resend reset link') : 'Send reset link'
+                                        resetCooldown > 0 ? `${resetRequested ? 'Resend available' : 'Next request'} in ${resetCooldown}s` : resetRequested ? 'Resend reset link' : 'Send reset link'
                             )}
                         </button>
                     </form>

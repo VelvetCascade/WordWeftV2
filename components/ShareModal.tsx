@@ -626,6 +626,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const [activeTab, setActiveTab] = useState<'quick' | 'story' | 'quote'>(initialTab);
     const [posterTheme, setPosterTheme] = useState<PosterTheme>('midnight');
     const [isGenerating, setIsGenerating] = useState(false);
+    const [imageExportError, setImageExportError] = useState('');
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || storyShareUrl(book.id);
@@ -657,6 +658,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         if (isOpen) {
             setCopied(false);
             setCopyError('');
+            setImageExportError('');
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
@@ -717,10 +719,15 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     };
 
     const handleDownloadCanvas = async (canvas: HTMLCanvasElement | null, filenamePrefix: string) => {
-        if (!canvas) return;
+        setImageExportError('');
+        if (!canvas) {
+            setImageExportError('The image isn’t ready to download. Try again.');
+            return;
+        }
         setIsGenerating(true);
         try {
             const dataUrl = canvas.toDataURL('image/png');
+            if (!dataUrl.startsWith('data:image/png')) throw new Error('No image was exported');
 
             // Try Web Share API with files first
             if (navigator.canShare) {
@@ -744,6 +751,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             link.click();
         } catch (error) {
             console.error('Error generating image:', error);
+            setImageExportError('The quote card couldn’t be downloaded. Try again.');
         } finally {
             setIsGenerating(false);
         }
@@ -946,6 +954,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 />
                             </div>
 
+                            {imageExportError && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
                             <button
                                 onClick={() => handleDownloadCanvas(quoteCanvasRef.current, 'quote')}
                                 disabled={isGenerating}
