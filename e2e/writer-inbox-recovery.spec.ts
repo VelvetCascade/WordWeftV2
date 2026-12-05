@@ -76,6 +76,8 @@ test('returning from a passage keeps the writer inbox filter and previous-visit 
   const comment = { id: 'comment', bookId, chapterId: chapter.id, userId: 'reader',
     user: { id: 'reader', name: 'Reader' }, parentId: null, paragraphIndex: null,
     content: 'A new message since the last visit.', createdAt: '2026-12-02T12:00:00Z' };
+  const subReply = { ...comment, id: 'reader-reply', parentId: comment.id, content: 'A nested reader reply.' };
+  const answer = { ...subReply, id: 'writer-reply', parentId: subReply.id, userId: writer.id, user: writer, content: 'A nested writer answer.' };
   await page.addInitScript(() => {
     localStorage.setItem('wordweft_jwt', 'inbox-return-fixture');
     localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
@@ -93,7 +95,7 @@ test('returning from a passage keeps the writer inbox filter and previous-visit 
       bookId, bookTitle: book.title, chapterId: chapter.id, chapterTitle: chapter.title, chapterIndex: 0,
       access: 'FULL', content: '<p>The opening passage.</p>', previewWordCount: 3, fullWordCount: 3,
     } });
-    if (path.endsWith('/comments')) return route.fulfill({ json: [comment] });
+    if (path.endsWith('/comments')) return route.fulfill({ json: [comment, subReply, answer] });
     if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
     if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
     if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
@@ -112,4 +114,7 @@ test('returning from a passage keeps the writer inbox filter and previous-visit 
   await expect(filter).toHaveAttribute('aria-pressed', 'true');
   await expect(story).toHaveValue(bookId);
   await expect(page.getByText(comment.content)).toBeVisible();
+  await expect(page.getByText(answer.content)).toBeVisible();
+  await page.getByRole('button', { name: 'Replied', exact: true }).click();
+  await expect(page.getByText(answer.content)).toBeVisible();
 });

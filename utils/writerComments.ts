@@ -43,11 +43,39 @@ export async function loadWriterComments(
         partialFailure: failedTargets.length > 0, failedTargets };
 }
 
+/** Group chapter comments under the original thread, including replies to replies. */
+export function writerThreadReplies(comments: readonly ReaderComment[]): Map<string, ReaderComment[]> {
+    const byId = new Map(comments.map(comment => [comment.id, comment]));
+    const roots = new Map<string, string | null>();
+    const replies = new Map<string, ReaderComment[]>();
+    for (const comment of comments) {
+        let cursor = comment;
+        const path = new Set<string>();
+        let rootId: string | null = null;
+        while (!path.has(cursor.id)) {
+            if (roots.has(cursor.id)) { rootId = roots.get(cursor.id) ?? null; break; }
+            path.add(cursor.id);
+            if (!cursor.parentId) { rootId = cursor.id; break; }
+            const parent = byId.get(cursor.parentId);
+            if (!parent || parent.bookId !== cursor.bookId || parent.chapterId !== cursor.chapterId) break;
+            cursor = parent;
+        }
+        for (const id of path) roots.set(id, rootId);
+        if (rootId && rootId !== comment.id) {
+            const existing = replies.get(rootId);
+            if (existing) existing.push(comment);
+            else replies.set(rootId, [comment]);
+        }
+    }
+    return replies;
+}
+
 export type WriterInboxFilter = 'all' | 'new' | 'unanswered' | 'replied';
 /** Replies by other readers do not resolve the writer's inbox. New means reader activity since the previous visit. */
 export function filterWriterComments(comments: readonly ReaderComment[], writerId: string, filter: WriterInboxFilter, bookId = '', lastVisit: string | null = null): ReaderComment[] {
+    const byThread = writerThreadReplies(comments);
     return comments.filter(comment => !comment.parentId && comment.userId !== writerId && (!bookId || comment.bookId === bookId)).filter(comment => {
-        const replies = comments.filter(reply => reply.parentId === comment.id);
+        const replies = byThread.get(comment.id) ?? [];
         const replied = replies.some(reply => reply.userId === writerId);
         if (filter === 'replied') return replied;
         if (filter === 'unanswered') return !replied;

@@ -10,7 +10,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { DisclosureMenu } from '../components/DisclosureMenu';
 import { navigatePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { loadWriterComments, writerCommentTargets, filterWriterComments, writerCommentPath, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
+import { loadWriterComments, writerCommentTargets, filterWriterComments, writerCommentPath, writerThreadReplies, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
 
 import { WriterReplyForm } from '../components/WriterReplyForm';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
@@ -168,6 +168,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         updateHistoryState({ wordWeftWriterInbox: { userId: currentUser.id, filter: inboxFilter, bookId: inboxBookId, lastVisit: lastInboxVisit } });
     }, [view, currentUser.id, inboxFilter, inboxBookId, lastInboxVisit]);
     const inboxComments = filterWriterComments(comments,currentUser.id,inboxFilter,inboxBookId,lastInboxVisit);
+    const inboxReplies = useMemo(() => writerThreadReplies(comments), [comments]);
 
     const handleUnpublish = async () => {
         if (!unpublishTarget || pendingBookId) return;
@@ -216,7 +217,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 <p className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
                 {commentsError&&<div role="alert" className="ww-studio-alert">{commentsError}<button onClick={()=>setCommentsRefresh(value=>value+1)}>Try again</button></div>}
                 {commentsLoading&&<p role="status">Loading reader conversations…</p>}
-                {inboxComments.map(comment=><article className="ww-studio-comment ww-arrive-quiet" key={comment.id}><header><span className="ww-studio-avatar">{comment.user.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')}</span><div><strong>{comment.user.name}</strong><p>{comment.bookTitle} · {comment.chapterTitle}</p><a href={writerCommentPath(comment)} className="ww-studio-text-link">{comment.paragraphIndex!=null?`Open passage ${comment.paragraphIndex+1}`:'Open chapter'}</a></div><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString()}</time></header><p className="ww-studio-comment-content">{comment.content}</p>{comments.filter(reply=>reply.parentId===comment.id).map(reply=><div className="ww-studio-comment-reply" key={reply.id}><strong>{reply.user.name}</strong><p>{reply.content}</p></div>)}{replyTarget?.id===comment.id?<WriterReplyForm key={comment.id} ownerId={currentUser.id} thread={comment} onCancel={()=>setReplyTarget(null)} onSent={reply => keepSentReply(comment, reply)}/>:<button className="ww-studio-text-link" onClick={()=>setReplyTarget(comment)}><MessageCircle size={16}/>Reply</button>}</article>)}
+                {inboxComments.map(comment=><article className="ww-studio-comment ww-arrive-quiet" key={comment.id}><header><span className="ww-studio-avatar">{comment.user.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')}</span><div><strong>{comment.user.name}</strong><p>{comment.bookTitle} · {comment.chapterTitle}</p><a href={writerCommentPath(comment)} className="ww-studio-text-link">{comment.paragraphIndex!=null?`Open passage ${comment.paragraphIndex+1}`:'Open chapter'}</a></div><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString()}</time></header><p className="ww-studio-comment-content">{comment.content}</p>{(inboxReplies.get(comment.id) ?? []).map(reply=><div className="ww-studio-comment-reply" key={reply.id}><strong>{reply.user.name}</strong><p>{reply.content}</p></div>)}{replyTarget?.id===comment.id?<WriterReplyForm key={comment.id} ownerId={currentUser.id} thread={comment} onCancel={()=>setReplyTarget(null)} onSent={reply => keepSentReply(comment, reply)}/>:<button className="ww-studio-text-link" onClick={()=>setReplyTarget(comment)}><MessageCircle size={16}/>Reply</button>}</article>)}
                 {!commentsLoading&&!inboxComments.length&&<div className="ww-studio-empty"><MessageCircle size={34}/><h3>{comments.length?'No comments match these filters.':'No reader comments yet.'}</h3><p>{comments.length?'Try All comments or choose another story.':'Publish and share a chapter to invite a conversation.'}</p>{comments.length?<button className="ww-studio-text-link" onClick={()=>{setInboxFilter('all');setInboxBookId('');}}>Show all comments</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
             </section>}
             {shareBook && <ShareModal isOpen onClose={() => setShareBook(null)} book={shareBook} shareTextOverride={`Read my story '${shareBook.title}' on WordWeft.`} />}

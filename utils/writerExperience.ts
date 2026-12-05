@@ -1,5 +1,5 @@
 import type { Book } from '../types';
-import type { ReaderComment } from './writerComments';
+import { writerThreadReplies, type ReaderComment } from './writerComments.ts';
 
 export interface WriterGuideProgress { characters: boolean; mentions: boolean; atmosphere: boolean; planning: boolean; }
 /** Milestones describe saved work, never clicks or device-wide preferences. */
@@ -15,8 +15,10 @@ export function writerMilestones(books: readonly Book[], guide: WriterGuideProgr
 }
 export function readerConversationStats(comments: readonly ReaderComment[], writerId: string) {
     const threads = comments.filter(comment => !comment.parentId && comment.userId !== writerId);
-    const replied = new Set(comments.filter(comment => comment.userId === writerId && comment.parentId).map(comment => comment.parentId));
-    return { conversations: threads.length, unanswered: threads.filter(thread => !replied.has(thread.id)).length, readerMessages: comments.filter(comment => comment.userId !== writerId).length };
+    const replies = writerThreadReplies(comments);
+    return { conversations: threads.length,
+        unanswered: threads.filter(thread => !replies.get(thread.id)?.some(reply => reply.userId === writerId)).length,
+        readerMessages: comments.filter(comment => comment.userId !== writerId).length };
 }
 /** Public/scheduled slots remain fixed so reading progress and release order stay intact. */
 export function movePrivateChapter(booksChapters: Book['chapters'], chapterId: string, direction: -1 | 1): string[] | null {

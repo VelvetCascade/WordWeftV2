@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Book, Comment } from '../types.ts';
-import { loadWriterComments, writerCommentTargets } from '../utils/writerComments.ts';
+import { filterWriterComments, loadWriterComments, writerCommentTargets } from '../utils/writerComments.ts';
 
 const targets = Array.from({ length: 12 }, (_, index) => ({ bookId: 'book', bookTitle: 'A story', chapterId: `chapter-${index}`, chapterTitle: `Chapter ${index}`, commentCount: 1 }));
 const comment = (chapterId: string, createdAt = '2026-01-01T00:00:00Z'): Comment => ({ id: `comment-${chapterId}`, bookId: 'book', chapterId, content: 'A thought', createdAt, paragraphIndex: null, parentId: null, userId: 'reader', user: { id: 'reader', name: 'Reader', avatarUrl: '' } });
@@ -70,4 +70,16 @@ test('only published chapters with comments enter the queue and unrelated stats 
     assert.equal(JSON.stringify(writerCommentTargets(updated)), JSON.stringify(before));
     books[0].chapters[0].commentCount++;
     assert.notEqual(JSON.stringify(writerCommentTargets(books)), JSON.stringify(before));
+});
+
+test('an author reply to a nested comment answers the original reader thread', () => {
+    const base = { ...comment('chapter-0'), bookTitle: 'Story', chapterTitle: 'First chapter' };
+    const root = { ...base, id: 'root' };
+    const readerReply = { ...base, id: 'reader-reply', parentId: 'root' };
+    const authorReply = { ...base, id: 'author-reply', parentId: 'reader-reply', userId: 'writer' };
+    const newReaderReply = { ...base, id: 'new-reader-reply', parentId: 'author-reply', createdAt: '2026-03-02T00:00:00Z' };
+    const thread = [newReaderReply, authorReply, readerReply, root];
+    assert.deepEqual(filterWriterComments(thread, 'writer', 'replied').map(item => item.id), ['root']);
+    assert.deepEqual(filterWriterComments(thread, 'writer', 'unanswered'), []);
+    assert.deepEqual(filterWriterComments(thread, 'writer', 'new', '', '2026-03-01T00:00:00Z').map(item => item.id), ['root']);
 });
