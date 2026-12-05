@@ -454,6 +454,7 @@ export type NavigateTo = (page: Page) => void;
 export interface ChapterProgress {
   progress: number; // 0-100
   scrollPosition: number;
+  paragraphIndex?: number | null;
 }
 
 export interface BookProgress {

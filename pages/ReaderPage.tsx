@@ -26,7 +26,7 @@ import { readLampMode, type LampReadingMode } from '../utils/lampReading';
 import { ReaderLamp } from '../components/ReaderLamp';
 import { ReaderStoryBibleDialog } from '../components/ReaderStoryBible';
 import { manuscriptProgress } from '../utils/readerProgress';
-import { isReadingFinished, mergeReadingSnapshots } from '../utils/readingJourney';
+import { isReadingParagraphIndex, isReadingFinished, mergeReadingSnapshots } from '../utils/readingJourney';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 import { ReaderSignInGate } from '../components/ReaderSignInGate';
 import { consumeReaderResumeIntent, readerChapterPath, saveReaderAuthIntent, type ReaderAuthView } from '../utils/readerAuthIntent';
@@ -276,6 +276,20 @@ const CommentDrawer: React.FC<{
     );
 };
 
+const readingAnchorTop = () => Math.min(145, Math.round(window.innerHeight / 3));
+
+function visibleReadingParagraph(manuscript: HTMLElement): number | undefined {
+    const { left, right } = manuscript.getBoundingClientRect();
+    const x = (Math.max(0, left) + Math.min(window.innerWidth - 1, right)) / 2;
+    const y = readingAnchorTop();
+    for (const offset of [0, 24, 48]) {
+        const block = document.elementFromPoint(x, y + offset)?.closest('.reader-comment-block');
+        if (!block || !manuscript.contains(block)) continue;
+        const index = Number(block.id.replace(/^paragraph-/, ''));
+        if (block.id.startsWith('paragraph-') && isReadingParagraphIndex(index)) return index;
+    }
+}
+
 export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, chapterId, currentUser, onUserUpdate }) => {
     const { theme: globalTheme } = useTheme();
     const [initialReaderPreferences] = useState(() => {
@@ -363,7 +377,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const moodContentRef = useRef<HTMLDivElement>(null);
     const saveProgressTimeoutRef = useRef<number | null>(null);
     const hasRecordedView = useRef<string | null>(null);
-    const observedProgressRef = useRef(new Map<string, { progress: number; scrollPosition: number; revision: number; dirty: boolean }>());
+    const observedProgressRef = useRef(new Map<string, { progress: number; scrollPosition: number; paragraphIndex?: number; revision: number; dirty: boolean }>());
     const activeChapterRef = useRef<string | undefined>(undefined);
     const readerMountedRef = useRef(true);
     const commentsRequestRef = useRef<{ chapterId: string; additions: Comment[] } | null>(null);
@@ -563,8 +577,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const previous = observedProgressRef.current.get(chapter.id);
         const progress = Math.max(previous?.progress ?? 0, calculateProgress());
         const scrollPosition = Math.max(0, Math.round(window.scrollY));
-        const changed = !previous || Math.abs(progress - previous.progress) > 0.01 || scrollPosition !== previous.scrollPosition;
-        const observation = { progress, scrollPosition, revision: (previous?.revision ?? 0) + (changed ? 1 : 0), dirty: !!previous?.dirty || changed };
+        const paragraphIndex = visibleReadingParagraph(moodContentRef.current);
+        const changed = !previous || Math.abs(progress - previous.progress) > 0.01
+            || scrollPosition !== previous.scrollPosition || paragraphIndex !== previous.paragraphIndex;
+        const observation = { progress, scrollPosition, paragraphIndex, revision: (previous?.revision ?? 0) + (changed ? 1 : 0), dirty: !!previous?.dirty || changed };
         observedProgressRef.current.set(chapter.id, observation);
         setScrollProgress(calculateProgress());
         return observation;
@@ -575,16 +591,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (observe && activeChapterRef.current === chapter.id) observeProgress();
         const observation = observedProgressRef.current.get(chapter.id);
         if (!observation?.dirty) return;
-        const { progress, scrollPosition, revision } = observation;
+        const { progress, scrollPosition, paragraphIndex, revision } = observation;
         observation.dirty = false;
-        const snapshot = { chapterId: chapter.id, chapterIndex: currentChapterIndex, progress, scrollPosition, timestamp: Date.now() };
+        const snapshot = { chapterId: chapter.id, chapterIndex: currentChapterIndex, progress, scrollPosition, paragraphIndex, timestamp: Date.now() };
         const stillHere = () => readerMountedRef.current && activeChapterRef.current === chapter.id;
         if (stillHere()) {
             setProgressSaveState('saving');
             setReadingProgress(previous => mergeReadingSnapshots(previous, [snapshot], book.chapters));
         }
         // This immediately records an immutable pending snapshot before the request leaves the page.
-        void api.saveReadingProgress(currentUser.id, book, currentChapterIndex, scrollPosition, progress).then(() => {
+        void api.saveReadingProgress(currentUser.id, book, currentChapterIndex, scrollPosition, progress, paragraphIndex).then(() => {
             if (stillHere()) {
                 const latest = observedProgressRef.current.get(chapter.id);
                 // API events reflect every chapter in the book, including older failed saves.
@@ -634,7 +650,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const alreadyMoved = observation.revision > 0;
             observation.progress = Math.max(observation.progress, savedChapter?.progress ?? 0);
             if (!alreadyMoved && resumedChapterId !== id) {
-                observation.scrollPosition = (savedChapter?.progress ?? 0) >= 90 ? 0 : savedChapter?.scrollPosition ?? 0;
+                const finished = (savedChapter?.progress ?? 0) >= 90;
+                const index = savedChapter?.paragraphIndex;
+                const block = !finished && isReadingParagraphIndex(index) ? document.getElementById(`paragraph-${index}`) : null;
+                if (block && moodContentRef.current?.contains(block)) {
+                    observation.paragraphIndex = index ?? undefined;
+                    observation.scrollPosition = Math.max(0, window.scrollY + block.getBoundingClientRect().top - readingAnchorTop());
+                } else {
+                    observation.scrollPosition = finished ? 0 : savedChapter?.scrollPosition ?? 0;
+                }
                 window.scrollTo({ top: observation.scrollPosition, behavior: 'instant' });
             }
             setScrollProgress(calculateProgress());

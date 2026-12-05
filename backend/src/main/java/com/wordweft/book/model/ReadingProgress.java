@@ -44,5 +44,6 @@ public class ReadingProgress {
     public static class ChapterProgressItem {
         private int progress;
         private int scrollPosition;
+        private Integer paragraphIndex;
     }
 }

@@ -116,6 +116,7 @@ public class ReadingProgressService {
         Document chapter = new Document(chapterPath + ".progress",
                 expression("$max", ifNull("$" + chapterPath + ".progress", 0), request.progress()))
                 .append(chapterPath + ".scrollPosition", request.chapterScroll())
+                .append(chapterPath + ".paragraphIndex", request.paragraphIndex())
                 .append("lastReadChapterId", literal(request.chapterId()))
                 .append("lastReadChapterIndex", chapterIndex)
                 .append("lastReadScrollPosition", request.scrollPosition())
@@ -237,7 +238,11 @@ public class ReadingProgressService {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 
-    public record SaveRequest(String bookId, String chapterId, int progress, int scrollPosition, int chapterScroll) {
+    public record SaveRequest(String bookId, String chapterId, int progress, int scrollPosition, int chapterScroll, Integer paragraphIndex) {
+        public SaveRequest(String bookId, String chapterId, int progress, int scrollPosition, int chapterScroll) {
+            this(bookId, chapterId, progress, scrollPosition, chapterScroll, null);
+        }
+
         public static SaveRequest from(Map<String, Object> payload) {
             if (payload == null) throw badRequest("Reading progress is required.");
             String bookId = identifier(payload.get("bookId"), "bookId");
@@ -249,7 +254,9 @@ public class ReadingProgressService {
             int scroll = integer(payload.get("scrollPosition"), "scrollPosition", Integer.MAX_VALUE);
             int chapterScroll = integer(chapter.get("scroll"), "chapterData.scroll", Integer.MAX_VALUE);
             if (payload.containsKey("chapterIndex")) integer(payload.get("chapterIndex"), "chapterIndex", Integer.MAX_VALUE);
-            return new SaveRequest(bookId, chapterId, progress, scroll, chapterScroll);
+            Integer paragraphIndex = chapter.get("paragraphIndex") == null ? null
+                    : integer(chapter.get("paragraphIndex"), "chapterData.paragraphIndex", 100000);
+            return new SaveRequest(bookId, chapterId, progress, scroll, chapterScroll, paragraphIndex);
         }
 
         private static String identifier(Object value, String field) {

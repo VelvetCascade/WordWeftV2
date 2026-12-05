@@ -3,7 +3,7 @@
 import type { User, Book, Review, Shelf, LibraryBook, Chapter, ChapterRevision, ChapterContentResult, PassageBookmark, BookProgress, Author, Comment, Character, Scene, StoryBibleEntry, Note, AppNotification, NotificationPreferences, SearchAutocompleteResponse, SearchFullResponse, ContentReport, ReportTargetType, ReportCategory, WriterAnalytics, HookFeedResponse, ReadingChallenge, GenreEvent, FoundingWriterApplication, FoundingWriterApplicationStatus, FoundingWriterApplicationSubmission } from '../types';
 import { invalidateAuthSession, JWT_STORAGE_KEY, shouldInvalidateAuthSession } from '../utils/authSession';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
-import { mergeReadingSnapshots, type ReadingSnapshot } from '../utils/readingJourney';
+import { isReadingParagraphIndex, mergeReadingSnapshots, type ReadingSnapshot } from '../utils/readingJourney';
 
 export { AUTH_SESSION_INVALID_EVENT } from '../utils/authSession';
 
@@ -761,7 +761,9 @@ function progressState(userId: string, bookId: string): ProgressState {
                 if (typeof item.chapterId === 'string' && Number.isInteger(item.chapterIndex) && item.chapterIndex >= 0
                     && Number.isFinite(item.progress) && item.progress >= 0 && item.progress <= 100
                     && Number.isFinite(item.scrollPosition) && item.scrollPosition >= 0 && Number.isFinite(item.timestamp)) {
-                    state.pending.set(item.chapterId, item);
+                    const { paragraphIndex, ...snapshot } = item;
+                    state.pending.set(item.chapterId, isReadingParagraphIndex(paragraphIndex)
+                        ? { ...snapshot, paragraphIndex } : snapshot);
                 }
             }
             if (Array.isArray(saved?.chapters)) state.chapters = saved.chapters.filter((item: any) => typeof item.id === 'string' && typeof item.status === 'string');
@@ -798,7 +800,8 @@ function enqueueProgress(userId: string, bookId: string, state: ProgressState, s
         const response = await fetch(`${API_BASE_URL}/reading/progress`, {
             method: 'POST', headers, keepalive: true,
             body: JSON.stringify({ bookId, chapterIndex: snapshot.chapterIndex, scrollPosition: snapshot.scrollPosition,
-                chapterData: { id: snapshot.chapterId, progress: snapshot.progress, scroll: snapshot.scrollPosition } }),
+                chapterData: { id: snapshot.chapterId, progress: snapshot.progress, scroll: snapshot.scrollPosition,
+                    ...(snapshot.paragraphIndex !== undefined ? { paragraphIndex: snapshot.paragraphIndex } : {}) } }),
         });
         if (headers.Authorization !== getHeaders().Authorization) throw new ApiError('Your account changed. Reopen the story in your current account.', 409, 'session_changed');
         // Older progress acknowledgements return JSON null; merge the saved snapshot.
@@ -890,7 +893,7 @@ export async function getAllReadingProgress(userId: string): Promise<Record<stri
     return result;
 }
 
-export async function saveReadingProgress(userId: string, book: Book, chapterIndex: number, scrollPosition: number, progressPercentage: number): Promise<void> {
+export async function saveReadingProgress(userId: string, book: Book, chapterIndex: number, scrollPosition: number, progressPercentage: number, paragraphIndex?: number): Promise<void> {
     const chapter = book.chapters[chapterIndex];
     if (!chapter || chapter.status !== 'published' || !Number.isFinite(progressPercentage) || !Number.isFinite(scrollPosition)) return;
     const state = progressState(userId, book.id);
@@ -902,6 +905,7 @@ export async function saveReadingProgress(userId: string, book: Book, chapterInd
         chapterId: chapter.id, chapterIndex,
         progress: Math.min(100, Math.max(0, Math.round(progressPercentage), state.pending.get(chapter.id)?.progress ?? 0, state.server?.chapters?.[chapter.id]?.progress ?? 0)),
         scrollPosition: Math.max(0, Math.round(scrollPosition)),
+        ...(isReadingParagraphIndex(paragraphIndex) ? { paragraphIndex } : {}),
         timestamp: snapshotTime = Math.max(Date.now(), snapshotTime + 1),
     };
     state.pending.set(chapter.id, snapshot);

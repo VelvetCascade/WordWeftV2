@@ -27,11 +27,16 @@ export function resumeChapterIndex(chapters: ReadableChapter[], progress?: BookP
         ?? readable[0]).index;
 }
 
+export function isReadingParagraphIndex(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100000;
+}
+
 export interface ReadingSnapshot {
     chapterId: string;
     chapterIndex: number;
     progress: number;
     scrollPosition: number;
+    paragraphIndex?: number;
     timestamp: number;
 }
 
@@ -42,7 +47,11 @@ export function mergeReadingSnapshots(server: BookProgress | null, snapshots: Re
     if (!valid.length) return server;
     const merged = { ...(server?.chapters ?? {}) };
     for (const snapshot of [...valid].sort((left, right) => left.timestamp - right.timestamp)) {
-        merged[snapshot.chapterId] = { progress: Math.max(merged[snapshot.chapterId]?.progress ?? 0, snapshot.progress), scrollPosition: snapshot.scrollPosition };
+        merged[snapshot.chapterId] = {
+            progress: Math.max(merged[snapshot.chapterId]?.progress ?? 0, snapshot.progress),
+            scrollPosition: snapshot.scrollPosition,
+            ...(snapshot.paragraphIndex !== undefined ? { paragraphIndex: snapshot.paragraphIndex } : {}),
+        };
     }
     const latest = valid.reduce((left, right) => left.timestamp > right.timestamp ? left : right);
     const published = chapters?.filter(chapter => chapter.status === 'published');
