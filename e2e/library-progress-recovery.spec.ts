@@ -179,12 +179,13 @@ test('a shelf action error is not hidden by an unrelated reading progress outage
   await expect(progressError.getByRole('button', { name: 'Retry' })).toBeVisible();
   await page.getByRole('button', { name: /^All stories/ }).click();
   await page.getByRole('button', { name: 'Remove The last shelf from library' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove book' }).click();
-  const removalError = page.getByRole('alert').filter({ hasText: 'The book could not be removed.' });
+  const dialog = page.getByRole('alertdialog', { name: 'Remove this book?' });
+  await dialog.getByRole('button', { name: 'Remove book' }).click();
+  const removalError = dialog.getByRole('alert').filter({ hasText: 'The book could not be removed.' });
   await expect(removalError).toBeVisible({ timeout: 2500 });
-  await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
-  await removalError.getByRole('button', { name: 'Dismiss' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(removalError).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
   await expect(progressError).toBeVisible();
 });
 
