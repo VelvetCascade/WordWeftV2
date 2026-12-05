@@ -54,10 +54,17 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 const restore = restorePageRef.current;
                 restorePageRef.current = 0;
                 while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
-                    const next = await api.searchFull(q, tab, loadedPage + 1, 12);
-                    if (data.books && next.books) data.books = { ...next.books, items: [...data.books.items, ...next.books.items] };
-                    if (data.authors && next.authors) data.authors = { ...next.authors, items: [...data.authors.items, ...next.authors.items] };
-                    loadedPage++;
+                    try {
+                        const next = await api.searchFull(q, tab, loadedPage + 1, 12);
+                        if (data.books && next.books) data.books = { ...next.books, items: [...data.books.items, ...next.books.items] };
+                        if (data.authors && next.authors) data.authors = { ...next.authors, items: [...data.authors.items, ...next.authors.items] };
+                        loadedPage++;
+                    } catch (restoreError) {
+                        if (!requestGateRef.current.isLatest(requestId)) return;
+                        setLoadingPage(loadedPage + 1);
+                        setSearchError(restoreError instanceof Error ? restoreError.message : 'More results are unavailable. Please try again.');
+                        break;
+                    }
                 }
             }
             if (!requestGateRef.current.isLatest(requestId)) return;

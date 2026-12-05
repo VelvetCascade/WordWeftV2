@@ -21,6 +21,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     const [users, setUsers] = useState<Author[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
     const [retry, setRetry] = useState(0);
     const [pendingUsers, setPendingUsers] = useState<Set<string>>(new Set());
 
@@ -29,6 +30,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             let active = true;
             setIsLoading(true);
             setError('');
+            setFollowErrors({});
             const fetchFn = type === 'followers' ? api.getUserFollowers : api.getUserFollowing;
             fetchFn(userId).then(data => {
                 if (active) setUsers(data);
@@ -47,14 +49,14 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
         if (!viewerId) { onClose(); onSignIn(); return; }
         if (user.id === viewerId || pendingUsers.has(user.id)) return;
         const nextFollowing = !user.isFollowing;
-        setError('');
+        setFollowErrors(previous => ({ ...previous, [user.id]: '' }));
         setPendingUsers(previous => new Set(previous).add(user.id));
         try {
             if (user.isFollowing) await api.unfollowUser(user.id);
             else await api.followUser(user.id);
             setUsers(prev => prev.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
         } catch (failure) {
-            setError(failure instanceof Error ? failure.message : 'This follow could not be updated.');
+            setFollowErrors(previous => ({ ...previous, [user.id]: failure instanceof Error ? failure.message : 'This follow could not be updated.' }));
         } finally {
             setPendingUsers(previous => {
                 const next = new Set(previous);
@@ -85,7 +87,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     ) : (
                         <div className="space-y-1">
                             {users.map(user => (
-                                <div key={user.id} className="ww-connection-row ww-arrive-quiet flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
+                                <React.Fragment key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
                                     <button type="button" className="ww-connection-profile" onClick={() => { onClose(); window.location.hash = `/author/${user.id}`; }}>
                                         <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 rounded-full object-cover" />
                                         <div>
@@ -98,6 +100,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         onClick={() => handleFollowToggle(user)}
                                         disabled={pendingUsers.has(user.id)}
                                         aria-busy={pendingUsers.has(user.id)}
+                                        aria-describedby={followErrors[user.id] ? `follow-error-${user.id}` : undefined}
                                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                                             user.isFollowing
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
@@ -107,6 +110,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         {pendingUsers.has(user.id) ? 'Updating…' : user.isFollowing ? 'Following' : 'Follow'}
                                     </button>}
                                 </div>
+                                {followErrors[user.id] && <p id={`follow-error-${user.id}`} role="alert" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{followErrors[user.id]}</p>}
+                                </React.Fragment>
                             ))}
                         </div>
                     )}

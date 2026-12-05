@@ -82,7 +82,7 @@ export const FeaturesPage: React.FC = () => {
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'features_view'); }, []);
     return <div className="wv-support wv-features">
-        <WritingDemoModal isOpen={demoOpen} onClose={() => setDemoOpen(false)} onStartWriting={() => { setDemoOpen(false); window.location.hash = '/auth'; }} />
+        <WritingDemoModal isOpen={demoOpen} onClose={() => setDemoOpen(false)} onStartWriting={() => { setDemoOpen(false); window.location.hash = '/write'; }} />
         <main className="wv-support-shell">
             <header className="wv-feature-hero"><div className="wv-pagehead"><p className="wv-eyebrow">Read. Write. Return.</p><h1>Stories worth reading.<br />Tools for making yours.</h1><p className="wv-lead">Discover original fiction, follow writers, and draft your own work with chapters, characters and notes in one place.</p><div className="wv-actions"><button type="button" onClick={() => setDemoOpen(true)} className="wv-button wv-button-primary"><PenLine size={17} /> See the writing workspace</button><a href="/category" className="wv-button"><BookOpen size={17} /> Browse stories</a></div><p className="wv-feature-note">Free to begin. You keep ownership of your work.</p></div><img src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-feature-art" /></header>
             <nav className="wv-feature-nav" aria-label="Explore features">{[['reader', 'Reading'], ['worldbuilding', 'Writing'], ['characters', 'Characters'], ['spoiler', 'Spoilers'], ['mood', 'Atmosphere'], ['search', 'Search']].map(([id, label]) => <a href={`#${id}`} key={id}>{label}<ChevronDown size={14} /></a>)}</nav>

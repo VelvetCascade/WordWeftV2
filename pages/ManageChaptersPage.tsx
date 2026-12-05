@@ -815,10 +815,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     }
 
     const progressCopy = importProgressCopy({ phase: importPhase, percent: importPercent, elapsedSeconds: importElapsedSeconds });
-    const privateChapterCount = book.chapters.filter(chapter => chapter.status !== 'published').length;
+    const privateChapterCount = book.chapters.filter(chapter => chapter.status === 'draft').length;
+    const scheduledChapterCount = book.chapters.filter(chapter => chapter.status === 'scheduled').length;
     const workspaceTitle = { chapters: book.title, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
     const workspaceDescription = {
-        chapters: `${publishedChapterCount} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount} private ${privateChapterCount === 1 ? 'draft' : 'drafts'} · ${totalWords.toLocaleString()} words`,
+        chapters: `${publishedChapterCount} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount} scheduled` : ''} · ${totalWords.toLocaleString()} words`,
         characters: 'Build your cast and link character details to your manuscript.',
         scenes: 'Connect your chapters, scenes, and story chronology.',
         bible: 'Build a living world, with chapter-aware reveals for your readers.',

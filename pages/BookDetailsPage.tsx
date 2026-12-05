@@ -89,14 +89,27 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(false);
+    const [isReplySending, setIsReplySending] = useState(false);
+    const [replyError, setReplyError] = useState('');
+    const replyInFlight = useRef(false);
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!replyContent.trim()) return;
-        await onReply(review.id, replyContent);
-        setReplyContent('');
-        setIsReplying(false);
-        setAreRepliesExpanded(true);
+        if (!replyContent.trim() || replyInFlight.current) return;
+        replyInFlight.current = true;
+        setIsReplySending(true);
+        setReplyError('');
+        try {
+            await onReply(review.id, replyContent);
+            setReplyContent('');
+            setIsReplying(false);
+            setAreRepliesExpanded(true);
+        } catch {
+            setReplyError('Your reply could not be posted. Please try again.');
+        } finally {
+            replyInFlight.current = false;
+            setIsReplySending(false);
+        }
     };
 
     return (
@@ -126,7 +139,8 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                     <div className="flex items-center gap-4 mt-4">
                         {currentUser && (
                             <button
-                                onClick={() => setIsReplying(!isReplying)}
+                                disabled={isReplySending}
+                                onClick={() => { setReplyError(''); setIsReplying(!isReplying); }}
                                 className="text-sm font-semibold text-gray-500 hover:text-accent dark:text-gray-400 dark:hover:text-accent flex items-center gap-1 transition-colors"
                             >
                                 <ArrowUturnLeftIcon className="w-4 h-4" /> Reply
@@ -150,15 +164,17 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                 <div className="flex-1">
                                     <textarea
                                         value={replyContent}
-                                        onChange={e => setReplyContent(e.target.value)}
+                                        onChange={e => { setReplyContent(e.target.value); setReplyError(''); }}
+                                        readOnly={isReplySending}
                                         placeholder="Write a reply..."
                                         className="w-full p-3 rounded-xl border border-gray-300 dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body focus:ring-2 focus:ring-accent text-sm resize-none"
                                         rows={2}
                                         autoFocus
                                     />
+                                    {replyError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{replyError}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
-                                        <button type="button" onClick={() => setIsReplying(false)} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg">Cancel</button>
-                                        <button type="submit" disabled={!replyContent.trim()} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50">Post Reply</button>
+                                        <button type="button" disabled={isReplySending} onClick={() => { setReplyError(''); setIsReplying(false); }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">Cancel</button>
+                                        <button type="submit" disabled={isReplySending || !replyContent.trim()} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
                                     </div>
                                 </div>
                             </div>
