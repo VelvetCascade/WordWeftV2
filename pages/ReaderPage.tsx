@@ -178,9 +178,12 @@ const CommentDrawer: React.FC<{
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => void;
 }> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, paragraphIndex, paragraphText, onAddComment, onReportComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
-    const [newComment, setNewComment] = useState('');
+    const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+    // All and Chapter both post at chapter level; passage composers have distinct drafts.
+    const draftKey = paragraphIndex === null ? 'chapter' : `passage:${paragraphIndex}`;
+    const newComment = commentDrafts[draftKey] ?? '';
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitError, setSubmitError] = useState('');
+    const [submitError, setSubmitError] = useState<{ key: string; message: string } | null>(null);
     const dialogRef = useDialog(isOpen, onClose);
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
@@ -199,12 +202,17 @@ const CommentDrawer: React.FC<{
         if (!newComment.trim() || submittingRef.current) return;
         submittingRef.current = true;
         setIsSubmitting(true);
-        setSubmitError('');
+        setSubmitError(null);
         try {
             await onAddComment(newComment, null);
-            setNewComment('');
+            setCommentDrafts(current => {
+                if (current[draftKey] !== newComment) return current;
+                const remaining = { ...current };
+                delete remaining[draftKey];
+                return remaining;
+            });
         } catch (error) {
-            setSubmitError(error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.');
+            setSubmitError({ key: draftKey, message: error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.' });
         } finally { submittingRef.current = false; setIsSubmitting(false); }
     };
 
@@ -252,12 +260,15 @@ const CommentDrawer: React.FC<{
 
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
                     {scope === 'passage' && paragraphIndex === null ? <p>Select a passage thread above to reply, or open a passage in the chapter.</p> : <form onSubmit={handleSubmit}>
-                        {submitError && <p role="alert" className="reader-thread-error">{submitError}</p>}
+                        {submitError?.key === draftKey && <p role="alert" className="reader-thread-error">{submitError.message}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <textarea
                             id="reader-new-comment"
                             value={newComment}
-                            onChange={e => setNewComment(e.target.value)}
+                            onChange={event => {
+                                const value = event.target.value;
+                                setCommentDrafts(current => ({ ...current, [draftKey]: value }));
+                            }}
                             placeholder="Start a new discussion..."
                             className="w-full p-3 rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body text-sm focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={3}
@@ -1472,6 +1483,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             </nav> : null}
 
             {chapterContent.access === 'FULL' ? <CommentDrawer
+                key={JSON.stringify([currentUser?.id, book.id, chapter.id])}
                 isOpen={isCommentDrawerOpen}
                 onClose={() => setIsCommentDrawerOpen(false)}
                 comments={comments}
