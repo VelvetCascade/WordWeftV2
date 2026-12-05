@@ -1,0 +1,10 @@
+/* Night's accent is light. A white label almost disappears on it, so use
+   dark reading paper as ink for the primary private-note action. */
+.reader-experience.reader-v2.reader-theme-dark .reader-tools-panel button.reader-tools-primary {
+  background: var(--reader-accent);
+  color: var(--reader-panel-solid);
+}
+
+.reader-experience.reader-v2.reader-theme-dark .reader-tools-panel button.reader-tools-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--reader-accent) 88%, white);
+}
