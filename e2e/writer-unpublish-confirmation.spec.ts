@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test';
+
+test('unpublishing the last public chapter asks before changing visibility', async ({ page }) => {
+  const bookId = 'unpublish-confirmation-story';
+  const chapterId = 'last-public-chapter';
+  const writer = { id: 'confirm-writer', name: 'Fixture Writer', avatarUrl: '', bio: '' };
+  let status = 'published';
+  let changes = 0;
+  const chapter = () => ({ id: chapterId, title: 'The only public chapter', status, wordCount: 180,
+    viewCount: 0, likesCount: 0, commentCount: 0, contentWarnings: [] });
+  const user = () => ({ id: writer.id, username: writer.name, avatarUrl: '', library: [], following: [],
+    hasSeenWritingDemo: true, writtenBooks: [{ id: bookId, title: 'A visibility fixture', author: writer,
+      coverUrl: '', genres: [], tags: [], publicationStatus: 'published', ageRating: 'ALL_AGES', chapters: [chapter()] }],
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('wordweft_jwt', 'unpublish-confirmation-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: user() });
+    if (path === `/api/books/${bookId}/chapters/${chapterId}/status`) {
+      expect(route.request().method()).toBe('PATCH');
+      changes++;
+      status = 'draft';
+      return route.fulfill({ json: user() });
+    }
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto(`/write/book/${bookId}/manage`);
+  const actions = page.locator('summary[aria-label="Actions for The only public chapter"]');
+  const unpublish = page.getByRole('button', { name: 'Unpublish', exact: true });
+  const confirmation = page.getByRole('alertdialog', { name: 'Unpublish this chapter?' });
+  await actions.click();
+  await unpublish.click();
+  await expect(confirmation).toContainText('no published chapters readers can open');
+  expect(changes).toBe(0);
+  await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(confirmation).toBeHidden();
+  expect(changes).toBe(0);
+
+  await actions.click();
+  await unpublish.click();
+  await confirmation.getByRole('button', { name: 'Unpublish chapter', exact: true }).click();
+  await expect.poll(() => changes).toBe(1);
+  await expect(page.locator('.ww-manage-chapter-card')).toContainText('draft');
+});
