@@ -190,9 +190,10 @@ interface BookDetailsPageProps {
     bookId: string;
     currentUser: User | null;
     onUserUpdate: (user: User) => void;
+    onSignInToReview: () => void;
 }
 
-export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate }) => {
+export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate, onSignInToReview }) => {
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
@@ -693,7 +694,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" className="v2-button secondary" onClick={() => setReviewsAttempt(value => value + 1)}>Retry reviews</button></div>}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button onClick={() => window.location.hash = '/auth'}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div className="flex items-center">{[...Array(5)].map((_, index) => <StarIcon key={index} className={`w-4 h-4 ${index < currentUserReview.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}</div><p>{currentUserReview.comment}</p></div> : <div><p>What stayed with you?</p><button onClick={() => openReviewComposer(false)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div className="flex items-center">{[...Array(5)].map((_, index) => <StarIcon key={index} className={`w-4 h-4 ${index < currentUserReview.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}</div><p>{currentUserReview.comment}</p></div> : <div><p>What stayed with you?</p><button onClick={() => openReviewComposer(false)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
                             </div>}
 
                             {/* Other Reviews */}

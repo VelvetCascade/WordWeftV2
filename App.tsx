@@ -70,7 +70,7 @@ export type Page =
   | { name: 'public-catalog'; path: string }
   | { name: 'not-found' }
   | { name: 'category'; genre: string | null }
-  | { name: 'book-details'; bookId: string }
+  | { name: 'book-details'; bookId: string; tab?: 'reviews' }
   | { name: 'reader'; bookId: string; chapterIndex: number; chapterId?: string }
   | { name: 'writer-dashboard' }
   | { name: 'writer-create-book' }
@@ -142,7 +142,7 @@ const App: React.FC = () => {
     switch (target.name) {
       case 'home': window.location.hash = '/home'; break;
       case 'category': window.location.hash = '/category'; break;
-      case 'book-details': window.location.hash = `/book/${target.bookId}`; break;
+      case 'book-details': window.location.hash = `/book/${encodeURIComponent(target.bookId)}${target.tab === 'reviews' ? '?tab=reviews' : ''}`; break;
       case 'reader': window.location.hash = target.chapterId ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}` : `/read/book/${encodeURIComponent(target.bookId)}/chapter/${target.chapterIndex}`; break;
       case 'writer-dashboard': window.location.hash = '/write'; break;
       case 'writer-create-book': window.location.hash = '/write/book/create'; break;
@@ -516,7 +516,7 @@ const App: React.FC = () => {
       case 'category':
         return <CategoryPage genre={page.genre} favoriteGenres={currentUser?.favoriteGenres} />;
       case 'book-details':
-        return <BookDetailsPage bookId={page.bookId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} />;
+        return <BookDetailsPage bookId={page.bookId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignInToReview={() => { setIntendedPage({ name: 'book-details', bookId: page.bookId, tab: 'reviews' }); window.location.hash = '/auth'; }} />;
       case 'reader':
         return <ReaderPage bookId={page.bookId} chapterIndex={page.chapterIndex} chapterId={page.chapterId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} />;
       case 'writer-dashboard':

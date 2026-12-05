@@ -547,6 +547,14 @@
 @media (max-width: 720px) {
   .ww-character-preview-overlay { padding: 0; place-items: end center; }
   .ww-character-preview-panel { width: 100%; max-height: 85dvh; padding: 24px 24px max(24px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
+  .reader-experience.reader-v2 .ww-character-preview-panel > header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-inline: -24px;
+    padding-inline: 24px;
+    background: var(--reader-panel-solid, #FFFEFC);
+  }
 }
 
 .ww-library-v2 .ww-library-resume-actions .ww-library-resume-secondary{background:transparent;border:1px solid var(--ww-line);color:var(--ww-copy);font-size:12px;min-height:44px;padding:9px 12px;box-shadow:none}
