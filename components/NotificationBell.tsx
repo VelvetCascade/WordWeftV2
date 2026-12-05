@@ -2,12 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Bell, BookOpen, CheckCheck, MessageCircle, Reply, Settings, UserRound, X } from 'lucide-react';
 import type { AppNotification, NavigateTo } from '../types';
-import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
-import { notificationCopy } from '../utils/notificationPresentation';
+import { notificationCopy, notificationTarget } from '../utils/notificationPresentation';
 import '../styles/notifications-v2.css';
 
 const getNotificationIcon = (type: string) => {
@@ -29,21 +27,6 @@ const getTimeAgo = (dateStr: string): string => {
     if (hours < 24) return `${hours}h ago`;
     const days = Math.floor(hours / 24);
     return days < 7 ? `${days}d ago` : date.toLocaleDateString();
-};
-
-const getNotificationTarget = (notification: AppNotification): Page | null => {
-    const postId = communityNotificationPostId(notification);
-    if (postId) return { name: 'community-post', postId };
-    switch (notification.type) {
-        case 'NEW_FOLLOWER': return { name: 'author', authorId: notification.entityId };
-        case 'NEW_COMMENT':
-        case 'COMMENT_REPLY':
-        case 'AUTHOR_NEW_CHAPTER':
-            return notification.metadata?.bookId ? { name: 'book-details', bookId: notification.metadata.bookId } : null;
-        case 'AUTHOR_NEW_STORY':
-        case 'BOOK_UPDATE': return { name: 'book-details', bookId: notification.entityId };
-        default: return null;
-    }
 };
 
 interface NotificationBellProps {
@@ -97,7 +80,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             const copy = notificationCopy(notification);
                             return <button className={`v2-notification-item ww-arrive-quiet ${notification.read ? '' : 'is-unread'}`} key={notification.id} onClick={() => {
                                 if (!notification.read) onMarkRead(notification.id);
-                                const target = getNotificationTarget(notification);
+                                const target = notificationTarget(notification);
                                 if (target) { setIsOpen(false); onNavigate(target); }
                             }}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={notification.metadata.actorName || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}

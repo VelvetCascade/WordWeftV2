@@ -71,7 +71,7 @@ export type Page =
   | { name: 'not-found' }
   | { name: 'category'; genre: string | null }
   | { name: 'book-details'; bookId: string }
-  | { name: 'reader'; bookId: string; chapterIndex: number; chapterId?: string }
+  | { name: 'reader'; bookId: string; chapterIndex: number; chapterId?: string; discussionCommentId?: string | null }
   | { name: 'writer-dashboard' }
   | { name: 'writer-create-book' }
   | { name: 'writer-manage-book'; bookId: string }
@@ -154,7 +154,17 @@ const App: React.FC = () => {
       case 'home': window.location.hash = '/home'; break;
       case 'category': window.location.hash = '/category'; break;
       case 'book-details': window.location.hash = `/book/${target.bookId}`; break;
-      case 'reader': window.location.hash = target.chapterId ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}` : `/read/book/${encodeURIComponent(target.bookId)}/chapter/${target.chapterIndex}`; break;
+      case 'reader': {
+        const path = target.chapterId ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
+          : `/read/book/${encodeURIComponent(target.bookId)}/chapter/${target.chapterIndex}`;
+        const query = new URLSearchParams();
+        if (target.discussionCommentId !== undefined) {
+          query.set('discussion', 'all');
+          if (target.discussionCommentId) query.set('comment', target.discussionCommentId);
+        }
+        window.location.hash = query.size ? `${path}?${query}` : path;
+        break;
+      }
       case 'writer-dashboard': window.location.hash = '/write'; break;
       case 'writer-create-book': window.location.hash = '/write/book/create'; break;
       case 'writer-manage-book': window.location.hash = `/write/book/${encodeURIComponent(target.bookId)}/manage`; break;

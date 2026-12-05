@@ -1,9 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import type { AppNotification, NavigateTo } from '../types';
-import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
-import { notificationCopy } from '../utils/notificationPresentation';
+import { notificationCopy, notificationTarget } from '../utils/notificationPresentation';
 import '../styles/notification-toast.css';
 
 interface NotificationToastProps {
@@ -45,25 +43,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
 
     const handleClick = () => {
         onDismiss();
-        const postId = communityNotificationPostId(notification);
-        if (postId) { onNavigate({ name: 'community-post', postId }); return; }
-        // Navigate based on type
-        switch (notification.type) {
-            case 'NEW_FOLLOWER':
-                onNavigate({ name: 'author', authorId: notification.entityId });
-                break;
-            case 'NEW_COMMENT':
-            case 'COMMENT_REPLY':
-            case 'AUTHOR_NEW_CHAPTER':
-                if (notification.metadata?.bookId) {
-                    onNavigate({ name: 'book-details', bookId: notification.metadata.bookId });
-                }
-                break;
-            case 'AUTHOR_NEW_STORY':
-            case 'BOOK_UPDATE':
-                onNavigate({ name: 'book-details', bookId: notification.entityId });
-                break;
-        }
+        const target = notificationTarget(notification);
+        if (target) onNavigate(target);
     };
 
     return (

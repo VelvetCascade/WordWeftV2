@@ -2,12 +2,10 @@ import { Bell, BookOpen, MessageCircle, CornerDownRight, UserPlus, Settings2, Ch
 import '../styles/account-v2.css';
 import React, { useState, useEffect, useCallback } from 'react';
 import type { AppNotification, User, NavigateTo, NotificationPreferences } from '../types';
-import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
+import { notificationCopy, groupNotificationDays, notificationAction, notificationTarget } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 
 interface NotificationsPageProps {
@@ -59,24 +57,6 @@ const getTypeCategory = (type: string): string => {
     if (['NEW_FOLLOWER', 'NEW_COMMENT', 'COMMENT_REPLY'].includes(type)) return 'SOCIAL';
     if (['AUTHOR_NEW_CHAPTER', 'AUTHOR_NEW_STORY', 'BOOK_UPDATE'].includes(type)) return 'STORIES';
     return 'SYSTEM';
-};
-
-const getNotificationTarget = (n: AppNotification): Page | null => {
-    const postId = communityNotificationPostId(n);
-    if (postId) return { name: 'community-post', postId };
-    switch (n.type) {
-        case 'NEW_FOLLOWER':
-            return { name: 'author', authorId: n.entityId };
-        case 'NEW_COMMENT':
-        case 'COMMENT_REPLY':
-        case 'AUTHOR_NEW_CHAPTER':
-            return n.metadata?.bookId ? { name: 'reader', bookId: n.metadata.bookId, chapterId: n.metadata.chapterId || n.entityId, chapterIndex: -1 } : null;
-        case 'AUTHOR_NEW_STORY':
-        case 'BOOK_UPDATE':
-            return { name: 'book-details', bookId: n.entityId };
-        default:
-            return null;
-    }
 };
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
@@ -279,10 +259,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 key={n.id}
                                 onClick={() => {
                                     if (!n.read) onMarkRead(n.id);
-                                    const target = getNotificationTarget(n);
-                                    if (target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)) {
-                                        window.location.hash = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}`;
-                                    } else if (target) navigateTo(target);
+                                    const target = notificationTarget(n);
+                                    if (target) navigateTo(target);
                                 }}
                                 className={`ww-notification-row ww-arrive-quiet ${!n.read ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${!n.read ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt'}`}
                             >
@@ -311,7 +289,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <span className="ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block">
                                         {getTimeAgo(n.createdAt)}
                                     </span>
-                                    {getNotificationTarget(n) && <span className="ww-notification-action">{notificationAction(n.type)} →</span>}
+                                    {notificationTarget(n) && <span className="ww-notification-action">{notificationAction(n.type)} →</span>}
                                 </div>
                                 {/* Unread dot */}
                                 {!n.read && (
