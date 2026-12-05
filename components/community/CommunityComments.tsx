@@ -59,20 +59,33 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ stage: 'first' | 'more'; message: string } | null>(null);
   const [retry, setRetry] = useState(0);
   const generation = useRef(0);
   const { user } = useCommunitySession();
+  const scope = useRef<{ postId: string; viewerId?: string } | null>(null);
   useEffect(() => {
     const controller = new AbortController(); generation.current += 1;
-    setLoading(true); setError(''); setComments([]); setCursor(null); setMore(false);
-    api.getComments(post.id, undefined, controller.signal).then(page => { setComments(page.items); setCursor(page.nextCursor); }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    if (scope.current?.postId !== post.id || scope.current.viewerId !== user?.id) {
+      scope.current = { postId: post.id, viewerId: user?.id };
+      setComments([]);
+    }
+    setLoading(true); setError(null); setCursor(null); setMore(false);
+    api.getComments(post.id, undefined, controller.signal).then(page => {
+      if (controller.signal.aborted) return;
+      // The composer stays available while older comments load. Keep newly sent
+      // comments and local updates newer than this first-page snapshot.
+      setComments(current => mergeById(page.items, current));
+      setCursor(page.nextCursor);
+    }).catch(err => {
+      if (!controller.signal.aborted) setError({ stage: 'first', message: communityError(err) });
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [post.id, retry, user?.id]);
   const loadMore = async () => {
     if (!cursor || more) return;
-    const current = generation.current; setMore(true); setError('');
-    try { const page = await api.getComments(post.id, cursor); if (current === generation.current) { setComments(previous => mergeById(previous, page.items)); setCursor(page.nextCursor); } } catch (err) { if (current === generation.current) setError(communityError(err)); } finally { if (current === generation.current) setMore(false); }
+    const current = generation.current; setMore(true); setError(null);
+    try { const page = await api.getComments(post.id, cursor); if (current === generation.current) { setComments(previous => mergeById(previous, page.items)); setCursor(page.nextCursor); } } catch (err) { if (current === generation.current) setError({ stage: 'more', message: communityError(err) }); } finally { if (current === generation.current) setMore(false); }
   };
   const added = (comment: CommunityComment) => {
     const delta = commentVisibilityDelta(comments.find(item => item.id === comment.id), comment);
@@ -88,6 +101,6 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   return <section className="community-comments"><header><h2>The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
     {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
     {!loading && !comments.length && !error && <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>}
-    {error && <CommunityError message={error} onRetry={comments.length ? loadMore : () => setRetry(value => value + 1)} />}{cursor && <button className="community-button community-load-more" disabled={more} onClick={loadMore}>{more ? 'Loading…' : 'More comments'}</button>}
+    {error && <CommunityError message={error.message} onRetry={error.stage === 'more' ? loadMore : () => setRetry(value => value + 1)} />}{cursor && <button className="community-button community-load-more" disabled={more} onClick={loadMore}>{more ? 'Loading…' : 'More comments'}</button>}
   </section>;
 };
