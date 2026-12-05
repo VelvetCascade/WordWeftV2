@@ -1,0 +1,34 @@
+/* A long author warning must fit the visible reading viewport and scroll
+   without hiding the choice to leave or continue. */
+@media (max-height: 740px) {
+  .reader-experience.reader-v2 .content-disclaimer-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: calc(100dvh - 40px);
+    overflow: hidden;
+  }
+
+  .reader-experience.reader-v2 .content-disclaimer-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .reader-experience.reader-v2 .content-disclaimer-actions {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--ww-line);
+  }
+}
+
+/* The blur should not also blur away the keyboard focus indicator.
+   The hidden words remain transparent until the reader activates them. */
+.reader-experience.reader-v2 .reader-copy .spoiler-text:not(.revealed):not([data-revealed="true"]):not(:has(img, video, svg, canvas, iframe, picture)):focus-visible {
+  filter: none;
+  outline: 2px solid var(--reader-accent);
+  outline-offset: 3px;
+}

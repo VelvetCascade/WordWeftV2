@@ -25,14 +25,16 @@ export const ChapterDisclaimerModal: React.FC<{
     return (
         <div className="content-disclaimer-backdrop" role="presentation">
             <section className="content-disclaimer-card" role="dialog" aria-modal="true" aria-labelledby="content-disclaimer-title">
-                <div className="content-disclaimer-icon" aria-hidden="true">!</div>
-                <AgeRatingBadge rating={rating} />
-                <p className="content-disclaimer-kicker">Before you continue</p>
-                <h2 id="content-disclaimer-title">This chapter contains sensitive material.</h2>
-                <p className="content-disclaimer-context"><strong>{storyTitle}</strong> · {chapterTitle}</p>
-                {warnings.length > 0 && <div className="content-warning-list">{warnings.map(w => <span key={w}>{warningLabel(w)}</span>)}</div>}
-                {note && <blockquote>{note}</blockquote>}
-                <p className="content-disclaimer-help">These labels are supplied by the author to help you make an informed reading choice.</p>
+                <div className="content-disclaimer-body">
+                    <div className="content-disclaimer-icon" aria-hidden="true">!</div>
+                    <AgeRatingBadge rating={rating} />
+                    <p className="content-disclaimer-kicker">Before you continue</p>
+                    <h2 id="content-disclaimer-title">This chapter contains sensitive material.</h2>
+                    <p className="content-disclaimer-context"><strong>{storyTitle}</strong> · {chapterTitle}</p>
+                    {warnings.length > 0 && <div className="content-warning-list">{warnings.map(w => <span key={w}>{warningLabel(w)}</span>)}</div>}
+                    {note && <blockquote>{note}</blockquote>}
+                    <p className="content-disclaimer-help">These labels are supplied by the author to help you make an informed reading choice.</p>
+                </div>
                 <div className="content-disclaimer-actions">
                     <button type="button" onClick={onLeave}>Leave this chapter</button>
                     <button type="button" className="primary" onClick={onContinue}>I understand, continue</button>
