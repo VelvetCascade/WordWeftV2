@@ -1067,12 +1067,21 @@ export interface ManuscriptPreflight {
 
 export async function preflightManuscript(bookId: string, file: File, signal?: AbortSignal): Promise<ManuscriptPreflight> {
     const formData = new FormData(); formData.append('file', file);
-    return uploadFormData<ManuscriptPreflight>(`${API_BASE_URL}/books/${bookId}/import/preflight`, formData, {
+    const preview = await uploadFormData<ManuscriptPreflight | null>(`${API_BASE_URL}/books/${bookId}/import/preflight`, formData, {
         authorization: getHeaders().Authorization, timeoutMs: 180_000, signal,
         networkErrorMessage: 'The manuscript could not reach WordWeft. Check your connection and retry.',
         timeoutErrorMessage: 'The manuscript preview took too long. Please retry.',
         cancelledErrorMessage: 'The manuscript preview was cancelled.',
     });
+    if (!preview || !Array.isArray(preview.chapters) || !Array.isArray(preview.warnings)
+            || preview.chapters.some(chapter => !chapter || typeof chapter.title !== 'string'
+                || !Number.isSafeInteger(chapter.wordCount) || chapter.wordCount < 0)
+            || preview.warnings.some(warning => typeof warning !== 'string')
+            || (preview.embeddedImages !== undefined
+                && (!Number.isSafeInteger(preview.embeddedImages) || preview.embeddedImages < 0))) {
+        throw new ApiError('The manuscript preview was incomplete. Check the manuscript again before importing.', 200, 'invalid_response');
+    }
+    return preview;
 }
 
 export async function undoManuscriptImport(bookId: string, importId: string): Promise<User> {

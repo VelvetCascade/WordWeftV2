@@ -95,6 +95,8 @@ test('canceling a manuscript preview aborts its request and allows a different f
         await gate;
         return route.fulfill({ json: { chapters: [{ title: 'First chapter', wordCount: 8 }], warnings: [] } }).catch(() => {});
       }
+      if (preflights === 3) return route.fulfill({ json: { chapters: [{ title: 'Malformed preview', wordCount: 5 }], warnings: null } });
+      if (preflights === 4) return route.fulfill({ json: { chapters: [{ title: 'Recovered preview', wordCount: 5 }], warnings: [] } });
       return route.fulfill({ json: { chapters: [{ title: 'Second file chapter', wordCount: 10 }], warnings: [] } });
     }
     if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
@@ -113,6 +115,15 @@ test('canceling a manuscript preview aborts its request and allows a different f
     await input.setInputFiles({ name: 'second.txt', mimeType: 'text/plain', buffer: Buffer.from('Chapter 1\n\nSecond text.') });
     await expect(page.getByRole('dialog').getByText('Second file chapter')).toBeVisible();
     expect(preflights).toBe(2);
+    await page.getByRole('button', { name: 'Cancel import' }).click();
+    await input.setInputFiles({ name: 'third.txt', mimeType: 'text/plain', buffer: Buffer.from('Chapter 1\n\nThird text.') });
+    const dialog = page.getByRole('dialog', { name: 'Review manuscript import' });
+    await expect(dialog.getByRole('alert')).toContainText('The manuscript preview was incomplete.');
+    await expect(dialog.getByRole('button', { name: 'Import private drafts' })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Check manuscript again' }).click();
+    await expect(dialog.getByText('Recovered preview')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Import private drafts' })).toBeEnabled();
+    expect(preflights).toBe(4);
   } finally {
     release();
   }
