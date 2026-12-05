@@ -12,6 +12,19 @@ export function isReadingFinished(chapters: ReadableChapter[], progress?: BookPr
     return published.length > 0 && completedChapterCount(published, progress) === published.length;
 }
 
+/** A long story can have a saved position before its percentage reaches 1. */
+export function hasStartedReading(chapters: ReadableChapter[], progress?: BookProgress | null): boolean {
+    if (!progress) return false;
+    const chapterProgress = progress.chapters ?? {};
+    const hasChapterProgress = Object.keys(chapterProgress).length > 0;
+    return chapters.some(chapter => {
+        if (chapter.status !== 'published') return false;
+        if (!hasChapterProgress) return progress.overallProgress > 0; // Legacy aggregate-only positions.
+        const position = chapterProgress[chapter.id];
+        return !!position && (position.progress > 0 || position.scrollPosition > 0 || (position.paragraphIndex ?? 0) > 0);
+    });
+}
+
 /** Resume an unfinished chapter; advance on completion, and start again only once every released chapter is finished. */
 export function resumeChapterIndex(chapters: ReadableChapter[], progress?: BookProgress | null): number | null {
     const readable = chapters.map((chapter, index) => ({ ...chapter, index })).filter(chapter => chapter.status === 'published');

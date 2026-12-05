@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { completedChapterCount, isReadingFinished, mergeReadingSnapshots, resumeChapterIndex } from '../utils/readingJourney.ts';
+import { completedChapterCount, hasStartedReading, isReadingFinished, mergeReadingSnapshots, resumeChapterIndex } from '../utils/readingJourney.ts';
 
 const chapters = [{ id: 'one', status: 'published' }, { id: 'draft', status: 'draft' }, { id: 'two', status: 'published' }];
 const progress = (items: Record<string, number>, index = 0, id?: string) => ({ overallProgress: 0, lastReadChapterIndex: index, lastReadChapterId: id, lastReadScrollPosition: 0, chapters: Object.fromEntries(Object.entries(items).map(([id, progress]) => [id, { progress, scrollPosition: 0 }])) });
@@ -33,4 +33,16 @@ test('in-flight chapter observations survive stale server reads without rolling 
     assert.equal(merged.overallProgress, 100);
     assert.equal(merged.lastReadChapterId, 'two');
     assert.equal(merged.pendingSync, true);
+});
+
+test('released chapter positions distinguish started stories from empty or withdrawn positions', () => {
+    const visible = [{ id: 'active', status: 'published' }, { id: 'withdrawn', status: 'draft' }];
+    const base = { overallProgress: 0, lastReadChapterIndex: 0, lastReadScrollPosition: 0,
+        lastReadTimestamp: '2026-12-01T00:00:00Z', chapters: {} };
+    assert.equal(hasStartedReading(visible, base), false);
+    assert.equal(hasStartedReading(visible, { ...base, overallProgress: 10 }), true);
+    assert.equal(hasStartedReading(visible, { ...base, chapters: { active: { progress: 0, scrollPosition: 200 } } }), true);
+    assert.equal(hasStartedReading(visible, { ...base, chapters: { active: { progress: 0, scrollPosition: 0, paragraphIndex: 1 } } }), true);
+    assert.equal(hasStartedReading(visible, { ...base, overallProgress: 75,
+        chapters: { withdrawn: { progress: 75, scrollPosition: 600 } } }), false);
 });

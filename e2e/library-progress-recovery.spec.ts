@@ -187,3 +187,45 @@ test('a shelf action error is not hidden by an unrelated reading progress outage
   await expect(removalError).toHaveCount(0);
   await expect(progressError).toBeVisible();
 });
+
+test('a long story remains in Reading when its total rounds down to zero percent', async ({ page }) => {
+  const book = { id: 'long-zero-total', title: 'The two hundred roads', coverUrl: '',
+    author: { id: 'fixture-writer', name: 'Test Writer', avatarUrl: '' }, genres: [], readingStatus: 'Ongoing',
+    ageRating: 'ALL_AGES', addedDate: '2026-12-01T08:00:00Z', chapters: Array.from({ length: 200 }, (_, index) => ({
+      id: `road-${index + 1}`, title: `Road ${index + 1}`, status: 'published',
+    })),
+  };
+  await page.addInitScript(() => {
+    localStorage.setItem('wordweft_jwt', 'library-zero-total-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: {
+      id: 'fixture-reader', username: 'Test Reader', avatarUrl: '',
+      library: [{ id: 'all', name: 'All books', books: [book] }],
+      writtenBooks: [], following: [], hasSeenWritingDemo: true,
+    } });
+    if (path === '/api/reading/progress') return route.fulfill({ json: {
+      [book.id]: {
+        overallProgress: 0, lastReadChapterId: 'road-7', lastReadChapterIndex: 6, lastReadScrollPosition: 780,
+        lastReadTimestamp: '2026-12-02T08:00:00Z', chapters: { 'road-7': { progress: 25, scrollPosition: 780 } },
+      },
+    } });
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto('/library');
+  const resume = page.getByRole('region', { name: 'Continue reading' });
+  await expect(resume.getByRole('button', { name: 'Continue chapter 7' })).toBeVisible({ timeout: 2500 });
+  await expect(resume.getByText('25% through this chapter', { exact: false })).toBeVisible();
+  await expect(resume.getByText('<1%', { exact: true })).toBeVisible();
+  const tabs = page.getByRole('navigation', { name: 'Reading status' });
+  await expect(tabs.getByRole('button', { name: /^Reading\s*1$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs.getByRole('button', { name: /^Saved\s*0$/ })).toBeVisible();
+});
