@@ -1,0 +1,28 @@
+/* Expose all reading states rather than hiding new chapters off to the right. */
+@media (max-width: 480px) {
+  .ww-app .ww-library-v2 .ww-library-status-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 8px;
+    overflow: visible;
+  }
+
+  .ww-app .ww-library-v2 .ww-library-status-tabs > button {
+    justify-content: flex-start;
+    min-width: 0;
+    text-align: left;
+  }
+}
+
+/* Keep the return action prominent and pair the secondary controls below it. */
+@media (max-width: 720px) {
+  .ww-app .ww-library-v2 .ww-library-resume-actions {
+    margin-inline-start: -79px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ww-app .ww-library-v2 .ww-library-resume-actions > :is(button:first-child, a) {
+    grid-column: 1 / -1;
+  }
+}
