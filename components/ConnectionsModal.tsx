@@ -15,9 +15,10 @@ interface ConnectionsModalProps {
     type: 'followers' | 'following';
     viewerId?: string;
     onSignIn?: () => void;
+    onFollowingChange?: (targetId: string, isFollowing: boolean) => void;
 }
 
-export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onFollowingChange, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [listError, setListError] = useState('');
@@ -64,7 +65,10 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             const confirmed = user.isFollowing ? await api.unfollowUser(user.id) : await api.followUser(user.id);
             if (listGeneration.current !== generation) return;
             const isFollowing = confirmed?.id === user.id && typeof confirmed.isFollowing === 'boolean' ? confirmed.isFollowing : nextFollowing;
-            setUsers(prev => prev.map(item => item.id === user.id ? { ...item, isFollowing } : item));
+            setUsers(prev => type === 'following' && userId === viewerId && !isFollowing
+                ? prev.filter(item => item.id !== user.id)
+                : prev.map(item => item.id === user.id ? { ...item, isFollowing } : item));
+            onFollowingChange?.(user.id, isFollowing);
         } catch (failure) {
             if (listGeneration.current !== generation) return;
             setFollowErrors(previous => new Map(previous).set(user.id, failure instanceof Error ? failure.message : 'This follow could not be updated.'));
@@ -94,7 +98,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     ) : listError ? (
                         <div className="p-8 text-center" role="alert"><p className="text-sm text-danger">{listError}</p><button type="button" className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={() => setRetry(value => value + 1)}>Try again</button></div>
                     ) : users.length === 0 ? (
-                        <div className="p-8 text-center text-gray-500">{type === 'followers' ? 'No followers yet. Your people will find you.' : 'No writers followed yet. Explore a profile to get started.'}</div>
+                        <div className="p-8 text-center text-gray-500" role="status">{type === 'followers' ? 'No followers yet. Your people will find you.' : 'No writers followed yet. Explore a profile to get started.'}</div>
                     ) : (
                         <div className="space-y-1">
                             {users.map(user => (

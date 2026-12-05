@@ -138,6 +138,16 @@ const App: React.FC = () => {
     setCurrentUser(current => accountUpdateEpoch === sessionEpoch.current && sessionAuthenticated.current && current?.id === updatedUser.id ? updatedUser : current);
   }, [accountUpdateEpoch]);
 
+  const handleFollowingChange = useCallback((viewerId: string, targetId: string, isFollowing: boolean) => {
+    if (accountUpdateEpoch !== sessionEpoch.current) return;
+    setCurrentUser(current => {
+      if (accountUpdateEpoch !== sessionEpoch.current || !sessionAuthenticated.current || current?.id !== viewerId) return current;
+      if (current.following.includes(targetId) === isFollowing) return current;
+      const following = isFollowing ? [...current.following, targetId] : current.following.filter(id => id !== targetId);
+      return { ...current, following, followingCount: following.length };
+    });
+  }, [accountUpdateEpoch]);
+
   // Preserve the complete intended destination through sign-in and onboarding.
   const navigateTo = (target: Page) => {
     switch (target.name) {
@@ -549,7 +559,7 @@ const App: React.FC = () => {
       case 'reading-growth':
         return <ReadingGrowthPage currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'profile':
-        return <ProfilePage user={currentUser!} />;
+        return <ProfilePage user={currentUser!} onFollowingChange={handleFollowingChange} />;
       case 'library':
         return <LibraryPage user={currentUser!} onUserUpdate={handleAccountUpdate} />;
       case 'edit-profile':

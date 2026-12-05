@@ -55,7 +55,7 @@ const formatReadingTime = (minutes: number) => {
     return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
 };
 
-export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
+export const ProfilePage: React.FC<{ user: User; onFollowingChange: (viewerId: string, targetId: string, isFollowing: boolean) => void }> = ({ user, onFollowingChange }) => {
     const [writtenBooks, setWrittenBooks] = useState<Book[]>([]);
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
     const [isShareOpen, setIsShareOpen] = useState(false);
@@ -141,7 +141,7 @@ export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
                 </section>}
             </main>
 
-            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} />
+            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onFollowingChange={(id, following) => onFollowingChange(user.id, id, following)} />
             <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} />
             <Footer />
         </div>
