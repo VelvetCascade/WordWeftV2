@@ -8,6 +8,7 @@ test('Manage Chapters finds displayed chapter numbers without changing their ord
     { id: 'first', title: 'The beginning', status: 'published' },
     { id: 'second', title: '  ', status: 'draft' },
     { id: 'third', title: 'The return', status: 'draft' },
+    ...Array.from({ length: 9 }, (_, index) => ({ id: `later-${index}`, title: `Later draft ${index + 4}`, status: 'draft' })),
   ];
   await page.addInitScript(() => {
     localStorage.setItem('wordweft_jwt', 'manage-search-fixture');
@@ -32,7 +33,7 @@ test('Manage Chapters finds displayed chapter numbers without changing their ord
   const search = page.getByRole('searchbox', { name: 'Search chapters' });
   const filter = page.getByRole('combobox', { name: 'Chapter status' });
   const cards = page.locator('.ww-manage-chapter-card');
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(12);
   await filter.selectOption('draft');
   await search.fill('  CHAPTER 2  ');
   await expect(cards).toHaveCount(1);
@@ -43,7 +44,12 @@ test('Manage Chapters finds displayed chapter numbers without changing their ord
   await filter.selectOption('published');
   await expect(page.getByText('No chapters match.')).toBeVisible();
   await page.getByRole('button', { name: 'Show all chapters' }).click();
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(12);
   await expect(search).toHaveValue('');
   await expect(filter).toHaveValue('all');
+  await search.fill('chapter 1');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.getByRole('heading', { name: 'The beginning' })).toBeVisible();
+  await search.fill('chapter 12');
+  await expect(cards.getByRole('heading', { name: 'Later draft 12' })).toBeVisible();
 });
