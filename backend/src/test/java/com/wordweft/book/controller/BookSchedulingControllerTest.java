@@ -70,6 +70,24 @@ class BookSchedulingControllerTest {
             List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
     @Test
+    void createBookReportsTheSavedDraftWithoutInferringItsIdFromThePortfolio() throws Exception {
+        when(bookRepository.save(any(com.wordweft.book.model.Book.class))).thenAnswer(invocation -> {
+            var book = invocation.getArgument(0, com.wordweft.book.model.Book.class);
+            book.setId("confirmed-new-draft");
+            return book;
+        });
+        when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author", "writtenBooks",
+                List.of(Map.of("id", "another-tab-draft"), Map.of("id", "confirmed-new-draft"))));
+
+        mvc.perform(post("/api/books").with(user(author)).contentType("application/json")
+                        .content("{\"title\":\"The lantern on the ridge\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("author"))
+                .andExpect(jsonPath("$.writtenBooks[0].id").value("another-tab-draft"))
+                .andExpect(jsonPath("$.createdBookId").value("confirmed-new-draft"));
+    }
+
+    @Test
     void malformedMetadataReturnsBadRequestBeforeWriting() throws Exception {
         mvc.perform(patch("/api/books/book").with(user(author)).contentType("application/json").content("{\"ageRating\":\"invalid\"}"))
                 .andExpect(status().isBadRequest());
@@ -101,6 +119,11 @@ class BookSchedulingControllerTest {
 
     @Test
     void titleOnlyPrivateDraftKeepsBlankDescriptionAndCover() throws Exception {
+        when(bookRepository.save(any(com.wordweft.book.model.Book.class))).thenAnswer(invocation -> {
+            var book = invocation.getArgument(0, com.wordweft.book.model.Book.class);
+            book.setId("title-only-draft");
+            return book;
+        });
         when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author"));
         mvc.perform(post("/api/books").with(user(author)).contentType("application/json")
                         .content("{\"title\":\"Title only private draft\",\"description\":\"\",\"coverUrl\":\"\"}"))

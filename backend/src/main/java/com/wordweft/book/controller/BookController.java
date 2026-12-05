@@ -326,9 +326,10 @@ public class BookController {
             User author = userRepository.findById(userDetails.getId()).orElse(null);
             contentAccessService.validateAuthorCanPostRating(author, book.getAgeRating());
         }
-        bookRepository.save(book);
-
-        return ResponseEntity.ok(userService.getUserProfile(userDetails.getId()));
+        Book saved = bookRepository.save(book);
+        Map<String, Object> profile = new java.util.LinkedHashMap<>(userService.getUserProfile(userDetails.getId()));
+        profile.put("createdBookId", saved.getId());
+        return ResponseEntity.ok(profile);
     }
 
     // Update Book Details (Title, Description, Cover)

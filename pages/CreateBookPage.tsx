@@ -110,13 +110,17 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
 
         try {
             const existingBookIds = new Set((currentUser.writtenBooks || []).map(book => book.id));
-            const updatedUser = await api.createBook(currentUser.id, newBookData);
+            const { user: updatedUser, createdBookId } = await api.createBook(currentUser.id, newBookData);
             recovery.clear();
             onUserUpdate(updatedUser);
 
-            const newBookId = updatedUser.writtenBooks?.find(book => !existingBookIds.has(book.id))?.id;
+            // During a rolling deploy, older API responses may not carry the exact created ID.
+            // Never open another tab's draft if several newly listed books share this title.
+            const compatibleDrafts = (updatedUser.writtenBooks ?? []).filter(book =>
+                !existingBookIds.has(book.id) && book.title.trim() === newBookData.title && book.publicationStatus === 'draft');
+            const newBookId = createdBookId || (compatibleDrafts.length === 1 ? compatibleDrafts[0].id : undefined);
             if (newBookId) {
-                replaceHash(`/write/book/${newBookId}/manage`);
+                replaceHash(`/write/book/${encodeURIComponent(newBookId)}/manage`);
             } else {
                 replaceHash('/write');
             }

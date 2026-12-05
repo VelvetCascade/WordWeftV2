@@ -1015,13 +1015,14 @@ export async function updateBookShelves(userId: string, bookId: string, shelfIds
 
 // --- Writer/Review API ---
 
-export async function createBook(userId: string, bookData: any): Promise<User> {
+export async function createBook(userId: string, bookData: any): Promise<{ user: User; createdBookId?: string }> {
     const response = await fetch(`${API_BASE_URL}/books`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(bookData)
     });
-    return mapBackendUserToFrontend(await handleResponse(response));
+    const data = await handleResponse(response);
+    return { user: mapBackendUserToFrontend(data), createdBookId: typeof data.createdBookId === 'string' ? data.createdBookId : undefined };
 }
 
 export async function updateBookDetails(userId: string, bookId: string, updates: Partial<Book>): Promise<User> {
