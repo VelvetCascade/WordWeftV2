@@ -60,6 +60,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             await api.submitGrievance({ ...formData, message: `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}` });
             updateHistoryState({ wordWeftContact: undefined });
             setSubmitted(true);
+            setIncludeIncident(false);
             setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' });
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.'); }
         finally { setIsSubmitting(false); }
