@@ -87,7 +87,11 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   };
   return <section className="community-comments"><header><h2>The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
     {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
-    {!loading && !comments.length && !error && <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>}
+    {!loading && !comments.length && !error && (
+      post.status !== 'ACTIVE' || post.locked
+        ? <p className="community-muted">No comments have been posted.</p>
+        : <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>
+    )}
     {error && <CommunityError message={error} onRetry={comments.length ? loadMore : () => setRetry(value => value + 1)} />}{cursor && <button className="community-button community-load-more" disabled={more} onClick={loadMore}>{more ? 'Loading…' : 'More comments'}</button>}
   </section>;
 };

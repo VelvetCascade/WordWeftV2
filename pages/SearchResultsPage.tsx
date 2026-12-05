@@ -25,6 +25,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const restorePageRef = React.useRef(Math.min(50, Math.max(0, Number(journey?.page) || 0)));
     const journeyPathRef = React.useRef(window.location.href);
     const [results, setResults] = useState<SearchFullResponse>({});
+    const [resultCounts, setResultCounts] = useState<{ query: string; books?: number; authors?: number }>({ query: '' });
     const [isLoading, setIsLoading] = useState(false);
     const [loadingPage, setLoadingPage] = useState(0);
     const [currentPage, setCurrentPage] = useState(0);
@@ -58,6 +59,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 }
             }
             if (!requestGateRef.current.isLatest(requestId)) return;
+            setResultCounts(previous => ({
+                ...(previous.query === q.trim() ? previous : {}),
+                query: q.trim(),
+                ...(data.books ? { books: data.books.total } : {}),
+                ...(data.authors ? { authors: data.authors.total } : {}),
+            }));
             if (page === 0) {
                 setResults(data);
             } else {
@@ -113,15 +120,19 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 
     const bookResults = results.books?.items || [];
     const authorResults = results.authors?.items || [];
-    const totalBooks = results.books?.total || 0;
-    const totalAuthors = results.authors?.total || 0;
+    const countsForQuery = resultCounts.query === query.trim() ? resultCounts : undefined;
+    const totalBooks = countsForQuery?.books ?? 0;
+    const totalAuthors = countsForQuery?.authors ?? 0;
+    const totalResults = countsForQuery?.books !== undefined && countsForQuery?.authors !== undefined
+        ? totalBooks + totalAuthors
+        : 0;
     const hasMoreBooks = (results.books?.page ?? 0) < (results.books?.totalPages ?? 0) - 1;
     const hasMoreAuthors = (results.authors?.page ?? 0) < (results.authors?.totalPages ?? 0) - 1;
     const hasMore = activeTab === 'books' ? hasMoreBooks : activeTab === 'authors' ? hasMoreAuthors : (hasMoreBooks || hasMoreAuthors);
 
     const recovery = searchRecovery(query, genres);
     const tabs: { key: SearchTab; label: string; count: number }[] = [
-        { key: 'all', label: 'All', count: totalBooks + totalAuthors },
+        { key: 'all', label: 'All', count: totalResults },
         { key: 'books', label: 'Books', count: totalBooks },
         { key: 'authors', label: 'Users', count: totalAuthors },
     ];
