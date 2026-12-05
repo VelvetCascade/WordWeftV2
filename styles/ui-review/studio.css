@@ -1,0 +1,36 @@
+/* Keep all Settings destinations visible instead of clipping the final links. */
+@media (max-width: 767px) {
+  .account-v2-settings .ww-settings-nav {
+    flex-wrap: wrap;
+    column-gap: clamp(14px, 4.5vw, 24px);
+    row-gap: 0;
+    overflow: visible;
+  }
+
+  .account-v2-settings .ww-settings-nav > :is(button, a) {
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* A long shelf name should not determine the width of the toolbar. */
+.ww-library-v2 .ww-library-tools-v2 > :is(.ww-library-filter-input, .ww-library-shelf-select, .ww-library-sort) {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .ww-library-v2 .ww-library-tools-v2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ww-library-v2 .ww-library-tools-v2 > .ww-library-shelf-select {
+    grid-column: 1 / -1;
+  }
+
+  .ww-library-v2 .ww-library-tools-v2 > .ww-library-create-shelf {
+    grid-column: auto;
+  }
+}
