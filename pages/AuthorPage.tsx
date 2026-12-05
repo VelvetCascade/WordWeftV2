@@ -17,7 +17,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ReportModal } from '../components/ReportModal';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
-import { authorRating, countLabel } from '../utils/profilePresentation';
+import { authorRating, countLabel, profileJoinMonth } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
 
 // ── Helper Components ──
@@ -35,15 +35,6 @@ const formatReadingTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
     return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
-};
-
-const formatJoinDate = (dateStr?: string) => {
-    if (!dateStr) return null;
-    try {
-        return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
-    } catch {
-        return null;
-    }
 };
 
 // ── Main Component ──
@@ -212,7 +203,7 @@ export const AuthorPage: React.FC<{
         );
     }
 
-    const joinDate = formatJoinDate(author.joinDate);
+    const joinDate = profileJoinMonth(author.joinDate);
     const hasSocials = author.socials?.twitter || author.socials?.instagram || author.socials?.threads;
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
     const hasAboutContent = author.bio || joinDate || author.location || author.website || hasSocials || hasFavoriteGenres || author.stats;

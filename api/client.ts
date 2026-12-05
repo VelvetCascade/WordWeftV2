@@ -2,6 +2,7 @@
 
 import type { User, Book, Review, Shelf, LibraryBook, Chapter, ChapterRevision, ChapterContentResult, PassageBookmark, BookProgress, Author, Comment, Character, Scene, StoryBibleEntry, Note, AppNotification, NotificationPreferences, SearchAutocompleteResponse, SearchFullResponse, ContentReport, ReportTargetType, ReportCategory, WriterAnalytics, HookFeedResponse, ReadingChallenge, GenreEvent, FoundingWriterApplication, FoundingWriterApplicationStatus, FoundingWriterApplicationSubmission } from '../types';
 import { invalidateAuthSession, JWT_STORAGE_KEY, shouldInvalidateAuthSession } from '../utils/authSession';
+import { normalizeProfileJoinDate } from '../utils/profilePresentation';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { isReadingParagraphIndex, mergeReadingSnapshots, type ReadingSnapshot } from '../utils/readingJourney';
 
@@ -506,10 +507,7 @@ export async function getAuthorById(id: string): Promise<Author | null> {
     if (!data) return null;
 
     // Map backend fields to the Author type (backend sends `username`, not `name`)
-    let safeJoinDate = data.joinDate;
-    if (Array.isArray(safeJoinDate)) {
-        safeJoinDate = new Date(safeJoinDate[0], safeJoinDate[1] - 1, safeJoinDate[2]).toISOString();
-    }
+    const safeJoinDate = normalizeProfileJoinDate(data.joinDate) ?? undefined;
 
     return {
         id: data.id,
@@ -1463,12 +1461,7 @@ export async function reportImageUploadDiagnostic(event: ImageUploadDiagnostic):
 }
 
 function mapBackendUserToFrontend(backendData: any): User {
-    let safeJoinDate = backendData.joinDate;
-    if (Array.isArray(safeJoinDate)) {
-        safeJoinDate = new Date(safeJoinDate[0], safeJoinDate[1] - 1, safeJoinDate[2]).toISOString();
-    } else if (!safeJoinDate) {
-        safeJoinDate = new Date().toISOString();
-    }
+    const safeJoinDate = normalizeProfileJoinDate(backendData.joinDate) ?? '';
 
     return {
         id: backendData.id,

@@ -20,7 +20,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ConnectionsModal } from '../components/ConnectionsModal';
 import { ResilientImage } from '../components/ResilientImage';
 import { readOptionalValue } from '../utils/optionalStorage';
-import { countLabel } from '../utils/profilePresentation';
+import { countLabel, profileJoinMonth } from '../utils/profilePresentation';
 import * as api from '../api/client';
 
 const StatCard: React.FC<{
@@ -64,6 +64,7 @@ export const ProfilePage: React.FC<{ user: User; onFollowingChange: (viewerId: s
     const [loadAttempt, setLoadAttempt] = useState(0);
     const [intent] = useState(() => readOptionalValue('ww_userRole'));
     const writingProfile = writtenBooks.length > 0 || user.writtenBooks.length > 0 || intent === 'writer' || intent === 'both';
+    const joinMonth = profileJoinMonth(user.joinDate);
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
 
     useEffect(() => {
@@ -102,7 +103,7 @@ export const ProfilePage: React.FC<{ user: User; onFollowingChange: (viewerId: s
                                     <h1 className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{user.name}</h1>
                                     <p className="max-w-2xl break-words text-lg leading-relaxed text-text-body dark:text-dark-text-body">{user.bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        <p>Joined {new Date(user.joinDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}</p>
+                                        {joinMonth && <p>Joined {joinMonth}</p>}
                                         {user.location && <p>Based in {user.location}</p>}
                                         {user.website && <a href={user.website.startsWith('http') ? user.website : `https://${user.website}`} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{user.website.replace(/^https?:\/\//, '')}</a>}
                                     </div>
