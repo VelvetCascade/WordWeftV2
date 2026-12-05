@@ -235,12 +235,25 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const saved = readHistoryState().wordWeftStoryContents;
         if (saved?.bookId === bookId && Number.isFinite(saved.scrollTop)) {
             node.scrollTop = saved.scrollTop;
-            if (typeof saved.focusChapterId === 'string') {
+            if (saved.source !== 'full' && typeof saved.focusChapterId === 'string') {
                 const link = Array.from(node.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter]'))
                     .find(candidate => candidate.dataset.contentsChapter === saved.focusChapterId);
                 link?.focus({ preventScroll: true });
             }
         }
+    }, [bookId]);
+    const restoredFullContentsFocus = useRef(false);
+    const restoreFullContentsFocus = useCallback((node: HTMLDivElement | null) => {
+        const saved = readHistoryState().wordWeftStoryContents;
+        if (!node || restoredFullContentsFocus.current || saved?.bookId !== bookId || saved.source !== 'full' || typeof saved.focusChapterId !== 'string') return;
+        const link = Array.from(node.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter]'))
+            .find(candidate => candidate.dataset.contentsChapter === saved.focusChapterId);
+        if (!link) return;
+        restoredFullContentsFocus.current = true;
+        // RouteSurface preserves an intentional focus move instead of restoring
+        // the window scroll, so bring the keyboard's destination into view here.
+        link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        link.focus({ preventScroll: true });
     }, [bookId]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -715,6 +728,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     onRead={(keyboardActivation) => {
                                         updateHistoryState({ wordWeftStoryContents: {
                                             bookId: book.id,
+                                            source: 'rail',
                                             scrollTop: contentsScrollRef.current?.scrollTop ?? 0,
                                             focusChapterId: keyboardActivation ? chapter.id : null,
                                         } });
@@ -763,7 +777,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
                             <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
-                            <div className="ww-story-full-contents">
+                            <div className="ww-story-full-contents" ref={restoreFullContentsFocus}>
                                 {book.chapters.map((chapter, i) => {
                                     const chapterProgress = readingProgress?.chapters?.[chapter.id]?.progress || 0;
                                     return (
@@ -774,7 +788,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             index={i}
                                             progress={chapterProgress}
                                             current={hasStartedReading && !isFinished && resumeIndex === i}
-                                            onRead={() => handleReadChapterClick(i)}
+                                            onRead={keyboardActivation => {
+                                                updateHistoryState({ wordWeftStoryContents: {
+                                                    bookId: book.id,
+                                                    source: 'full',
+                                                    scrollTop: contentsScrollRef.current?.scrollTop ?? 0,
+                                                    focusChapterId: keyboardActivation ? chapter.id : null,
+                                                } });
+                                                handleReadChapterClick(i);
+                                            }}
                                             onToggleLike={handleToggleChapterLike}
                                             isLikePending={pendingChapterLikes.has(chapter.id)}
                                         />

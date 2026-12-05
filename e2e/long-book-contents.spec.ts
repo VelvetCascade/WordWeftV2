@@ -16,13 +16,14 @@ const storyPath = '/book/' + story.id;
 const last = story.chapters[11];
 const chapterPath = storyPath + '/chapter/' + last.id;
 
-for (const { width, failedChapter, keyboard } of [
+for (const { width, failedChapter, keyboard, fullContents } of [
   { width: 390, failedChapter: false, keyboard: false },
   { width: 1440, failedChapter: false, keyboard: false },
   { width: 390, failedChapter: true, keyboard: false },
   { width: 1440, failedChapter: false, keyboard: true },
+  { width: 390, failedChapter: false, keyboard: true, fullContents: true },
 ]) {
-  test(`returning from chapter twelve ${failedChapter ? 'after a load failure' : 'after reading'} restores the rail at ${width}px${keyboard ? ' with the keyboard' : ''}`, async ({ page }) => {
+  test(`returning from chapter twelve ${failedChapter ? 'after a load failure' : 'after reading'} restores the ${fullContents ? 'full list' : 'rail'} at ${width}px${keyboard ? ' with the keyboard' : ''}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
     await page.addInitScript(() => {
       localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
@@ -46,11 +47,12 @@ for (const { width, failedChapter, keyboard } of [
     await page.goto(storyPath);
     const rail = page.getByRole('complementary', { name: 'Table of contents' });
     const railScroller = rail.locator('.ww-story-contents-scroll');
-    const lateChapter = rail.getByRole('link', { name: /^The crossing, part 12/ });
+    const scope = fullContents ? page.locator('.ww-story-full-contents') : rail;
+    const lateChapter = scope.getByRole('link', { name: /^The crossing, part 12/ });
     await expect(rail.getByRole('link')).toHaveCount(12);
     await lateChapter.scrollIntoViewIfNeeded();
     const railScrollBefore = await railScroller.evaluate(el => el.scrollTop);
-    expect(railScrollBefore).toBeGreaterThan(0);
+    if (!fullContents) expect(railScrollBefore).toBeGreaterThan(0);
     if (keyboard) await lateChapter.press('Enter');
     else await lateChapter.click();
     await expect(page).toHaveURL(chapterPath);
@@ -67,6 +69,7 @@ for (const { width, failedChapter, keyboard } of [
     await expect(rail.getByRole('link')).toHaveCount(12);
     await expect.poll(() => railScroller.evaluate(el => el.scrollTop)).toBeGreaterThanOrEqual(railScrollBefore - 2);
     if (keyboard) await expect(lateChapter).toBeFocused();
+    if (fullContents) await expect(lateChapter).toBeInViewport();
   });
 }
 
