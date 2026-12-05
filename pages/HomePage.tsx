@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { ArrowRight, BookOpen, RefreshCw, Search, Sparkles } from 'lucide-react';
 import type { Book, Author, SearchBookResult, SearchAuthorResult } from '../types';
 import { BookCard } from '../components/BookCard';
@@ -34,6 +34,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
   const requestGateRef = useRef(createLatestRequestGate());
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const scrollSelectedOption = useRef(false);
 
   const totalResults = books.length + authors.length;
 
@@ -133,34 +135,43 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
+  useEffect(() => {
+    if (!scrollSelectedOption.current) return;
+    scrollSelectedOption.current = false;
+    if (isFocused && selectedIndex >= 0) document.getElementById(`${listId}-${selectedIndex}`)?.scrollIntoView({ block: 'nearest' });
+  }, [isFocused, listId, selectedIndex]);
+
+  const closeSuggestions = () => {
+    setIsFocused(false);
+    setSelectedIndex(-1);
+  };
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!totalResults) return;
       e.preventDefault();
-      setSelectedIndex(prev => Math.min(prev + 1, totalResults - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSelectedIndex(prev => Math.max(prev - 1, -1));
+      setIsFocused(true);
+      scrollSelectedOption.current = true;
+      setSelectedIndex(prev => e.key === 'ArrowDown' ? Math.min(prev + 1, totalResults - 1) : prev < 0 ? totalResults - 1 : Math.max(prev - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (selectedIndex >= 0 && selectedIndex < totalResults) {
-        if (selectedIndex < books.length) {
-          navigateToBook(books[selectedIndex].id);
-        } else {
-          navigateToAuthor(authors[selectedIndex - books.length].id);
-        }
+      if (isFocused && selectedIndex >= 0 && selectedIndex < totalResults) {
+        if (selectedIndex < books.length) navigateToBook(books[selectedIndex].id);
+        else navigateToAuthor(authors[selectedIndex - books.length].id);
       } else {
         navigateToFullSearch();
       }
-    } else if (e.key === 'Escape') {
-      setIsFocused(false);
-      inputRef.current?.blur();
+    } else if (e.key === 'Escape' && isFocused) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSuggestions();
     }
   };
 
   const showDropdown = isFocused && query.trim().length >= 2;
+  const showOptions = showDropdown && totalResults > 0;
 
   return (
-    <section className="hero-search-section" ref={containerRef}>
+    <section className="hero-search-section" ref={containerRef} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closeSuggestions(); }}>
       <div className="container mx-auto px-6">
         <div className="hero-search-wrapper">
           {/* Glow ring */}
@@ -175,9 +186,14 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
             <input
               ref={inputRef}
               type="text"
+              role="combobox"
               aria-label="Search books, writers, or genres"
+              aria-autocomplete="list"
+              aria-expanded={showOptions}
+              aria-controls={showOptions ? listId : undefined}
+              aria-activedescendant={showOptions && selectedIndex >= 0 ? `${listId}-${selectedIndex}` : undefined}
               value={query}
-              onChange={event => updateSearchQuery(event.target.value)}
+              onChange={event => { setIsFocused(true); updateSearchQuery(event.target.value); }}
               onFocus={() => setIsFocused(true)}
               onKeyDown={handleKeyDown}
               placeholder="Search for books, users, or genres..."
@@ -209,16 +225,18 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                 </div>
               )}
 
+              {showOptions && <div id={listId} role="listbox" aria-label="Suggested books and writers">
               {/* Books */}
               {books.length > 0 && (
-                <div className="hero-search-group">
-                  <div className="hero-search-group-label">
+                <div className="hero-search-group" role="group" aria-label="Books">
+                  <div className="hero-search-group-label" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
                     Books
                   </div>
                   {books.map((book, i) => (
                     <button
                       key={book.id}
+                      id={`${listId}-${i}`} type="button" role="option" tabIndex={-1} aria-selected={selectedIndex === i}
                       className={`hero-search-item ${selectedIndex === i ? 'hero-search-item-active' : ''}`}
                       onClick={() => navigateToBook(book.id)}
                       onMouseEnter={() => setSelectedIndex(i)}
@@ -257,8 +275,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
               {/* Authors */}
               {authors.length > 0 && (
-                <div className="hero-search-group">
-                  <div className="hero-search-group-label">
+                <div className="hero-search-group" role="group" aria-label="Writers">
+                  <div className="hero-search-group-label" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
                     Authors
                   </div>
@@ -267,6 +285,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                     return (
                       <button
                         key={author.id}
+                        id={`${listId}-${idx}`} type="button" role="option" tabIndex={-1} aria-selected={selectedIndex === idx}
                         className={`hero-search-item ${selectedIndex === idx ? 'hero-search-item-active' : ''}`}
                         onClick={() => navigateToAuthor(author.id)}
                         onMouseEnter={() => setSelectedIndex(idx)}
@@ -290,6 +309,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                   })}
                 </div>
               )}
+
+              </div>}
 
               {/* No results */}
               {searchError && <div className="search-overlay-error" role="alert"><strong>Search could not be loaded.</strong><span>{searchError}</span><button type="button" onClick={() => void fetchAutocomplete(query)}>Try again</button></div>}

@@ -23,7 +23,7 @@ async function openHomeSearch(page: Page, resolveQuery: (text: string) => Promis
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/home');
     const search = page.locator('.v2-home-search');
-    return { search, input: search.getByRole('textbox', { name: 'Search books, writers, or genres' }) };
+    return { search, input: search.getByRole('combobox', { name: 'Search books, writers, or genres' }) };
 }
 
 test('Home never offers an older query’s books for a new query that fails', async ({ page }) => {
@@ -76,4 +76,25 @@ test('clearing Home search cannot reopen suggestions from a late response', asyn
     } finally {
         release();
     }
+});
+
+test('Home search supports keyboard selection and dismisses suggestions without losing the query', async ({ page }) => {
+    const { search } = await openHomeSearch(page, async () => ({}));
+    const input = search.getByRole('combobox', { name: 'Search books, writers, or genres' });
+    await input.fill('River', { timeout: 2500 });
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    const option = search.getByRole('listbox').getByRole('option').filter({ hasText: suggestion.title });
+    await expect(option).toBeVisible();
+    await input.press('ArrowDown');
+    await expect(option).toHaveAttribute('aria-selected', 'true');
+    await expect(input).toHaveAttribute('aria-activedescendant', (await option.getAttribute('id'))!);
+    await input.press('Escape');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('River');
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
+    await expect(search.getByRole('listbox')).toHaveCount(0);
+    await input.press('ArrowDown');
+    await expect(option).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('link', { name: 'Find a story by its opening' }).focus();
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
 });
