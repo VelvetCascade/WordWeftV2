@@ -1,0 +1,29 @@
+/* A long shelf name must not push the bulk organizer beyond the page edge. */
+@media (max-width: 600px) {
+  .ww-app .ww-library-v2 .ww-library-organize > label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
+  .ww-app .ww-library-v2 .ww-library-organize > label > select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Make both shelf privacy choices easy to tap and distinguish. */
+.ww-app .ww-library-v2 .ww-shelf-visibility-options label {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--reading-line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.ww-app .ww-library-v2 .ww-shelf-visibility-options label:has(input:checked) {
+  color: var(--reading-ink);
+  border-color: var(--reading-umber);
+}
