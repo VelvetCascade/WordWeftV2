@@ -50,7 +50,8 @@ export const ReaderPassageTools: React.FC<{
         };
     }, [bookId, userId, open, attempt]);
     const existing = bookmarks.find(item => item.chapterId === chapterId && item.paragraphIndex === paragraphIndex);
-    useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id]);
+    const syncedNote = existing?.note ?? '';
+    useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? syncedNote); }, [draftKey, syncedNote]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
     const blocks = open ? getParagraphs() : [];
     const matches = useMemo(() => query.trim() ? blocks.map((text, index) => ({ text, index })).filter(block => block.text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : [], [query, blocks.join('\n')]);
