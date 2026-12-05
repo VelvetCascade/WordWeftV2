@@ -12,7 +12,7 @@ import {
     XMarkIcon,
 } from '../components/icons/Icons';
 import * as api from '../api/client';
-import { openReaderFromStory } from '../utils/navigation';
+import { navigatePath, openReaderFromStory } from '../utils/navigation';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { hasNewReleasedChapter, nextUnreadChapterIndex } from '../utils/readingTools';
@@ -35,15 +35,16 @@ const LibraryBookCard: React.FC<{
 }> = ({ book, progressInfo, onOpen, onRemove, onRestart, selecting, selected, onSelect }) => {
     const isCompleted = isReadingFinished(book.chapters, progressInfo);
     const hasStarted = book.progress > 0 || Object.values(progressInfo?.chapters ?? {}).some(chapter => chapter.progress > 0);
+    const publishedCount = book.chapters.filter(chapter => chapter.status === 'published').length;
     const chapterIndex = resumeChapterIndex(book.chapters, progressInfo) ?? 0;
     const chapter = book.chapters[chapterIndex];
-    const actionLabel = isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
+    const actionLabel = !publishedCount ? 'Story details' : isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
     return (
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
             {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {book.title}</span></label>}
             <button type="button" className="ww-library-book-cover" onClick={() => onOpen(book)} aria-label={`${actionLabel}: ${book.title}`}><ResilientImage src={book.coverUrl} alt={book.title} fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></button>
             <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres[0] || 'A WordWeft story'}</span><button type="button" className="ww-library-book-title" onClick={() => onOpen(book)}><h3>{book.title}</h3></button><p className="ww-library-book-author">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary">{book.summary || book.description}</p>
-                {isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `Chapter ${chapterIndex + 1}: ${chapter.title}` : 'Reading in progress'} · {Math.round(book.progress)}% read</p></div> : <p className="ww-library-book-chapters">{book.chapters.filter(chapter => chapter.status === 'published').length} published {book.chapters.filter(chapter => chapter.status === 'published').length === 1 ? 'chapter' : 'chapters'} · Saved for later</p>}
+                {isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `Chapter ${chapterIndex + 1}: ${chapter.title}` : 'Reading in progress'} · {Math.round(book.progress)}% read</p></div> : <p className="ww-library-book-chapters">{publishedCount ? `${publishedCount} published ${publishedCount === 1 ? 'chapter' : 'chapters'}` : 'Chapters coming soon'} · Saved for later</p>}
             </div>
             {hasNewReleasedChapter(book.chapters, progressInfo) && <span className="ww-library-update-badge">New chapter released</span>}
             {hasStarted && !isCompleted && <p className="ww-library-next-unread">Next unread: chapter {nextUnreadChapterIndex(book.chapters, progressInfo) + 1}</p>}
@@ -184,7 +185,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const openBook = (book: LibraryBook) => {
         const progress = allProgress[book.id];
         const chapterIndex = resumeChapterIndex(book.chapters, progress);
-        if (chapterIndex === null) return;
+        if (chapterIndex === null) {
+            navigatePath(`/book/${encodeURIComponent(book.id)}`);
+            return;
+        }
         openReaderFromStory(book.id, chapterIndex, book.chapters[chapterIndex]?.id);
     };
 
