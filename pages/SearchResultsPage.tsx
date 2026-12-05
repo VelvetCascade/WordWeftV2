@@ -15,6 +15,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 
 type SearchTab = 'all' | 'books' | 'authors';
+type SearchFailure = { page: number; message: string };
 
 export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQuery = '' }) => {
     const { trackEvent } = useAnalytics();
@@ -29,7 +30,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const [loadingPage, setLoadingPage] = useState(0);
     const [currentPage, setCurrentPage] = useState(0);
     const [inputValue, setInputValue] = useState(journey?.input || searchQuery);
-    const [searchError, setSearchError] = useState<{ page: number; message: string } | null>(null);
+    const [searchError, setSearchError] = useState<SearchFailure | null>(null);
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
 
@@ -46,12 +47,19 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         setSearchError(null);
         try {
             const data = await api.searchFull(q, tab, page, 12);
+            if (!requestGateRef.current.isLatest(requestId)) return;
             let loadedPage = page;
+            let restoreFailure: SearchFailure | null = null;
             if (page === 0) {
                 const restore = restorePageRef.current;
-                restorePageRef.current = 0;
                 while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
-                    const next = await api.searchFull(q, tab, loadedPage + 1, 12);
+                    let next: SearchFullResponse;
+                    try {
+                        next = await api.searchFull(q, tab, loadedPage + 1, 12);
+                    } catch (error) {
+                        restoreFailure = { page: loadedPage + 1, message: error instanceof Error ? error.message : 'More search results could not be loaded.' };
+                        break;
+                    }
                     if (data.books && next.books) data.books = { ...next.books, items: [...data.books.items, ...next.books.items] };
                     if (data.authors && next.authors) data.authors = { ...next.authors, items: [...data.authors.items, ...next.authors.items] };
                     loadedPage++;
@@ -59,7 +67,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
             }
             if (!requestGateRef.current.isLatest(requestId)) return;
             if (page === 0) {
+                restorePageRef.current = 0;
                 setResults(data);
+                if (restoreFailure) setSearchError(restoreFailure);
             } else {
                 // Append results for "load more"
                 setResults(prev => ({

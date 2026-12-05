@@ -41,3 +41,49 @@ test('a failed next page keeps loaded books and retries the same page', async ({
     await page.screenshot({ path: process.env.WORDWEFT_SEARCH_SCREENSHOT });
   }
 });
+
+test('returning from a story keeps earlier search results if a later page fails to restore', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  let failRestore = false;
+  await page.route('**/api/**', route => {
+    const url = new URL(route.request().url());
+    if (/\.[cm]?[jt]sx?$/.test(url.pathname)) return route.continue();
+    const pageNumber = Number(url.searchParams.get('page'));
+    if (url.pathname === '/api/books/restored-1') return route.fulfill({ json: {
+      id: 'restored-1', title: 'The Second Result', summary: 'A search restoration fixture.', coverUrl: '',
+      author: { id: 'test-writer', name: 'Test Writer', avatarUrl: '' }, genres: [], tags: [], chapters: [],
+      publicationStatus: 'published', readingStatus: 'Ongoing', ageRating: 'ALL_AGES',
+      rating: 0, reviewsCount: 0, viewCount: 0, likesCount: 0, commentCount: 0,
+    } });
+    if (url.pathname !== '/api/search') return route.fulfill({ json: [] });
+    if (pageNumber === 1 && failRestore) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: { books: { items: [{
+      id: 'restored-' + pageNumber, title: pageNumber === 0 ? 'The First Result' : 'The Second Result',
+      coverUrl: '', genres: [], rating: 0, score: 1,
+    }], total: 2, totalPages: 2, page: pageNumber } } });
+  });
+
+  await page.goto('/search?q=classics');
+  await page.getByRole('button', { name: /^Books/ }).click();
+  const first = page.getByRole('button', { name: 'Open The First Result' });
+  const second = page.getByRole('button', { name: 'Open The Second Result' });
+  await expect(first).toBeVisible();
+  await page.getByRole('button', { name: 'Load More Results' }).click();
+  await expect(second).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.history.state?.wordWeftSearch?.page)).toBe(1);
+  await second.click();
+  await expect(page).toHaveURL('/book/restored-1');
+  failRestore = true;
+  await page.goBack();
+  await expect(page).toHaveURL('/search?q=classics');
+  await expect(page.getByRole('alert')).toContainText('Could not load more results');
+  await expect(first).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Books/ })).toHaveAttribute('aria-pressed', 'true');
+  failRestore = false;
+  await page.getByRole('button', { name: 'Retry loading more' }).click();
+  await expect(second).toBeVisible();
+  await expect(first).toBeVisible();
+});
