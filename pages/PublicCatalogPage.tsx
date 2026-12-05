@@ -42,6 +42,10 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     useEffect(() => {
         const controller = new AbortController();
         setRequest({ path, kind: 'loading' });
+        const timeout = window.setTimeout(() => {
+            controller.abort();
+            setRequest({ path, kind: 'error' });
+        }, 8000);
         const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
         fetch(`${base}/public/seo/catalog?page=${route.page}${route.filter ? `&${route.filter}=${encodeURIComponent(route.value)}` : ''}`, { signal: controller.signal })
             .then(response => { if (!response.ok) throw new Error('Stories could not be loaded. Please try again.'); return response.json(); })
@@ -52,8 +56,12 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 if (route.filter === 'tag' && route.page === 1 && result.books.length < 3) meta.index = false;
                 applyMetadata(meta);
                 setRequest({ path, kind: 'ready', data: result });
-            }).catch(() => { if (!controller.signal.aborted) setRequest({ path, kind: 'error' }); });
-        return () => controller.abort();
+            }).catch(() => { if (!controller.signal.aborted) setRequest({ path, kind: 'error' }); })
+            .finally(() => window.clearTimeout(timeout));
+        return () => {
+            window.clearTimeout(timeout);
+            controller.abort();
+        };
     }, [path, retry]);
     return <div className="wv-support">
         <main className="wv-support-shell wv-public-catalog">
