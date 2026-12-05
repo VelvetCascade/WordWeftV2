@@ -1,0 +1,9 @@
+/* Keep the safe way out of the story form clear in dark mode. */
+.dark .ww-story-details-dialog > div:last-child > button:not([type="submit"]) {
+  color: var(--studio-muted);
+}
+
+.dark .ww-story-details-dialog > div:last-child > button:not([type="submit"]):hover {
+  color: var(--studio-ink);
+  background: var(--studio-blue-soft);
+}
