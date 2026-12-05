@@ -25,13 +25,29 @@ export const ReaderPassageTools: React.FC<{
     const draftVersion = useRef({ key: draftKey, version: 0 });
     if (draftVersion.current.key !== draftKey) draftVersion.current = { key: draftKey, version: draftVersion.current.version + 1 };
     useEffect(() => { setBookmarks([]); setNote(''); setStatus(''); setError(''); }, [bookId, userId]);
+    // A list fetched before a confirmed save must not undo that save in the UI.
+    const writesDuringListLoad = useRef<Map<string, PassageBookmark | null> | null>(null);
     useEffect(() => {
         if (!open || !userId) return;
-        let active = true; setLoading(true); setLoadError('');
-        api.getPassageBookmarks(bookId).then(items => { if (active) setBookmarks(items); })
+        let active = true;
+        const changes = new Map<string, PassageBookmark | null>();
+        writesDuringListLoad.current = changes;
+        setLoading(true);
+        setLoadError('');
+        api.getPassageBookmarks(bookId).then(items => {
+            if (!active) return;
+            const updated = [...changes.values()].reverse().filter((item): item is PassageBookmark => item !== null);
+            setBookmarks([...updated, ...items.filter(item => !changes.has(item.id))]);
+        })
             .catch(() => { if (active) setLoadError('Saved passages could not be loaded. Your unsaved note stays here.'); })
-            .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
+            .finally(() => {
+                if (writesDuringListLoad.current === changes) writesDuringListLoad.current = null;
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
+            if (writesDuringListLoad.current === changes) writesDuringListLoad.current = null;
+        };
     }, [bookId, userId, open, attempt]);
     const existing = bookmarks.find(item => item.chapterId === chapterId && item.paragraphIndex === paragraphIndex);
     useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id]);
@@ -48,6 +64,7 @@ export const ReaderPassageTools: React.FC<{
             const saved = await api.savePassageBookmark(bookId, chapterId, paragraphIndex, submittedNote);
             const unchanged = draftVersion.current.key === draftKey && draftVersion.current.version === submittedVersion;
             if (unchanged) unsavedNotes.delete(draftKey);
+            writesDuringListLoad.current?.set(saved.id, saved);
             setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id)]);
             setStatus(unchanged ? 'Saved online · Only you can see this passage and note.' : 'Earlier note saved online. Newer changes are unsaved and retained in this tab.');
         } catch { setError('This passage could not be saved. Your note remains here; try again.'); setStatus('Not saved online'); }
@@ -55,7 +72,12 @@ export const ReaderPassageTools: React.FC<{
     };
     const remove = async (bookmark: PassageBookmark) => {
         if (busy) return; setBusy(true); setError('');
-        try { await api.deletePassageBookmark(bookmark.id); setBookmarks(items => items.filter(item => item.id !== bookmark.id)); setStatus('Passage removed.'); }
+        try {
+            await api.deletePassageBookmark(bookmark.id);
+            writesDuringListLoad.current?.set(bookmark.id, null);
+            setBookmarks(items => items.filter(item => item.id !== bookmark.id));
+            setStatus('Passage removed.');
+        }
         catch { setError('The passage could not be removed. Try again.'); }
         finally { setBusy(false); }
     };
