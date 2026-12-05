@@ -62,6 +62,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [loading, setLoading] = useState(true);
     const [savingTaste, setSavingTaste] = useState(false);
     const [error, setError] = useState('');
+    const [tasteError, setTasteError] = useState('');
     const [liked, setLiked] = useState<Set<string>>(new Set());
     const [likingChapterId, setLikingChapterId] = useState<string | null>(null);
 
@@ -208,7 +209,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             return;
         }
         setSavingTaste(true);
-        setError('');
+        setTasteError('');
         try {
             const saved = await api.saveReaderTaste(taste);
             onUserUpdate({ ...currentUser, favoriteGenres: saved });
@@ -218,7 +219,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             clearHookFeedJourney();
             await loadFeed(seen, saved, null);
         } catch (saveError) {
-            setError(saveError instanceof Error ? saveError.message : 'Could not save your genres.');
+            setTasteError(saveError instanceof Error ? saveError.message : 'Could not save your genres.');
         } finally {
             setSavingTaste(false);
         }
@@ -289,14 +290,14 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             <main className="wv-support-shell">
                 <header className="wv-hook-header wv-pagehead">
                     <div><p className="wv-eyebrow">Hook Feed</p><h1>Find your next read.</h1><p className="wv-lead">Read a short opening, then open the story or move to the next one.</p></div>
-                    <button type="button" ref={tasteTrigger} onClick={() => { setTaste(appliedTaste); setGenreQuery(''); setEditingTaste(true); }} className="wv-button"><SlidersHorizontal size={17} /> Tune my feed</button>
+                    <button type="button" ref={tasteTrigger} onClick={() => { setTaste(appliedTaste); setGenreQuery(''); setTasteError(''); setEditingTaste(true); }} className="wv-button"><SlidersHorizontal size={17} /> Tune my feed</button>
                 </header>
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onCancel={event => { event.preventDefault(); setEditingTaste(false); }} onClick={event => { if (event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
                         <input type="search" className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreQuery} onChange={event => setGenreQuery(event.target.value)} /><div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map(genre => <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-label={`Remove ${genre}`}>{genre} <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected}>{genre}</button>; })}</div>{catalog.length === 0 && <p role="status">No genres match. Try another name.</p>}
                         <div className="wv-taste-footer"><span>{taste.length}/{MAX_FAVORITE_GENRES} selected</span><button type="button" disabled={!taste.length || savingTaste} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
-                        {error && <p className="wv-error" role="alert">{error}</p>}
+                        {tasteError && <p className="wv-error" role="alert">{tasteError}</p>}
                     </section>
                 </dialog>}
                 {error && <div role="alert" className="wv-error wv-hook-error">{error}<button type="button" className="wv-button" onClick={() => void loadFeed()}>Try again</button></div>}
