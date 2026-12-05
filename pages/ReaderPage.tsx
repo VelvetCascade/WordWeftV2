@@ -366,6 +366,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setConfirmedBibleChapters(Object.entries(readingProgress?.chapters ?? {}).filter(([, value]) => value.progress >= 90).map(([id]) => id).sort().join(','));
     }, [readingProgress]);
     const [progressSaveState, setProgressSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+    const [savedPlaceAttempt, setSavedPlaceAttempt] = useState(0);
+    const [savedPlaceIssue, setSavedPlaceIssue] = useState<{ scope: string; cached: boolean } | null>(null);
+    const manualSavedPlaceRetry = useRef<string | null>(null);
     const [isFocusMode, setIsFocusMode] = useState(false);
     const [isToolbarVisible, setIsToolbarVisible] = useState(true);
     const [quietControls, setQuietControls] = useState(() => readOptionalValue('ww_reader_quiet_controls') === 'true');
@@ -469,6 +472,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const { trackEvent } = useAnalytics();
 
     const chapter = book?.chapters[currentChapterIndex];
+    const savedPlaceScope = JSON.stringify([bookId, chapter?.id, currentUser?.id]);
     const visibleChapterTitle = chapter ? chapterDisplayTitle(chapter.title, currentChapterIndex) : undefined;
     activeChapterRef.current = chapter?.id;
     useEffect(() => {
@@ -710,12 +714,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!chapter || chapterContent?.access !== 'FULL' || isChapterLoading) return;
         const id = chapter.id;
         if (!observedProgressRef.current.has(id)) observedProgressRef.current.set(id, { progress: 0, scrollPosition: 0, revision: 0, dirty: false });
-        setProgressSaveState('idle');
-        setScrollProgress(0);
+        const retryingInPlace = manualSavedPlaceRetry.current === savedPlaceScope;
+        if (!retryingInPlace) {
+            manualSavedPlaceRetry.current = null;
+            setProgressSaveState('idle');
+            setScrollProgress(0);
+        }
+        setSavedPlaceIssue(null);
         if (!currentUser) return;
         let cancelled = false;
         const controller = new AbortController();
-        const restoration = { chapterId: id, pending: true, readerMoved: false, viewportWidth: window.innerWidth };
+        // A retry from an already-open chapter must not pull the reader away.
+        const restoration = { chapterId: id, pending: true, readerMoved: retryingInPlace, viewportWidth: window.innerWidth };
         progressRestoreRef.current = restoration;
         const markReaderMovement = () => {
             restoration.readerMoved = true;
@@ -756,14 +766,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const restorePosition = async () => {
             try {
                 const saved = await api.getReadingProgressForBook(currentUser.id, bookId, controller.signal);
-                if (!cancelled) applyPosition(saved);
+                if (!cancelled) {
+                    applyPosition(saved);
+                    if (manualSavedPlaceRetry.current === savedPlaceScope) manualSavedPlaceRetry.current = null;
+                }
             } catch (error) {
                 if (cancelled) return;
                 const temporary = !(error instanceof api.ApiError) || error.status >= 500 || error.status === 408 || error.status === 429;
                 const cached = temporary ? api.getCachedReadingProgressForBook(currentUser.id, bookId) : null;
                 // The story page may already have loaded the saved position before opening the chapter.
-                if (cached?.chapters?.[id]) applyPosition(cached);
-                setProgressSaveState('error');
+                const haveCachedPosition = Boolean(cached?.chapters?.[id]);
+                if (haveCachedPosition) applyPosition(cached);
+                setSavedPlaceIssue({ scope: savedPlaceScope, cached: haveCachedPosition });
             } finally {
                 restoration.pending = false;
                 window.clearTimeout(timeout);
@@ -782,7 +796,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             window.clearTimeout(timeout);
             controller.abort();
         };
-    }, [bookId, chapter?.id, currentUser?.id, chapterContent?.access, isChapterLoading, resumedChapterId, calculateProgress]);
+    }, [bookId, chapter?.id, currentUser?.id, chapterContent?.access, isChapterLoading, resumedChapterId, calculateProgress, savedPlaceScope, savedPlaceAttempt]);
 
     useEffect(() => {
         if (!chapter || chapterContent?.access !== 'FULL' || isChapterLoading) return;
@@ -1360,7 +1374,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <p className="reader-copyright">&copy; {new Date().getFullYear()} {book.author.name}. All rights reserved. Protected from unauthorized distribution and model training.</p>
                     <a href={discussLink(book.id, chapter.id, currentUser?.id === book.author.id)} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                 </section> : null}
-                {chapterContent.access === 'FULL' && <div className="reader-save-status" role="status"><span>{!currentUser ? 'Sign in to save your reading place' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Kept on this device. Sync could not finish.' : 'Your reading place syncs as you read'}</span>{progressSaveState === 'error' && <button type="button" onClick={() => { const observation = observedProgressRef.current.get(chapter.id); if (observation) observation.dirty = true; saveProgress(); }}>Retry saving your place</button>}<span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100)))} min left in this chapter</span></div>}
+                {chapterContent.access === 'FULL' && <div className="reader-save-status" role="status"><span>{!currentUser ? 'Sign in to save your reading place' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Kept on this device. Sync could not finish.' : 'Your reading place syncs as you read'}</span>{progressSaveState === 'error' && <button type="button" onClick={() => { const observation = observedProgressRef.current.get(chapter.id); if (observation) observation.dirty = true; saveProgress(); }}>Retry saving your place</button>}{savedPlaceIssue?.scope === savedPlaceScope && <>
+                    <span>{savedPlaceIssue.cached ? 'Couldn’t load your online reading place. Showing the place saved on this device.' : 'Your saved reading place couldn’t be loaded.'}</span>
+                    <button type="button" onClick={() => {
+                        manualSavedPlaceRetry.current = savedPlaceScope;
+                        setSavedPlaceAttempt(attempt => attempt + 1);
+                    }}>Retry loading your saved place</button>
+                </>}<span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100)))} min left in this chapter</span></div>}
             </main>
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} disabled={chapterLikeSaving} aria-pressed={chapter.isLiked}>{chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{comments.length} {comments.length === 1 ? 'comment' : 'comments'} · All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
