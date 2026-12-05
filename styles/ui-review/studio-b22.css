@@ -1,0 +1,12 @@
+/* The release form must scroll on short screens without scrolling the editor. */
+.ww-writer-v2 .ww-schedule-dialog {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 760px) {
+  .ww-writer-v2 .ww-schedule-dialog {
+    max-height: 88dvh;
+  }
+}
