@@ -29,6 +29,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [deleteTarget,setDeleteTarget]=useState<PlanningCharacter|null>(null);
     const [busyAction,setBusyAction]=useState<string|null>(null);
     const [error,setError]=useState('');
+    const [saveError,setSaveError]=useState('');
     const [success,setSuccess]=useState('');
     const [isImageUploading,setIsImageUploading]=useState(false);
     const [previewChapterId,setPreviewChapterId]=useState('');
@@ -39,15 +40,16 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         api.getBookById(bookId).then(book=>{if(active)setChapters(book?.chapters||[]);}).catch(()=>{if(active)setChapterError('Chapter choices could not load. Your selected reveal is kept.');});
         return()=>{active=false;};
     },[bookId,chapterAttempt]);
+    useEffect(()=>{setSaveError('');},[editing]);
     const save=async(draft:typeof emptyCharacter,clear:()=>void)=>{
         if(!draft.name.trim()||busyAction||isImageUploading||!editing)return;
-        setBusyAction('save');setError('');setSuccess('');
+        setBusyAction('save');setError('');setSaveError('');setSuccess('');
         try{
             const payload={...draft,aliases:parseCharacterAliases(draft.aliases),name:draft.name.trim(),bookId,spoilerChapterId:draft.spoilerChapterId||null,imageFileId:draft.imageFileId||undefined};
             const saved=editing==='new'?await api.createCharacter(payload):await api.updateCharacter(editing.id,payload);
             setCharacters(current=>editing==='new'?[...current,saved]:current.map(char=>char.id===saved.id?saved:char));
             clear();setEditing(null);setSuccess('Character saved online.');notifyPlanningUpdated(bookId);
-        }catch(failure){setError(failure instanceof Error?failure.message:'The character could not be saved. Your draft is kept here.');}finally{setBusyAction(null);}
+        }catch(failure){setSaveError(failure instanceof Error?failure.message:'The character could not be saved. Your draft is kept here.');}finally{setBusyAction(null);}
     };
     const remove=async()=>{
         if(!deleteTarget||busyAction)return;setBusyAction('delete');setError('');
@@ -71,7 +73,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                 {chapterError&&<div className="ww-studio-alert" role="alert">{chapterError}<button onClick={()=>setChapterAttempt(value=>value+1)}>Retry chapter choices</button></div>}
                 <ImageUpload value={draft.imageUrl} onChange={(url,fileId)=>update({...draft,imageUrl:url,imageFileId:fileId||''})} label="Portrait (optional)" aspectRatio={1} cropShape="circle" disabled={!!busyAction} onBusyChange={setIsImageUploading}/>
                 <details className="ww-planning-preview"><summary>Public reader preview</summary><div className="ww-planning-field mt-3"><label htmlFor={`${prefix}-preview-chapter`}>Preview reading context</label><select id={`${prefix}-preview-chapter`} value={previewChapterId} onChange={event=>setPreviewChapterId(event.target.value)}><option value="">Before a chapter reveal</option>{chapters.filter(ch=>ch.status==='published').map(ch=><option key={ch.id} value={ch.id}>{ch.title}</option>)}</select></div><h5>{draft.name||'Character name'}</h5><p>{draft.role}</p>{draft.descriptionVisibility==='PUBLIC'&&draft.description&&<><h5>Background</h5><p>{draft.description}</p></>}{draft.goalVisibility==='PUBLIC'&&draft.goal&&<><h5>Current goal</h5><p>{draft.goal}</p></>}{draft.spoilerDetails&&(spoilerAvailable?<details><summary>Reveal spoiler details</summary><p>{draft.spoilerDetails}</p></details>:<p>Spoiler details are hidden in this chapter context.</p>)}{draft.descriptionVisibility==='PRIVATE'&&draft.goalVisibility==='PRIVATE'&&<p>Background and goal are private.</p>}</details>
-            </div><div className="ww-planning-actions"><button disabled={!!busyAction||isImageUploading} onClick={()=>setEditing(null)}>Cancel</button><button className="primary" disabled={!draft.name.trim()||!!busyAction||isImageUploading} onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':isImageUploading?'Uploading portrait…':'Save character'}</button></div></>;
+            </div>{saveError&&<p role="alert" className="ww-studio-alert ww-character-save-error">{saveError}</p>}<div className="ww-planning-actions"><button disabled={!!busyAction||isImageUploading} onClick={()=>setEditing(null)}>Cancel</button><button className="primary" disabled={!draft.name.trim()||!!busyAction||isImageUploading} onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':isImageUploading?'Uploading portrait…':'Save character'}</button></div></>;
         }}</PlanningDraftForm>}
         {!editing&&!loading&&!loadError&&!characters.length&&<div className="ww-tool-empty"><span>Cast</span><h4>Who carries this story?</h4><p>Start with the person whose choices move the plot. Their details can evolve as you write.</p>{!readOnly&&ownerId&&<button onClick={()=>setEditing('new')}>Create the first character →</button>}</div>}
         {!!characters.length&&<div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search characters<input id={`${prefix}-search`} type="search" value={query} placeholder="Name, alias, role, or detail" onChange={event=>setQuery(event.target.value)}/></label>{!readOnly&&<label htmlFor={`${prefix}-filter`}>Field visibility<select id={`${prefix}-filter`} value={visibility} onChange={event=>setVisibility(event.target.value)}><option value="all">All characters</option><option value="public">Has public details</option><option value="private">Has private details</option></select></label>}</div>}

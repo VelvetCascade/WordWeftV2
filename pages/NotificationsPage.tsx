@@ -271,10 +271,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {searchQuery ? 'No matching notifications' : 'No notifications yet'}
+                                {hasMore ? 'No matches in the latest notifications' : searchQuery ? 'No matching notifications' : 'No notifications yet'}
                             </p>
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {searchQuery ? 'Try a different search term' : "You're all caught up!"}
+                                {hasMore ? 'Load older notifications to keep looking.' : searchQuery ? 'Try a different search term' : "You're all caught up!"}
                             </p>
                             {searchQuery && <button type="button" className="ww-notification-clear-search" onClick={() => { setSearchQuery(''); notificationSearch.current?.focus(); }}>Clear search</button>}
                         </div>
@@ -327,13 +327,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     )}
 
                     {/* Load More */}
-                    {hasMore && filtered.length > 0 && (
+                    {hasMore && (
                         <button
                             onClick={onLoadMore}
                             disabled={isLoading}
                             className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                         >
-                            {isLoading ? 'Loading...' : 'Load more'}
+                            {isLoading ? 'Loading...' : filtered.length ? 'Load more' : 'Load older notifications'}
                         </button>
                     )}
                 </div>}

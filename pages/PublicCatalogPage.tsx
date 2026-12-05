@@ -32,8 +32,14 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             {error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>{error}</p><button className="wv-button" type="button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 <div className="wv-catalog-grid">{data.books.map(book => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={book.title} variant="cover" width={200} height={300} loading="lazy" /></span><h2>{book.title}</h2></a><a className="wv-catalog-author" href={authorPath(book.author.id)}>{book.author.name}</a><p>{book.summary}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" /><h2>No published stories here yet.</h2><p>Explore the catalogue to find another story.</p><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a></section>}
-                {(route.page > 1 || data.hasMore) && <nav className="wv-catalog-pagination" aria-label="Pagination">{route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous page</a>}<span>Page {route.page}</span>{data.hasMore && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next page <ArrowRight size={16} /></a>}</nav>}
             </>}
+            {(route.page > 1 || (!error && data?.hasMore)) && (
+                <nav className="wv-catalog-pagination" aria-label="Pagination">
+                    {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous page</a>}
+                    <span>Page {route.page}</span>
+                    {!error && data?.hasMore && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next page <ArrowRight size={16} /></a>}
+                </nav>
+            )}
         </main><Footer />
     </div>;
 };

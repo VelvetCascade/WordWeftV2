@@ -282,6 +282,16 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
 
   const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.toLowerCase()));
+  const invalidSocialKey = (['twitter', 'instagram', 'threads'] as const).find(key => !!validateUrl({ twitter, instagram, threads }[key], key));
+  const goToInvalidSocial = () => {
+    if (!invalidSocialKey) return;
+    setActiveSection('profile');
+    requestAnimationFrame(() => {
+      const field = document.getElementById(`ww-settings-social-${invalidSocialKey}`);
+      field?.scrollIntoView({ block: 'center' });
+      field?.focus({ preventScroll: true });
+    });
+  };
 
   return (
     <div className="account-v2-settings ww-profile-settings min-h-screen bg-gray-50 dark:bg-dark-background">
@@ -314,6 +324,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </nav>
 
         <div className="ww-settings-panel bg-white dark:bg-dark-surface rounded-2xl border dark:border-dark-border">
+          {activeSection !== 'profile' && invalidSocialKey && <div className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm">
+            <p role="status">Fix an invalid social link in Profile before saving your settings.</p>
+            <button type="button" onClick={goToInvalidSocial} className="min-h-11 font-semibold text-accent underline">Fix the social link</button>
+          </div>}
           {activeSection !== 'security' && <form onSubmit={handleSave} className={`space-y-6 ${activeSection === 'profile' ? 'ww-settings-profile-form' : ''}`}>
             <header className="ww-settings-panel-head">
               <div><h2>{activeSection === 'profile' ? 'Public profile' : 'Story preferences'}</h2><p>{activeSection === 'profile' ? 'This is how your author portfolio appears to readers.' : 'Choose what helps WordWeft shape your library.'}</p></div>
@@ -405,6 +419,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     <TwitterIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
+                    id="ww-settings-social-twitter"
                     aria-label="X or Twitter profile URL"
                     type="url"
                     value={twitter}
@@ -420,6 +435,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     <InstagramIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
+                    id="ww-settings-social-instagram"
                     aria-label="Instagram profile URL"
                     type="url"
                     value={instagram}
@@ -435,6 +451,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     <ThreadsIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
+                    id="ww-settings-social-threads"
                     aria-label="Threads profile URL"
                     type="url"
                     value={threads}
