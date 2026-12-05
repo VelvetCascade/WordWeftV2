@@ -48,34 +48,36 @@ test('writers can change story status filters with the keyboard and search by ti
   await expect(page.getByText('The published chapter collection', { exact: true })).toHaveCount(0);
 });
 
-test('continue writing returns to a scheduled chapter the writer was editing', async ({ page }) => {
-  const writer = { id: 'writer', name: 'Fixture Writer' };
-  const book = { id: 'scheduled-story', title: 'A scheduled story', author: writer, genres: [], tags: [],
-    coverUrl: '', readingStatus: 'Ongoing', publicationStatus: 'published', chapters: [
-      { id: 'opening', title: 'First public chapter', status: 'published', wordCount: 12 },
-      { id: 'scheduled', title: 'My scheduled chapter', status: 'scheduled', wordCount: 12 },
-      { id: 'private', title: 'Another private draft', status: 'draft', wordCount: 12 },
-    ] };
-  await page.addInitScript(() => {
-    localStorage.setItem('wordweft_jwt', 'writer-scheduled-resume-fixture');
-    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
-    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
-    localStorage.setItem('ww:last-writing:writer', JSON.stringify({ bookId: 'scheduled-story', chapterId: 'scheduled' }));
+for (const title of ['My scheduled chapter', '   ']) {
+  test(title.trim() ? 'continue writing returns to a scheduled chapter the writer was editing' : 'continue writing names an untitled chapter by its number', async ({ page }) => {
+    const writer = { id: 'writer', name: 'Fixture Writer' };
+    const book = { id: 'scheduled-story', title: 'A scheduled story', author: writer, genres: [], tags: [],
+      coverUrl: '', readingStatus: 'Ongoing', publicationStatus: 'published', chapters: [
+        { id: 'opening', title: 'First public chapter', status: 'published', wordCount: 12 },
+        { id: 'scheduled', title, status: 'scheduled', wordCount: 12 },
+        { id: 'private', title: 'Another private draft', status: 'draft', wordCount: 12 },
+      ] };
+    await page.addInitScript(() => {
+      localStorage.setItem('wordweft_jwt', 'writer-scheduled-resume-fixture');
+      localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+      localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+      localStorage.setItem('ww:last-writing:writer', JSON.stringify({ bookId: 'scheduled-story', chapterId: 'scheduled' }));
+    });
+    await page.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+      if (path === '/api/users/me') return route.fulfill({ json: {
+        id: writer.id, username: writer.name, library: [], writtenBooks: [book], following: [], hasSeenWritingDemo: true,
+      } });
+      if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+      if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+      if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+      return route.fulfill({ json: [] });
+    });
+    await page.goto('/write');
+    const resume = page.getByRole('region', { name: 'Continue your draft' });
+    await expect(resume.getByRole('heading', { name: title.trim() || 'Chapter 2' })).toBeVisible();
+    await expect(resume).toContainText('Private until its scheduled release');
+    await expect(resume.getByRole('link', { name: 'Continue writing' })).toHaveAttribute('href', '/write/book/scheduled-story/chapter/scheduled/edit');
   });
-  await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
-    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
-    if (path === '/api/users/me') return route.fulfill({ json: {
-      id: writer.id, username: writer.name, library: [], writtenBooks: [book], following: [], hasSeenWritingDemo: true,
-    } });
-    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
-    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
-    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
-    return route.fulfill({ json: [] });
-  });
-  await page.goto('/write');
-  const resume = page.getByRole('region', { name: 'Continue your draft' });
-  await expect(resume.getByRole('heading', { name: 'My scheduled chapter' })).toBeVisible();
-  await expect(resume).toContainText('Private until its scheduled release');
-  await expect(resume.getByRole('link', { name: 'Continue writing' })).toHaveAttribute('href', '/write/book/scheduled-story/chapter/scheduled/edit');
-});
+}
