@@ -566,6 +566,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const importInputRef = useRef<HTMLInputElement>(null);
     const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string } | null>(null);
     const preflightSequence = useRef(0);
+    const preflightController = useRef<AbortController | null>(null);
     const importSuggestionsSequence = useRef(0);
     const importUndoKey = `ww:import-undo:${currentUser.id}:${bookId}`;
     const [undoImport, setUndoImport] = useState<{ importId: string; count: number } | null>(() => { try { return parseImportUndo(JSON.parse(readOptionalSessionValue(importUndoKey) || 'null')); } catch { return null; } });
@@ -749,15 +750,26 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (importInputRef.current) importInputRef.current.value = '';
         try { validateManuscriptFile(file.name, file.size); } catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'Choose a supported manuscript.'); return; }
         const sequence = ++preflightSequence.current;
+        preflightController.current?.abort();
+        const controller = new AbortController();
+        preflightController.current = controller;
         setStagedImport({ file, preview: null, error: '' });
-        try { const preview = await api.preflightManuscript(bookId, file); if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '' }); }
+        try { const preview = await api.preflightManuscript(bookId, file, controller.signal); if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '' }); }
         catch (failure) { if (sequence === preflightSequence.current) setStagedImport({ file, preview: null, error: failure instanceof Error ? failure.message : 'Could not check this manuscript.' }); }
+        finally { if (preflightController.current === controller) preflightController.current = null; }
     };
-    const cancelPreflight = () => { preflightSequence.current++; setStagedImport(null); };
+    const cancelPreflight = () => {
+        preflightSequence.current++;
+        preflightController.current?.abort();
+        preflightController.current = null;
+        setStagedImport(null);
+    };
     useEffect(() => () => {
         preflightSequence.current++;
+        preflightController.current?.abort();
+        preflightController.current = null;
         importSuggestionsSequence.current++;
-    }, [bookId]);
+    }, [bookId, currentUser.id]);
     const performChapterAction = async (chapterId: string, direction?: -1 | 1) => {
         if (!book || pendingAction) return;
         const chapterIds = direction ? movePrivateChapter(book.chapters, chapterId, direction) : null;

@@ -70,3 +70,50 @@ test('a completed manuscript import does not wait for optional character suggest
     release();
   }
 });
+
+test('canceling a manuscript preview aborts its request and allows a different file', async ({ page }) => {
+  const writer = { id: 'writer', name: 'Writer' };
+  const bookId = 'cancel-manuscript-preview';
+  let preflights = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.addInitScript(() => {
+    localStorage.setItem('wordweft_jwt', 'cancel-preview-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: {
+      id: writer.id, username: writer.name, library: [], following: [], hasSeenWritingDemo: true,
+      writtenBooks: [{ id: bookId, title: 'An import fixture', author: writer, genres: [], tags: [],
+        publicationStatus: 'draft', chapters: [] }],
+    } });
+    if (path.endsWith('/import/preflight')) {
+      if (++preflights === 1) {
+        await gate;
+        return route.fulfill({ json: { chapters: [{ title: 'First chapter', wordCount: 8 }], warnings: [] } }).catch(() => {});
+      }
+      return route.fulfill({ json: { chapters: [{ title: 'Second file chapter', wordCount: 10 }], warnings: [] } });
+    }
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+  try {
+    await page.goto('/write/book/' + bookId + '/manage');
+    const input = page.getByLabel('Import manuscript file');
+    await input.setInputFiles({ name: 'first.txt', mimeType: 'text/plain', buffer: Buffer.from('Chapter 1\n\nFirst text.') });
+    await expect.poll(() => preflights).toBe(1);
+    const canceled = page.waitForEvent('requestfailed', { predicate: request => request.url().endsWith('/import/preflight'), timeout: 5000 });
+    await page.getByRole('button', { name: 'Cancel import' }).click();
+    await canceled;
+    await input.setInputFiles({ name: 'second.txt', mimeType: 'text/plain', buffer: Buffer.from('Chapter 1\n\nSecond text.') });
+    await expect(page.getByRole('dialog').getByText('Second file chapter')).toBeVisible();
+    expect(preflights).toBe(2);
+  } finally {
+    release();
+  }
+});

@@ -168,12 +168,18 @@ const uploadFormData = <T>(
     options: {
         authorization?: string;
         onProgress?: (percent: number) => void;
+        signal?: AbortSignal;
         timeoutMs?: number;
         networkErrorMessage?: string;
         timeoutErrorMessage?: string;
         cancelledErrorMessage?: string;
     } = {},
 ): Promise<T> => new Promise((resolve, reject) => {
+    const cancelError = () => createUploadError(options.cancelledErrorMessage || 'The image upload was cancelled.', 499, 'upload_cancelled');
+    if (options.signal?.aborted) {
+        reject(cancelError());
+        return;
+    }
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url);
     xhr.timeout = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
@@ -207,11 +213,10 @@ const uploadFormData = <T>(
         408,
         'upload_timeout',
     )));
-    xhr.addEventListener('abort', () => reject(createUploadError(
-        options.cancelledErrorMessage || 'The image upload was cancelled.',
-        499,
-        'upload_cancelled',
-    )));
+    xhr.addEventListener('abort', () => reject(cancelError()));
+    const abort = () => xhr.abort();
+    options.signal?.addEventListener('abort', abort, { once: true });
+    xhr.addEventListener('loadend', () => options.signal?.removeEventListener('abort', abort), { once: true });
     xhr.send(formData);
 });
 
@@ -1060,10 +1065,10 @@ export interface ManuscriptPreflight {
     embeddedImages?: number;
 }
 
-export async function preflightManuscript(bookId: string, file: File): Promise<ManuscriptPreflight> {
+export async function preflightManuscript(bookId: string, file: File, signal?: AbortSignal): Promise<ManuscriptPreflight> {
     const formData = new FormData(); formData.append('file', file);
     return uploadFormData<ManuscriptPreflight>(`${API_BASE_URL}/books/${bookId}/import/preflight`, formData, {
-        authorization: getHeaders().Authorization, timeoutMs: 180_000,
+        authorization: getHeaders().Authorization, timeoutMs: 180_000, signal,
         networkErrorMessage: 'The manuscript could not reach WordWeft. Check your connection and retry.',
         timeoutErrorMessage: 'The manuscript preview took too long. Please retry.',
         cancelledErrorMessage: 'The manuscript preview was cancelled.',
