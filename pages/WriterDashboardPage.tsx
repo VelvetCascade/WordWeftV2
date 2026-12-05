@@ -19,6 +19,8 @@ import { readerConversationStats } from '../utils/writerExperience';
 
 interface WriterDashboardProps { currentUser: User; onUserUpdate: (user: User) => void; }
 type StudioView = 'overview' | 'stories' | 'comments';
+const storyStatusFilters = ['all', 'published', 'draft'] as const;
+type StoryStatusFilter = typeof storyStatusFilters[number];
 const inboxLabels: Record<WriterInboxFilter, string> = { all: 'All comments', new: 'New', unanswered: 'Unanswered', replied: 'Replied' };
 const readView = (): StudioView => {
     const value = new URLSearchParams(window.location.search).get('view');
@@ -29,7 +31,7 @@ const editPath = (book: Book, chapter?: Chapter) => `/write/book/${book.id}/chap
 
 export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUser, onUserUpdate }) => {
     const [view, setView] = useState<StudioView>(readView);
-    const [filter, setFilter] = useState<'all' | 'draft' | 'published'>('all');
+    const [filter, setFilter] = useState<StoryStatusFilter>('all');
     const [search, setSearch] = useState('');
     const [shareBook, setShareBook] = useState<Book | null>(null);
     const [unpublishTarget, setUnpublishTarget] = useState<Book | null>(null);
@@ -64,6 +66,21 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     }, [allBooks, currentUser.id]);
     const visibleBooks = allBooks.filter(book => (filter === 'all' || book.publicationStatus === filter) && book.title.toLowerCase().includes(search.toLowerCase()));
     const emptyStatusFilter = !search && filter !== 'all' && allBooks.length > 0;
+
+    const handleStoryStatusKey = (event: React.KeyboardEvent<HTMLButtonElement>, current: StoryStatusFilter) => {
+        const index = storyStatusFilters.indexOf(current);
+        const length = storyStatusFilters.length;
+        const nextIndex = event.key === 'ArrowRight' ? (index + 1) % length
+            : event.key === 'ArrowLeft' ? (index - 1 + length) % length
+            : event.key === 'Home' ? 0
+            : event.key === 'End' ? length - 1
+            : -1;
+        if (nextIndex < 0) return;
+        event.preventDefault();
+        const next = storyStatusFilters[nextIndex];
+        setFilter(next);
+        event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-story-status="${next}"]`)?.focus();
+    };
 
     useEffect(() => { trackEvent('writing', 'writer_dashboard_view'); }, []);
     useEffect(() => {
@@ -128,7 +145,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 <div className="ww-studio-quickstart"><WriterQuickStart currentUser={currentUser} /></div>
             </>}
 
-            {view === 'stories' && <section><div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status">{(['all', 'published', 'draft'] as const).map(value => <button role="tab" aria-selected={filter === value} className={filter === value ? 'active' : ''} key={value} onClick={() => setFilter(value)}>{value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : 'Published'}<small>{value === 'all' ? allBooks.length : value === 'draft' ? drafts.length : published.length}</small></button>)}</div><label><Search size={17} /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your stories" aria-label="Search your stories" /></label></div><div className="ww-studio-stories is-story-library">{visibleBooks.length ? visibleBooks.map(renderStory) : <div className="ww-studio-empty"><NotebookPen size={32} /><h3>{search ? 'No matching stories.' : emptyStatusFilter ? (filter === 'published' ? 'No published stories yet.' : 'No private drafts yet.') : 'A blank page is a beginning.'}</h3><p>{search ? 'Try another title or change the status filter.' : emptyStatusFilter ? 'Your other stories are still in Studio.' : 'Your stories stay private until you choose to publish.'}</p>{emptyStatusFilter ? <button type="button" className="ww-studio-primary" onClick={() => setFilter('all')}>Show all stories <ArrowRight size={18} /></button> : !search && <a className="ww-studio-primary" href="/write/book/create">Create a story <Plus size={18} /></a>}</div>}</div></section>}
+            {view === 'stories' && <section><div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status">{storyStatusFilters.map(value => <button type="button" role="tab" aria-selected={filter === value} tabIndex={filter === value ? 0 : -1} data-story-status={value} className={filter === value ? 'active' : ''} key={value} onKeyDown={event => handleStoryStatusKey(event, value)} onClick={() => setFilter(value)}>{value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : 'Published'}<small>{value === 'all' ? allBooks.length : value === 'draft' ? drafts.length : published.length}</small></button>)}</div><label><Search size={17} /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your stories" aria-label="Search your stories" /></label></div><div className="ww-studio-stories is-story-library">{visibleBooks.length ? visibleBooks.map(renderStory) : <div className="ww-studio-empty"><NotebookPen size={32} /><h3>{search ? 'No matching stories.' : emptyStatusFilter ? (filter === 'published' ? 'No published stories yet.' : 'No private drafts yet.') : 'A blank page is a beginning.'}</h3><p>{search ? 'Try another title or change the status filter.' : emptyStatusFilter ? 'Your other stories are still in Studio.' : 'Your stories stay private until you choose to publish.'}</p>{emptyStatusFilter ? <button type="button" className="ww-studio-primary" onClick={() => setFilter('all')}>Show all stories <ArrowRight size={18} /></button> : !search && <a className="ww-studio-primary" href="/write/book/create">Create a story <Plus size={18} /></a>}</div>}</div></section>}
 
             {view === 'comments' && <section className="ww-studio-comments">
                 <div className="ww-inbox-controls"><label htmlFor="writer-inbox-story">Story<select id="writer-inbox-story" value={inboxBookId} onChange={event=>setInboxBookId(event.target.value)}><option value="">All stories</option>{published.map(book=><option key={book.id} value={book.id}>{book.title}</option>)}</select></label><nav aria-label="Reader inbox filters">{(['all','new','unanswered','replied'] as WriterInboxFilter[]).map(value=><button key={value} aria-label={inboxLabels[value]} aria-describedby={`writer-inbox-count-${value}`} aria-pressed={inboxFilter===value} onClick={()=>setInboxFilter(value)}>{inboxLabels[value]} <small id={`writer-inbox-count-${value}`}>{commentsLoading ? '…' : filterWriterComments(comments,currentUser.id,value,inboxBookId,lastInboxVisit).length}<span className="sr-only"> {commentsLoading ? 'Loading conversations' : 'conversations'}</span></small></button>)}</nav></div>

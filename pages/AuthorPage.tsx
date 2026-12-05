@@ -15,6 +15,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ShareModal } from '../components/ShareModal';
 import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ReportModal } from '../components/ReportModal';
+import { ReturnNavigation } from '../components/ReturnNavigation';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
 import { authorRating, countLabel } from '../utils/profilePresentation';
@@ -171,6 +172,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     if (loadError) {
         return (
             <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
+                <ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" />
                 <h2 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich">This profile couldn’t be loaded.</h2>
                 <p className="max-w-md text-text-body dark:text-dark-text-body">{loadError}</p>
                 <button onClick={() => setLoadAttempt(value => value + 1)} className="bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">Try again</button>

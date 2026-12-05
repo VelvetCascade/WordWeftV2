@@ -76,6 +76,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const current = cards[index];
     const remaining = cards.length - index;
     const selectedTaste = appliedTaste;
+    const clearingTaste = taste.length === 0 && appliedTaste.length > 0;
     useEffect(() => {
         if (!current) return;
         if (previousChapter.current && previousChapter.current !== current.chapterId) {
@@ -199,7 +200,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     }, [advance, current, editingTaste, openStory]);
 
     const saveTaste = async () => {
-        if (!taste.length) return;
+        if (!taste.length && !clearingTaste) return;
         if (!currentUser) {
             setEditingTaste(false);
             setAppliedTaste(taste);
@@ -297,7 +298,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
                         <input type="search" className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreQuery} onChange={event => setGenreQuery(event.target.value)} /><div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map(genre => <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-label={`Remove ${genre}`}>{genre} <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={tasteLimitReached && !selected} className="disabled:cursor-not-allowed disabled:opacity-60">{genre}</button>; })}</div>{catalog.length === 0 && <p role="status">No genres match. Try another name.</p>}
-                        <div className="wv-taste-footer"><span role="status">{taste.length}/{MAX_FAVORITE_GENRES} selected{tasteLimitReached && <span className="mt-1 block">Remove a genre to add another.</span>}</span><button type="button" disabled={!taste.length || savingTaste} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
+                        <div className="wv-taste-footer"><span role="status">{taste.length}/{MAX_FAVORITE_GENRES} selected{tasteLimitReached && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}</span><button type="button" disabled={(!taste.length && !clearingTaste) || savingTaste} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
                         {tasteError && <p className="wv-error" role="alert">{tasteError}</p>}
                     </section>
                 </dialog>}

@@ -634,7 +634,7 @@
    dark studio. Positioning and edge avoidance are shared with the preview. */
 .reader-experience.reader-v2 .reader-comment-block:has(.footnote-marker.active) { position: relative; z-index: 30; }
 .reader-experience.reader-v2 .reader-comment-block:has(.footnote-marker.active) > :first-child { position: relative; z-index: 31; }
-.reader-experience.reader-v2 .footnote-popup { background: var(--reader-panel-solid); border-color: var(--reader-line); border-radius: 10px; box-shadow: 0 8px 24px #191c1c18; text-align: left; }
+.reader-experience.reader-v2 .footnote-popup { overscroll-behavior-y: contain; background: var(--reader-panel-solid); border-color: var(--reader-line); border-radius: 10px; box-shadow: 0 8px 24px #191c1c18; text-align: left; }
 .reader-experience.reader-v2 .footnote-popup-header { padding: 6px 12px; background: var(--reader-panel-solid); border-color: var(--reader-line); }
 .reader-experience.reader-v2 .reader-copy .footnote-popup .footnote-popup-badge { color: var(--reader-muted) !important; font: 600 10px/1.5 Rubik, sans-serif; font-family: Rubik, sans-serif !important; letter-spacing: .08em; }
 .reader-experience.reader-v2 .footnote-popup-close { width: 36px; height: 36px; flex-shrink: 0; color: var(--reader-accent); font: 400 22px/1 Rubik, sans-serif; }
