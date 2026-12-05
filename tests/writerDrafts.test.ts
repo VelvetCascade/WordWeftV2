@@ -20,3 +20,9 @@ test('prefer a known editable chapter and otherwise fall back to the last resuma
     assert.equal(findResumableChapter([]), undefined);
     assert.deepEqual(chapters.map(item => item.id), ['live', 'private-edits', 'draft', 'scheduled']);
 });
+
+test('a deliberately resumed scheduled chapter stays editable without becoming the default', () => {
+    assert.equal(findResumableChapter([published, draft, scheduled], scheduled.id), scheduled);
+    assert.equal(findResumableChapter([published, draft, scheduled]), draft);
+    assert.equal(findResumableChapter([published, scheduled], scheduled.id), scheduled);
+});
