@@ -160,8 +160,15 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
       let content = res.content;
       let loadedPage = 0;
+      let restoreFailed = false;
       while (loadedPage < restorePage && res.hasMore && active && requestSequence === requestSequenceRef.current) {
-        res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
+        try {
+          res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
+        } catch {
+          // Keep successfully restored books; the inline retry resumes at the failed page.
+          restoreFailed = true;
+          break;
+        }
         const seen = new Set(content.map(book => book.id));
         content = [...content, ...res.content.filter(book => !seen.has(book.id))];
         loadedPage++;
@@ -170,6 +177,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       restoringPageRef.current = 0;
       setBooks(content);
       setPage(loadedPage);
+      setLoadMoreFailed(restoreFailed);
       setHasMore(res.hasMore);
       setTotalBooks(res.totalElements);
       setIsLoading(false);
