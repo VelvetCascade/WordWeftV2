@@ -122,3 +122,41 @@ test('failed mark-all restores the unread badge when refreshing the count also f
     await expect(page.getByRole('button', { name: 'All read', exact: true })).toBeDisabled();
     expect(markAttempts).toBe(2);
 });
+
+test('opening a live notification marks it read while dismissing a toast does not', async ({ page }) => {
+    await installNotificationStream(page);
+    const viewer = { id: 'notification-toast-reader', username: 'Fixture Reader', avatarUrl: '',
+        library: [], writtenBooks: [], following: [] };
+    const readIds: string[] = [];
+    const dismissed = { ...streamed, id: 'dismissed-live-event', message: 'A notification to dismiss' };
+    await page.route('**/api/**', route => {
+        const path = new URL(route.request().url()).pathname;
+        if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+        if (path === '/api/users/me') return route.fulfill({ json: viewer });
+        if (path === '/api/notifications/unread-count') return route.fulfill({ json: { count: 0 } });
+        if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+        if (path.startsWith('/api/notifications/') && path.endsWith('/read')) {
+            readIds.push(path.split('/').at(-2)!);
+            return route.fulfill({ json: { success: true } });
+        }
+        return route.fulfill({ json: [] });
+    });
+
+    const loaded = page.waitForResponse(response => new URL(response.url()).pathname === '/api/notifications');
+    await page.goto('/notifications');
+    await loaded;
+    await page.waitForFunction(() => 'emitNotification' in window);
+    const emit = (notice: typeof streamed) => page.evaluate(n => {
+        (window as Window & { emitNotification: (notification: unknown) => void }).emitNotification(n);
+    }, notice);
+
+    await emit(dismissed);
+    await page.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
+    await expect(page.getByText('1 unread', { exact: true })).toBeVisible();
+    expect(readIds).toEqual([]);
+
+    await emit(streamed);
+    await page.getByRole('button', { name: 'Open notification: ' + streamed.message, exact: true }).click();
+    await expect.poll(() => readIds, { timeout: 2500 }).toEqual([streamed.id]);
+    await expect(page.getByText('1 unread', { exact: true })).toBeVisible();
+});

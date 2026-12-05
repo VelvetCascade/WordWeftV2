@@ -694,6 +694,7 @@ const App: React.FC = () => {
         <NotificationToast
           notification={notif.toastNotification}
           onDismiss={notif.dismissToast}
+          onMarkRead={notif.markAsRead}
           onNavigate={navigateTo}
         />
         {isAuthenticated && page.name === 'writer-dashboard' && !showWelcomeJourney && <OptionalSurfaceBoundary key={currentUser?.id}><WhatsNewPopup /></OptionalSurfaceBoundary>}

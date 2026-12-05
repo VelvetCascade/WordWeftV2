@@ -7,6 +7,7 @@ import '../styles/notification-toast.css';
 interface NotificationToastProps {
     notification: AppNotification | null;
     onDismiss: () => void;
+    onMarkRead: (id: string) => void;
     onNavigate: NavigateTo;
 }
 
@@ -26,7 +27,7 @@ const getNotificationIcon = (type: string): string => {
     }
 };
 
-export const NotificationToast: React.FC<NotificationToastProps> = ({ notification, onDismiss, onNavigate }) => {
+export const NotificationToast: React.FC<NotificationToastProps> = ({ notification, onDismiss, onMarkRead, onNavigate }) => {
     const [isVisible, setIsVisible] = useState(false);
 
     useEffect(() => {
@@ -42,6 +43,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     const { actor, message } = notificationCopy(notification);
 
     const handleClick = () => {
+        if (!notification.read) onMarkRead(notification.id);
         onDismiss();
         const target = notificationTarget(notification);
         if (target) onNavigate(target);

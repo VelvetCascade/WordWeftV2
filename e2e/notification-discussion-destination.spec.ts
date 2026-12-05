@@ -26,7 +26,7 @@ for (const surface of ['preview', 'page'] as const) {
             if (path === '/api/notifications/unread-count') return route.fulfill({ json: { count: 1 } });
             if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
             if (path === '/api/notifications') return route.fulfill({ json: { notifications: [notice], hasNext: false } });
-            if (path === '/api/notifications/' + notice.id + '/read') { acknowledged = true; return route.fulfill({ status: 204 }); }
+            if (path === '/api/notifications/' + notice.id + '/read') { acknowledged = true; return route.fulfill({ json: { success: true } }); }
             if (path === '/api/books/' + book.id) return route.fulfill({ json: book });
             if (path.endsWith('/content')) return route.fulfill({ json: { bookId: book.id, chapterId: chapter.id, chapterTitle: chapter.title,
                 chapterIndex: 0, access: 'FULL', content: '<p>A lantern swung in the wind.</p>', fullWordCount: 100, previewWordCount: 100 } });
