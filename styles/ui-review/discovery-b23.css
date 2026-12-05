@@ -1,0 +1,10 @@
+@media (max-width: 760px) {
+    /* Keep the primary genre available in compact List results. */
+    .ww-app .v2-browse-results .v2-story-list-item > .flex-1 > .flex-wrap {
+        display: flex;
+    }
+
+    .ww-app .v2-browse-results .v2-story-list-item > .flex-1 > .flex-wrap > button:not(:first-child) {
+        display: none;
+    }
+}
