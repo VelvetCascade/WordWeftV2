@@ -1,0 +1,14 @@
+@media (max-height: 460px) {
+    /* The close control should remain reachable while browsing genres in a short window. */
+    .ww-app .wv-hooks .wv-taste-header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--ww-paper);
+    }
+}
+
+/* List cards' only story-opening link needs to stay readable in the dark theme. */
+.dark .ww-app .v2-browse-results .v2-story-list-item > .flex-1 > button.text-accent {
+    color: var(--ww-brand);
+}
