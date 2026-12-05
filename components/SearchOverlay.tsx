@@ -110,15 +110,26 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         }
     };
 
+    const moveKeyboardSelection = (index: number) => {
+        setSelectedIndex(index);
+        const results = overlayRef.current?.querySelector<HTMLElement>('.search-overlay-results');
+        const option = results?.querySelectorAll<HTMLElement>('.search-overlay-item')[index];
+        if (!results || !option) return;
+        const viewport = results.getBoundingClientRect();
+        const row = option.getBoundingClientRect();
+        if (row.top < viewport.top) results.scrollTop += row.top - viewport.top;
+        else if (row.bottom > viewport.bottom) results.scrollTop += row.bottom - viewport.bottom;
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'ArrowDown') {
             e.preventDefault();
             if (suggestionsPending) return;
-            setSelectedIndex(prev => Math.min(prev + 1, totalResults - 1));
+            moveKeyboardSelection(Math.min(selectedIndex + 1, totalResults - 1));
         } else if (e.key === 'ArrowUp') {
             e.preventDefault();
             if (suggestionsPending) return;
-            setSelectedIndex(prev => Math.max(prev - 1, -1));
+            moveKeyboardSelection(Math.max(selectedIndex - 1, -1));
         } else if (e.key === 'Enter') {
             e.preventDefault();
             if (!suggestionsPending && selectedIndex >= 0 && selectedIndex < totalResults) {
@@ -196,7 +207,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                         disabled={suggestionsPending}
                                         className={`search-overlay-item ${selectedIndex === i ? 'search-overlay-item-active' : ''}`}
                                         onClick={() => navigateToBook(book.id)}
-                                        onMouseEnter={() => setSelectedIndex(i)}
+                                        onMouseMove={() => setSelectedIndex(i)}
                                     >
                                         <ResilientImage
                                             src={book.coverUrl}
@@ -251,7 +262,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                         disabled={suggestionsPending}
                                             className={`search-overlay-item ${selectedIndex === idx ? 'search-overlay-item-active' : ''}`}
                                             onClick={() => navigateToAuthor(author.id)}
-                                            onMouseEnter={() => setSelectedIndex(idx)}
+                                            onMouseMove={() => setSelectedIndex(idx)}
                                         >
                                             <ResilientImage
                                                 src={author.avatarUrl}

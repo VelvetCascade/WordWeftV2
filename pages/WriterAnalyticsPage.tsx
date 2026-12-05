@@ -140,8 +140,8 @@ export const WriterAnalyticsPage: React.FC = () => {
                         </div>
                         </div>
                         <details className="ww-trend-data"><summary>View daily data · {trend.reduce((sum, point) => sum + point.views, 0).toLocaleString()} views in this period</summary><table><caption className="sr-only">Reader activity in the last fourteen days</caption><thead><tr><th scope="col">Date</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead><tbody>{trend.map(point => <tr key={point.date}><th scope="row">{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</th><td>{point.readers.toLocaleString()}</td><td>{point.views.toLocaleString()}</td><td>{(releasesByDate.get(point.date) || []).join(', ') || '—'}</td></tr>)}</tbody></table></details>
-                        {analytics.summary.uniqueReaders === 0 && (
-                            <p className="ww-analytics-honest-empty">No reader events yet. Share a published story; this chart starts filling as chapters are opened.</p>
+                        {!trend.some(point => point.readers > 0 || point.views > 0) && (
+                            <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last 14 days.</p>
                         )}
                     </section>
 

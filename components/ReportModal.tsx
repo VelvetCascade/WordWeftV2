@@ -21,11 +21,21 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const [description, setDescription] = useState('');
     const [error, setError] = useState('');
     const [ticket, setTicket] = useState('');
+    const [copyStatus, setCopyStatus] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const dialogRef = useDialog(isOpen, onClose, !submitting);
 
-    useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setError(''); setTicket(''); } }, [isOpen, targetId]);
+    useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setError(''); setTicket(''); setCopyStatus(''); } }, [isOpen, targetId]);
     if (!isOpen) return null;
+
+    const copyTicket = async () => {
+        try {
+            await navigator.clipboard.writeText(ticket);
+            setCopyStatus('Reference copied.');
+        } catch {
+            setCopyStatus('Couldn’t copy automatically. Select the reference to copy it.');
+        }
+    };
 
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -47,7 +57,12 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     <CheckCircleIcon className="w-12 h-12" />
                     <p className="report-eyebrow">Report received</p><h2 id="report-title">Thank you for speaking up.</h2>
                     <p>Our moderation queue now has your report. Keep this reference in case you need to follow up.</p>
-                    <strong>{ticket}</strong><button type="button" onClick={onClose}>Done</button>
+                    <strong className="select-text">{ticket}</strong>
+                    <div className="report-actions flex-wrap justify-center gap-2">
+                        <button type="button" onClick={copyTicket}>Copy reference</button>
+                        <button type="button" className="primary" onClick={onClose}>Done</button>
+                    </div>
+                    <p role="status">{copyStatus}</p>
                 </div> : <form onSubmit={submit}>
                     <p className="report-eyebrow">Private report</p><h2 id="report-title">Tell us what’s wrong.</h2>
                     <p className="report-target">Reporting: <strong>{targetTitle}</strong></p>

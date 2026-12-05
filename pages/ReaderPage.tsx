@@ -170,6 +170,7 @@ const CommentDrawer: React.FC<{
     commentsLoading: boolean;
     commentsError: string;
     onRetryComments: () => void;
+    chapterKey: string;
     paragraphIndex: number | null;
     paragraphText?: string;
     onAddComment: (content: string, parentId?: string | null) => Promise<void>;
@@ -179,10 +180,23 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => void;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
-    const [newComment, setNewComment] = useState('');
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, chapterKey, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+    const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
+    const [drafts, setDrafts] = useState<Record<string, string>>({});
+    const newComment = drafts[draftKey] || '';
+    const setNewComment = (text: string, submittedText?: string) => {
+        setDrafts(previous => {
+            // A response from an older submission must not erase newer typing.
+            if (submittedText !== undefined && previous[draftKey] !== submittedText) return previous;
+            if (text) return { ...previous, [draftKey]: text };
+            const next = { ...previous };
+            delete next[draftKey];
+            return next;
+        });
+    };
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitError, setSubmitError] = useState('');
+    const [failedSubmit, setFailedSubmit] = useState<{ draftKey: string; message: string } | null>(null);
+    const submitError = failedSubmit?.draftKey === draftKey ? failedSubmit.message : '';
     const dialogRef = useDialog(isOpen, onClose);
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
@@ -201,12 +215,12 @@ const CommentDrawer: React.FC<{
         if (!newComment.trim() || submittingRef.current) return;
         submittingRef.current = true;
         setIsSubmitting(true);
-        setSubmitError('');
+        setFailedSubmit(null);
         try {
             await onAddComment(newComment, null);
-            setNewComment('');
+            setNewComment('', newComment);
         } catch (error) {
-            setSubmitError(error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.');
+            setFailedSubmit({ draftKey, message: error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.' });
         } finally { submittingRef.current = false; setIsSubmitting(false); }
     };
 
@@ -1362,6 +1376,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 commentsLoading={commentsLoading}
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}
+                chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}
                 paragraphIndex={activeParagraphIndex}
                 paragraphText={activeParagraphIndex !== null ? document.getElementById(`paragraph-${activeParagraphIndex}`)?.querySelector('p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre')?.textContent ?? undefined : undefined}
                 onAddComment={handleAddComment}

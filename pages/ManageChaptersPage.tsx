@@ -435,7 +435,7 @@ const ImportCharacterReviewDialog: React.FC<{
                     {uploadedImages > 0 ? `${uploadedImages} of ${embeddedImages} embedded images were placed in the imported chapters. ` : ''}
                     We also found names that may be characters. Choose any you want to add to the story bible.
                 </p>
-                <div className="my-5 max-h-64 space-y-2 overflow-y-auto">
+                <div className="ww-import-review-candidates my-5 max-h-64 space-y-2 overflow-y-auto">
                     {candidates.map(name => (
                         <label key={name} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 dark:border-dark-border">
                             <input type="checkbox" checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
