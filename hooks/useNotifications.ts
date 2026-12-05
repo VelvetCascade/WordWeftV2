@@ -31,6 +31,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const notificationsRequestRef = useRef(false);
     const failedEarlierPage = useRef<number | null>(null);
     const knownNotificationIds = useRef(new Set<string>());
+    const liveDuringListRequest = useRef<Map<string, AppNotification> | null>(null);
     const notificationsRef = useRef(notifications);
     notificationsRef.current = notifications;
     const pendingRead = useRef(new Set<string>());
@@ -60,6 +61,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (!isLoggedIn || notificationsRequestRef.current) return;
         const generation = generationRef.current;
         notificationsRequestRef.current = true;
+        const liveArrivals = new Map<string, AppNotification>();
+        liveDuringListRequest.current = liveArrivals;
         failedEarlierPage.current = null;
         setIsLoading(true);
         setError('');
@@ -78,7 +81,9 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                     return [...prev, ...earlier];
                 });
             } else {
-                setNotifications(data.notifications);
+                const returned = new Set(data.notifications.map(notification => notification.id));
+                const newer = [...liveArrivals.values()].reverse().filter(notification => !returned.has(notification.id));
+                setNotifications([...newer, ...data.notifications]);
             }
             setHasMore(data.hasNext);
             setPage(pageNum);
@@ -88,6 +93,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 setError(append ? 'Earlier notifications could not be loaded. Try again.' : 'Notifications could not be loaded. Please try again.');
             }
         } finally {
+            if (liveDuringListRequest.current === liveArrivals) liveDuringListRequest.current = null;
             if (generation === generationRef.current) { notificationsRequestRef.current = false; setIsLoading(false); }
         }
     }, [isLoggedIn, ownerId]);
@@ -95,7 +101,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     // Initial load
     useEffect(() => {
         stateOwnerRef.current = identity;
-        notificationsRequestRef.current = false; failedEarlierPage.current = null; knownNotificationIds.current.clear(); pendingRead.current.clear(); pendingAllRead.current = false;
+        notificationsRequestRef.current = false; failedEarlierPage.current = null; liveDuringListRequest.current = null; knownNotificationIds.current.clear(); pendingRead.current.clear(); pendingAllRead.current = false;
         setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
@@ -126,6 +132,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                     const notification: AppNotification = JSON.parse(event.data);
                     if (typeof notification?.id !== 'string' || knownNotificationIds.current.has(notification.id)) return;
                     knownNotificationIds.current.add(notification.id);
+                    liveDuringListRequest.current?.set(notification.id, notification);
                     setNotifications(prev => [notification, ...prev]);
                     if (notification.read) return;
                     setUnreadCount(prev => prev + 1);
