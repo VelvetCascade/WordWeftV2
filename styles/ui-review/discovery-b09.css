@@ -1,0 +1,13 @@
+/* Arrow-key selection should read as an active row, not merely a faint wash. */
+.ww-app .search-overlay-item-active {
+    box-shadow: inset 0 0 0 2px var(--ww-brand);
+}
+
+.ww-app .search-overlay-item-active .search-overlay-arrow {
+    color: var(--ww-brand);
+}
+
+/* The other share mode is still an enabled action and must remain readable. */
+.ww-app .ww-author-share-dialog > div:nth-child(2) > button:not(.border-accent) {
+    color: var(--ww-copy);
+}

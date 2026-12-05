@@ -656,7 +656,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     isPasswordVisible={showConfirmPassword}
                                     onToggleVisibility={() => setShowConfirmPassword(!showConfirmPassword)}
                                 />
-                                <div className="space-y-3 pt-2">
+                                <div className="ww-auth-consents space-y-3 pt-2">
                                     <label className="flex items-start gap-3 cursor-pointer group">
                                         <input
                                             type="checkbox"
@@ -701,7 +701,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     {view === 'otp' && <p className="ww-account-private-note">Sent to {email}. Your email stays private.</p>}
 
                     {(view === 'login' || view === 'signup') && (
-                        <p className="text-center text-sm text-text-body dark:text-dark-text-body mt-8">
+                        <p className="ww-auth-switch text-center text-sm text-text-body dark:text-dark-text-body mt-8">
                             {view === 'login' ? "New to WordWeft?" : "Already have an account?"}
                             <button
                                 type="button"
