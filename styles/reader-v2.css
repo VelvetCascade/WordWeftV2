@@ -120,6 +120,7 @@
 .ww-story-page.ww-story-v2 .ww-story-tabs button { padding-inline: 18px; min-height: 44px; font: 500 12px Rubik, sans-serif; }
 .ww-story-page.ww-story-v2 .ww-story-tab-content { margin: 0 0 64px !important; max-width: 850px !important; }
 .ww-story-page.ww-story-v2 .ww-story-tab-content h3 { color: var(--reading-ink) !important; font: 700 28px/1.3 'WordWeft Serif', Georgia, serif !important; }
+.ww-story-page.ww-story-v2 #story-chapter-guide { scroll-margin-top: 150px; }
 .ww-story-page.ww-story-v2 .ww-story-contents-search { display: grid; gap: 6px; max-width: 380px; margin-bottom: 14px; }
 .ww-story-page.ww-story-v2 .ww-story-contents-search label { color: var(--reading-umber); font: 500 13px Rubik, sans-serif; }
 .ww-story-page.ww-story-v2 .ww-story-contents-search input { min-width: 0; min-height: 44px; background: var(--reading-panel); color: inherit; border: 1px solid var(--reading-line); border-radius: 8px; padding: 8px 12px; }

@@ -31,6 +31,12 @@ test('the story chapter guide finds the original chapter number and keeps the se
     const guide = page.getByRole('region', { name: 'Chapters', exact: true });
     const search = guide.getByRole('searchbox', { name: 'Find a chapter' });
     await expect(search).toBeVisible({ timeout: 2500 });
+    await page.getByRole('button', { name: 'Reviews', exact: true }).click();
+    await expect(guide).toHaveCount(0);
+    await page.getByRole('button', { name: 'View all chapters' }).press('Enter');
+    await expect(guide.getByRole('heading', { name: 'Chapters' })).toBeFocused({ timeout: 2500 });
+    await page.keyboard.press('Tab');
+    await expect(search).toBeFocused();
     const results = guide.locator('.ww-story-full-contents');
     await search.fill('chapter 12');
     const result = results.getByRole('link', { name: /Beyond the ridge/ });

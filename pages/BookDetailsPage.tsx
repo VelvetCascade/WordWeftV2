@@ -261,6 +261,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         return saved?.bookId === bookId && typeof saved.query === 'string' ? saved.query : '';
     });
     const contentsSearchRef = useRef<HTMLInputElement | null>(null);
+    const chapterGuideHeadingRef = useRef<HTMLHeadingElement | null>(null);
     const setChapterSearch = (query: string) => {
         setContentsQuery(query);
         updateHistoryState({ wordWeftStoryChapterSearch: query ? { bookId, query } : undefined });
@@ -753,7 +754,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 />
                             ))}
                         </div>
-                        <button className="ww-story-view-contents" onClick={() => { setActiveTab('Chapters'); requestAnimationFrame(() => document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>
+                        <button type="button" className="ww-story-view-contents" onClick={() => {
+                            setActiveTab('Chapters');
+                            requestAnimationFrame(() => {
+                                const heading = chapterGuideHeadingRef.current;
+                                if (!heading) return;
+                                heading.focus({ preventScroll: true });
+                                heading.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+                            });
+                        }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>
                     </aside>
                 </section>
 
@@ -790,7 +799,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <div className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in" aria-labelledby="story-chapter-guide">
-                            <h3 id="story-chapter-guide" className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
+                            <h3 id="story-chapter-guide" tabIndex={-1} ref={chapterGuideHeadingRef} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
                             {book.chapters.length > 0 && (
                                 <div className="ww-story-contents-search">
                                     <label htmlFor="story-chapter-search">Find a chapter</label>
