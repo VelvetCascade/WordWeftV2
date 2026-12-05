@@ -115,3 +115,51 @@ test('an older reply response does not remove a newer reply in another thread', 
     release();
   }
 });
+
+test('story rating and review count update after posting or deleting a review', async ({ page }) => {
+  const book = { id: 'review-rating-summary', title: 'A story with ratings', summary: 'A rating fixture.', author: { id: 'writer', name: 'Writer' },
+    genres: [], tags: [], chapters: [], publicationStatus: 'published', rating: 2, reviewsCount: 1,
+    viewCount: 0, likesCount: 0, commentCount: 0 };
+  const reader = { id: 'reader', name: 'Reader', avatarUrl: '/favicon.svg' };
+  const review = { id: 'existing-review', userId: 'someone', user: { id: 'someone', name: 'Another reader', avatarUrl: '/favicon.svg' },
+    date: '2026-12-01T10:00:00Z', rating: 2, comment: 'A quick read.', replies: [] };
+  await page.addInitScript(() => {
+    localStorage.setItem('wordweft_jwt', 'review-rating-summary-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: {
+      ...reader, username: reader.name, library: [], writtenBooks: [], following: [], hasSeenWritingDemo: true,
+    } });
+    if (path === '/api/books/' + book.id) return route.fulfill({ json: book });
+    if (path === '/api/books/' + book.id + '/reviews') {
+      if (route.request().method() === 'POST') return route.fulfill({ json: [review, {
+        ...review, id: 'new-review', userId: reader.id, user: reader, rating: 5, comment: 'Worth revisiting.',
+      }] });
+      return route.fulfill({ json: [review] });
+    }
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/book/' + book.id);
+  const rating = page.locator('.ww-story-stats-v2 > div').filter({ hasText: 'Reader rating' });
+  await expect(rating).toContainText('2.0');
+  await page.getByRole('button', { name: /^Reviews/ }).click();
+  await page.getByRole('button', { name: 'Write a review' }).click();
+  const compose = page.getByRole('dialog', { name: 'Rate & review' });
+  await compose.getByRole('button', { name: 'Rate 5 out of 5 stars' }).click();
+  await compose.getByRole('textbox', { name: 'Your review' }).fill('Worth revisiting.');
+  await compose.getByRole('button', { name: 'Post review' }).click();
+  await expect(rating).toContainText('3.5');
+  await expect(rating).toContainText('2 reviews');
+
+  await page.getByRole('button', { name: 'Delete your review' }).click();
+  await page.getByRole('alertdialog', { name: 'Delete your review?' }).getByRole('button', { name: 'Delete review' }).click();
+  await expect(rating).toContainText('2.0');
+  await expect(rating).toContainText('1 review');
+});

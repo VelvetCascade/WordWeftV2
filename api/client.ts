@@ -1193,7 +1193,7 @@ export async function submitReview(userId: string, bookId: string, rating: numbe
         headers: getHeaders(),
         body: JSON.stringify({ rating, comment })
     });
-    return await handleResponse(response);
+    return await handleResponse(response, { requireArray: true });
 }
 
 export async function replyToReview(userId: string, bookId: string, reviewId: string, content: string): Promise<Review[]> {
@@ -1202,7 +1202,7 @@ export async function replyToReview(userId: string, bookId: string, reviewId: st
         headers: getHeaders(),
         body: JSON.stringify({ content })
     });
-    return await handleResponse(response);
+    return await handleResponse(response, { requireArray: true });
 }
 
 export async function deleteReview(userId: string, bookId: string): Promise<Review[]> {
@@ -1210,7 +1210,7 @@ export async function deleteReview(userId: string, bookId: string): Promise<Revi
         method: 'DELETE',
         headers: getHeaders()
     });
-    return await handleResponse(response);
+    return await handleResponse(response, { requireArray: true });
 }
 
 // --- Comments API ---
