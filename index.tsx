@@ -172,6 +172,8 @@ import "./styles/ui-review/discovery-b55.css";
 import "./styles/ui-review/studio-b56.css";
 import "./styles/ui-review/reader-b56.css";
 import "./styles/ui-review/discovery-b56.css";
+import "./styles/ui-review/studio-b57.css";
+import "./styles/ui-review/reader-b57.css";
 import "./styles/ui-review/support-b21.css";
 import { installNavigation, isNavigationLocked } from './utils/navigation';
 import { installPageLoadRecovery } from './utils/pageLoadRecovery';
