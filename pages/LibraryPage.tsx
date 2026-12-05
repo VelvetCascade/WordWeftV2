@@ -13,6 +13,7 @@ import {
 } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { navigatePath, openReaderFromStory } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { hasNewReleasedChapter, nextUnreadChapterIndex } from '../utils/readingTools';
@@ -59,17 +60,33 @@ const LibraryBookCard: React.FC<{
 
 export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => void }> = ({ user, onUserUpdate }) => {
     const [allProgress, setAllProgress] = useState<Record<string, BookProgress>>({});
-    const [activeShelfId, setActiveShelfId] = useState('all');
-    const [activeView, setActiveView] = useState<LibraryView>('reading');
-    const initializedViewFor = useRef<string | null>(null);
+    const [savedView] = useState(() => {
+        const saved = readHistoryState().wordWeftLibrary;
+        if (saved?.userId !== user.id) return null;
+        const view: LibraryView = ['reading', 'saved', 'finished', 'caughtup', 'updates', 'all'].includes(saved.view)
+            ? saved.view : 'reading';
+        const sort: LibrarySort = ['recent', 'title', 'progress'].includes(saved.sort) ? saved.sort : 'recent';
+        return {
+            view, sort,
+            shelfId: typeof saved.shelfId === 'string' ? saved.shelfId : 'all',
+            query: typeof saved.query === 'string' ? saved.query.slice(0, 200) : '',
+            visible: Number.isInteger(saved.visible) ? Math.max(20, Math.min(500, saved.visible)) : 20,
+        };
+    });
+    const libraryPath = useRef(window.location.href);
+    const [activeShelfId, setActiveShelfId] = useState(savedView?.shelfId ?? 'all');
+    const [activeView, setActiveView] = useState<LibraryView>(savedView?.view ?? 'reading');
+    const initializedViewFor = useRef<string | null>(savedView ? user.id : null);
     const selectView = (view: LibraryView) => {
         initializedViewFor.current = user.id;
         setActiveView(view);
     };
     const [isProgressLoading, setIsProgressLoading] = useState(true);
-    const [query, setQuery] = useState('');
-    const [sort, setSort] = useState<LibrarySort>('recent');
-    const [visibleBookCount, setVisibleBookCount] = useState(20);
+    const [query, setQuery] = useState(savedView?.query ?? '');
+    const [sort, setSort] = useState<LibrarySort>(savedView?.sort ?? 'recent');
+    const [visibleBookCount, setVisibleBookCount] = useState(savedView?.visible ?? 20);
+    const filterKey = JSON.stringify([activeShelfId, activeView, query, sort]);
+    const previousFilter = useRef(filterKey);
     const [loadError, setLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
     const [isCreateShelfOpen, setIsCreateShelfOpen] = useState(false);
@@ -183,7 +200,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         });
     }, [activeShelf, activeView, query, sort, allProgress]);
 
-    useEffect(() => setVisibleBookCount(20), [activeShelfId, activeView, query, sort]);
+    useEffect(() => {
+        if (previousFilter.current === filterKey) return;
+        previousFilter.current = filterKey;
+        setVisibleBookCount(20);
+    }, [filterKey]);
+
+    useEffect(() => {
+        if (window.location.href !== libraryPath.current || initializedViewFor.current !== user.id) return;
+        updateHistoryState({ wordWeftLibrary: { userId: user.id, shelfId: activeShelfId, view: activeView, query, sort, visible: visibleBookCount } });
+    }, [user.id, activeShelfId, activeView, query, sort, visibleBookCount, isProgressLoading]);
 
     const inProgressCount = allBooks.filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).length;
     const completedCount = allBooks.filter(book => book.readingStatus === 'Completed' && isReadingFinished(book.chapters, allProgress[book.id])).length;
@@ -257,7 +283,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {!isProgressLoading && resumeCard}
                 {(loadError || actionError) && <div role="alert" className="ww-library-error"><span>{loadError || actionError}</span>{loadError ? <button type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button> : <button type="button" onClick={() => setActionError('')}>Dismiss</button>}</div>}
                 <nav className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: inProgressCount }, { id: 'saved', label: 'Saved', count: savedCount }, { id: 'finished', label: 'Finished', count: completedCount }, { id: 'caughtup', label: 'Caught up', count: caughtUpCount }, { id: 'updates', label: 'New chapters', count: updatesCount }, { id: 'all', label: 'All stories', count: allBooks.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} className={activeView === view.id ? 'is-active' : ''} onClick={() => selectView(view.id)}>{view.label}<span>{isProgressLoading ? '…' : view.count}</span></button>)}</nav>
-                <div className="ww-library-tools-v2"><label className="ww-library-filter-input"><SearchIcon className="w-4 h-4" /><span className="sr-only">Search your library</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your library" /></label><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelf.name.toLocaleLowerCase().includes(shelfQuery.toLocaleLowerCase())).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} ({shelf.books.length}){customShelves.some(item => item.id === shelf.id) ? shelf.visibility === 'PUBLIC' ? ' · Public' : ' · Private' : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={sort} onChange={event => setSort(event.target.value as LibrarySort)}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress">Reading progress</option></select></label><button type="button" className="ww-library-create-shelf" onClick={() => setIsCreateShelfOpen(true)}><PlusIcon className="w-4 h-4" />New shelf</button></div>
+                <div className="ww-library-tools-v2"><label className="ww-library-filter-input"><SearchIcon className="w-4 h-4" /><span className="sr-only">Search your library</span><input value={query} onChange={event => setQuery(event.target.value)} maxLength={200} placeholder="Search your library" /></label><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelf.name.toLocaleLowerCase().includes(shelfQuery.toLocaleLowerCase())).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} ({shelf.books.length}){customShelves.some(item => item.id === shelf.id) ? shelf.visibility === 'PUBLIC' ? ' · Public' : ' · Private' : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={sort} onChange={event => setSort(event.target.value as LibrarySort)}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress">Reading progress</option></select></label><button type="button" className="ww-library-create-shelf" onClick={() => setIsCreateShelfOpen(true)}><PlusIcon className="w-4 h-4" />New shelf</button></div>
                 {customShelves.length > 6 && <label className="ww-library-shelf-search">Find a shelf<input type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} placeholder="Search shelf names" /></label>}
                 <details className="ww-library-section-tools"><summary>Shelf tools</summary>
                 {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" disabled={bulkBusy} onClick={changeShelfVisibility}>{activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
