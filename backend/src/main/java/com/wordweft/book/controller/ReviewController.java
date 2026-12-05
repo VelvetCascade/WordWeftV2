@@ -11,6 +11,10 @@ import com.wordweft.user.model.User;
 import com.wordweft.user.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
@@ -31,6 +35,7 @@ public class ReviewController {
     @Autowired UserRepository userRepository;
     @Autowired BookRepository bookRepository;
     @Autowired BookActivityCounters counters;
+    @Autowired MongoTemplate mongo;
 
     @GetMapping("/{bookId}/reviews")
     public ResponseEntity<?> getReviews(@PathVariable String bookId) {
@@ -47,12 +52,22 @@ public class ReviewController {
         Review savedReview = reviewRepository.findByBookId(bookId).stream()
                 .filter(item -> userDetails.getId().equals(item.getUserId()))
                 .findFirst().orElseGet(Review::new);
-        savedReview.setUserId(userDetails.getId());
-        savedReview.setBookId(bookId);
-        savedReview.setRating(review.getRating());
-        savedReview.setComment(review.getComment());
-        if (savedReview.getDate() == null) savedReview.setDate(LocalDate.now());
-        reviewRepository.save(savedReview);
+        if (savedReview.getId() == null) {
+            savedReview.setUserId(userDetails.getId());
+            savedReview.setBookId(bookId);
+            savedReview.setRating(review.getRating());
+            savedReview.setComment(review.getComment());
+            savedReview.setDate(LocalDate.now());
+            reviewRepository.save(savedReview);
+        } else {
+            var target = Query.query(Criteria.where("_id").is(savedReview.getId())
+                    .and("bookId").is(bookId).and("userId").is(userDetails.getId()));
+            var update = new Update().set("rating", review.getRating()).set("comment", review.getComment());
+            if (savedReview.getDate() == null) update.set("date", LocalDate.now());
+            if (mongo.updateFirst(target, update, Review.class).getMatchedCount() == 0) {
+                return ResponseEntity.status(409).body(Map.of("message", "The review changed. Refresh and try again."));
+            }
+        }
         updateBookStats(bookId);
         
         return getReviews(bookId);
@@ -62,15 +77,21 @@ public class ReviewController {
     public ResponseEntity<?> addReply(@PathVariable String bookId, @PathVariable String reviewId, @RequestBody Map<String, String> payload) {
         UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         
-        Review review = reviewRepository.findById(reviewId).orElseThrow(() -> new RuntimeException("Review not found"));
-        
+        String content = payload.get("content");
+        if (content == null || content.isBlank() || content.length() > 2000) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Write a reply of 1 to 2,000 characters."));
+        }
+
         Review.Reply reply = new Review.Reply();
         reply.setUserId(userDetails.getId());
-        reply.setContent(payload.get("content"));
+        reply.setContent(content.trim());
         reply.setTimestamp(LocalDateTime.now());
-        
-        review.getReplies().add(reply);
-        reviewRepository.save(review);
+
+        // Append in place so simultaneous replies and edits cannot replace the thread.
+        var target = Query.query(Criteria.where("_id").is(reviewId).and("bookId").is(bookId));
+        if (mongo.updateFirst(target, new Update().push("replies", reply), Review.class).getMatchedCount() == 0) {
+            return ResponseEntity.notFound().build();
+        }
         
         return getReviews(bookId);
     }
