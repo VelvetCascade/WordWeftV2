@@ -1,0 +1,8 @@
+/* Confirm what will be shared: readers need to see the chapter name,
+   not just the book title at the start of the preview. */
+.reader-experience.reader-v2 .ww-share-dialog .ww-share-content h4.truncate {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
