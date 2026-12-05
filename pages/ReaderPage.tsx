@@ -37,7 +37,7 @@ import { usePresence } from '../hooks/usePresence';
 import { ReaderPlaceholder } from '../components/ContentPlaceholder';
 import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
-import { authoredPassageTexts, discussionComments, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
+import { authoredPassageTexts, countDiscussionCommentsByPassage, discussionComments, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 type ContentTheme = 'light' | 'dark' | 'sepia';
@@ -384,6 +384,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [reportTarget, setReportTarget] = useState<{ type: 'CHAPTER' | 'COMMENT'; id: string; title: string } | null>(null);
 
     const [comments, setComments] = useState<Comment[]>([]);
+    const passageDiscussionCounts = useMemo(() => countDiscussionCommentsByPassage(comments), [comments]);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsLoadedFor, setCommentsLoadedFor] = useState<string | null>(null);
     const [commentsError, setCommentsError] = useState('');
@@ -1105,7 +1106,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const allReleasedRead = isReadingFinished(book.chapters, mergeReadingSnapshots(readingProgress, [{ chapterId: chapter.id, chapterIndex: currentChapterIndex, progress: Math.max(scrollProgress, observedProgressRef.current.get(chapter.id)?.progress ?? 0), scrollPosition: window.scrollY, timestamp: Date.now() }], book.chapters));
     const storyComplete = allReleasedRead && book.readingStatus === 'Completed';
 
-    const paragraphCommentCount = (index: number) => discussionComments(comments, 'passage', index).length;
+    const paragraphCommentCount = (index: number) => passageDiscussionCounts.get(index) ?? 0;
 
     let blockIndex = 0;
 

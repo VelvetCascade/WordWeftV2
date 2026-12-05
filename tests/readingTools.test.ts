@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { discussionComments, nextUnreadChapterIndex, hasNewReleasedChapter, resolvePassageIndex, privateCharacterPreview } from '../utils/readingTools.ts';
+import { countDiscussionCommentsByPassage, discussionComments, nextUnreadChapterIndex, hasNewReleasedChapter, resolvePassageIndex, privateCharacterPreview } from '../utils/readingTools.ts';
 import type { Comment } from '../types.ts';
 const comments = [{ id: 'chapter', parentId: null, paragraphIndex: null }, { id: 'passage', parentId: null, paragraphIndex: 2 }, { id: 'reply', parentId: 'passage', paragraphIndex: null }] as Comment[];
 test('All includes passage threads; scopes count replies with their root', () => {
@@ -33,4 +33,30 @@ test('saved places survive insertions; changed or ambiguous passages are not fal
 test('reader previews preserve legacy background but never expose private planning goals', () => {
     assert.equal(privateCharacterPreview({ description: 'Bio', goal: 'Private' }).goal, '');
     assert.equal(privateCharacterPreview({ description: 'Secret', descriptionVisibility: 'PRIVATE', goal: 'Quest', goalVisibility: 'PUBLIC' }).description, '');
+});
+
+
+test('passage badge counts include nested replies once without counting chapter or cyclic threads', () => {
+    const data = [
+        { id: 'late-child', parentId: 'early-child', paragraphIndex: null },
+        { id: 'early-child', parentId: 'root', paragraphIndex: 999 },
+        { id: 'root', parentId: null, paragraphIndex: 0 },
+        { id: 'second', parentId: null, paragraphIndex: 15 },
+        { id: 'chapter', parentId: null, paragraphIndex: null },
+        { id: 'chapter-reply', parentId: 'chapter', paragraphIndex: null },
+        { id: 'cycle-a', parentId: 'cycle-b', paragraphIndex: 5 },
+        { id: 'cycle-b', parentId: 'cycle-a', paragraphIndex: 6 },
+    ] as Comment[];
+    assert.deepEqual(countDiscussionCommentsByPassage(data), new Map([[0, 3], [15, 1]]));
+});
+
+test('passage badge indexing handles long chains with one parent read per comment', () => {
+    let parentReads = 0;
+    const data = Array.from({ length: 2000 }, (_, i) => ({
+        id: String(i),
+        paragraphIndex: i === 0 ? 2 : null,
+        get parentId() { parentReads++; return i === 0 ? null : String(i - 1); },
+    })).reverse() as Comment[];
+    assert.equal(countDiscussionCommentsByPassage(data).get(2), data.length);
+    assert.ok(parentReads <= data.length);
 });

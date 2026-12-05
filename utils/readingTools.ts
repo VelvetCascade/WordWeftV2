@@ -13,6 +13,36 @@ export function discussionComments(comments: Comment[], scope: DiscussionScope, 
         return scope === 'chapter' ? root.paragraphIndex === null : paragraphIndex === null ? root.paragraphIndex !== null : root.paragraphIndex === paragraphIndex;
     });
 }
+/** Resolve each thread once so a chapter can annotate all passages in one pass. */
+export function countDiscussionCommentsByPassage(comments: Comment[]): Map<number, number> {
+    const byId = new Map(comments.map(comment => [comment.id, comment]));
+    const resolved = new Map<string, number | null>();
+    const counts = new Map<number, number>();
+    for (const comment of comments) {
+        let current = comment;
+        const path = new Set<string>();
+        let paragraph: number | null = null;
+        while (true) {
+            if (resolved.has(current.id)) {
+                paragraph = resolved.get(current.id)!;
+                break;
+            }
+            if (path.has(current.id)) break; // A cycle has no visible passage root.
+            path.add(current.id);
+            const parentId = current.parentId;
+            const parent = parentId ? byId.get(parentId) : undefined;
+            if (!parent) {
+                paragraph = current.paragraphIndex ?? null;
+                break;
+            }
+            current = parent;
+        }
+        for (const id of path) resolved.set(id, paragraph);
+        if (paragraph !== null) counts.set(paragraph, (counts.get(paragraph) ?? 0) + 1);
+    }
+    return counts;
+}
+
 export function nextUnreadChapterIndex(chapters: {id: string; status: string}[], progress?: BookProgress | null) {
     return chapters.findIndex(chapter => chapter.status === 'published' && (progress?.chapters?.[chapter.id]?.progress ?? 0) < 90);
 }
