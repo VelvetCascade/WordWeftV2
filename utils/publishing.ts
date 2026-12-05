@@ -3,10 +3,25 @@ const MAXIMUM_LEAD_MS = 365 * 24 * 60 * 60 * 1000;
 
 export function toUtcSchedule(localValue: string, now = new Date()): string {
     const release = new Date(localValue);
-    if (!localValue || Number.isNaN(release.getTime())) {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(localValue)
+            || Number.isNaN(release.getTime())) {
         throw new Error('Choose a valid release time.');
     }
-    const lead = release.getTime() - now.getTime();
+    const wallMinute = localValue.slice(0, 16);
+    if (localScheduleInputValue(release) !== wallMinute) {
+        throw new Error('That local time does not exist. Choose a different release time.');
+    }
+    const instant = release.getTime();
+    const offset = release.getTimezoneOffset();
+    // During a clock change some wall times map to two instants. Don't silently choose one.
+    for (const nearby of [instant - 86400000, instant + 86400000]) {
+        const alternateOffset = new Date(nearby).getTimezoneOffset();
+        if (alternateOffset !== offset
+                && localScheduleInputValue(new Date(instant + (alternateOffset - offset) * 60000)) === wallMinute) {
+            throw new Error('That local time occurs twice when the clocks change. Choose a different release time.');
+        }
+    }
+    const lead = instant - now.getTime();
     if (lead < MINIMUM_LEAD_MS) {
         throw new Error('Choose a release time at least two minutes from now.');
     }
