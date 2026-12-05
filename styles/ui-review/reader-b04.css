@@ -1,0 +1,45 @@
+/* A short landscape viewport should leave room to see the chapter list. */
+@media (max-height: 480px) and (orientation: landscape) {
+  html .reader-experience.reader-v2 .reader-toc-overlay {
+    padding: 8px;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-panel {
+    max-height: calc(100dvh - 16px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-panel > :is(.reader-toc-header, .reader-toc-overall, .reader-toc-list) {
+    grid-column: 1 / -1;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-header {
+    padding: 10px 18px 8px;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-header h3 {
+    margin: 4px 0;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-panel > :is(.ww-bible-guide-action, .reader-toc-return) {
+    margin: 6px 12px 10px;
+  }
+}
+
+/* Keep a lock beside the access status, not over the chapter metrics. */
+.ww-story-page.ww-story-v2 .ww-chapter-timeline-row:has(.ww-chapter-access-icon) .ww-chapter-timeline-meta {
+  padding-inline-end: 20px;
+}
+
+.ww-story-page.ww-story-v2 .ww-chapter-timeline-row > .ww-chapter-access-icon {
+  inset-block: 15px auto;
+  inset-inline: auto 0;
+}
+
+/* A user-created tag can be longer than the mobile content column. */
+.ww-story-page.ww-story-v2 .ww-story-tag-list > a {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

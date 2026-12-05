@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, Check, LockKeyhole, Mail, Plus, Search } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -28,6 +28,11 @@ const categories = [
 
 export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void }> = ({ currentUser, onSignIn }) => {
     const { trackEvent } = useAnalytics();
+    const noteHeading = useRef<HTMLHeadingElement>(null);
+    const jumpToNote = () => {
+        noteHeading.current?.focus({ preventScroll: true });
+        noteHeading.current?.scrollIntoView({ block: 'start' });
+    };
     useEffect(() => { trackEvent('support', 'contact_form_view'); }, []);
     const [initialDraft] = useState(() => {
         const saved = typeof window !== 'undefined' ? readHistoryState()?.wordWeftContact : undefined;
@@ -64,6 +69,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             <main className="wv-support-shell">
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
+                <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
                 <label className="wv-help-search"><Search size={21} aria-hidden="true" /><span className="sr-only">Search help topics</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search help topics" /></label>
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
@@ -73,7 +79,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>
                     <section className="wv-contact-form" aria-labelledby="help-note">
-                        <h2 id="help-note">Send us a note</h2>
+                        <h2 id="help-note" ref={noteHeading} tabIndex={-1}>Send us a note</h2>
                         {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>The grievance submission form is available to signed-in users. You can also contact us directly by email.</p><a href="/auth" onClick={event => { if (onSignIn) { event.preventDefault(); onSignIn(); } }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => setSubmitted(false)} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             {error && <p className="wv-error" role="alert">{error}</p>}
                             <div className="wv-field-pair">
