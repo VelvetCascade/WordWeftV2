@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, BookOpen, Plus } from 'lucide-react';
 import { Footer } from '../components/Footer';
+import { ReturnNavigation } from '../components/ReturnNavigation';
 import { discoveryLinks, landingPages } from '../seo/content.mjs';
 import '../styles/support-v2.css';
 
@@ -22,4 +23,4 @@ export const DiscoveryLandingPage: React.FC<{ path: string }> = ({ path }) => {
     </div>;
 };
 
-export const NotFoundPage = () => <div className="wv-support"><main className="wv-support-shell wv-unavailable"><div className="wv-empty"><BookOpen size={30} aria-hidden="true" /><p className="wv-eyebrow">Page unavailable</p><h1>There’s no story at this address.</h1><p>The page may have moved or may no longer be public.</p><a className="wv-button wv-button-primary" href="/category">Explore published stories <ArrowRight size={18} /></a></div></main><Footer /></div>;
+export const NotFoundPage = () => <div className="wv-support"><main className="wv-support-shell wv-unavailable"><div className="wv-empty"><BookOpen size={30} aria-hidden="true" /><p className="wv-eyebrow">Page unavailable</p><h1>There’s no story at this address.</h1><p>The page may have moved or may no longer be public.</p><div className="wv-actions wv-missing-actions"><a className="wv-button wv-button-primary" href="/category">Explore published stories <ArrowRight size={18} /></a><ReturnNavigation fallbackPath="/home" fallbackLabel="Back to WordWeft" /></div></div></main><Footer /></div>;

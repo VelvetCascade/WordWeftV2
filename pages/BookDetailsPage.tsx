@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import type { Book, User, Shelf, LibraryBook, BookProgress, Review } from '../types';
 import { discussLink } from '../utils/community';
 import { BookCard } from '../components/BookCard';
@@ -214,7 +214,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [reviewsLoading, setReviewsLoading] = useState(true);
     const [reviewsError, setReviewsError] = useState('');
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
-    const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>('Chapters');
+    const reviewsRequested = new URLSearchParams(window.location.search).get('tab') === 'reviews';
+    const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>(() => reviewsRequested ? 'Reviews' : 'Chapters');
+    const reviewEntryScrolled = useRef<string | null>(null);
+    useEffect(() => {
+        setActiveTab(reviewsRequested ? 'Reviews' : 'Chapters');
+        reviewEntryScrolled.current = null;
+    }, [bookId, reviewsRequested]);
+    useEffect(() => {
+        if (!reviewsRequested || isLoading || !book || loadedBookAccessKey !== bookAccessKey || activeTab !== 'Reviews' || reviewEntryScrolled.current === bookId) return;
+        const frame = requestAnimationFrame(() => {
+            document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'instant', block: 'start' });
+            reviewEntryScrolled.current = bookId;
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [reviewsRequested, activeTab, isLoading, book, bookId, loadedBookAccessKey, bookAccessKey]);
     const [userRating, setUserRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [userComment, setUserComment] = useState('');
