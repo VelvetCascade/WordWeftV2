@@ -95,7 +95,9 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
         if (step.id === 'add-characters') { navigatePath(`/write/book/${book.id}/manage?tab=characters`); return; }
         if (step.id === 'world-building') { navigatePath(`/write/book/${book.id}/manage?tab=scenes`); return; }
         if (step.id === 'publish-chapter') { navigatePath(`/write/book/${book.id}/manage`); return; }
-        const chapter = book.chapters.find(candidate => candidate.status === 'draft');
+        const chapter = book.chapters.find(candidate => candidate.status === 'draft')
+            || book.chapters.find(candidate => candidate.status === 'published')
+            || book.chapters[0];
         navigatePath(`/write/book/${book.id}/chapter/${chapter?.id || 'new'}/edit`);
     };
 

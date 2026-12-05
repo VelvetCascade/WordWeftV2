@@ -1436,7 +1436,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : window.location.hash = '/auth'}
             /> : null}
 
-            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} getParagraphs={getParagraphs} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={bookmark => { const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published'); if (index < 0) { setReaderActionError('This saved chapter is no longer released.'); return; } pendingPassageRef.current = bookmark; if (index === currentChapterIndex) { const resolved = resolvePassageIndex(getParagraphs(), bookmark.paragraphIndex, bookmark.quote); pendingPassageRef.current = null; if (resolved !== null) scrollToParagraph(resolved); else setReaderActionError('This passage has changed. Your saved quote and note remain available.'); } else { goToChapter(index); setResumedChapterId(bookmark.chapterId); } }} />}
+            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} getParagraphs={getParagraphs} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
+                const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published');
+                if (index < 0) { finish('This saved chapter is no longer released. Your saved excerpt stays here.'); return; }
+                if (index === currentChapterIndex) {
+                    const resolved = resolvePassageIndex(getParagraphs(), bookmark.paragraphIndex, bookmark.quote);
+                    if (resolved === null) { finish('This passage has changed. Your saved excerpt stays here.'); return; }
+                    pendingPassageRef.current = null;
+                    finish(null);
+                    scrollToParagraph(resolved);
+                } else {
+                    pendingPassageRef.current = bookmark;
+                    finish(null);
+                    goToChapter(index);
+                    setResumedChapterId(bookmark.chapterId);
+                }
+            }} />}
             <ReaderStoryBibleDialog isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} refreshKey={knownBibleRevision} onClose={() => setIsStoryBibleOpen(false)} />
             <CharacterPreview
                 character={viewingCharacter}

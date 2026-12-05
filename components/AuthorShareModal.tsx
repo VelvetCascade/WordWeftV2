@@ -469,9 +469,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
                             <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                <img src={author.avatarUrl} className="w-16 h-16 object-cover rounded-full shadow-sm" alt="Avatar" />
+                                <img src={author.avatarUrl} className="w-16 h-16 shrink-0 object-cover rounded-full shadow-sm" alt="Avatar" />
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich truncate">{author.name}</h4>
+                                    <h4 className="font-sans font-bold leading-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{author.name}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1">WordWeft Author</p>
                                 </div>
                             </div>

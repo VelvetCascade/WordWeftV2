@@ -13,6 +13,7 @@ import { loadWriterComments, writerCommentTargets, filterWriterComments, writerC
 
 import { WriterReplyForm } from '../components/WriterReplyForm';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/planning.css';
 import '../styles/writer-experience.css';
 import { readerConversationStats } from '../utils/writerExperience';
@@ -26,13 +27,23 @@ const readView = (): StudioView => {
     const value = new URLSearchParams(window.location.search).get('view');
     return value === 'stories' || value === 'comments' ? value : 'overview';
 };
+const storyShelfState = (ownerId: string): { filter: StoryStatusFilter; search: string } => {
+    const saved = readHistoryState().wordWeftStudioStories;
+    if (window.location.pathname !== '/write' || readView() !== 'stories' || saved?.ownerId !== ownerId) {
+        return { filter: 'all', search: '' };
+    }
+    return {
+        filter: storyStatusFilters.includes(saved.filter) ? saved.filter : 'all',
+        search: typeof saved.search === 'string' ? saved.search : '',
+    };
+};
 const studioPath = (book: Book) => `/write/book/${book.id}/manage`;
 const editPath = (book: Book, chapter?: Chapter) => `/write/book/${book.id}/chapter/${chapter?.id || 'new'}/edit`;
 
 export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUser, onUserUpdate }) => {
     const [view, setView] = useState<StudioView>(readView);
-    const [filter, setFilter] = useState<StoryStatusFilter>('all');
-    const [search, setSearch] = useState('');
+    const [filter, setFilter] = useState<StoryStatusFilter>(() => storyShelfState(currentUser.id).filter);
+    const [search, setSearch] = useState(() => storyShelfState(currentUser.id).search);
     const [shareBook, setShareBook] = useState<Book | null>(null);
     const [unpublishTarget, setUnpublishTarget] = useState<Book | null>(null);
     const [pendingBookId, setPendingBookId] = useState<string | null>(null);
@@ -85,12 +96,24 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
 
     useEffect(() => { trackEvent('writing', 'writer_dashboard_view'); }, []);
     useEffect(() => {
-        const sync = () => setView(readView());
+        const sync = () => {
+            const nextView = readView();
+            setView(nextView);
+            if (window.location.pathname === '/write' && nextView === 'stories') {
+                const saved = storyShelfState(currentUser.id);
+                setFilter(saved.filter);
+                setSearch(saved.search);
+            }
+        };
         window.addEventListener('wordweft:navigate', sync);
         window.addEventListener('popstate', sync);
         window.addEventListener('hashchange', sync);
         return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
-    }, []);
+    }, [currentUser.id]);
+    useEffect(() => {
+        if (view !== 'stories' || window.location.pathname !== '/write' || readView() !== 'stories') return;
+        updateHistoryState({ wordWeftStudioStories: { ownerId: currentUser.id, filter, search } });
+    }, [view, currentUser.id, filter, search]);
     useEffect(() => {
         if (view === 'stories') return;
         let active = true;
