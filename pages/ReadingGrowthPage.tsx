@@ -23,7 +23,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [loading, setLoading] = useState(true);
     const pendingJoins = useRef(new Set<string>());
     const [joining, setJoining] = useState<Set<string>>(() => new Set());
-    const [submitting, setSubmitting] = useState('');
+    const pendingSubmissions = useRef(new Set<string>());
+    const [submitting, setSubmitting] = useState<Set<string>>(() => new Set());
     const [submissionErrors, setSubmissionErrors] = useState<Record<string, string>>({});
     const [selectedStories, setSelectedStories] = useState<Record<string, string>>({});
     const [error, setError] = useState('');
@@ -77,7 +78,9 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (!currentUser) { onSignIn(); return; }
         const bookId = selectedStories[event.id];
         if (!bookId || !eligibleBooks(event).some(book => book.id === bookId)) return;
-        setSubmitting(event.id);
+        if (pendingSubmissions.current.has(event.id)) return;
+        pendingSubmissions.current.add(event.id);
+        setSubmitting(new Set(pendingSubmissions.current));
         setSubmissionErrors(previous => ({ ...previous, [event.id]: '' }));
         try {
             const updated = await api.submitStoryToGenreEvent(event.id, bookId);
@@ -86,7 +89,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         } catch (submitError) {
             setSubmissionErrors(previous => ({ ...previous, [event.id]: submitError instanceof Error ? submitError.message : 'Could not submit this story.' }));
         } finally {
-            setSubmitting('');
+            pendingSubmissions.current.delete(event.id);
+            setSubmitting(new Set(pendingSubmissions.current));
         }
     };
 
@@ -111,7 +115,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const open = event.timing === 'active';
                         return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventTimingLabel(event.startAt, event.endAt)}</span></div><h3>{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
                             {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><div className="wv-event-cover">{story.coverUrl ? <img src={story.coverUrl} alt={`Cover of ${story.title}`} loading="lazy" /> : <BookOpen size={22} aria-hidden="true" />}</div><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
-                            <footer className="wv-event-submit">{!open ? <p>{event.timing === 'upcoming' ? 'Submissions open when the event begins.' : 'Submissions have closed.'}</p> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select><button type="button" disabled={submitting === event.id || !eligible.some(book => book.id === selectedStories[event.id])} onClick={() => void submit(event)} className="wv-button wv-button-primary"><Send size={16} /> {submitting === event.id ? 'Submitting…' : 'Submit story'}</button></div>{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</div> : <p>{`Publish a ${event.genre} story to submit it here.`}</p>}</footer>
+                            <footer className="wv-event-submit">{!open ? <p>{event.timing === 'upcoming' ? 'Submissions open when the event begins.' : 'Submissions have closed.'}</p> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={() => void submit(event)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div>{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</div> : <p>{`Publish a ${event.genre} story to submit it here.`}</p>}</footer>
                         </article>;
                     })}</div>}
                 </section>

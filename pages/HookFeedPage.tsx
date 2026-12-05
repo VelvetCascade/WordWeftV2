@@ -65,6 +65,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [tasteError, setTasteError] = useState('');
     const [liked, setLiked] = useState<Set<string>>(new Set());
     const [likingChapterId, setLikingChapterId] = useState<string | null>(null);
+    const [reactionError, setReactionError] = useState<{ bookId: string; chapterId: string; message: string } | null>(null);
 
     const tasteDialog = useRef<HTMLDialogElement>(null);
     const tasteTrigger = useRef<HTMLButtonElement>(null);
@@ -240,7 +241,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         }
         const wasLiked = liked.has(current.chapterId);
         const previousCount = current.likesCount;
-        setError('');
+        setReactionError(null);
         setLikingChapterId(current.chapterId);
         setLiked(previous => {
             const next = new Set(previous);
@@ -266,7 +267,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             setCards(previous => previous.map(card => card.chapterId === current.chapterId
                 ? { ...card, likesCount: previousCount }
                 : card));
-            setError(likeError instanceof Error ? likeError.message : 'Could not update your like. Please retry.');
+            setReactionError({
+                bookId: current.bookId,
+                chapterId: current.chapterId,
+                message: likeError instanceof Error ? likeError.message : 'Your reaction could not be confirmed.',
+            });
         } finally {
             setLikingChapterId(null);
         }
@@ -316,6 +321,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         {current.matchedGenres.length > 0 && <p className="wv-hook-match">Matched to {current.matchedGenres.join(' + ')}</p>}
                         <HookExcerpt key={current.chapterId} text={current.excerpt} />
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" disabled={likingChapterId === current.chapterId} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(current.chapterId) ? 'is-liked' : ''}`} aria-pressed={liked.has(current.chapterId)} aria-label={liked.has(current.chapterId) ? 'Unlike this opening' : 'Like this opening'}><Heart size={17} fill={liked.has(current.chapterId) ? 'currentColor' : 'none'} /> {current.likesCount}</button></div>
+                            {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p className="wv-error" role="alert">{reactionError.message}</p>}
                             <div className="wv-hook-actions"><button type="button" onClick={advance} className="wv-button"><X size={16} /> Not for me</button><button type="button" onClick={openStory} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></button></div><p id="hook-keys" className="wv-hook-keyboard">When the opening is focused: ← skip · → open</p>
                         </div>
                     </div>

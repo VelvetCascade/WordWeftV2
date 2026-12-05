@@ -629,6 +629,13 @@
 .ww-library-organize button:disabled {opacity:.5;}
 .ww-library-organize select,.ww-library-shelf-search input {min-height:44px;border:1px solid var(--ww-line);border-radius:8px;padding:8px;background:transparent;color:inherit;}
 .ww-library-shelf-search {display:flex;align-items:center;gap:12px;font-size:12px;}
+.ww-library-v2 .ww-library-shelf-no-match {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 6px 0;
+  color: var(--reading-muted); font-size: 13px;
+}
+.ww-library-v2 .ww-library-shelf-no-match > button {
+  min-height: 44px; color: var(--reading-umber); text-decoration: underline;
+}
 .ww-library-book-v2 {position:relative;}
 .ww-library-book-select {position:absolute;left:8px;top:8px;z-index:2;display:grid;place-items:center;width:44px;height:44px;background:var(--ww-paper,#fff);border-radius:8px;}
 .ww-library-book-select input {width:22px;height:22px;}

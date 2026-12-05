@@ -45,6 +45,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [genreSearch, setGenreSearch] = useState('');
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
+    const [customFormatError, setCustomFormatError] = useState(false);
+    const customFormatInput = useRef<HTMLInputElement>(null);
 
     const BOOK_CATEGORIES = [
         'Novel', 'Novella', 'Short Story', 'Poetry', 'Essay',
@@ -89,6 +91,13 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         if (isSubmittingRef.current || isCoverUploading) return;
         setSubmitError('');
         if (!title.trim()) { setSubmitError('Give your story a title.'); return; }
+        if (category === 'Other' && !customCategory.trim()) {
+            setCustomFormatError(true);
+            const field = customFormatInput.current;
+            field?.focus({ preventScroll: true });
+            field?.scrollIntoView({ block: 'center' });
+            return;
+        }
 
         if (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') {
             if (!currentUser.dateOfBirth) {
@@ -100,7 +109,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         isSubmittingRef.current = true;
         setIsSubmitting(true);
 
-        const finalCategory = category === 'Other' ? customCategory : category;
+        const finalCategory = category === 'Other' ? customCategory.trim() : category;
 
         const newBookData = {
             title: title.trim(),
@@ -168,7 +177,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="category">Format</label>
-                                <select id="category" value={category} onChange={e => setCategory(e.target.value)}>
+                                <select id="category" value={category} onChange={e => { setCategory(e.target.value); setCustomFormatError(false); }}>
                                     <option value="">Select a format</option>
                                     {BOOK_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                                 </select>
@@ -176,7 +185,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             {category === 'Other' && (
                                 <div className="ww-create-field">
                                     <label htmlFor="customCategory">Custom format</label>
-                                    <input type="text" id="customCategory" value={customCategory} onChange={e => setCustomCategory(e.target.value)} required placeholder="e.g., LitRPG" />
+                                    <input type="text" id="customCategory" ref={customFormatInput} value={customCategory} onChange={e => { setCustomCategory(e.target.value); if (e.target.value.trim()) setCustomFormatError(false); }} required placeholder="e.g., LitRPG" aria-invalid={customFormatError || undefined} aria-describedby={customFormatError ? 'custom-format-error' : undefined} />
+                                    {customFormatError && <p id="custom-format-error" role="alert" className="text-sm font-semibold text-danger dark:text-red-300">Enter the custom format, not just spaces.</p>}
                                 </div>
                             )}
                             <div className="ww-create-field">
