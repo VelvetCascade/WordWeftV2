@@ -87,3 +87,38 @@ test('new live notifications survive an older first-page response', async ({ pag
         release();
     }
 });
+
+test('failed mark-all restores the unread badge when refreshing the count also fails', async ({ page }) => {
+    await installNotificationStream(page);
+    const viewer = { id: 'notification-read-failure', username: 'Fixture Reader', avatarUrl: '',
+        library: [], writtenBooks: [], following: [] };
+    let countsRequested = 0;
+    let markAttempts = 0;
+    await page.route('**/api/**', route => {
+        const path = new URL(route.request().url()).pathname;
+        if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+        if (path === '/api/users/me') return route.fulfill({ json: viewer });
+        if (path === '/api/notifications/unread-count') {
+            if (++countsRequested === 1) return route.fulfill({ json: { count: 4 } });
+            return route.fulfill({ status: 503, json: { message: 'Count unavailable' } });
+        }
+        if (path === '/api/notifications/read-all') {
+            if (++markAttempts === 1) return route.fulfill({ status: 503, json: { message: 'Marking unavailable' } });
+            return route.fulfill({ json: { success: true } });
+        }
+        if (path === '/api/notifications') return route.fulfill({ json: { notifications: [recent], hasNext: true } });
+        return route.fulfill({ json: [] });
+    });
+
+    await page.goto('/notifications');
+    await expect(page.getByText('4 unread', { exact: true })).toBeVisible();
+    const mark = page.getByRole('button', { name: 'Mark all read', exact: true });
+    await mark.click();
+    await expect(page.getByRole('alert')).toContainText('Notifications could not be marked as read.');
+    await expect(page.getByText('4 unread', { exact: true })).toBeVisible({ timeout: 2500 });
+    await page.getByRole('tab', { name: 'Unread', exact: true }).click();
+    await expect(page.getByText(recent.message, { exact: true })).toBeVisible();
+    await mark.click();
+    await expect(page.getByRole('button', { name: 'All read', exact: true })).toBeDisabled();
+    expect(markAttempts).toBe(2);
+});
