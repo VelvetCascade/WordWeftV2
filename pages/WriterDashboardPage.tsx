@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Cloud, Heart, MessageCircle, NotebookPen, Plus, Search, Share2, Users } from 'lucide-react';
-import type { User, Book, Chapter } from '../types';
+import type { User, Book, Chapter, Comment } from '../types';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { WriterQuickStart } from '../components/WriterQuickStart';
@@ -50,6 +50,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [pendingBookId, setPendingBookId] = useState<string | null>(null);
     const [actionError, setActionError] = useState('');
     const [comments, setComments] = useState<ReaderComment[]>([]);
+    const inboxLoad = useRef<{ replies: ReaderComment[] } | null>(null);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
@@ -117,15 +118,22 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     useEffect(() => {
         if (view === 'stories') return;
         let active = true;
+        const request = { replies: [] as ReaderComment[] };
+        inboxLoad.current = request;
         setCommentsLoading(true);
         setCommentsError('');
         loadWriterComments(commentTargets, api.getChapterComments, () => active).then(result => {
             if (!active) return;
-            setComments(result.comments);
+            const ids = new Set(result.comments.map(comment => comment.id));
+            setComments([...result.comments, ...request.replies.filter(reply => !ids.has(reply.id))]);
+            if (inboxLoad.current === request) inboxLoad.current = null;
             if (result.partialFailure) setCommentsError('Some chapter comments could not load. Try again to fetch the rest.');
             setCommentsLoading(false);
         });
-        return () => { active = false; };
+        return () => {
+            active = false;
+            if (inboxLoad.current === request) inboxLoad.current = null;
+        };
     }, [view, currentUser.id, commentsSourceKey, commentsRefresh]);
 
     useEffect(()=>{
@@ -147,6 +155,13 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         catch (failure) { setActionError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
         finally { setPendingBookId(null); }
     };
+    const keepSentReply = (thread: ReaderComment, reply: Comment) => {
+        const saved = { ...reply, bookTitle: thread.bookTitle, chapterTitle: thread.chapterTitle };
+        inboxLoad.current?.replies.push(saved);
+        setComments(current => current.some(comment => comment.id === saved.id) ? current : [...current, saved]);
+        setReplyTarget(null);
+    };
+
     const renderStory = (book: Book) => {
         const resumeChapter = resumableChapters.get(book.id);
         return <article key={book.id} className="ww-studio-story-row ww-arrive">
@@ -179,7 +194,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 <p className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
                 {commentsError&&<div role="alert" className="ww-studio-alert">{commentsError}<button onClick={()=>setCommentsRefresh(value=>value+1)}>Try again</button></div>}
                 {commentsLoading&&<p role="status">Loading reader conversations…</p>}
-                {inboxComments.map(comment=><article className="ww-studio-comment ww-arrive-quiet" key={comment.id}><header><span className="ww-studio-avatar">{comment.user.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')}</span><div><strong>{comment.user.name}</strong><p>{comment.bookTitle} · {comment.chapterTitle}</p><a href={writerCommentPath(comment)} className="ww-studio-text-link">{comment.paragraphIndex!=null?`Open passage ${comment.paragraphIndex+1}`:'Open chapter'}</a></div><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString()}</time></header><p className="ww-studio-comment-content">{comment.content}</p>{comments.filter(reply=>reply.parentId===comment.id).map(reply=><div className="ww-studio-comment-reply" key={reply.id}><strong>{reply.user.name}</strong><p>{reply.content}</p></div>)}{replyTarget?.id===comment.id?<WriterReplyForm key={comment.id} ownerId={currentUser.id} thread={comment} onCancel={()=>setReplyTarget(null)} onSent={reply=>{setComments(current=>[...current,{...reply,bookTitle:comment.bookTitle,chapterTitle:comment.chapterTitle}]);setReplyTarget(null);}}/>:<button className="ww-studio-text-link" onClick={()=>setReplyTarget(comment)}><MessageCircle size={16}/>Reply</button>}</article>)}
+                {inboxComments.map(comment=><article className="ww-studio-comment ww-arrive-quiet" key={comment.id}><header><span className="ww-studio-avatar">{comment.user.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')}</span><div><strong>{comment.user.name}</strong><p>{comment.bookTitle} · {comment.chapterTitle}</p><a href={writerCommentPath(comment)} className="ww-studio-text-link">{comment.paragraphIndex!=null?`Open passage ${comment.paragraphIndex+1}`:'Open chapter'}</a></div><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString()}</time></header><p className="ww-studio-comment-content">{comment.content}</p>{comments.filter(reply=>reply.parentId===comment.id).map(reply=><div className="ww-studio-comment-reply" key={reply.id}><strong>{reply.user.name}</strong><p>{reply.content}</p></div>)}{replyTarget?.id===comment.id?<WriterReplyForm key={comment.id} ownerId={currentUser.id} thread={comment} onCancel={()=>setReplyTarget(null)} onSent={reply => keepSentReply(comment, reply)}/>:<button className="ww-studio-text-link" onClick={()=>setReplyTarget(comment)}><MessageCircle size={16}/>Reply</button>}</article>)}
                 {!commentsLoading&&!inboxComments.length&&<div className="ww-studio-empty"><MessageCircle size={34}/><h3>{comments.length?'No comments match these filters.':'No reader comments yet.'}</h3><p>{comments.length?'Try All comments or choose another story.':'Publish and share a chapter to invite a conversation.'}</p>{comments.length?<button className="ww-studio-text-link" onClick={()=>{setInboxFilter('all');setInboxBookId('');}}>Show all comments</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
             </section>}
             {shareBook && <ShareModal isOpen onClose={() => setShareBook(null)} book={shareBook} shareTextOverride={`Read my story '${shareBook.title}' on WordWeft.`} />}
