@@ -39,4 +39,11 @@ test('writers can change story status filters with the keyboard and search by ti
   await expect(page.getByText('The published chapter collection', { exact: true })).toHaveCount(0);
   await page.getByRole('searchbox', { name: 'Search your stories' }).fill('  RIVER  ');
   await expect(page.getByText('A river draft', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'A river draft', exact: true }).click();
+  await expect(page).toHaveURL('/write/book/second/manage');
+  await page.goBack();
+  await expect(page).toHaveURL('/write?view=stories');
+  await expect(drafts).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('searchbox', { name: 'Search your stories' })).toHaveValue('  RIVER  ');
+  await expect(page.getByText('The published chapter collection', { exact: true })).toHaveCount(0);
 });
