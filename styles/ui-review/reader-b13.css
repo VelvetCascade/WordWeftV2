@@ -1,0 +1,60 @@
+/* Use the full review-card width for typing and for reply actions on a phone. */
+@media (max-width: 420px) {
+  html .ww-story-page.ww-story-v2 .ww-story-review-item > .flex > img {
+    flex: 0 0 48px;
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-story-review-item > .flex > .flex-1 {
+    min-width: 0;
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-story-review-item > .flex > .flex-1 > form {
+    margin-inline-start: -64px;
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-story-review-item > .flex > .flex-1 > form button {
+    min-height: 44px;
+  }
+}
+
+/* On a short landscape screen the drawer chrome and stacked composer
+   otherwise leave no room to see existing comments. */
+@media (max-height: 440px) and (orientation: landscape) and (max-width: 720px) {
+  html .reader-experience.reader-v2 .reader-thread-panel {
+    height: calc(100dvh - 8px);
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > div:first-child,
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child {
+    padding-block: 6px;
+  }
+
+  html .reader-experience.reader-v2 .reader-discussion-scopes {
+    padding-block: 4px;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > .overflow-y-auto {
+    min-height: 0;
+    padding-block: 8px;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child > form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: 8px;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child > form > :is(label, [role="alert"]) {
+    grid-column: 1 / -1;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child > form textarea {
+    height: 54px;
+    margin-bottom: 0;
+  }
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child > form > button {
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+}
