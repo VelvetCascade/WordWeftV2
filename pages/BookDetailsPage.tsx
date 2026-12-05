@@ -730,8 +730,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <aside className="ww-story-contents-rail" aria-label="Table of contents">
                         <span className="ww-page-eyebrow">Table of contents</span>
                         <h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>
-                        <p>Read in chapter order</p>
-                        <div className="ww-story-contents-scroll" ref={restoreContentsScroll} role="region" aria-label="Chapter list" tabIndex={book.chapters.length ? 0 : undefined}>
+                        <p>{book.chapters.length ? 'Read in chapter order' : 'No chapters have been released yet.'}</p>
+                        {book.chapters.length > 0 && <div className="ww-story-contents-scroll" ref={restoreContentsScroll} role="region" aria-label="Chapter list" tabIndex={0}>
                             {book.chapters.map((chapter, index) => (
                                 <ChapterItem
                                     key={chapter.id}
@@ -753,8 +753,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     isLikePending={pendingChapterLikes.has(chapter.id)}
                                 />
                             ))}
-                        </div>
-                        <button type="button" className="ww-story-view-contents" onClick={() => {
+                        </div>}
+                        {book.chapters.length > 0 && <button type="button" className="ww-story-view-contents" onClick={() => {
                             setActiveTab('Chapters');
                             requestAnimationFrame(() => {
                                 const heading = chapterGuideHeadingRef.current;
@@ -762,7 +762,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 heading.focus({ preventScroll: true });
                                 heading.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
                             });
-                        }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>
+                        }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}
                     </aside>
                 </section>
 
@@ -807,10 +807,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         value={contentsQuery} onChange={event => setChapterSearch(event.target.value)} />
                                 </div>
                             )}
-                            {contentsQuery.trim() && <p className="ww-story-contents-result-count" role="status">
+                            {book.chapters.length === 0 && <div className="ww-story-full-contents py-5">
+                                <p>No chapters are available to read yet.</p>
+                                <a className="underline inline-block mt-2" href="/category">Discover other stories</a>
+                            </div>}
+                            {book.chapters.length > 0 && contentsQuery.trim() && <p className="ww-story-contents-result-count" role="status">
                                 {chapterResults.length ? `${chapterResults.length} of ${book.chapters.length} chapters` : 'No chapters match.'}
                             </p>}
-                            {contentsQuery.trim() && !chapterResults.length && <button type="button" className="underline mb-4"
+                            {book.chapters.length > 0 && contentsQuery.trim() && !chapterResults.length && <button type="button" className="underline mb-4"
                                 onClick={() => { setChapterSearch(''); contentsSearchRef.current?.focus(); }}>Clear chapter search</button>}
                             {chapterResults.length > 0 && <div className="ww-story-full-contents" ref={restoreFullContentsFocus}>
                                 {chapterResults.map(({ chapter, index: i }) => {
