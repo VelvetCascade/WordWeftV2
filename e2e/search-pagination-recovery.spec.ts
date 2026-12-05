@@ -18,11 +18,13 @@ test('a failed next page keeps loaded books and retries the same page', async ({
         return route.fulfill({ status: 503, json: { message: 'Temporarily unavailable' } });
       }
     }
-    return route.fulfill({ json: { books: { items: [{
-      id: 'example-' + pageNumber,
-      title: ['The First Classic', 'The Next Classic', 'The Final Classic'][pageNumber],
+    const result = (index: number) => ({
+      id: 'example-' + index,
+      title: ['The First Classic', 'The Next Classic', 'The Final Classic'][index],
       coverUrl: '', genres: [], rating: 0, score: 1,
-    }], total: 3, totalPages: 3, page: pageNumber } } });
+    });
+    const items = pageNumber === 1 ? [result(0), result(1)] : [result(pageNumber)];
+    return route.fulfill({ json: { books: { items, total: 3, totalPages: 3, page: pageNumber } } });
   });
 
   await page.goto('/search?q=classic');
@@ -64,10 +66,12 @@ test('returning from a story keeps earlier search results if a later page fails 
     } });
     if (url.pathname !== '/api/search') return route.fulfill({ json: [] });
     if (pageNumber === 1 && failRestore) return route.fulfill({ status: 503, json: {} });
-    return route.fulfill({ json: { books: { items: [{
-      id: 'restored-' + pageNumber, title: pageNumber === 0 ? 'The First Result' : 'The Second Result',
+    const result = (index: number) => ({
+      id: 'restored-' + index, title: index === 0 ? 'The First Result' : 'The Second Result',
       coverUrl: '', genres: [], rating: 0, score: 1,
-    }], total: 2, totalPages: 2, page: pageNumber } } });
+    });
+    const items = pageNumber === 1 ? [result(0), result(1)] : [result(0)];
+    return route.fulfill({ json: { books: { items, total: 2, totalPages: 2, page: pageNumber } } });
   });
 
   await page.goto('/search?q=classics');

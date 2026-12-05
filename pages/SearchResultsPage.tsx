@@ -4,7 +4,7 @@ import { navigatePath } from '../utils/navigation';
 import '../styles/discovery-controls.css';
 import { searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
 import React, { useState, useEffect, useCallback } from 'react';
-import type { SearchBookResult, SearchAuthorResult, SearchFullResponse } from '../types';
+import type { SearchBookResult, SearchAuthorResult, SearchFullResponse, SearchPaginatedResult } from '../types';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { StarIcon } from '../components/icons/Icons';
@@ -16,6 +16,18 @@ import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 
 type SearchTab = 'all' | 'books' | 'authors';
 type SearchFailure = { page: number; message: string };
+
+function addSearchPage<T extends { id: string }>(previous?: SearchPaginatedResult<T>, incoming?: SearchPaginatedResult<T>) {
+    if (!incoming) return previous;
+    // Rankings can move between requests. Keep the first visible position for each result.
+    const unique = new Map((previous?.items ?? []).map(result => [result.id, result]));
+    for (const result of incoming.items) unique.set(result.id, result);
+    return { ...incoming, items: Array.from(unique.values()) };
+}
+
+function addSearchPages(previous: SearchFullResponse, incoming: SearchFullResponse): SearchFullResponse {
+    return { books: addSearchPage(previous.books, incoming.books), authors: addSearchPage(previous.authors, incoming.authors) };
+}
 
 export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQuery = '' }) => {
     const { trackEvent } = useAnalytics();
@@ -47,7 +59,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         setIsLoading(true);
         setSearchError(null);
         try {
-            const data = await api.searchFull(q, tab, page, 12);
+            let data = addSearchPages({}, await api.searchFull(q, tab, page, 12));
             if (!requestGateRef.current.isLatest(requestId)) return;
             let loadedPage = page;
             let restoreFailure: SearchFailure | null = null;
@@ -61,8 +73,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         restoreFailure = { page: loadedPage + 1, message: error instanceof Error ? error.message : 'More search results could not be loaded.' };
                         break;
                     }
-                    if (data.books && next.books) data.books = { ...next.books, items: [...data.books.items, ...next.books.items] };
-                    if (data.authors && next.authors) data.authors = { ...next.authors, items: [...data.authors.items, ...next.authors.items] };
+                    data = addSearchPages(data, next);
                     loadedPage++;
                 }
             }
@@ -72,17 +83,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 setResults(data);
                 if (restoreFailure) setSearchError(restoreFailure);
             } else {
-                // Append results for "load more"
-                setResults(prev => ({
-                    books: data.books ? {
-                        ...data.books,
-                        items: [...(prev.books?.items || []), ...data.books.items],
-                    } : prev.books,
-                    authors: data.authors ? {
-                        ...data.authors,
-                        items: [...(prev.authors?.items || []), ...data.authors.items],
-                    } : prev.authors,
-                }));
+                setResults(previous => addSearchPages(previous, data));
             }
             setCurrentPage(loadedPage);
         } catch (e) {
