@@ -20,7 +20,7 @@ import { ShareModal } from '../components/ShareModal';
 import { ChapterDisclaimerModal } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
 import parse, { attributesToProps, domToReact } from 'html-react-parser';
-import { replaceReaderChapter, returnToStory } from '../utils/navigation';
+import { navigatePath, replaceReaderChapter, returnToStory } from '../utils/navigation';
 import { readReaderPreferences } from '../utils/runtimeLifecycle';
 import { readLampMode, type LampReadingMode } from '../utils/lampReading';
 import { ReaderLamp } from '../components/ReaderLamp';
@@ -746,7 +746,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             authView,
             scrollY: window.scrollY,
         });
-        window.location.hash = '/auth';
+        navigatePath(`/auth?view=${authView}`);
     };
 
     const handleReturnToStory = () => {

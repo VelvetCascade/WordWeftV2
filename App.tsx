@@ -439,7 +439,10 @@ const App: React.FC = () => {
       }
 
       if (targetPage.name === 'auth') {
-        setAuthInitialView(readReaderAuthIntent()?.authView ?? 'login');
+        const requestedView = new URLSearchParams(hash.split('?')[1] || '').get('view');
+        setAuthInitialView(requestedView === 'signup' || requestedView === 'login'
+          ? requestedView
+          : readReaderAuthIntent()?.authView ?? 'login');
       }
 
       if (

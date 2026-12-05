@@ -10,19 +10,29 @@ const chapters = [
 const user = { id: 'fixture-reader', name: 'Fixture Reader', username: 'Fixture Reader',
   email: 'reader@example.test', avatarUrl: '', library: [], writtenBooks: [], following: [], hasSeenWritingDemo: true };
 
-for (const { chapterIndex, abandon } of [
-  { chapterIndex: 0, abandon: false },
-  { chapterIndex: 1, abandon: false },
-  { chapterIndex: 0, abandon: true },
+for (const { chapterIndex, abandon, blockIntent } of [
+  { chapterIndex: 0, abandon: false, blockIntent: false },
+  { chapterIndex: 1, abandon: false, blockIntent: false },
+  { chapterIndex: 0, abandon: true, blockIntent: false },
+  { chapterIndex: 0, abandon: false, blockIntent: true },
 ]) {
-  const name = abandon ? 'leaving preview signup does not hijack an unrelated sign-in'
+  const name = blockIntent ? 'preview signup opens even if the browser blocks the return intent' : abandon ? 'leaving preview signup does not hijack an unrelated sign-in'
     : `account buttons keep the original ${chapterIndex === 0 ? 'preview' : 'locked'} chapter through sign-in`;
   test(name, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.addInitScript(() => {
+    await page.addInitScript(blocked => {
       localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
       localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
-    });
+      if (blocked) {
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (this === window.sessionStorage && key === 'ww_reader_auth_intent') {
+            throw new DOMException('Storage blocked by the test browser', 'SecurityError');
+          }
+          setItem.call(this, key, value);
+        };
+      }
+    }, blockIntent);
     await page.route('https://accounts.google.com/**', route => route.abort());
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
@@ -59,6 +69,11 @@ for (const { chapterIndex, abandon } of [
     if (chapterIndex === 0) {
       await gate.getByRole('button', { name: 'Create account', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Create an account', exact: true })).toBeVisible();
+      if (blockIntent) {
+        await expect(page).toHaveURL('/auth?view=signup');
+        expect(await page.evaluate(() => sessionStorage.getItem('ww_reader_auth_intent'))).toBeNull();
+        return;
+      }
       if (abandon) {
         await page.goBack();
         await expect(page).toHaveURL(readerPath);
@@ -87,3 +102,14 @@ for (const { chapterIndex, abandon } of [
     }
   });
 }
+
+
+test('a direct public signup link selects the signup form', async ({ page }) => {
+  await page.route('https://accounts.google.com/**', route => route.abort());
+  await page.goto('/auth?view=signup');
+  await expect(page.getByRole('heading', { name: 'Create an account', exact: true })).toBeVisible();
+  await page.goto('/auth?view=login');
+  await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeVisible();
+  await page.goto('/auth?view=unknown');
+  await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeVisible();
+});
