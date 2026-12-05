@@ -13,16 +13,37 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         if (!isOpen || !markerRef.current || !popupRef.current) return;
         const marker = markerRef.current;
         const popup = popupRef.current;
+        const reader = marker.closest('.reader-experience.reader-v2');
+        const dock = reader?.querySelector<HTMLElement>('.reader-dock');
+        const header = reader?.querySelector<HTMLElement>('.reader-header');
         let disposed = false;
         const update = () => {
+            // The fixed Reader controls are not part of the browser clipping
+            // rectangle. Reserve their space when they are actually on screen.
+            const dockStyle = dock && getComputedStyle(dock);
+            const headerStyle = header && getComputedStyle(header);
+            const roomBelow = dock && dock.offsetHeight > 0 && dockStyle?.visibility === 'visible' && dock.classList.contains('reader-dock-visible')
+                ? dock.offsetHeight + (Number.parseFloat(dockStyle?.bottom || '0') || 0) + 8
+                : 0;
+            const roomAbove = header && header.offsetHeight > 0 && headerStyle?.visibility === 'visible'
+                ? header.offsetHeight + (Number.parseFloat(headerStyle?.top || '0') || 0) + 8
+                : 0;
+            const padding = { top: Math.max(12, roomAbove), right: 12, bottom: Math.max(12, roomBelow), left: 12 };
             void computePosition(marker, popup, {
                 placement: 'bottom',
-                middleware: [offset(10), flip({ padding: 12 }), shift({ padding: 12 }), size({ padding: 12, apply({ availableWidth, availableHeight, elements }) {
+                middleware: [offset(10), flip({ padding }), shift({ padding }), size({ padding, apply({ availableWidth, availableHeight, elements }) {
                     Object.assign(elements.floating.style, { maxWidth: `${Math.max(0, availableWidth)}px`, maxHeight: `${Math.max(0, availableHeight)}px` });
                 } })],
             }).then(({ x, y }) => { if (!disposed) setPosition({ left: x, top: y }); });
         };
         const stopUpdating = autoUpdate(marker, popup, update);
+        const readerChromeObserver = reader && (dock || header) ? new MutationObserver(update) : null;
+        if (reader && readerChromeObserver) {
+            const observeClass = (element: Element) => readerChromeObserver.observe(element, { attributes: true, attributeFilter: ['class'] });
+            observeClass(reader);
+            if (dock) observeClass(dock);
+            if (header) observeClass(header);
+        }
         // Dismiss without a full-screen shield: the same tap can activate the
         // control outside the note, including the preview's Close button.
         const outside = (event: PointerEvent | FocusEvent) => {
@@ -43,6 +64,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         return () => {
             disposed = true;
             stopUpdating();
+            readerChromeObserver?.disconnect();
             document.removeEventListener('pointerdown', outside, true);
             document.removeEventListener('focusin', outside, true);
             document.removeEventListener('keydown', escape, true);

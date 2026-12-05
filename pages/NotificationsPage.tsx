@@ -100,7 +100,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
     });
     const [pendingPreference, setPendingPreference] = useState<keyof NotificationPreferences | null>(null);
-    const [preferenceError, setPreferenceError] = useState('');
+    const [preferenceError, setPreferenceError] = useState<{ key: keyof NotificationPreferences; message: string } | null>(null);
 
     // Load preferences from user
     useEffect(() => {
@@ -116,7 +116,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         if (pendingPreference) return;
         const newPrefs = { ...preferences, [key]: !preferences[key] };
         setPendingPreference(key);
-        setPreferenceError('');
+        setPreferenceError(null);
         setPreferences(newPrefs);
         try {
             const saved = await api.updateNotificationPreferences(newPrefs);
@@ -125,7 +125,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         } catch (e) {
             // Revert on error
             setPreferences(preferences);
-            setPreferenceError('That preference could not be saved. Please try again.');
+            setPreferenceError({ key, message: 'That preference could not be saved. Please try again.' });
         } finally {
             setPendingPreference(null);
         }
@@ -184,7 +184,6 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <h3 className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich">
                             Notification Preferences
                         </h3>
-                        {preferenceError && <p role="alert" className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError}</p>}
                         {[
                             { key: 'follows' as const, label: 'Follows', desc: 'When someone follows you' },
                             { key: 'comments' as const, label: 'Comments', desc: 'Comments on your chapters and replies' },
@@ -199,12 +198,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <p className="font-sans m-0 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                         {desc}
                                     </p>
+                                    {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError.message}</p>}
                                 </div>
                                 <button
                                     onClick={() => handlePreferenceChange(key)}
                                     role="switch"
                                     aria-checked={preferences[key]}
                                     aria-label={`${label} notifications`}
+                                    aria-describedby={preferenceError?.key === key ? `notification-pref-error-${key}` : undefined}
                                     aria-busy={pendingPreference === key}
                                     disabled={pendingPreference !== null}
                                     className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}

@@ -95,8 +95,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     }
   }, []);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
+  const updateQuery = (val: string) => {
     requestGateRef.current.invalidate();
     setQuery(val);
     setSelectedIndex(-1);
@@ -169,7 +168,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               type="text"
               aria-label="Search books, writers, or genres"
               value={query}
-              onChange={handleInputChange}
+              onChange={event => updateQuery(event.target.value)}
               onFocus={() => setIsFocused(true)}
               onKeyDown={handleKeyDown}
               placeholder="Search for books, users, or genres..."
@@ -178,7 +177,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               spellCheck={false}
             />
             {query && (
-              <button className="hero-search-clear" aria-label="Clear search" onClick={() => { setQuery(''); setBooks([]); setAuthors([]); }}>
+              <button type="button" className="hero-search-clear" aria-label="Clear search" onClick={() => { updateQuery(''); inputRef.current?.focus({ preventScroll: true }); }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 6 6 18" /><path d="m6 6 12 12" />
                 </svg>
