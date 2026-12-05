@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ReportCategory, ReportTargetType } from '../types';
 import { XMarkIcon, CheckCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
@@ -24,6 +24,12 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const [copyStatus, setCopyStatus] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const dialogRef = useDialog(isOpen, onClose, !submitting);
+    const successHeadingRef = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (!isOpen || !ticket) return;
+        if (dialogRef.current) dialogRef.current.scrollTop = 0;
+        successHeadingRef.current?.focus({ preventScroll: true });
+    }, [dialogRef, isOpen, ticket]);
 
     useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setError(''); setTicket(''); setCopyStatus(''); } }, [isOpen, targetId]);
     if (!isOpen) return null;
@@ -55,7 +61,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                 <div className="report-modal-dismiss"><button type="button" className="report-modal-close" onClick={onClose} aria-label="Close report form"><XMarkIcon className="w-5 h-5" /></button></div>
                 {ticket ? <div className="report-success">
                     <CheckCircleIcon className="w-12 h-12" />
-                    <p className="report-eyebrow">Report received</p><h2 id="report-title">Thank you for speaking up.</h2>
+                    <p className="report-eyebrow">Report received</p><h2 id="report-title" ref={successHeadingRef} tabIndex={-1}>Thank you for speaking up.</h2>
                     <p>Our moderation queue now has your report. Keep this reference in case you need to follow up.</p>
                     <strong className="select-text">{ticket}</strong>
                     <div className="report-actions flex-wrap justify-center gap-2">

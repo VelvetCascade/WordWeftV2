@@ -42,6 +42,8 @@ import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeO
 type ContentTheme = 'light' | 'dark' | 'sepia';
 type ReaderFont = 'literary' | 'modern';
 type ReaderWidth = 'narrow' | 'standard' | 'wide';
+const MIN_READER_TEXT_SIZE = 12;
+const MAX_READER_TEXT_SIZE = 32;
 
 interface ReaderPageProps {
     bookId: string;
@@ -722,9 +724,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 setIsTocVisible(false);
                 setIsPassageToolsOpen(false);
             } else if (event.key === '[') {
-                changeAppearance(() => setFontSize(size => Math.max(12, size - 1)));
+                changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1)));
             } else if (event.key === ']') {
-                changeAppearance(() => setFontSize(size => Math.min(32, size + 1)));
+                changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1)));
             }
         };
 
@@ -1341,7 +1343,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group">
                         <label>Type size</label>
-                        <div className="reader-stepper"><button onClick={() => changeAppearance(() => setFontSize(size => Math.max(12, size - 1)))}>A−</button><strong>{fontSize}px</strong><button onClick={() => changeAppearance(() => setFontSize(size => Math.min(32, size + 1)))}>A+</button></div>
+                        <div className="reader-stepper" role="group" aria-label="Type size">
+                            <button type="button" aria-label="Decrease text size" disabled={fontSize <= MIN_READER_TEXT_SIZE} className="disabled:cursor-not-allowed disabled:opacity-40" onClick={() => changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1)))}>A−</button>
+                            <strong aria-live="polite">{fontSize}px</strong>
+                            <button type="button" aria-label="Increase text size" disabled={fontSize >= MAX_READER_TEXT_SIZE} className="disabled:cursor-not-allowed disabled:opacity-40" onClick={() => changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1)))}>A+</button>
+                        </div>
+                        {fontSize <= MIN_READER_TEXT_SIZE && <p>Minimum text size</p>}
+                        {fontSize >= MAX_READER_TEXT_SIZE && <p>Maximum text size</p>}
                     </div>
                     <div className="reader-setting-group">
                         <label>Typeface</label>

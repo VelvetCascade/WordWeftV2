@@ -17,16 +17,17 @@ const Group: React.FC<{ number: number; title: string; subtitle?: string; childr
 const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void }> = ({ tags, onChange }) => {
     const [input, setInput] = useState('');
     const [alreadyAdded, setAlreadyAdded] = useState(false);
+    const matchesExistingTag = tags.some(tag => tag.toLowerCase() === input.trim().toLowerCase());
     const add = () => {
         const value = input.trim();
         if (!value) return;
-        if (tags.some(tag => tag.toLowerCase() === value.toLowerCase())) {
+        if (matchesExistingTag) {
             setAlreadyAdded(true);
             return;
         }
         onChange([...tags, value]); setInput(''); setAlreadyAdded(false);
     };
-    return <div><div className="wv-feedback-tags">{tags.map(tag => <span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter(item => item !== tag))}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input id="feedback-feature" value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{alreadyAdded && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
+    return <div><div className="wv-feedback-tags">{tags.map(tag => <span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter(item => item !== tag))}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input id="feedback-feature" value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
 export const FeedbackPage: React.FC = () => {

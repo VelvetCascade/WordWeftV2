@@ -30,12 +30,14 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [searchError, setSearchError] = useState('');
+  const [resultQuery, setResultQuery] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGateRef = useRef(createLatestRequestGate());
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const totalResults = books.length + authors.length;
+  const hasCurrentResults = !isLoading && !searchError && resultQuery === query.trim();
+  const totalResults = hasCurrentResults ? books.length + authors.length : 0;
 
   // Intersection Observer for scroll-morph effect
   useEffect(() => {
@@ -82,6 +84,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
       if (!requestGateRef.current.isLatest(requestId)) return;
       setBooks(result.books || []);
       setAuthors(result.authors || []);
+      setResultQuery(q.trim());
     } catch (e) {
       if (requestGateRef.current.isLatest(requestId)) {
         console.error('Autocomplete error:', e);
@@ -97,9 +100,12 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     requestGateRef.current.invalidate();
     setQuery(val);
     setSelectedIndex(-1);
-    if (val.trim().length < 2) { setBooks([]); setAuthors([]); setIsLoading(false); setSearchError(''); }
+    setSearchError('');
+    const canSearch = val.trim().length >= 2;
+    setIsLoading(canSearch);
+    if (!canSearch) { setBooks([]); setAuthors([]); }
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => fetchAutocomplete(val), 300);
+    if (canSearch) debounceRef.current = setTimeout(() => fetchAutocomplete(val), 300);
   };
 
   const navigateToBook = (bookId: string) => {
@@ -128,7 +134,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
       setSelectedIndex(prev => Math.max(prev - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (selectedIndex >= 0) {
+      if (selectedIndex >= 0 && selectedIndex < totalResults) {
         if (selectedIndex < books.length) {
           navigateToBook(books[selectedIndex].id);
         } else {
@@ -143,7 +149,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     }
   };
 
-  const showDropdown = isFocused && (totalResults > 0 || (query.trim().length >= 2 && !isLoading));
+  const showDropdown = isFocused && query.trim().length >= 2;
 
   return (
     <section className="hero-search-section" ref={containerRef}>
@@ -189,14 +195,14 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
           {showDropdown && (
             <div className="hero-search-dropdown">
               {isLoading && (
-                <div className="hero-search-loading">
+                <div className="hero-search-loading" role="status">
                   <div className="search-overlay-spinner" />
                   <span>Searching...</span>
                 </div>
               )}
 
               {/* Books */}
-              {books.length > 0 && (
+              {hasCurrentResults && books.length > 0 && (
                 <div className="hero-search-group">
                   <div className="hero-search-group-label">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
@@ -242,7 +248,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               )}
 
               {/* Authors */}
-              {authors.length > 0 && (
+              {hasCurrentResults && authors.length > 0 && (
                 <div className="hero-search-group">
                   <div className="hero-search-group-label">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
@@ -279,7 +285,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
               {/* No results */}
               {searchError && <div className="search-overlay-error" role="alert"><strong>Search could not be loaded.</strong><span>{searchError}</span><button type="button" onClick={() => void fetchAutocomplete(query)}>Try again</button></div>}
-              {!isLoading && !searchError && query.trim().length >= 2 && totalResults === 0 && (
+              {hasCurrentResults && totalResults === 0 && (
                 <div className="hero-search-empty">
                   <p>No results for "{query}"</p>
                   <p className="hero-search-empty-hint">Try different keywords or check your spelling</p>

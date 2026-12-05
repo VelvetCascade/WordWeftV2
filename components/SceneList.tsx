@@ -38,13 +38,21 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const [deleteTarget, setDeleteTarget] = useState<Scene | null>(null);
     const [busyAction, setBusyAction] = useState<string | null>(null);
     const [error, setError] = useState('');
+    const [positionError, setPositionError] = useState('');
+    const positionRef = useRef<HTMLInputElement>(null);
     const [success, setSuccess] = useState('');
     const prefix = useId();
+    useEffect(()=>{setPositionError('');},[editing]);
     useEffect(()=>{setEditing(null);setDeleteTarget(null);setError('');setSuccess('');setQuery('');setChapterFilter('');setCharacterFilter('');},[bookId,ownerId]);
     const save = async (draft: typeof emptyScene, clear: ()=>void) => {
         if (!draft.title.trim() || actionLock.current || !editing) return;
         const position=draft.chronologyOrder.trim()===''?null:Number(draft.chronologyOrder);
-        if(position!==null&&(!Number.isInteger(position)||position < -100000 || position > 100000)){setError('Story time position must be a whole number between −100000 and 100000.');return;}
+        if(position!==null&&(!Number.isInteger(position)||position < -100000 || position > 100000)){
+            setError('');
+            setPositionError('Story time position must be a whole number between −100000 and 100000.');
+            positionRef.current?.focus();
+            return;
+        }
         actionLock.current=true;
         setBusyAction('save'); setError(''); setSuccess('');
         try {
@@ -75,7 +83,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-kind`}>Moment type</label><select id={`${prefix}-kind`} value={draft.kind} onChange={event=>update({...draft,kind:event.target.value as 'SCENE'|'EVENT'})}><option value="SCENE">Scene</option><option value="EVENT">Important event</option></select></div>
                 {(['title','setting','time','description'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='title'?(draft.kind==='EVENT'?'Event title':'Scene title'):field==='description'?'Description':field==='setting'?'Setting':'Time'}</label>{field==='description'?<textarea id={`${prefix}-${field}`} maxLength={2000} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/>:<input id={`${prefix}-${field}`} autoFocus={field==='title'} maxLength={field==='title'?100:200} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/>}</div>)}
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-chapter`}>Chapter <small>(optional)</small></label><select id={`${prefix}-chapter`} value={draft.chapterId} onChange={event=>update({...draft,chapterId:event.target.value})}><option value="">No chapter</option>{chapters.map(chapter=><option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}{draft.chapterId&&!chapters.some(chapter=>chapter.id===draft.chapterId)&&<option value={draft.chapterId}>Previously linked chapter · currently unavailable</option>}</select></div>
-                <div className="ww-planning-field"><label htmlFor={`${prefix}-position`}>Story time position <small>(optional)</small></label><input id={`${prefix}-position`} type="number" min={-100000} max={100000} step={1} value={draft.chronologyOrder} onChange={event=>update({...draft,chronologyOrder:event.target.value})}/><small>A whole number for chronology. Earlier numbers come first; equal numbers mean simultaneous events. This never changes chapter order. Use Time above for dates or labels such as “Day 3”.</small></div>
+                <div className="ww-planning-field"><label htmlFor={`${prefix}-position`}>Story time position <small>(optional)</small></label><input ref={positionRef} id={`${prefix}-position`} type="number" min={-100000} max={100000} step={1} value={draft.chronologyOrder} aria-invalid={positionError ? true : undefined} aria-describedby={`${prefix}-position-hint${positionError ? ` ${prefix}-position-error` : ''}`} onChange={event=>{setPositionError('');update({...draft,chronologyOrder:event.target.value});}}/>{positionError&&<p id={`${prefix}-position-error`} className="text-sm font-semibold text-danger dark:text-red-300" role="alert">{positionError}</p>}<small id={`${prefix}-position-hint`}>A whole number for chronology. Earlier numbers come first; equal numbers mean simultaneous events. This never changes chapter order. Use Time above for dates or labels such as “Day 3”.</small></div>
                 <PlanningLoadState loading={characterData.loading} error={characterData.loadError} retry={characterData.retry} label="character choices"/>
                 <fieldset><legend className="text-sm font-semibold mb-2">Characters in this moment</legend><div className="flex flex-wrap gap-2">{!characterData.loading&&!characterData.loadError&&!characters.length&&<p className="ww-planning-help">Add a character in Characters to link your cast here.</p>}{characters.map(character=><button type="button" className="px-3 py-2 rounded-full border text-sm" key={character.id} aria-pressed={draft.characterIds.includes(character.id)} onClick={()=>update({...draft,characterIds:draft.characterIds.includes(character.id)?draft.characterIds.filter(id=>id!==character.id):[...draft.characterIds,character.id]})}>{draft.characterIds.includes(character.id)?'✓ ':''}{character.name}</button>)}{draft.characterIds.filter(id=>!characters.some(character=>character.id===id)).map(id=><button type="button" key={id} className="px-3 py-2 rounded-full border text-sm" onClick={()=>update({...draft,characterIds:draft.characterIds.filter(candidate=>candidate!==id)})}>Remove unavailable character link</button>)}</div></fieldset>
             </div><div className="ww-planning-actions"><button disabled={!!busyAction} onClick={()=>setEditing(null)}>Cancel</button><button className="primary" disabled={!draft.title.trim()||!!busyAction} onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':draft.kind==='EVENT'?'Save event':'Save scene'}</button></div>

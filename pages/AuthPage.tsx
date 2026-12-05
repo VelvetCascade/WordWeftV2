@@ -146,6 +146,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [username, setUsername] = useState('');
     const [birthday, setBirthday] = useState('');
+    const [birthdayError, setBirthdayError] = useState('');
+    const birthdayGroup = useRef<HTMLDivElement>(null);
+    const showBirthdayError = (message: string, focusYear = false) => {
+        setBirthdayError(message);
+        requestAnimationFrame(() => {
+            birthdayGroup.current?.scrollIntoView({ block: 'center' });
+            const control = birthdayGroup.current?.querySelector<HTMLSelectElement>(focusYear ? 'select[id$="-year"]' : 'select:invalid') || birthdayGroup.current?.querySelector('select');
+            control?.focus({ preventScroll: true });
+        });
+    };
     const [otp, setOtp] = useState('');
     const [otpResendCooldown, setOtpResendCooldown] = useState(0);
     const [termsAccepted, setTermsAccepted] = useState(false);
@@ -383,10 +393,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     throw new Error("Password does not meet the requirements.");
                 }
                 if (password !== confirmPassword) throw new Error("Passwords do not match.");
-                if (!birthday) throw new Error("Birthday is required.");
+                if (!birthday) {
+                    showBirthdayError("Birthday is required.");
+                    return;
+                }
 
                 const age = calculateAge(birthday);
-                if (age < 13 || age > 100) throw new Error("For your safety, you must be at least 13 years old to create an account on WordWeft.");
+                if (age < 13 || age > 100) {
+                    showBirthdayError("For your safety, you must be at least 13 years old to create an account on WordWeft.", true);
+                    return;
+                }
                 if (!termsAccepted || !privacyAccepted) throw new Error("Please accept the Terms and Privacy Policy.");
 
                 const result = await api.signup(username, email, password, birthday);
@@ -506,6 +522,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setShowConfirmPassword(false);
         setUsername('');
         setBirthday('');
+        setBirthdayError('');
         setTermsAccepted(false);
         setPrivacyAccepted(false);
     };
@@ -578,10 +595,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         {view === 'signup' && (
                             <>
                                 <InputField id="username" label="Username" type="text" helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={e => setUsername(e.target.value)} />
-                                <ModernBirthdaySelector
-                                    value={birthday}
-                                    onChange={(newVal: string) => setBirthday(newVal)}
-                                />
+                                <div ref={birthdayGroup}>
+                                    <ModernBirthdaySelector
+                                        value={birthday}
+                                        onChange={(newVal: string) => { setBirthday(newVal); setBirthdayError(''); }}
+                                    />
+                                    {birthdayError && <p role="alert" className="ww-account-message error mt-2 text-sm text-danger">{birthdayError}</p>}
+                                </div>
                             </>
                         )}
 
