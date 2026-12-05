@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, BookOpen, CheckCircle2, ClipboardList,
   FileText, History, LayoutDashboard, LockKeyhole, RefreshCw, Search, Settings2,
   ShieldAlert, ShieldCheck, Users, XCircle } from 'lucide-react';
@@ -99,13 +99,26 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
     page: number; onPage: (page: number) => void; loading: boolean; error: string; onRetry: () => void;
     children: React.ReactNode;
   }) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const filteredEmpty = pageData?.total === 0 && (query.trim() !== '' || filter !== 'ALL');
+  const clearFilters = () => {
+    onQuery('');
+    onFilter('ALL');
+    onPage(0);
+    searchRef.current?.focus();
+  };
   return <section className="ac-panel ac-directory">
     <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div><span className="ac-count">{number(pageData?.total)}</span></div>
     <div className="ac-filters">
-      <label className="ac-search"><Search size={18} /><input value={query} onChange={event => onQuery(event.target.value)} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
+      <label className="ac-search"><Search size={18} /><input ref={searchRef} value={query} onChange={event => onQuery(event.target.value)} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
       <label className="ac-select"><span>Filter</span><select value={filter} onChange={event => onFilter(event.target.value)}>{filterOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
-    {loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : <>
+    {loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : filteredEmpty ? (
+      <div className="ac-directory-empty">
+        <p>No results match this search or filter.</p>
+        <button type="button" className="ac-outline" onClick={clearFilters}>Clear search and filters</button>
+      </div>
+    ) : <>
       <div className="ac-table-scroll">{children}</div>
       {pageData && <Pager page={page} size={pageData.size} total={pageData.total} onChange={onPage} />}
     </>}

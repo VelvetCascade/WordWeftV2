@@ -1,0 +1,15 @@
+/* Place empty-result recovery inside the directory where filters are set. */
+.ac-shell .ac-directory-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--ac-ink);
+}
+.ac-shell .ac-directory-empty .ac-outline {
+  min-height: 44px;
+}
+.dark .ac-shell .ac-directory-empty .ac-outline:hover {
+  background: #44392f;
+}

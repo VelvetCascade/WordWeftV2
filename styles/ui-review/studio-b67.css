@@ -1,0 +1,8 @@
+/* Show the complete referral domain without crowding out the reader count. */
+.ww-writer-v2 .ww-referrer-list > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ww-writer-v2 .ww-referrer-list > div > span {
+  overflow-wrap: anywhere;
+}
