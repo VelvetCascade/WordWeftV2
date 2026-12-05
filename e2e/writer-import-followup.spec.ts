@@ -128,3 +128,46 @@ test('canceling a manuscript preview aborts its request and allows a different f
     release();
   }
 });
+
+test('an unconfirmed import refreshes the chapter list without resubmitting', async ({ page }) => {
+  const bookId = 'unconfirmed-import';
+  const writer = { id: 'writer', name: 'Writer' };
+  const chapter = { id: 'committed-chapter', title: 'Already imported', status: 'draft',
+    wordCount: 9, viewCount: 0, commentCount: 0, likesCount: 0 };
+  let committed = false;
+  let writes = 0;
+  const user = () => ({ id: writer.id, username: writer.name, library: [], following: [], hasSeenWritingDemo: true,
+    writtenBooks: [{ id: bookId, title: 'Import confirmation fixture', author: writer, genres: [], tags: [],
+      publicationStatus: 'draft', chapters: committed ? [chapter] : [] }] });
+  await page.addInitScript(() => {
+    localStorage.setItem('wordweft_jwt', 'unconfirmed-import-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: user() });
+    if (path.endsWith('/import/preflight')) return route.fulfill({ json: {
+      chapters: [{ title: chapter.title, wordCount: 9 }], warnings: [],
+    } });
+    if (path.endsWith('/import')) {
+      writes++;
+      committed = true;
+      return route.fulfill({ status: 503, json: { message: 'The response could not be returned' } });
+    }
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/write/book/' + bookId + '/manage');
+  await page.getByLabel('Import manuscript file').setInputFiles({
+    name: 'chapter.txt', mimeType: 'text/plain', buffer: Buffer.from('Chapter 1\n\nA short draft.'),
+  });
+  await page.getByRole('button', { name: 'Import private drafts' }).click();
+  await expect(page.getByRole('alert')).toContainText('Check the chapter list before trying again.');
+  await expect(page.getByRole('heading', { name: chapter.title })).toBeVisible();
+  await expect(page.locator('.ww-import-progress-overlay')).toBeHidden();
+  expect(writes).toBe(1);
+});

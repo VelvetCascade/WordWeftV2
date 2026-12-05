@@ -796,6 +796,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setImportReview(null);
         setErrorMsg(null);
         setImportNotice('');
+        let requestSent = false;
         try {
             validateManuscriptFile(file.name, file.size);
             setImportFileName(file.name);
@@ -804,6 +805,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             setImportElapsedSeconds(0);
             releaseImportNavigationLockRef.current = lockNavigation('Your manuscript is still being imported.');
             setIsImporting(true);
+            requestSent = true;
             const result = await api.importManuscript(bookId, file, (phase, percent) => {
                 setImportPhase(phase);
                 setImportPercent(percent);
@@ -825,7 +827,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 }).catch(() => showSuggestions(result.characterCandidates));
             }
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'Could not import this manuscript.');
+            const status = (error as { status?: number } | null)?.status;
+            if (requestSent && (status === undefined || status < 400 || status === 408 || status >= 500)) {
+                setErrorMsg('The import could not be confirmed. Check the chapter list before trying again.');
+                void api.getMe().then(latest => {
+                    if (latest?.id === currentUser.id && suggestionsRequest === importSuggestionsSequence.current) onUserUpdate(latest);
+                }).catch(() => {});
+            } else {
+                setErrorMsg(error instanceof Error ? error.message : 'Could not import this manuscript.');
+            }
         } finally {
             releaseImportNavigationLockRef.current?.();
             releaseImportNavigationLockRef.current = null;
