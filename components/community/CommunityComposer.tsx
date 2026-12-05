@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Plus, Trash2 } from 'lucide-react';
 import * as api from '../../api/community';
 import type { AttachmentChoice, Circle, CommunityPost, PostDraft, PostType } from '../../types/community';
@@ -23,6 +23,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   };
   const recovery = useRecoverableForm(user?.id || 'guest', editing ? `community-edit:${editing.id}` : 'community-post', initialDraft, validDraft);
   const { value: draft, setValue: setDraft } = recovery;
+  const prefillResolved = useRef(recovery.restored || Boolean(draft.attachment));
 
   const [query, setQuery] = useState('');
   const [choices, setChoices] = useState<AttachmentChoice[]>([]);
@@ -36,20 +37,30 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
   const allowed = selectedCircle?.allowedPostTypes || [];
   const patch = (value: Partial<PostDraft>) => setDraft(previous => ({ ...previous, ...value }));
+  const pickAttachment = (attachment: AttachmentChoice | null) => {
+    prefillResolved.current = true;
+    patch({ attachment, chapterId: undefined });
+  };
   useEffect(() => { if (!draft.circleId && circles.length) setDraft(previous => ({ ...previous, ...composerDefaults(circles, initialCircleId, previous.type) })); }, [circles, initialCircleId, draft.circleId]);
   useEffect(() => {
     if (editing) return;
     const controller = new AbortController();
     setLookupLoading(true); setLookupError(null);
+    const initialBookId = !query && !prefillResolved.current ? bookId : undefined;
     const timeout = window.setTimeout(() => {
-      api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: !query && bookId ? bookId : undefined }, controller.signal).then(items => {
+      api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: initialBookId }, controller.signal).then(items => {
         if (controller.signal.aborted) return;
         const eligible = draft.type === 'RECOMMENDATION' ? items.filter(item => !item.owned) : items;
         setChoices(eligible);
-        if (!query && bookId) {
-          const initial = eligible.find(item => item.bookId === bookId);
-          if (initial) setDraft(previous => ({ ...previous, attachment: initial, chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined }));
-          else setLookupError({ message: 'This story is not available for this format. Choose another published story.', retryable: false });
+        if (initialBookId && !prefillResolved.current) {
+          const initial = eligible.find(item => item.bookId === initialBookId);
+          if (initial) {
+            prefillResolved.current = true;
+            setDraft(previous => previous.attachment ? previous : {
+              ...previous, attachment: initial,
+              chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined,
+            });
+          } else setLookupError({ message: 'This story is not available for this format. Choose another published story.', retryable: false });
         }
       }).catch(err => { if (!controller.signal.aborted) setLookupError({ message: communityError(err), retryable: true }); }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
     }, query ? 300 : 0);
@@ -83,14 +94,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
           {lookupError.retryable && <button type="button" className="community-button" onClick={() => setLookupAttempt(attempt => attempt + 1)}>Retry story search</button>}
         </div>}
         {!lookupLoading && choices.length > 0 && <div className="community-attachment-results" role="listbox" aria-label="Published story results">
-          {choices.slice(0, 8).map(item => <button key={item.bookId} type="button" role="option" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => patch({ attachment: item, chapterId: undefined })}>
+          {choices.slice(0, 8).map(item => <button key={item.bookId} type="button" role="option" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => pickAttachment(item)}>
             <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong>{item.title}</strong><small>by {item.authorName}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>)}
         </div>}
         {!lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => patch({ attachment: null, chapterId: undefined })}>Remove</button></div>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => pickAttachment(null)}>Remove</button></div>}
         {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></label>}{errors.attachment && <small className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}
