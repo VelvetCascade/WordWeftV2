@@ -44,3 +44,10 @@ test('restored import undo state ignores malformed optional browser values', () 
     for (const value of [null, true, 'batch', { importId: '', count: 2 }, { importId: 'batch', count: -1 }, { importId: 'batch', count: '2' }, { importId: 'batch', count: { value: 2 } }]) assert.equal(parseImportUndo(value), null);
     assert.deepEqual(parseImportUndo({ importId: 'batch', count: 2, extra: 'ignored' }), { importId: 'batch', count: 2 });
 });
+
+test('a withdrawn chapter cannot be reordered after its public timestamp is cleared', () => {
+    const withdrawn = { ...chapter('withdrawn'), publicationPositionLocked: true };
+    const drafts = [chapter('other'), withdrawn];
+    assert.equal(movePrivateChapter(drafts, 'other', 1), null);
+    assert.equal(movePrivateChapter(drafts, 'withdrawn', -1), null);
+});

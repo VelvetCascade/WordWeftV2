@@ -3,6 +3,7 @@ package com.wordweft.book.model;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.ReadOnlyProperty;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -22,6 +23,8 @@ public class Chapter {
     private long editRevision; // Missing legacy field reads as zero.
     private Instant scheduledAt;
     private Instant publishedAt;
+    @ReadOnlyProperty
+    private Boolean publicationPositionLocked; // Metadata projection; never persisted as manuscript state.
     // The writer can keep editing title/content after release without changing
     // what readers see. Null values mean a legacy published chapter and are
     // read through the compatibility projection until first saved/published.

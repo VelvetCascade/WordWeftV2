@@ -75,6 +75,7 @@ export interface Chapter {
   editRevision?: number;
   scheduledAt?: string | null;
   publishedAt?: string | null;
+  publicationPositionLocked?: boolean;
   hasUnpublishedChanges?: boolean;
   // Stats
   viewCount: number;

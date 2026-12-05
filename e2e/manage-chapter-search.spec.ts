@@ -6,7 +6,7 @@ test('Manage Chapters finds displayed chapter numbers without changing their ord
   const author = { id: 'manage-writer', name: 'Fixture Writer' };
   const chapters = [
     { id: 'first', title: 'The beginning', status: 'published' },
-    { id: 'second', title: '  ', status: 'draft' },
+    { id: 'second', title: '  ', status: 'draft', publicationPositionLocked: true },
     { id: 'third', title: 'The return', status: 'draft' },
     ...Array.from({ length: 9 }, (_, index) => ({ id: `later-${index}`, title: `Later draft ${index + 4}`, status: 'draft' })),
   ];
@@ -38,9 +38,12 @@ test('Manage Chapters finds displayed chapter numbers without changing their ord
   await search.fill('  CHAPTER 2  ');
   await expect(cards).toHaveCount(1);
   await expect(cards.getByRole('heading', { name: 'Chapter 2' })).toBeVisible();
-  await expect(cards.getByLabel('Actions for Chapter 2')).toBeVisible();
+  await cards.getByLabel('Actions for Chapter 2').click();
+  await expect(cards.getByRole('button', { name: 'Move down' })).toHaveCount(0);
   await search.fill('chapter 3');
   await expect(cards.getByRole('heading', { name: 'The return' })).toBeVisible();
+  await cards.getByLabel('Actions for The return').click();
+  await expect(cards.getByRole('button', { name: 'Move up' })).toBeDisabled();
   await filter.selectOption('published');
   await expect(page.getByText('No chapters match.')).toBeVisible();
   await page.getByRole('button', { name: 'Show all chapters' }).click();

@@ -18,7 +18,7 @@ import { importProgressCopy, type ImportProgressPhase } from '../utils/importPro
 import { lockNavigation, navigatePath } from '../utils/navigation';
 import { ArrowRight, ExternalLink, Plus, Search, Upload } from 'lucide-react';
 import '../styles/writer-experience.css';
-import { movePrivateChapter, parseImportUndo } from '../utils/writerExperience';
+import { isChapterPositionLocked, movePrivateChapter, parseImportUndo } from '../utils/writerExperience';
 import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 interface ManageChaptersPageProps {
     currentUser: User;
@@ -523,7 +523,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 </button>
             )}
             <button onClick={onDuplicate} disabled={isBusy}>Duplicate as private draft</button>
-            {chapter.status === 'draft' && !chapter.publishedAt && <><button onClick={() => onMove(-1)} disabled={isBusy || !canMoveUp}>Move up</button><button onClick={() => onMove(1)} disabled={isBusy || !canMoveDown}>Move down</button></>}
+            {!isChapterPositionLocked(chapter) && <><button onClick={() => onMove(-1)} disabled={isBusy || !canMoveUp}>Move up</button><button onClick={() => onMove(1)} disabled={isBusy || !canMoveDown}>Move down</button></>}
             <button
                 onClick={onDelete}
                 disabled={isBusy}
