@@ -1,0 +1,11 @@
+@media (max-width: 420px) {
+    /* In the application review, give values room to be read before sending. */
+    .ww-app .fw-page .ww-form-review dl {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 4px;
+    }
+
+    .ww-app .fw-page .ww-form-review dd:not(:last-child) {
+        margin-bottom: 6px;
+    }
+}

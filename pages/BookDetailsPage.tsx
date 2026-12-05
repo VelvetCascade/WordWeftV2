@@ -160,7 +160,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
                             {review.replies.map(reply => (
                                 <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
-                                    <div className="flex items-center gap-2 mb-2">
+                                    <div className="ww-story-review-reply-byline flex items-center gap-2 mb-2">
                                         <img
                                             src={reply.user.avatarUrl}
                                             alt={reply.user.name}
