@@ -14,6 +14,22 @@ import { searchGenreCatalog } from '../utils/discoveryFilters';
 
 const SEEN_KEY = 'ww_hook_feed_seen';
 
+function readOpenings(raw: unknown): HookCard[] {
+    const strings = (value: unknown): value is string[] =>
+        Array.isArray(value) && value.every(item => typeof item === 'string');
+    if (!Array.isArray(raw) || !raw.every(value => {
+        if (!value || typeof value !== 'object') return false;
+        const card = value as Partial<HookCard>;
+        return [card.bookId, card.chapterId, card.authorId].every(id => typeof id === 'string' && id.length > 0)
+            && [card.title, card.chapterTitle, card.authorName, card.excerpt].every(text => typeof text === 'string')
+            && (card.coverUrl == null || typeof card.coverUrl === 'string')
+            && strings(card.genres) && strings(card.matchedGenres)
+            && Number.isFinite(card.likesCount) && Number.isFinite(card.readingMinutes)
+            && typeof card.liked === 'boolean';
+    })) throw new Error('The openings response was incomplete.');
+    return raw;
+}
+
 interface HookFeedPageProps {
     currentUser: User | null;
     onUserUpdate: (user: User) => void;
@@ -110,7 +126,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         try {
             const result = await api.getHookFeed(resume ? excluded.filter(id => id !== resume.card.bookId) : excluded, requestedTaste, 10);
             if (generation !== feedGenerationRef.current) return;
-            let opening = resume && result.items.find(card => card.bookId === resume.card.bookId && card.chapterId === resume.card.chapterId);
+            const openings = readOpenings(result?.items);
+            let opening = resume && openings.find(card => card.bookId === resume.card.bookId && card.chapterId === resume.card.chapterId);
             if (resume && !opening) {
                 // The ranking can change after sign-in. Verify the original story
                 // and chapter before retaining its already public excerpt.
@@ -125,9 +142,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 }
                 opening = { ...resume.card, title: book.title, chapterTitle: chapter.title, authorId: book.author.id, authorName: book.author.name, coverUrl: book.coverUrl, genres: book.genres, matchedGenres: book.genres.filter(genre => requestedTaste.some(tasteGenre => tasteGenre.toLowerCase() === genre.toLowerCase())), likesCount: chapter.likesCount, liked: chapter.isLiked };
             }
-            const items = opening ? [opening, ...result.items.filter(card => card.chapterId !== opening!.chapterId)] : result.items;
+            const items = opening ? [opening, ...openings.filter(card => card.chapterId !== opening!.chapterId)] : openings;
             setCards(items);
-            setLiked(new Set(result.items.filter(card => card.liked).map(card => card.chapterId)));
+            setLiked(new Set(openings.filter(card => card.liked).map(card => card.chapterId)));
             if (opening?.liked) setLiked(previous => new Set(previous).add(opening!.chapterId));
             setIndex(0);
             if (resume?.pendingLike && currentUser && opening) {
