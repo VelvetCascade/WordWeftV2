@@ -30,6 +30,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const notificationsRequestRef = useRef(false);
     const failedEarlierPage = useRef<number | null>(null);
+    const knownNotificationIds = useRef(new Set<string>());
     const notificationsRef = useRef(notifications);
     notificationsRef.current = notifications;
     const pendingRead = useRef(new Set<string>());
@@ -65,6 +66,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         try {
             const data = await api.getNotifications(pageNum, 20);
             if (generation !== generationRef.current) return;
+            data.notifications.forEach(notification => knownNotificationIds.current.add(notification.id));
             if (append) {
                 setNotifications(prev => {
                     const known = new Set(prev.map(notification => notification.id));
@@ -93,7 +95,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     // Initial load
     useEffect(() => {
         stateOwnerRef.current = identity;
-        notificationsRequestRef.current = false; failedEarlierPage.current = null; pendingRead.current.clear(); pendingAllRead.current = false;
+        notificationsRequestRef.current = false; failedEarlierPage.current = null; knownNotificationIds.current.clear(); pendingRead.current.clear(); pendingAllRead.current = false;
         setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
@@ -122,7 +124,10 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 if (generation !== generationRef.current) return;
                 try {
                     const notification: AppNotification = JSON.parse(event.data);
+                    if (typeof notification?.id !== 'string' || knownNotificationIds.current.has(notification.id)) return;
+                    knownNotificationIds.current.add(notification.id);
                     setNotifications(prev => [notification, ...prev]);
+                    if (notification.read) return;
                     setUnreadCount(prev => prev + 1);
 
                     // Show toast
