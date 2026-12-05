@@ -16,8 +16,13 @@ const storyPath = '/book/' + story.id;
 const last = story.chapters[11];
 const chapterPath = storyPath + '/chapter/' + last.id;
 
-for (const { width, failedChapter } of [{ width: 390, failedChapter: false }, { width: 1440, failedChapter: false }, { width: 390, failedChapter: true }]) {
-  test(`returning from chapter twelve ${failedChapter ? 'after a load failure' : 'after reading'} restores the rail at ${width}px`, async ({ page }) => {
+for (const { width, failedChapter, keyboard } of [
+  { width: 390, failedChapter: false, keyboard: false },
+  { width: 1440, failedChapter: false, keyboard: false },
+  { width: 390, failedChapter: true, keyboard: false },
+  { width: 1440, failedChapter: false, keyboard: true },
+]) {
+  test(`returning from chapter twelve ${failedChapter ? 'after a load failure' : 'after reading'} restores the rail at ${width}px${keyboard ? ' with the keyboard' : ''}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
     await page.addInitScript(() => {
       localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
@@ -46,17 +51,21 @@ for (const { width, failedChapter } of [{ width: 390, failedChapter: false }, { 
     await lateChapter.scrollIntoViewIfNeeded();
     const railScrollBefore = await railScroller.evaluate(el => el.scrollTop);
     expect(railScrollBefore).toBeGreaterThan(0);
-    await lateChapter.click();
+    if (keyboard) await lateChapter.press('Enter');
+    else await lateChapter.click();
     await expect(page).toHaveURL(chapterPath);
     if (failedChapter) {
       await expect(page.getByRole('heading', { name: 'This chapter could not be loaded' })).toBeVisible();
       await page.getByRole('link', { name: 'Return to story' }).click();
     } else {
       await expect(page.locator('.reader-copy')).toContainText('We finally crossed the river.');
-      await page.getByRole('button', { name: 'Back to A Long Story' }).click();
+      const back = page.getByRole('button', { name: 'Back to A Long Story' });
+      if (keyboard) await back.press('Enter');
+      else await back.click();
     }
     await expect(page).toHaveURL(storyPath);
     await expect(rail.getByRole('link')).toHaveCount(12);
     await expect.poll(() => railScroller.evaluate(el => el.scrollTop)).toBeGreaterThanOrEqual(railScrollBefore - 2);
+    if (keyboard) await expect(lateChapter).toBeFocused();
   });
 }

@@ -29,7 +29,7 @@ import { useDialog } from '../hooks/useDialog';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
-const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: () => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending }) => {
+const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (keyboardActivation: boolean) => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending }) => {
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
     const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : index === 0 ? 'Start here' : 'Unread';
@@ -38,7 +38,7 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : index + 1}</span>
             <div className="ww-chapter-timeline-content">
                 <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
-                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} aria-label={`${chapter.title} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(); } }}>{chapter.title}</a> : chapter.title}</h4>
+                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-contents-chapter={chapter.id} aria-label={`${chapter.title} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0); } }}>{chapter.title}</a> : chapter.title}</h4>
                 <div className="ww-chapter-timeline-stats">
                     <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapter.title}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
                     <span><EyeIcon className="w-3.5 h-3.5" />{chapter.viewCount.toLocaleString()}</span>
@@ -204,6 +204,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const saved = readHistoryState().wordWeftStoryContents;
         if (saved?.bookId === bookId && Number.isFinite(saved.scrollTop)) {
             node.scrollTop = saved.scrollTop;
+            if (typeof saved.focusChapterId === 'string') {
+                const link = Array.from(node.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter]'))
+                    .find(candidate => candidate.dataset.contentsChapter === saved.focusChapterId);
+                link?.focus({ preventScroll: true });
+            }
         }
     }, [bookId]);
     const [isLoading, setIsLoading] = useState(true);
@@ -626,8 +631,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     index={index}
                                     progress={readingProgress?.chapters?.[chapter.id]?.progress || 0}
                                     current={hasStartedReading && !isFinished && resumeIndex === index}
-                                    onRead={() => {
-                                        updateHistoryState({ wordWeftStoryContents: { bookId: book.id, scrollTop: contentsScrollRef.current?.scrollTop ?? 0 } });
+                                    onRead={(keyboardActivation) => {
+                                        updateHistoryState({ wordWeftStoryContents: {
+                                            bookId: book.id,
+                                            scrollTop: contentsScrollRef.current?.scrollTop ?? 0,
+                                            focusChapterId: keyboardActivation ? chapter.id : null,
+                                        } });
                                         handleReadChapterClick(index);
                                     }}
                                     onToggleLike={handleToggleChapterLike}
