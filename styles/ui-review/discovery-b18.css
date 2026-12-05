@@ -1,0 +1,9 @@
+/* Confirm that readers can see which address will receive the signup code. */
+.ww-app .account-v2-auth .ww-auth-card:has(#otp) .ww-account-private-note {
+    overflow-wrap: anywhere;
+}
+
+/* A password visibility icon needs enough contrast even before hover. */
+.ww-app .account-v2-auth .ww-auth-card button:is([aria-label="Show password"], [aria-label="Hide password"]) {
+    color: var(--account-copy);
+}

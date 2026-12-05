@@ -1,0 +1,11 @@
+/* Keep the route back from a no-results search clear and easy to tap. */
+.ww-app .account-v2-notifications .ww-notification-clear-search {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--account-line);
+  border-radius: 8px;
+  color: var(--account-umber);
+  font-size: 13px;
+  font-weight: 500;
+}

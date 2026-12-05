@@ -1,6 +1,6 @@
 import { Bell, BookOpen, MessageCircle, CornerDownRight, UserPlus, Settings2, CheckCheck } from 'lucide-react';
 import '../styles/account-v2.css';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { AppNotification, User, NavigateTo, NotificationPreferences } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostId } from '../utils/community';
@@ -93,6 +93,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     }, []);
     const { trackEvent } = useAnalytics();
     const [searchQuery, setSearchQuery] = useState('');
+    const notificationSearch = useRef<HTMLInputElement>(null);
     const [showSettings, setShowSettings] = useState(false);
     const [preferences, setPreferences] = useState<NotificationPreferences>({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
@@ -256,6 +257,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
+                        ref={notificationSearch}
                         className="w-full px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
                     />
                 </div>
@@ -272,6 +274,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
                                 {searchQuery ? 'Try a different search term' : "You're all caught up!"}
                             </p>
+                            {searchQuery && <button type="button" className="ww-notification-clear-search" onClick={() => { setSearchQuery(''); notificationSearch.current?.focus(); }}>Clear search</button>}
                         </div>
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => (
