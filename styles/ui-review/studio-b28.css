@@ -1,0 +1,5 @@
+/* A long story name must not push Close out of the release review dialog. */
+.ww-writer-v2 .ww-release-dialog > header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,11 @@
+@media (max-width: 767px) and (max-height: 420px) {
+    /* Keep the genre controls from collapsing in a short landscape filter sheet. */
+    .ww-app .ww-library-page .ww-catalog-filter-sheet {
+        overflow-y: auto !important;
+    }
+
+    .ww-app .ww-library-page .ww-catalog-filter-sheet > div:nth-child(2) {
+        flex-shrink: 0;
+        overflow-y: visible;
+    }
+}
