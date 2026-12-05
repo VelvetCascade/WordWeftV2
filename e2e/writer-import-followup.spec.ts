@@ -9,6 +9,7 @@ test('a completed manuscript import does not wait for optional character suggest
     hasSeenWritingDemo: true, writtenBooks: [{ id: bookId, title: 'An import fixture', author: writer,
       genres: [], tags: [], publicationStatus: 'draft', chapters: imported ? [chapter] : [] }] });
   let startedLookup = false;
+  const addedNames: string[] = [];
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.addInitScript(() => {
@@ -24,8 +25,16 @@ test('a completed manuscript import does not wait for optional character suggest
       chapters: [{ title: chapter.title, wordCount: 11 }], warnings: [],
     } });
     if (path.endsWith('/import')) return route.fulfill({ json: {
-      user: user(true), result: { importedChapters: 1, totalChapters: 1, characterCandidates: ['Eliza'], importId: 'fixture-import' },
+      user: user(true), result: { importedChapters: 1, totalChapters: 1, characterCandidates: ['Eliza', 'Tobias'], importId: 'fixture-import' },
     } });
+    if (path === '/api/characters' && route.request().method() === 'POST') {
+      const { name } = route.request().postDataJSON();
+      addedNames.push(name);
+      if (name === 'Tobias' && addedNames.filter(item => item === 'Tobias').length === 1) {
+        return route.fulfill({ status: 503, json: { message: 'Temporary failure' } });
+      }
+      return route.fulfill({ json: { id: name.toLowerCase(), name } });
+    }
     if (path.includes('/characters')) {
       startedLookup = true;
       await gate;
@@ -47,7 +56,16 @@ test('a completed manuscript import does not wait for optional character suggest
     await expect(page.getByRole('heading', { name: chapter.title })).toBeVisible();
     release();
     await page.getByRole('button', { name: 'Review suggested characters' }).click();
-    await expect(page.getByRole('dialog').getByText('Eliza', { exact: false })).toBeVisible();
+    const suggestions = page.getByRole('dialog', { name: 'Import complete' });
+    await suggestions.getByRole('checkbox', { name: 'Eliza' }).check();
+    await suggestions.getByRole('checkbox', { name: 'Tobias' }).check();
+    await suggestions.getByRole('button', { name: 'Add 2 characters' }).click();
+    await expect(suggestions.getByRole('alert')).toContainText('1 character couldn’t be added');
+    await expect(suggestions.getByRole('checkbox', { name: 'Eliza' })).toHaveCount(0);
+    await expect(suggestions.getByRole('checkbox', { name: 'Tobias' })).toBeChecked();
+    await suggestions.getByRole('button', { name: 'Add 1 character' }).click();
+    await expect(suggestions).toBeHidden();
+    expect(addedNames).toEqual(['Eliza', 'Tobias', 'Tobias']);
   } finally {
     release();
   }

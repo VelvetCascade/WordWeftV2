@@ -422,12 +422,13 @@ const ImportCharacterReviewDialog: React.FC<{
     embeddedImages: number;
     uploadedImages: number;
     isSaving: boolean;
+    error: string;
     onClose: () => void;
     onCreate: (names: string[]) => void;
-}> = ({ candidates, embeddedImages, uploadedImages, isSaving, onClose, onCreate }) => {
+}> = ({ candidates, embeddedImages, uploadedImages, isSaving, error, onClose, onCreate }) => {
     const [selected, setSelected] = useState<string[]>([]);
     const dialogRef = useDialog(true, onClose, !isSaving);
-    useEffect(() => setSelected([]), [candidates]);
+    useEffect(() => setSelected(current => current.filter(name => candidates.includes(name))), [candidates]);
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving) onClose(); }}>
             <section ref={dialogRef} tabIndex={-1} className="ww-studio-dialog w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-dark-surface sm:rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="import-review-title">
@@ -437,9 +438,10 @@ const ImportCharacterReviewDialog: React.FC<{
                     We also found names that may be characters. Choose any you want to add to the story bible.
                 </p>
                 <div className="my-5 max-h-64 space-y-2 overflow-y-auto">
+                    {error && <p className="text-sm text-danger" role="alert">{error}</p>}
                     {candidates.map(name => (
                         <label key={name} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 dark:border-dark-border">
-                            <input type="checkbox" checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
+                            <input type="checkbox" disabled={isSaving} checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
                             <span className="font-semibold text-text-rich dark:text-dark-text-rich">{name}</span>
                         </label>
                     ))}
@@ -559,6 +561,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [importNotice, setImportNotice] = useState('');
     const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number } | null>(null);
     const [isImportReviewOpen, setIsImportReviewOpen] = useState(false);
+    const [importCharacterError, setImportCharacterError] = useState('');
     const [isCreatingImportedCharacters, setIsCreatingImportedCharacters] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
     const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string } | null>(null);
@@ -776,6 +779,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!file || isImportingRef.current) return;
         isImportingRef.current = true;
         const suggestionsRequest = ++importSuggestionsSequence.current;
+        setImportCharacterError('');
         setIsImportReviewOpen(false);
         setImportReview(null);
         setErrorMsg(null);
@@ -822,12 +826,18 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const createImportedCharacters = async (names: string[]) => {
         if (isCreatingImportedCharacters || names.length === 0) return;
         setIsCreatingImportedCharacters(true);
+        setImportCharacterError('');
         const results = await Promise.allSettled(names.map(name => api.createCharacter({ bookId, name, role: 'Secondary' })));
-        const created = results.filter(result => result.status === 'fulfilled').length;
-        const failed = results.length - created;
-        setImportReview(null);
-        setIsImportReviewOpen(false);
-        setImportNotice(`${created} ${created === 1 ? 'character' : 'characters'} added to the story bible.${failed ? ` ${failed} could not be added; you can add them manually from Characters.` : ''}`);
+        const created = new Set(names.filter((_, index) => results[index].status === 'fulfilled'));
+        const failed = names.length - created.size;
+        if (created.size > 0) setImportNotice(`${created.size} ${created.size === 1 ? 'character' : 'characters'} added to the story bible.`);
+        if (failed) {
+            setImportReview(current => current ? { ...current, candidates: current.candidates.filter(name => !created.has(name)) } : null);
+            setImportCharacterError(`${failed} ${failed === 1 ? 'character couldn’t' : 'characters couldn’t'} be added. Confirmed characters will not be resent.`);
+        } else {
+            setImportReview(null);
+            setIsImportReviewOpen(false);
+        }
         setIsCreatingImportedCharacters(false);
     };
 
@@ -942,6 +952,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     embeddedImages={importReview.embeddedImages}
                     uploadedImages={importReview.uploadedImages}
                     isSaving={isCreatingImportedCharacters}
+                    error={importCharacterError}
                     onClose={() => setIsImportReviewOpen(false)}
                     onCreate={createImportedCharacters}
                 />
