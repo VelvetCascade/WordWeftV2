@@ -109,13 +109,16 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         }
     };
 
-    // Filter notifications
+    const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+    const hasActiveFilter = activeFilter !== 'ALL' || !!normalizedSearch;
+    const canLoadEarlier = hasMore && notifications.length > 0;
+    // Filter the pages already loaded without blocking a search of earlier activity.
     const filtered = notifications.filter(n => {
         const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? !n.read : getTypeCategory(n.type) === activeFilter);
-        const matchesSearch = !searchQuery ||
-            n.message.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (n.metadata?.actorName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (n.metadata?.bookTitle || '').toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesSearch = !normalizedSearch ||
+            n.message.toLocaleLowerCase().includes(normalizedSearch) ||
+            (n.metadata?.actorName || '').toLocaleLowerCase().includes(normalizedSearch) ||
+            (n.metadata?.bookTitle || '').toLocaleLowerCase().includes(normalizedSearch);
         return matchesFilter && matchesSearch;
     });
 
@@ -247,10 +250,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {searchQuery ? 'No matching notifications' : 'No notifications yet'}
+                                {isLoading ? 'Loading notifications…' : hasActiveFilter && canLoadEarlier ? 'No matches in the notifications loaded so far.' : hasActiveFilter ? 'No matching notifications' : 'No notifications yet'}
                             </p>
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {searchQuery ? 'Try a different search term' : "You're all caught up!"}
+                                {isLoading ? '' : hasActiveFilter && canLoadEarlier ? 'Load earlier notifications to keep looking.' : normalizedSearch ? 'Try a different search term.' : hasActiveFilter ? 'Try another filter.' : "You're all caught up!"}
                             </p>
                         </div>
                     ) : (
@@ -300,13 +303,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     )}
 
                     {/* Load More */}
-                    {hasMore && filtered.length > 0 && (
+                    {canLoadEarlier && (
                         <button
                             onClick={onLoadMore}
                             disabled={isLoading}
                             className="w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors focus:outline-none"
                         >
-                            {isLoading ? 'Loading...' : 'Load more'}
+                            {isLoading ? 'Loading…' : filtered.length === 0 ? 'Load earlier notifications' : 'Load more'}
                         </button>
                     )}
                 </div>
