@@ -29,6 +29,7 @@ const categories = [
 export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void }> = ({ currentUser, onSignIn }) => {
     const { trackEvent } = useAnalytics();
     const noteHeading = useRef<HTMLHeadingElement>(null);
+    const helpSearch = useRef<HTMLInputElement>(null);
     const jumpToNote = () => {
         noteHeading.current?.focus({ preventScroll: true });
         noteHeading.current?.scrollIntoView({ block: 'start' });
@@ -70,11 +71,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
                 <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
-                <label className="wv-help-search"><Search size={21} aria-hidden="true" /><span className="sr-only">Search help topics</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search help topics" /></label>
+                <label className="wv-help-search"><Search size={21} aria-hidden="true" /><span className="sr-only">Search help topics</span><input ref={helpSearch} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search help topics" /></label>
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
-                        <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty" role="status"><h3>No matching help topics</h3><p>Try another word, or send us a note.</p><button type="button" className="wv-button" onClick={() => setQuery('')}>Clear search</button></div>}</div>
+                        <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty" role="status"><h3>No matching help topics</h3><p>Try another word, or send us a note.</p><button type="button" className="wv-button" onClick={() => { setQuery(''); helpSearch.current?.focus(); }}>Clear search</button></div>}</div>
                         <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</a><p>Include your username and a story or chapter link where relevant.</p></div></aside>
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>

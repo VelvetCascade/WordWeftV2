@@ -1,0 +1,19 @@
+@media (max-width: 760px) {
+    /* Story metadata may contain a pen name with no natural wrap point. */
+    .ww-app .v2-browse-results .v2-story-list-item > .flex-1 {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* Paint the cover's keyboard focus inside the clipping boundary. */
+.ww-app .v2-browse-results .ww-book-cover-wrap:has(> a:focus-visible)::after {
+    content: "";
+    position: absolute;
+    z-index: 4;
+    inset: 3px;
+    border: 2px solid var(--ww-brand);
+    border-radius: 5px;
+    box-shadow: 0 0 0 2px var(--ww-paper);
+    pointer-events: none;
+}
