@@ -626,27 +626,42 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setScrollProgress(0);
         if (!currentUser) return;
         let cancelled = false;
+        const controller = new AbortController();
+        const applyPosition = (saved: BookProgress | null) => {
+            setReadingProgress(saved);
+            const observation = observedProgressRef.current.get(id)!;
+            const savedChapter = saved?.chapters?.[id];
+            const alreadyMoved = observation.revision > 0;
+            observation.progress = Math.max(observation.progress, savedChapter?.progress ?? 0);
+            if (!alreadyMoved && resumedChapterId !== id) {
+                observation.scrollPosition = (savedChapter?.progress ?? 0) >= 90 ? 0 : savedChapter?.scrollPosition ?? 0;
+                window.scrollTo({ top: observation.scrollPosition, behavior: 'instant' });
+            }
+            setScrollProgress(calculateProgress());
+        };
         const restorePosition = async () => {
             try {
-                const saved = await api.getReadingProgressForBook(currentUser.id, bookId);
+                const saved = await api.getReadingProgressForBook(currentUser.id, bookId, controller.signal);
+                if (!cancelled) applyPosition(saved);
+            } catch (error) {
                 if (cancelled) return;
-                setReadingProgress(saved);
-                const observation = observedProgressRef.current.get(id)!;
-                const savedChapter = saved?.chapters?.[id];
-                const alreadyMoved = observation.revision > 0;
-                observation.progress = Math.max(observation.progress, savedChapter?.progress ?? 0);
-                if (!alreadyMoved && resumedChapterId !== id) {
-                    observation.scrollPosition = (savedChapter?.progress ?? 0) >= 90 ? 0 : savedChapter?.scrollPosition ?? 0;
-                    window.scrollTo({ top: observation.scrollPosition, behavior: 'instant' });
-                }
-                setScrollProgress(calculateProgress());
-            } catch {
-                // Reading remains usable while sync is unavailable; observations are kept on this device.
-                if (!cancelled) setProgressSaveState('error');
+                const temporary = !(error instanceof api.ApiError) || error.status >= 500 || error.status === 408 || error.status === 429;
+                const cached = temporary ? api.getCachedReadingProgressForBook(currentUser.id, bookId) : null;
+                // The story page may already have loaded the saved position before opening the chapter.
+                if (cached?.chapters?.[id]) applyPosition(cached);
+                setProgressSaveState('error');
+            } finally {
+                window.clearTimeout(timeout);
             }
         };
         const timer = window.setTimeout(() => { void restorePosition(); }, 100);
-        return () => { cancelled = true; window.clearTimeout(timer); };
+        const timeout = window.setTimeout(() => controller.abort(), 8000);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+            window.clearTimeout(timeout);
+            controller.abort();
+        };
     }, [bookId, chapter?.id, currentUser?.id, chapterContent?.access, isChapterLoading, resumedChapterId, calculateProgress]);
 
     useEffect(() => {
