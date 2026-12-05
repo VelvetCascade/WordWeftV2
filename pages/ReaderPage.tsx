@@ -167,6 +167,7 @@ const CommentDrawer: React.FC<{
     onClose: () => void;
     comments: Comment[];
     commentsLoading: boolean;
+    commentsLoaded: boolean;
     commentsError: string;
     onRetryComments: () => void;
     paragraphIndex: number | null;
@@ -177,7 +178,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => void;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, paragraphIndex, paragraphText, onAddComment, onReportComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsLoaded, commentsError, onRetryComments, paragraphIndex, paragraphText, onAddComment, onReportComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
     // All and Chapter both post at chapter level; passage composers have distinct drafts.
     const draftKey = paragraphIndex === null ? 'chapter' : `passage:${paragraphIndex}`;
@@ -187,11 +188,23 @@ const CommentDrawer: React.FC<{
     const dialogRef = useDialog(isOpen, onClose);
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
+    const focusedLinkedComment = useRef<string | null>(null);
+    const linkedCommentReady = !!initialCommentId && scope === 'all' && commentsLoaded && !commentsLoading && !commentsError;
+    const missingLinkedComment = linkedCommentReady && !comments.some(comment => comment.id === initialCommentId);
     useEffect(() => {
-        if (!isOpen || !initialCommentId || commentsLoading) return;
+        if (!initialCommentId) focusedLinkedComment.current = null;
+        if (!isOpen || !linkedCommentReady || missingLinkedComment || focusedLinkedComment.current === initialCommentId) return;
         const target = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []).find(element => element.dataset.commentId === initialCommentId);
-        if (target) { target.tabIndex = -1; target.scrollIntoView({ block: 'center' }); target.focus({ preventScroll: true }); }
-    }, [isOpen, initialCommentId, commentsLoading, comments.length]);
+        if (!target) return;
+        const frame = requestAnimationFrame(() => {
+            if (!target.isConnected) return;
+            focusedLinkedComment.current = initialCommentId;
+            target.tabIndex = -1;
+            target.scrollIntoView({ block: 'center' });
+            target.focus({ preventScroll: true });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [isOpen, initialCommentId, linkedCommentReady, missingLinkedComment, comments]);
     if (!present) return null;
 
     const scopedComments = discussionComments(comments, scope, paragraphIndex);
@@ -241,6 +254,7 @@ const CommentDrawer: React.FC<{
 
                     {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" onClick={onRetryComments}>Retry comments</button></div>}
                     {commentsLoading && <p role="status">Loading comments…</p>}
+                    {missingLinkedComment && <p role="status">The linked comment is no longer available. You can still read the chapter discussion.</p>}
                     {topLevelComments.length === 0 && !commentsError && !commentsLoading ? (
                         <div className="text-center py-8 text-gray-500">No comments yet. Be the first!</div>
                     ) : (
@@ -369,6 +383,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const [comments, setComments] = useState<Comment[]>([]);
     const [commentsLoading, setCommentsLoading] = useState(false);
+    const [commentsLoadedFor, setCommentsLoadedFor] = useState<string | null>(null);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
     const [activeParagraphIndex, setActiveParagraphIndex] = useState<number | null>(null);
@@ -494,6 +509,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setFailedChapterId(null);
         setChapterContent(null);
         setComments([]);
+        setCommentsLoadedFor(null);
 
         api.getChapterContent(book.id, selectedChapterId)
             .then(result => {
@@ -566,6 +582,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 // Keep comments posted while this older server snapshot was in flight.
                 const returnedIds = new Set(result.map(item => item.id));
                 setComments([...request.additions.filter(item => !returnedIds.has(item.id)), ...result]);
+                setCommentsLoadedFor(chapter.id);
             })
             .catch(error => { if (active) setCommentsError(error instanceof Error ? error.message : 'Comments could not load. Please try again.'); })
             .finally(() => {
@@ -861,6 +878,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const openCommentDrawer = (index: number | null, scope: DiscussionScope = index === null ? 'all' : 'passage') => {
         setDiscussionScope(scope);
+        setDiscussionCommentId(null);
         setActiveParagraphIndex(index);
         setIsCommentDrawerOpen(true);
     };
@@ -1492,6 +1510,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onScopeChange={scope => { setDiscussionScope(scope); if (scope !== 'passage') setActiveParagraphIndex(null); }}
                 onReturnToPassage={index => { setIsCommentDrawerOpen(false); scrollToParagraph(index); }}
                 commentsLoading={commentsLoading}
+                commentsLoaded={commentsLoadedFor === chapter.id}
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}
                 paragraphIndex={activeParagraphIndex}

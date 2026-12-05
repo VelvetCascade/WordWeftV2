@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('draft comments stay attached to the passage they were written for', async ({ page }) => {
+async function openDiscussionStory(page: Page, options: { query?: string; comments?: unknown[] } = {}) {
     const storyId = 'comment-drafts-fixture';
     const chapterId = 'comment-drafts-chapter';
     const chapter = { id: chapterId, title: 'A fork in the road', status: 'published', wordCount: 100 };
@@ -27,6 +27,7 @@ test('draft comments stay attached to the passage they were written for', async 
             chapterIndex: 0, access: 'FULL', content: '<p>The road went north.</p><p>The path went south.</p>',
             fullWordCount: 100, previewWordCount: 100,
         } });
+        if (path === `/api/books/${storyId}/chapters/${chapterId}/comments`) return route.fulfill({ json: options.comments ?? [] });
         if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
         if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
         if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
@@ -34,7 +35,11 @@ test('draft comments stay attached to the passage they were written for', async 
         return route.fulfill({ json: [] });
     });
 
-    await page.goto(`/book/${storyId}/chapter/${chapterId}`);
+    await page.goto(`/book/${storyId}/chapter/${chapterId}${options.query ?? ''}`);
+}
+
+test('draft comments stay attached to the passage they were written for', async ({ page }) => {
+    await openDiscussionStory(page);
     const openDiscussion = async (index: number) => {
         const button = page.locator(`#paragraph-${index}`).getByRole('button', { name: 'Comment on this paragraph' });
         await button.focus();
@@ -52,4 +57,29 @@ test('draft comments stay attached to the passage they were written for', async 
     await expect(first.getByRole('textbox', { name: 'Your comment' })).toHaveValue('A question about the northern road.');
     await first.getByRole('navigation', { name: 'Discussion scope' }).getByRole('button', { name: /^Chapter/ }).click();
     await expect(page.getByRole('dialog', { name: 'Story discussions' }).getByRole('textbox', { name: 'Your comment' })).toHaveValue('');
+});
+
+
+test('a missing linked comment leaves the chapter conversation usable', async ({ page }) => {
+    await openDiscussionStory(page, {
+        query: '?discussion=all&comment=missing-comment',
+        comments: [{ id: 'other-comment', paragraphIndex: null, parentId: null, content: 'I loved the fork in the road.',
+            createdAt: '2026-12-01T08:00:00Z', user: { id: 'other-reader', name: 'Other reader', avatarUrl: '' } }],
+    });
+    const drawer = page.getByRole('dialog', { name: 'Story discussions' });
+    await expect(drawer.getByText('I loved the fork in the road.')).toBeVisible();
+    await expect(drawer.getByRole('status').filter({ hasText: 'The linked comment is no longer available.' }))
+        .toBeVisible({ timeout: 2500 });
+    await expect(drawer.getByRole('textbox', { name: 'Your comment' })).toBeEditable();
+});
+
+test('an available linked comment receives focus after the discussion opens', async ({ page }) => {
+    await openDiscussionStory(page, {
+        query: '?discussion=all&comment=linked-comment',
+        comments: [{ id: 'linked-comment', paragraphIndex: null, parentId: null, content: 'This is the linked discussion.',
+            createdAt: '2026-12-01T08:00:00Z', user: { id: 'other-reader', name: 'Other reader', avatarUrl: '' } }],
+    });
+    const drawer = page.getByRole('dialog', { name: 'Story discussions' });
+    await expect(drawer.locator('[data-comment-id="linked-comment"]')).toBeFocused();
+    await expect(drawer.getByText(/linked comment is no longer available/)).toHaveCount(0);
 });
