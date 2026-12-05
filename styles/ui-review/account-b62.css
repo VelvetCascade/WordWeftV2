@@ -1,0 +1,7 @@
+/* Give the owner profile's social shortcuts a comfortable touch target. */
+@media (pointer: coarse) {
+  .ww-app .account-v2-profile .ww-profile-social {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+}

@@ -1,0 +1,4 @@
+/* The scrolling feed tab strip must not clip keyboard focus. */
+.ww-app .community-page .community-feed-tabs > button:focus-visible {
+    outline-offset: -3px;
+}
