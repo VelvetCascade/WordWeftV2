@@ -145,3 +145,45 @@ test('an unavailable progress service still lets the right reader resume a local
   await expect(page.getByRole('heading', { name: anotherBook.title })).toBeVisible();
   expect(syncAttempts).toBe(0);
 });
+
+test('a shelf action error is not hidden by an unrelated reading progress outage', async ({ page }) => {
+  const book = { id: 'shelf-error-story', title: 'The last shelf', coverUrl: '',
+    author: { id: 'fixture-writer', name: 'Test Writer', avatarUrl: '' }, genres: [], readingStatus: 'Ongoing',
+    ageRating: 'ALL_AGES', chapters: [{ id: 'first', title: 'The first chapter', status: 'published' }],
+  };
+  await page.addInitScript(() => {
+    localStorage.setItem('wordweft_jwt', 'library-shelf-error-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: {
+      id: 'fixture-reader', username: 'Test Reader', avatarUrl: '',
+      library: [{ id: 'all', name: 'All books', books: [book] }],
+      writtenBooks: [], following: [], hasSeenWritingDemo: true,
+    } });
+    if (path === '/api/reading/progress' ||
+        (path === '/api/library/' + book.id && route.request().method() === 'DELETE')) {
+      return route.fulfill({ status: 503, json: { message: 'Temporary failure' } });
+    }
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto('/library');
+  const progressError = page.getByRole('alert').filter({ hasText: 'Your reading progress could not be loaded.' });
+  await expect(progressError.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await page.getByRole('button', { name: /^All stories/ }).click();
+  await page.getByRole('button', { name: 'Remove The last shelf from library' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove book' }).click();
+  const removalError = page.getByRole('alert').filter({ hasText: 'The book could not be removed.' });
+  await expect(removalError).toBeVisible({ timeout: 2500 });
+  await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
+  await removalError.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(removalError).toHaveCount(0);
+  await expect(progressError).toBeVisible();
+});
