@@ -378,6 +378,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const saveProgressTimeoutRef = useRef<number | null>(null);
     const hasRecordedView = useRef<string | null>(null);
     const observedProgressRef = useRef(new Map<string, { progress: number; scrollPosition: number; paragraphIndex?: number; revision: number; dirty: boolean }>());
+    const progressRestoreRef = useRef<{ chapterId: string; pending: boolean; readerMoved: boolean; viewportWidth: number } | null>(null);
     const activeChapterRef = useRef<string | undefined>(undefined);
     const readerMountedRef = useRef(true);
     const commentsRequestRef = useRef<{ chapterId: string; additions: Comment[] } | null>(null);
@@ -574,6 +575,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const observeProgress = useCallback(() => {
         if (!chapter || chapterContent?.access !== 'FULL' || isChapterLoading || !moodContentRef.current) return;
+        // Reflow can emit scroll before a new position loads or after a viewport resize.
+        // In either case, wait for real reader input before replacing a saved position.
+        const restoration = progressRestoreRef.current;
+        if (restoration?.chapterId === chapter.id && (restoration.viewportWidth !== window.innerWidth
+                || restoration.pending && !restoration.readerMoved)) return;
         const previous = observedProgressRef.current.get(chapter.id);
         const progress = Math.max(previous?.progress ?? 0, calculateProgress());
         const scrollPosition = Math.max(0, Math.round(window.scrollY));
@@ -643,11 +649,29 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!currentUser) return;
         let cancelled = false;
         const controller = new AbortController();
+        const restoration = { chapterId: id, pending: true, readerMoved: false, viewportWidth: window.innerWidth };
+        progressRestoreRef.current = restoration;
+        const markReaderMovement = () => {
+            restoration.readerMoved = true;
+            restoration.viewportWidth = window.innerWidth;
+        };
+        const markScrollKey = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.target instanceof Element
+                    && event.target.closest('input, textarea, select, button, a, [contenteditable]')) return;
+            if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) markReaderMovement();
+        };
+        const markScrollbarDrag = (event: PointerEvent) => {
+            if (event.pointerType === 'mouse' && event.clientX >= document.documentElement.clientWidth) markReaderMovement();
+        };
+        window.addEventListener('wheel', markReaderMovement, { passive: true });
+        window.addEventListener('touchmove', markReaderMovement, { passive: true });
+        window.addEventListener('keydown', markScrollKey);
+        window.addEventListener('pointerdown', markScrollbarDrag);
         const applyPosition = (saved: BookProgress | null) => {
             setReadingProgress(saved);
             const observation = observedProgressRef.current.get(id)!;
             const savedChapter = saved?.chapters?.[id];
-            const alreadyMoved = observation.revision > 0;
+            const alreadyMoved = restoration.readerMoved || observation.revision > 0;
             observation.progress = Math.max(observation.progress, savedChapter?.progress ?? 0);
             if (!alreadyMoved && resumedChapterId !== id) {
                 const finished = (savedChapter?.progress ?? 0) >= 90;
@@ -675,6 +699,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 if (cached?.chapters?.[id]) applyPosition(cached);
                 setProgressSaveState('error');
             } finally {
+                restoration.pending = false;
                 window.clearTimeout(timeout);
             }
         };
@@ -682,6 +707,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const timeout = window.setTimeout(() => controller.abort(), 8000);
         return () => {
             cancelled = true;
+            if (progressRestoreRef.current === restoration) progressRestoreRef.current = null;
+            window.removeEventListener('wheel', markReaderMovement);
+            window.removeEventListener('touchmove', markReaderMovement);
+            window.removeEventListener('keydown', markScrollKey);
+            window.removeEventListener('pointerdown', markScrollbarDrag);
             window.clearTimeout(timer);
             window.clearTimeout(timeout);
             controller.abort();
@@ -811,6 +841,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const scrollToParagraph = (index: number) => {
+        if (progressRestoreRef.current) {
+            progressRestoreRef.current.readerMoved = true;
+            progressRestoreRef.current.viewportWidth = window.innerWidth;
+        }
         const el = document.getElementById(`paragraph-${index}`);
         if (el) {
             el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
