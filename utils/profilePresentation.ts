@@ -32,3 +32,22 @@ export function profileJoinMonth(raw: unknown): string | null {
         year: 'numeric', month: 'long', timeZone: 'UTC',
     }) : null;
 }
+
+const PROFILE_SOCIAL_HOSTS = {
+    twitter: ['x.com', 'twitter.com'],
+    instagram: ['instagram.com'],
+    threads: ['threads.net', 'threads.com'],
+};
+
+export function profileOutboundLink(raw: unknown, platform?: keyof typeof PROFILE_SOCIAL_HOSTS): string | null {
+    const value = typeof raw === 'string' ? raw.trim() : '';
+    if (!value) return null;
+    try {
+        const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value.replace(/^\/\//, '')}`);
+        if (!['https:', 'http:'].includes(url.protocol) || !url.hostname.includes('.') || url.username || url.password) return null;
+        if (platform && !PROFILE_SOCIAL_HOSTS[platform].includes(url.hostname.replace(/^www\./, ''))) return null;
+        return url.href;
+    } catch {
+        return null;
+    }
+}

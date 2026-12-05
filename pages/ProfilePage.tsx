@@ -20,7 +20,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ConnectionsModal } from '../components/ConnectionsModal';
 import { ResilientImage } from '../components/ResilientImage';
 import { readOptionalValue } from '../utils/optionalStorage';
-import { countLabel, profileJoinMonth } from '../utils/profilePresentation';
+import { countLabel, profileJoinMonth, profileOutboundLink } from '../utils/profilePresentation';
 import * as api from '../api/client';
 
 const StatCard: React.FC<{
@@ -65,6 +65,10 @@ export const ProfilePage: React.FC<{ user: User; onFollowingChange: (viewerId: s
     const [intent] = useState(() => readOptionalValue('ww_userRole'));
     const writingProfile = writtenBooks.length > 0 || user.writtenBooks.length > 0 || intent === 'writer' || intent === 'both';
     const joinMonth = profileJoinMonth(user.joinDate);
+    const website = profileOutboundLink(user.website);
+    const twitter = profileOutboundLink(user.socials?.twitter, 'twitter');
+    const instagram = profileOutboundLink(user.socials?.instagram, 'instagram');
+    const threads = profileOutboundLink(user.socials?.threads, 'threads');
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
 
     useEffect(() => {
@@ -105,12 +109,12 @@ export const ProfilePage: React.FC<{ user: User; onFollowingChange: (viewerId: s
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
                                         {joinMonth && <p>Joined {joinMonth}</p>}
                                         {user.location && <p>Based in {user.location}</p>}
-                                        {user.website && <a href={user.website.startsWith('http') ? user.website : `https://${user.website}`} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{user.website.replace(/^https?:\/\//, '')}</a>}
+                                        {website && <a href={website} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.replace(/^https?:\/\//, '')}</a>}
                                     </div>
                                     <div className="mt-6 flex flex-wrap items-center gap-3">
-                                        {user.socials?.twitter && <a href={user.socials.twitter} target="_blank" rel="noreferrer" aria-label="Open Twitter profile" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
-                                        {user.socials?.instagram && <a href={user.socials.instagram} target="_blank" rel="noreferrer" aria-label="Open Instagram profile" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
-                                        {user.socials?.threads && <a href={user.socials.threads} target="_blank" rel="noreferrer" aria-label="Open Threads profile" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
+                                        {twitter && <a href={twitter} target="_blank" rel="noreferrer" aria-label="Open Twitter profile" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
+                                        {instagram && <a href={instagram} target="_blank" rel="noreferrer" aria-label="Open Instagram profile" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
+                                        {threads && <a href={threads} target="_blank" rel="noreferrer" aria-label="Open Threads profile" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
                                         {!!user.favoriteGenres?.length && <div className="ww-profile-genres flex flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{user.favoriteGenres.map(genre => <button type="button" key={genre} onClick={() => { window.location.hash = `/genre/${encodeURIComponent(genre)}`; }} className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-500 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400">{genre}</button>)}</div>}
                                     </div>
                                 </div>

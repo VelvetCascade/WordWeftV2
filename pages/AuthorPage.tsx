@@ -17,7 +17,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ReportModal } from '../components/ReportModal';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
-import { authorRating, countLabel, profileJoinMonth } from '../utils/profilePresentation';
+import { authorRating, countLabel, profileJoinMonth, profileOutboundLink } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
 
 // ── Helper Components ──
@@ -204,9 +204,13 @@ export const AuthorPage: React.FC<{
     }
 
     const joinDate = profileJoinMonth(author.joinDate);
-    const hasSocials = author.socials?.twitter || author.socials?.instagram || author.socials?.threads;
+    const website = profileOutboundLink(author.website);
+    const twitter = profileOutboundLink(author.socials?.twitter, 'twitter');
+    const instagram = profileOutboundLink(author.socials?.instagram, 'instagram');
+    const threads = profileOutboundLink(author.socials?.threads, 'threads');
+    const hasSocials = Boolean(twitter || instagram || threads);
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
-    const hasAboutContent = author.bio || joinDate || author.location || author.website || hasSocials || hasFavoriteGenres || author.stats;
+    const hasAboutContent = author.bio || joinDate || author.location || website || hasSocials || hasFavoriteGenres || author.stats;
     const initial = author.name ? author.name.charAt(0).toUpperCase() : '?';
     const isOwnProfile = currentUser?.id === author.id;
 
@@ -296,14 +300,14 @@ export const AuthorPage: React.FC<{
                                         <MapPinIcon className="w-4 h-4" /> {author.location}
                                     </span>
                                 )}
-                                {author.website && (
+                                {website && (
                                     <a
-                                        href={author.website.startsWith('http') ? author.website : `https://${author.website}`}
+                                        href={website}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex items-center gap-1.5 text-accent hover:text-primary hover:underline transition-colors"
                                     >
-                                        <LinkIcon className="w-4 h-4" /> {author.website.replace(/^https?:\/\//, '')}
+                                        <LinkIcon className="w-4 h-4" /> {website.replace(/^https?:\/\//, '')}
                                     </a>
                                 )}
                                 {authorBooks.length > 0 && (
@@ -316,18 +320,18 @@ export const AuthorPage: React.FC<{
                             {/* Social links */}
                             {hasSocials && (
                                 <div className="flex items-center justify-center md:justify-start gap-3 mt-4">
-                                    {author.socials?.twitter && (
-                                        <a href={author.socials.twitter} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X">
+                                    {twitter && (
+                                        <a href={twitter} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X">
                                             <TwitterIcon className="w-5 h-5" />
                                         </a>
                                     )}
-                                    {author.socials?.instagram && (
-                                        <a href={author.socials.instagram} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-accent/10 transition-all shadow-sm hover:shadow-md" title="Instagram">
+                                    {instagram && (
+                                        <a href={instagram} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-accent/10 transition-all shadow-sm hover:shadow-md" title="Instagram">
                                             <InstagramIcon className="w-5 h-5" />
                                         </a>
                                     )}
-                                    {author.socials?.threads && (
-                                        <a href={author.socials.threads} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-sm hover:shadow-md" title="Threads">
+                                    {threads && (
+                                        <a href={threads} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-sm hover:shadow-md" title="Threads">
                                             <ThreadsIcon className="w-5 h-5" />
                                         </a>
                                     )}
@@ -533,16 +537,16 @@ export const AuthorPage: React.FC<{
                                             <span>{author.location}</span>
                                         </div>
                                     )}
-                                    {author.website && (
+                                    {website && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <LinkIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
                                             <a
-                                                href={author.website.startsWith('http') ? author.website : `https://${author.website}`}
+                                                href={website}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="text-accent hover:underline hover:text-primary transition-colors"
                                             >
-                                                {author.website.replace(/^https?:\/\//, '')}
+                                                {website.replace(/^https?:\/\//, '')}
                                             </a>
                                         </div>
                                     )}
