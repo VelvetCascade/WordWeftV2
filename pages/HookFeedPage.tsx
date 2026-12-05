@@ -81,6 +81,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteTrigger = useRef<HTMLButtonElement>(null);
     const cardRef = useRef<HTMLElement>(null);
     const previousChapter = useRef<string | undefined>(undefined);
+    const focusNextOpening = useRef(false);
     const journeyRef = useRef<HookFeedJourney | null>(initialJourney);
     const feedGenerationRef = useRef(0);
 
@@ -90,12 +91,17 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const remaining = cards.length - index;
     const selectedTaste = appliedTaste;
     useEffect(() => {
-        if (!current) return;
-        if (previousChapter.current && previousChapter.current !== current.chapterId) {
-            cardRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        if (!current || loading) return;
+        const fromKeyboard = focusNextOpening.current;
+        if (fromKeyboard || (previousChapter.current && previousChapter.current !== current.chapterId)) {
+            cardRef.current?.scrollIntoView({ block: 'start', behavior: fromKeyboard || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        }
+        if (fromKeyboard) {
+            focusNextOpening.current = false;
+            cardRef.current?.focus({ preventScroll: true });
         }
         previousChapter.current = current.chapterId;
-    }, [current?.chapterId]);
+    }, [current?.chapterId, loading]);
 
     const loadFeed = useCallback(async (excluded = seen, requestedTaste = selectedTaste, resume = journeyRef.current) => {
         const generation = ++feedGenerationRef.current;
@@ -178,8 +184,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         });
     }, []);
 
-    const advance = useCallback(() => {
+    const advance = useCallback((fromKeyboard = false) => {
         if (!current) return;
+        focusNextOpening.current = fromKeyboard;
         setError('');
         journeyRef.current = null;
         clearHookFeedJourney();
@@ -200,15 +207,15 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     useEffect(() => {
         const handleKey = (event: KeyboardEvent) => {
-            if (editingTaste || !current) return;
+            if (editingTaste || loading || !current) return;
             const target = event.target as HTMLElement | null;
             if (target?.closest('input, textarea, select, button, a') || target?.isContentEditable) return;
-            if (event.key === 'ArrowLeft') { event.preventDefault(); advance(); }
+            if (event.key === 'ArrowLeft') { event.preventDefault(); advance(true); }
             if (event.key === 'ArrowRight' || event.key === 'Enter') { event.preventDefault(); openStory(); }
         };
         window.addEventListener('keydown', handleKey);
         return () => window.removeEventListener('keydown', handleKey);
-    }, [advance, current, editingTaste, openStory]);
+    }, [advance, current, editingTaste, loading, openStory]);
 
     const closeTaste = () => {
         if (savingTaste) return;
@@ -331,7 +338,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         {current.matchedGenres.length > 0 && <p className="wv-hook-match">Matched to {current.matchedGenres.join(' + ')}</p>}
                         <HookExcerpt key={current.chapterId} text={current.excerpt} />
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" disabled={likingChapterIds.has(current.chapterId)} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(current.chapterId) ? 'is-liked' : ''}`} aria-pressed={liked.has(current.chapterId)} aria-label={liked.has(current.chapterId) ? 'Unlike this opening' : 'Like this opening'}><Heart size={17} fill={liked.has(current.chapterId) ? 'currentColor' : 'none'} /> {current.likesCount}</button></div>
-                            <div className="wv-hook-actions"><button type="button" onClick={advance} className="wv-button"><X size={16} /> Not for me</button><button type="button" onClick={openStory} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></button></div><p className="wv-hook-keyboard">Keyboard: ← skip · → open</p>
+                            <div className="wv-hook-actions"><button type="button" onClick={event => advance(event.detail === 0)} className="wv-button"><X size={16} /> Not for me</button><button type="button" onClick={openStory} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></button></div><p className="wv-hook-keyboard">Keyboard: ← skip · → open</p>
                         </div>
                     </div>
                 </article> : !error ? <section className="wv-empty wv-hook-empty"><RotateCcw size={30} aria-hidden="true" /><h2>No more openings for now.</h2><p>Reset your recent history to reshuffle the feed, or choose different genres.</p><div className="wv-actions"><button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button><a href="/category" className="wv-button">Browse stories</a></div></section> : null}
