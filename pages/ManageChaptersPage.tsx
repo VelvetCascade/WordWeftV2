@@ -559,6 +559,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [importPercent, setImportPercent] = useState(0);
     const [importElapsedSeconds, setImportElapsedSeconds] = useState(0);
     const [importNotice, setImportNotice] = useState('');
+    const [importedChapterIds, setImportedChapterIds] = useState<string[]>([]);
+    const [showOnlyImported, setShowOnlyImported] = useState(false);
     const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number } | null>(null);
     const [isImportReviewOpen, setIsImportReviewOpen] = useState(false);
     const [importCharacterError, setImportCharacterError] = useState('');
@@ -607,9 +609,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const matchesChapter = manuscriptChapterMatcher(chapterSearch);
+    const importedIds = new Set(importedChapterIds);
     const visibleChapters = (book?.chapters || [])
         .map((chapter, index) => ({ chapter, index }))
-        .filter(({ chapter, index }) => (chapterFilter === 'all' || chapter.status === chapterFilter)
+        .filter(({ chapter, index }) => (!showOnlyImported || importedIds.has(chapter.id))
+            && (chapterFilter === 'all' || chapter.status === chapterFilter)
             && matchesChapter(manuscriptChapterLabel(chapter.title, index + 1), index + 1));
     const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
 
@@ -783,7 +787,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const undoManuscript = async () => {
         if (!undoImport || pendingAction) return;
         setPendingAction('undo-import');
-        try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); importSuggestionsSequence.current++; setIsImportReviewOpen(false); setImportReview(null); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
+        try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); importSuggestionsSequence.current++; setImportedChapterIds([]); setShowOnlyImported(false); setIsImportReviewOpen(false); setImportReview(null); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
         catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The import could not be undone.'); setShowUndoImport(false); }
         finally { setPendingAction(null); }
     };
@@ -796,6 +800,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setImportReview(null);
         setErrorMsg(null);
         setImportNotice('');
+        setImportedChapterIds([]);
+        setShowOnlyImported(false);
         let requestSent = false;
         try {
             validateManuscriptFile(file.name, file.size);
@@ -811,6 +817,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 setImportPercent(percent);
             });
             onUserUpdate(result.user);
+            if (Array.isArray(result.chapterIds)) setImportedChapterIds(result.chapterIds);
             if (result.importId) { const undo = { importId: result.importId, count: result.importedChapters }; setUndoImport(undo); writeOptionalSessionValue(importUndoKey, JSON.stringify(undo)); }
             const imageSummary = result.embeddedImages > 0 ? ` ${result.uploadedImages} embedded ${result.uploadedImages === 1 ? 'image was' : 'images were'} placed in the imported chapters.` : '';
             setImportNotice(`${result.importedChapters} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.${imageSummary}`);
@@ -887,6 +894,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {importNotice && <div className="ww-manage-import-notice">
                 <span role="status">{importNotice}</span>
+                {activeTab === 'chapters' && importedChapterIds.length > 0 && <button type="button" className="ww-studio-text-link" onClick={() => {
+                    setChapterSearch('');
+                    setChapterFilter('all');
+                    setShowOnlyImported(value => !value);
+                }}>{showOnlyImported ? 'Show all chapters' : 'View imported chapters'}</button>}
                 {importReview && <button type="button" className="ww-studio-text-link" onClick={() => setIsImportReviewOpen(true)}>Review suggested characters</button>}
             </div>}
             {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => setShowUndoImport(true)} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
@@ -939,7 +951,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => { setChapterSearch(''); setChapterFilter('all'); }}>Show all chapters</button></div>}
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => { setChapterSearch(''); setChapterFilter('all'); setShowOnlyImported(false); }}>{showOnlyImported ? 'Clear chapter filters' : 'Show all chapters'}</button></div>}
                     </section>
                 )}
 

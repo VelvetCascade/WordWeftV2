@@ -5,9 +5,10 @@ test('a completed manuscript import does not wait for optional character suggest
   const writer = { id: 'writer', name: 'Writer' };
   const chapter = { id: 'imported', title: 'An imported chapter', status: 'draft', wordCount: 11,
     viewCount: 0, likesCount: 0, commentCount: 0 };
+  const existing = { ...chapter, id: 'existing', title: 'Previous private draft' };
   const user = (imported = false) => ({ id: writer.id, username: writer.name, library: [], following: [],
     hasSeenWritingDemo: true, writtenBooks: [{ id: bookId, title: 'An import fixture', author: writer,
-      genres: [], tags: [], publicationStatus: 'draft', chapters: imported ? [chapter] : [] }] });
+      genres: [], tags: [], publicationStatus: 'draft', chapters: imported ? [existing, chapter] : [existing] }] });
   let startedLookup = false;
   const addedNames: string[] = [];
   let release!: () => void;
@@ -25,7 +26,7 @@ test('a completed manuscript import does not wait for optional character suggest
       chapters: [{ title: chapter.title, wordCount: 11 }], warnings: [],
     } });
     if (path.endsWith('/import')) return route.fulfill({ json: {
-      user: user(true), result: { importedChapters: 1, totalChapters: 1, characterCandidates: ['Eliza', 'Tobias'], importId: 'fixture-import' },
+      user: user(true), result: { importedChapters: 1, totalChapters: 1, characterCandidates: ['Eliza', 'Tobias'], importId: 'fixture-import', chapterIds: [chapter.id] },
     } });
     if (path === '/api/characters' && route.request().method() === 'POST') {
       const { name } = route.request().postDataJSON();
@@ -54,6 +55,11 @@ test('a completed manuscript import does not wait for optional character suggest
     await expect.poll(() => startedLookup).toBe(true);
     await expect(page.locator('.ww-import-progress-overlay')).toBeHidden();
     await expect(page.getByRole('heading', { name: chapter.title })).toBeVisible();
+    await page.getByRole('button', { name: 'View imported chapters' }).click();
+    await expect(page.getByRole('heading', { name: chapter.title })).toBeVisible();
+    await expect(page.getByRole('heading', { name: existing.title })).toBeHidden();
+    await page.getByRole('button', { name: 'Show all chapters' }).click();
+    await expect(page.getByRole('heading', { name: existing.title })).toBeVisible();
     release();
     await page.getByRole('button', { name: 'Review suggested characters' }).click();
     const suggestions = page.getByRole('dialog', { name: 'Import complete' });
