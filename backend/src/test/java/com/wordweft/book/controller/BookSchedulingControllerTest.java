@@ -143,6 +143,17 @@ class BookSchedulingControllerTest {
     }
 
     @Test
+    void explicitUnpublishNeverInvokesPublication() throws Exception {
+        when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author"));
+
+        mvc.perform(post("/api/books/book/chapters/chapter/unpublish").with(user(author)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("author"));
+
+        verify(publishing).unpublishChapter("author", "book", "chapter");
+        org.mockito.Mockito.verifyNoMoreInteractions(publishing);
+    }
+
+    @Test
     void ownerCanScheduleAChapter() throws Exception {
         when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author"));
 

@@ -1025,9 +1025,9 @@ export async function unpublishBook(userId: string, bookId: string): Promise<Use
     return setBookStatus(userId, bookId, 'draft');
 }
 
-export async function toggleChapterPublication(userId: string, bookId: string, chapterId: any): Promise<User> {
-    const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/status`, {
-        method: 'PATCH',
+export async function unpublishChapter(bookId: string, chapterId: string): Promise<User> {
+    const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/unpublish`, {
+        method: 'POST',
         headers: getHeaders()
     });
     return mapBackendUserToFrontend(await handleResponse(response));

@@ -298,8 +298,15 @@ public class ChapterPublishingService {
 
     public Book unpublishChapter(String authorId, String bookId, String chapterId) {
         Book book = requireOwnedBook(authorId, bookId);
-        var precondition = publicationQuery(book);
         int targetIndex = chapterIndex(book, chapterId);
+        Chapter target = book.getChapters().get(targetIndex);
+        // A retry or stale tab must not publish a draft or clear a new schedule.
+        if (!"published".equals(target.getStatus())) return book;
+
+        var precondition = publicationQuery(book);
+        if (chapterRevisions != null) {
+            chapterRevisions.capture(authorId, book, target, "STATUS_CHANGE", true);
+        }
         for (int index = targetIndex; index < book.getChapters().size(); index++) {
             Chapter chapter = book.getChapters().get(index);
             chapter.setEditRevision(chapter.getEditRevision() + 1);

@@ -561,14 +561,21 @@ public class BookController {
 
         Chapter chapter = book.getChapters().stream().filter(c -> c.getId().equals(chapterId)).findFirst()
                 .orElseThrow();
-        chapterRevisionService.capture(userDetails.getId(), book, chapter, "STATUS_CHANGE", true);
         if ("published".equals(chapter.getStatus())) {
             chapterPublishingService.unpublishChapter(userDetails.getId(), bookId, chapterId);
         } else {
+            chapterRevisionService.capture(userDetails.getId(), book, chapter, "STATUS_CHANGE", true);
             chapterPublishingService.publishNow(userDetails.getId(), bookId, chapterId);
         }
 
         return ResponseEntity.ok(userService.getUserProfile(userDetails.getId()));
+    }
+
+    @PostMapping("/{bookId}/chapters/{chapterId}/unpublish")
+    public ResponseEntity<?> unpublishChapter(@PathVariable String bookId, @PathVariable String chapterId) {
+        String authorId = getCurrentUserId();
+        chapterPublishingService.unpublishChapter(authorId, bookId, chapterId);
+        return ResponseEntity.ok(userService.getUserProfile(authorId));
     }
 
     @GetMapping("/{bookId}/chapters/{chapterId}/revisions")

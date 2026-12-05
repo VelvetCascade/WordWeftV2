@@ -602,16 +602,16 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const visibleChapters = (book?.chapters || []).filter(chapter => (chapterFilter === 'all' || chapter.status === chapterFilter) && chapter.title.toLowerCase().includes(chapterSearch.toLowerCase()));
     const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
 
-    const performChapterPublishToggle = async (chapterId: string) => {
+    const performChapterUnpublish = async (chapterId: string) => {
         const action = `chapter-status:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
         try {
-            const updatedUser = await api.toggleChapterPublication(currentUser.id, bookId, chapterId);
+            const updatedUser = await api.unpublishChapter(bookId, chapterId);
             onUserUpdate(updatedUser);
             setErrorMsg(null);
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'The chapter status could not be changed.');
+            setErrorMsg(error instanceof Error ? error.message : 'The chapter could not be unpublished.');
         } finally {
             setPendingAction(null);
         }
@@ -963,7 +963,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     if (!chapterStatusTarget) return;
                     const id = chapterStatusTarget.id;
                     setChapterStatusTarget(null);
-                    void performChapterPublishToggle(id);
+                    void performChapterUnpublish(id);
                 }}
                 onCancel={() => setChapterStatusTarget(null)}
             />
