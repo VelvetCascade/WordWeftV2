@@ -14,6 +14,7 @@ for (const failFirstChapterOnRetry of [false, true]) {
     const gate = new Promise<void>(resolve => { release = resolve; });
     await page.addInitScript(() => {
       localStorage.setItem('wordweft_jwt', 'writer-inbox-recovery-fixture');
+      if (!localStorage.getItem('ww:writer-inbox:writer')) localStorage.setItem('ww:writer-inbox:writer', '2026-12-01T12:00:00Z');
       localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
       localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
     });
@@ -61,6 +62,11 @@ for (const failFirstChapterOnRetry of [false, true]) {
       if (failFirstChapterOnRetry) await expect(alert).toBeVisible();
       await expect(page.getByText(parent.content)).toBeVisible();
       await expect(reply).toBeVisible();
+      await page.locator('a[href="/write?view=stories"]').first().click();
+      await expect(page).toHaveURL('/write?view=stories');
+      const saved = await page.evaluate(() => localStorage.getItem('ww:writer-inbox:writer'));
+      if (failFirstChapterOnRetry) expect(saved).toBe('2026-12-01T12:00:00Z');
+      else expect(saved).not.toBe('2026-12-01T12:00:00Z');
     } finally {
       release();
     }

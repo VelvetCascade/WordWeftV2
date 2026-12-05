@@ -51,6 +51,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [actionError, setActionError] = useState('');
     const [comments, setComments] = useState<ReaderComment[]>([]);
     const inboxLoad = useRef<{ replies: ReaderComment[] } | null>(null);
+    const inboxSeenAt = useRef<{ userId: string; at: string } | null>(null);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
@@ -129,6 +130,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         if (view === 'stories') return;
         let active = true;
         const request = { replies: [] as ReaderComment[] };
+        const loadStartedAt = new Date().toISOString();
         inboxLoad.current = request;
         setCommentsLoading(true);
         setCommentsError('');
@@ -144,6 +146,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             });
             if (inboxLoad.current === request) inboxLoad.current = null;
             if (result.partialFailure) setCommentsError('Some chapter comments could not load. Try again to fetch the rest.');
+            else if (view === 'comments' && commentTargets.length) inboxSeenAt.current = { userId: currentUser.id, at: loadStartedAt };
             setCommentsLoading(false);
         });
         return () => {
@@ -160,8 +163,18 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     }, [currentUser.id]);
     useEffect(() => {
         if (view !== 'comments') return;
-        // Keep the baseline from entry. A visibility/layout remount must not turn this visit into the previous one.
-        return () => writeOptionalValue(`ww:writer-inbox:${currentUser.id}`, new Date().toISOString());
+        // Only advance the next visit's baseline after we actually loaded the inbox.
+        const rememberSeen = () => {
+            const seen = inboxSeenAt.current;
+            if (seen?.userId !== currentUser.id) return;
+            writeOptionalValue(`ww:writer-inbox:${currentUser.id}`, seen.at);
+        };
+        window.addEventListener('pagehide', rememberSeen);
+        return () => {
+            window.removeEventListener('pagehide', rememberSeen);
+            rememberSeen();
+            inboxSeenAt.current = null;
+        };
     }, [view, currentUser.id]);
     useEffect(() => {
         if (view !== 'comments' || window.location.href !== dashboardPath.current) return;
