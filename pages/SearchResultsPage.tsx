@@ -47,6 +47,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         setSearchError('');
         try {
             const data = await api.searchFull(q, tab, page, 12);
+            // Only the active request can consume the saved browser Back target.
+            if (!requestGateRef.current.isLatest(requestId)) return;
             let loadedPage = page;
             if (page === 0) {
                 const restore = restorePageRef.current;

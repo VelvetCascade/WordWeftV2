@@ -178,9 +178,22 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     }, [shelves, allBooks]);
 
     const activeShelf = navigationShelves.find(shelf => shelf.id === activeShelfId) ?? navigationShelves[0];
+    const booksByView = useMemo(() => {
+        const groups: Record<LibraryView, LibraryBook[]> = { all: [], reading: [], saved: [], finished: [], caughtup: [], updates: [] };
+        for (const book of activeShelf.books) {
+            const progress = allProgress[book.id];
+            const finished = isReadingFinished(book.chapters, progress);
+            groups.all.push(book);
+            if (finished) groups[book.readingStatus === 'Completed' ? 'finished' : 'caughtup'].push(book);
+            else if (book.progress > 0) groups.reading.push(book);
+            if (book.progress === 0) groups.saved.push(book);
+            if (hasNewReleasedChapter(book.chapters, progress)) groups.updates.push(book);
+        }
+        return groups;
+    }, [activeShelf, allProgress]);
     const filteredBooks = useMemo(() => {
         const normalizedQuery = query.trim().toLocaleLowerCase();
-        const selected = (activeShelf?.books ?? []).filter(book => activeView === 'all' || (activeView === 'updates' ? hasNewReleasedChapter(book.chapters, allProgress[book.id]) : activeView === 'caughtup' ? book.readingStatus !== 'Completed' && isReadingFinished(book.chapters, allProgress[book.id]) : activeView === 'finished' ? book.readingStatus === 'Completed' && isReadingFinished(book.chapters, allProgress[book.id]) : activeView === 'reading' ? book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id]) : book.progress === 0));
+        const selected = booksByView[activeView];
         const filtered = normalizedQuery
             ? selected.filter(book => [book.title, book.author.name, ...(book.genres ?? [])].join(' ').toLocaleLowerCase().includes(normalizedQuery))
             : selected;
@@ -189,14 +202,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             if (sort === 'progress') return right.progress - left.progress;
             return new Date(right.addedDate || 0).getTime() - new Date(left.addedDate || 0).getTime();
         });
-    }, [activeShelf, activeView, query, sort, allProgress]);
+    }, [booksByView, activeView, query, sort]);
 
     useEffect(() => setVisibleBookCount(LIBRARY_BATCH_SIZE), [activeShelfId, activeView, query, sort]);
 
-    const inProgressCount = allBooks.filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).length;
-    const completedCount = allBooks.filter(book => book.readingStatus === 'Completed' && isReadingFinished(book.chapters, allProgress[book.id])).length;
-    const caughtUpCount = allBooks.filter(book => book.readingStatus !== 'Completed' && isReadingFinished(book.chapters, allProgress[book.id])).length;
-    const updatesCount = allBooks.filter(book => hasNewReleasedChapter(book.chapters, allProgress[book.id])).length;
 
     const openBook = (book: LibraryBook) => {
         const progress = allProgress[book.id];
@@ -258,7 +267,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
     };
 
-    const savedCount = allBooks.filter(book => book.progress === 0).length;
+    const hasSavedStories = allBooks.some(book => book.progress === 0);
     const resumeBook = !isOrganizing && !query && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left,right) => Date.parse(allProgress[right.id]?.lastReadTimestamp ?? right.addedDate) - Date.parse(allProgress[left.id]?.lastReadTimestamp ?? left.addedDate))[0] : undefined;
     const resumeProgress = resumeBook ? allProgress[resumeBook.id] : undefined;
     const resumeIndex = resumeBook ? resumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
@@ -279,7 +288,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 <header className="ww-library-heading-v2"><div><span className="ww-page-eyebrow">Your reading space</span><h1>Your library</h1><p>Your next chapter is right where you left it.</p></div><a href="/category"><BookOpenIcon className="w-4 h-4" />Discover stories</a></header>
                 {!isProgressLoading && resumeCard}
                 {(loadError || actionError) && <div role="alert" className="ww-library-error"><span>{loadError || actionError}</span>{loadError ? <button type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button> : <button type="button" onClick={() => setActionError('')}>Dismiss</button>}</div>}
-                <nav className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: inProgressCount }, { id: 'saved', label: 'Saved', count: savedCount }, { id: 'finished', label: 'Finished', count: completedCount }, { id: 'caughtup', label: 'Caught up', count: caughtUpCount }, { id: 'updates', label: 'New chapters', count: updatesCount }, { id: 'all', label: 'All stories', count: allBooks.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} className={activeView === view.id ? 'is-active' : ''} onClick={() => setActiveView(view.id)}>{view.label}<span>{isProgressLoading ? '…' : view.count}</span></button>)}</nav>
+                <nav className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} className={activeView === view.id ? 'is-active' : ''} onClick={() => setActiveView(view.id)}>{view.label}<span>{isProgressLoading ? '…' : view.count}</span></button>)}</nav>
                 <div className="ww-library-tools-v2"><label className="ww-library-filter-input"><SearchIcon className="w-4 h-4" /><span className="sr-only">Search your library</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your library" /></label><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelf.name.toLocaleLowerCase().includes(shelfQuery.toLocaleLowerCase())).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} ({shelf.books.length}){customShelves.some(item => item.id === shelf.id) ? shelf.visibility === 'PUBLIC' ? ' · Public' : ' · Private' : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={sort} onChange={event => setSort(event.target.value as LibrarySort)}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress">Reading progress</option></select></label><button type="button" className="ww-library-create-shelf" onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
                 {customShelves.length > 6 && <label className="ww-library-shelf-search">Find a shelf<input type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} placeholder="Search shelf names" /></label>}
                 <details className="ww-library-section-tools"><summary>Shelf tools</summary>
@@ -299,7 +308,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2>{resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeShelf?.name ?? 'All stories'}</h2><span>{shelfBooks.length} {shelfBooks.length === 1 ? 'story' : 'stories'}</span></div><div ref={libraryBookListRef} className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{renderedShelfBooks.map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} onOpen={openBook} onRemove={bookId => setLibraryAction({ kind: 'remove', bookId })} onRestart={bookId => setLibraryAction({ kind: 'restart', bookId })} selecting={isOrganizing} selected={selectedBooks.has(book.id)} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={event => {
                             if (event.detail === 0) nextFocusedBookIndex.current = visibleBookCount;
                             setVisibleBookCount(count => count + LIBRARY_BATCH_SIZE);
-                        }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount)} more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${query ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{query ? 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{query ? 'Try a different title, author, or genre.' : activeView === 'reading' && savedCount > 0 ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{query ? <button type="button" onClick={() => setQuery('')}>Clear search</button> : activeView === 'reading' && savedCount > 0 ? <button type="button" onClick={() => { setActiveShelfId('all'); setActiveView('saved'); }}>Explore your saved stories</button> : <a href="/category">Find your next story</a>}</div></section>}
+                        }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount)} more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${query ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{query ? 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{query ? 'Try a different title, author, or genre.' : activeView === 'reading' && hasSavedStories ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{query ? <button type="button" onClick={() => setQuery('')}>Clear search</button> : activeView === 'reading' && hasSavedStories ? <button type="button" onClick={() => { setActiveShelfId('all'); setActiveView('saved'); }}>Explore your saved stories</button> : <a href="/category">Find your next story</a>}</div></section>}
                     </>}
                 </main>
             </div>

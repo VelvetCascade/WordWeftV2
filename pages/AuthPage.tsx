@@ -158,6 +158,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     };
     const [otp, setOtp] = useState('');
     const [otpResendCooldown, setOtpResendCooldown] = useState(0);
+    const [resendingOtp, setResendingOtp] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [privacyAccepted, setPrivacyAccepted] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -450,7 +451,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     };
 
     const handleResendOtp = async () => {
-        if (otpResendCooldown > 0) return;
+        if (otpResendCooldown > 0 || resendingOtp || isLoading) return;
+        setResendingOtp(true);
         setError(null);
         setSuccessMsg(null);
         try {
@@ -459,6 +461,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
            setOtpResendCooldown(60); // 1 min cooldown
         } catch (err: any) {
            setError(getFriendlyError(err));
+        } finally {
+           setResendingOtp(false);
         }
     };
 
@@ -637,11 +641,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 </div>
                                 <button
                                     type="button"
-                                    disabled={otpResendCooldown > 0 || isLoading}
+                                    disabled={otpResendCooldown > 0 || isLoading || resendingOtp}
+                                    aria-busy={resendingOtp}
                                     onClick={handleResendOtp}
-                                    className={`text-sm font-semibold transition-colors ${otpResendCooldown > 0 ? 'text-gray-400 cursor-not-allowed' : 'text-accent hover:underline'}`}
+                                    className={`text-sm font-semibold transition-colors ${otpResendCooldown > 0 || resendingOtp ? 'text-gray-500 cursor-not-allowed' : 'text-accent hover:underline'}`}
                                 >
-                                    {otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown}s` : 'Resend Code'}
+                                    {resendingOtp ? 'Sending a new code…' : otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown}s` : 'Resend Code'}
                                 </button>
                             </div>
                         )}

@@ -230,7 +230,7 @@ test('discussion scopes count API comments and exact links return to their passa
   const passage = comments.find((comment: any) => comment.paragraphIndex !== null && !comment.parentId);
   expect(passage).toBeTruthy();
   await open(page, `/book/${bookId}/chapter/${chapterId}?discussion=all&comment=${encodeURIComponent(passage.id)}`);
-  const drawer = page.getByRole('dialog', { name: 'Story discussions' });
+  const drawer = page.getByRole('dialog', { name: 'Chapter discussion' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole('button', { name: `All (${comments.length})`, exact: true })).toHaveAttribute('aria-pressed','true');
   await expect(drawer.locator(`[data-comment-id="${passage.id}"]`)).toBeFocused();
