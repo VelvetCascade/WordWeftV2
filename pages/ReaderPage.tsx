@@ -318,6 +318,8 @@ function visibleReadingParagraph(manuscript: HTMLElement): number | undefined {
     }
 }
 
+const NO_CHAPTER_CHARACTERS: Character[] = [];
+
 export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, chapterId, currentUser, onUserUpdate }) => {
     const { theme: globalTheme } = useTheme();
     const [initialReaderPreferences] = useState(() => {
@@ -399,7 +401,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [shareInitialTab, setShareInitialTab] = useState<'quick' | 'story' | 'quote'>('quick');
 
     // Character Mention State
-    const [characters, setCharacters] = useState<Character[]>([]);
+    const [characterAttempt, setCharacterAttempt] = useState(0);
+    const [characterResult, setCharacterResult] = useState<{ key: string; items: Character[]; failed: boolean } | null>(null);
     const [viewingCharacter, setViewingCharacter] = useState<Character | null>(null);
 
     const lastScrollY = useRef(0);
@@ -505,6 +508,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [bookId, chapterId, chapterIndex]);
 
     const selectedChapterId = book?.chapters[currentChapterIndex]?.id;
+    const characterKey = JSON.stringify([book?.id, selectedChapterId, currentUser?.id, characterAttempt]);
+    const currentCharacters = characterResult?.key === characterKey ? characterResult : null;
+    const characters = currentCharacters?.items ?? NO_CHAPTER_CHARACTERS;
     useEffect(() => {
         if (!book || !selectedChapterId) return;
         let active = true;
@@ -1041,11 +1047,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     useEffect(() => {
         setIsPassageToolsOpen(false); setPassageIndex(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
-        if (!book || !selectedChapterId) return;
-        let active = true;
-        api.getCharactersByBookId(book.id, selectedChapterId).then(items => { if (active) setCharacters(items); }).catch(() => {});
-        return () => { active = false; };
     }, [book?.id, selectedChapterId, currentUser?.id]);
+
+    const characterBookId = book?.id;
+    useEffect(() => {
+        if (!characterBookId || !selectedChapterId) return;
+        let active = true;
+        api.getCharactersByBookId(characterBookId, selectedChapterId)
+            .then(items => { if (active) setCharacterResult({ key: characterKey, items, failed: false }); })
+            .catch(() => { if (active) setCharacterResult({ key: characterKey, items: NO_CHAPTER_CHARACTERS, failed: true }); });
+        return () => { active = false; };
+    }, [characterBookId, selectedChapterId, characterKey]);
     useEffect(() => {
         if (chapterContent?.access !== 'FULL') return;
         const query = readerEntryQueryRef.current;
@@ -1112,35 +1124,29 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const parseOptions = {
         replace: (domNode: any) => {
-            // Handle Mentions
-            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-type'] === 'mention') {
+            // Character data belongs to this chapter and this viewer. A failed
+            // lookup can be retried from the mention without reloading the text.
+            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs
+                && (domNode.attribs['data-type'] === 'mention' || (domNode.attribs.class || '').split(/\s+/).includes('mention'))) {
                 const id = domNode.attribs['data-id'];
                 const label = domNode.attribs['data-label'];
                 const character = characters.find(c => c.id === id);
+                const canRetry = Boolean(id && currentCharacters?.failed);
+                const name = label || character?.name || domNode.children?.find((child: { data?: string }) => child.data)?.data?.trim() || 'this character';
                 return (
                     <button type="button"
-                        onClick={() => character && setViewingCharacter(character)}
-                        disabled={!character}
+                        onClick={() => {
+                            if (character) setViewingCharacter(character);
+                            else if (canRetry) setCharacterAttempt(attempt => attempt + 1);
+                        }}
+                        disabled={!character && !canRetry}
                         className="reader-character-mention"
-                        aria-label={character ? `View ${label || character.name}` : undefined}
+                        title={canRetry ? 'Character details could not load. Select to retry.' : undefined}
+                        aria-label={character ? `View ${name}` : canRetry ? `Retry character details for ${name}` : undefined}
                     >
-                        {label || (character ? character.name : 'Unknown')}
+                        {label || (domNode.children?.length ? domToReact(domNode.children, parseOptions) : character?.name || 'Unknown')}
                     </button>
                 );
-            }
-            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs.class === 'mention') {
-                const id = domNode.attribs['data-id'];
-                const character = characters.find(c => c.id === id);
-                return (
-                    <button type="button"
-                        onClick={() => character && setViewingCharacter(character)}
-                        disabled={!character}
-                        className="reader-character-mention"
-                        aria-label={character ? `View ${character.name}` : undefined}
-                    >
-                        {domToReact(domNode.children, parseOptions)}
-                    </button>
-                )
             }
 
             // Handle Spoiler / Hidden Text
