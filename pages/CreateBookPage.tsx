@@ -74,6 +74,11 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const isSubmittingRef = useRef(false);
+    const isFormMounted = useRef(false);
+    useEffect(() => {
+        isFormMounted.current = true;
+        return () => { isFormMounted.current = false; };
+    }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -88,6 +93,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             }
         }
 
+        const submittedPath = window.location.pathname;
         isSubmittingRef.current = true;
         setIsSubmitting(true);
 
@@ -113,6 +119,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             const { user: updatedUser, createdBookId } = await api.createBook(currentUser.id, newBookData);
             recovery.clear();
             onUserUpdate(updatedUser);
+            // The server still saved it, but an older request no longer owns navigation.
+            if (!isFormMounted.current || window.location.pathname !== submittedPath) return;
 
             // During a rolling deploy, older API responses may not carry the exact created ID.
             // Never open another tab's draft if several newly listed books share this title.
@@ -126,7 +134,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             }
         } catch (error) {
             console.error("Failed to create story:", error);
-            setSubmitError(error instanceof Error ? error.message : 'The story could not be created. Please try again.');
+            if (isFormMounted.current) setSubmitError(error instanceof Error ? error.message : 'The story could not be created. Please try again.');
         } finally {
             setIsSubmitting(false);
             isSubmittingRef.current = false;
