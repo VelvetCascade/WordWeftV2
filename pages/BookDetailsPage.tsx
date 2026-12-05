@@ -249,7 +249,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // the viewer's access should reload the story's account-specific data.
     const bookAccessKey = JSON.stringify([bookId, currentUser?.id ?? null, currentUser?.dateOfBirth ?? null, currentUser?.allowMatureContent ?? false]);
     const [loadedBookAccessKey, setLoadedBookAccessKey] = useState<string | null>(null);
-    const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
+
+    const [relatedAttempt, setRelatedAttempt] = useState(0);
+    const relatedAuthorId = !isLoading && loadedBookAccessKey === bookAccessKey ? book?.author.id : undefined;
+    const relatedKey = JSON.stringify([bookAccessKey, relatedAuthorId, loadAttempt, relatedAttempt]);
+    const [relatedResult, setRelatedResult] = useState<{ key: string; books: Book[]; failed: boolean } | null>(null);
+    const currentRelated = relatedResult?.key === relatedKey ? relatedResult : null;
+    const authorBooks = currentRelated?.books ?? [];
 
     const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -367,7 +373,6 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     useEffect(() => {
         let active = true;
         setBook(null);
-        setAuthorBooks([]);
         setIsLoading(true);
         setLoadError(null);
         api.getBookById(bookId).then(fetchedBook => {
@@ -376,12 +381,20 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setLoadedBookAccessKey(bookAccessKey);
             if (fetchedBook) {
                 trackEvent('content', 'book_view', fetchedBook.title, undefined, { bookId, authorId: fetchedBook.author.id, genre: fetchedBook.genres[0] });
-                api.getBooksByAuthor(fetchedBook.author.id, fetchedBook.id).then(result => { if (active) setAuthorBooks(result); }).catch(() => {});
             }
             setIsLoading(false);
         }).catch((error) => { if (active) { setBook(null); setLoadedBookAccessKey(bookAccessKey); setLoadError(error instanceof Error ? error.message : 'This story could not be loaded.'); setIsLoading(false); } });
         return () => { active = false; };
     }, [bookAccessKey, loadAttempt]);
+
+    useEffect(() => {
+        if (!relatedAuthorId) return;
+        let active = true;
+        api.getBooksByAuthor(relatedAuthorId, bookId)
+            .then(books => { if (active) setRelatedResult({ key: relatedKey, books, failed: false }); })
+            .catch(() => { if (active) setRelatedResult({ key: relatedKey, books: [], failed: true }); });
+        return () => { active = false; };
+    }, [bookId, relatedAuthorId, relatedKey]);
 
     useEffect(() => {
         let active = true;
@@ -805,14 +818,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <AdUnit format="article" />
 
                 {/* More from author */}
-                {authorBooks.length > 0 && (
-                    <section className="max-w-6xl mx-auto">
-                        <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">More from {book.author.name}</h3>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-                            {authorBooks.map(b => (
-                                <BookCard key={b.id} book={b} onClick={() => window.location.hash = `/book/${b.id}`} />
-                            ))}
-                        </div>
+                {relatedAuthorId && (!currentRelated || currentRelated.failed || authorBooks.length > 0) && (
+                    <section className="max-w-6xl mx-auto" aria-labelledby="story-author-shelf">
+                        <h3 id="story-author-shelf" className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">More from {book.author.name}</h3>
+                        {!currentRelated ? <p role="status">Loading more stories…</p> : currentRelated.failed ? (
+                            <div>
+                                <p role="status">More stories by this author couldn’t be loaded.</p>
+                                <button type="button" className="underline mt-2" onClick={() => setRelatedAttempt(attempt => attempt + 1)}>Retry author shelf</button>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
+                                {authorBooks.map(b => (
+                                    <BookCard key={b.id} book={b} onClick={() => window.location.hash = `/book/${encodeURIComponent(b.id)}`} />
+                                ))}
+                            </div>
+                        )}
                     </section>
                 )}
             </div>
