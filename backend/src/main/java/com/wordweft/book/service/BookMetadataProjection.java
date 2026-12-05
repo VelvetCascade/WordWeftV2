@@ -53,6 +53,9 @@ public final class BookMetadataProjection {
             metadata.put(field, "$$chapter." + field);
         }
         if (includeChapterLikes) metadata.put("likes", "$$chapter.likes");
+        metadata.put("publicationPositionLocked", op("$or", snapshot,
+                op("$ne", ifNull("$$chapter.publishedAt", null), null),
+                op("$ne", ifNull("$$chapter.status", ""), "draft")));
         metadata.put("publishedTitle", ifNull(choose(snapshot, "$$chapter.publishedTitle", "$$chapter.title"), ""));
         metadata.put("publishedWordCount", ifNull(choose(snapshot, "$$chapter.publishedWordCount", "$$chapter.wordCount"),
                 ifNull("$$chapter.wordCount", 0)));

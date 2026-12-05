@@ -302,33 +302,60 @@ public class BookController {
                 "filename", uploadResult.filename()));
     }
 
-    private final java.util.concurrent.ConcurrentHashMap<String, Long> bookCreationDebounce = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long LEGACY_BOOK_CREATION_RETRY_WINDOW_MS = 5_000;
+    private static final long IDENTIFIED_BOOK_CREATION_RETRY_WINDOW_MS = 5 * 60_000;
+    private record BookCreationAttempt(long timestamp, String createdBookId, long retryWindowMs) {}
+    private final java.util.concurrent.ConcurrentHashMap<String, BookCreationAttempt> bookCreationDebounce = new java.util.concurrent.ConcurrentHashMap<>();
 
     @PostMapping
-    public ResponseEntity<?> createBook(@Valid @RequestBody Book book) {
+    public ResponseEntity<?> createBook(@Valid @RequestBody Book book, @RequestParam(required = false) String draftRequestId) {
         UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication()
                 .getPrincipal();
-        String debounceKey = userDetails.getId() + ":" + (book.getTitle() != null ? book.getTitle().trim().toLowerCase(java.util.Locale.ROOT) : "");
-        Long lastCreated = bookCreationDebounce.get(debounceKey);
+        String writerId = userDetails.getId();
+        if (draftRequestId != null && !draftRequestId.matches("[a-zA-Z0-9_-]{16,80}")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "This draft request could not be identified. Reopen the form and try again."));
+        }
+        // A new form submission is distinct even when another draft uses the same title.
+        boolean legacy = draftRequestId == null;
+        String debounceKey = writerId + (legacy ? ":title:" + book.getTitle().trim().toLowerCase(java.util.Locale.ROOT) : ":request:" + draftRequestId);
+        long retryWindow = legacy ? LEGACY_BOOK_CREATION_RETRY_WINDOW_MS : IDENTIFIED_BOOK_CREATION_RETRY_WINDOW_MS;
         long now = System.currentTimeMillis();
-        if (lastCreated != null && (now - lastCreated) < 5000) {
-            return ResponseEntity.ok(userService.getUserProfile(userDetails.getId()));
-        }
-        bookCreationDebounce.put(debounceKey, now);
+        bookCreationDebounce.entrySet().removeIf(entry -> entry.getValue().createdBookId() != null
+                && now - entry.getValue().timestamp() >= entry.getValue().retryWindowMs());
 
-        book.setAuthorId(userDetails.getId());
-        book.setPublicationStatus("draft");
-        book.setCreatedAt(LocalDate.now());
-        if (!STORY_STATUSES.contains(book.getReadingStatus())) book.setReadingStatus("Ongoing");
-        if (book.getAgeRating() == null) book.setAgeRating(AgeRating.ALL_AGES);
-        book.setMature(book.getAgeRating().getMinimumAge() >= 18);
-        if ((book.isMature() || book.getAgeRating().getMinimumAge() >= 18) && contentAccessService != null && userRepository != null) {
-            User author = userRepository.findById(userDetails.getId()).orElse(null);
-            contentAccessService.validateAuthorCanPostRating(author, book.getAgeRating());
+        BookCreationAttempt reservation = new BookCreationAttempt(now, null, retryWindow);
+        BookCreationAttempt active = bookCreationDebounce.computeIfAbsent(debounceKey, key -> reservation);
+        if (active != reservation) {
+            if (active.createdBookId() == null) {
+                return ResponseEntity.status(409).body(Map.of("message", "This story is still being saved. Try again in a moment."));
+            }
+            return createdBookProfile(writerId, active.createdBookId());
         }
-        bookRepository.save(book);
 
-        return ResponseEntity.ok(userService.getUserProfile(userDetails.getId()));
+        try {
+            book.setAuthorId(writerId);
+            book.setPublicationStatus("draft");
+            book.setCreatedAt(LocalDate.now());
+            if (!STORY_STATUSES.contains(book.getReadingStatus())) book.setReadingStatus("Ongoing");
+            if (book.getAgeRating() == null) book.setAgeRating(AgeRating.ALL_AGES);
+            book.setMature(book.getAgeRating().getMinimumAge() >= 18);
+            if ((book.isMature() || book.getAgeRating().getMinimumAge() >= 18) && contentAccessService != null && userRepository != null) {
+                User author = userRepository.findById(writerId).orElse(null);
+                contentAccessService.validateAuthorCanPostRating(author, book.getAgeRating());
+            }
+            Book saved = bookRepository.save(book);
+            bookCreationDebounce.replace(debounceKey, reservation, new BookCreationAttempt(System.currentTimeMillis(), saved.getId(), retryWindow));
+            return createdBookProfile(writerId, saved.getId());
+        } catch (RuntimeException failure) {
+            bookCreationDebounce.remove(debounceKey, reservation);
+            throw failure;
+        }
+    }
+
+    private ResponseEntity<?> createdBookProfile(String writerId, String bookId) {
+        Map<String, Object> profile = new java.util.LinkedHashMap<>(userService.getUserProfile(writerId));
+        profile.put("createdBookId", bookId);
+        return ResponseEntity.ok(profile);
     }
 
     // Update Book Details (Title, Description, Cover)
@@ -561,14 +588,22 @@ public class BookController {
 
         Chapter chapter = book.getChapters().stream().filter(c -> c.getId().equals(chapterId)).findFirst()
                 .orElseThrow();
-        chapterRevisionService.capture(userDetails.getId(), book, chapter, "STATUS_CHANGE", true);
         if ("published".equals(chapter.getStatus())) {
             chapterPublishingService.unpublishChapter(userDetails.getId(), bookId, chapterId);
         } else {
+            chapterRevisionService.capture(userDetails.getId(), book, chapter, "STATUS_CHANGE", true);
             chapterPublishingService.publishNow(userDetails.getId(), bookId, chapterId);
         }
 
         return ResponseEntity.ok(userService.getUserProfile(userDetails.getId()));
+    }
+
+    @PostMapping("/{bookId}/chapters/{chapterId}/unpublish")
+    public ResponseEntity<?> unpublishChapter(@PathVariable String bookId, @PathVariable String chapterId,
+            @RequestBody ChapterPublishingService.WithdrawalImpact reviewedImpact) {
+        String authorId = getCurrentUserId();
+        chapterPublishingService.unpublishChapter(authorId, bookId, chapterId, reviewedImpact);
+        return ResponseEntity.ok(userService.getUserProfile(authorId));
     }
 
     @GetMapping("/{bookId}/chapters/{chapterId}/revisions")

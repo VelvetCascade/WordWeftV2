@@ -12,11 +12,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.bson.Document;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import com.mongodb.client.result.UpdateResult;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,6 +38,9 @@ class ReviewControllerTest {
         controller.counters = mock(BookActivityCounters.class);
         controller.bookRepository = mock(BookRepository.class);
         controller.userRepository = mock(UserRepository.class);
+        controller.mongo = mock(MongoTemplate.class);
+        when(controller.mongo.updateFirst(any(Query.class), any(Update.class), eq(Review.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
         Book book = new Book(); book.setId("story");
         when(controller.bookRepository.findById("story")).thenReturn(Optional.of(book));
         User user = new User(); user.setId("reader"); user.setUsername("Reader"); user.setAvatarUrl("");
@@ -55,10 +64,28 @@ class ReviewControllerTest {
         when(reviews.findByBookId("story")).thenReturn(List.of(existing));
         Review update = new Review(); update.setRating(5); update.setComment("An updated review.");
         controller.addReview("story", update);
-        verify(reviews).save(existing);
-        assertEquals("existing", existing.getId()); assertEquals(5, existing.getRating());
-        assertEquals("An updated review.", existing.getComment()); assertEquals(1, existing.getReplies().size());
+        var updates = ArgumentCaptor.forClass(Update.class);
+        verify(controller.mongo).updateFirst(any(Query.class), updates.capture(), eq(Review.class));
+        assertEquals(new Document("rating", 5).append("comment", "An updated review."),
+                updates.getValue().getUpdateObject().get("$set"));
+        verify(reviews, never()).save(any());
+        assertEquals("existing", existing.getId()); assertEquals(1, existing.getReplies().size());
         assertEquals(LocalDate.of(2026, 9, 1), existing.getDate());
+    }
+
+    @Test void replyAppendsToTheReviewWithoutReplacingTheThread() {
+        when(reviews.findByBookId("story")).thenReturn(List.of());
+        assertEquals(200, controller.addReply("story", "review", Map.of("content", "A thoughtful reply.")).getStatusCode().value());
+
+        var query = ArgumentCaptor.forClass(Query.class);
+        var update = ArgumentCaptor.forClass(Update.class);
+        verify(controller.mongo).updateFirst(query.capture(), update.capture(), eq(Review.class));
+        assertEquals(new Document("_id", "review").append("bookId", "story"), query.getValue().getQueryObject());
+        var push = (Document) update.getValue().getUpdateObject().get("$push");
+        var reply = (Review.Reply) push.get("replies");
+        assertEquals("reader", reply.getUserId());
+        assertEquals("A thoughtful reply.", reply.getContent());
+        verify(reviews, never()).save(any());
     }
 
     @Test void creatingIgnoresClientOwnedIdentifiersAndReplies() {

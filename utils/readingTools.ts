@@ -1,4 +1,5 @@
 import type { BookProgress, Comment } from '../types';
+import { parseReadingTimestamp } from './readingJourney.ts';
 
 export type DiscussionScope = 'all' | 'chapter' | 'passage';
 export function discussionComments(comments: Comment[], scope: DiscussionScope, paragraphIndex: number | null = null) {
@@ -13,15 +14,64 @@ export function discussionComments(comments: Comment[], scope: DiscussionScope, 
         return scope === 'chapter' ? root.paragraphIndex === null : paragraphIndex === null ? root.paragraphIndex !== null : root.paragraphIndex === paragraphIndex;
     });
 }
+/** Resolve each thread once so a chapter can annotate all passages in one pass. */
+export function countDiscussionCommentsByPassage(comments: Comment[]): Map<number, number> {
+    const byId = new Map(comments.map(comment => [comment.id, comment]));
+    const resolved = new Map<string, number | null>();
+    const counts = new Map<number, number>();
+    for (const comment of comments) {
+        let current = comment;
+        const path = new Set<string>();
+        let paragraph: number | null = null;
+        while (true) {
+            if (resolved.has(current.id)) {
+                paragraph = resolved.get(current.id)!;
+                break;
+            }
+            if (path.has(current.id)) break; // A cycle has no visible passage root.
+            path.add(current.id);
+            const parentId = current.parentId;
+            const parent = parentId ? byId.get(parentId) : undefined;
+            if (!parent) {
+                paragraph = current.paragraphIndex ?? null;
+                break;
+            }
+            current = parent;
+        }
+        for (const id of path) resolved.set(id, paragraph);
+        if (paragraph !== null) counts.set(paragraph, (counts.get(paragraph) ?? 0) + 1);
+    }
+    return counts;
+}
+
 export function nextUnreadChapterIndex(chapters: {id: string; status: string}[], progress?: BookProgress | null) {
     return chapters.findIndex(chapter => chapter.status === 'published' && (progress?.chapters?.[chapter.id]?.progress ?? 0) < 90);
 }
-const readingTimestamp = (value: string) => Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`);
 export function hasNewReleasedChapter(chapters: {id: string; status: string; publishedAt?: string | null}[], progress?: BookProgress | null) {
     return !!progress && Object.values(progress.chapters ?? {}).some(chapter => chapter.progress > 0)
-        && chapters.some(chapter => chapter.status === 'published' && !progress.chapters?.[chapter.id] && !!chapter.publishedAt && !!progress.lastReadTimestamp && readingTimestamp(chapter.publishedAt) > readingTimestamp(progress.lastReadTimestamp));
+        && chapters.some(chapter => chapter.status === 'published' && !progress.chapters?.[chapter.id] && !!chapter.publishedAt && !!progress.lastReadTimestamp && parseReadingTimestamp(chapter.publishedAt) > parseReadingTimestamp(progress.lastReadTimestamp));
 }
 export function normalizePassage(text: string) { return text.replace(/\s+/g, ' ').trim(); }
+export function findPassageMatches(blocks: readonly string[], query: string) {
+    const phrase = normalizePassage(query);
+    if (!phrase) return [];
+    const literal = phrase.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(literal, 'iu');
+    return blocks.flatMap((text, index) => {
+        const result = pattern.exec(text);
+        if (!result) return [];
+        const start = Math.max(0, result.index - 40);
+        const matchEnd = result.index + result[0].length;
+        const end = Math.min(text.length, Math.max(start + 180, matchEnd + 40));
+        return [{
+            index,
+            before: (start > 0 ? '…' : '') + text.slice(start, result.index),
+            match: result[0],
+            after: text.slice(matchEnd, end) + (end < text.length ? '…' : ''),
+        }];
+    });
+}
+
 const passageSelector = 'p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre';
 const separatedTags = new Set('address article aside blockquote br dd div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main nav ol p pre section table tbody td tfoot th thead tr ul'.split(' '));
 export function authoredPassageTexts(html: string): string[] {

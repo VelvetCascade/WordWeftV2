@@ -103,6 +103,19 @@ class ReadingControllerTest {
         assertEquals(120, request.chapterScroll());
     }
 
+    @Test
+    void optionalParagraphIndexKeepsLegacyPayloadsValidAndAcceptsTheFirstParagraph() {
+        assertEquals(null, ReadingProgressService.SaveRequest.from(payload("book", "published", 50, 120)).paragraphIndex());
+        assertEquals(0, ReadingProgressService.SaveRequest.from(withParagraph(0)).paragraphIndex());
+        assertEquals(12, ReadingProgressService.SaveRequest.from(withParagraph(12)).paragraphIndex());
+    }
+
+    private static Map<String, Object> withParagraph(Object paragraphIndex) {
+        var result = payload("book", "published", 50, 120);
+        result.put("chapterData", Map.of("id", "published", "progress", 50, "scroll", 120, "paragraphIndex", paragraphIndex));
+        return result;
+    }
+
     private static Stream<Map<String, Object>> invalidPayloads() {
         var invalid = new java.util.ArrayList<Map<String, Object>>();
         for (Object progress : List.of("50", -1, 101, 25.5, 4294967296L, true)) {
@@ -122,6 +135,7 @@ class ReadingControllerTest {
         var missingScroll = payload("book", "published", 50, 120);
         missingScroll.remove("scrollPosition");
         invalid.add(missingScroll);
+        for (Object index : List.of(-1, 100001, "12", 2.5)) invalid.add(withParagraph(index));
         var invalidIndex = payload("book", "published", 50, 120);
         invalidIndex.put("chapterIndex", -1);
         invalid.add(invalidIndex);

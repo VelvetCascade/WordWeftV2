@@ -6251,6 +6251,11 @@ body[data-active-mood="serene"] .ww-prose {
 }
 
 /* Loading state */
+.crop-keyboard-selection:focus-visible {
+    outline: 2px solid #d4a760;
+    outline-offset: 4px;
+}
+
 .crop-loading {
     display: flex;
     flex-direction: column;

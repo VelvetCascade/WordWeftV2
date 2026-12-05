@@ -46,6 +46,16 @@ test('visible landing-page FAQs are represented in structured data', () => {
   assert.equal(faq.mainEntity[0].name, landingPages['/wattpad-alternatives'].faqs[0][0]);
   assert.match(renderHead(meta), /max-snippet:-1/);
 });
+test('reader FAQ describes the guest preview and shares its answer with structured data', () => {
+  const path = '/read-online';
+  const question = 'Do I need an account to read?';
+  const [, answer] = landingPages[path].faqs.find(([label]) => label === question);
+  assert.match(answer, /preview the first published chapter without signing in/);
+  assert.match(answer, /Sign in to finish the chapter and keep reading/);
+  assert.match(answer, /age restrictions/);
+  const faq = metadataFor(parseRoute(path)).graph.find(item => item['@type'] === 'FAQPage');
+  assert.equal(faq.mainEntity.find(item => item.name === question).acceptedAnswer.text, answer);
+});
 test('book HTML contains public content, links, metadata and no unpublished chapters', async () => {
   const result = await response('/book/story?utm_source=test');
   assert.equal(result.status, 200);
@@ -68,6 +78,18 @@ test('chapter URLs use IDs and survive chapter reorder', async () => {
   assert.match(reordered.body, /A new beginning/);
   const old = await response('/read/book/story/chapter/1');
   assert.equal(old.status, 308); assert.equal(old.headers.Location, '/book/story/chapter/second');
+});
+test('an untitled published chapter has a consistent label in SEO HTML and structured data', async () => {
+  const untitled = { ...book, chapters: book.chapters.map(chapter => chapter.id === 'first' ? { ...chapter, title: '   ' } : chapter) };
+  const options = { fetchJson: async () => untitled };
+  const landing = await response('/book/story', options);
+  assert.match(landing.body, /<a href="\/book\/story\/chapter\/first">Chapter 1<\/a> <span>Preview<\/span>/);
+  const article = await response(chapterPath('story', 'first'), options);
+  assert.match(article.body, /<title>Chapter 1 — A &amp; B \| WordWeft<\/title>/);
+  assert.match(article.body, /<h1>Chapter 1<\/h1>/);
+  const meta = metadataFor(parseRoute(chapterPath('story', 'first')), untitled);
+  assert.equal(meta.graph.find(item => item['@type'] === 'Chapter').name, 'Chapter 1');
+  assert.equal(meta.graph.find(item => item['@type'] === 'BreadcrumbList').itemListElement.at(-1).name, 'Chapter 1');
 });
 test('later chapter SEO keeps context and sign-in actions without manuscript text', async () => {
   const result = await response(chapterPath('story', 'second'));

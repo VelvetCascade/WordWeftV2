@@ -296,10 +296,38 @@ public class ChapterPublishingService {
         return publishNow(authorId, bookId, book.getChapters().get(targetIndex).getId());
     }
 
+    public record WithdrawalChapter(String id, String status, Instant scheduledAt) {}
+    public record WithdrawalImpact(List<WithdrawalChapter> chapters, boolean leavesNoPublishedChapters) {}
+
     public Book unpublishChapter(String authorId, String bookId, String chapterId) {
+        return unpublishChapter(authorId, bookId, chapterId, null);
+    }
+
+    public Book unpublishChapter(String authorId, String bookId, String chapterId, WithdrawalImpact expectedImpact) {
         Book book = requireOwnedBook(authorId, bookId);
-        var precondition = publicationQuery(book);
         int targetIndex = chapterIndex(book, chapterId);
+        Chapter target = book.getChapters().get(targetIndex);
+        // A retry or stale tab must not publish a draft or clear a new schedule.
+        if (!"published".equals(target.getStatus())) return book;
+
+        if (expectedImpact != null) {
+            var chapters = book.getChapters();
+            var affected = chapters.subList(targetIndex, chapters.size()).stream()
+                    .filter(chapter -> "published".equals(chapter.getStatus()) || "scheduled".equals(chapter.getStatus()))
+                    .map(chapter -> new WithdrawalChapter(chapter.getId(), chapter.getStatus(),
+                            "scheduled".equals(chapter.getStatus()) ? chapter.getScheduledAt() : null))
+                    .toList();
+            boolean leavesNone = chapters.subList(0, targetIndex).stream()
+                    .noneMatch(chapter -> "published".equals(chapter.getStatus()));
+            if (!expectedImpact.equals(new WithdrawalImpact(affected, leavesNone))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Chapter visibility changed. Review the updated list before unpublishing.");
+            }
+        }
+
+        var precondition = publicationQuery(book);
+        if (chapterRevisions != null) {
+            chapterRevisions.capture(authorId, book, target, "STATUS_CHANGE", true);
+        }
         for (int index = targetIndex; index < book.getChapters().size(); index++) {
             Chapter chapter = book.getChapters().get(index);
             chapter.setEditRevision(chapter.getEditRevision() + 1);

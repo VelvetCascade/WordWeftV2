@@ -29,10 +29,14 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const eventSourceRef = useRef<EventSource | null>(null);
     const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const notificationsRequestRef = useRef(false);
+    const failedEarlierPage = useRef<number | null>(null);
+    const knownNotificationIds = useRef(new Set<string>());
+    const liveDuringListRequest = useRef<Map<string, AppNotification> | null>(null);
     const notificationsRef = useRef(notifications);
     notificationsRef.current = notifications;
     const pendingRead = useRef(new Set<string>());
     const pendingAllRead = useRef(false);
+    const serverCountRevision = useRef(0);
 
     const identity = `${isLoggedIn}:${ownerId}`;
     const identityRef = useRef(identity);
@@ -47,6 +51,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         try {
             const count = await api.getUnreadNotificationCount();
             if (generation !== generationRef.current) return;
+            serverCountRevision.current++;
             setUnreadCount(count);
         } catch (e) {
             if (generation === generationRef.current) setError('Notifications could not be refreshed.');
@@ -58,20 +63,39 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (!isLoggedIn || notificationsRequestRef.current) return;
         const generation = generationRef.current;
         notificationsRequestRef.current = true;
+        const liveArrivals = new Map<string, AppNotification>();
+        liveDuringListRequest.current = liveArrivals;
+        failedEarlierPage.current = null;
         setIsLoading(true);
         setError('');
         try {
             const data = await api.getNotifications(pageNum, 20);
             if (generation !== generationRef.current) return;
+            data.notifications.forEach(notification => knownNotificationIds.current.add(notification.id));
             if (append) {
-                setNotifications(prev => [...prev, ...data.notifications]);
+                setNotifications(prev => {
+                    const known = new Set(prev.map(notification => notification.id));
+                    const earlier = data.notifications.filter(notification => {
+                        if (known.has(notification.id)) return false;
+                        known.add(notification.id);
+                        return true;
+                    });
+                    return [...prev, ...earlier];
+                });
             } else {
-                setNotifications(data.notifications);
+                const returned = new Set(data.notifications.map(notification => notification.id));
+                const newer = [...liveArrivals.values()].reverse().filter(notification => !returned.has(notification.id));
+                setNotifications([...newer, ...data.notifications]);
             }
             setHasMore(data.hasNext);
+            setPage(pageNum);
         } catch (e) {
-            if (generation === generationRef.current) setError('Notifications could not be loaded. Please try again.');
+            if (generation === generationRef.current) {
+                if (append) failedEarlierPage.current = pageNum;
+                setError(append ? 'Earlier notifications could not be loaded. Try again.' : 'Notifications could not be loaded. Please try again.');
+            }
         } finally {
+            if (liveDuringListRequest.current === liveArrivals) liveDuringListRequest.current = null;
             if (generation === generationRef.current) { notificationsRequestRef.current = false; setIsLoading(false); }
         }
     }, [isLoggedIn, ownerId]);
@@ -79,7 +103,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     // Initial load
     useEffect(() => {
         stateOwnerRef.current = identity;
-        notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false;
+        notificationsRequestRef.current = false; failedEarlierPage.current = null; liveDuringListRequest.current = null; knownNotificationIds.current.clear(); serverCountRevision.current = 0; pendingRead.current.clear(); pendingAllRead.current = false;
         setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
@@ -108,7 +132,11 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 if (generation !== generationRef.current) return;
                 try {
                     const notification: AppNotification = JSON.parse(event.data);
+                    if (typeof notification?.id !== 'string' || knownNotificationIds.current.has(notification.id)) return;
+                    knownNotificationIds.current.add(notification.id);
+                    liveDuringListRequest.current?.set(notification.id, notification);
                     setNotifications(prev => [notification, ...prev]);
+                    if (notification.read) return;
                     setUnreadCount(prev => prev + 1);
 
                     // Show toast
@@ -126,6 +154,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 if (generation !== generationRef.current) return;
                 try {
                     const data = JSON.parse(event.data);
+                    if (typeof data.count !== 'number' || !Number.isSafeInteger(data.count) || data.count < 0) return;
+                    serverCountRevision.current++;
                     setUnreadCount(data.count);
                 } catch (e) {
                     // Silently fail
@@ -163,7 +193,6 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const loadMore = useCallback(() => {
         if (!notificationsRequestRef.current && !isLoading && hasMore) {
             const nextPage = page + 1;
-            setPage(nextPage);
             fetchNotifications(nextPage, true);
         }
     }, [isLoading, hasMore, page, fetchNotifications]);
@@ -189,6 +218,10 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (pendingAllRead.current || pendingRead.current.size) return;
         const generation = generationRef.current;
         pendingAllRead.current = true;
+        const previousUnread = unreadCount;
+        const beforeServerCount = serverCountRevision.current;
+        const failureMessage = 'Notifications could not be marked as read. Try again.';
+        setError(current => current === failureMessage ? '' : current);
         const changed = new Set(notificationsRef.current.filter(n => !n.read).map(n => n.id));
         notificationsRef.current = notificationsRef.current.map(n => ({ ...n, read: true }));
         setNotifications(notificationsRef.current);
@@ -198,10 +231,14 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         } catch (e) {
             if (generation !== generationRef.current) return;
             setNotifications(prev => prev.map(n => changed.has(n.id) ? { ...n, read: false } : n));
+            // Restore the whole badge, including unseen pages, unless a newer server count already arrived.
+            if (serverCountRevision.current === beforeServerCount) {
+                setUnreadCount(current => current + previousUnread);
+            }
             await fetchUnreadCount();
-            setError('Notifications could not be marked as read. Try again.');
+            if (generation === generationRef.current) setError(failureMessage);
         } finally { if (generation === generationRef.current) pendingAllRead.current = false; }
-    }, [fetchUnreadCount]);
+    }, [fetchUnreadCount, unreadCount]);
 
     const dismissToast = useCallback(() => {
         setToastNotification(null);
@@ -211,7 +248,11 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const refresh = useCallback(() => {
         if (notificationsRequestRef.current) return;
         setError('');
-        setPage(0);
+        const failedPage = failedEarlierPage.current;
+        if (failedPage !== null) {
+            fetchNotifications(failedPage, true);
+            return;
+        }
         fetchNotifications(0);
         fetchUnreadCount();
     }, [fetchNotifications, fetchUnreadCount]);

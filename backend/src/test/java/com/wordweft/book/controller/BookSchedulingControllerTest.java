@@ -70,6 +70,76 @@ class BookSchedulingControllerTest {
             List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
     @Test
+    void createBookReportsTheSavedDraftWithoutInferringItsIdFromThePortfolio() throws Exception {
+        when(bookRepository.save(any(com.wordweft.book.model.Book.class))).thenAnswer(invocation -> {
+            var book = invocation.getArgument(0, com.wordweft.book.model.Book.class);
+            book.setId("confirmed-new-draft");
+            return book;
+        });
+        when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author", "writtenBooks",
+                List.of(Map.of("id", "another-tab-draft"), Map.of("id", "confirmed-new-draft"))));
+
+        mvc.perform(post("/api/books").with(user(author)).contentType("application/json")
+                        .content("{\"title\":\"The lantern on the ridge\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("author"))
+                .andExpect(jsonPath("$.writtenBooks[0].id").value("another-tab-draft"))
+                .andExpect(jsonPath("$.createdBookId").value("confirmed-new-draft"));
+    }
+
+    @Test
+    void failedCreateCanRetryImmediatelyAndConfirmedRetryDoesNotDuplicateIt() throws Exception {
+        when(bookRepository.save(any(com.wordweft.book.model.Book.class)))
+                .thenThrow(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE))
+                .thenAnswer(invocation -> {
+                    var book = invocation.getArgument(0, com.wordweft.book.model.Book.class);
+                    book.setId("saved-on-retry");
+                    return book;
+                });
+        when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author", "writtenBooks", List.of()));
+
+        String draft = "{\"title\":\"An immediately retryable draft\"}";
+        mvc.perform(post("/api/books").with(user(author)).contentType("application/json").content(draft))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/books").with(user(author)).contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("saved-on-retry"));
+        mvc.perform(post("/api/books").with(user(author)).contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("saved-on-retry"));
+
+        verify(bookRepository, org.mockito.Mockito.times(2)).save(any(com.wordweft.book.model.Book.class));
+    }
+
+    @Test
+    void separateCreateActionsWithTheSameTitleGetSeparateDrafts() throws Exception {
+        var saves = new java.util.concurrent.atomic.AtomicInteger();
+        when(bookRepository.save(any(com.wordweft.book.model.Book.class))).thenAnswer(invocation -> {
+            var book = invocation.getArgument(0, com.wordweft.book.model.Book.class);
+            book.setId("separate-draft-" + saves.incrementAndGet());
+            return book;
+        });
+        when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author", "writtenBooks", List.of()));
+
+        String draft = "{\"title\":\"Two intentional drafts with one name\"}";
+        String firstRequest = "1c2ce48f-7c03-4ba6-ad4c-a1c5e25f4cee";
+        String secondRequest = "2c2ce48f-7c03-4ba6-ad4c-a1c5e25f4cee";
+        mvc.perform(post("/api/books").with(user(author)).param("draftRequestId", firstRequest)
+                        .contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("separate-draft-1"));
+        mvc.perform(post("/api/books").with(user(author)).param("draftRequestId", secondRequest)
+                        .contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("separate-draft-2"));
+        mvc.perform(post("/api/books").with(user(author)).param("draftRequestId", firstRequest)
+                        .contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("separate-draft-1"));
+        verify(bookRepository, org.mockito.Mockito.times(2)).save(any(com.wordweft.book.model.Book.class));
+    }
+
+    @Test
     void malformedMetadataReturnsBadRequestBeforeWriting() throws Exception {
         mvc.perform(patch("/api/books/book").with(user(author)).contentType("application/json").content("{\"ageRating\":\"invalid\"}"))
                 .andExpect(status().isBadRequest());
@@ -101,6 +171,11 @@ class BookSchedulingControllerTest {
 
     @Test
     void titleOnlyPrivateDraftKeepsBlankDescriptionAndCover() throws Exception {
+        when(bookRepository.save(any(com.wordweft.book.model.Book.class))).thenAnswer(invocation -> {
+            var book = invocation.getArgument(0, com.wordweft.book.model.Book.class);
+            book.setId("title-only-draft");
+            return book;
+        });
         when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author"));
         mvc.perform(post("/api/books").with(user(author)).contentType("application/json")
                         .content("{\"title\":\"Title only private draft\",\"description\":\"\",\"coverUrl\":\"\"}"))
@@ -140,6 +215,23 @@ class BookSchedulingControllerTest {
         mvc.perform(put("/api/books/book/chapters/order").with(user(author)).contentType("application/json").content("{\"chapterIds\":[\"a\",\"b\"]}"))
                 .andExpect(status().isOk());
         verify(chapterOrganizationService).reorder("author", "book", List.of("a", "b"));
+    }
+
+    @Test
+    void explicitUnpublishNeverInvokesPublication() throws Exception {
+        when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author"));
+
+        mvc.perform(post("/api/books/book/chapters/chapter/unpublish").with(user(author))
+                        .contentType("application/json")
+                        .content("""
+                                {"chapters":[{"id":"chapter","status":"published","scheduledAt":null}],"leavesNoPublishedChapters":true}
+                                """))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("author"));
+
+        var chapter = new ChapterPublishingService.WithdrawalChapter("chapter", "published", null);
+        verify(publishing).unpublishChapter("author", "book", "chapter",
+                new ChapterPublishingService.WithdrawalImpact(List.of(chapter), true));
+        org.mockito.Mockito.verifyNoMoreInteractions(publishing);
     }
 
     @Test

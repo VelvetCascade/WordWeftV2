@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Plus, Trash2 } from 'lucide-react';
 import * as api from '../../api/community';
 import type { AttachmentChoice, Circle, CommunityPost, PostDraft, PostType } from '../../types/community';
@@ -23,11 +23,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   };
   const recovery = useRecoverableForm(user?.id || 'guest', editing ? `community-edit:${editing.id}` : 'community-post', initialDraft, validDraft);
   const { value: draft, setValue: setDraft } = recovery;
+  const prefillResolved = useRef(recovery.restored || Boolean(draft.attachment));
 
   const [query, setQuery] = useState('');
   const [choices, setChoices] = useState<AttachmentChoice[]>([]);
   const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupError, setLookupError] = useState('');
+  const [lookupError, setLookupError] = useState<{ message: string; retryable: boolean } | null>(null);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -35,24 +37,35 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
   const allowed = selectedCircle?.allowedPostTypes || [];
   const patch = (value: Partial<PostDraft>) => setDraft(previous => ({ ...previous, ...value }));
+  const pickAttachment = (attachment: AttachmentChoice | null) => {
+    prefillResolved.current = true;
+    patch({ attachment, chapterId: undefined });
+  };
   useEffect(() => { if (!draft.circleId && circles.length) setDraft(previous => ({ ...previous, ...composerDefaults(circles, initialCircleId, previous.type) })); }, [circles, initialCircleId, draft.circleId]);
   useEffect(() => {
     if (editing) return;
     const controller = new AbortController();
-    setLookupLoading(true); setLookupError('');
+    setLookupLoading(true); setLookupError(null);
+    const initialBookId = !query && !prefillResolved.current ? bookId : undefined;
     const timeout = window.setTimeout(() => {
-      api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: !query && bookId ? bookId : undefined }, controller.signal).then(items => {
+      api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: initialBookId }, controller.signal).then(items => {
+        if (controller.signal.aborted) return;
         const eligible = draft.type === 'RECOMMENDATION' ? items.filter(item => !item.owned) : items;
         setChoices(eligible);
-        if (!query && bookId) {
-          const initial = eligible.find(item => item.bookId === bookId);
-          if (initial) setDraft(previous => ({ ...previous, attachment: initial, chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined }));
-          else setLookupError('This story is not available for this format. Choose another published story.');
+        if (initialBookId && !prefillResolved.current) {
+          const initial = eligible.find(item => item.bookId === initialBookId);
+          if (initial) {
+            prefillResolved.current = true;
+            setDraft(previous => previous.attachment ? previous : {
+              ...previous, attachment: initial,
+              chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined,
+            });
+          } else setLookupError({ message: 'This story is not available for this format. Choose another published story.', retryable: false });
         }
-      }).catch(err => { if (!controller.signal.aborted) setLookupError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
+      }).catch(err => { if (!controller.signal.aborted) setLookupError({ message: communityError(err), retryable: true }); }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
     }, query ? 300 : 0);
     return () => { controller.abort(); window.clearTimeout(timeout); };
-  }, [query, draft.type, bookId, editing]);
+  }, [query, draft.type, bookId, editing, lookupAttempt]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (pending) return;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
@@ -76,16 +89,19 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
       {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor"><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input maxLength={100} value={option} placeholder={`Option ${index + 1}`} onChange={event => patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) })} /></label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={() => patch({ pollOptions: draft.pollOptions?.filter((_, i) => i !== index) })}><Trash2 size={16} /></button>}</div>)}{draft.pollOptions!.length < 6 && <button type="button" className="community-text-button" onClick={() => patch({ pollOptions: [...draft.pollOptions!, ''] })}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small className="community-field-error">{errors.pollOptions}</small>}<small>One vote per person. Votes cannot be changed.</small></fieldset>}
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
         <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search stories by title…" /></label>
-        {lookupLoading && <p role="status">Looking up stories…</p>}{lookupError && <p className="community-field-error" role="alert">{lookupError}</p>}
+        {lookupLoading && <p role="status">Looking up stories…</p>}{lookupError && <div>
+          <p className="community-field-error" role="alert">{lookupError.message}</p>
+          {lookupError.retryable && <button type="button" className="community-button" onClick={() => setLookupAttempt(attempt => attempt + 1)}>Retry story search</button>}
+        </div>}
         {!lookupLoading && choices.length > 0 && <div className="community-attachment-results" role="listbox" aria-label="Published story results">
-          {choices.slice(0, 8).map(item => <button key={item.bookId} type="button" role="option" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => patch({ attachment: item, chapterId: undefined })}>
+          {choices.slice(0, 8).map(item => <button key={item.bookId} type="button" role="option" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => pickAttachment(item)}>
             <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong>{item.title}</strong><small>by {item.authorName}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>)}
         </div>}
         {!lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => patch({ attachment: null, chapterId: undefined })}>Remove</button></div>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => pickAttachment(null)}>Remove</button></div>}
         {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></label>}{errors.attachment && <small className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}

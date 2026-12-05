@@ -1,14 +1,13 @@
 import { Bell, BookOpen, MessageCircle, CornerDownRight, UserPlus, Settings2, CheckCheck } from 'lucide-react';
 import '../styles/account-v2.css';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { AppNotification, User, NavigateTo, NotificationPreferences } from '../types';
-import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
+import { notificationCopy, groupNotificationDays, notificationAction, notificationTarget } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
 interface NotificationsPageProps {
     currentUser: User | null;
@@ -61,29 +60,17 @@ const getTypeCategory = (type: string): string => {
     return 'SYSTEM';
 };
 
-const getNotificationTarget = (n: AppNotification): Page | null => {
-    const postId = communityNotificationPostId(n);
-    if (postId) return { name: 'community-post', postId };
-    switch (n.type) {
-        case 'NEW_FOLLOWER':
-            return { name: 'author', authorId: n.entityId };
-        case 'NEW_COMMENT':
-        case 'COMMENT_REPLY':
-        case 'AUTHOR_NEW_CHAPTER':
-            return n.metadata?.bookId ? { name: 'reader', bookId: n.metadata.bookId, chapterId: n.metadata.chapterId || n.entityId, chapterIndex: -1 } : null;
-        case 'AUTHOR_NEW_STORY':
-        case 'BOOK_UPDATE':
-            return { name: 'book-details', bookId: n.entityId };
-        default:
-            return null;
-    }
-};
-
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
     onMarkAllRead, unreadCount, hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
-    const [activeFilter, setActiveFilter] = useState('ALL');
+    const [journey] = useState(() => {
+        const saved = readHistoryState().wordWeftNotifications;
+        return currentUser && saved?.userId === currentUser.id ? saved : null;
+    });
+    const journeyUrl = useRef(window.location.href);
+    const [activeFilter, setActiveFilter] = useState<string>(() =>
+        FILTER_TABS.some(tab => tab.key === journey?.filter) ? journey.filter : 'ALL');
     const [verticalFilters, setVerticalFilters] = useState(() => window.matchMedia('(min-width: 1000px)').matches);
     useEffect(() => {
         const query = window.matchMedia('(min-width: 1000px)');
@@ -92,7 +79,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return () => query.removeEventListener('change', sync);
     }, []);
     const { trackEvent } = useAnalytics();
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useState(() => typeof journey?.query === 'string' ? journey.query.slice(0, 200) : '');
+    const viewerId = currentUser?.id;
+    useEffect(() => {
+        if (!viewerId || window.location.href !== journeyUrl.current) return;
+        updateHistoryState({ wordWeftNotifications: { userId: viewerId, filter: activeFilter, query: searchQuery } });
+    }, [viewerId, activeFilter, searchQuery]);
     const [showSettings, setShowSettings] = useState(false);
     const [preferences, setPreferences] = useState<NotificationPreferences>({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
@@ -129,13 +121,16 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         }
     };
 
-    // Filter notifications
+    const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+    const hasActiveFilter = activeFilter !== 'ALL' || !!normalizedSearch;
+    const canLoadEarlier = hasMore && notifications.length > 0;
+    // Filter the pages already loaded without blocking a search of earlier activity.
     const filtered = notifications.filter(n => {
         const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? !n.read : getTypeCategory(n.type) === activeFilter);
-        const matchesSearch = !searchQuery ||
-            n.message.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (n.metadata?.actorName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (n.metadata?.bookTitle || '').toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesSearch = !normalizedSearch ||
+            n.message.toLocaleLowerCase().includes(normalizedSearch) ||
+            (n.metadata?.actorName || '').toLocaleLowerCase().includes(normalizedSearch) ||
+            (n.metadata?.bookTitle || '').toLocaleLowerCase().includes(normalizedSearch);
         return matchesFilter && matchesSearch;
     });
 
@@ -253,6 +248,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     <input
                         type="text"
                         value={searchQuery}
+                        maxLength={200}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
@@ -267,10 +263,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {searchQuery ? 'No matching notifications' : 'No notifications yet'}
+                                {isLoading ? 'Loading notifications…' : hasActiveFilter && canLoadEarlier ? 'No matches in the notifications loaded so far.' : hasActiveFilter ? 'No matching notifications' : 'No notifications yet'}
                             </p>
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {searchQuery ? 'Try a different search term' : "You're all caught up!"}
+                                {isLoading ? '' : hasActiveFilter && canLoadEarlier ? 'Load earlier notifications to keep looking.' : normalizedSearch ? 'Try a different search term.' : hasActiveFilter ? 'Try another filter.' : "You're all caught up!"}
                             </p>
                         </div>
                     ) : (
@@ -279,10 +275,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 key={n.id}
                                 onClick={() => {
                                     if (!n.read) onMarkRead(n.id);
-                                    const target = getNotificationTarget(n);
-                                    if (target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)) {
-                                        window.location.hash = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}`;
-                                    } else if (target) navigateTo(target);
+                                    const target = notificationTarget(n);
+                                    if (target) navigateTo(target);
                                 }}
                                 className={`ww-notification-row ww-arrive-quiet ${!n.read ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${!n.read ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt'}`}
                             >
@@ -311,7 +305,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <span className="ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block">
                                         {getTimeAgo(n.createdAt)}
                                     </span>
-                                    {getNotificationTarget(n) && <span className="ww-notification-action">{notificationAction(n.type)} →</span>}
+                                    {notificationTarget(n) && <span className="ww-notification-action">{notificationAction(n.type)} →</span>}
                                 </div>
                                 {/* Unread dot */}
                                 {!n.read && (
@@ -322,13 +316,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     )}
 
                     {/* Load More */}
-                    {hasMore && filtered.length > 0 && (
+                    {canLoadEarlier && (
                         <button
                             onClick={onLoadMore}
                             disabled={isLoading}
                             className="w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors focus:outline-none"
                         >
-                            {isLoading ? 'Loading...' : 'Load more'}
+                            {isLoading ? 'Loading…' : filtered.length === 0 ? 'Load earlier notifications' : 'Load more'}
                         </button>
                     )}
                 </div>

@@ -2,8 +2,9 @@
 
 import type { User, Book, Review, Shelf, LibraryBook, Chapter, ChapterRevision, ChapterContentResult, PassageBookmark, BookProgress, Author, Comment, Character, Scene, StoryBibleEntry, Note, AppNotification, NotificationPreferences, SearchAutocompleteResponse, SearchFullResponse, ContentReport, ReportTargetType, ReportCategory, WriterAnalytics, HookFeedResponse, ReadingChallenge, GenreEvent, FoundingWriterApplication, FoundingWriterApplicationStatus, FoundingWriterApplicationSubmission } from '../types';
 import { invalidateAuthSession, JWT_STORAGE_KEY, shouldInvalidateAuthSession } from '../utils/authSession';
+import { normalizeProfileJoinDate } from '../utils/profilePresentation';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
-import { mergeReadingSnapshots, type ReadingSnapshot } from '../utils/readingJourney';
+import { isReadingParagraphIndex, mergeReadingSnapshots, type ReadingSnapshot } from '../utils/readingJourney';
 
 export { AUTH_SESSION_INVALID_EVENT } from '../utils/authSession';
 
@@ -168,12 +169,18 @@ const uploadFormData = <T>(
     options: {
         authorization?: string;
         onProgress?: (percent: number) => void;
+        signal?: AbortSignal;
         timeoutMs?: number;
         networkErrorMessage?: string;
         timeoutErrorMessage?: string;
         cancelledErrorMessage?: string;
     } = {},
 ): Promise<T> => new Promise((resolve, reject) => {
+    const cancelError = () => createUploadError(options.cancelledErrorMessage || 'The image upload was cancelled.', 499, 'upload_cancelled');
+    if (options.signal?.aborted) {
+        reject(cancelError());
+        return;
+    }
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url);
     xhr.timeout = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
@@ -207,11 +214,10 @@ const uploadFormData = <T>(
         408,
         'upload_timeout',
     )));
-    xhr.addEventListener('abort', () => reject(createUploadError(
-        options.cancelledErrorMessage || 'The image upload was cancelled.',
-        499,
-        'upload_cancelled',
-    )));
+    xhr.addEventListener('abort', () => reject(cancelError()));
+    const abort = () => xhr.abort();
+    options.signal?.addEventListener('abort', abort, { once: true });
+    xhr.addEventListener('loadend', () => options.signal?.removeEventListener('abort', abort), { once: true });
     xhr.send(formData);
 });
 
@@ -501,10 +507,7 @@ export async function getAuthorById(id: string): Promise<Author | null> {
     if (!data) return null;
 
     // Map backend fields to the Author type (backend sends `username`, not `name`)
-    let safeJoinDate = data.joinDate;
-    if (Array.isArray(safeJoinDate)) {
-        safeJoinDate = new Date(safeJoinDate[0], safeJoinDate[1] - 1, safeJoinDate[2]).toISOString();
-    }
+    const safeJoinDate = normalizeProfileJoinDate(data.joinDate) ?? undefined;
 
     return {
         id: data.id,
@@ -761,7 +764,9 @@ function progressState(userId: string, bookId: string): ProgressState {
                 if (typeof item.chapterId === 'string' && Number.isInteger(item.chapterIndex) && item.chapterIndex >= 0
                     && Number.isFinite(item.progress) && item.progress >= 0 && item.progress <= 100
                     && Number.isFinite(item.scrollPosition) && item.scrollPosition >= 0 && Number.isFinite(item.timestamp)) {
-                    state.pending.set(item.chapterId, item);
+                    const { paragraphIndex, ...snapshot } = item;
+                    state.pending.set(item.chapterId, isReadingParagraphIndex(paragraphIndex)
+                        ? { ...snapshot, paragraphIndex } : snapshot);
                 }
             }
             if (Array.isArray(saved?.chapters)) state.chapters = saved.chapters.filter((item: any) => typeof item.id === 'string' && typeof item.status === 'string');
@@ -798,7 +803,8 @@ function enqueueProgress(userId: string, bookId: string, state: ProgressState, s
         const response = await fetch(`${API_BASE_URL}/reading/progress`, {
             method: 'POST', headers, keepalive: true,
             body: JSON.stringify({ bookId, chapterIndex: snapshot.chapterIndex, scrollPosition: snapshot.scrollPosition,
-                chapterData: { id: snapshot.chapterId, progress: snapshot.progress, scroll: snapshot.scrollPosition } }),
+                chapterData: { id: snapshot.chapterId, progress: snapshot.progress, scroll: snapshot.scrollPosition,
+                    ...(snapshot.paragraphIndex !== undefined ? { paragraphIndex: snapshot.paragraphIndex } : {}) } }),
         });
         if (headers.Authorization !== getHeaders().Authorization) throw new ApiError('Your account changed. Reopen the story in your current account.', 409, 'session_changed');
         // Older progress acknowledgements return JSON null; merge the saved snapshot.
@@ -833,12 +839,23 @@ function visibleReadingProgress(state: ProgressState): BookProgress | null {
     return merged ? { ...merged, pendingSync: state.pending.size > 0, syncError: state.failed.size > 0 } : null;
 }
 
-export async function getReadingProgressForBook(userId: string, bookId: string): Promise<BookProgress | null> {
+/** Reuse a position already loaded in this tab without making a second network request. */
+export function getCachedReadingProgressForBook(userId: string, bookId: string): BookProgress | null {
+    try {
+        readingSessionHeaders(userId);
+    } catch {
+        return null;
+    }
+    const state = progressStates.get(pendingProgressKey(userId, bookId));
+    return state && !state.clearing ? visibleReadingProgress(state) : null;
+}
+
+export async function getReadingProgressForBook(userId: string, bookId: string, signal?: AbortSignal): Promise<BookProgress | null> {
     const state = progressState(userId, bookId);
     const headers = readingSessionHeaders(userId);
     const version = state.version;
     try {
-        const response = await fetch(`${API_BASE_URL}/reading/progress/${bookId}`, { headers });
+        const response = await fetch(`${API_BASE_URL}/reading/progress/${bookId}`, { headers, signal });
         if (headers.Authorization !== getHeaders().Authorization) return null;
         const saved = await handleResponse(response, { allowEmpty: true, allowNull: true });
         if (headers.Authorization !== getHeaders().Authorization) return null;
@@ -852,10 +869,27 @@ export async function getReadingProgressForBook(userId: string, bookId: string):
     return merged;
 }
 
-export async function getAllReadingProgress(userId: string): Promise<Record<string, BookProgress>> {
+/** Read only this verified reader's saved positions for books already in their library. */
+export function getCachedLibraryReadingProgress(userId: string, bookIds: Iterable<string>): Record<string, BookProgress> {
+    if (verifiedSession?.userId !== userId) return {};
+    try {
+        readingSessionHeaders(userId);
+    } catch {
+        return {};
+    }
+    const entries: [string, BookProgress][] = [];
+    for (const bookId of new Set(bookIds)) {
+        const state = progressState(userId, bookId);
+        const progress = state.clearing ? null : visibleReadingProgress(state);
+        if (progress) entries.push([bookId, progress]);
+    }
+    return Object.fromEntries(entries);
+}
+
+export async function getAllReadingProgress(userId: string, signal?: AbortSignal): Promise<Record<string, BookProgress>> {
     const headers = readingSessionHeaders(userId);
     const versions = new Map([...progressStates].map(([key, state]) => [key, state.version]));
-    const response = await fetch(`${API_BASE_URL}/reading/progress`, { headers });
+    const response = await fetch(`${API_BASE_URL}/reading/progress`, { headers, signal });
     if (headers.Authorization !== getHeaders().Authorization) return {};
     const result: Record<string, BookProgress> = await handleResponse(response);
     if (headers.Authorization !== getHeaders().Authorization) return {};
@@ -879,7 +913,7 @@ export async function getAllReadingProgress(userId: string): Promise<Record<stri
     return result;
 }
 
-export async function saveReadingProgress(userId: string, book: Book, chapterIndex: number, scrollPosition: number, progressPercentage: number): Promise<void> {
+export async function saveReadingProgress(userId: string, book: Book, chapterIndex: number, scrollPosition: number, progressPercentage: number, paragraphIndex?: number): Promise<void> {
     const chapter = book.chapters[chapterIndex];
     if (!chapter || chapter.status !== 'published' || !Number.isFinite(progressPercentage) || !Number.isFinite(scrollPosition)) return;
     const state = progressState(userId, book.id);
@@ -891,6 +925,7 @@ export async function saveReadingProgress(userId: string, book: Book, chapterInd
         chapterId: chapter.id, chapterIndex,
         progress: Math.min(100, Math.max(0, Math.round(progressPercentage), state.pending.get(chapter.id)?.progress ?? 0, state.server?.chapters?.[chapter.id]?.progress ?? 0)),
         scrollPosition: Math.max(0, Math.round(scrollPosition)),
+        ...(isReadingParagraphIndex(paragraphIndex) ? { paragraphIndex } : {}),
         timestamp: snapshotTime = Math.max(Date.now(), snapshotTime + 1),
     };
     state.pending.set(chapter.id, snapshot);
@@ -978,13 +1013,15 @@ export async function updateBookShelves(userId: string, bookId: string, shelfIds
 
 // --- Writer/Review API ---
 
-export async function createBook(userId: string, bookData: any): Promise<User> {
-    const response = await fetch(`${API_BASE_URL}/books`, {
+export async function createBook(userId: string, bookData: any, draftRequestId: string): Promise<{ user: User; createdBookId?: string }> {
+    const params = new URLSearchParams({ draftRequestId });
+    const response = await fetch(`${API_BASE_URL}/books?${params}`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(bookData)
     });
-    return mapBackendUserToFrontend(await handleResponse(response));
+    const data = await handleResponse(response);
+    return { user: mapBackendUserToFrontend(data), createdBookId: typeof data.createdBookId === 'string' ? data.createdBookId : undefined };
 }
 
 export async function updateBookDetails(userId: string, bookId: string, updates: Partial<Book>): Promise<User> {
@@ -1025,10 +1062,16 @@ export async function unpublishBook(userId: string, bookId: string): Promise<Use
     return setBookStatus(userId, bookId, 'draft');
 }
 
-export async function toggleChapterPublication(userId: string, bookId: string, chapterId: any): Promise<User> {
-    const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/status`, {
-        method: 'PATCH',
-        headers: getHeaders()
+export interface ChapterWithdrawalImpact {
+    chapters: Array<{ id: string; status: Chapter['status']; scheduledAt: string | null }>;
+    leavesNoPublishedChapters: boolean;
+}
+
+export async function unpublishChapter(bookId: string, chapterId: string, reviewedImpact: ChapterWithdrawalImpact): Promise<User> {
+    const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/unpublish`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(reviewedImpact)
     });
     return mapBackendUserToFrontend(await handleResponse(response));
 }
@@ -1039,14 +1082,23 @@ export interface ManuscriptPreflight {
     embeddedImages?: number;
 }
 
-export async function preflightManuscript(bookId: string, file: File): Promise<ManuscriptPreflight> {
+export async function preflightManuscript(bookId: string, file: File, signal?: AbortSignal): Promise<ManuscriptPreflight> {
     const formData = new FormData(); formData.append('file', file);
-    return uploadFormData<ManuscriptPreflight>(`${API_BASE_URL}/books/${bookId}/import/preflight`, formData, {
-        authorization: getHeaders().Authorization, timeoutMs: 180_000,
+    const preview = await uploadFormData<ManuscriptPreflight | null>(`${API_BASE_URL}/books/${bookId}/import/preflight`, formData, {
+        authorization: getHeaders().Authorization, timeoutMs: 180_000, signal,
         networkErrorMessage: 'The manuscript could not reach WordWeft. Check your connection and retry.',
         timeoutErrorMessage: 'The manuscript preview took too long. Please retry.',
         cancelledErrorMessage: 'The manuscript preview was cancelled.',
     });
+    if (!preview || !Array.isArray(preview.chapters) || !Array.isArray(preview.warnings)
+            || preview.chapters.some(chapter => !chapter || typeof chapter.title !== 'string'
+                || !Number.isSafeInteger(chapter.wordCount) || chapter.wordCount < 0)
+            || preview.warnings.some(warning => typeof warning !== 'string')
+            || (preview.embeddedImages !== undefined
+                && (!Number.isSafeInteger(preview.embeddedImages) || preview.embeddedImages < 0))) {
+        throw new ApiError('The manuscript preview was incomplete. Check the manuscript again before importing.', 200, 'invalid_response');
+    }
+    return preview;
 }
 
 export async function undoManuscriptImport(bookId: string, importId: string): Promise<User> {
@@ -1057,9 +1109,12 @@ export async function undoManuscriptImport(bookId: string, importId: string): Pr
     return mapBackendUserToFrontend(result.user);
 }
 
-export async function duplicateChapter(bookId: string, chapterId: string): Promise<User> {
-    const result = await handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/duplicate`, { method: 'POST', headers: getHeaders() }));
-    return mapBackendUserToFrontend(result.user);
+export async function duplicateChapter(bookId: string, chapterId: string): Promise<{ user: User; chapterId: string | null }> {
+    const result = await handleResponse(await fetch(`${API_BASE_URL}/books/${encodeURIComponent(bookId)}/chapters/${encodeURIComponent(chapterId)}/duplicate`, { method: 'POST', headers: getHeaders() }));
+    return {
+        user: mapBackendUserToFrontend(result.user),
+        chapterId: typeof result.chapterId === 'string' && result.chapterId.length ? result.chapterId : null,
+    };
 }
 
 export async function reorderChapters(bookId: string, chapterIds: string[]): Promise<User> {
@@ -1172,7 +1227,7 @@ export async function submitReview(userId: string, bookId: string, rating: numbe
         headers: getHeaders(),
         body: JSON.stringify({ rating, comment })
     });
-    return await handleResponse(response);
+    return await handleResponse(response, { requireArray: true });
 }
 
 export async function replyToReview(userId: string, bookId: string, reviewId: string, content: string): Promise<Review[]> {
@@ -1181,7 +1236,7 @@ export async function replyToReview(userId: string, bookId: string, reviewId: st
         headers: getHeaders(),
         body: JSON.stringify({ content })
     });
-    return await handleResponse(response);
+    return await handleResponse(response, { requireArray: true });
 }
 
 export async function deleteReview(userId: string, bookId: string): Promise<Review[]> {
@@ -1189,7 +1244,7 @@ export async function deleteReview(userId: string, bookId: string): Promise<Revi
         method: 'DELETE',
         headers: getHeaders()
     });
-    return await handleResponse(response);
+    return await handleResponse(response, { requireArray: true });
 }
 
 // --- Comments API ---
@@ -1409,12 +1464,7 @@ export async function reportImageUploadDiagnostic(event: ImageUploadDiagnostic):
 }
 
 function mapBackendUserToFrontend(backendData: any): User {
-    let safeJoinDate = backendData.joinDate;
-    if (Array.isArray(safeJoinDate)) {
-        safeJoinDate = new Date(safeJoinDate[0], safeJoinDate[1] - 1, safeJoinDate[2]).toISOString();
-    } else if (!safeJoinDate) {
-        safeJoinDate = new Date().toISOString();
-    }
+    const safeJoinDate = normalizeProfileJoinDate(backendData.joinDate) ?? '';
 
     return {
         id: backendData.id,

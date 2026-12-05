@@ -427,6 +427,9 @@ public class BookService {
                 cMap.put("editRevision", ch.getEditRevision());
                 cMap.put("scheduledAt", ch.getScheduledAt());
                 cMap.put("publishedAt", ch.getPublishedAt());
+                Boolean projectedLock = ch.getPublicationPositionLocked();
+                cMap.put("publicationPositionLocked", projectedLock != null ? projectedLock
+                        : !"draft".equals(ch.getStatus()) || ch.getPublishedContent() != null || ch.getPublishedAt() != null);
                 cMap.put("hasUnpublishedChanges", "published".equals(ch.getStatus())
                         && (!Objects.equals(ch.getTitle(), PublishedChapterView.of(ch).title())
                         || !Objects.equals(ch.getContent(), PublishedChapterView.of(ch).content())));

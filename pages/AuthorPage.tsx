@@ -17,7 +17,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ReportModal } from '../components/ReportModal';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
-import { authorRating, countLabel } from '../utils/profilePresentation';
+import { authorRating, countLabel, profileJoinMonth, profileOutboundLink } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
 
 // ── Helper Components ──
@@ -37,21 +37,23 @@ const formatReadingTime = (minutes: number) => {
     return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
 };
 
-const formatJoinDate = (dateStr?: string) => {
-    if (!dateStr) return null;
-    try {
-        return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
-    } catch {
-        return null;
-    }
-};
-
 // ── Main Component ──
 
-export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onSignIn?: () => void }> = ({ authorId, currentUser = null, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+type AuthorPortfolio = { authorId: string; status: 'loading' | 'error' } | { authorId: string; status: 'ready'; books: Book[] };
+const noAuthorBooks: Book[] = [];
+
+export const AuthorPage: React.FC<{
+    authorId: string;
+    currentUser?: User | null;
+    onSignIn?: () => void;
+    onFollowingChange?: (viewerId: string, targetId: string, isFollowing: boolean) => void;
+}> = ({ authorId, currentUser = null, onSignIn = () => { window.location.hash = '/auth'; }, onFollowingChange }) => {
     const { trackEvent } = useAnalytics();
     const [author, setAuthor] = useState<Author | null>(null);
-    const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
+    const [portfolio, setPortfolio] = useState<AuthorPortfolio>({ authorId, status: 'loading' });
+    const [portfolioAttempt, setPortfolioAttempt] = useState(0);
+    const portfolioStatus = portfolio.authorId === authorId ? portfolio.status : 'loading';
+    const authorBooks = portfolio.authorId === authorId && portfolio.status === 'ready' ? portfolio.books : noAuthorBooks;
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -78,21 +80,26 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         let active = true;
         setIsLoading(true);
         setLoadError(null);
-        Promise.all([
-            api.getAuthorById(authorId),
-            api.getBooksByAuthor(authorId)
-        ]).then(([fetchedAuthor, fetchedBooks]) => {
-            if (!active) return;
-            setAuthor(fetchedAuthor);
-            setAuthorBooks(fetchedBooks);
-        }).catch((error) => {
+        api.getAuthorById(authorId).then(fetchedAuthor => {
+            if (active) setAuthor(fetchedAuthor);
+        }).catch(error => {
             if (!active) return;
             setAuthor(null);
-            setAuthorBooks([]);
             setLoadError(error instanceof Error ? error.message : 'This author profile could not be loaded.');
         }).finally(() => { if (active) setIsLoading(false); });
         return () => { active = false; };
     }, [authorId, loadAttempt]);
+
+    useEffect(() => {
+        let active = true;
+        setPortfolio({ authorId, status: 'loading' });
+        api.getBooksByAuthor(authorId).then(books => {
+            if (active) setPortfolio({ authorId, status: 'ready', books });
+        }).catch(() => {
+            if (active) setPortfolio({ authorId, status: 'error' });
+        });
+        return () => { active = false; };
+    }, [authorId, portfolioAttempt]);
 
     useEffect(() => {
         if (author) applyAuthorMetadata(author, pageBooks);
@@ -117,16 +124,21 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         setAuthor({
             ...author,
             isFollowing: isNowFollowing,
-            followersCount: (author.followersCount || 0) + (isNowFollowing ? 1 : -1)
+            followersCount: Math.max(0, (author.followersCount || 0) + (isNowFollowing ? 1 : -1))
         });
         
         setFollowError('');
         setIsFollowLoading(true);
         try {
-            if (prevAuthor.isFollowing) {
-                await api.unfollowUser(author.id);
-            } else {
-                await api.followUser(author.id);
+            const confirmed = prevAuthor.isFollowing ? await api.unfollowUser(author.id) : await api.followUser(author.id);
+            if (confirmed?.id === prevAuthor.id) {
+                if (typeof confirmed.isFollowing === 'boolean') onFollowingChange?.(currentUser.id, prevAuthor.id, confirmed.isFollowing);
+                setAuthor(current => current?.id !== prevAuthor.id ? current : {
+                    ...current,
+                    isFollowing: typeof confirmed.isFollowing === 'boolean' ? confirmed.isFollowing : current.isFollowing,
+                    followersCount: Number.isSafeInteger(confirmed.followersCount) && confirmed.followersCount >= 0
+                        ? confirmed.followersCount : current.followersCount,
+                });
             }
         } catch (error) {
             // Revert on failure
@@ -149,7 +161,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     }, [authorBooks, listedBooks]);
 
     // --- Loading skeleton ---
-    if (isLoading) {
+    if (isLoading || (author && author.id !== authorId)) {
         return (
             <div className="min-h-screen">
                 <div className="bg-white dark:bg-dark-surface border-b border-gray-200/80 dark:border-dark-border">
@@ -191,10 +203,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         );
     }
 
-    const joinDate = formatJoinDate(author.joinDate);
-    const hasSocials = author.socials?.twitter || author.socials?.instagram || author.socials?.threads;
+    const joinDate = profileJoinMonth(author.joinDate);
+    const website = profileOutboundLink(author.website);
+    const twitter = profileOutboundLink(author.socials?.twitter, 'twitter');
+    const instagram = profileOutboundLink(author.socials?.instagram, 'instagram');
+    const threads = profileOutboundLink(author.socials?.threads, 'threads');
+    const hasSocials = Boolean(twitter || instagram || threads);
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
-    const hasAboutContent = author.bio || joinDate || author.location || author.website || hasSocials || hasFavoriteGenres || author.stats;
+    const hasAboutContent = author.bio || joinDate || author.location || website || hasSocials || hasFavoriteGenres || author.stats;
     const initial = author.name ? author.name.charAt(0).toUpperCase() : '?';
     const isOwnProfile = currentUser?.id === author.id;
 
@@ -284,14 +300,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         <MapPinIcon className="w-4 h-4" /> {author.location}
                                     </span>
                                 )}
-                                {author.website && (
+                                {website && (
                                     <a
-                                        href={author.website.startsWith('http') ? author.website : `https://${author.website}`}
+                                        href={website}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex items-center gap-1.5 text-accent hover:text-primary hover:underline transition-colors"
                                     >
-                                        <LinkIcon className="w-4 h-4" /> {author.website.replace(/^https?:\/\//, '')}
+                                        <LinkIcon className="w-4 h-4" /> {website.replace(/^https?:\/\//, '')}
                                     </a>
                                 )}
                                 {authorBooks.length > 0 && (
@@ -304,18 +320,18 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             {/* Social links */}
                             {hasSocials && (
                                 <div className="flex items-center justify-center md:justify-start gap-3 mt-4">
-                                    {author.socials?.twitter && (
-                                        <a href={author.socials.twitter} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X">
+                                    {twitter && (
+                                        <a href={twitter} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X">
                                             <TwitterIcon className="w-5 h-5" />
                                         </a>
                                     )}
-                                    {author.socials?.instagram && (
-                                        <a href={author.socials.instagram} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-accent/10 transition-all shadow-sm hover:shadow-md" title="Instagram">
+                                    {instagram && (
+                                        <a href={instagram} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-accent/10 transition-all shadow-sm hover:shadow-md" title="Instagram">
                                             <InstagramIcon className="w-5 h-5" />
                                         </a>
                                     )}
-                                    {author.socials?.threads && (
-                                        <a href={author.socials.threads} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-sm hover:shadow-md" title="Threads">
+                                    {threads && (
+                                        <a href={threads} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-sm hover:shadow-md" title="Threads">
                                             <ThreadsIcon className="w-5 h-5" />
                                         </a>
                                     )}
@@ -418,7 +434,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             </div>
                         )}
 
-                        {pageBooks.length > 0 ? (
+                        {portfolioStatus === 'loading' ? <p role="status" className="py-8 text-sm">Loading published stories…</p>
+                        : portfolioStatus === 'error' ? <div role="alert" className="ww-section-retry"><p>Published stories could not be loaded.</p><button type="button" className="v2-button secondary" onClick={() => setPortfolioAttempt(value => value + 1)}>Retry published stories</button></div>
+                        : pageBooks.length > 0 ? (
                             <div className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
                                 {pageBooks.map(book => (
                                     <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`}/>
@@ -431,7 +449,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <p className="text-sm text-gray-400 dark:text-gray-500">{page > 1 ? <a href={authorPath(author.id)}>Return to the first page of this portfolio.</a> : "Explore this member’s public shelves or community activity."}</p>
                             </div>
                         )}
-                        {(page > 1 || hasNextPage) && <nav className="seo-pagination" aria-label="Published stories pagination">
+                        {(page > 1 || (portfolioStatus === 'ready' && hasNextPage)) && <nav className="seo-pagination" aria-label="Published stories pagination">
                             {page > 1 && <a rel="prev" href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
                             <span>Page {page}</span>
                             {hasNextPage && <a rel="next" href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
@@ -519,16 +537,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                             <span>{author.location}</span>
                                         </div>
                                     )}
-                                    {author.website && (
+                                    {website && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <LinkIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
                                             <a
-                                                href={author.website.startsWith('http') ? author.website : `https://${author.website}`}
+                                                href={website}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="text-accent hover:underline hover:text-primary transition-colors"
                                             >
-                                                {author.website.replace(/^https?:\/\//, '')}
+                                                {website.replace(/^https?:\/\//, '')}
                                             </a>
                                         </div>
                                     )}
@@ -546,6 +564,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 userId={author.id}
                 viewerId={currentUser?.id}
                 onSignIn={onSignIn}
+                onFollowingChange={(id, following) => {
+                    if (currentUser) onFollowingChange?.(currentUser.id, id, following);
+                }}
                 type={connectionModalType || 'followers'}
             />
             

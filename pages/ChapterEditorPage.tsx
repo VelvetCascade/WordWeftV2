@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
+import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import type { User, Character, ContentWarning, Chapter } from '../types';
 import { ArrowLeftIcon, EyeIcon, XMarkIcon, ShareIcon, CheckCircleIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
@@ -29,6 +30,7 @@ import { AlertTriangle, ArrowRight, BookOpenText, Check, ChevronDown, Cloud, His
 import { NoteList } from '../components/NoteList';
 import { useDialog } from '../hooks/useDialog';
 import { publicationStatusLabel } from '../utils/publishing';
+import { manuscriptChapterLabel, manuscriptChapterMatcher } from '../utils/manuscriptChapterSearch';
 import { manuscriptSessionId, verifyDeviceDraft } from '../utils/manuscriptSession';
 import { manuscriptPlainText, manuscriptWordCount } from '../utils/manuscriptText';
 import { usePresence } from '../hooks/usePresence';
@@ -208,6 +210,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [publicationImpact, setPublicationImpact] = useState<api.PublicationImpact | null>(null);
     const impactVersionRef = useRef(-1);
     const [reviewLoading, setReviewLoading] = useState(false);
+    const releaseReviewRequests = useRef(createLatestRequestGate());
+    useEffect(() => () => releaseReviewRequests.current.invalidate(), []);
     const [releaseConfirmed, setReleaseConfirmed] = useState(false);
     const isSavingRef = useRef(false);
     const queuedSaveRef = useRef<{ status: 'draft' | 'published' | 'preserve'; content: string; title: string } | null>(null);
@@ -223,7 +227,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [isPublishReviewOpen, setIsPublishReviewOpen] = useState(false);
     const [isPublishedComparisonOpen, setIsPublishedComparisonOpen] = useState(false);
     const [artworkConfirmed, setArtworkConfirmed] = useState(false);
-    const publishDialogRef = useDialog(isPublishReviewOpen, () => setIsPublishReviewOpen(false), publishState !== 'publishing');
+    const closePublicationReview = () => {
+        releaseReviewRequests.current.invalidate();
+        setReviewLoading(false);
+        setPublicationImpact(null);
+        setIsPublishReviewOpen(false);
+    };
+    const publishDialogRef = useDialog(isPublishReviewOpen, closePublicationReview, publishState !== 'publishing');
     const mobileDialogRef = useDialog(mobilePanel !== null, () => setMobilePanel(null));
     const [localRecovery, setLocalRecovery] = useState<{ key: string; title: string; content: string; contentWarnings: ContentWarning[]; disclaimerNote: string; baseRevision?: number } | null>(null);
     const [localDraftSaved, setLocalDraftSaved] = useState(false);
@@ -518,8 +528,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 const savedChapterId = chapterId;
                 setPublishedChapterTitle(finalTitle);
                 setPublishedChapterId(savedChapterId);
-                setIsPublishReviewOpen(false);
-                setPublicationImpact(null);
+                closePublicationReview();
                 setShowPublishSuccess(true);
             }
         } catch (error) {
@@ -664,6 +673,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setSaveError('');
         isSavingRef.current = true;
         const scheduleVersion = editVersionRef.current;
+        let draftSaved = false;
         try {
             const savedUser = await api.saveChapter(
                 currentUser.id,
@@ -673,7 +683,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 'preserve',
                 expectedRevisionRef.current,
             );
+            draftSaved = true;
             expectedRevisionRef.current = savedUser.savedChapterRevision ?? expectedRevisionRef.current + 1;
+            broadcastRef.current?.postMessage({ sessionId: draftSessionId, revision: expectedRevisionRef.current });
             onUserUpdate(savedUser);
             const targetId = chapterId;
             if (!targetId) {
@@ -690,8 +702,19 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             if (saveSucceededRef.current) { releaseNavigationRef.current?.(); releaseNavigationRef.current = null; try { localStorage.removeItem(localDraftKey); } catch {} }
             if (isNewChapter) replaceHash(`/write/book/${bookId}/chapter/${targetId}/edit`);
         } catch (failure) {
-            setSaveState('unsaved');
+            const latestEditsWereSaved = draftSaved && scheduleVersion === editVersionRef.current;
+            saveSucceededRef.current = latestEditsWereSaved;
+            setSaveState(latestEditsWereSaved ? 'saved' : 'unsaved');
+            if (latestEditsWereSaved) {
+                releaseNavigationRef.current?.();
+                releaseNavigationRef.current = null;
+                try { localStorage.removeItem(localDraftKey); setLocalDraftSaved(false); } catch { /* The online save still succeeded. */ }
+            }
             if ((failure as { status?: number }).status === 409) { conflictRef.current = true; setSessionNotice('A newer server draft needs comparison. Your version is still here.'); }
+            if (latestEditsWereSaved) {
+                const reason = failure instanceof Error ? failure.message : '';
+                throw new Error(['Your draft was saved, but the release was not confirmed.', reason].filter(Boolean).join(' '));
+            }
             throw failure;
         } finally {
             isSavingRef.current = false;
@@ -703,27 +726,61 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
 
     const openPublicationReview = async () => {
+        const request = releaseReviewRequests.current.begin();
         setIsPublishReviewOpen(true); setArtworkConfirmed(false); setReleaseConfirmed(false); setPublicationImpact(null); setReviewLoading(true);
         try {
             if (isSavingRef.current) throw new Error('Wait for the current save to finish, then refresh the release review.');
             await handleSave('preserve', content, title.trim() || `Chapter ${chapterNumber}`);
+            if (!releaseReviewRequests.current.isLatest(request)) return;
             if (!saveSucceededRef.current) throw new Error('Save this draft online before reviewing its release.');
             const version = editVersionRef.current;
             const impact = await api.getPublicationImpact(bookId, chapterId);
+            if (!releaseReviewRequests.current.isLatest(request)) return;
             if (version !== editVersionRef.current) throw new Error('Your draft changed. Refresh the review before publishing.');
             impactVersionRef.current = version; setPublicationImpact(impact); setSaveError('');
-        } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not review this release.'); }
-        finally { setReviewLoading(false); }
+        } catch (error) {
+            if (releaseReviewRequests.current.isLatest(request)) setSaveError(error instanceof Error ? error.message : 'Could not review this release.');
+        } finally {
+            if (releaseReviewRequests.current.isLatest(request)) setReviewLoading(false);
+        }
     };
     const compareServerDraft = async () => {
         try { setServerDraft(await api.getChapterEditSession(bookId, chapterId)); }
         catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not load the server draft. Your draft is still here.'); }
     };
-    const keepDeviceDraft = () => {
+    const keepDeviceDraft = (storageKey = localDraftKey) => {
         let verified = false;
-        try { verified = verifyDeviceDraft(localStorage, localDraftKey, { title, content, contentWarnings, disclaimerNote, baseRevision: expectedRevisionRef.current, savedAt: new Date().toISOString() }); } catch {}
+        try { verified = verifyDeviceDraft(localStorage, storageKey, { title, content, contentWarnings, disclaimerNote, baseRevision: expectedRevisionRef.current, savedAt: new Date().toISOString() }); } catch {}
         setLocalDraftSaved(verified);
         return verified;
+    };
+    const useServerDraft = () => {
+        if (!serverDraft || isSavingRef.current) return;
+        // A deliberate backup must not share the autosave slot, which the next save may overwrite or remove.
+        const backupKey = `${draftPrefix}:backup:${manuscriptSessionId()}`;
+        if (!keepDeviceDraft(backupKey)) {
+            setSaveError('Your device draft could not be verified. Export your version before using the server draft.');
+            return;
+        }
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+        queuedSaveRef.current = null;
+        recoveredDraftKeyRef.current = null;
+        try { localStorage.removeItem(localDraftKey); } catch { /* The verified backup is separate. */ }
+        expectedRevisionRef.current = serverDraft.editRevision ?? 0;
+        conflictRef.current = false;
+        setTitle(serverDraft.title);
+        setContent(serverDraft.content);
+        contentWarningsRef.current = serverDraft.contentWarnings || [];
+        disclaimerNoteRef.current = serverDraft.disclaimerNote || '';
+        setContentWarnings(contentWarningsRef.current);
+        setDisclaimerNote(disclaimerNoteRef.current);
+        setServerDraft(null);
+        setLocalRecovery(null);
+        setLocalDraftSaved(false);
+        setSessionNotice('Your previous version is kept on this device.');
+        setSaveError('');
+        setSaveState('saved');
+        saveSucceededRef.current = true;
     };
     const finishExit = (discard = false) => {
         if (!pendingExit) return;
@@ -765,7 +822,40 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         <textarea ref={attachTitleField} rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); document.querySelector<HTMLElement>('.ProseMirror')?.focus(); } }} placeholder="Untitled chapter" aria-label="Chapter title" disabled={isLoadingContent || !!contentLoadError} />
     </div>;
     const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{wordCount.toLocaleString()} words · {Math.max(1, Math.ceil(wordCount / 220))} min read</span><span><LockKeyhole size={14} />{chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
-    const chapterNavigation = <><span className="ww-studio-eyebrow">{book.title}</span><h2>Manuscript</h2><label className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><nav aria-label="Chapters">{book.chapters.map((item, index) => <button type="button" key={item.id} hidden={!!chapterSearch.trim() && !(item.title || `Chapter ${index + 1}`).toLocaleLowerCase().includes(chapterSearch.trim().toLocaleLowerCase())} disabled={saveState === 'saving' || isLoadingContent} className={item.id === chapterId ? 'active' : ''} aria-current={item.id === chapterId ? 'page' : undefined} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/${item.id}/edit`); }}><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : index + 1}</span><span>{item.title || `Chapter ${index + 1}`}<small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : 'Private draft'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span></button>)}{isNewChapter && <button className="active" type="button"><span className="ww-editor-chapter-number">{chapterNumber}</span><span>{title || 'Untitled chapter'}<small>Private draft</small></span></button>}</nav>{chapterSearch.trim() && !book.chapters.some(item => (item.title || '').toLocaleLowerCase().includes(chapterSearch.trim().toLocaleLowerCase())) && <p className="ww-editor-chapter-empty" role="status">No matching chapters.</p>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
+    const matchesChapter = manuscriptChapterMatcher(chapterSearch);
+    const matchingChapters = book.chapters
+        .map((item, index) => ({ item, index, label: manuscriptChapterLabel(item.title, index + 1) }))
+        .filter(({ index, label }) => matchesChapter(label, index + 1));
+    const newChapterLabel = title.trim() || 'Untitled chapter';
+    const showNewChapter = isNewChapter && matchesChapter(newChapterLabel, chapterNumber);
+
+    const chapterNavigation = <>
+        <span className="ww-studio-eyebrow">{book.title}</span>
+        <h2>Manuscript</h2>
+        <label className="ww-editor-chapter-search">
+            <Search size={15} aria-hidden="true" />
+            <input type="search" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} />
+        </label>
+        <nav aria-label="Chapters">
+            {matchingChapters.map(({ item, index, label }) => (
+                <button
+                    type="button"
+                    key={item.id}
+                    disabled={saveState === 'saving' || isLoadingContent}
+                    className={item.id === chapterId ? 'active' : ''}
+                    aria-current={item.id === chapterId ? 'page' : undefined}
+                    onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/${item.id}/edit`); }}
+                >
+                    <span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : index + 1}</span>
+                    <span>{label}<small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : 'Private draft'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span>
+                </button>
+            ))}
+            {showNewChapter && <button className="active" type="button"><span className="ww-editor-chapter-number">{chapterNumber}</span><span>{newChapterLabel}<small>Private draft</small></span></button>}
+        </nav>
+        {chapterSearch.trim() && matchingChapters.length === 0 && !showNewChapter && <p className="ww-editor-chapter-empty" role="status">No matching chapters.</p>}
+        <button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={17} />New chapter</button>
+        <div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div>
+    </>;
     const hasMatureWarnings = contentWarnings.some(warning => matureWarnings.includes(warning));
     const detailsPanel = <div className="ww-editor-details-content">
         <h3>Chapter details</h3>
@@ -790,7 +880,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             </header>
             {saveError && <div className="ww-editor-save-error" role="alert"><span>{saveError}</span>{saveError.includes('date of birth') ? <button onClick={() => void leaveEditor('/edit-profile')}>Open Profile Settings</button> : <button onClick={() => handleSave('preserve', content, title)} disabled={saveState === 'saving'}>Retry save</button>}</div>}
             {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}</span><button onClick={() => void compareServerDraft()}>Compare server draft</button><button onClick={() => exportDraft()}>Export my draft</button></div>}
-            {serverDraft && <section className="ww-editor-conflict-comparison" aria-label="Compare manuscript versions"><header><h2>Compare both drafts</h2><button onClick={() => setServerDraft(null)} aria-label="Close comparison"><X size={18} /></button></header><p>Your version remains in the editor. The latest server draft is shown here; saving your version will retain the server draft in revision history.</p><strong>Server revision {serverDraft.editRevision ?? 0}: {serverDraft.title}</strong><div className="ww-server-draft-copy"><ChapterDiff before={serverDraft} after={{ title, content, contentWarnings, disclaimerNote }} beforeLabel="Server draft" afterLabel="Current draft" /></div><p>Server warnings: {serverDraft.contentWarnings?.map(w => warningLabels[w] || w).join(', ') || 'None'} · Author note: {serverDraft.disclaimerNote || 'None'}</p><div className="ww-session-actions"><button onClick={() => { if (!keepDeviceDraft()) { setSaveError('Your device draft could not be verified. Export your version before using the server draft.'); return; } expectedRevisionRef.current = serverDraft.editRevision ?? 0; conflictRef.current = false; setTitle(serverDraft.title); setContent(serverDraft.content); contentWarningsRef.current = serverDraft.contentWarnings || []; disclaimerNoteRef.current = serverDraft.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); setServerDraft(null); setSessionNotice('Your previous version is kept on this device.'); setSaveError(''); setSaveState('saved'); saveSucceededRef.current = true; if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current); }}>Use server draft; keep my device copy</button><button onClick={async () => { keepDeviceDraft(); expectedRevisionRef.current = serverDraft.editRevision ?? 0; conflictRef.current = false; await handleSave('draft', content, title); if (saveSucceededRef.current) { setServerDraft(null); setSessionNotice(''); } }}>Save my version over this server draft</button><button onClick={() => exportDraft()}>Export my draft</button></div></section>}
+            {serverDraft && <section className="ww-editor-conflict-comparison" aria-label="Compare manuscript versions"><header><h2>Compare both drafts</h2><button onClick={() => setServerDraft(null)} aria-label="Close comparison"><X size={18} /></button></header><p>Your version remains in the editor. The latest server draft is shown here; saving your version will retain the server draft in revision history.</p><strong>Server revision {serverDraft.editRevision ?? 0}: {serverDraft.title}</strong><div className="ww-server-draft-copy"><ChapterDiff before={serverDraft} after={{ title, content, contentWarnings, disclaimerNote }} beforeLabel="Server draft" afterLabel="Current draft" /></div><p>Server warnings: {serverDraft.contentWarnings?.map(w => warningLabels[w] || w).join(', ') || 'None'} · Author note: {serverDraft.disclaimerNote || 'None'}</p><div className="ww-session-actions"><button type="button" disabled={saveState === 'saving'} onClick={useServerDraft}>Use server draft; keep my device copy</button><button onClick={async () => { keepDeviceDraft(); expectedRevisionRef.current = serverDraft.editRevision ?? 0; conflictRef.current = false; await handleSave('draft', content, title); if (saveSucceededRef.current) { setServerDraft(null); setSessionNotice(''); } }}>Save my version over this server draft</button><button onClick={() => exportDraft()}>Export my draft</button></div></section>}
             {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.</span><button disabled={isLoadingContent} onClick={() => { recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button><button onClick={() => { try { localStorage.removeItem(localRecovery.key); } catch {} setLocalRecovery(null); }}>Discard device copy</button></div>}
             <div className="ww-editor-workspace">
                 <aside className="ww-editor-chapter-rail">{chapterNavigation}</aside>
@@ -799,9 +889,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             </div>
             <nav className="ww-editor-mobile-tools" aria-label="Writing tools"><button onClick={() => setMobilePanel('chapters')}><List size={18} />Chapters</button><button onClick={() => setMobilePanel('notes')}><NotebookPen size={18} />Notes</button><button onClick={() => setMobilePanel('details')}><Settings2 size={18} />Details</button></nav>
             {mobilePanel && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && setMobilePanel(null)}><div className="ww-editor-mobile-sheet" ref={mobileDialogRef} role="dialog" aria-modal="true" aria-label={mobilePanel === 'chapters' ? 'Chapter navigation' : mobilePanel === 'notes' ? 'Private writing notes' : 'Chapter details'} tabIndex={-1}><header><strong>{mobilePanel === 'chapters' ? 'Your manuscript' : mobilePanel === 'notes' ? 'Private notes' : 'Chapter details'}</strong><button onClick={() => setMobilePanel(null)} aria-label="Close writing tools"><X size={20} /></button></header>{mobilePanel === 'chapters' ? chapterNavigation : mobilePanel === 'notes' ? notesPanel : detailsPanel}</div></div>}
-            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && setIsPublishReviewOpen(false)}>
+            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && closePublicationReview()}>
                 <div className="ww-editor-publish-review" ref={publishDialogRef} role="dialog" aria-modal="true" aria-labelledby="chapter-publish-review-title" tabIndex={-1}>
-                    <header><div><span className="ww-studio-eyebrow">{book.title}</span><h2 id="chapter-publish-review-title">Review the complete release</h2></div><button disabled={publishState === 'publishing'} onClick={() => setIsPublishReviewOpen(false)} aria-label="Close publishing review"><X size={21} /></button></header>
+                    <header><div><span className="ww-studio-eyebrow">{book.title}</span><h2 id="chapter-publish-review-title">Review the complete release</h2></div><button disabled={publishState === 'publishing'} onClick={closePublicationReview} aria-label="Close publishing review"><X size={21} /></button></header>
                     <div className="ww-editor-publish-review-grid"><section>
                         {reviewLoading && <p role="status">Saving your draft and checking every affected chapter…</p>}
                         {publicationImpact && <>
@@ -814,8 +904,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                             <p className="ww-editor-publication-note">A new story or chapter release notifies followers. Publishing updates to an already published chapter does not send another notification. Sharing a community release is a separate action.</p>
                         </>}
                         {saveError && <p className="ww-studio-alert" role="alert">{saveError}</p>}
-                        <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" disabled={!artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={() => setIsPublishReviewOpen(false)}>Back to draft</button></div>
-                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button className="ww-studio-text-link" onClick={() => { setIsPublishReviewOpen(false); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
+                        <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" disabled={!artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
+                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button className="ww-studio-text-link" onClick={() => { closePublicationReview(); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
                 </div>
             </div>}
             {pendingExit && <div className="ww-editor-sheet-backdrop"><div className="ww-session-dialog" ref={exitDialogRef} role="dialog" aria-modal="true" aria-labelledby="manuscript-exit-title" tabIndex={-1}>

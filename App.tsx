@@ -54,7 +54,8 @@ import { useFeedbackTriggers } from './hooks/useFeedbackTriggers';
 import { useNotifications } from './hooks/useNotifications';
 import type { Book, User, Author } from './types';
 import * as api from './api/client';
-import { restoreLockedNavigation } from './utils/navigation';
+import { navigatePath, restoreLockedNavigation } from './utils/navigation';
+import { readHistoryState, updateHistoryState } from './utils/historyEntryState';
 import { updateRouteMetadata } from './utils/pageMetadata';
 import { landingPages } from './seo/content.mjs';
 import { parseRoute } from './seo/metadata.mjs';
@@ -62,7 +63,7 @@ const DiscoveryLandingPage = lazy(() => import('./pages/DiscoveryLandingPage').t
 const NotFoundPage = lazy(() => import('./pages/DiscoveryLandingPage').then(m => ({ default: m.NotFoundPage })));
 const PublicCatalogPage = lazy(() => import('./pages/PublicCatalogPage').then(m => ({ default: m.PublicCatalogPage })));
 import { communityReturnLink } from './utils/community';
-import { markReaderAuthComplete, readReaderAuthIntent, type ReaderAuthView } from './utils/readerAuthIntent';
+import { clearReaderAuthIntent, markReaderAuthComplete, readReaderAuthIntent, type ReaderAuthView } from './utils/readerAuthIntent';
 
 export type Page =
   | { name: 'home' }
@@ -71,7 +72,7 @@ export type Page =
   | { name: 'not-found' }
   | { name: 'category'; genre: string | null }
   | { name: 'book-details'; bookId: string }
-  | { name: 'reader'; bookId: string; chapterIndex: number; chapterId?: string }
+  | { name: 'reader'; bookId: string; chapterIndex: number; chapterId?: string; discussionCommentId?: string | null }
   | { name: 'writer-dashboard' }
   | { name: 'writer-create-book' }
   | { name: 'writer-manage-book'; bookId: string }
@@ -126,6 +127,7 @@ const App: React.FC = () => {
   const [intendedPage, setIntendedPage] = useState<Page | null>(null);
   const [showWelcomeJourney, setShowWelcomeJourney] = useState(false);
   const [authInitialView, setAuthInitialView] = useState<ReaderAuthView>('login');
+  const lastResolvedRoute = useRef<Page['name'] | null>(null);
   const notif = useNotifications(isAuthenticated, currentUser?.id || 'guest');
   const [isInitialAuthCheckDone, setIsInitialAuthCheckDone] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -137,13 +139,33 @@ const App: React.FC = () => {
     setCurrentUser(current => accountUpdateEpoch === sessionEpoch.current && sessionAuthenticated.current && current?.id === updatedUser.id ? updatedUser : current);
   }, [accountUpdateEpoch]);
 
+  const handleFollowingChange = useCallback((viewerId: string, targetId: string, isFollowing: boolean) => {
+    if (accountUpdateEpoch !== sessionEpoch.current) return;
+    setCurrentUser(current => {
+      if (accountUpdateEpoch !== sessionEpoch.current || !sessionAuthenticated.current || current?.id !== viewerId) return current;
+      if (current.following.includes(targetId) === isFollowing) return current;
+      const following = isFollowing ? [...current.following, targetId] : current.following.filter(id => id !== targetId);
+      return { ...current, following, followingCount: following.length };
+    });
+  }, [accountUpdateEpoch]);
+
   // Preserve the complete intended destination through sign-in and onboarding.
   const navigateTo = (target: Page) => {
     switch (target.name) {
       case 'home': window.location.hash = '/home'; break;
       case 'category': window.location.hash = '/category'; break;
       case 'book-details': window.location.hash = `/book/${target.bookId}`; break;
-      case 'reader': window.location.hash = target.chapterId ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}` : `/read/book/${encodeURIComponent(target.bookId)}/chapter/${target.chapterIndex}`; break;
+      case 'reader': {
+        const path = target.chapterId ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
+          : `/read/book/${encodeURIComponent(target.bookId)}/chapter/${target.chapterIndex}`;
+        const query = new URLSearchParams();
+        if (target.discussionCommentId !== undefined) {
+          query.set('discussion', 'all');
+          if (target.discussionCommentId) query.set('comment', target.discussionCommentId);
+        }
+        window.location.hash = query.size ? `${path}?${query}` : path;
+        break;
+      }
       case 'writer-dashboard': window.location.hash = '/write'; break;
       case 'writer-create-book': window.location.hash = '/write/book/create'; break;
       case 'writer-manage-book': window.location.hash = `/write/book/${encodeURIComponent(target.bookId)}/manage`; break;
@@ -243,17 +265,31 @@ const App: React.FC = () => {
         bookId: readerIntent.bookId,
         chapterId: readerIntent.chapterId,
         chapterIndex: readerIntent.chapterIndex,
+        ...(readerIntent.reopenDiscussion ? { discussionCommentId: null } : {}),
       });
       setIntendedPage(null);
       return;
     }
 
+    const storyReturn = window.location.pathname === '/auth' ? readHistoryState().wordWeftStoryAuth : null;
+    const storyDestination: Page | null = typeof storyReturn?.bookId === 'string' && storyReturn.bookId.trim()
+      ? { name: 'book-details', bookId: storyReturn.bookId } : null;
+    if (storyDestination) updateHistoryState({ wordWeftStoryAuth: undefined });
+
     // Check if user should see the Welcome Journey
     const hasCompletedJourney = readOptionalValue('ww_welcomeJourneyCompleted');
     if (!hasCompletedJourney) {
       setShowWelcomeJourney(true);
+      if (storyDestination) setIntendedPage(storyDestination);
       // Keep the intended route until onboarding completes or is skipped.
       window.location.hash = '/';
+      return;
+    }
+
+    if (storyDestination?.name === 'book-details') {
+      navigatePath(`/book/${encodeURIComponent(storyDestination.bookId)}`, true);
+      updateHistoryState({ wordWeftStoryTab: { bookId: storyDestination.bookId, tab: storyReturn.tab } });
+      setIntendedPage(null);
       return;
     }
 
@@ -421,6 +457,14 @@ const App: React.FC = () => {
         targetPage = { name: 'home' };
       }
 
+      const previousRoute = lastResolvedRoute.current;
+      const wasInAuth = previousRoute === 'auth' || previousRoute === 'reset-password';
+      const staysInAuth = targetPage.name === 'auth' || targetPage.name === 'reset-password';
+      if (wasInAuth && !staysInAuth && readReaderAuthIntent()?.completed === false) {
+        // Leaving an unfinished signup or login should not affect a later, unrelated sign-in.
+        clearReaderAuthIntent();
+      }
+
       const protectedRoutes: Page['name'][] = ['writer-dashboard', 'writer-create-book', 'writer-manage-book', 'writer-edit-chapter', 'writer-analytics', 'writer-settings', 'profile', 'library', 'edit-profile', 'notifications', 'admin-founding-writers', 'admin-console'];
 
       if (protectedRoutes.includes(targetPage.name) && !sessionAuthenticated.current) {
@@ -430,7 +474,10 @@ const App: React.FC = () => {
       }
 
       if (targetPage.name === 'auth') {
-        setAuthInitialView(readReaderAuthIntent()?.authView ?? 'login');
+        const requestedView = new URLSearchParams(hash.split('?')[1] || '').get('view');
+        setAuthInitialView(requestedView === 'signup' || requestedView === 'login'
+          ? requestedView
+          : readReaderAuthIntent()?.authView ?? 'login');
       }
 
       if (
@@ -444,6 +491,7 @@ const App: React.FC = () => {
         setShowWelcomeJourney(true);
       }
 
+      lastResolvedRoute.current = targetPage.name;
       setPage(targetPage);
       setRouteSurfaceKey(window.location.pathname + window.location.search);
       updateRouteMetadata();
@@ -536,7 +584,7 @@ const App: React.FC = () => {
       case 'reading-growth':
         return <ReadingGrowthPage currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'profile':
-        return <ProfilePage user={currentUser!} />;
+        return <ProfilePage user={currentUser!} onFollowingChange={handleFollowingChange} />;
       case 'library':
         return <LibraryPage user={currentUser!} onUserUpdate={handleAccountUpdate} />;
       case 'edit-profile':
@@ -554,7 +602,7 @@ const App: React.FC = () => {
       case 'feedback':
         return <FeedbackPage />;
       case 'author':
-        return <AuthorPage authorId={page.authorId} currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
+        return <AuthorPage authorId={page.authorId} currentUser={currentUser} onFollowingChange={handleFollowingChange} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'community':
         return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'community-post':
@@ -661,6 +709,7 @@ const App: React.FC = () => {
         <NotificationToast
           notification={notif.toastNotification}
           onDismiss={notif.dismissToast}
+          onMarkRead={notif.markAsRead}
           onNavigate={navigateTo}
         />
         {isAuthenticated && page.name === 'writer-dashboard' && !showWelcomeJourney && <OptionalSurfaceBoundary key={currentUser?.id}><WhatsNewPopup /></OptionalSurfaceBoundary>}

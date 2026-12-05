@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { useDialog } from '../hooks/useDialog';
 import { X, RotateCcw, RotateCw, Grid3x3, ZoomIn, ZoomOut, Check, Crop, Move, Maximize2 } from 'lucide-react';
 
@@ -35,6 +35,15 @@ const HANDLE_HIT_RADIUS = 18;   // px — generous touch/mouse hit area
 const HANDLE_VIS_SIZE = 10;     // px — visual handle square size
 const MIN_CROP_PX = 40;         // px — minimum crop dimension
 
+// The viewport rect is scaled by zoom; crop offsets are in unscaled image pixels.
+function cropPointerPosition(element: HTMLElement, width: number, height: number, clientX: number, clientY: number) {
+    const rect = element.getBoundingClientRect();
+    return {
+        px: (clientX - rect.left) * (rect.width > 0 && width > 0 ? width / rect.width : 1),
+        py: (clientY - rect.top) * (rect.height > 0 && height > 0 ? height / rect.height : 1),
+    };
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export const ImageCropModal: React.FC<ImageCropModalProps> = ({
@@ -46,11 +55,13 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     onCancel,
 }) => {
     const dialogRef = useDialog(true, onCancel);
+    const keyboardHelpId = useId();
     // Image loading
     const [imgSrc, setImgSrc] = useState('');
     const [natW, setNatW] = useState(0);
     const [natH, setNatH] = useState(0);
     const [loaded, setLoaded] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
 
     // Display (how big the image renders in the canvas area)
     const [dispW, setDispW] = useState(0);
@@ -94,6 +105,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     useEffect(() => {
         const url = URL.createObjectURL(file);
+        setLoaded(false);
+        setLoadFailed(false);
         setImgSrc(url);
         return () => URL.revokeObjectURL(url);
     }, [file]);
@@ -162,6 +175,37 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         });
     };
 
+    const handleCropKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || !loaded || isExporting) return;
+        const key = event.key;
+        const step = event.shiftKey ? 20 : 4;
+        const arrows: Record<string, [number, number]> = {
+            ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step],
+        };
+        const move = Object.hasOwn(arrows, key) ? arrows[key] : undefined;
+        const sizeFactor = key === '+' || key === '=' ? 1.1 : key === '-' ? 1 / 1.1 : 0;
+        if (!move && !sizeFactor) return;
+        event.preventDefault();
+        setCrop(previous => {
+            const limit = (value: number, max: number) => Math.max(0, Math.min(value, max));
+            if (move) return {
+                ...previous,
+                x: limit(previous.x + move[0], dispW - previous.w),
+                y: limit(previous.y + move[1], dispH - previous.h),
+            };
+            const maximum = Math.min(dispW / previous.w, dispH / previous.h);
+            const minimum = Math.min(maximum, Math.max(MIN_CROP_PX / previous.w, MIN_CROP_PX / previous.h));
+            const scale = Math.max(minimum, Math.min(maximum, sizeFactor));
+            const w = previous.w * scale;
+            const h = previous.h * scale;
+            return {
+                w, h,
+                x: limit(previous.x + (previous.w - w) / 2, dispW - w),
+                y: limit(previous.y + (previous.h - h) / 2, dispH - h),
+            };
+        });
+    };
+
     // ── Rotation control ─────────────────────────────────────────────────────
 
     const handleRotate = (dir: 'cw' | 'ccw') => {
@@ -178,12 +222,12 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     useEffect(() => {
         const getXY = (e: MouseEvent | TouchEvent): { px: number; py: number } => {
-            const rect = imgContainerRef.current?.getBoundingClientRect();
-            if (!rect) return { px: 0, py: 0 };
+            const element = imgContainerRef.current;
+            if (!element) return { px: 0, py: 0 };
             const touch = 'touches' in e ? (e.touches[0] || e.changedTouches[0]) : null;
             const cx = touch ? touch.clientX : (e as MouseEvent).clientX;
             const cy = touch ? touch.clientY : (e as MouseEvent).clientY;
-            return { px: cx - rect.left, py: cy - rect.top };
+            return cropPointerPosition(element, dispWRef.current, dispHRef.current, cx, cy);
         };
 
         const onMove = (e: MouseEvent | TouchEvent) => {
@@ -329,9 +373,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         const cx = touch ? touch.clientX : (e as React.MouseEvent).clientX;
         const cy = touch ? touch.clientY : (e as React.MouseEvent).clientY;
 
-        const rect = imgContainerRef.current.getBoundingClientRect();
-        const px = cx - rect.left;
-        const py = cy - rect.top;
+        const { px, py } = cropPointerPosition(imgContainerRef.current, dispWRef.current, dispHRef.current, cx, cy);
 
         const handle = getHandleAt(px, py);
         const c = cropRef.current;
@@ -351,9 +393,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     const onMouseMove = useCallback((e: React.MouseEvent) => {
         if (!imgContainerRef.current || isDraggingRef.current) return;
-        const rect = imgContainerRef.current.getBoundingClientRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
+        const { px, py } = cropPointerPosition(imgContainerRef.current, dispWRef.current, dispHRef.current, e.clientX, e.clientY);
 
         const handle = getHandleAt(px, py);
         if (handle) {
@@ -615,23 +655,40 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     >
                         {/* Hidden loader img — always in DOM so onLoad fires immediately */}
                         <img
-                            src={imgSrc}
+                            src={imgSrc || undefined}
                             alt=""
                             onLoad={handleImgLoad}
+                            onError={() => { setLoaded(false); setLoadFailed(true); }}
                             style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}
                             draggable={false}
                         />
 
-                        {!loaded && (
-                            <div className="crop-loading">
+                        {!loaded && !loadFailed && (
+                            <div className="crop-loading" role="status">
                                 <div className="crop-loading-spinner" />
                                 <span>Loading image…</span>
                             </div>
                         )}
 
+                        {loadFailed && (
+                            <div className="crop-loading">
+                                <p role="alert">This image couldn’t be opened. Choose another file.</p>
+                                <button type="button" className="crop-toolbar-btn" onClick={() => onCancelRef.current()}>
+                                    Back to image picker
+                                </button>
+                            </div>
+                        )}
+
+                        {loaded && <p id={keyboardHelpId} className="sr-only">Use arrow keys to move the selection. Hold Shift for larger steps. Press plus or minus to resize it.</p>}
                         {loaded && (
                             <div
                                 ref={imgContainerRef}
+                                role="group"
+                                aria-label="Crop selection"
+                                aria-describedby={keyboardHelpId}
+                                tabIndex={0}
+                                className="crop-keyboard-selection"
+                                onKeyDown={handleCropKey}
                                 style={{
                                     position: 'relative',
                                     width: dispW,
@@ -695,7 +752,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                                 )}
 
                                 {/* Crop border */}
-                                <div style={{
+                                <div className="crop-selection-frame" style={{
                                     position: 'absolute',
                                     left: crop.x, top: crop.y,
                                     width: crop.w, height: crop.h,
@@ -761,11 +818,11 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                             <p className="crop-tip-heading">Tips</p>
                             <div className="crop-tip-item">
                                 <Move className="w-3.5 h-3.5" />
-                                <span>Drag to reposition</span>
+                                <span>Drag or use arrow keys to reposition</span>
                             </div>
                             <div className="crop-tip-item">
                                 <Maximize2 className="w-3.5 h-3.5" />
-                                <span>Corner handles to resize</span>
+                                <span>Corner handles or + / − to resize</span>
                             </div>
                             <div className="crop-tip-item">
                                 <ZoomIn className="w-3.5 h-3.5" />

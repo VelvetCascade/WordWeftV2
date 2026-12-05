@@ -26,11 +26,28 @@ type StoryDetailsDraft = typeof emptyStoryDetails;
 const validStoryDraft = (value: unknown): value is StoryDetailsDraft => isCompatibleForm(emptyStoryDetails, value)
     && ['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(value.ageRating);
 
+function writerRatingIssue(rating: AgeRating, birthDate: string | undefined): string {
+    if (rating !== 'MATURE_18' && rating !== 'ADULT_21') return '';
+    const parts = typeof birthDate === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate) : null;
+    if (!parts) return 'Add your date of birth in Profile Settings before creating an 18+ or 21+ story.';
+    const [, y, m, d] = parts;
+    const year = Number(y), month = Number(m), day = Number(d);
+    const birthday = new Date(year, month - 1, day);
+    if (birthday.getFullYear() !== year || birthday.getMonth() !== month - 1 || birthday.getDate() !== day) {
+        return 'Add your date of birth in Profile Settings before creating an 18+ or 21+ story.';
+    }
+    const today = new Date();
+    const hasHadBirthday = today.getMonth() > month - 1 || (today.getMonth() === month - 1 && today.getDate() >= day);
+    const age = today.getFullYear() - year - (hasHadBirthday ? 0 : 1);
+    return age < 18 ? 'You must be at least 18 to create a Mature or Adult story.' : '';
+}
+
 export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onUserUpdate }) => {
     const { trackEvent } = useAnalytics();
     const recovery = useRecoverableForm(currentUser.id, 'new-story', emptyStoryDetails, validStoryDraft);
     const { title, description, summary, tags, selectedGenres, category, ageRating, contentWarnings,
         customDisclaimer, isAIGenerated, coverUrl, coverFileId, customCategory } = recovery.value;
+    const ratingIssue = writerRatingIssue(ageRating, currentUser.dateOfBirth);
     const field = <K extends keyof StoryDetailsDraft,>(name: K) => (next: React.SetStateAction<StoryDetailsDraft[K]>) =>
         recovery.setValue(previous => ({ ...previous, [name]: typeof next === 'function' ? (next as (value: StoryDetailsDraft[K]) => StoryDetailsDraft[K])(previous[name]) : next }));
     const setTitle = field('title'), setDescription = field('description'), setSummary = field('summary'),
@@ -74,6 +91,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const isSubmittingRef = useRef(false);
+    const draftRequest = useRef<{ snapshot: string; id: string } | null>(null);
+    const isFormMounted = useRef(false);
+    useEffect(() => {
+        isFormMounted.current = true;
+        return () => { isFormMounted.current = false; };
+    }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -81,13 +104,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         setSubmitError('');
         if (!title.trim()) { setSubmitError('Give your story a title.'); return; }
 
-        if (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') {
-            if (!currentUser.dateOfBirth) {
-                setSubmitError('Add your date of birth in Profile Settings before creating an 18+ or 21+ story.');
-                return;
-            }
-        }
+        if (ratingIssue) { setSubmitError(ratingIssue); return; }
 
+        const submittedPath = window.location.pathname;
         isSubmittingRef.current = true;
         setIsSubmitting(true);
 
@@ -110,19 +129,30 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
 
         try {
             const existingBookIds = new Set((currentUser.writtenBooks || []).map(book => book.id));
-            const updatedUser = await api.createBook(currentUser.id, newBookData);
+            const snapshot = JSON.stringify(newBookData);
+            if (draftRequest.current?.snapshot !== snapshot) {
+                const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                draftRequest.current = { snapshot, id };
+            }
+            const { user: updatedUser, createdBookId } = await api.createBook(currentUser.id, newBookData, draftRequest.current.id);
             recovery.clear();
             onUserUpdate(updatedUser);
+            // The server still saved it, but an older request no longer owns navigation.
+            if (!isFormMounted.current || window.location.pathname !== submittedPath) return;
 
-            const newBookId = updatedUser.writtenBooks?.find(book => !existingBookIds.has(book.id))?.id;
+            // During a rolling deploy, older API responses may not carry the exact created ID.
+            // Never open another tab's draft if several newly listed books share this title.
+            const compatibleDrafts = (updatedUser.writtenBooks ?? []).filter(book =>
+                !existingBookIds.has(book.id) && book.title.trim() === newBookData.title && book.publicationStatus === 'draft');
+            const newBookId = createdBookId || (compatibleDrafts.length === 1 ? compatibleDrafts[0].id : undefined);
             if (newBookId) {
-                replaceHash(`/write/book/${newBookId}/manage`);
+                replaceHash(`/write/book/${encodeURIComponent(newBookId)}/manage`);
             } else {
                 replaceHash('/write');
             }
         } catch (error) {
             console.error("Failed to create story:", error);
-            setSubmitError(error instanceof Error ? error.message : 'The story could not be created. Please try again.');
+            if (isFormMounted.current) setSubmitError(error instanceof Error ? error.message : 'The story could not be created. Please try again.');
         } finally {
             setIsSubmitting(false);
             isSubmittingRef.current = false;
@@ -208,18 +238,16 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="ageRating">Age rating</label>
-                                <select id="ageRating" value={ageRating} onChange={e => setAgeRating(e.target.value as AgeRating)}>
+                                <select id="ageRating" value={ageRating} aria-describedby={ratingIssue ? "writer-rating-note" : undefined} onChange={e => { setAgeRating(e.target.value as AgeRating); setSubmitError(current => current === ratingIssue ? '' : current); }}>
                                     <option value="ALL_AGES">Everyone — suitable for all ages</option>
                                     <option value="TEEN_13">Teen 13+ — moderate themes</option>
                                     <option value="MATURE_18">Mature 18+ — explicit adult themes</option>
                                     <option value="ADULT_21">Adult 21+ — highly explicit material</option>
                                 </select>
                                 <small>Choose based on the strongest material anywhere in the story. Mature stories are hidden unless an eligible reader opts in.</small>
-                                {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUser.dateOfBirth && (
-                                    <p style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#c53030', fontWeight: 600 }}>
-                                        Date of birth is required before creating a Mature (18+) or Adult (21+) story. Add it in <a href="#/edit-profile" style={{ textDecoration: 'underline' }}>Profile Settings</a>.
-                                    </p>
-                                )}
+                                {ratingIssue && <p id="writer-rating-note" className="mt-2 text-sm font-semibold text-danger">{ratingIssue}
+                                    {ratingIssue.startsWith('Add your date of birth') && <> <a href="/edit-profile" className="underline">Open Profile Settings</a></>}
+                                </p>}
                             </div>
                             <div className="ww-create-field">
                                 <label>Content warnings</label>

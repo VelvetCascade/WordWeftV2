@@ -95,7 +95,7 @@ test('hook discovery saves reading taste, reacts, skips and opens the selected s
     await opening.click(); expect((await restored).ok()).toBeTruthy(); await expect(opening).toHaveAttribute('aria-pressed', String(wasLiked));
     await page.getByRole('button', { name: 'Not for me', exact: true }).click();
     await expect(page.locator('.wv-hook-card')).toBeVisible();
-    await page.getByRole('button', { name: 'Open story', exact: true }).click(); await expect(page).toHaveURL(/\/book\//);
+    await page.getByRole('link', { name: 'Open story', exact: true }).click(); await expect(page).toHaveURL(/\/book\//);
     await expect(page.locator('.ww-story-v2')).toBeVisible();
   } finally { await request.put('/api/discovery/taste', { headers, data: { favoriteGenres: original } }); }
 });

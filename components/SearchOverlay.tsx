@@ -33,7 +33,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     if (!requestGateRef.current) requestGateRef.current = createLatestRequestGate();
 
     const totalResults = books.length + authors.length;
-    const suggestionsPending = isLoading || resultQuery !== query.trim();
+    const suggestionsReady = !isLoading && !searchError && resultQuery === query.trim();
 
     // Focus input when overlay opens
     useEffect(() => {
@@ -113,15 +113,15 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'ArrowDown') {
             e.preventDefault();
-            if (suggestionsPending) return;
+            if (!suggestionsReady) return;
             setSelectedIndex(prev => Math.min(prev + 1, totalResults - 1));
         } else if (e.key === 'ArrowUp') {
             e.preventDefault();
-            if (suggestionsPending) return;
+            if (!suggestionsReady) return;
             setSelectedIndex(prev => Math.max(prev - 1, -1));
         } else if (e.key === 'Enter') {
             e.preventDefault();
-            if (!suggestionsPending && selectedIndex >= 0 && selectedIndex < totalResults) {
+            if (suggestionsReady && selectedIndex >= 0 && selectedIndex < totalResults) {
                 if (selectedIndex < books.length) {
                     navigateToBook(books[selectedIndex].id);
                 } else {
@@ -177,8 +177,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 <div className="ww-search-progress" role="status">{showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span>Searching…</span></>}</div>
 
                 {/* Results */}
-                {(books.length > 0 || authors.length > 0 || isLoading) && (
-                    <div className="search-overlay-results" id="search-overlay-results" aria-busy={isLoading}>
+                {suggestionsReady && totalResults > 0 && (
+                    <div className="search-overlay-results" id="search-overlay-results">
 
                         {/* Books Section */}
                         {books.length > 0 && (
@@ -193,7 +193,6 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                     <button
                                         type="button"
                                         key={book.id}
-                                        disabled={suggestionsPending}
                                         className={`search-overlay-item ${selectedIndex === i ? 'search-overlay-item-active' : ''}`}
                                         onClick={() => navigateToBook(book.id)}
                                         onMouseEnter={() => setSelectedIndex(i)}
@@ -247,8 +246,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                     return (
                                         <button
                                             type="button"
-                                        key={author.id}
-                                        disabled={suggestionsPending}
+                                            key={author.id}
                                             className={`search-overlay-item ${selectedIndex === idx ? 'search-overlay-item-active' : ''}`}
                                             onClick={() => navigateToAuthor(author.id)}
                                             onMouseEnter={() => setSelectedIndex(idx)}
@@ -294,14 +292,17 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
                 {searchError && (
                     <div className="search-overlay-error" role="alert">
-                        <strong>Search could not be loaded.</strong>
+                        <strong>Quick suggestions could not be loaded.</strong>
                         <span>{searchError}</span>
-                        <button type="button" onClick={() => void fetchAutocomplete(query)}>Try again</button>
+                        <div className="flex flex-wrap gap-x-4">
+                            <button type="button" className="min-h-11" onClick={() => void fetchAutocomplete(query)}>Try again</button>
+                            <button type="button" className="min-h-11" onClick={navigateToFullSearch}>Search all fields</button>
+                        </div>
                     </div>
                 )}
 
                 {/* No results */}
-                {query.trim().length >= 2 && !isLoading && !searchError && totalResults === 0 && (
+                {query.trim().length >= 2 && suggestionsReady && totalResults === 0 && (
                     <div className="search-overlay-empty">
                         <svg className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                             <circle cx="11" cy="11" r="8" />

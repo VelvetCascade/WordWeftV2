@@ -100,4 +100,21 @@ class BookServiceReleaseProjectionTest {
         assertEquals(scheduled.getScheduledAt(), scheduledChapter.get("scheduledAt"));
         assertTrue(scheduledChapter.containsKey("publishedAt"));
     }
+    @Test
+    void ownerMetadataDistinguishesWithdrawnSnapshotsFromNeverPublishedDrafts() {
+        Chapter withdrawn = new Chapter();
+        withdrawn.setId("withdrawn");
+        withdrawn.setStatus("draft");
+        withdrawn.setPublishedContent("Previously public");
+        Chapter neverPublished = new Chapter();
+        neverPublished.setId("new-draft");
+        neverPublished.setStatus("draft");
+        book.setChapters(List.of(withdrawn, neverPublished));
+
+        List<?> chapters = (List<?>) service.enrichBook(book, "author").get("chapters");
+        assertEquals(true, ((Map<?, ?>) chapters.get(0)).get("publicationPositionLocked"));
+        assertEquals(false, ((Map<?, ?>) chapters.get(1)).get("publicationPositionLocked"));
+        var projection = BookMetadataProjection.fields().toJson();
+        assertTrue(projection.contains("publicationPositionLocked"));
+    }
 }

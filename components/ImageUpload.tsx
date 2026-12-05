@@ -39,7 +39,6 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const uploadingRef = useRef(false);
     const [cropFile, setCropFile] = useState<File | null>(null);
-    const uniqueId = useRef(`image-upload-${Math.random().toString(36).slice(2, 8)}`);
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -146,7 +145,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     return (
         <>
             <div className={`flex flex-col gap-2 ${className}`}>
-                {label && <label className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body">{label}</label>}
+                {label && <span className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body">{label}</span>}
                 
                 <div className="flex items-start gap-4">
                     {/* Preview Thumbnail */}
@@ -177,16 +176,18 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             disabled={uploading || disabled}
                             accept="image/jpeg,image/png,image/webp"
                             className="hidden"
-                            id={uniqueId.current}
                         />
-                        <label 
-                            htmlFor={uniqueId.current}
-                            aria-disabled={uploading || disabled}
-                            className={`inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max ${(uploading || disabled) ? 'opacity-50 pointer-events-none' : ''}`}
+                        <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploading || disabled}
+                            aria-busy={uploading}
+                            aria-label={!uploading && label ? `Choose image for ${label}` : undefined}
+                            className="ww-image-upload-choose inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors w-max focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
                         >
                             {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4" />}
                             {uploading ? 'Processing...' : 'Choose Image'}
-                        </label>
+                        </button>
                         <p className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
                         
                         {uploading && (

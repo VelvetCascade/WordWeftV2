@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import type { Book, User, Shelf, LibraryBook, BookProgress, Review } from '../types';
 import { discussLink } from '../utils/community';
 import { BookCard } from '../components/BookCard';
@@ -18,8 +18,11 @@ import { FeatureSparkle } from '../components/FeatureSparkle';
 import { AgeRatingBadge } from '../components/AgeRatingBadge';
 import { warningLabel } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
-import { goBackOrReplace, openReaderFromStory } from '../utils/navigation';
+import { goBackOrReplace, navigatePath, openReaderFromStory } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { applyBookMetadata } from '../utils/entityMetadata';
+import { chapterDisplayTitle } from '../seo/metadata.mjs';
+import { manuscriptChapterMatcher } from '../utils/manuscriptChapterSearch';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
@@ -28,7 +31,8 @@ import { useDialog } from '../hooks/useDialog';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
-const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: () => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending }) => {
+const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (keyboardActivation: boolean) => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending }) => {
+    const title = chapterDisplayTitle(chapter.title, index);
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
     const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : index === 0 ? 'Start here' : 'Unread';
@@ -37,9 +41,9 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : index + 1}</span>
             <div className="ww-chapter-timeline-content">
                 <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
-                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} aria-label={`${chapter.title} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(); } }}>{chapter.title}</a> : chapter.title}</h4>
+                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-contents-chapter={chapter.id} aria-label={`${title} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0); } }}>{title}</a> : title}</h4>
                 <div className="ww-chapter-timeline-stats">
-                    <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapter.title}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
+                    <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${title}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
                     <span><EyeIcon className="w-3.5 h-3.5" />{chapter.viewCount.toLocaleString()}</span>
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" />{chapter.commentCount.toLocaleString()}</span>
                     {!!chapter.wordCount && <span>· {Math.max(1, Math.ceil(chapter.wordCount / 230))} min</span>}
@@ -74,18 +78,46 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
     );
 };
 
+function formatReviewDate(value: string) {
+    // The review API returns LocalDate, not a time at midnight UTC to be shifted into the viewer's zone.
+    const calendarDate = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    return new Date(value).toLocaleDateString('en-US', {
+        year: 'numeric', month: 'long', day: 'numeric',
+        ...(calendarDate ? { timeZone: 'UTC' } : {}),
+    });
+}
+
+function ReviewProfileName({ user }: { user?: { id?: string; name?: string } | null }) {
+    const name = user?.name?.trim() || 'Reader';
+    return user?.id ? <a href={`/author/${encodeURIComponent(user.id)}`} className="rounded-sm hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">{name}</a> : <span>{name}</span>;
+}
+
 const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void> }> = ({ review, currentUser, onReply }) => {
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
+    const [isPostingReply, setIsPostingReply] = useState(false);
+    const [replyError, setReplyError] = useState('');
+    const postingReply = useRef(false);
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(false);
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!replyContent.trim()) return;
-        await onReply(review.id, replyContent);
-        setReplyContent('');
-        setIsReplying(false);
-        setAreRepliesExpanded(true);
+        const content = replyContent.trim();
+        if (!content || postingReply.current) return;
+        postingReply.current = true;
+        setIsPostingReply(true);
+        setReplyError('');
+        try {
+            await onReply(review.id, content);
+            setReplyContent('');
+            setIsReplying(false);
+            setAreRepliesExpanded(true);
+        } catch {
+            setReplyError('Your reply could not be posted. Your draft is still here.');
+        } finally {
+            postingReply.current = false;
+            setIsPostingReply(false);
+        }
     };
 
     return (
@@ -93,20 +125,18 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
             <div className="flex items-start gap-4">
                 <img
                     src={review.user.avatarUrl}
-                    alt={review.user.name}
-                    className="w-12 h-12 rounded-full cursor-pointer hover:opacity-80 transition-opacity"
-                    onClick={() => window.location.hash = `/author/${review.user.id}`}
+                    alt=""
+                    className="w-12 h-12 rounded-full"
                 />
                 <div className="flex-1">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1">
                         <h4
-                            className="font-sans font-semibold text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent transition-colors"
-                            onClick={() => window.location.hash = `/author/${review.user.id}`}
+                            className="font-sans font-semibold text-text-rich dark:text-dark-text-rich"
                         >
-                            {review.user.name}
+                            <ReviewProfileName user={review.user} />
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
-                            Posted on {new Date(review.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                            Posted on <time dateTime={review.date}>{formatReviewDate(review.date)}</time>
                         </p>
                     </div>
                     <div className="flex items-center mb-2">
@@ -117,7 +147,9 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                     <div className="flex items-center gap-4 mt-4">
                         {currentUser && (
                             <button
-                                onClick={() => setIsReplying(!isReplying)}
+                                onClick={() => setIsReplying(value => !value)}
+                                disabled={isPostingReply}
+                                aria-expanded={isReplying}
                                 className="text-sm font-semibold text-gray-500 hover:text-accent dark:text-gray-400 dark:hover:text-accent flex items-center gap-1 transition-colors"
                             >
                                 <ArrowUturnLeftIcon className="w-4 h-4" /> Reply
@@ -142,14 +174,17 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                     <textarea
                                         value={replyContent}
                                         onChange={e => setReplyContent(e.target.value)}
+                                        readOnly={isPostingReply}
+                                        aria-label="Reply to review"
                                         placeholder="Write a reply..."
                                         className="w-full p-3 rounded-xl border border-gray-300 dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body focus:ring-2 focus:ring-accent text-sm resize-none"
                                         rows={2}
                                         autoFocus
                                     />
+                                    {replyError && <p className="mt-2 text-sm text-danger" role="alert">{replyError}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
-                                        <button type="button" onClick={() => setIsReplying(false)} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg">Cancel</button>
-                                        <button type="submit" disabled={!replyContent.trim()} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50">Post Reply</button>
+                                        <button type="button" onClick={() => setIsReplying(false)} disabled={isPostingReply} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg">Cancel</button>
+                                        <button type="submit" disabled={!replyContent.trim() || isPostingReply} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50">{isPostingReply ? 'Posting reply…' : 'Post Reply'}</button>
                                     </div>
                                 </div>
                             </div>
@@ -163,15 +198,13 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                     <div className="flex items-center gap-2 mb-2">
                                         <img
                                             src={reply.user.avatarUrl}
-                                            alt={reply.user.name}
-                                            className="w-6 h-6 rounded-full cursor-pointer hover:opacity-80"
-                                            onClick={() => window.location.hash = `/author/${reply.user.id}`}
+                                            alt=""
+                                            className="w-6 h-6 rounded-full"
                                         />
                                         <span
-                                            className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent"
-                                            onClick={() => window.location.hash = `/author/${reply.user.id}`}
+                                            className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich"
                                         >
-                                            {reply.user.name}
+                                            <ReviewProfileName user={reply.user} />
                                         </span>
                                         <span className="text-[10px] text-gray-400">{new Date(reply.timestamp).toLocaleDateString()}</span>
                                     </div>
@@ -186,6 +219,9 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     )
 }
 
+const STORY_GUIDE_TABS = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
+type StoryGuideTab = typeof STORY_GUIDE_TABS[number];
+
 interface BookDetailsPageProps {
     bookId: string;
     currentUser: User | null;
@@ -196,6 +232,43 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
+    const contentsScrollRef = useRef<HTMLDivElement | null>(null);
+    const restoreContentsScroll = useCallback((node: HTMLDivElement | null) => {
+        contentsScrollRef.current = node;
+        if (!node) return;
+        const saved = readHistoryState().wordWeftStoryContents;
+        if (saved?.bookId === bookId && Number.isFinite(saved.scrollTop)) {
+            node.scrollTop = saved.scrollTop;
+            if (saved.source !== 'full' && typeof saved.focusChapterId === 'string') {
+                const link = Array.from(node.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter]'))
+                    .find(candidate => candidate.dataset.contentsChapter === saved.focusChapterId);
+                link?.focus({ preventScroll: true });
+            }
+        }
+    }, [bookId]);
+    const restoredFullContentsFocus = useRef(false);
+    const restoreFullContentsFocus = useCallback((node: HTMLDivElement | null) => {
+        const saved = readHistoryState().wordWeftStoryContents;
+        if (!node || restoredFullContentsFocus.current || saved?.bookId !== bookId || saved.source !== 'full' || typeof saved.focusChapterId !== 'string') return;
+        const link = Array.from(node.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter]'))
+            .find(candidate => candidate.dataset.contentsChapter === saved.focusChapterId);
+        if (!link) return;
+        restoredFullContentsFocus.current = true;
+        // RouteSurface preserves an intentional focus move instead of restoring
+        // the window scroll, so bring the keyboard's destination into view here.
+        link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        link.focus({ preventScroll: true });
+    }, [bookId]);
+    const [contentsQuery, setContentsQuery] = useState(() => {
+        const saved = readHistoryState().wordWeftStoryChapterSearch;
+        return saved?.bookId === bookId && typeof saved.query === 'string' ? saved.query : '';
+    });
+    const contentsSearchRef = useRef<HTMLInputElement | null>(null);
+    const chapterGuideHeadingRef = useRef<HTMLHeadingElement | null>(null);
+    const setChapterSearch = (query: string) => {
+        setContentsQuery(query);
+        updateHistoryState({ wordWeftStoryChapterSearch: query ? { bookId, query } : undefined });
+    };
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -203,18 +276,61 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // the viewer's access should reload the story's account-specific data.
     const bookAccessKey = JSON.stringify([bookId, currentUser?.id ?? null, currentUser?.dateOfBirth ?? null, currentUser?.allowMatureContent ?? false]);
     const [loadedBookAccessKey, setLoadedBookAccessKey] = useState<string | null>(null);
-    const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
+
+    const [relatedAttempt, setRelatedAttempt] = useState(0);
+    const relatedAuthorId = !isLoading && loadedBookAccessKey === bookAccessKey ? book?.author.id : undefined;
+    const relatedKey = JSON.stringify([bookAccessKey, relatedAuthorId, loadAttempt, relatedAttempt]);
+    const [relatedResult, setRelatedResult] = useState<{ key: string; books: Book[]; failed: boolean } | null>(null);
+    const currentRelated = relatedResult?.key === relatedKey ? relatedResult : null;
+    const authorBooks = currentRelated?.books ?? [];
 
     const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-    const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
+    const readerId = currentUser?.id;
+    const [progressAttempt, setProgressAttempt] = useState(0);
+    const progressKey = JSON.stringify([readerId, bookId, loadAttempt, progressAttempt]);
+    const [progressResult, setProgressResult] = useState<{
+        key: string;
+        progress: BookProgress | null;
+        failed: boolean;
+    } | null>(null);
+    const currentProgress = readerId && progressResult?.key === progressKey ? progressResult : null;
+    const readingProgress = currentProgress?.progress ?? null;
+    const progressLoading = Boolean(readerId && !currentProgress);
 
     const [allReviews, setAllReviews] = useState<Review[]>([]);
     const [reviewsLoading, setReviewsLoading] = useState(true);
     const [reviewsError, setReviewsError] = useState('');
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
-    const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>('Chapters');
+    const [activeTab, setActiveTab] = useState<StoryGuideTab>(() => {
+        const saved = readHistoryState().wordWeftStoryTab;
+        if (saved?.bookId === bookId && STORY_GUIDE_TABS.includes(saved.tab)) return saved.tab;
+        return new URLSearchParams(window.location.search).get('tab') === 'reviews' ? 'Reviews' : 'Chapters';
+    });
+    const focusReviewEntry = useRef(activeTab === 'Reviews'
+        && new URLSearchParams(window.location.search).get('tab') === 'reviews'
+        && readHistoryState().wordWeftStoryTab?.bookId !== bookId);
+    const placeReviewHeading = useCallback((node: HTMLHeadingElement | null) => {
+        if (!node || !focusReviewEntry.current) return;
+        focusReviewEntry.current = false;
+        updateHistoryState({ wordWeftStoryTab: { bookId, tab: 'Reviews' } });
+        node.scrollIntoView({ block: 'center', behavior: 'instant' });
+        node.focus({ preventScroll: true });
+    }, [bookId]);
+    const [hasOpenedReviews, setHasOpenedReviews] = useState(activeTab === 'Reviews');
+    const selectStoryTab = (tab: StoryGuideTab) => {
+        setActiveTab(tab);
+        if (tab === 'Reviews') setHasOpenedReviews(true);
+        updateHistoryState({ wordWeftStoryTab: { bookId, tab } });
+    };
+    const reviewsRequested = hasOpenedReviews && Boolean(book) && loadedBookAccessKey === bookAccessKey;
+    const requestStorySignIn = () => {
+        navigatePath('/auth');
+        if (window.location.pathname === '/auth') {
+            updateHistoryState({ wordWeftStoryAuth: { bookId, tab: activeTab } });
+        }
+    };
     const [userRating, setUserRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [userComment, setUserComment] = useState('');
@@ -310,7 +426,6 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     useEffect(() => {
         let active = true;
         setBook(null);
-        setAuthorBooks([]);
         setIsLoading(true);
         setLoadError(null);
         api.getBookById(bookId).then(fetchedBook => {
@@ -319,7 +434,6 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setLoadedBookAccessKey(bookAccessKey);
             if (fetchedBook) {
                 trackEvent('content', 'book_view', fetchedBook.title, undefined, { bookId, authorId: fetchedBook.author.id, genre: fetchedBook.genres[0] });
-                api.getBooksByAuthor(fetchedBook.author.id, fetchedBook.id).then(result => { if (active) setAuthorBooks(result); }).catch(() => {});
             }
             setIsLoading(false);
         }).catch((error) => { if (active) { setBook(null); setLoadedBookAccessKey(bookAccessKey); setLoadError(error instanceof Error ? error.message : 'This story could not be loaded.'); setIsLoading(false); } });
@@ -327,6 +441,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }, [bookAccessKey, loadAttempt]);
 
     useEffect(() => {
+        if (!relatedAuthorId) return;
+        let active = true;
+        api.getBooksByAuthor(relatedAuthorId, bookId)
+            .then(books => { if (active) setRelatedResult({ key: relatedKey, books, failed: false }); })
+            .catch(() => { if (active) setRelatedResult({ key: relatedKey, books: [], failed: true }); });
+        return () => { active = false; };
+    }, [bookId, relatedAuthorId, relatedKey]);
+
+    useEffect(() => {
+        if (!reviewsRequested) return;
         let active = true;
         setAllReviews([]);
         setReviewsLoading(true);
@@ -335,31 +459,39 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             .catch(error => { if (active) setReviewsError(error instanceof Error ? error.message : 'Reviews could not be loaded.'); })
             .finally(() => { if (active) setReviewsLoading(false); });
         return () => { active = false; };
-    }, [bookId, loadAttempt, reviewsAttempt]);
+    }, [bookId, loadAttempt, reviewsAttempt, reviewsRequested]);
 
     useEffect(() => {
+        if (!readerId) return;
         let active = true;
-        setReadingProgress(null);
-        if (currentUser) {
-            api.getReadingProgressForBook(currentUser.id, bookId).then(result => { if (active) setReadingProgress(result); }).catch(() => {});
-        }
-        return () => { active = false; };
-    }, [currentUser?.id, bookId, loadAttempt]);
-
-    useEffect(() => book ? applyBookMetadata(book) : undefined, [book]);
-
-    useEffect(() => {
-        if (!currentUser) return;
-        let active = true;
+        let updatedByEvent = false;
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 8000);
         const refresh = (event: Event) => {
             const detail = (event as CustomEvent).detail;
-            if (detail?.userId === currentUser.id && detail?.bookId === bookId) {
-                if (active) setReadingProgress(detail.progress);
+            if (active && detail?.userId === readerId && detail?.bookId === bookId) {
+                updatedByEvent = true;
+                setProgressResult({ key: progressKey, progress: detail.progress, failed: false });
             }
         };
         window.addEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh);
-        return () => { active = false; window.removeEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh); };
-    }, [currentUser?.id, bookId]);
+        api.getReadingProgressForBook(readerId, bookId, controller.signal)
+            .then(progress => {
+                if (active && !updatedByEvent) setProgressResult({ key: progressKey, progress, failed: false });
+            })
+            .catch(() => {
+                if (active && !updatedByEvent) setProgressResult({ key: progressKey, progress: null, failed: true });
+            })
+            .finally(() => window.clearTimeout(timeout));
+        return () => {
+            active = false;
+            window.clearTimeout(timeout);
+            controller.abort();
+            window.removeEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh);
+        };
+    }, [readerId, bookId, progressKey]);
+
+    useEffect(() => book ? applyBookMetadata(book) : undefined, [book]);
 
     useEffect(() => {
         if (currentUserReview) {
@@ -391,7 +523,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const handleToggleLibrary = async () => {
         if (!currentUser || !book) {
-            window.location.hash = '/auth';
+            requestStorySignIn();
             return;
         }
 
@@ -425,7 +557,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleReadClick = () => {
-        if (!book) return;
+        if (!book || progressLoading) return;
         const startChapter = resumeChapterIndex(book.chapters, readingProgress);
         if (startChapter === null) return;
         trackEvent('reading', 'start_reading', book.title, undefined, { bookId: book.id, chapterIndex: startChapter });
@@ -437,6 +569,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         openReaderFromStory(book.id, chapterIndex, book.chapters[chapterIndex]?.id);
     }
 
+    const applyReviewList = (reviews: Review[]) => {
+        setAllReviews(reviews);
+        const count = reviews.length;
+        const rating = count ? Math.round(reviews.reduce((sum, review) => sum + review.rating, 0) / count * 10) / 10 : 0;
+        setBook(current => current?.id === bookId ? { ...current, rating, reviewsCount: count } : current);
+    };
+
     const handleSubmitReview = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!currentUser || userRating === 0 || !userComment.trim() || pendingAction) return;
@@ -445,7 +584,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         try {
             const updatedReviews = await api.submitReview(currentUser.id, bookId, userRating, userComment.trim());
             trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: userComment.trim().length });
-            setAllReviews(updatedReviews);
+            applyReviewList(updatedReviews);
             setIsEditingReview(false);
             setIsReviewComposeOpen(false);
             setShowReviewShareNudge(true);
@@ -463,7 +602,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setActionError(null);
         try {
             const updatedReviews = await api.deleteReview(currentUser.id, bookId);
-            setAllReviews(updatedReviews);
+            applyReviewList(updatedReviews);
             setUserRating(0);
             setUserComment('');
             setConfirmation(null);
@@ -477,12 +616,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleReplyToReview = async (reviewId: string, content: string) => {
         if (!currentUser) return;
         const updatedReviews = await api.replyToReview(currentUser.id, bookId, reviewId, content);
-        setAllReviews(updatedReviews);
+        const updatedThread = updatedReviews.find(review => review.id === reviewId);
+        if (!updatedThread) throw new Error('The review thread could not be refreshed.');
+        // Replies in different threads can finish in any order. Apply only the matching thread.
+        setAllReviews(current => current.map(review => review.id === reviewId ? updatedThread : review));
     };
 
     const handleToggleChapterLike = async (chapterId: string) => {
         if (!currentUser || !book) {
-            window.location.hash = '/auth';
+            requestStorySignIn();
             return;
         }
 
@@ -547,8 +689,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     );
     const isFinished = isReadingFinished(book.chapters, readingProgress);
     const resumeIndex = resumeChapterIndex(book.chapters, readingProgress);
-    const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
-    const storySummary = book.description?.trim() || book.summary;
+    const mainButtonText = resumeIndex === null ? 'Chapters coming soon'
+        : progressLoading ? 'Finding your place…'
+        : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
+    const storySummary = book.description?.trim() || book.summary?.trim() || 'No synopsis has been added yet.';
+    const matchesChapter = manuscriptChapterMatcher(contentsQuery);
+    const chapterResults = book.chapters
+        .map((chapter, index) => ({ chapter, index }))
+        .filter(({ chapter, index }) => matchesChapter(chapterDisplayTitle(chapter.title, index), index + 1));
 
     return (
         <div className="ww-story-page ww-story-v2">
@@ -563,7 +711,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{book.title}</h2>
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
-                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : window.location.hash = '/auth'} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
+                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : requestStorySignIn()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
                         <button className="ww-story-header-icon" aria-label="Share this book" onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>
@@ -590,7 +738,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1>{book.title}</h1>
                         <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(book.author.id)}`}><ResilientImage src={book.author.avatarUrl} alt="" fallbackLabel={book.author.name} className="w-11 h-11 rounded-full" /><span><strong>{book.author.name}</strong><small>Writer</small></span></a>
-                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || progressLoading}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        {resumeIndex !== null && currentProgress?.failed && (
+                            <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-text-body dark:text-dark-text-body">
+                                <p role="status">Your saved reading position couldn’t be loaded.</p>
+                                <button type="button" className="min-h-11 underline" onClick={() => setProgressAttempt(value => value + 1)}>Retry reading progress</button>
+                            </div>
+                        )}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         <div className={`ww-story-summary ${isSummaryExpanded ? 'is-expanded' : ''}`}><p>{storySummary}</p>{storySummary.length > 240 && <button type="button" aria-expanded={isSummaryExpanded} onClick={() => setIsSummaryExpanded(value => !value)}>{isSummaryExpanded ? 'Show less' : 'Read full synopsis'}</button>}</div>
                         {book.tags?.filter(tag => !book.genres.includes(tag)).length > 0 && <div className="ww-story-tag-list">{book.tags.filter(tag => !book.genres.includes(tag)).map(tag => <a key={tag} href={`/tag/${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>}
@@ -603,16 +757,52 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
-                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={readingProgress?.chapters?.[chapter.id]?.progress || 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => { setActiveTab('Chapters'); requestAnimationFrame(() => document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button></aside>
+                    <aside className="ww-story-contents-rail" aria-label="Table of contents">
+                        <span className="ww-page-eyebrow">Table of contents</span>
+                        <h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>
+                        <p>{book.chapters.length ? 'Read in chapter order' : 'No chapters have been released yet.'}</p>
+                        {book.chapters.length > 0 && <div className="ww-story-contents-scroll" ref={restoreContentsScroll} role="region" aria-label="Chapter list" tabIndex={0}>
+                            {book.chapters.map((chapter, index) => (
+                                <ChapterItem
+                                    key={chapter.id}
+                                    bookId={book.id}
+                                    chapter={chapter}
+                                    index={index}
+                                    progress={readingProgress?.chapters?.[chapter.id]?.progress || 0}
+                                    current={hasStartedReading && !isFinished && resumeIndex === index}
+                                    onRead={(keyboardActivation) => {
+                                        updateHistoryState({ wordWeftStoryContents: {
+                                            bookId: book.id,
+                                            source: 'rail',
+                                            scrollTop: contentsScrollRef.current?.scrollTop ?? 0,
+                                            focusChapterId: keyboardActivation ? chapter.id : null,
+                                        } });
+                                        handleReadChapterClick(index);
+                                    }}
+                                    onToggleLike={handleToggleChapterLike}
+                                    isLikePending={pendingChapterLikes.has(chapter.id)}
+                                />
+                            ))}
+                        </div>}
+                        {book.chapters.length > 0 && <button type="button" className="ww-story-view-contents" onClick={() => {
+                            selectStoryTab('Chapters');
+                            requestAnimationFrame(() => {
+                                const heading = chapterGuideHeadingRef.current;
+                                if (!heading) return;
+                                heading.focus({ preventScroll: true });
+                                heading.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+                            });
+                        }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}
+                    </aside>
                 </section>
 
                 {/* Tab Navigation */}
                 <div id="story-guide-tabs" className="ww-story-tabs flex border-b border-gray-200 dark:border-dark-border mb-8 max-w-4xl mx-auto">
-                    {(['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const).map((tab) => {
+                    {STORY_GUIDE_TABS.map((tab) => {
                         const btn = (
                             <button
                                 key={tab}
-                                onClick={() => setActiveTab(tab)}
+                                onClick={() => selectStoryTab(tab)}
                                 aria-pressed={activeTab === tab}
                                 className={`px-6 py-3 font-sans font-medium text-sm transition-colors border-b-2 ${activeTab === tab
                                     ? 'border-accent text-accent'
@@ -635,10 +825,26 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                 <div className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
                     {activeTab === 'Chapters' && (
-                        <section className="animate-fade-in">
-                            <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
-                            <div className="ww-story-full-contents">
-                                {book.chapters.map((chapter, i) => {
+                        <section className="animate-fade-in" aria-labelledby="story-chapter-guide">
+                            <h3 id="story-chapter-guide" tabIndex={-1} ref={chapterGuideHeadingRef} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
+                            {book.chapters.length > 0 && (
+                                <div className="ww-story-contents-search">
+                                    <label htmlFor="story-chapter-search">Find a chapter</label>
+                                    <input id="story-chapter-search" ref={contentsSearchRef} type="search" placeholder="Title or chapter number"
+                                        value={contentsQuery} onChange={event => setChapterSearch(event.target.value)} />
+                                </div>
+                            )}
+                            {book.chapters.length === 0 && <div className="ww-story-full-contents py-5">
+                                <p>No chapters are available to read yet.</p>
+                                <a className="underline inline-block mt-2" href="/category">Discover other stories</a>
+                            </div>}
+                            {book.chapters.length > 0 && contentsQuery.trim() && <p className="ww-story-contents-result-count" role="status">
+                                {chapterResults.length ? `${chapterResults.length} of ${book.chapters.length} chapters` : 'No chapters match.'}
+                            </p>}
+                            {book.chapters.length > 0 && contentsQuery.trim() && !chapterResults.length && <button type="button" className="underline mb-4"
+                                onClick={() => { setChapterSearch(''); contentsSearchRef.current?.focus(); }}>Clear chapter search</button>}
+                            {chapterResults.length > 0 && <div className="ww-story-full-contents" ref={restoreFullContentsFocus}>
+                                {chapterResults.map(({ chapter, index: i }) => {
                                     const chapterProgress = readingProgress?.chapters?.[chapter.id]?.progress || 0;
                                     return (
                                         <ChapterItem
@@ -648,13 +854,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             index={i}
                                             progress={chapterProgress}
                                             current={hasStartedReading && !isFinished && resumeIndex === i}
-                                            onRead={() => handleReadChapterClick(i)}
+                                            onRead={keyboardActivation => {
+                                                updateHistoryState({ wordWeftStoryContents: {
+                                                    bookId: book.id,
+                                                    source: 'full',
+                                                    scrollTop: contentsScrollRef.current?.scrollTop ?? 0,
+                                                    focusChapterId: keyboardActivation ? chapter.id : null,
+                                                } });
+                                                handleReadChapterClick(i);
+                                            }}
                                             onToggleLike={handleToggleChapterLike}
                                             isLikePending={pendingChapterLikes.has(chapter.id)}
                                         />
                                     )
                                 })}
-                            </div>
+                            </div>}
                         </section>
                     )}
 
@@ -665,13 +879,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     )}
 
                     {activeTab === 'Story Bible' && <ReaderStoryBible bookId={bookId} chapters={book.chapters} refreshKey={currentUser?.id || 'guest'} />}
-                    {activeTab === 'Reviews' && (
-                        <section className="animate-fade-in" aria-busy={reviewsLoading}>
-                            <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6">Community Reviews</h3>
+                    {hasOpenedReviews && (
+                        <section className="animate-fade-in" hidden={activeTab !== 'Reviews'} aria-busy={reviewsLoading}>
+                            <h3 tabIndex={-1} ref={placeReviewHeading} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6">Community Reviews</h3>
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" className="v2-button secondary" onClick={() => setReviewsAttempt(value => value + 1)}>Retry reviews</button></div>}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button onClick={() => window.location.hash = '/auth'}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => { setIsEditingReview(true); setIsReviewComposeOpen(true); }} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div className="flex items-center">{[...Array(5)].map((_, index) => <StarIcon key={index} className={`w-4 h-4 ${index < currentUserReview.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}</div><p>{currentUserReview.comment}</p></div> : <div><p>What stayed with you?</p><button onClick={() => { setIsEditingReview(false); setIsReviewComposeOpen(true); }}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button onClick={requestStorySignIn}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => { setIsEditingReview(true); setIsReviewComposeOpen(true); }} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div className="flex items-center">{[...Array(5)].map((_, index) => <StarIcon key={index} className={`w-4 h-4 ${index < currentUserReview.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}</div><p>{currentUserReview.comment}</p></div> : <div><p>What stayed with you?</p><button onClick={() => { setIsEditingReview(false); setIsReviewComposeOpen(true); }}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
                             </div>}
 
                             {/* Other Reviews */}
@@ -692,14 +906,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <AdUnit format="article" />
 
                 {/* More from author */}
-                {authorBooks.length > 0 && (
-                    <section className="max-w-6xl mx-auto">
-                        <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">More from {book.author.name}</h3>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-                            {authorBooks.map(b => (
-                                <BookCard key={b.id} book={b} onClick={() => window.location.hash = `/book/${b.id}`} />
-                            ))}
-                        </div>
+                {relatedAuthorId && (!currentRelated || currentRelated.failed || authorBooks.length > 0) && (
+                    <section className="max-w-6xl mx-auto" aria-labelledby="story-author-shelf">
+                        <h3 id="story-author-shelf" className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">More from {book.author.name}</h3>
+                        {!currentRelated ? <p role="status">Loading more stories…</p> : currentRelated.failed ? (
+                            <div>
+                                <p role="status">More stories by this author couldn’t be loaded.</p>
+                                <button type="button" className="underline mt-2" onClick={() => setRelatedAttempt(attempt => attempt + 1)}>Retry author shelf</button>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
+                                {authorBooks.map(b => (
+                                    <BookCard key={b.id} book={b} onClick={() => window.location.hash = `/book/${encodeURIComponent(b.id)}`} />
+                                ))}
+                            </div>
+                        )}
                     </section>
                 )}
             </div>

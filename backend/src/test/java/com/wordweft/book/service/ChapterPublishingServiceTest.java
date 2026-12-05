@@ -226,13 +226,75 @@ class ChapterPublishingServiceTest {
         chapter.setStatus("published");
         chapter.setPublishedAt(NOW.minusSeconds(60));
         book.setChapters(List.of(chapter, later));
+        var revisions = mock(com.wordweft.manuscript.service.ChapterRevisionService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "chapterRevisions", revisions);
+        when(revisions.capture("author-1", book, chapter, "STATUS_CHANGE", true)).thenAnswer(invocation -> {
+            assertEquals("published", chapter.getStatus());
+            return Optional.empty();
+        });
 
         service.unpublishChapter("author-1", "book-1", "chapter-1");
 
+        verify(revisions).capture("author-1", book, chapter, "STATUS_CHANGE", true);
         assertEquals("draft", chapter.getStatus());
         assertEquals("draft", later.getStatus());
         assertNull(chapter.getPublishedAt());
         assertNull(later.getPublishedAt());
+    }
+
+    @Test
+    void unpublishingAnAlreadyPrivateChapterDoesNotChangeItsRevisionOrWrite() {
+        chapter.setStatus("draft");
+        chapter.setEditRevision(7);
+
+        assertSame(book, service.unpublishChapter("author-1", "book-1", "chapter-1"));
+
+        assertEquals("draft", chapter.getStatus());
+        assertEquals(7L, chapter.getEditRevision());
+        verify(books, never()).save(any());
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void unpublishingStopsWhenAnotherChapterIsReleasedAfterConfirmation() {
+        chapter.setStatus("published");
+        Chapter later = new Chapter();
+        later.setId("chapter-2");
+        later.setStatus("published");
+        book.setChapters(List.of(chapter, later));
+        var original = new ChapterPublishingService.WithdrawalImpact(
+                List.of(new ChapterPublishingService.WithdrawalChapter("chapter-1", "published", null)), true);
+
+        var conflict = assertThrows(ResponseStatusException.class,
+                () -> service.unpublishChapter("author-1", "book-1", "chapter-1", original));
+
+        assertEquals(409, conflict.getStatusCode().value());
+        assertEquals("published", chapter.getStatus());
+        assertEquals("published", later.getStatus());
+        verify(books, never()).save(any());
+        verifyNoInteractions(notifications);
+
+        var reviewed = new ChapterPublishingService.WithdrawalImpact(List.of(
+                new ChapterPublishingService.WithdrawalChapter("chapter-1", "published", null),
+                new ChapterPublishingService.WithdrawalChapter("chapter-2", "published", null)), true);
+        service.unpublishChapter("author-1", "book-1", "chapter-1", reviewed);
+        assertEquals("draft", chapter.getStatus());
+        assertEquals("draft", later.getStatus());
+        verify(books).save(book);
+    }
+
+    @Test
+    void staleUnpublishKeepsAReplacementSchedule() {
+        var scheduledAt = NOW.plusSeconds(600);
+        chapter.setStatus("scheduled");
+        chapter.setScheduledAt(scheduledAt);
+
+        service.unpublishChapter("author-1", "book-1", "chapter-1");
+
+        assertEquals("scheduled", chapter.getStatus());
+        assertEquals(scheduledAt, chapter.getScheduledAt());
+        verify(books, never()).save(any());
+        verifyNoInteractions(notifications);
     }
 
     @Test

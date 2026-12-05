@@ -75,6 +75,7 @@ export interface Chapter {
   editRevision?: number;
   scheduledAt?: string | null;
   publishedAt?: string | null;
+  publicationPositionLocked?: boolean;
   hasUnpublishedChanges?: boolean;
   // Stats
   viewCount: number;
@@ -454,6 +455,7 @@ export type NavigateTo = (page: Page) => void;
 export interface ChapterProgress {
   progress: number; // 0-100
   scrollPosition: number;
+  paragraphIndex?: number | null;
 }
 
 export interface BookProgress {

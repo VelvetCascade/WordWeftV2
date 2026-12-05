@@ -1,14 +1,13 @@
 
 import React, { useEffect, useState } from 'react';
 import type { AppNotification, NavigateTo } from '../types';
-import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
-import { notificationCopy } from '../utils/notificationPresentation';
+import { notificationCopy, notificationTarget } from '../utils/notificationPresentation';
 import '../styles/notification-toast.css';
 
 interface NotificationToastProps {
     notification: AppNotification | null;
     onDismiss: () => void;
+    onMarkRead: (id: string) => void;
     onNavigate: NavigateTo;
 }
 
@@ -28,7 +27,7 @@ const getNotificationIcon = (type: string): string => {
     }
 };
 
-export const NotificationToast: React.FC<NotificationToastProps> = ({ notification, onDismiss, onNavigate }) => {
+export const NotificationToast: React.FC<NotificationToastProps> = ({ notification, onDismiss, onMarkRead, onNavigate }) => {
     const [isVisible, setIsVisible] = useState(false);
 
     useEffect(() => {
@@ -44,26 +43,10 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     const { actor, message } = notificationCopy(notification);
 
     const handleClick = () => {
+        if (!notification.read) onMarkRead(notification.id);
         onDismiss();
-        const postId = communityNotificationPostId(notification);
-        if (postId) { onNavigate({ name: 'community-post', postId }); return; }
-        // Navigate based on type
-        switch (notification.type) {
-            case 'NEW_FOLLOWER':
-                onNavigate({ name: 'author', authorId: notification.entityId });
-                break;
-            case 'NEW_COMMENT':
-            case 'COMMENT_REPLY':
-            case 'AUTHOR_NEW_CHAPTER':
-                if (notification.metadata?.bookId) {
-                    onNavigate({ name: 'book-details', bookId: notification.metadata.bookId });
-                }
-                break;
-            case 'AUTHOR_NEW_STORY':
-            case 'BOOK_UPDATE':
-                onNavigate({ name: 'book-details', bookId: notification.entityId });
-                break;
-        }
+        const target = notificationTarget(notification);
+        if (target) onNavigate(target);
     };
 
     return (

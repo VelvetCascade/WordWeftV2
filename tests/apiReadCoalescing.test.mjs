@@ -164,7 +164,7 @@ test('autocomplete and full search use the current viewer session without cachin
         h.storage.set('wordweft_jwt', 'adult-session');
         assert.equal((await h.api.searchAutocomplete('Gatsby')).books[0].id, 'classics-great-gatsby');
         assert.equal((await h.api.searchFull('Gatsby')).books.items[0].id, 'classics-great-gatsby');
-        h.storage.remove('wordweft_jwt');
+        h.storage.delete('wordweft_jwt');
         assert.equal((await h.api.searchAutocomplete('Gatsby')).books.length, 0);
         assert.equal((await h.api.searchFull('Gatsby')).books.items.length, 0);
         assert.deepEqual(h.requests.map(request => request.init.headers.Authorization),

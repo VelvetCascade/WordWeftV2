@@ -79,7 +79,7 @@ test('sign-in retains the exact opening and taste and confirms the requested lik
   await expect(page.getByRole('button', { name: 'Show a shorter opening', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('button', { name: 'Not for me', exact: true }).click();
   await expect(page.locator('.wv-hook-card h2')).toHaveText(state.other.title);
-  await page.getByRole('button', { name: 'Open story', exact: true }).click();
+  await page.getByRole('link', { name: 'Open story', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/book/${state.other.bookId}$`));
   await expect(page.locator('.ww-story-v2')).toBeVisible();
 });

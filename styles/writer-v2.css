@@ -140,7 +140,7 @@
 .ww-writer-v2 .ww-create-cover .ww-create-section-heading h2 { font: 500 15px/1.3 Rubik,sans-serif !important; }
 .ww-writer-v2 .ww-create-cover .ww-create-section-heading p { font-size: 13px; line-height: 1.6; }
 .ww-writer-v2 .ww-create-cover img[alt=Preview] { width: 190px !important; border-radius: 5px !important; box-shadow: none; }
-.ww-writer-v2 .ww-create-cover label[for^=image-upload] { background: var(--studio-paper) !important; border: 1px solid var(--studio-line) !important; border-radius: 6px !important; font-size: 13px !important; }
+.ww-writer-v2 .ww-create-cover .ww-image-upload-choose { background: var(--studio-paper) !important; border: 1px solid var(--studio-line) !important; border-radius: 6px !important; font-size: 13px !important; }
 .ww-writer-v2 .ww-create-cover .text-xs { font-size: 12px !important; }
 .ww-writer-v2 .ww-create-disclosure { padding: 15px 0; border: 0; background: transparent; box-shadow: none; }
 .ww-writer-v2 .ww-create-disclosure strong { font-size: 14px; }

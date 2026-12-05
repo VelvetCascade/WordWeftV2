@@ -139,3 +139,18 @@ test('overlapping later-chapter saves retain the failure of the earlier in-fligh
         assert.equal(JSON.parse(h.storage.get('ww_reading_pending_v1:A:book')).snapshots[0].chapterId, 'one');
     } finally { h.dispose(); }
 });
+
+test('the reader can reuse a known position only for the current account and story', async () => {
+    let calls = 0;
+    const h = harness(() => { calls++; return Promise.resolve(json(oldProgress)); });
+    try {
+        await h.as('A');
+        await h.api.getReadingProgressForBook('A', 'book');
+        assert.equal(h.api.getCachedReadingProgressForBook('A', 'book').chapters.one.scrollPosition, 500);
+        assert.equal(h.api.getCachedReadingProgressForBook('A', 'other-book'), null);
+        await h.as('B');
+        assert.equal(h.api.getCachedReadingProgressForBook('A', 'book'), null);
+        assert.equal(h.api.getCachedReadingProgressForBook('B', 'book'), null);
+        assert.equal(calls, 1);
+    } finally { h.dispose(); }
+});

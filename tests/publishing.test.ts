@@ -42,3 +42,17 @@ test('one publication label includes the scheduled date timezone and relative ti
     assert.equal(publicationStatusLabel({ status: 'draft' }), 'Private draft');
     assert.match(publicationStatusLabel({ status: 'published', publishedAt: '2026-10-03T15:00:00Z' }), /^Published ·/);
 });
+
+test('release scheduling does not silently move a skipped or repeated local time', () => {
+    const originalTimezone = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+        assert.throws(() => toUtcSchedule('2027-03-14T02:30', new Date('2027-03-01T12:00:00Z')), /does not exist/i);
+        assert.throws(() => toUtcSchedule('2027-11-07T01:30', new Date('2027-11-01T12:00:00Z')), /occurs twice/i);
+        assert.equal(toUtcSchedule('2027-03-14T03:30', new Date('2027-03-01T12:00:00Z')), '2027-03-14T07:30:00.000Z');
+        assert.equal(toUtcSchedule('2027-11-07T02:30', new Date('2027-11-01T12:00:00Z')), '2027-11-07T07:30:00.000Z');
+    } finally {
+        if (originalTimezone === undefined) delete process.env.TZ;
+        else process.env.TZ = originalTimezone;
+    }
+});

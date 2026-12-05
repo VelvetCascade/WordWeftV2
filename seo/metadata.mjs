@@ -11,6 +11,8 @@ export const chapterPath = (bookId, chapterId) => `${bookPath(bookId)}/chapter/$
 export const authorPath = id => `/author/${segment(id)}`;
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);
 export const publicChapters = book => (book?.chapters || []).filter(ch => ch.status === 'published');
+export const chapterDisplayTitle = (title, index) =>
+  (typeof title === 'string' ? title.trim() : '') || `Chapter ${index + 1}`;
 
 export function parseRoute(input) {
   try {
@@ -57,15 +59,18 @@ export function metadataFor(route, data = null) {
     const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: book.title, description, url: SITE_ORIGIN + bookPath(book.id), image, author: { '@type': 'Person', name: author.name, url: SITE_ORIGIN + authorPath(author.id || book.authorId) }, genre: book.genres || [], keywords: (book.tags || []).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
     const crumbs = [['Home', '/'], ['Stories', '/category'], [book.title, bookPath(book.id)]];
     if (route.kind === 'chapter') {
-      const chapter = publicChapters(book).find(ch => ch.id === route.chapterId);
+      const chapters = publicChapters(book);
+      const chapterIndex = chapters.findIndex(ch => ch.id === route.chapterId);
+      const chapter = chapters[chapterIndex];
       if (!chapter) return metadataFor({ kind: 'missing', path });
-      title = `${chapter.title} — ${book.title} | WordWeft`;
+      const chapterTitle = chapterDisplayTitle(chapter.title, chapterIndex);
+      title = `${chapterTitle} — ${book.title} | WordWeft`;
       // Use the synopsis for snippets so chapter spoilers aren't used as the description.
-      description = excerpt(`Read ${chapter.title} from ${book.title} by ${author.name}. ${plainText(book.summary)}`);
+      description = excerpt(`Read ${chapterTitle} from ${book.title} by ${author.name}. ${plainText(book.summary)}`);
       type = 'article';
       graph = [{
         '@type': 'Chapter',
-        name: chapter.title,
+        name: chapterTitle,
         url: SITE_ORIGIN + path,
         isPartOf: entity,
         author: entity.author,
@@ -73,7 +78,7 @@ export function metadataFor(route, data = null) {
         hasPart: { '@type': 'WebPageElement', cssSelector: '.reader-sign-in-gate', isAccessibleForFree: false },
         ...(chapter.wordCount > 0 ? { wordCount: chapter.wordCount } : {}),
       }];
-      crumbs.push([chapter.title, path]);
+      crumbs.push([chapterTitle, path]);
     } else graph = [entity];
     graph.push(breadcrumbs(crumbs));
   } else if (route.kind === 'author' && data) {
