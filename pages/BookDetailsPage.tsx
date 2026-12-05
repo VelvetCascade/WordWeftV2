@@ -302,6 +302,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
     const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>('Chapters');
     const [hasOpenedReviews, setHasOpenedReviews] = useState(false);
+    const reviewsRequested = hasOpenedReviews && Boolean(book) && loadedBookAccessKey === bookAccessKey;
     const [userRating, setUserRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [userComment, setUserComment] = useState('');
@@ -421,6 +422,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }, [bookId, relatedAuthorId, relatedKey]);
 
     useEffect(() => {
+        if (!reviewsRequested) return;
         let active = true;
         setAllReviews([]);
         setReviewsLoading(true);
@@ -429,7 +431,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             .catch(error => { if (active) setReviewsError(error instanceof Error ? error.message : 'Reviews could not be loaded.'); })
             .finally(() => { if (active) setReviewsLoading(false); });
         return () => { active = false; };
-    }, [bookId, loadAttempt, reviewsAttempt]);
+    }, [bookId, loadAttempt, reviewsAttempt, reviewsRequested]);
 
     useEffect(() => {
         if (!readerId) return;
