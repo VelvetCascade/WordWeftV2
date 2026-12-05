@@ -46,7 +46,7 @@ test('mobile opening and actions fit the first viewport, and taste Save remains 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/hooks');
   await expect(page.locator('.hook-feed-excerpt')).toBeVisible();
-  const button = page.getByRole('button', { name: 'Open story', exact: true });
+  const button = page.getByRole('link', { name: 'Open story', exact: true });
   expect((await page.locator('.hook-feed-excerpt').boundingBox())!.width).toBeGreaterThan(300);
   const box = await button.boundingBox(); expect(box!.y + box!.height).toBeLessThan(780);
   await page.screenshot({ path: `${evidence}/hooks-mobile.png`, fullPage: false });

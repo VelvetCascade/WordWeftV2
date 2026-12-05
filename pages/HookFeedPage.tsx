@@ -11,6 +11,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import '../styles/support-v2.css';
 import '../styles/discovery-controls.css';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
+import { authorPath, bookPath } from '../seo/metadata.mjs';
 
 const SEEN_KEY = 'ww_hook_feed_seen';
 
@@ -219,7 +220,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const openStory = useCallback(() => {
         if (!current) return;
         rememberSeen(current.bookId);
-        navigatePath(`/book/${current.bookId}`);
+        navigatePath(bookPath(current.bookId));
     }, [current, rememberSeen]);
 
     useEffect(() => {
@@ -351,11 +352,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${current.title}`} fallbackLabel={current.title} variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
                         <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{current.chapterTitle}</span><span>{current.readingMinutes} min chapter</span></div>
-                        <h2>{current.title}</h2><a className="wv-hook-author" href={`/author/${current.authorId}`}>by {current.authorName}</a></div>
+                        <h2>{current.title}</h2><a className="wv-hook-author" href={authorPath(current.authorId)}>by {current.authorName}</a></div>
                         {current.matchedGenres.length > 0 && <p className="wv-hook-match">Matched to {current.matchedGenres.join(' + ')}</p>}
                         <HookExcerpt key={current.chapterId} text={current.excerpt} />
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" disabled={likingChapterIds.has(current.chapterId)} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(current.chapterId) ? 'is-liked' : ''}`} aria-pressed={liked.has(current.chapterId)} aria-label={liked.has(current.chapterId) ? 'Unlike this opening' : 'Like this opening'}><Heart size={17} fill={liked.has(current.chapterId) ? 'currentColor' : 'none'} /> {current.likesCount}</button></div>
-                            <div className="wv-hook-actions"><button type="button" onClick={event => advance(event.detail === 0)} className="wv-button"><X size={16} /> Not for me</button><button type="button" onClick={openStory} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></button></div><p className="wv-hook-keyboard">Keyboard: ← skip · → open</p>
+                            <div className="wv-hook-actions"><button type="button" onClick={event => advance(event.detail === 0)} className="wv-button"><X size={16} /> Not for me</button><a href={bookPath(current.bookId)} onClick={event => {
+                                if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) rememberSeen(current.bookId);
+                            }} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></a></div><p className="wv-hook-keyboard">Keyboard: ← skip · → open</p>
                         </div>
                     </div>
                 </article> : !error ? <section className="wv-empty wv-hook-empty"><RotateCcw size={30} aria-hidden="true" /><h2>No more openings for now.</h2><p>Reset your recent history to reshuffle the feed, or choose different genres.</p><div className="wv-actions"><button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button><a href="/category" className="wv-button">Browse stories</a></div></section> : null}
