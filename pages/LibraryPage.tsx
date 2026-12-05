@@ -149,6 +149,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
     useEffect(() => {
         let active = true;
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 8000);
         setLoadError('');
         setIsProgressLoading(true);
         const books = (user.library ?? []).flatMap(shelf => shelf.books);
@@ -161,7 +163,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             else if (started.some(book => book.readingStatus === 'Completed')) setActiveView('finished');
             else setActiveView(started.length ? 'caughtup' : 'saved');
         };
-        api.getAllReadingProgress(user.id)
+        api.getAllReadingProgress(user.id, controller.signal)
             .then(progress => {
                 if (!active) return;
                 setAllProgress(progress);
@@ -178,8 +180,15 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     setLoadError('Your reading progress could not be loaded.');
                 }
             })
-            .finally(() => { if (active) setIsProgressLoading(false); });
-        return () => { active = false; };
+            .finally(() => {
+                window.clearTimeout(timeout);
+                if (active) setIsProgressLoading(false);
+            });
+        return () => {
+            active = false;
+            window.clearTimeout(timeout);
+            controller.abort();
+        };
     }, [user.id, loadAttempt]);
 
     useEffect(() => {

@@ -888,10 +888,10 @@ export function getCachedLibraryReadingProgress(userId: string, bookIds: Iterabl
     return Object.fromEntries(entries);
 }
 
-export async function getAllReadingProgress(userId: string): Promise<Record<string, BookProgress>> {
+export async function getAllReadingProgress(userId: string, signal?: AbortSignal): Promise<Record<string, BookProgress>> {
     const headers = readingSessionHeaders(userId);
     const versions = new Map([...progressStates].map(([key, state]) => [key, state.version]));
-    const response = await fetch(`${API_BASE_URL}/reading/progress`, { headers });
+    const response = await fetch(`${API_BASE_URL}/reading/progress`, { headers, signal });
     if (headers.Authorization !== getHeaders().Authorization) return {};
     const result: Record<string, BookProgress> = await handleResponse(response);
     if (headers.Authorization !== getHeaders().Authorization) return {};
