@@ -41,11 +41,19 @@ for (const surface of ['preview', 'page'] as const) {
             await page.getByRole('button', { name: 'Notifications', exact: true }).click();
             await page.getByRole('dialog', { name: 'Notification preview' }).getByRole('button', { name: /replied to your comment/i }).click();
         } else {
+            await page.getByRole('tab', { name: 'Social', exact: true }).click();
+            await page.getByRole('textbox', { name: 'Search notifications' }).fill('replied');
             await page.getByRole('button', { name: /replied to your comment/i }).click();
         }
         const comments = page.getByRole('dialog', { name: 'Story discussions' });
         await expect(comments.locator('[data-comment-id="notification-comment"]')).toBeFocused({ timeout: 4000 });
         await expect(page).toHaveURL(new RegExp('/book/' + book.id + '/chapter/' + chapter.id));
         expect(acknowledged).toBe(true);
+        if (surface === 'page') {
+            await page.goBack();
+            await expect(page).toHaveURL('/notifications');
+            await expect(page.getByRole('tab', { name: 'Social', exact: true })).toHaveAttribute('aria-selected', 'true', { timeout: 2500 });
+            await expect(page.getByRole('textbox', { name: 'Search notifications' })).toHaveValue('replied');
+        }
     });
 }

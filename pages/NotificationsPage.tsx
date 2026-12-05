@@ -1,12 +1,13 @@
 import { Bell, BookOpen, MessageCircle, CornerDownRight, UserPlus, Settings2, CheckCheck } from 'lucide-react';
 import '../styles/account-v2.css';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { AppNotification, User, NavigateTo, NotificationPreferences } from '../types';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
 import { notificationCopy, groupNotificationDays, notificationAction, notificationTarget } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
 interface NotificationsPageProps {
     currentUser: User | null;
@@ -63,7 +64,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
     onMarkAllRead, unreadCount, hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
-    const [activeFilter, setActiveFilter] = useState('ALL');
+    const [journey] = useState(() => {
+        const saved = readHistoryState().wordWeftNotifications;
+        return currentUser && saved?.userId === currentUser.id ? saved : null;
+    });
+    const journeyUrl = useRef(window.location.href);
+    const [activeFilter, setActiveFilter] = useState<string>(() =>
+        FILTER_TABS.some(tab => tab.key === journey?.filter) ? journey.filter : 'ALL');
     const [verticalFilters, setVerticalFilters] = useState(() => window.matchMedia('(min-width: 1000px)').matches);
     useEffect(() => {
         const query = window.matchMedia('(min-width: 1000px)');
@@ -72,7 +79,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return () => query.removeEventListener('change', sync);
     }, []);
     const { trackEvent } = useAnalytics();
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useState(() => typeof journey?.query === 'string' ? journey.query.slice(0, 200) : '');
+    const viewerId = currentUser?.id;
+    useEffect(() => {
+        if (!viewerId || window.location.href !== journeyUrl.current) return;
+        updateHistoryState({ wordWeftNotifications: { userId: viewerId, filter: activeFilter, query: searchQuery } });
+    }, [viewerId, activeFilter, searchQuery]);
     const [showSettings, setShowSettings] = useState(false);
     const [preferences, setPreferences] = useState<NotificationPreferences>({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
@@ -236,6 +248,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     <input
                         type="text"
                         value={searchQuery}
+                        maxLength={200}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
