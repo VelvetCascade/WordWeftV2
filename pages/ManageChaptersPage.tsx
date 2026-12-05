@@ -313,10 +313,11 @@ const ConfirmDialog: React.FC<{
     confirmLabel?: string;
     processingLabel?: string;
     isProcessing?: boolean;
+    error?: string;
     tone?: 'danger' | 'warning' | 'primary';
     onConfirm: () => void;
     onCancel: () => void;
-}> = ({ isOpen, title, message, confirmLabel = 'Delete', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', onConfirm, onCancel }) => {
+}> = ({ isOpen, title, message, confirmLabel = 'Delete', processingLabel = 'Deleting…', isProcessing = false, error, tone = 'danger', onConfirm, onCancel }) => {
     const dialogRef = useDialog(isOpen, onCancel, !isProcessing);
     if (!isOpen) return null;
     return (
@@ -324,6 +325,7 @@ const ConfirmDialog: React.FC<{
             <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-modal="true" aria-busy={isProcessing}>
                 <h3 className="text-lg font-bold text-text-rich dark:text-dark-text-rich mb-2">{title}</h3>
                 <p className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
+                {error && <p role="alert" className="mb-4 text-sm font-semibold text-danger">{error}</p>}
                 <div className="flex justify-end gap-3">
                     <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">Cancel</button>
                     <button
@@ -550,6 +552,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     useEffect(() => { const sync = () => setActiveTab(readTab()); window.addEventListener('wordweft:navigate', sync); window.addEventListener('popstate', sync); return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); }; }, [bookId]);
     const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string } | null>(null);
     const [showDeleteBookConfirm, setShowDeleteBookConfirm] = useState(false);
+    const [deleteError, setDeleteError] = useState('');
     // W4: Chapter share state
     const [shareChapter, setShareChapter] = useState<Chapter | null>(null);
     // W2: Book publish celebration state
@@ -685,14 +688,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const action = `delete-chapter:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setDeleteError('');
         try {
             const updatedUser = await api.deleteChapter(bookId, chapterId);
             onUserUpdate(updatedUser);
             setDeleteChapterTarget(null);
             setErrorMsg(null);
-        } catch (e: any) {
-            setErrorMsg(e.message || 'The chapter could not be deleted. Please try again.');
-            setTimeout(() => setErrorMsg(null), 5000);
+        } catch (error) {
+            setDeleteError(error instanceof Error ? error.message : 'The chapter could not be deleted. Please try again.');
         } finally {
             setPendingAction(null);
         }
@@ -701,13 +704,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const handleDeleteBook = async () => {
         if (pendingAction) return;
         setPendingAction('delete-book');
+        setDeleteError('');
         try {
             const updatedUser = await api.deleteBook(bookId);
             onUserUpdate(updatedUser);
             window.location.hash = '/write';
-        } catch (e: any) {
-            setErrorMsg(e.message || 'The story could not be deleted. Please try again.');
-            setTimeout(() => setErrorMsg(null), 5000);
+        } catch (error) {
+            setDeleteError(error instanceof Error ? error.message : 'The story could not be deleted. Please try again.');
         } finally {
             setPendingAction(null);
         }
@@ -918,7 +921,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     <button onClick={() => setIsEditModalOpen(true)}>Story details</button>
                     <button onClick={() => navigatePath(`/write/analytics?book=${bookId}`)}>Statistics</button>
                 </nav>
-                <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${book.publicationStatus}`}>{isBookPublished ? 'Published' : 'Private story'}</span><a className="ww-studio-text-link" href={`/book/${book.id}`}>{isBookPublished ? 'Preview story' : 'Preview private story'} <ExternalLink size={16} /></a><DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => setShowPublishStoryDialog(true)} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button><button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button><button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => setShowDeleteBookConfirm(true)} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
+                <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${book.publicationStatus}`}>{isBookPublished ? 'Published' : 'Private story'}</span><a className="ww-studio-text-link" href={`/book/${book.id}`}>{isBookPublished ? 'Preview story' : 'Preview private story'} <ExternalLink size={16} /></a><DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => setShowPublishStoryDialog(true)} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button><button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button><button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => { setDeleteError(''); setShowDeleteBookConfirm(true); }} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
                 {activeTab !== 'chapters' && <div className="ww-manage-guide-note">Private notes stay visible only to you. Public character fields linked in your manuscript appear in the reader’s story guide. Private fields stay hidden; spoiler details follow their reveal rules.</div>}
                 {activeTab === 'chapters' && (
                     <section className="ww-manage-chapters">
@@ -937,7 +940,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     isBusy={pendingAction !== null}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
                                     onCancelSchedule={() => handleCancelSchedule(chapter.id)}
-                                    onDelete={() => setDeleteChapterTarget({ id: chapter.id, title: chapter.title })}
+                                    onDelete={() => { setDeleteError(''); setDeleteChapterTarget({ id: chapter.id, title: chapter.title }); }}
                                     onShare={() => setShareChapter(chapter)}
                                     onDuplicate={() => performChapterAction(chapter.id)}
                                     onMove={direction => performChapterAction(chapter.id, direction)}
@@ -1051,6 +1054,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <ConfirmDialog
                 isOpen={!!deleteChapterTarget}
                 title="Delete Chapter"
+                error={deleteError}
                 message={`Are you sure you want to delete "${deleteChapterTarget?.title}"? This action cannot be undone.`}
                 onConfirm={() => deleteChapterTarget && handleDeleteChapter(deleteChapterTarget.id)}
                 onCancel={() => setDeleteChapterTarget(null)}
@@ -1062,6 +1066,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <ConfirmDialog
                 isOpen={showDeleteBookConfirm}
                 title="Delete Book"
+                error={deleteError}
                 message={`Are you sure you want to delete "${book.title}"? This will permanently remove the book, all its chapters, and all associated data (reviews, comments, reading progress). This action cannot be undone.`}
                 confirmLabel="Delete Book"
                 processingLabel="Deleting story…"
