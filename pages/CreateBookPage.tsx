@@ -41,6 +41,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [genresError, setGenresError] = useState('');
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [isLoadingGenres, setIsLoadingGenres] = useState(true);
+    const [genreAttempt, setGenreAttempt] = useState(0);
     const [genreSearch, setGenreSearch] = useState('');
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
@@ -60,11 +61,19 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     ];
 
     useEffect(() => {
-        api.getGenres().then(fetchedGenres => {
-            setAllGenres(fetchedGenres);
-            setIsLoadingGenres(false);
-        }).catch(() => { setGenresError('Genres could not load. You can add them from story details later.'); setIsLoadingGenres(false); });
-    }, []);
+        let active = true;
+        api.getGenres()
+            .then(fetchedGenres => { if (active) setAllGenres(fetchedGenres); })
+            .catch(() => { if (active) setGenresError('Genres could not load. You can also add them from story details later.'); })
+            .finally(() => { if (active) setIsLoadingGenres(false); });
+        return () => { active = false; };
+    }, [genreAttempt]);
+
+    const retryGenres = () => {
+        setGenresError('');
+        setIsLoadingGenres(true);
+        setGenreAttempt(attempt => attempt + 1);
+    };
 
     const toggleGenre = (genre: string) => {
         setSelectedGenres(prev =>
@@ -129,7 +138,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         }
     };
 
-    const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.toLowerCase()));
+    const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.trim().toLowerCase()));
 
     return (
         <div className="ww-create-book-page">
@@ -189,13 +198,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span>{selectedGenres.length} selected</span></div>
                                 <input id="genre-search" type="search" placeholder="Search genres" value={genreSearch} onChange={e => setGenreSearch(e.target.value)} />
                                 <div className="ww-create-genres">
-                                    {genresError && <p role="alert">{genresError}</p>}
-                                    {isLoadingGenres ? <p>Loading genres…</p> : filteredGenres.map(g => (
+                                    {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <>
+                                        <p role="alert">{genresError}</p>
+                                        <button type="button" onClick={retryGenres}>Retry loading genres</button>
+                                    </> : filteredGenres.length ? filteredGenres.map(g => (
                                         <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={selectedGenres.includes(g) ? 'selected' : ''}>
                                             {selectedGenres.includes(g) && <Check size={13} />}{g}
                                         </button>
-                                    ))}
-                                    {!isLoadingGenres && filteredGenres.length === 0 && <p>No genres match your search.</p>}
+                                    )) : <p>{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available right now.'}</p>}
                                 </div>
                             </div>
                             <div className="ww-create-field"><label htmlFor="story-tags">Tags <small>(optional)</small></label><input id="story-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Homecoming, family, slow burn" /><small>Separate tags with commas to help readers find your story.</small></div>

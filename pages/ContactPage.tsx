@@ -43,6 +43,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [formData, setFormData] = useState({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '', ...initialDraft?.formData });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
+    const confirmationHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (!submitted) return;
+        confirmationHeading.current?.focus({ preventScroll: true });
+        confirmationHeading.current?.scrollIntoView({ block: 'center' });
+    }, [submitted]);
     const [incidentId] = useState(latestSupportIncident);
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -82,7 +88,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     </section>
                     <section className="wv-contact-form" aria-labelledby="help-note">
                         <h2 id="help-note" ref={noteHeading} tabIndex={-1}>Send us a note</h2>
-                        {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>The grievance submission form is available to signed-in users. You can also contact us directly by email.</p><a href="/auth" onClick={event => { if (onSignIn) { event.preventDefault(); onSignIn(); } }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => setSubmitted(false)} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                        {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>The grievance submission form is available to signed-in users. You can also contact us directly by email.</p><a href="/auth" onClick={event => { if (onSignIn) { event.preventDefault(); onSignIn(); } }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1}>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => { setSubmitted(false); jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             <div className="wv-field-pair">
                                 <label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" /></label>
                                 <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={formData.email} onChange={handleChange} required readOnly={!!currentUser.email} aria-describedby={currentUser.email ? "contact-email-note" : undefined} /></label>{currentUser.email && <span className="wv-contact-email-note" id="contact-email-note">Uses the email on your account.</span>}</div>

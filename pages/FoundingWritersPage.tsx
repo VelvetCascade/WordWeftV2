@@ -74,6 +74,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const [reviewing, setReviewing] = useState(false);
   const reviewSection = useRef<HTMLDivElement>(null);
   const [chapterFile, setChapterFile] = useState<File | null>(null);
+  const chapterFileInput = useRef<HTMLInputElement>(null);
   const completedSections = [
     !!(form.fullName && form.email && form.country),
     !!(form.genre && form.storyTitle && form.storyDescription),
@@ -263,7 +264,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea required rows={5} maxLength={1000} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em>{form.storyDescription.length}/1,000</em></label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
-                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" required type="file" accept=".pdf,.docx,.txt" aria-describedby="fw-upload-help" onChange={event => { setChapterFile(event.target.files?.[0] || null); setReviewing(false); setError(''); }} /></label>
+                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" ref={chapterFileInput} required type="file" accept=".pdf,.docx,.txt" aria-describedby="fw-upload-help" onChange={event => { setChapterFile(event.target.files?.[0] || null); setReviewing(false); setError(''); }} /></label>
                       <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${(chapterFile.size / 1024 / 1024).toFixed(2)} MB selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
                       <div className="fw-confirmations"><label><input required type="checkbox" checked={form.chaptersConfirmed} onChange={event => setField('chaptersConfirmed', event.target.checked)} /><span>I confirm that this file contains at least three chapters.</span></label></div>
                     </div>
@@ -288,7 +289,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <label>Leave this field empty<input type="text" name="website_ref_hp" tabIndex={-1} autoComplete="new-password" value={form.website_ref_hp || ''} onChange={event => setField('website_ref_hp', event.target.value)} /></label>
                 </div>
 
-                <FormDraftNotice {...recovery} onDiscard={() => { recovery.discard(); setChapterFile(null); setReviewing(false); setPlannedChapterCountError(false); }} guest={!currentUser} />
+                <FormDraftNotice {...recovery} onDiscard={() => { recovery.discard(); setChapterFile(null); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
                   <h3 id="fw-review-heading">Review your application</h3>
                   <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd><dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>
