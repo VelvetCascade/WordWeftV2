@@ -1,0 +1,14 @@
+/* Spell out the Library's next step on phones instead of leaving a lone icon. */
+@media (max-width: 600px) {
+  .ww-app .ww-library-v2 .ww-library-heading-v2 {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ww-app .ww-library-v2 .ww-library-heading-v2 > a {
+    width: auto;
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: 12px;
+  }
+}
