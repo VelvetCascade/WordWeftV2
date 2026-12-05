@@ -21,6 +21,7 @@ import { ReportModal } from '../components/ReportModal';
 import { goBackOrReplace, openReaderFromStory } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { applyBookMetadata } from '../utils/entityMetadata';
+import { chapterDisplayTitle } from '../seo/metadata.mjs';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
@@ -30,6 +31,7 @@ import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (keyboardActivation: boolean) => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending }) => {
+    const title = chapterDisplayTitle(chapter.title, index);
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
     const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : index === 0 ? 'Start here' : 'Unread';
@@ -38,9 +40,9 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : index + 1}</span>
             <div className="ww-chapter-timeline-content">
                 <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
-                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-contents-chapter={chapter.id} aria-label={`${chapter.title} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0); } }}>{chapter.title}</a> : chapter.title}</h4>
+                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-contents-chapter={chapter.id} aria-label={`${title} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0); } }}>{title}</a> : title}</h4>
                 <div className="ww-chapter-timeline-stats">
-                    <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapter.title}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
+                    <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${title}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
                     <span><EyeIcon className="w-3.5 h-3.5" />{chapter.viewCount.toLocaleString()}</span>
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" />{chapter.commentCount.toLocaleString()}</span>
                     {!!chapter.wordCount && <span>· {Math.max(1, Math.ceil(chapter.wordCount / 230))} min</span>}

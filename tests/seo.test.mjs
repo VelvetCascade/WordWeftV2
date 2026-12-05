@@ -79,6 +79,18 @@ test('chapter URLs use IDs and survive chapter reorder', async () => {
   const old = await response('/read/book/story/chapter/1');
   assert.equal(old.status, 308); assert.equal(old.headers.Location, '/book/story/chapter/second');
 });
+test('an untitled published chapter has a consistent label in SEO HTML and structured data', async () => {
+  const untitled = { ...book, chapters: book.chapters.map(chapter => chapter.id === 'first' ? { ...chapter, title: '   ' } : chapter) };
+  const options = { fetchJson: async () => untitled };
+  const landing = await response('/book/story', options);
+  assert.match(landing.body, /<a href="\/book\/story\/chapter\/first">Chapter 1<\/a> <span>Preview<\/span>/);
+  const article = await response(chapterPath('story', 'first'), options);
+  assert.match(article.body, /<title>Chapter 1 — A &amp; B \| WordWeft<\/title>/);
+  assert.match(article.body, /<h1>Chapter 1<\/h1>/);
+  const meta = metadataFor(parseRoute(chapterPath('story', 'first')), untitled);
+  assert.equal(meta.graph.find(item => item['@type'] === 'Chapter').name, 'Chapter 1');
+  assert.equal(meta.graph.find(item => item['@type'] === 'BreadcrumbList').itemListElement.at(-1).name, 'Chapter 1');
+});
 test('later chapter SEO keeps context and sign-in actions without manuscript text', async () => {
   const result = await response(chapterPath('story', 'second'));
   assert.equal(result.status, 200);
