@@ -1,0 +1,21 @@
+/* Preserve the instruction above the decision field in the dark report queue. */
+.dark .ac-shell .ac-review-form label {
+  color: var(--ac-copy);
+}
+
+/* Keep the action title and a way out visible on short screens. */
+@media (max-height: 480px) {
+  .ac-shell .ac-dialog > .ac-dialog-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-bottom: 10px;
+    background: inherit;
+    border-bottom: 1px solid var(--ac-line);
+  }
+
+  .ac-shell .ac-dialog-header > .ac-dialog-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
