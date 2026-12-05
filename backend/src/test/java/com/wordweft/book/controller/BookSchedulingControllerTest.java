@@ -112,6 +112,34 @@ class BookSchedulingControllerTest {
     }
 
     @Test
+    void separateCreateActionsWithTheSameTitleGetSeparateDrafts() throws Exception {
+        var saves = new java.util.concurrent.atomic.AtomicInteger();
+        when(bookRepository.save(any(com.wordweft.book.model.Book.class))).thenAnswer(invocation -> {
+            var book = invocation.getArgument(0, com.wordweft.book.model.Book.class);
+            book.setId("separate-draft-" + saves.incrementAndGet());
+            return book;
+        });
+        when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author", "writtenBooks", List.of()));
+
+        String draft = "{\"title\":\"Two intentional drafts with one name\"}";
+        String firstRequest = "1c2ce48f-7c03-4ba6-ad4c-a1c5e25f4cee";
+        String secondRequest = "2c2ce48f-7c03-4ba6-ad4c-a1c5e25f4cee";
+        mvc.perform(post("/api/books").with(user(author)).param("draftRequestId", firstRequest)
+                        .contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("separate-draft-1"));
+        mvc.perform(post("/api/books").with(user(author)).param("draftRequestId", secondRequest)
+                        .contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("separate-draft-2"));
+        mvc.perform(post("/api/books").with(user(author)).param("draftRequestId", firstRequest)
+                        .contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("separate-draft-1"));
+        verify(bookRepository, org.mockito.Mockito.times(2)).save(any(com.wordweft.book.model.Book.class));
+    }
+
+    @Test
     void malformedMetadataReturnsBadRequestBeforeWriting() throws Exception {
         mvc.perform(patch("/api/books/book").with(user(author)).contentType("application/json").content("{\"ageRating\":\"invalid\"}"))
                 .andExpect(status().isBadRequest());

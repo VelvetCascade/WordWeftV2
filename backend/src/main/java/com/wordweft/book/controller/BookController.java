@@ -302,21 +302,28 @@ public class BookController {
                 "filename", uploadResult.filename()));
     }
 
-    private static final long BOOK_CREATION_RETRY_WINDOW_MS = 5_000;
-    private record BookCreationAttempt(long timestamp, String createdBookId) {}
+    private static final long LEGACY_BOOK_CREATION_RETRY_WINDOW_MS = 5_000;
+    private static final long IDENTIFIED_BOOK_CREATION_RETRY_WINDOW_MS = 5 * 60_000;
+    private record BookCreationAttempt(long timestamp, String createdBookId, long retryWindowMs) {}
     private final java.util.concurrent.ConcurrentHashMap<String, BookCreationAttempt> bookCreationDebounce = new java.util.concurrent.ConcurrentHashMap<>();
 
     @PostMapping
-    public ResponseEntity<?> createBook(@Valid @RequestBody Book book) {
+    public ResponseEntity<?> createBook(@Valid @RequestBody Book book, @RequestParam(required = false) String draftRequestId) {
         UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication()
                 .getPrincipal();
         String writerId = userDetails.getId();
-        String debounceKey = writerId + ":" + book.getTitle().trim().toLowerCase(java.util.Locale.ROOT);
+        if (draftRequestId != null && !draftRequestId.matches("[a-zA-Z0-9_-]{16,80}")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "This draft request could not be identified. Reopen the form and try again."));
+        }
+        // A new form submission is distinct even when another draft uses the same title.
+        boolean legacy = draftRequestId == null;
+        String debounceKey = writerId + (legacy ? ":title:" + book.getTitle().trim().toLowerCase(java.util.Locale.ROOT) : ":request:" + draftRequestId);
+        long retryWindow = legacy ? LEGACY_BOOK_CREATION_RETRY_WINDOW_MS : IDENTIFIED_BOOK_CREATION_RETRY_WINDOW_MS;
         long now = System.currentTimeMillis();
         bookCreationDebounce.entrySet().removeIf(entry -> entry.getValue().createdBookId() != null
-                && now - entry.getValue().timestamp() >= BOOK_CREATION_RETRY_WINDOW_MS);
+                && now - entry.getValue().timestamp() >= entry.getValue().retryWindowMs());
 
-        BookCreationAttempt reservation = new BookCreationAttempt(now, null);
+        BookCreationAttempt reservation = new BookCreationAttempt(now, null, retryWindow);
         BookCreationAttempt active = bookCreationDebounce.computeIfAbsent(debounceKey, key -> reservation);
         if (active != reservation) {
             if (active.createdBookId() == null) {
@@ -337,7 +344,7 @@ public class BookController {
                 contentAccessService.validateAuthorCanPostRating(author, book.getAgeRating());
             }
             Book saved = bookRepository.save(book);
-            bookCreationDebounce.replace(debounceKey, reservation, new BookCreationAttempt(System.currentTimeMillis(), saved.getId()));
+            bookCreationDebounce.replace(debounceKey, reservation, new BookCreationAttempt(System.currentTimeMillis(), saved.getId(), retryWindow));
             return createdBookProfile(writerId, saved.getId());
         } catch (RuntimeException failure) {
             bookCreationDebounce.remove(debounceKey, reservation);

@@ -74,6 +74,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const isSubmittingRef = useRef(false);
+    const draftRequest = useRef<{ snapshot: string; id: string } | null>(null);
     const isFormMounted = useRef(false);
     useEffect(() => {
         isFormMounted.current = true;
@@ -116,7 +117,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
 
         try {
             const existingBookIds = new Set((currentUser.writtenBooks || []).map(book => book.id));
-            const { user: updatedUser, createdBookId } = await api.createBook(currentUser.id, newBookData);
+            const snapshot = JSON.stringify(newBookData);
+            if (draftRequest.current?.snapshot !== snapshot) {
+                const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                draftRequest.current = { snapshot, id };
+            }
+            const { user: updatedUser, createdBookId } = await api.createBook(currentUser.id, newBookData, draftRequest.current.id);
             recovery.clear();
             onUserUpdate(updatedUser);
             // The server still saved it, but an older request no longer owns navigation.

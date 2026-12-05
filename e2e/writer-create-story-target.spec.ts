@@ -39,3 +39,45 @@ for (const explicit of [true, false]) {
         expect(creates).toBe(1);
     });
 }
+
+test('retrying the same draft keeps its request ID but changing the draft makes a new one', async ({ page }) => {
+    const viewer = { id: 'create-retry-writer', username: 'Fixture Writer', avatarUrl: '', library: [], writtenBooks: [],
+        following: [], hasSeenWritingDemo: true };
+    const sent: { id: string | null; title: string }[] = [];
+    await page.addInitScript(() => {
+        localStorage.setItem('wordweft_jwt', 'create-retry-fixture');
+        localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+        localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+    });
+    await page.route('**/api/**', route => {
+        const url = new URL(route.request().url());
+        if (/\.[cm]?[jt]sx?$/.test(url.pathname)) return route.continue();
+        if (url.pathname === '/api/users/me') return route.fulfill({ json: viewer });
+        if (url.pathname === '/api/books' && route.request().method() === 'POST') {
+            sent.push({ id: url.searchParams.get('draftRequestId'), title: route.request().postDataJSON().title });
+            return route.fulfill({ status: 503, json: { message: 'Draft could not be saved.' } });
+        }
+        if (url.pathname === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+        if (url.pathname === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+        if (url.pathname === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+        return route.fulfill({ json: [] });
+    });
+
+    await page.goto('/write/book/create');
+    const title = page.getByLabel('Story title');
+    const save = page.getByRole('button', { name: 'Save as draft' });
+    const error = page.getByRole('alert').filter({ hasText: 'Draft could not be saved.' });
+    await title.fill('My first title');
+    await save.click();
+    await expect(error).toBeVisible();
+    await save.click();
+    await expect.poll(() => sent.length).toBe(2);
+    await expect(error).toBeVisible();
+    await title.fill('A different title');
+    await save.click();
+    await expect.poll(() => sent.length).toBe(3);
+    expect(sent[0].id).toBeTruthy();
+    expect(sent[1].id).toBe(sent[0].id);
+    expect(sent[2].id).not.toBe(sent[0].id);
+    expect(sent.map(request => request.title)).toEqual(['My first title', 'My first title', 'A different title']);
+});

@@ -37,7 +37,7 @@ test('a draft can finish saving without pulling the writer back after they leave
         await expect.poll(() => requested).toBe(true);
         await page.getByRole('link', { name: 'Overview', exact: true }).click();
         await expect(page).toHaveURL('/write');
-        const finished = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/books'));
+        const finished = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/books');
         release();
         await finished;
         await expect(page.getByRole('link', { name: draft.title, exact: true })).toBeVisible();

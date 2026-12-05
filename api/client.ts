@@ -1015,8 +1015,9 @@ export async function updateBookShelves(userId: string, bookId: string, shelfIds
 
 // --- Writer/Review API ---
 
-export async function createBook(userId: string, bookData: any): Promise<{ user: User; createdBookId?: string }> {
-    const response = await fetch(`${API_BASE_URL}/books`, {
+export async function createBook(userId: string, bookData: any, draftRequestId: string): Promise<{ user: User; createdBookId?: string }> {
+    const params = new URLSearchParams({ draftRequestId });
+    const response = await fetch(`${API_BASE_URL}/books?${params}`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(bookData)

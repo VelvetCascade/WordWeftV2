@@ -14,7 +14,7 @@ async function fillStory(page: import('@playwright/test').Page) {
 
 test('new story freezes submitted fields during a delayed save and retains them after failure',async({page})=>{
   let release!:()=>void;const gate=new Promise<void>(resolve=>release=resolve);let submitted:any;
-  await page.route('**/api/books',async route=>{
+  await page.route(url => url.pathname === '/api/books',async route=>{
     if(route.request().method()!=='POST')return route.continue();submitted=route.request().postDataJSON();await gate;
     await route.fulfill({status:503,json:{message:'A temporary save failure.'}});
   });
@@ -64,7 +64,7 @@ test('a late form response cannot restore an account after session invalidation'
   const session=await request.post('/api/auth/login',{data:{email:'writer@example.test',password:'WordWeftLocal123!'}});const {token}=await session.json();
   const profile=await request.get('/api/users/me',{headers:{Authorization:`Bearer ${token}`}});const oldAccount=await profile.json();
   let release!:()=>void;const gate=new Promise<void>(resolve=>release=resolve);let reached=false;
-  await page.route('**/api/books',async route=>{if(route.request().method()!=='POST')return route.continue();reached=true;await gate;await route.fulfill({json:oldAccount});});
+  await page.route(url => url.pathname === '/api/books',async route=>{if(route.request().method()!=='POST')return route.continue();reached=true;await gate;await route.fulfill({json:oldAccount});});
   await fillStory(page);await page.getByRole('button',{name:'Save as draft',exact:true}).click();await expect.poll(()=>reached).toBe(true);
   await page.evaluate(()=>{localStorage.removeItem('wordweft_jwt');window.dispatchEvent(new Event('wordweft:session-invalid'));});await expect(page.getByRole('heading',{name:'Welcome back',exact:true})).toBeVisible();
   release();await expect(page.getByRole('heading',{name:'Welcome back',exact:true})).toBeVisible();
