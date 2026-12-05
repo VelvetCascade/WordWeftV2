@@ -1,0 +1,12 @@
+/* Leave room for the actual tick width instead of drawing large values over the bars. */
+.ww-writer-v2 .ww-trend-panel .ww-trend-chart-frame {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 8px;
+  padding-inline-start: 0;
+}
+
+.ww-writer-v2 .ww-trend-chart-frame > .ww-trend-axis {
+  position: static;
+  margin-bottom: 27px;
+}
