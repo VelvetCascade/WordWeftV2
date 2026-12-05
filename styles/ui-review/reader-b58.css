@@ -1,0 +1,11 @@
+/* At the narrowest widths, the sort choice needs more room than the
+   two-column row gives it. Keep the secondary shelf action underneath. */
+@media (max-width: 300px) {
+  .ww-app .ww-library-v2 .ww-library-tools-v2 > :is(.ww-library-sort, .ww-library-create-shelf) {
+    grid-column: 1 / -1;
+  }
+
+  .ww-app .ww-library-v2 .ww-library-tools-v2 > .ww-library-create-shelf {
+    justify-self: start;
+  }
+}
