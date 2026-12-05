@@ -119,7 +119,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [isPasswordSaving, setIsPasswordSaving] = useState(false);
   const [isNewPasswordFocused, setIsNewPasswordFocused] = useState(false);
-  const [activeSection, setActiveSection] = useState<SettingsSection>(savedSettings?.activeSection ?? 'profile');
+  const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
+    const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
+    return section === 'security' ? 'security' : savedSettings?.activeSection ?? 'profile';
+  });
   const initialProfileState = useMemo(() => JSON.stringify({
     name: user.name, avatarUrl: user.avatarUrl, avatarFileId: user.avatarFileId || null,
     bio: user.bio || '', location: user.location || '', website: user.website || '',
