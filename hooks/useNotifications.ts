@@ -7,6 +7,7 @@ import { createReconnectController } from '../utils/runtimeLifecycle';
 interface UseNotificationsReturn {
     notifications: AppNotification[];
     unreadCount: number;
+    unreadCountStatus: 'loading' | 'known' | 'unavailable';
     isLoading: boolean;
     error: string;
     hasMore: boolean;
@@ -21,6 +22,7 @@ interface UseNotificationsReturn {
 export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account'): UseNotificationsReturn {
     const [notifications, setNotifications] = useState<AppNotification[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [unreadCountStatus, setUnreadCountStatus] = useState<'loading' | 'known' | 'unavailable'>('loading');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [hasMore, setHasMore] = useState(true);
@@ -44,12 +46,17 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const fetchUnreadCount = useCallback(async () => {
         if (!isLoggedIn) return;
         const generation = generationRef.current;
+        setUnreadCountStatus(previous => previous === 'known' ? previous : 'loading');
         try {
             const count = await api.getUnreadNotificationCount();
             if (generation !== generationRef.current) return;
             setUnreadCount(count);
+            setUnreadCountStatus('known');
         } catch (e) {
-            if (generation === generationRef.current) setError('Notifications could not be refreshed.');
+            if (generation === generationRef.current) {
+                setUnreadCountStatus('unavailable');
+                setError('Notifications could not be refreshed.');
+            }
         }
     }, [isLoggedIn, ownerId]);
 
@@ -69,6 +76,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 setNotifications(data.notifications);
             }
             setHasMore(data.hasNext);
+            setPage(pageNum);
         } catch (e) {
             if (generation === generationRef.current) setError('Notifications could not be loaded. Please try again.');
         } finally {
@@ -80,7 +88,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     useEffect(() => {
         stateOwnerRef.current = identity;
         notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false;
-        setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setPage(0); setHasMore(true); setToastNotification(null); setError('');
+        setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setUnreadCountStatus('loading'); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
             fetchNotifications(0);
@@ -162,9 +170,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
 
     const loadMore = useCallback(() => {
         if (!notificationsRequestRef.current && !isLoading && hasMore) {
-            const nextPage = page + 1;
-            setPage(nextPage);
-            fetchNotifications(nextPage, true);
+            fetchNotifications(page + 1, true);
         }
     }, [isLoading, hasMore, page, fetchNotifications]);
 
@@ -211,7 +217,6 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const refresh = useCallback(() => {
         if (notificationsRequestRef.current) return;
         setError('');
-        setPage(0);
         fetchNotifications(0);
         fetchUnreadCount();
     }, [fetchNotifications, fetchUnreadCount]);
@@ -220,6 +225,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     return {
         notifications: belongsToAccount ? notifications : [],
         unreadCount: belongsToAccount ? unreadCount : 0,
+        unreadCountStatus: belongsToAccount ? unreadCountStatus : 'loading',
         isLoading,
         error,
         hasMore,

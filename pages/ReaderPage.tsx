@@ -861,8 +861,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const handleToggleBookmark = async () => {
-        if (!currentUser || !book) {
-            window.location.hash = '/auth';
+        if (!book) return;
+        if (!currentUser) {
+            handleAuthenticate('login');
             return;
         }
         if (bookmarkSaving) return;
@@ -1125,7 +1126,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <strong>{chapter.title}</strong>
                     </div>
                     <div className="reader-header-actions">
-                        <button onClick={handleToggleBookmark} disabled={bookmarkSaving} className={isBookmarked ? 'reader-action-active' : ''} aria-label={isBookmarked ? 'Remove story from library' : 'Save story to library'}>
+                        <button onClick={handleToggleBookmark} disabled={bookmarkSaving} className={isBookmarked ? 'reader-action-active' : ''} aria-label={!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library'}>
                             {isBookmarked ? <BookmarkIconSolid className="w-5 h-5 text-accent" /> : <BookmarkIcon className="w-5 h-5" />}
                         </button>
                         <button onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes"><span className="reader-aa">Aa</span></button>
@@ -1138,7 +1139,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 </div>
             </header>
 
-            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(); }} disabled={bookmarkSaving}><BookmarkIcon className="w-5 h-5" />{isBookmarked ? 'Remove from library' : 'Save to library'}</button><button onClick={() => { setIsReaderMoreOpen(false); setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={() => { setIsReaderMoreOpen(false); setIsFocusMode(true); }}><EyeIcon className="w-5 h-5" />Focus mode</button><button onClick={() => { setIsReaderMoreOpen(false); if (currentUser) setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${book.title} — ${chapter.title}` }); else window.location.hash = '/auth'; }}><Flag className="w-5 h-5" />Report chapter</button></div></div>}
+            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(); }} disabled={bookmarkSaving}><BookmarkIcon className="w-5 h-5" />{!currentUser ? 'Sign in to save to library' : isBookmarked ? 'Remove from library' : 'Save to library'}</button><button onClick={() => { setIsReaderMoreOpen(false); setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={() => { setIsReaderMoreOpen(false); setIsFocusMode(true); }}><EyeIcon className="w-5 h-5" />Focus mode</button><button onClick={() => { setIsReaderMoreOpen(false); if (currentUser) setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${book.title} — ${chapter.title}` }); else window.location.hash = '/auth'; }}><Flag className="w-5 h-5" />Report chapter</button></div></div>}
 
             {isFocusMode && (
                 <button className="reader-focus-exit" onClick={() => setIsFocusMode(false)}>

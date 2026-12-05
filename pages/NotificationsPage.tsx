@@ -19,6 +19,7 @@ interface NotificationsPageProps {
     onMarkRead: (id: string) => void;
     onMarkAllRead: () => void;
     unreadCount: number;
+    unreadCountStatus: 'loading' | 'known' | 'unavailable';
     hasMore: boolean;
     onLoadMore: () => void;
     isLoading: boolean;
@@ -82,7 +83,7 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
-    onMarkAllRead, unreadCount, hasMore, onLoadMore, isLoading, error, onRetry,
+    onMarkAllRead, unreadCount, unreadCountStatus, hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
     const [activeFilter, setActiveFilter] = useState('ALL');
     const [verticalFilters, setVerticalFilters] = useState(() => window.matchMedia('(min-width: 1000px)').matches);
@@ -159,13 +160,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             </p>
                         )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <button
                                 disabled={unreadCount === 0}
                                 onClick={onMarkAllRead}
                                 className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md"
                             >
-                                <CheckCheck size={17} aria-hidden="true" /> {unreadCount ? 'Mark all read' : 'All read'}
+                                <CheckCheck size={17} aria-hidden="true" /> {unreadCount ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
                             </button>
                         <button
                             onClick={() => setShowSettings(!showSettings)}

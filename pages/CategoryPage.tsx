@@ -100,6 +100,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [librarySearchError, setLibrarySearchError] = useState('');
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
+  const sortButtonRef = useRef<HTMLButtonElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const requestSequenceRef = useRef(0);
   const journeyPathRef = useRef(window.location.pathname);
@@ -231,6 +232,30 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [hasMore, isLoading, isLoadingMore, loadMoreFailed, page, selectedGenres, sortOption]);
 
   const handleSortToggle = () => setIsSortOpen(prev => !prev);
+  const closeSortMenu = () => {
+    setIsSortOpen(false);
+    sortButtonRef.current?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    if (isSortOpen) sortDropdownRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus({ preventScroll: true });
+  }, [isSortOpen]);
+
+  const handleSortMenuKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSortMenu();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+    if (!choices.length) return;
+    event.preventDefault();
+    const index = choices.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length;
+    choices[next].focus({ preventScroll: true });
+  };
 
   const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch);
   const genreFeedback = genresStatus === 'error'
@@ -327,13 +352,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="flex justify-between items-center">
             {/* Desktop Filters */}
             <div className="hidden md:flex items-center gap-4">
-              <div ref={sortDropdownRef} className="relative">
-                <button type="button" onClick={handleSortToggle} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+              <div ref={sortDropdownRef} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setIsSortOpen(false); }}>
+                <button ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                   Sort by: {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]} <ChevronDownIcon className={`w-4 h-4 transition-transform duration-200 ${isSortOpen ? 'rotate-180' : ''}`} />
                 </button>
-                {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu">
+                {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu" onKeyDown={handleSortMenuKeys}>
                   {SORT_OPTIONS.map(([val, label]) => (
-                    <button type="button" role="menuitemradio" aria-checked={sortOption === val} key={val} onClick={() => { setSortOption(val); setIsSortOpen(false); }} className="block w-full px-4 py-2 text-left text-sm text-text-body dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt">{label}</button>
+                    <button type="button" role="menuitemradio" tabIndex={-1} aria-checked={sortOption === val} key={val} onClick={() => { setSortOption(val); closeSortMenu(); }} className="block w-full px-4 py-2 text-left text-sm text-text-body dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt">{label}</button>
                   ))}
                 </div>}
               </div>

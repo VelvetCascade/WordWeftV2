@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { getImageKitAuth, reportImageUploadDiagnostic, uploadImageToImageKit } from '../api/client';
 import imageCompression from 'browser-image-compression';
-import { Upload, X, Loader2, AlertCircle, RotateCcw } from 'lucide-react';
+import { Upload, X, Loader2, AlertCircle, RotateCcw, ImageOff } from 'lucide-react';
 import { ImageCropModal } from './ImageCropModal';
 import { newUploadReference, uploadErrorMessage } from '../utils/uploadDiagnostics';
 
@@ -24,7 +24,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     value,
     onChange,
     className = "",
-    fallbackUrl = "https://via.placeholder.com/150",
+    fallbackUrl,
     label = "Upload Image",
     cropContextLabel,
     aspectRatio,
@@ -41,6 +41,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const uploadingRef = useRef(false);
     const [cropFile, setCropFile] = useState<File | null>(null);
+    const [failedPreviewUrls, setFailedPreviewUrls] = useState<Set<string>>(() => new Set());
     const uniqueId = useRef(`image-upload-${Math.random().toString(36).slice(2, 8)}`);
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -144,6 +145,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
     // Determine preview thumbnail shape
     const previewShape = cropShape === 'circle' ? 'rounded-full' : 'rounded-xl';
+    const previewSource = [value, fallbackUrl].find(url => !!url && !failedPreviewUrls.has(url));
 
     return (
         <>
@@ -153,12 +155,15 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                 <div className="flex items-start gap-4">
                     {/* Preview Thumbnail */}
                     <div className="relative group shrink-0">
-                        <img 
-                            src={value || fallbackUrl} 
-                            alt="Preview" 
+                        {previewSource ? <img
+                            src={previewSource}
+                            alt="Preview"
                             className={`w-24 h-24 ${previewShape} object-cover ring-2 ring-gray-100 dark:ring-dark-border bg-gray-50 flex-shrink-0`}
-                            onError={(e) => (e.currentTarget.src = fallbackUrl)}
-                        />
+                            onError={() => setFailedPreviewUrls(previous => new Set(previous).add(previewSource))}
+                        /> : <span role="img" aria-label={value ? 'Image preview unavailable' : 'No image selected'} className={`grid h-24 w-24 content-center justify-items-center gap-1 ${previewShape} bg-gray-50 text-text-muted ring-2 ring-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-muted dark:ring-dark-border`}>
+                            <ImageOff size={20} aria-hidden="true" />
+                            <span className="text-xs" aria-hidden="true">{value ? 'No preview' : 'No image'}</span>
+                        </span>}
                         {value && !uploading && !disabled && (
                             <button 
                                 type="button" 
