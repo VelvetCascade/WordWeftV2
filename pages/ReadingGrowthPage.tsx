@@ -6,6 +6,12 @@ import { challengeStatusLabel, eventTimingLabel } from '../utils/readingGrowth';
 import { Footer } from '../components/Footer';
 import '../styles/support-v2.css';
 
+const challengeProgressLabel = (challenge: ReadingChallenge) => {
+    if (challenge.joined || challenge.completed) return challengeStatusLabel(challenge);
+    const unit = challenge.metric === 'chapters' ? 'chapter' : challenge.metric === 'minutes' ? 'minute' : 'book';
+    return `Goal: ${challenge.target.toLocaleString()} ${challenge.target === 1 ? unit : `${unit}s`}`;
+};
+
 interface ReadingGrowthPageProps {
     currentUser: User | null;
     onSignIn: () => void;
@@ -89,7 +95,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 id="challenges-title">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loading ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => <article key={challenge.id} className="wv-challenge-card">
                         <div className="wv-challenge-meta"><span>{challenge.metric}</span>{challenge.completed && <span><Check size={14} /> Completed</span>}</div><h3>{challenge.title}</h3><p>{challenge.description}</p>
-                        <div className="wv-challenge-progress"><div><span>{challengeStatusLabel(challenge)}</span><span>{challenge.progressPercent}%</span></div><progress max={100} value={Math.min(100, Math.max(0, challenge.progressPercent))} aria-label={`${challenge.title}: ${challengeStatusLabel(challenge)}`} /></div>
+                        <div className="wv-challenge-progress"><div><span>{challengeProgressLabel(challenge)}</span><span>{challenge.progressPercent}%</span></div><progress max={100} value={Math.min(100, Math.max(0, challenge.progressPercent))} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} /></div>
                         {!challenge.joined && <button type="button" disabled={joining === challenge.id} onClick={() => void join(challenge.id)} className="wv-button wv-button-primary">{joining === challenge.id ? 'Joining…' : 'Join challenge'}</button>}
                     </article>)}</div> : !error ? <div className="wv-empty"><h3>No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div> : null}
                 </section>
