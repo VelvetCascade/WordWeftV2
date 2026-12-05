@@ -18,7 +18,6 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [isPasswordFocused, setIsPasswordFocused] = useState(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -118,26 +117,6 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         New Password
                                     </label>
 
-                                    {/* Password Requirements Tooltip */}
-                                    {isPasswordFocused && (
-                                        <div className="absolute bottom-full mb-3 left-0 right-0 bg-white dark:bg-dark-surface p-4 rounded-xl shadow-xl border border-gray-200 dark:border-dark-border z-30 animate-slide-in-bottom">
-                                            <h4 className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Password Requirements</h4>
-                                            <ul className="space-y-1.5">
-                                                {requirements.map((req, i) => (
-                                                    <li key={i} className={`text-xs flex items-center gap-2 transition-colors duration-200 ${req.valid ? 'text-success font-medium' : 'text-gray-500 dark:text-gray-400'}`}>
-                                                        {req.valid ? (
-                                                            <CheckCircleIcon className="w-4 h-4 text-success flex-shrink-0" />
-                                                        ) : (
-                                                            <div className="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-600 flex-shrink-0" />
-                                                        )}
-                                                        <span>{req.label}</span>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                            <div className="absolute top-full left-6 -mt-[6px] w-3 h-3 bg-white dark:bg-dark-surface border-b border-r border-gray-200 dark:border-dark-border transform rotate-45"></div>
-                                        </div>
-                                    )}
-
                                     <div className="relative">
                                         <input
                                             type={showNewPassword ? "text" : "password"}
@@ -148,8 +127,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             required
                                             value={newPassword}
                                             onChange={e => setNewPassword(e.target.value)}
-                                            onFocus={() => setIsPasswordFocused(true)}
-                                            onBlur={() => setIsPasswordFocused(false)}
+                                            aria-describedby="ww-reset-requirements"
                                         />
                                         <button
                                             type="button"
@@ -163,6 +141,21 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                                 <EyeIcon className="w-5 h-5" />
                                             )}
                                         </button>
+                                    </div>
+                                    <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
+                                        <h3 className="mb-2 text-sm font-semibold">Password requirements</h3>
+                                        <ul className="space-y-1.5">
+                                            {requirements.map(req => (
+                                                <li key={req.label} className={`text-xs flex items-center gap-2 ${req.valid ? 'text-success font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
+                                                    {req.valid ? (
+                                                        <CheckCircleIcon className="w-4 h-4 text-success flex-shrink-0" aria-hidden="true" />
+                                                    ) : (
+                                                        <span className="w-4 h-4 rounded-full border border-gray-400 dark:border-gray-600 flex-shrink-0" aria-hidden="true" />
+                                                    )}
+                                                    <span>{req.label}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
                                     </div>
                                 </div>
 

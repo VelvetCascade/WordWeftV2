@@ -1,0 +1,16 @@
+@media (max-width: 600px) {
+    /* Keep the profile-opening affordance without squeezing result text. */
+    .ww-app .search-results-page .search-author-card {
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr);
+        gap: 6px 16px;
+    }
+
+    .ww-app .search-results-page .search-author-card-btn {
+        display: inline-flex;
+        grid-column: 2;
+        justify-self: start;
+        padding: 0;
+        border: 0;
+    }
+}
