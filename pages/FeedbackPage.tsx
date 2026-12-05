@@ -64,7 +64,9 @@ export const FeedbackPage: React.FC = () => {
     }, [userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted]);
 
     const handleSubmit = async (event: React.FormEvent) => {
-        event.preventDefault(); setError(''); setIsSubmitting(true);
+        event.preventDefault();
+        if (isSubmitting) return;
+        setError(''); setIsSubmitting(true);
         try {
             await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${sendsPerformanceDetails ? performanceDetails : ''}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
             updateHistoryState({ wordWeftFeedback: undefined });
@@ -81,6 +83,7 @@ export const FeedbackPage: React.FC = () => {
             <div className="wv-feedback-layout">
                 <aside className="wv-feedback-aside"><h2>A better place for stories.</h2><p>You’re using an early version of WordWeft. Reader and writer feedback helps us choose what to build next.</p><p>Need help with an account or want to report content?</p><a href="/contact" className="wv-button">Help and contact <ArrowRight size={17} /></a><a href="/privacy" className="wv-feedback-privacy">Read our Privacy Policy</a></aside>
                 <form className="wv-feedback-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
+                    <fieldset disabled={isSubmitting} className="m-0 min-w-0 border-0 p-0">
                     <Group number={1} title="What describes you best?"><Options name="userType" choices={[["writer", "Mainly a writer"], ["reader", "Mainly a reader"], ["both", "Both"]]} value={userType} onChange={setUserType} /></Group>
                     <Group number={2} title="Overall experience" subtitle="How would you rate your experience so far?"><div className="wv-feedback-rating" role="group" aria-label="Overall experience rating">{ratingLabels.map((label, index) => <button key={label} type="button" aria-pressed={overallRating === index + 1} aria-label={`${index + 1}: ${label}`} className={overallRating === index + 1 ? 'is-selected' : ''} onClick={() => setOverallRating(index + 1)}>{index + 1}</button>)}</div><div className="wv-feedback-rating-labels"><span>{ratingLabels[0]}</span><span>{ratingLabels[4]}</span></div><p className="ww-feedback-selected-rating m-0 text-center text-xs font-semibold" aria-live="polite">{overallRating > 0 ? `Selected: ${overallRating} of 5. ${ratingLabels[overallRating - 1]}` : ''}</p>{overallRating > 0 && <button type="button" className="wv-button mx-auto" onClick={() => setOverallRating(0)}>Clear rating</button>}</Group>
                     <Group number={3} title="What did you try?" subtitle="Select all that apply."><div className="wv-feedback-options">{features.map(feature => <CheckOption key={feature} label={feature} checked={!!triedFeatures[feature]} onChange={selected => setTriedFeatures(previous => ({ ...previous, [feature]: selected }))} />)}</div><label className="wv-field">Other feature <span className="wv-hint">Optional</span><input value={otherFeature} onChange={event => setOtherFeature(event.target.value)} placeholder="Anything else you tried" /></label></Group>
@@ -92,8 +95,9 @@ export const FeedbackPage: React.FC = () => {
                     <Group number={9} title="Open thoughts" subtitle="If WordWeft could improve one thing, what would it be?"><label className="wv-field">Your thoughts<textarea value={openThoughts} onChange={event => setOpenThoughts(event.target.value)} rows={4} placeholder="Write freely…" /></label></Group>
                     <Group number={10} title="Can we follow up?" subtitle="Only if you’re open to it."><CheckOption label="Allow us to contact you for clarification" checked={contactPermission} onChange={setContactPermission} />{contactPermission && <label className="wv-field">Email address <span aria-hidden="true">*</span><input type="email" autoComplete="email" value={contactEmail} onChange={event => setContactEmail(event.target.value)} placeholder="you@example.com" aria-describedby="feedback-follow-up-email" required /><span className="wv-hint" id="feedback-follow-up-email">Required only if you allow follow-up.</span></label>}</Group>
                     <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
+                    </fieldset>
                     {error && <p className="wv-error" role="alert">{error}</p>}
-                    <div className="wv-feedback-submit"><p className="wv-hint">Your responses are shared with the WordWeft team.</p><button type="submit" disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Submitting…' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
+                    <div className="wv-feedback-submit"><p className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : 'Your responses are shared with the WordWeft team.'}</p><button type="submit" disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Submitting…' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
                 </form>
             </div>
         </main>}

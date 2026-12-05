@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { useDialog } from '../hooks/useDialog';
 import { X, RotateCcw, RotateCw, Grid3x3, ZoomIn, ZoomOut, Check, Crop, Move, Maximize2 } from 'lucide-react';
 
@@ -64,6 +64,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     // Controls
     const [rotation, setRotation] = useState(0);   // 0, 90, 180, 270 degrees
     const [zoom, setZoom] = useState(1);
+    const cropHelpId = useId();
     const [showGrid, setShowGrid] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
     const [cursor, setCursor] = useState('default');
@@ -164,6 +165,19 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
             computeLayout(nw, nh, 0);
             setLoaded(true);
         });
+    };
+
+    const nudgeCrop = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const step = event.shiftKey ? 16 : 4;
+        const dx = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+        const dy = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
+        if (!dx && !dy) return;
+        event.preventDefault();
+        setCrop(previous => ({
+            ...previous,
+            x: Math.max(0, Math.min(previous.x + dx, dispW - previous.w)),
+            y: Math.max(0, Math.min(previous.y + dy, dispH - previous.h)),
+        }));
     };
 
     // ── Rotation control ─────────────────────────────────────────────────────
@@ -705,7 +719,11 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                                 )}
 
                                 {/* Crop border */}
-                                <div style={{
+                                <div tabIndex={0} role="group" aria-label="Crop position" aria-describedby={cropHelpId}
+                                    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                                    onKeyDown={nudgeCrop}
+                                    className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-white"
+                                    style={{
                                     position: 'absolute',
                                     left: crop.x, top: crop.y,
                                     width: crop.w, height: crop.h,
@@ -771,7 +789,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                             <p className="crop-tip-heading">Tips</p>
                             <div className="crop-tip-item">
                                 <Move className="w-3.5 h-3.5" />
-                                <span>Drag to reposition</span>
+                                <span id={cropHelpId}>Drag to reposition, or focus the crop outline and use arrow keys</span>
                             </div>
                             <div className="crop-tip-item">
                                 <Maximize2 className="w-3.5 h-3.5" />

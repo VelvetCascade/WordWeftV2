@@ -682,6 +682,11 @@
 .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table] {
   margin-top: 0.4rem;
 }
+.reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table] :is(th, td) {
+  min-inline-size: 5.5rem;
+  overflow-wrap: normal;
+  word-break: normal;
+}
 .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table]:focus-visible {
   outline: 2px solid var(--reader-accent);
   outline-offset: 3px;

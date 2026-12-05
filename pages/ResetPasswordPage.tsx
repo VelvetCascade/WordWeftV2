@@ -1,11 +1,12 @@
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeftIcon, CheckCircleIcon } from '../components/icons/Icons';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 
+const PASSWORD_REQUIREMENTS = 'Password does not meet the requirements.';
 const PASSWORD_MISMATCH = 'Passwords do not match.';
 
 interface ResetPasswordPageProps {
@@ -22,8 +23,10 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const [isLoading, setIsLoading] = useState(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const newPasswordInput = useRef<HTMLInputElement>(null);
+    const requirementsError = error === PASSWORD_REQUIREMENTS;
     const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
-    const visibleError = error === PASSWORD_MISMATCH && !mismatch ? null : error;
+    const visibleError = requirementsError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
 
     const validatePassword = (pw: string) => {
         const hasLength = pw.length >= 8 && pw.length <= 64;
@@ -47,7 +50,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         setError(null);
 
         if (!validatePassword(newPassword)) {
-            setError("Password does not meet the requirements.");
+            setError(PASSWORD_REQUIREMENTS);
+            newPasswordInput.current?.focus();
             return;
         }
         if (newPassword !== confirmPassword) {
@@ -126,12 +130,14 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             type={showNewPassword ? "text" : "password"}
                                             autoComplete="new-password"
                                             id="newPassword"
+                                            ref={newPasswordInput}
                                             placeholder="Create a new password"
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
                                             value={newPassword}
-                                            onChange={e => setNewPassword(e.target.value)}
-                                            aria-describedby="ww-reset-requirements"
+                                            onChange={e => { setNewPassword(e.target.value); if (requirementsError && validatePassword(e.target.value)) setError(null); }}
+                                            aria-invalid={requirementsError || undefined}
+                                            aria-describedby={requirementsError ? "ww-reset-requirements-error ww-reset-requirements" : "ww-reset-requirements"}
                                         />
                                         <button
                                             type="button"
@@ -142,6 +148,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             {showNewPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
+                                    {requirementsError && <p id="ww-reset-requirements-error" role="alert" className="mt-2 text-xs font-semibold text-danger">{PASSWORD_REQUIREMENTS}</p>}
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
                                         <h3 className="mb-2 text-sm font-semibold">Password requirements</h3>
                                         <ul className="space-y-1.5">

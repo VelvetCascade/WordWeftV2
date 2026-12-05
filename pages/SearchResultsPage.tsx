@@ -131,6 +131,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const hasMore = activeTab === 'books' ? hasMoreBooks : activeTab === 'authors' ? hasMoreAuthors : (hasMoreBooks || hasMoreAuthors);
 
     const recovery = searchRecovery(query, genres);
+    const emptyResults = activeTab === 'books' ? bookResults.length === 0
+        : activeTab === 'authors' ? authorResults.length === 0
+            : bookResults.length === 0 && authorResults.length === 0;
+    const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
+    const emptyLabel = activeTab === 'books' ? 'books' : activeTab === 'authors' ? 'users' : 'results';
+    const otherLabel = activeTab === 'books' ? (otherMatches === 1 ? 'user' : 'users') : (otherMatches === 1 ? 'book' : 'books');
     const tabs: { key: SearchTab; label: string; count: number }[] = [
         { key: 'all', label: 'All', count: totalResults },
         { key: 'books', label: 'Books', count: totalBooks },
@@ -234,18 +240,18 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         )}
 
                         {/* Empty State */}
-                        {!isLoading && query.trim().length >= 2 && bookResults.length === 0 && authorResults.length === 0 && (
+                        {!isLoading && query.trim().length >= 2 && emptyResults && (
                             <div className="search-results-empty">
                                 <svg className="w-20 h-20 text-gray-200 dark:text-gray-700 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
                                     <circle cx="11" cy="11" r="8" />
                                     <path d="m21 21-4.35-4.35" />
                                     <path d="M8 11h6" />
                                 </svg>
-                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">No results found</h3>
+                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">No {emptyLabel} found</h3>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
-                                    We couldn't find anything matching <strong>"{query}"</strong>. Try different keywords, check your spelling, or broaden your search.
+                                    {activeTab === 'all' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong>"{query}"</strong>. Try different keywords, check your spelling, or broaden your search.
                                 </p>
-                                <div className="ww-search-recovery">{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                <div className="ww-search-recovery">{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={() => setActiveTab(activeTab === 'books' ? 'authors' : 'books')}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 
