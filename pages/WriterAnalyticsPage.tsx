@@ -26,6 +26,7 @@ const EMPTY_ANALYTICS: WriterAnalytics = {
 export const WriterAnalyticsPage: React.FC = () => {
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
+    const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
     const [storyOptions, setStoryOptions] = useState<WriterStoryAnalytics[]>([]);
     const [selectedBookId, setSelectedBookId] = useState(() => new URLSearchParams(window.location.search).get('book') || '');
     const [isLoading, setIsLoading] = useState(true);
@@ -55,6 +56,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                 if (!active) return;
                 setAnalytics(result);
                 setLoadedBookId(selectedBookId);
+                setLastLoadedAt(new Date().toISOString());
                 setStoryOptions(previous => selectedBookId && previous.length ? previous : result.stories);
             })
             .catch(failure => {
@@ -102,7 +104,11 @@ export const WriterAnalyticsPage: React.FC = () => {
                 </label>
                 <button className="ww-analytics-refresh" onClick={() => setRefreshKey(value => value + 1)} disabled={isLoading}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
             </header>
-            <div className="ww-analytics-feedback" aria-live="polite">{isLoading && <p role="status">Gathering your reader signals…</p>}{error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}</div>
+            <div className="ww-analytics-feedback" aria-live="polite">
+                {isLoading && <p role="status">Gathering your reader signals…</p>}
+                {error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}
+                {error && lastLoadedAt && loadedBookId === selectedBookId && storyOptions.length > 0 && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time>.</p>}
+            </div>
 
             {!isLoading && !error && storyOptions.length === 0 ? (
                 <section className="ww-analytics-empty">
