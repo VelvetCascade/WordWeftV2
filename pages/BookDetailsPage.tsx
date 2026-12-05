@@ -219,6 +219,9 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     )
 }
 
+const STORY_GUIDE_TABS = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
+type StoryGuideTab = typeof STORY_GUIDE_TABS[number];
+
 interface BookDetailsPageProps {
     bookId: string;
     currentUser: User | null;
@@ -300,8 +303,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [reviewsLoading, setReviewsLoading] = useState(true);
     const [reviewsError, setReviewsError] = useState('');
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
-    const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>('Chapters');
-    const [hasOpenedReviews, setHasOpenedReviews] = useState(false);
+    const [activeTab, setActiveTab] = useState<StoryGuideTab>(() => {
+        const saved = readHistoryState().wordWeftStoryTab;
+        return saved?.bookId === bookId && STORY_GUIDE_TABS.includes(saved.tab) ? saved.tab : 'Chapters';
+    });
+    const [hasOpenedReviews, setHasOpenedReviews] = useState(activeTab === 'Reviews');
+    const selectStoryTab = (tab: StoryGuideTab) => {
+        setActiveTab(tab);
+        if (tab === 'Reviews') setHasOpenedReviews(true);
+        updateHistoryState({ wordWeftStoryTab: { bookId, tab } });
+    };
     const reviewsRequested = hasOpenedReviews && Boolean(book) && loadedBookAccessKey === bookAccessKey;
     const [userRating, setUserRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
@@ -757,7 +768,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             ))}
                         </div>}
                         {book.chapters.length > 0 && <button type="button" className="ww-story-view-contents" onClick={() => {
-                            setActiveTab('Chapters');
+                            selectStoryTab('Chapters');
                             requestAnimationFrame(() => {
                                 const heading = chapterGuideHeadingRef.current;
                                 if (!heading) return;
@@ -770,14 +781,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                 {/* Tab Navigation */}
                 <div id="story-guide-tabs" className="ww-story-tabs flex border-b border-gray-200 dark:border-dark-border mb-8 max-w-4xl mx-auto">
-                    {(['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const).map((tab) => {
+                    {STORY_GUIDE_TABS.map((tab) => {
                         const btn = (
                             <button
                                 key={tab}
-                                onClick={() => {
-                                    setActiveTab(tab);
-                                    if (tab === 'Reviews') setHasOpenedReviews(true);
-                                }}
+                                onClick={() => selectStoryTab(tab)}
                                 aria-pressed={activeTab === tab}
                                 className={`px-6 py-3 font-sans font-medium text-sm transition-colors border-b-2 ${activeTab === tab
                                     ? 'border-accent text-accent'
