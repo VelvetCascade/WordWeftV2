@@ -22,6 +22,26 @@ export function hasNewReleasedChapter(chapters: {id: string; status: string; pub
         && chapters.some(chapter => chapter.status === 'published' && !progress.chapters?.[chapter.id] && !!chapter.publishedAt && !!progress.lastReadTimestamp && readingTimestamp(chapter.publishedAt) > readingTimestamp(progress.lastReadTimestamp));
 }
 export function normalizePassage(text: string) { return text.replace(/\s+/g, ' ').trim(); }
+export function findPassageMatches(blocks: readonly string[], query: string) {
+    const phrase = normalizePassage(query);
+    if (!phrase) return [];
+    const literal = phrase.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(literal, 'iu');
+    return blocks.flatMap((text, index) => {
+        const result = pattern.exec(text);
+        if (!result) return [];
+        const start = Math.max(0, result.index - 40);
+        const matchEnd = result.index + result[0].length;
+        const end = Math.min(text.length, Math.max(start + 180, matchEnd + 40));
+        return [{
+            index,
+            before: (start > 0 ? '…' : '') + text.slice(start, result.index),
+            match: result[0],
+            after: text.slice(matchEnd, end) + (end < text.length ? '…' : ''),
+        }];
+    });
+}
+
 const passageSelector = 'p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre';
 const separatedTags = new Set('address article aside blockquote br dd div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main nav ol p pre section table tbody td tfoot th thead tr ul'.split(' '));
 export function authoredPassageTexts(html: string): string[] {

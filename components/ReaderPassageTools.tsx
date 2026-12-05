@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Chapter, PassageBookmark } from '../types';
 import * as api from '../api/client';
 import { useDialog } from '../hooks/useDialog';
+import { findPassageMatches } from '../utils/readingTools';
 import { XMarkIcon } from './icons/Icons';
 
 const unsavedNotes = new Map<string, string>();
@@ -57,8 +58,8 @@ export const ReaderPassageTools: React.FC<{
     const syncedNote = existing?.note ?? '';
     useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? syncedNote); }, [draftKey, syncedNote]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
-    const blocks = open ? getParagraphs() : [];
-    const matches = useMemo(() => query.trim() ? blocks.map((text, index) => ({ text, index })).filter(block => block.text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : [], [query, blocks.join('\n')]);
+    const blocks = getParagraphs();
+    const matches = useMemo(() => open ? findPassageMatches(blocks, query) : [], [blocks, open, query]);
     useEffect(() => {
         const index = nextMatchFocus.current;
         if (index === null) return;
@@ -107,7 +108,7 @@ export const ReaderPassageTools: React.FC<{
             <label htmlFor="reader-find">Find in this chapter</label><input id="reader-find" type="search" value={query} onChange={event => changeQuery(event.target.value)} placeholder="A name, phrase, or word" />
             {query.trim() && <>
                 <p role="status">{matches.length > visibleMatches ? `Showing ${visibleMatches} of ${matches.length} matching passages` : `${matches.length} ${matches.length === 1 ? 'passage matches' : 'passages match'}`}</p>
-                <div className="reader-find-results" ref={resultsRef}>{matches.slice(0, visibleMatches).map(match => <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}><strong>Passage {match.index + 1}</strong><span>{match.text.length > 180 ? `${match.text.slice(Math.max(0, match.text.toLowerCase().indexOf(query.toLowerCase()) - 40), Math.max(0, match.text.toLowerCase().indexOf(query.toLowerCase()) - 40) + 180)}…` : match.text}</span></button>)}</div>
+                <div className="reader-find-results" ref={resultsRef}>{matches.slice(0, visibleMatches).map(match => <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}><strong>Passage {match.index + 1}</strong><span>{match.before}<mark>{match.match}</mark>{match.after}</span></button>)}</div>
                 {matches.length > visibleMatches && <button type="button" className="reader-tools-primary" onClick={showMoreMatches}>Show {Math.min(FIND_BATCH_SIZE, matches.length - visibleMatches)} more matches</button>}
             </>}
             {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{blocks[paragraphIndex]}</blockquote><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" maxLength={4000} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p><button type="button" className="reader-tools-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
