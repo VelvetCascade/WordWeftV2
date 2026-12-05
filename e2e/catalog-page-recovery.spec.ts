@@ -86,3 +86,44 @@ test('returning to the catalog keeps earlier pages if restoring a later page fai
   await page.getByRole('button', { name: 'Retry loading more' }).click();
   await expect(page.getByRole('heading', { name: 'The next tale' })).toBeVisible();
 });
+
+for (const width of [390, 1280]) {
+  test(`catalog genre filters can recover without reloading stories at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 840 });
+    await page.addInitScript(() => {
+      localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+      localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+    });
+    let taxonomyRequests = 0;
+    let storyRequests = 0;
+    await page.route('**/api/**', route => {
+      const url = new URL(route.request().url());
+      if (/\.[cm]?[jt]sx?$/.test(url.pathname)) return route.continue();
+      if (url.pathname === '/api/books/genres') {
+        if (++taxonomyRequests === 1) return route.fulfill({ status: 503, json: { message: 'Temporary failure' } });
+        return route.fulfill({ json: ['Adventure', 'Mystery'] });
+      }
+      if (url.pathname === '/api/books') {
+        storyRequests++;
+        return route.fulfill({ json: { content: [book(0)], page: 0, hasMore: false, totalElements: 1 } });
+      }
+      return route.fulfill({ json: [] });
+    });
+
+    await page.goto('/category');
+    const result = page.getByRole('heading', { name: 'First tale on the shelf' });
+    await expect(result).toBeVisible();
+    const isMobile = width === 390;
+    if (isMobile) await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const filters = isMobile ? page.getByRole('dialog', { name: 'Filters' }) : page.getByRole('complementary', { name: 'Story filters' });
+    const retry = filters.getByRole('button', { name: 'Retry genres', exact: true });
+    await expect(retry).toBeVisible({ timeout: 2500 });
+    await expect(filters.getByText('No genres match.')).toHaveCount(0);
+    await retry.click();
+    await expect(filters.getByRole(isMobile ? 'button' : 'radio', { name: 'Mystery', exact: true })).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await expect(result).toBeVisible();
+    expect(storyRequests).toBe(1);
+    expect(taxonomyRequests).toBe(2);
+  });
+}

@@ -94,6 +94,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [genresError, setGenresError] = useState(false);
+  const [genresLoading, setGenresLoading] = useState(true);
+  const [genresAttempt, setGenresAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(journey.genreSearch);
   const [libraryQuery, setLibraryQuery] = useState(journey.libraryQuery);
   const [librarySearchError, setLibrarySearchError] = useState('');
@@ -138,9 +140,16 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [isFilterOpen]);
 
   useEffect(() => {
-    setGenresError(false);
     let active = true;
-    api.getGenres().then(value => { if (active) setAllGenres(value); }).catch(() => { if (active) setGenresError(true); });
+    setGenresError(false);
+    setGenresLoading(true);
+    api.getGenres().then(value => { if (active) setAllGenres(value); })
+      .catch(() => { if (active) setGenresError(true); })
+      .finally(() => { if (active) setGenresLoading(false); });
+    return () => { active = false; };
+  }, [genresAttempt]);
+  useEffect(() => {
+    let active = true;
     api.getGenresRanked().then(value => { if (active) setRankedGenres(value); }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
     return () => { active = false; };
   }, [loadAttempt]);
@@ -237,6 +246,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const handleSortToggle = () => setIsSortOpen(prev => !prev);
 
   const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch);
+  const genreOptionsStatus = genresLoading ? <p role="status" className="py-2 text-sm">Loading genres…</p>
+    : genresError ? <div className="py-2 text-sm" role="alert"><p>Genre filters could not be loaded.</p><button type="button" className="min-h-10 text-accent underline" onClick={() => setGenresAttempt(value => value + 1)}>Retry genres</button></div>
+    : filteredGenres.length === 0 ? <p className="py-2 text-sm">{genreSearch.trim() ? 'No genres match.' : 'No genres are listed yet.'}</p> : null;
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
   const openFilters = () => { setDraftGenre(selectedGenres); setDraftSort(sortOption); setIsFilterOpen(true); };
@@ -275,7 +287,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 {g}
               </button>
             ))}
-            {filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match.</p>}
+            {genreOptionsStatus}
           </div>
           {draftGenre.length > 0 && <button type="button" className="text-sm text-accent mt-3 hover:underline" onClick={() => setDraftGenre([])}>Clear genre filter</button>}
         </div>
@@ -315,7 +327,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <div className="v2-browse-layout">
           <aside className="v2-browse-filters" aria-label="Story filters">
-            <fieldset><legend>Genre</legend><input type="search" aria-label="Search genres" onKeyDown={event => { if (event.key === 'Escape') event.preventDefault(); }} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search" /><label><input type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{genreCount(item) !== undefined && <small>{genreCount(item)}</small>}</label>)}{filteredGenres.length === 0 && <p className="text-sm">No genres match.</p>}</fieldset>
+            <fieldset><legend>Genre</legend><input type="search" aria-label="Search genres" onKeyDown={event => { if (event.key === 'Escape') event.preventDefault(); }} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search" /><label><input type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{genreCount(item) !== undefined && <small>{genreCount(item)}</small>}</label>)}{genreOptionsStatus}</fieldset>
             <fieldset><legend>Sort stories</legend>{SORT_OPTIONS.map(([value,label]) => <label key={value}><input type="radio" name="browse-sort" checked={sortOption === value} onChange={() => setSortOption(value)} />{label}</label>)}</fieldset>
             {selectedGenres.length > 0 && <button type="button" onClick={() => setSelectedGenres([])}>Clear filters</button>}
           </aside>
@@ -412,7 +424,6 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
         </div>
       </div>
-      {genresError && !loadError && <div className="sr-only" role="status">Genre filters are temporarily unavailable.</div>}
       {isFilterOpen && filterDrawer}
       <Footer />
     </div>
