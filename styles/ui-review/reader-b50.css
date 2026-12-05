@@ -1,0 +1,27 @@
+/* Keep the three reading actions together on phones. Stack each icon over
+   its label so the last action does not fall onto a lone second row. */
+@media (max-width: 380px) {
+  html .reader-experience.reader-v2 .reader-end-secondary-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  html .reader-experience.reader-v2 .reader-end-secondary-actions > button {
+    display: grid;
+    grid-template-columns: minmax(0, auto) auto;
+    justify-content: center;
+    justify-items: center;
+    align-content: center;
+    column-gap: 3px;
+    row-gap: 4px;
+    min-width: 0;
+    padding: 7px 3px;
+    text-align: center;
+  }
+
+  html .reader-experience.reader-v2 .reader-end-secondary-actions > button > svg,
+  html .reader-experience.reader-v2 .reader-end-secondary-actions > button:not(:has(small)) > span {
+    grid-column: 1 / -1;
+  }
+}
