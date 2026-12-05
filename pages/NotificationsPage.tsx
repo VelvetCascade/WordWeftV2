@@ -290,17 +290,25 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             {searchQuery && <button type="button" className="ww-notification-clear-search" onClick={() => { setSearchQuery(''); notificationSearch.current?.focus(); }}>Clear search</button>}
                         </div>
                     ) : (
-                        groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => (
-                            <button
-                                key={n.id}
-                                onClick={() => {
-                                    if (!n.read) onMarkRead(n.id);
-                                    const target = getNotificationTarget(n);
+                        groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => {
+                            const target = getNotificationTarget(n);
+                            const actionable = !n.read || !!target;
+                            const Row = actionable ? 'button' : 'div';
+                            const rowId = `notification-${n.id}`;
+                            return <Row
+                                key={n.id} id={rowId} tabIndex={actionable ? undefined : -1}
+                                onClick={actionable ? () => {
+                                    if (!n.read) {
+                                        onMarkRead(n.id);
+                                        if (!target) requestAnimationFrame(() => {
+                                            if (document.activeElement === document.body) document.getElementById(rowId)?.focus({ preventScroll: true });
+                                        });
+                                    }
                                     if (target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)) {
                                         window.location.hash = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}`;
                                     } else if (target) navigateTo(target);
-                                }}
-                                className={`ww-notification-row ww-arrive-quiet ${!n.read ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${!n.read ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt'}`}
+                                } : undefined}
+                                className={`ww-notification-row ww-arrive-quiet ${actionable ? '' : 'cursor-auto'} ${!n.read ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${!n.read ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : actionable ? 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt' : 'bg-transparent'}`}
                             >
                                 {/* Icon / Avatar */}
                                 {n.metadata?.actorAvatar ? (
@@ -327,14 +335,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <span className="ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block">
                                         {getTimeAgo(n.createdAt)}
                                     </span>
-                                    {getNotificationTarget(n) && <span className="ww-notification-action">{notificationAction(n.type)} →</span>}
+                                    {target ? <span className="ww-notification-action">{notificationAction(n.type)} →</span> : !n.read && <span className="ww-notification-action">Mark as read</span>}
                                 </div>
                                 {/* Unread dot */}
                                 {!n.read && (
                                     <span className="w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0 mt-3"><span className="sr-only">Unread</span></span>
                                 )}
-                            </button>
-                        ))}</section>)
+                            </Row>;
+                        })}</section>)
                     )}
 
                     {/* Load More */}

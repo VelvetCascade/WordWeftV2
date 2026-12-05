@@ -101,20 +101,18 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
 
     return (
         <div className="ww-story-review-item ww-arrive-quiet bg-surface dark:bg-dark-surface p-6 rounded-2xl border border-gray-200/80 dark:border-dark-border">
-            <div className="flex items-start gap-4">
+            <div className="relative flex items-start gap-4">
                 <img
                     src={review.user.avatarUrl}
-                    alt={review.user.name}
-                    className="w-12 h-12 rounded-full cursor-pointer hover:opacity-80 transition-opacity"
-                    onClick={() => window.location.hash = `/author/${review.user.id}`}
+                    alt=""
+                    className="w-12 h-12 shrink-0 rounded-full"
                 />
                 <div className="flex-1">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1">
-                        <h4
-                            className="font-sans font-semibold text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent transition-colors"
-                            onClick={() => window.location.hash = `/author/${review.user.id}`}
-                        >
-                            {review.user.name}
+                        <h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">
+                            <a className="ww-review-profile-link hover:text-accent" href={`/author/${encodeURIComponent(review.user.id)}`}>
+                                {review.user.name}
+                            </a>
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
                             Posted on {new Date(review.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
