@@ -65,6 +65,13 @@ export const WriterAnalyticsPage: React.FC = () => {
     }, [selectedBookId, refreshKey]);
 
     const trend = useMemo(() => normalizeDailyTrend(analytics.dailyTrend, 14), [analytics.dailyTrend]);
+    const lastChapterNumberByBook = useMemo(() => {
+        const finalChapters = new Map<string, number>();
+        for (const row of analytics.chapterFunnel) {
+            finalChapters.set(row.bookId, Math.max(finalChapters.get(row.bookId) ?? 0, row.chapterNumber));
+        }
+        return finalChapters;
+    }, [analytics.chapterFunnel]);
     const maxTrendValue = Math.max(1, ...trend.map(point => Math.max(point.readers, point.views)));
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
     const releasesByDate = useMemo(() => {
@@ -159,7 +166,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                                                     <td>{row.reachedReaders}</td>
                                                     <td>{row.views}</td>
                                                     <td>{formatRate(row.completionRate)}</td>
-                                                    <td>{row.continuationRate > 0 ? formatRate(row.continuationRate) : '—'}</td>
+                                                    <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) ? formatRate(row.continuationRate) : '—'}</td>
                                                     <td>{row.likes} {row.likes === 1 ? 'like' : 'likes'} · {row.comments} {row.comments === 1 ? 'comment' : 'comments'}</td>
                                                 </tr>
                                             ))}
@@ -167,6 +174,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                                     </table>
                                 </div>
                             ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
+                            {analytics.chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Continued means no readers reached that chapter or there is no next published chapter.</p>}
                         </section>
 
                         <aside className="ww-analytics-side">

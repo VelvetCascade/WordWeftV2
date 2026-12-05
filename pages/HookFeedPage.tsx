@@ -69,6 +69,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteDialog = useRef<HTMLDialogElement>(null);
     const tasteTrigger = useRef<HTMLButtonElement>(null);
     const cardRef = useRef<HTMLElement>(null);
+    const restoreOpeningFocus = useRef(false);
     const previousChapter = useRef<string | undefined>(undefined);
     const journeyRef = useRef<HookFeedJourney | null>(initialJourney);
     const feedGenerationRef = useRef(0);
@@ -84,6 +85,12 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         }
         previousChapter.current = current.chapterId;
     }, [current?.chapterId]);
+
+    useEffect(() => {
+        if (loading || !restoreOpeningFocus.current) return;
+        restoreOpeningFocus.current = false;
+        if (current && document.activeElement === document.body) cardRef.current?.focus({ preventScroll: true });
+    }, [loading, current]);
 
     const loadFeed = useCallback(async (excluded = seen, requestedTaste = selectedTaste, resume = journeyRef.current) => {
         const generation = ++feedGenerationRef.current;
@@ -189,7 +196,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const handleOpeningKey = (event: React.KeyboardEvent<HTMLElement>) => {
         if (event.target !== event.currentTarget || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || editingTaste) return;
-        if (event.key === 'ArrowLeft') { event.preventDefault(); advance(); }
+        if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            if (remaining === 1) restoreOpeningFocus.current = true;
+            advance();
+        }
         if (event.key === 'ArrowRight' || event.key === 'Enter') { event.preventDefault(); openStory(); }
     };
 

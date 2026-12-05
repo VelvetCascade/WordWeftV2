@@ -623,6 +623,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const { theme } = useTheme();
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
+    const [nativeShareError, setNativeShareError] = useState('');
     const [activeTab, setActiveTab] = useState<'quick' | 'story' | 'quote'>(initialTab);
     const [posterTheme, setPosterTheme] = useState<PosterTheme>('midnight');
     const [isGenerating, setIsGenerating] = useState(false);
@@ -659,6 +660,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             setCopied(false);
             setCopyError('');
             setImageExportError('');
+            setNativeShareError('');
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
@@ -689,6 +691,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
     const handleCopyLink = async () => {
         setCopyError('');
+        setNativeShareError('');
         try {
             await navigator.clipboard.writeText(publicUrl);
             setCopied(true);
@@ -711,10 +714,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
     const handleNativeShare = async () => {
         if (navigator.share) {
+            setNativeShareError('');
             try {
                 await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
-            } catch (e) {
-                console.log('Native share cancelled or failed', e);
+            } catch (error) {
+                if ((error as { name?: string } | null)?.name !== 'AbortError') {
+                    setNativeShareError('Couldn’t open your device’s share menu. You can still copy the page link below.');
+                }
             }
         }
     };
@@ -830,6 +836,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                     Share via...
                                 </button>
                             )}
+                            {nativeShareError && <p role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
 
                             <div className="ww-share-channels grid grid-cols-4 gap-3">
                                 <button onClick={() => openLink(shareLinks.twitter)} className="flex flex-col items-center gap-2 group">

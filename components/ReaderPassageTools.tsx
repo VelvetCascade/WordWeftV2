@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Chapter, PassageBookmark } from '../types';
 import * as api from '../api/client';
 import { useDialog } from '../hooks/useDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import { XMarkIcon } from './icons/Icons';
 
 const unsavedNotes = new Map<string, string>();
@@ -20,6 +22,11 @@ export const ReaderPassageTools: React.FC<{
     onFind: (index: number) => void; getParagraphs: () => string[]; onSignIn: () => void;
 }> = ({ open, onClose, bookId, chapterId, chapters, userId, paragraphIndex, onNavigate, onFind, getParagraphs, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
+    const [removeTarget, setRemoveTarget] = useState<PassageBookmark | null>(null);
+    const [removeError, setRemoveError] = useState('');
+    useEffect(() => {
+        if (!open) { setRemoveTarget(null); setRemoveError(''); }
+    }, [open]);
     const [note, setNote] = useState('');
     const [query, setQuery] = useState('');
     const [findPage, setFindPage] = useState(0);
@@ -72,9 +79,13 @@ export const ReaderPassageTools: React.FC<{
         finally { setBusy(false); }
     };
     const remove = async (bookmark: PassageBookmark) => {
-        if (busy) return; setBusy(true); setError('');
-        try { await api.deletePassageBookmark(bookmark.id); setBookmarks(items => items.filter(item => item.id !== bookmark.id)); setStatus('Passage removed.'); }
-        catch { setError('The passage could not be removed. Try again.'); }
+        if (busy) return; setBusy(true); setError(''); setRemoveError('');
+        try { await api.deletePassageBookmark(bookmark.id); setBookmarks(items => items.filter(item => item.id !== bookmark.id)); setStatus('Passage removed.'); setRemoveTarget(null); }
+        catch {
+            const message = 'The passage could not be removed. Try again.';
+            if (bookmark.note?.trim()) setRemoveError(message);
+            else setError(message);
+        }
         finally { setBusy(false); }
     };
     return <div className="reader-tools-overlay" onClick={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
@@ -95,7 +106,13 @@ export const ReaderPassageTools: React.FC<{
             </>}
             {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{blocks[paragraphIndex]}</blockquote><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" aria-describedby="reader-note-length" maxLength={PRIVATE_NOTE_LIMIT} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length >= PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p><button type="button" className="reader-tools-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
             {status && <p role="status">{status}</p>}{error && <p role="alert">{error}<button type="button" onClick={() => setAttempt(value => value + 1)}>Reload saved passages</button></p>}
-            <section><h3>Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loading ? <p role="status">Loading your private passages…</p> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" onClick={() => { onClose(); onNavigate(bookmark); }}><strong>{chapters.find(chapter => chapter.id === bookmark.chapterId)?.title ?? 'Chapter'} · Passage {bookmark.paragraphIndex + 1}</strong><span>{bookmark.quote.slice(0, 180)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button><button type="button" disabled={busy} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1}`} onClick={() => remove(bookmark)}>Remove</button></article>)}</section>
+            <section><h3>Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loading ? <p role="status">Loading your private passages…</p> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" onClick={() => { onClose(); onNavigate(bookmark); }}><strong>{chapters.find(chapter => chapter.id === bookmark.chapterId)?.title ?? 'Chapter'} · Passage {bookmark.paragraphIndex + 1}</strong><span>{bookmark.quote.slice(0, 180)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button><button type="button" disabled={busy} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1}`} onClick={() => { if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark); }}>Remove</button></article>)}</section>
         </section>
+        {/* Keep confirmation colors independent of the Reader’s per-chapter theme. */}
+        {createPortal(<ConfirmDialog isOpen={!!removeTarget} title="Remove this saved passage and note?"
+            message="Removing this passage also deletes the private note you saved with it."
+            confirmLabel="Remove passage and note" processingLabel="Removing…" isProcessing={busy} error={removeError}
+            onCancel={() => { setRemoveTarget(null); setRemoveError(''); }}
+            onConfirm={() => { if (removeTarget) void remove(removeTarget); }} />, document.body)}
     </div>;
 };
