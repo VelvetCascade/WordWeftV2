@@ -58,9 +58,11 @@ const WorldBuildingDemo = () => {
 
 const SearchDemo = () => {
     const [query, setQuery] = useState('midnight');
+    const liveQuery = query.trim();
+    const liveSearchUrl = liveQuery.length >= 2 ? `/search?${new URLSearchParams({ q: liveQuery })}` : '/search';
     const examples = [['Midnight Garden', 'Story · Luna Evergreen'], ['The Midnight Express', 'Story · Jack Thorne'], ['Midnight Quill', 'Writer']];
     const matches = query.trim() ? examples.filter(item => item[0].toLowerCase().includes(query.toLowerCase().trim())) : [];
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><label className="wv-demo-search"><Search size={18} /><span className="sr-only">Search demonstration stories and writers</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Try midnight" /></label><div className="wv-world-list" aria-live="polite">{matches.map(([title, detail]) => <div key={title}><h4>{title}</h4><p>{detail}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No demonstration results. Try “midnight”.' : 'Type a title or writer name.'}</p>}</div><a className="wv-demo-link" href="/search">Open WordWeft search <ArrowRight size={15} /></a></div>;
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><label className="wv-demo-search"><Search size={18} /><span className="sr-only">Search demonstration stories and writers</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Try midnight" /></label><div className="wv-world-list" aria-live="polite">{matches.map(([title, detail]) => <div key={title}><h4>{title}</h4><p>{detail}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No demonstration results. Try “midnight”.' : 'Type a title or writer name.'}</p>}</div><a className="wv-demo-link" href={liveSearchUrl}>{liveQuery.length >= 2 ? 'Search WordWeft for this term' : 'Open WordWeft search'} <ArrowRight size={15} /></a></div>;
 };
 
 const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2>{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
