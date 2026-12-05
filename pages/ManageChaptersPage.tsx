@@ -574,7 +574,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
-    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; laterCount: number; leavesNoPublishedChapters: boolean } | null>(null);
+    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; impact: api.ChapterWithdrawalImpact } | null>(null);
 
     useEffect(() => {
         if (!isImporting) return;
@@ -607,16 +607,24 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             && matchesChapter(manuscriptChapterLabel(chapter.title, index + 1), index + 1));
     const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
 
-    const performChapterUnpublish = async (chapterId: string) => {
+    const laterWithdrawalCount = chapterStatusTarget ? chapterStatusTarget.impact.chapters.length - 1 : 0;
+
+    const performChapterUnpublish = async (chapterId: string, impact: api.ChapterWithdrawalImpact) => {
         const action = `chapter-status:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
         try {
-            const updatedUser = await api.unpublishChapter(bookId, chapterId);
+            const updatedUser = await api.unpublishChapter(bookId, chapterId, impact);
             onUserUpdate(updatedUser);
             setErrorMsg(null);
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'The chapter could not be unpublished.');
+            if (error instanceof api.ApiError && error.status === 409) {
+                setErrorMsg('Chapter visibility changed. Review the updated list before unpublishing.');
+                const latest = await api.getMe().catch(() => null);
+                if (latest?.id === currentUser.id) onUserUpdate(latest);
+            } else {
+                setErrorMsg(error instanceof Error ? error.message : 'The chapter could not be unpublished.');
+            }
         } finally {
             setPendingAction(null);
         }
@@ -628,12 +636,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const chapter = book.chapters[index];
         if (!chapter) return;
         if (chapter.status === 'published') {
-            const laterCount = book.chapters.slice(index + 1).filter(item => item.status === 'published' || item.status === 'scheduled').length;
             setChapterStatusTarget({
                 id: chapter.id,
                 title: manuscriptChapterLabel(chapter.title, index + 1),
-                laterCount,
-                leavesNoPublishedChapters: !book.chapters.slice(0, index).some(item => item.status === 'published'),
+                impact: {
+                    chapters: book.chapters.slice(index)
+                        .filter(item => item.status === 'published' || item.status === 'scheduled')
+                        .map(item => ({ id: item.id, status: item.status, scheduledAt: item.status === 'scheduled' ? item.scheduledAt ?? null : null })),
+                    leavesNoPublishedChapters: !book.chapters.slice(0, index).some(item => item.status === 'published'),
+                },
             });
             return;
         }
@@ -953,22 +964,22 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
             <ConfirmDialog
                 isOpen={!!chapterStatusTarget}
-                title={chapterStatusTarget?.laterCount ? 'Unpublish this chapter and later chapters?' : 'Unpublish this chapter?'}
+                title={laterWithdrawalCount ? 'Unpublish this chapter and later chapters?' : 'Unpublish this chapter?'}
                 message={chapterStatusTarget ? [
-                    chapterStatusTarget.laterCount
-                        ? `To keep the reading order intact, “${chapterStatusTarget.title}” and ${chapterStatusTarget.laterCount} later published or scheduled ${chapterStatusTarget.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.`
+                    laterWithdrawalCount
+                        ? `To keep the reading order intact, “${chapterStatusTarget.title}” and ${laterWithdrawalCount} later published or scheduled ${laterWithdrawalCount === 1 ? 'chapter' : 'chapters'} will return to draft.`
                         : `“${chapterStatusTarget.title}” will return to draft. Your writing stays saved.`,
-                    chapterStatusTarget.leavesNoPublishedChapters ? 'This leaves the story with no published chapters readers can open.' : '',
+                    chapterStatusTarget.impact.leavesNoPublishedChapters ? 'This leaves the story with no published chapters readers can open.' : '',
                 ].filter(Boolean).join(' ') : ''}
-                confirmLabel={chapterStatusTarget?.laterCount ? 'Unpublish chapters' : 'Unpublish chapter'}
+                confirmLabel={laterWithdrawalCount ? 'Unpublish chapters' : 'Unpublish chapter'}
                 processingLabel="Updating chapters…"
                 tone="warning"
                 isProcessing={!!chapterStatusTarget && pendingAction === `chapter-status:${chapterStatusTarget.id}`}
                 onConfirm={() => {
                     if (!chapterStatusTarget) return;
-                    const id = chapterStatusTarget.id;
+                    const { id, impact } = chapterStatusTarget;
                     setChapterStatusTarget(null);
-                    void performChapterUnpublish(id);
+                    void performChapterUnpublish(id, impact);
                 }}
                 onCancel={() => setChapterStatusTarget(null)}
             />

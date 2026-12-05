@@ -572,9 +572,10 @@ public class BookController {
     }
 
     @PostMapping("/{bookId}/chapters/{chapterId}/unpublish")
-    public ResponseEntity<?> unpublishChapter(@PathVariable String bookId, @PathVariable String chapterId) {
+    public ResponseEntity<?> unpublishChapter(@PathVariable String bookId, @PathVariable String chapterId,
+            @RequestBody ChapterPublishingService.WithdrawalImpact reviewedImpact) {
         String authorId = getCurrentUserId();
-        chapterPublishingService.unpublishChapter(authorId, bookId, chapterId);
+        chapterPublishingService.unpublishChapter(authorId, bookId, chapterId, reviewedImpact);
         return ResponseEntity.ok(userService.getUserProfile(authorId));
     }
 

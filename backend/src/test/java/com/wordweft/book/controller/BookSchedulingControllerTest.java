@@ -146,10 +146,16 @@ class BookSchedulingControllerTest {
     void explicitUnpublishNeverInvokesPublication() throws Exception {
         when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author"));
 
-        mvc.perform(post("/api/books/book/chapters/chapter/unpublish").with(user(author)))
+        mvc.perform(post("/api/books/book/chapters/chapter/unpublish").with(user(author))
+                        .contentType("application/json")
+                        .content("""
+                                {"chapters":[{"id":"chapter","status":"published","scheduledAt":null}],"leavesNoPublishedChapters":true}
+                                """))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("author"));
 
-        verify(publishing).unpublishChapter("author", "book", "chapter");
+        var chapter = new ChapterPublishingService.WithdrawalChapter("chapter", "published", null);
+        verify(publishing).unpublishChapter("author", "book", "chapter",
+                new ChapterPublishingService.WithdrawalImpact(List.of(chapter), true));
         org.mockito.Mockito.verifyNoMoreInteractions(publishing);
     }
 

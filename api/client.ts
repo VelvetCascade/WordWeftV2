@@ -1036,10 +1036,16 @@ export async function unpublishBook(userId: string, bookId: string): Promise<Use
     return setBookStatus(userId, bookId, 'draft');
 }
 
-export async function unpublishChapter(bookId: string, chapterId: string): Promise<User> {
+export interface ChapterWithdrawalImpact {
+    chapters: Array<{ id: string; status: Chapter['status']; scheduledAt: string | null }>;
+    leavesNoPublishedChapters: boolean;
+}
+
+export async function unpublishChapter(bookId: string, chapterId: string, reviewedImpact: ChapterWithdrawalImpact): Promise<User> {
     const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/unpublish`, {
         method: 'POST',
-        headers: getHeaders()
+        headers: getHeaders(),
+        body: JSON.stringify(reviewedImpact)
     });
     return mapBackendUserToFrontend(await handleResponse(response));
 }

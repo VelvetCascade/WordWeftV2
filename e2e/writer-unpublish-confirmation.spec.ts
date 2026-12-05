@@ -57,3 +57,56 @@ for (const [title, becomesDraftElsewhere] of [
     await expect(page.locator('.ww-manage-chapter-card')).toContainText('draft');
   });
 }
+
+test('a changed chapter release requires a new unpublish confirmation', async ({ page }) => {
+  const bookId = 'unpublish-impact-story';
+  const chapter = (id: string, title: string) => ({ id, title, status: 'published',
+    wordCount: 120, viewCount: 0, likesCount: 0, commentCount: 0 });
+  const first = chapter('first', 'Opening');
+  const second = chapter('second', 'New release');
+  const writer = { id: 'impact-writer', name: 'Fixture Writer' };
+  let secondPublished = false;
+  let attempts = 0;
+  const user = () => ({ id: writer.id, username: writer.name, library: [], following: [],
+    hasSeenWritingDemo: true, writtenBooks: [{ id: bookId, title: 'A changing story', author: writer,
+      genres: [], tags: [], publicationStatus: 'published', chapters: secondPublished ? [first, second] : [first] }] });
+  await page.addInitScript(() => {
+    localStorage.setItem('wordweft_jwt', 'unpublish-impact-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: user() });
+    if (path === '/api/books/' + bookId + '/chapters/first/unpublish') {
+      attempts++;
+      expect(route.request().postDataJSON()).toEqual({
+        chapters: [{ id: 'first', status: 'published', scheduledAt: null }],
+        leavesNoPublishedChapters: true,
+      });
+      return route.fulfill({ status: 409, json: { message: 'Chapter visibility changed.' } });
+    }
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto('/write/book/' + bookId + '/manage');
+  const actions = page.getByLabel('Actions for Opening');
+  const opening = page.locator('.ww-manage-chapter-card').filter({ hasText: 'Opening' });
+  await actions.click();
+  await opening.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  const confirmation = page.getByRole('alertdialog');
+  await expect(confirmation).toHaveAccessibleName('Unpublish this chapter?');
+  secondPublished = true;
+  await confirmation.getByRole('button', { name: 'Unpublish chapter', exact: true }).click();
+  await expect(page.getByText('Chapter visibility changed. Review the updated list before unpublishing.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New release' })).toBeVisible();
+  await actions.click();
+  await opening.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect(confirmation).toHaveAccessibleName('Unpublish this chapter and later chapters?');
+  await expect(confirmation).toContainText('1 later published or scheduled chapter');
+  expect(attempts).toBe(1);
+});
