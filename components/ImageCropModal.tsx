@@ -51,6 +51,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     const [natW, setNatW] = useState(0);
     const [natH, setNatH] = useState(0);
     const [loaded, setLoaded] = useState(false);
+    const [loadError, setLoadError] = useState(false);
 
     // Display (how big the image renders in the canvas area)
     const [dispW, setDispW] = useState(0);
@@ -94,6 +95,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     useEffect(() => {
         const url = URL.createObjectURL(file);
+        setLoaded(false);
+        setLoadError(false);
         setImgSrc(url);
         return () => URL.revokeObjectURL(url);
     }, [file]);
@@ -149,6 +152,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     const handleImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
         const img = e.currentTarget;
+        setLoadError(false);
         const nw = img.naturalWidth;
         const nh = img.naturalHeight;
         // Store the decoded image element for canvas operations
@@ -618,16 +622,22 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                             src={imgSrc}
                             alt=""
                             onLoad={handleImgLoad}
+                            onError={() => { if (imgSrc) setLoadError(true); }}
                             style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}
                             draggable={false}
                         />
 
-                        {!loaded && (
-                            <div className="crop-loading">
-                                <div className="crop-loading-spinner" />
+                        {!loaded && (loadError ? (
+                            <div className="crop-loading px-4 text-center">
+                                <p role="alert">This image couldn’t be opened. Choose another JPG, PNG, or WEBP file.</p>
+                                <button type="button" className="crop-toolbar-btn min-h-11" onClick={() => onCancelRef.current()}>Back to image chooser</button>
+                            </div>
+                        ) : (
+                            <div className="crop-loading" role="status">
+                                <div className="crop-loading-spinner" aria-hidden="true" />
                                 <span>Loading image…</span>
                             </div>
-                        )}
+                        ))}
 
                         {loaded && (
                             <div

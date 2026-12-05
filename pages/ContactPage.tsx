@@ -22,6 +22,8 @@ const helpTopics = [
     ['How do I mark a story as mature?', 'Choose the appropriate age rating and content warnings in your story details before publishing. Mature 18+ and Adult 21+ stories require an eligible writer account. See the Safety & Content Rules for the complete requirements.'],
     ['Can I unpublish a chapter?', 'Use your story’s chapter management controls to change its publication status. Keep your own copy of your manuscript and check the chapter’s status before sharing a link.'],
 ] as const;
+const MESSAGE_LIMIT = 5000;
+
 const categories = [
     ['general', 'General support'], ['safety', 'Safety & abuse report'], ['copyright', 'Copyright / IP complaint'], ['privacy', 'Privacy request'], ['appeal', 'Appeal'], ['business', 'Business & partnerships'], ['legal', 'Legal request'], ['feedback', 'Feedback & suggestions'], ['other', 'Other'],
 ] as const;
@@ -52,6 +54,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [incidentId] = useState(latestSupportIncident);
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const messageToSend = `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}`;
+    const messageTooLong = messageToSend.length > MESSAGE_LIMIT;
     useEffect(() => {
         if (window.location.pathname !== '/contact' || submitted) return;
         updateHistoryState({ wordWeftContact: { userId: currentUser?.id || 'guest', query, formData } });
@@ -61,9 +65,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         setError(null);
     };
     const handleSubmit = async (event: React.FormEvent) => {
-        event.preventDefault(); setIsSubmitting(true); setError(null);
+        event.preventDefault();
+        if (messageTooLong || isSubmitting) return;
+        setIsSubmitting(true); setError(null);
         try {
-            await api.submitGrievance({ ...formData, message: `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}` });
+            await api.submitGrievance({ ...formData, message: messageToSend });
             updateHistoryState({ wordWeftContact: undefined });
             setSubmitted(true);
             setIncludeIncident(false);
@@ -95,10 +101,10 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                             <label className="wv-field" htmlFor="contact-subject">Subject <span aria-hidden="true">*</span><input id="contact-subject" name="subject" value={formData.subject} onChange={handleChange} required placeholder="A short description" /></label>
-                            <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." /></label>
+                            <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" aria-describedby="contact-message-length" aria-invalid={messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." /></label><p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">Shorten your message before sending.</span>}</p>
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             {error && <p className="wv-error" role="alert">{error}</p>}
-                            <button type="submit" disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">All fields are required. Your message is sent to the WordWeft support team.</p>
+                            <button type="submit" disabled={isSubmitting || messageTooLong} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">All fields are required. Your message is sent to the WordWeft support team.</p>
                         </form>}
                     </section>
                 </div>

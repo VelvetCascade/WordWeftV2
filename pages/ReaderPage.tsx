@@ -22,7 +22,7 @@ import { ReportModal } from '../components/ReportModal';
 import parse, { attributesToProps, domToReact } from 'html-react-parser';
 import { replaceReaderChapter, returnToStory } from '../utils/navigation';
 import { readReaderPreferences } from '../utils/runtimeLifecycle';
-import { readLampMode, type LampReadingMode } from '../utils/lampReading';
+import { LAMP_FINE_POINTER_QUERY, LAMP_REDUCED_MOTION_QUERY, readLampMode, type LampReadingMode } from '../utils/lampReading';
 import { ReaderLamp } from '../components/ReaderLamp';
 import { ReaderStoryBibleDialog } from '../components/ReaderStoryBible';
 import { manuscriptProgress } from '../utils/readerProgress';
@@ -44,6 +44,7 @@ type ReaderFont = 'literary' | 'modern';
 type ReaderWidth = 'narrow' | 'standard' | 'wide';
 const MIN_READER_TEXT_SIZE = 12;
 const MAX_READER_TEXT_SIZE = 32;
+const lampPointerLimit = (fine: boolean, reducedMotion: boolean) => !fine ? 'mouse' : reducedMotion ? 'motion' : null;
 
 interface ReaderPageProps {
     bookId: string;
@@ -324,6 +325,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => { try { localStorage.setItem('ww_reader_atmosphere', atmosphereIntensity); } catch { /* Reading remains available without storage. */ } }, [atmosphereIntensity]);
     const [contentTheme, setContentTheme] = useState<ContentTheme>(initialReaderPreferences.contentTheme);
     const [lampMode, setLampMode] = useState<LampReadingMode>(() => { try { return readLampMode(JSON.parse(localStorage.getItem('ww_reader_preferences') || '{}').lampMode); } catch { return 'off'; } });
+    const [pointerLimit, setPointerLimit] = useState(() => typeof window === 'undefined' ? null : lampPointerLimit(window.matchMedia(LAMP_FINE_POINTER_QUERY).matches, window.matchMedia(LAMP_REDUCED_MOTION_QUERY).matches));
+    const activeLampMode = lampMode === 'pointer' && pointerLimit ? 'reading' : lampMode;
+    useEffect(() => {
+        const fine = window.matchMedia(LAMP_FINE_POINTER_QUERY);
+        const reduced = window.matchMedia(LAMP_REDUCED_MOTION_QUERY);
+        const refresh = () => setPointerLimit(lampPointerLimit(fine.matches, reduced.matches));
+        fine.addEventListener('change', refresh);
+        reduced.addEventListener('change', refresh);
+        refresh();
+        return () => { fine.removeEventListener('change', refresh); reduced.removeEventListener('change', refresh); };
+    }, []);
     const [readerFont, setReaderFont] = useState<ReaderFont>(initialReaderPreferences.readerFont);
     const [readerWidth, setReaderWidth] = useState<ReaderWidth>(initialReaderPreferences.readerWidth);
     const [lineHeight, setLineHeight] = useState(initialReaderPreferences.lineHeight);
@@ -1102,7 +1114,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 />
             ) : null}
 
-            <ReaderLamp mode={lampMode} contentRef={moodContentRef} />
+            <ReaderLamp mode={activeLampMode} contentRef={moodContentRef} />
 
             {/* Mood Atmosphere — page-level immersive overlay */}
             <MoodAtmosphere contentRef={moodContentRef} intensity={atmosphereIntensity} active={chapterContent.access !== 'AUTH_REQUIRED'} />
@@ -1340,8 +1352,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Lamp Reading</label>
-                        <div className="reader-segmented" role="group" aria-label="Lamp Reading">{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} type="button" aria-pressed={lampMode === value} className={lampMode === value ? 'active' : ''} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
-                        <p>A quiet pool of light on Night paper. Text stays readable everywhere. On touch screens, the light stays with your reading position; reduced motion keeps it steady.</p>
+                        <div className="reader-segmented" role="group" aria-label="Lamp Reading">{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} type="button" aria-pressed={activeLampMode === value} disabled={value === 'pointer' && !!pointerLimit} className={`${activeLampMode === value ? 'active ' : ''}disabled:cursor-not-allowed disabled:opacity-40`} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
+                        <p>A quiet pool of light on Night paper. Text stays readable everywhere.</p>
+                        {pointerLimit && <p>{pointerLimit === 'mouse' ? 'Pointer needs a mouse. The light can use your reading position instead.' : 'Pointer is off with reduced motion. The light can use your reading position instead.'}</p>}
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Passage atmospheres</label>
