@@ -16,6 +16,7 @@ import { manuscriptChapterLabel, manuscriptChapterMatcher } from '../utils/manus
 import { validateManuscriptFile } from '../utils/manuscriptImport';
 import { importProgressCopy, type ImportProgressPhase } from '../utils/importProgress';
 import { lockNavigation, navigatePath } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, ExternalLink, Plus, Search, Upload } from 'lucide-react';
 import '../styles/writer-experience.css';
 import { isChapterPositionLocked, movePrivateChapter, parseImportUndo } from '../utils/writerExperience';
@@ -583,8 +584,20 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); }, [importUndoKey]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
-    const [chapterSearch, setChapterSearch] = useState('');
-    const [chapterFilter, setChapterFilter] = useState<'all' | 'draft' | 'published' | 'scheduled'>('all');
+    type ChapterFilter = 'all' | 'draft' | 'published' | 'scheduled';
+    const [{ query: chapterSearch, status: chapterFilter }, setChapterFilters] = useState<{ query: string; status: ChapterFilter }>(() => {
+        const saved = readHistoryState().wordWeftWriterChapters;
+        if (saved?.writerId !== currentUser.id || saved.bookId !== bookId) return { query: '', status: 'all' };
+        return {
+            query: typeof saved.query === 'string' ? saved.query : '',
+            status: saved.status === 'draft' || saved.status === 'published' || saved.status === 'scheduled' ? saved.status : 'all',
+        };
+    });
+    const changeChapterFilters = (query: string, status: ChapterFilter) => {
+        setChapterFilters({ query, status });
+        updateHistoryState({ wordWeftWriterChapters: query || status !== 'all'
+            ? { writerId: currentUser.id, bookId, query, status } : undefined });
+    };
     const [showPublishStoryDialog, setShowPublishStoryDialog] = useState(false);
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
@@ -902,8 +915,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             {importNotice && <div className="ww-manage-import-notice">
                 <span role="status">{importNotice}</span>
                 {activeTab === 'chapters' && importedChapterIds.length > 0 && <button type="button" className="ww-studio-text-link" onClick={() => {
-                    setChapterSearch('');
-                    setChapterFilter('all');
+                    changeChapterFilters('', 'all');
                     setShowOnlyImported(value => !value);
                 }}>{showOnlyImported ? 'Show all chapters' : 'View imported chapters'}</button>}
                 {importReview && <button type="button" className="ww-studio-text-link" onClick={() => setIsImportReviewOpen(true)}>Review suggested characters</button>}
@@ -929,7 +941,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount} of {book.chapters.length} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search by title or number" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => setChapterFilter(event.target.value as typeof chapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search by title or number" value={chapterSearch} onChange={event => changeChapterFilters(event.target.value, chapterFilter)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => changeChapterFilters(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
                         <div className="ww-manage-chapter-list">
                             {book.chapters.length > 0 ? visibleChapters.map(({ chapter, index }) => (
                                 <ChapterListItem
@@ -958,7 +970,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => { setChapterSearch(''); setChapterFilter('all'); setShowOnlyImported(false); }}>{showOnlyImported ? 'Clear chapter filters' : 'Show all chapters'}</button></div>}
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => { changeChapterFilters('', 'all'); setShowOnlyImported(false); }}>{showOnlyImported ? 'Clear chapter filters' : 'Show all chapters'}</button></div>}
                     </section>
                 )}
 

@@ -55,4 +55,13 @@ test('Manage Chapters finds displayed chapter numbers without changing their ord
   await expect(cards.getByRole('heading', { name: 'The beginning' })).toBeVisible();
   await search.fill('chapter 12');
   await expect(cards.getByRole('heading', { name: 'Later draft 12' })).toBeVisible();
+  await filter.selectOption('draft');
+  await cards.getByRole('link', { name: 'Later draft 12' }).click();
+  await expect(page).toHaveURL('/write/book/' + bookId + '/chapter/later-8/edit');
+  await page.goBack();
+  await expect(page).toHaveURL('/write/book/' + bookId + '/manage');
+  await expect(search).toHaveValue('chapter 12', { timeout: 2500 });
+  await expect(filter).toHaveValue('draft');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.getByRole('heading', { name: 'Later draft 12' })).toBeVisible();
 });
