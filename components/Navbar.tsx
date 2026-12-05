@@ -23,7 +23,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
   useEffect(() => {
     const update = () => { setPath(route()); setMenuOpen(false); setSearchOpen(false); };
     const shortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(open => !open); }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setMenuOpen(false); setSearchOpen(open => !open); }
     };
     window.addEventListener('wordweft:navigate', update); window.addEventListener('popstate', update);
     window.addEventListener('hashchange', update); window.addEventListener('keydown', shortcut);

@@ -1,0 +1,39 @@
+/* Give discussion history room beside its composer in short desktop windows. */
+@media (min-width: 721px) and (max-height: 560px) {
+  html .reader-experience.reader-v2 .reader-thread-panel {
+    top: calc(78px + env(safe-area-inset-top));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > div:first-child,
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child {
+    padding-block: 10px;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > .overflow-y-auto {
+    min-height: 0;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel .reader-discussion-scopes {
+    padding-block: 6px;
+  }
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child > form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 6px 10px;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child > form > :is(label, [role="alert"]) {
+    grid-column: 1 / -1;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child > form textarea {
+    height: 54px;
+    margin: 0;
+  }
+
+  html .reader-experience.reader-v2 .reader-thread-panel > div:last-child > form > button {
+    white-space: nowrap;
+  }
+}
