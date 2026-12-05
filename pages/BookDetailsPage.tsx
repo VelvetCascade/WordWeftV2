@@ -22,6 +22,7 @@ import { goBackOrReplace, openReaderFromStory } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { applyBookMetadata } from '../utils/entityMetadata';
 import { chapterDisplayTitle } from '../seo/metadata.mjs';
+import { manuscriptChapterMatcher } from '../utils/manuscriptChapterSearch';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
@@ -255,6 +256,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         link.scrollIntoView({ block: 'center', behavior: 'instant' });
         link.focus({ preventScroll: true });
     }, [bookId]);
+    const [contentsQuery, setContentsQuery] = useState(() => {
+        const saved = readHistoryState().wordWeftStoryChapterSearch;
+        return saved?.bookId === bookId && typeof saved.query === 'string' ? saved.query : '';
+    });
+    const contentsSearchRef = useRef<HTMLInputElement | null>(null);
+    const setChapterSearch = (query: string) => {
+        setContentsQuery(query);
+        updateHistoryState({ wordWeftStoryChapterSearch: query ? { bookId, query } : undefined });
+    };
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -652,6 +662,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         : progressLoading ? 'Finding your place…'
         : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
     const storySummary = book.description?.trim() || book.summary;
+    const matchesChapter = manuscriptChapterMatcher(contentsQuery);
+    const chapterResults = book.chapters
+        .map((chapter, index) => ({ chapter, index }))
+        .filter(({ chapter, index }) => matchesChapter(chapterDisplayTitle(chapter.title, index), index + 1));
 
     return (
         <div className="ww-story-page ww-story-v2">
@@ -775,10 +789,22 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                 <div className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
                     {activeTab === 'Chapters' && (
-                        <section className="animate-fade-in">
-                            <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
-                            <div className="ww-story-full-contents" ref={restoreFullContentsFocus}>
-                                {book.chapters.map((chapter, i) => {
+                        <section className="animate-fade-in" aria-labelledby="story-chapter-guide">
+                            <h3 id="story-chapter-guide" className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
+                            {book.chapters.length > 0 && (
+                                <div className="ww-story-contents-search">
+                                    <label htmlFor="story-chapter-search">Find a chapter</label>
+                                    <input id="story-chapter-search" ref={contentsSearchRef} type="search" placeholder="Title or chapter number"
+                                        value={contentsQuery} onChange={event => setChapterSearch(event.target.value)} />
+                                </div>
+                            )}
+                            {contentsQuery.trim() && <p className="ww-story-contents-result-count" role="status">
+                                {chapterResults.length ? `${chapterResults.length} of ${book.chapters.length} chapters` : 'No chapters match.'}
+                            </p>}
+                            {contentsQuery.trim() && !chapterResults.length && <button type="button" className="underline mb-4"
+                                onClick={() => { setChapterSearch(''); contentsSearchRef.current?.focus(); }}>Clear chapter search</button>}
+                            {chapterResults.length > 0 && <div className="ww-story-full-contents" ref={restoreFullContentsFocus}>
+                                {chapterResults.map(({ chapter, index: i }) => {
                                     const chapterProgress = readingProgress?.chapters?.[chapter.id]?.progress || 0;
                                     return (
                                         <ChapterItem
@@ -802,7 +828,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         />
                                     )
                                 })}
-                            </div>
+                            </div>}
                         </section>
                     )}
 
