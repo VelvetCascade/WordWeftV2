@@ -1,0 +1,6 @@
+/* Keep the explanation with the field the applicant can correct. */
+.fw-page .fw-form .fw-field-error {
+  display: block;
+  margin-top: 8px;
+  padding: 9px 12px;
+}

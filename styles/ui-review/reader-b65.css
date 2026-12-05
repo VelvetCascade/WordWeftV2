@@ -1,0 +1,9 @@
+/* A failed review post leaves the draft intact. Make that recovery message
+   readable against the dark composer and clearly separate it from the draft. */
+html.dark .ww-story-page.ww-story-v2 .ww-review-compose-panel .ww-review-compose-error {
+  color: #f6b4ad;
+  background: #412522;
+  border-inline-start: 2px solid #ab6659;
+  border-radius: 5px;
+  padding: 8px 10px;
+}
