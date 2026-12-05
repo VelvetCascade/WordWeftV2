@@ -1,4 +1,5 @@
 import type { BookProgress, Comment } from '../types';
+import { parseReadingTimestamp } from './readingJourney.ts';
 
 export type DiscussionScope = 'all' | 'chapter' | 'passage';
 export function discussionComments(comments: Comment[], scope: DiscussionScope, paragraphIndex: number | null = null) {
@@ -46,10 +47,9 @@ export function countDiscussionCommentsByPassage(comments: Comment[]): Map<numbe
 export function nextUnreadChapterIndex(chapters: {id: string; status: string}[], progress?: BookProgress | null) {
     return chapters.findIndex(chapter => chapter.status === 'published' && (progress?.chapters?.[chapter.id]?.progress ?? 0) < 90);
 }
-const readingTimestamp = (value: string) => Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`);
 export function hasNewReleasedChapter(chapters: {id: string; status: string; publishedAt?: string | null}[], progress?: BookProgress | null) {
     return !!progress && Object.values(progress.chapters ?? {}).some(chapter => chapter.progress > 0)
-        && chapters.some(chapter => chapter.status === 'published' && !progress.chapters?.[chapter.id] && !!chapter.publishedAt && !!progress.lastReadTimestamp && readingTimestamp(chapter.publishedAt) > readingTimestamp(progress.lastReadTimestamp));
+        && chapters.some(chapter => chapter.status === 'published' && !progress.chapters?.[chapter.id] && !!chapter.publishedAt && !!progress.lastReadTimestamp && parseReadingTimestamp(chapter.publishedAt) > parseReadingTimestamp(progress.lastReadTimestamp));
 }
 export function normalizePassage(text: string) { return text.replace(/\s+/g, ' ').trim(); }
 export function findPassageMatches(blocks: readonly string[], query: string) {

@@ -14,13 +14,20 @@ import {
 import * as api from '../api/client';
 import { navigatePath, openReaderFromStory } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { completedChapterCount, hasStartedReading, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
+import { completedChapterCount, hasStartedReading, isReadingFinished, parseReadingTimestamp, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { hasNewReleasedChapter, nextUnreadChapterIndex } from '../utils/readingTools';
 import { useDialog } from '../hooks/useDialog';
 
 type LibrarySort = 'recent' | 'title' | 'progress';
 type LibraryView = 'reading' | 'saved' | 'finished' | 'caughtup' | 'updates' | 'all';
+
+const libraryActivityTime = (book: LibraryBook, progress?: BookProgress) => {
+    const activity = parseReadingTimestamp(progress?.lastReadTimestamp);
+    if (Number.isFinite(activity)) return activity;
+    const added = parseReadingTimestamp(book.addedDate);
+    return Number.isFinite(added) ? added : 0;
+};
 
 const readingProgressLabel = (value: number) => value < 1 ? '<1%' : `${Math.round(value)}%`;
 
@@ -218,7 +225,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return [...filtered].sort((left, right) => {
             if (sort === 'title') return left.title.localeCompare(right.title);
             if (sort === 'progress') return right.progress - left.progress;
-            return new Date(right.addedDate || 0).getTime() - new Date(left.addedDate || 0).getTime();
+            return libraryActivityTime(right) - libraryActivityTime(left);
         });
     }, [activeShelf, activeView, query, sort, allProgress]);
 
@@ -290,7 +297,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     };
 
     const savedCount = allBooks.filter(book => !hasStartedReading(book.chapters, allProgress[book.id])).length;
-    const resumeBook = !isOrganizing && !query && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => hasStartedReading(book.chapters, allProgress[book.id]) && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left,right) => Date.parse(allProgress[right.id]?.lastReadTimestamp ?? right.addedDate) - Date.parse(allProgress[left.id]?.lastReadTimestamp ?? left.addedDate))[0] : undefined;
+    const resumeBook = !isOrganizing && !query && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => hasStartedReading(book.chapters, allProgress[book.id]) && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left,right) => libraryActivityTime(right, allProgress[right.id]) - libraryActivityTime(left, allProgress[left.id]))[0] : undefined;
     const resumeProgress = resumeBook ? allProgress[resumeBook.id] : undefined;
     const resumeIndex = resumeBook ? resumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
     const resumeChapter = resumeBook?.chapters[resumeIndex];

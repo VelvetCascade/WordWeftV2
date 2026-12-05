@@ -3,6 +3,14 @@ import type { BookProgress } from '../types';
 type ReadableChapter = { id: string; status: string };
 export const CHAPTER_COMPLETION_PERCENT = 90;
 
+/** The backend's timezone-free reading timestamps represent UTC. */
+export function parseReadingTimestamp(value?: string | null): number {
+    const timestamp = value?.trim();
+    if (!timestamp) return Number.NaN;
+    const isLocalDateTime = /^\d{4}-\d{2}-\d{2}T/i.test(timestamp) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(timestamp);
+    return Date.parse(isLocalDateTime ? timestamp + 'Z' : timestamp);
+}
+
 export function completedChapterCount(chapters: ReadableChapter[], progress?: BookProgress | null) {
     return chapters.filter(chapter => chapter.status === 'published' && (progress?.chapters?.[chapter.id]?.progress ?? 0) >= CHAPTER_COMPLETION_PERCENT).length;
 }
@@ -71,8 +79,7 @@ export function mergeReadingSnapshots(server: BookProgress | null, snapshots: Re
     const overallProgress = published?.length
         ? Math.floor(published.reduce((total, chapter) => total + (merged[chapter.id]?.progress ?? 0), 0) / published.length)
         : server?.overallProgress ?? 0;
-    const rawTimestamp = server?.lastReadTimestamp ?? '';
-    const serverTime = Date.parse(rawTimestamp && !/(?:Z|[+-]\d{2}:\d{2})$/i.test(rawTimestamp) ? `${rawTimestamp}Z` : rawTimestamp);
+    const serverTime = parseReadingTimestamp(server?.lastReadTimestamp);
     const serverIsNewer = serverTime > latest.timestamp;
     return {
         overallProgress,
