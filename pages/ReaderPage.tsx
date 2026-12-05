@@ -388,6 +388,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const contentsDialogRef = useDialog(isTocVisible, () => setIsTocVisible(false));
     const preferencesDialogRef = useDialog(isSettingsPanelVisible, () => setIsSettingsPanelVisible(false));
     const contentsPresent = usePresence(isTocVisible);
+    useLayoutEffect(() => {
+        if (!isTocVisible) return;
+        const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+        const current = list?.querySelector<HTMLElement>('.reader-toc-item-active');
+        if (!list || !current) return;
+        const listBounds = list.getBoundingClientRect();
+        const currentBounds = current.getBoundingClientRect();
+        list.scrollTop += currentBounds.top - listBounds.top - (list.clientHeight - currentBounds.height) / 2;
+    }, [isTocVisible, currentChapterIndex, contentsDialogRef]);
     const preferencesPresent = usePresence(isSettingsPanelVisible);
     const morePresent = usePresence(isReaderMoreOpen);
 

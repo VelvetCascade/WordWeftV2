@@ -1,0 +1,5 @@
+/* Keep the genre link readable on the dark Browse list card. */
+.dark .ww-app .v2-browse-results .v2-story-list-item > .flex-1 > .flex-wrap > button {
+    color: var(--ww-brand);
+    background-color: var(--ww-brand-soft);
+}

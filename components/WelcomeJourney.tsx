@@ -534,7 +534,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
                             </button>
                         )}
                         <div className="wj-nav-arrows">
-                            {!isFirst && step !== 1 && (
+                            {!isFirst && (
                                 <button className="wj-nav-back" onClick={goBack}>
                                     <ArrowLeft size={16} /> Back
                                 </button>
