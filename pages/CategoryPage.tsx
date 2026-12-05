@@ -164,6 +164,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     setIsLoadingMore(false);
     setLoadMoreFailed(false);
     setLoadError(null);
+    setHasMore(false);
     setPage(0);
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
@@ -207,7 +208,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [viewMode, sortOption, selectedGenres, genreSearch, libraryQuery, page, isLoading]);
 
   const loadNextPage = async () => {
-    if (!hasMore || isLoading || loadingMoreRef.current) return;
+    if (!hasMore || isLoading || loadError || loadingMoreRef.current) return;
     loadingMoreRef.current = true;
     setLoadMoreFailed(false);
     const nextPage = page + 1;
@@ -235,13 +236,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   useEffect(() => {
     const target = loadMoreRef.current;
-    if (!target || !hasMore || isLoading || isLoadingMore || loadMoreFailed) return;
+    if (!target || !hasMore || isLoading || loadError || isLoadingMore || loadMoreFailed) return;
     const observer = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting) void loadNextPage();
     }, { rootMargin: '500px 0px' });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, isLoadingMore, loadMoreFailed, page, selectedGenres, sortOption]);
+  }, [hasMore, isLoading, loadError, isLoadingMore, loadMoreFailed, page, selectedGenres, sortOption]);
 
   const handleSortToggle = () => setIsSortOpen(prev => !prev);
 
@@ -357,7 +358,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             </div>
 
             <div className="flex items-center gap-2 bg-gray-100 dark:bg-dark-surface-alt p-1 rounded-lg">
-              {!isLoading && <span className="hidden sm:inline px-2 text-xs text-gray-500">{totalBooks.toLocaleString()} stories</span>}
+              {!isLoading && !loadError && <span className="hidden sm:inline px-2 text-xs text-gray-500">{totalBooks.toLocaleString()} stories</span>}
               <button type="button" aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')} className={`p-2 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface shadow-sm' : 'text-gray-500'}`}>
                 <Squares2X2Icon className="w-5 h-5" />
               </button>
@@ -378,7 +379,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           )}
         </div>
 
-        <p className="ww-catalog-summary" role="status">{isLoading ? 'Updating stories…' : `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        <p className="ww-catalog-summary" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Results unavailable' : `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
         {/* Books Display */}
         {isLoading ? (
           <CatalogPlaceholder view={viewMode} />
@@ -408,7 +409,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
         )}
 
-        {!isLoading && books.length > 0 && (
+        {!isLoading && !loadError && books.length > 0 && (
           <div ref={loadMoreRef} className="flex min-h-28 flex-col items-center justify-center gap-3 py-8" aria-live="polite">
             {loadMoreFailed && <p role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">Could not load more stories. The stories you already loaded are still here.</p>}
             {hasMore ? (

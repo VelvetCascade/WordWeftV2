@@ -127,3 +127,45 @@ for (const width of [390, 1280]) {
     expect(taxonomyRequests).toBe(2);
   });
 }
+
+test('a failed catalog filter cannot show old counts or start on the next page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.addInitScript(() => {
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  const filteredPages: number[] = [];
+  let available = false;
+  await page.route('**/api/**', route => {
+    const url = new URL(route.request().url());
+    if (/\.[cm]?[jt]sx?$/.test(url.pathname)) return route.continue();
+    if (url.pathname === '/api/books/genres') return route.fulfill({ json: ['Mystery'] });
+    if (url.pathname === '/api/books') {
+      const index = Number(url.searchParams.get('page'));
+      if (url.searchParams.get('genre') === 'Mystery') {
+        filteredPages.push(index);
+        if (!available) return route.fulfill({ status: 503, json: { message: 'Temporary failure' } });
+        return route.fulfill({ json: { content: [{ ...book(100), title: 'One mystery', genres: ['Mystery'] }], page: index, hasMore: false, totalElements: 1 } });
+      }
+      return route.fulfill({ json: { content: Array.from({ length: 20 }, (_, i) => book(i)),
+        page: index, hasMore: index === 0, totalElements: 99 } });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto('/category');
+  await expect(page.getByRole('heading', { name: 'First tale on the shelf' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Mystery', exact: true }).check();
+  const error = page.getByRole('alert').filter({ hasText: 'The library couldn’t be loaded.' });
+  await expect(error).toBeVisible();
+  await expect(page.locator('.ww-catalog-summary')).toContainText('Results unavailable', { timeout: 2500 });
+  await expect(page.getByText('99 stories', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Load more stories' })).toHaveCount(0);
+  expect(filteredPages).toEqual([0]);
+
+  available = true;
+  await error.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'One mystery' })).toBeVisible();
+  await expect(page.locator('.ww-catalog-summary')).toContainText('1 story · Mystery');
+  expect(filteredPages).toEqual([0, 0]);
+});
