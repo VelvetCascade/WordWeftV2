@@ -42,7 +42,7 @@ export const SafetyRulesPage: React.FC = () => {
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'policy_view', 'safety'); }, []);
     return (
-        <div className="wv-support wv-legal">
+        <div className="wv-support wv-legal wv-safety">
             {/* Hero Header */}
             <div className="wv-legal-header">
                 <div className="wv-support-shell wv-pagehead">
