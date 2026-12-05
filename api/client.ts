@@ -871,6 +871,23 @@ export async function getReadingProgressForBook(userId: string, bookId: string, 
     return merged;
 }
 
+/** Read only this verified reader's saved positions for books already in their library. */
+export function getCachedLibraryReadingProgress(userId: string, bookIds: Iterable<string>): Record<string, BookProgress> {
+    if (verifiedSession?.userId !== userId) return {};
+    try {
+        readingSessionHeaders(userId);
+    } catch {
+        return {};
+    }
+    const entries: [string, BookProgress][] = [];
+    for (const bookId of new Set(bookIds)) {
+        const state = progressState(userId, bookId);
+        const progress = state.clearing ? null : visibleReadingProgress(state);
+        if (progress) entries.push([bookId, progress]);
+    }
+    return Object.fromEntries(entries);
+}
+
 export async function getAllReadingProgress(userId: string): Promise<Record<string, BookProgress>> {
     const headers = readingSessionHeaders(userId);
     const versions = new Map([...progressStates].map(([key, state]) => [key, state.version]));

@@ -88,3 +88,60 @@ test('a saved story with no released chapters opens its details instead of doing
   await expect(page.getByRole('heading', { name: book.title, exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Chapters coming soon' })).toBeDisabled();
 });
+
+test('an unavailable progress service still lets the right reader resume a locally saved chapter', async ({ page }) => {
+  const book = { id: 'offline-story', title: 'A lantern in the rain', coverUrl: '',
+    author: { id: 'fixture-writer', name: 'Test Writer', avatarUrl: '' }, genres: [], readingStatus: 'Ongoing',
+    ageRating: 'ALL_AGES', addedDate: '2026-12-01T08:00:00Z', chapters: [
+      { id: 'first', title: 'The door', status: 'published' },
+      { id: 'second', title: 'The lantern', status: 'published' },
+      { id: 'third', title: 'The hill', status: 'published' },
+    ],
+  };
+  const anotherBook = { ...book, id: 'other-reader-story', title: 'Another story' };
+  await page.addInitScript(({ chapters }) => {
+    localStorage.setItem('wordweft_jwt', 'library-offline-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+    const timestamp = Date.now();
+    localStorage.setItem('ww_reading_pending_v1:fixture-reader:offline-story', JSON.stringify({
+      chapters, snapshots: [
+        { chapterId: 'first', chapterIndex: 0, progress: 100, scrollPosition: 2000, timestamp: timestamp - 1 },
+        { chapterId: 'second', chapterIndex: 1, progress: 47, scrollPosition: 620, timestamp },
+      ],
+    }));
+    localStorage.setItem('ww_reading_pending_v1:different-reader:other-reader-story', JSON.stringify({
+      chapters, snapshots: [{ chapterId: 'third', chapterIndex: 2, progress: 80, scrollPosition: 900, timestamp }],
+    }));
+  }, { chapters: book.chapters });
+  let syncAttempts = 0;
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: {
+      id: 'fixture-reader', username: 'Test Reader', avatarUrl: '',
+      library: [{ id: 'all', name: 'All books', books: [book, anotherBook] }],
+      writtenBooks: [], following: [], hasSeenWritingDemo: true,
+    } });
+    if (path === '/api/reading/progress') {
+      if (route.request().method() !== 'GET') syncAttempts++;
+      return route.fulfill({ status: 503, json: { message: 'Temporary failure' } });
+    }
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto('/library');
+  const recovery = page.getByRole('alert').filter({ hasText: 'Your reading progress could not be loaded.' });
+  await expect(recovery.getByRole('button', { name: 'Retry' })).toBeVisible();
+  const resume = page.getByRole('region', { name: 'Continue reading' });
+  await expect(resume.getByRole('heading', { name: book.title })).toBeVisible();
+  await expect(resume.getByRole('button', { name: 'Continue chapter 2' })).toBeVisible();
+  await expect(resume.getByText(/47% through this chapter.*sync pending/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Reading\s+1$/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^Saved/ }).click();
+  await expect(page.getByRole('heading', { name: anotherBook.title })).toBeVisible();
+  expect(syncAttempts).toBe(0);
+});

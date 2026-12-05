@@ -124,20 +124,33 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         let active = true;
         setLoadError('');
         setIsProgressLoading(true);
+        const books = (user.library ?? []).flatMap(shelf => shelf.books);
+        const applyInitialView = (progress: Record<string, BookProgress>, online: boolean) => {
+            if (initializedViewFor.current === user.id) return;
+            const started = books.filter(book => (progress[book.id]?.overallProgress ?? 0) > 0);
+            if (!online && !started.length) return;
+            if (online) initializedViewFor.current = user.id;
+            if (started.some(book => !isReadingFinished(book.chapters, progress[book.id]))) setActiveView('reading');
+            else if (started.some(book => book.readingStatus === 'Completed')) setActiveView('finished');
+            else setActiveView(started.length ? 'caughtup' : 'saved');
+        };
         api.getAllReadingProgress(user.id)
             .then(progress => {
                 if (!active) return;
                 setAllProgress(progress);
-                if (initializedViewFor.current !== user.id) {
-                    initializedViewFor.current = user.id;
-                    const books = (user.library ?? []).flatMap(shelf => shelf.books);
-                    const started = books.filter(book => (progress[book.id]?.overallProgress ?? 0) > 0);
-                    if (started.some(book => !isReadingFinished(book.chapters, progress[book.id]))) setActiveView('reading');
-                    else if (started.some(book => book.readingStatus === 'Completed')) setActiveView('finished');
-                    else setActiveView(started.length ? 'caughtup' : 'saved');
+                applyInitialView(progress, true);
+            })
+            .catch(() => {
+                if (!active) return;
+                const cached = api.getCachedLibraryReadingProgress(user.id, books.map(book => book.id));
+                if (Object.keys(cached).length) {
+                    setAllProgress(previous => ({ ...previous, ...cached }));
+                    applyInitialView(cached, false);
+                    setLoadError('Your reading progress could not be loaded. Showing positions saved on this device.');
+                } else {
+                    setLoadError('Your reading progress could not be loaded.');
                 }
             })
-            .catch(() => { if (active) setLoadError('Your reading progress could not be loaded.'); })
             .finally(() => { if (active) setIsProgressLoading(false); });
         return () => { active = false; };
     }, [user.id, loadAttempt]);
