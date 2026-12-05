@@ -1,0 +1,27 @@
+/* Short synopses have no expand button. A narrow page must show every
+   line, even when the text takes more than the usual three-line teaser. */
+.ww-story-page.ww-story-v2 .ww-story-copy-column .ww-story-summary:not(.is-expanded):not(:has(> button)) > p {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+/* A character detail sheet needs room for a complete name alongside
+   the portrait, including wide titles from fantasy and historical stories. */
+@media (max-width: 420px) {
+  :is(.reader-experience.reader-v2, .ww-story-page.ww-story-v2) .ww-character-preview-identity {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  :is(.reader-experience.reader-v2, .ww-story-page.ww-story-v2) .ww-character-preview-identity .ww-character-preview-avatar {
+    width: 48px;
+    height: 48px;
+  }
+
+  :is(.reader-experience.reader-v2, .ww-story-page.ww-story-v2) .ww-character-preview-identity > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

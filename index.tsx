@@ -92,6 +92,8 @@ import "./styles/ui-review/discovery-b23.css";
 import "./styles/ui-review/studio-b24.css";
 import "./styles/ui-review/reader-b24.css";
 import "./styles/ui-review/discovery-b24.css";
+import "./styles/ui-review/reader-b25.css";
+import "./styles/ui-review/discovery-b25.css";
 import "./styles/ui-review/support-b21.css";
 import { installNavigation, isNavigationLocked } from './utils/navigation';
 import { installPageLoadRecovery } from './utils/pageLoadRecovery';

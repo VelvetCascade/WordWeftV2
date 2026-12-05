@@ -329,7 +329,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <button
                             onClick={onLoadMore}
                             disabled={isLoading}
-                            className="w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors focus:outline-none"
+                            className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                         >
                             {isLoading ? 'Loading...' : 'Load more'}
                         </button>
