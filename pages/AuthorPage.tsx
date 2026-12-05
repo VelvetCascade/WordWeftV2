@@ -128,16 +128,20 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         setAuthor({
             ...author,
             isFollowing: isNowFollowing,
-            followersCount: (author.followersCount || 0) + (isNowFollowing ? 1 : -1)
+            followersCount: Math.max(0, (author.followersCount || 0) + (isNowFollowing ? 1 : -1))
         });
         
         setFollowError('');
         setIsFollowLoading(true);
         try {
-            if (prevAuthor.isFollowing) {
-                await api.unfollowUser(author.id);
-            } else {
-                await api.followUser(author.id);
+            const confirmed = prevAuthor.isFollowing ? await api.unfollowUser(author.id) : await api.followUser(author.id);
+            if (confirmed?.id === prevAuthor.id) {
+                setAuthor(current => current?.id !== prevAuthor.id ? current : {
+                    ...current,
+                    isFollowing: typeof confirmed.isFollowing === 'boolean' ? confirmed.isFollowing : current.isFollowing,
+                    followersCount: Number.isSafeInteger(confirmed.followersCount) && confirmed.followersCount >= 0
+                        ? confirmed.followersCount : current.followersCount,
+                });
             }
         } catch (error) {
             // Revert on failure
