@@ -264,8 +264,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                 </div>
                 {/* Notification List */}
-                <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
-                    {filtered.length === 0 ? (
+                {(!error || filtered.length > 0) && <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
+                    {filtered.length === 0 ? isLoading ? (
+                        <p className="px-5 py-10 text-center text-sm text-text-body dark:text-dark-text-body" role="status">Loading notifications…</p>
+                    ) : (
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
@@ -334,7 +336,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             {isLoading ? 'Loading...' : 'Load more'}
                         </button>
                     )}
-                </div>
+                </div>}
                 </div>
             </main>
         </div>

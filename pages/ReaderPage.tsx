@@ -1041,6 +1041,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const plainChapterText = chapter.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
     const wordCount = chapterContent.fullWordCount || (plainChapterText ? plainChapterText.split(/\s+/).length : chapter.wordCount);
     const readingMinutes = Math.max(1, Math.ceil(wordCount / 230));
+    const isPreview = chapterContent.access === 'PREVIEW';
+    const previewWords = chapterContent.previewWordCount;
+    const previewMinutes = Math.max(1, Math.ceil(previewWords / 230));
+    const readingEstimateLabel = isPreview ? `${previewMinutes} min preview` : `${readingMinutes} min read`;
     const cipherFontFamily = chapterContent?.obfuscated && chapterContent.obfuscationSeed
         ? ensureCipherFontLoaded(chapterContent.obfuscationSeed, readerFont)
         : '';
@@ -1125,12 +1129,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }}
             >
                 <div className="reader-chapter-intro">
-                    <span>{book.genres[0] && `${book.genres[0]} · `}Chapter {currentChapterIndex + 1}{chapterContent.access !== 'AUTH_REQUIRED' && ` · ${readingMinutes} min read`}</span>
+                    <span>{book.genres[0] && `${book.genres[0]} · `}Chapter {currentChapterIndex + 1}{chapterContent.access !== 'AUTH_REQUIRED' && ` · ${readingEstimateLabel}`}</span>
                     <h1>{chapter.title}</h1>
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
                     ) : (
-                        <div className="reader-chapter-meta"><span>{readingMinutes} min read</span><i /><span>{wordCount.toLocaleString()} words</span><i /><span>{chapterContent.access === 'PREVIEW' ? 'Preview' : `${Math.round(scrollProgress)}% complete`}</span></div>
+                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{isPreview ? `${previewWords.toLocaleString()} of ${wordCount.toLocaleString()}` : wordCount.toLocaleString()} words</span><i /><span>{isPreview ? 'Preview' : `${Math.round(scrollProgress)}% complete`}</span></div>
                     )}
                 </div>
                 {chapterContent.access !== 'AUTH_REQUIRED' ? (
