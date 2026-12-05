@@ -43,6 +43,11 @@ test('a failed review reply keeps the draft and allows one retry', async ({ page
     await page.getByRole('button', { name: 'Reply', exact: true }).click();
     const draft = page.getByPlaceholder('Write a reply...');
     await draft.fill(replyText);
+    await page.getByRole('button', { name: 'Chapters', exact: true }).click();
+    await expect(draft).toBeHidden();
+    await page.getByRole('button', { name: /^Reviews/ }).click();
+    await expect(draft).toBeVisible();
+    await expect(draft).toHaveValue(replyText);
     await page.getByRole('button', { name: 'Post Reply' }).click();
     await expect(page.getByRole('button', { name: 'Posting reply…' })).toBeDisabled();
     await expect.poll(() => attempts).toBe(1);

@@ -261,6 +261,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [reviewsError, setReviewsError] = useState('');
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
     const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>('Chapters');
+    const [hasOpenedReviews, setHasOpenedReviews] = useState(false);
     const [userRating, setUserRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [userComment, setUserComment] = useState('');
@@ -704,7 +705,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         const btn = (
                             <button
                                 key={tab}
-                                onClick={() => setActiveTab(tab)}
+                                onClick={() => {
+                                    setActiveTab(tab);
+                                    if (tab === 'Reviews') setHasOpenedReviews(true);
+                                }}
                                 aria-pressed={activeTab === tab}
                                 className={`px-6 py-3 font-sans font-medium text-sm transition-colors border-b-2 ${activeTab === tab
                                     ? 'border-accent text-accent'
@@ -757,8 +761,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     )}
 
                     {activeTab === 'Story Bible' && <ReaderStoryBible bookId={bookId} chapters={book.chapters} refreshKey={currentUser?.id || 'guest'} />}
-                    {activeTab === 'Reviews' && (
-                        <section className="animate-fade-in" aria-busy={reviewsLoading}>
+                    {hasOpenedReviews && (
+                        <section className="animate-fade-in" hidden={activeTab !== 'Reviews'} aria-busy={reviewsLoading}>
                             <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6">Community Reviews</h3>
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" className="v2-button secondary" onClick={() => setReviewsAttempt(value => value + 1)}>Retry reviews</button></div>}
