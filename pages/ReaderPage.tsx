@@ -64,6 +64,8 @@ const CommentItem: React.FC<{
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [replyError, setReplyError] = useState('');
 
+    // Keep threading clear without using up the entire mobile reading column.
+    const indent = depth > 0 && depth <= 2;
     const replies = allComments.filter(c => c.parentId === comment.id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
     const handleSubmitReply = async (e: React.FormEvent) => {
@@ -81,9 +83,9 @@ const CommentItem: React.FC<{
     };
 
     return (
-        <div data-comment-id={comment.id} className={`relative ${depth > 0 ? 'ml-6 mt-3' : 'mt-4'}`}>
-            {depth > 0 && (
-                <div className="absolute -left-4 top-4 w-4 h-[1px] bg-gray-300 dark:bg-dark-border"></div>
+        <div data-comment-id={comment.id} className={`relative ${indent ? 'ms-4 ' : ''}${depth > 0 ? 'mt-3' : 'mt-4'}`}>
+            {indent && (
+                <div aria-hidden="true" className="absolute -start-4 top-4 w-4 h-px bg-gray-300 dark:bg-dark-border"></div>
             )}
 
             <div className={`bg-gray-50 dark:bg-dark-surface-alt p-3 rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
@@ -146,7 +148,7 @@ const CommentItem: React.FC<{
                 )}
             </div>
 
-            <div className="border-l-2 border-gray-100 dark:border-dark-border/50 ml-2 pl-0">
+            <div className={depth < 2 ? "ms-2 border-s-2 border-gray-100 dark:border-dark-border/50" : undefined}>
                 {replies.map(reply => (
                     <CommentItem
                         key={reply.id}

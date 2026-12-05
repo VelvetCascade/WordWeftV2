@@ -83,3 +83,23 @@ test('an available linked comment receives focus after the discussion opens', as
     await expect(drawer.locator('[data-comment-id="linked-comment"]')).toBeFocused();
     await expect(drawer.getByText(/linked comment is no longer available/)).toHaveCount(0);
 });
+
+test('deep discussion replies stay readable on a narrow phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const comments = Array.from({ length: 11 }, (_, index) => ({
+        id: `nested-${index}`, paragraphIndex: null, parentId: index ? `nested-${index - 1}` : null,
+        content: index === 10 ? 'The last reply should have room for a full sentence.' : `Reply at level ${index}.`,
+        createdAt: '2026-12-01T08:00:00Z', user: { id: 'other-reader', name: 'Other reader', avatarUrl: '' },
+    }));
+    await openDiscussionStory(page, { query: '?discussion=all&comment=nested-10', comments });
+    const drawer = page.getByRole('dialog', { name: 'Story discussions' });
+    const lastReply = drawer.locator('[data-comment-id="nested-10"]');
+    await expect(lastReply).toBeFocused();
+    const replyText = lastReply.getByText(comments[10].content);
+    const bounds = await replyText.boundingBox();
+    expect(bounds?.width ?? 0).toBeGreaterThan(185);
+    const replyButton = lastReply.getByRole('button', { name: 'Reply', exact: true });
+    await expect(replyButton).toBeVisible();
+    await replyButton.click();
+    await expect(lastReply.getByRole('textbox', { name: 'Reply to Other reader' })).toBeVisible();
+});
