@@ -1,14 +1,15 @@
-/* Keep all Settings destinations visible instead of clipping the final links. */
-@media (max-width: 767px) {
+/* Keep Settings destinations visible on compact screens, without a hidden sideways swipe. */
+@media (max-width: 480px) {
   .account-v2-settings .ww-settings-nav {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
     column-gap: clamp(14px, 4.5vw, 24px);
     row-gap: 0;
     overflow: visible;
   }
 
   .account-v2-settings .ww-settings-nav > :is(button, a) {
-    max-width: 100%;
+    min-width: 0;
     display: flex;
     align-items: center;
     white-space: normal;
@@ -16,18 +17,15 @@
   }
 }
 
-/* A long shelf name should not determine the width of the toolbar. */
-.ww-library-v2 .ww-library-tools-v2 > :is(.ww-library-filter-input, .ww-library-shelf-select, .ww-library-sort) {
-  min-width: 0;
-}
-
-@media (max-width: 767px) {
-  .ww-library-v2 .ww-library-tools-v2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Give the shelf label its own row, without making the toolbar taller. */
+@media (max-width: 480px) {
+  .ww-library-v2 .ww-library-page-content > .ww-library-tools-v2 {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }
 
   .ww-library-v2 .ww-library-tools-v2 > .ww-library-shelf-select {
     grid-column: 1 / -1;
+    padding-inline-end: 4px;
   }
 
   .ww-library-v2 .ww-library-tools-v2 > .ww-library-create-shelf {
