@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Plus, Trash2 } from 'lucide-react';
 import * as api from '../../api/community';
 import type { AttachmentChoice, Circle, CommunityPost, PostDraft, PostType } from '../../types/community';
@@ -29,12 +29,27 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [formatHelp, setFormatHelp] = useState<PostType | null>(null);
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
   const allowed = selectedCircle?.allowedPostTypes || [];
-  const patch = (value: Partial<PostDraft>) => setDraft(previous => ({ ...previous, ...value }));
+  const patch = (value: Partial<PostDraft>) => {
+    setDraft(previous => ({ ...previous, ...value }));
+    setErrors(previous => {
+      const remaining = { ...previous };
+      for (const key of Object.keys(value)) delete remaining[key];
+      return remaining;
+    });
+  };
+  const reviewFirstIssue = () => {
+    const form = formRef.current;
+    const control = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const target = control || form?.querySelector<HTMLElement>('.community-field-error');
+    target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    control?.focus({ preventScroll: true });
+  };
   useEffect(() => { if (!draft.circleId && circles.length) setDraft(previous => ({ ...previous, ...composerDefaults(circles, initialCircleId, previous.type) })); }, [circles, initialCircleId, draft.circleId]);
   useEffect(() => {
     if (editing) return;
@@ -66,7 +81,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
   return <CommunityModal title={editing ? 'Edit your post' : 'Create a post'} onClose={onClose} busy={pending}>
-    <form className="community-composer" onSubmit={submit} aria-busy={pending}>
+    <form ref={formRef} className="community-composer" onSubmit={submit} aria-busy={pending}>
       <fieldset className="ww-pending-fields" disabled={pending} aria-label="Post details">
       <p className="community-form-intro">{draft.type === 'RELEASE' ? 'Share a published story or chapter with your readers.' : draft.type === 'POLL' ? 'Ask a question and give the community a few ways to answer.' : draft.type === 'WORKSHOP' ? 'Share an excerpt and explain the feedback you’re looking for.' : draft.type === 'RECOMMENDATION' ? 'Give another writer’s story a place in the conversation.' : 'Share a moment from your reading or writing life.'}</p>
       {!editing && <><label className="community-field">Circle<select aria-label="Circle" value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; patch({ circleId: event.target.value, type }); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
@@ -92,6 +107,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
       <fieldset className="community-warning-options"><legend>Content guidance</legend><p>Marked content stays hidden until a reader chooses to reveal it.</p><div>{Object.entries(WARNING_LABELS).map(([warning, label]) => <label key={warning}><input type="checkbox" checked={draft.contentWarnings?.includes(warning)} onChange={event => patch({ contentWarnings: event.target.checked ? [...draft.contentWarnings!, warning] : draft.contentWarnings?.filter(item => item !== warning) })} />{label}</label>)}</div></fieldset>
       {error && <p className="community-error" role="alert">{error}</p>}
       <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
+      {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>Not published. {Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
       <p className="community-publish-audience">{selectedCircle ? `Publishing to ${selectedCircle.name} · Visible to the community` : 'Choose where your conversation belongs before publishing.'}</p>
       <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className="community-button primary" disabled={pending}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
       </fieldset>

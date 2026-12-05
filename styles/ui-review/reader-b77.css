@@ -1,0 +1,5 @@
+/* The scrollable desktop chapter outline clips an external focus indicator. */
+html .reader-experience.reader-v2 .reader-outline-rail nav button:focus-visible {
+  outline-color: var(--reader-accent);
+  outline-offset: -3px;
+}
