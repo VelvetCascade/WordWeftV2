@@ -1,0 +1,24 @@
+/* On short screens, prioritize reviewing suggested names over header decoration. */
+@media (orientation: landscape) and (max-height: 420px) {
+  .ww-writer-v2 .ww-editor-smart-paste > div:first-child {
+    padding: 10px 64px;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:first-child > div {
+    display: none;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste button[aria-label="Close smart paste assistant"] {
+    inset-block-start: 4px;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:nth-child(2) {
+    min-height: 0;
+    max-height: none;
+    padding-block: 8px;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:nth-child(3) {
+    padding-block: 8px;
+  }
+}
