@@ -1,0 +1,20 @@
+/* Preserve a readable library recovery message in dark mode, and make the
+   retry/dismiss action visible and large enough to use on a phone. */
+.ww-library-v2 .ww-library-error {
+  align-items: center;
+}
+
+.ww-library-v2 .ww-library-error button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+}
+
+html.dark .ww-library-v2 .ww-library-error {
+  color: #f6b4ad;
+  background: #412522;
+  border-color: #86514b;
+}
