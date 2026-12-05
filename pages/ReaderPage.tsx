@@ -57,8 +57,9 @@ const CommentItem: React.FC<{
     allComments: Comment[];
     onReply: (parentId: string, content: string) => Promise<void>;
     onReport: (comment: Comment) => void;
+    guestSignIn?: () => void;
     depth: number
-}> = ({ comment, allComments, onReply, onReport, depth }) => {
+}> = ({ comment, allComments, onReply, onReport, guestSignIn, depth }) => {
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -114,10 +115,10 @@ const CommentItem: React.FC<{
                 <div className="flex justify-end gap-3 mt-2">
                     <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">Report</button>
                     <button
-                        onClick={() => setIsReplying(!isReplying)}
+                        onClick={guestSignIn ?? (() => setIsReplying(!isReplying))}
                         className="text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-accent dark:hover:text-accent flex items-center gap-1"
                     >
-                        <ArrowUturnLeftIcon className="w-3 h-3" /> Reply
+                        <ArrowUturnLeftIcon className="w-3 h-3" /> {guestSignIn ? 'Sign in to reply' : 'Reply'}
                     </button>
                 </div>
 
@@ -156,6 +157,7 @@ const CommentItem: React.FC<{
                         allComments={allComments}
                         onReply={onReply}
                         onReport={onReport}
+                        guestSignIn={guestSignIn}
                         depth={depth + 1}
                     />
                 ))}
@@ -176,11 +178,12 @@ const CommentDrawer: React.FC<{
     paragraphText?: string;
     onAddComment: (content: string, parentId?: string | null) => Promise<void>;
     onReportComment: (comment: Comment) => void;
+    guestSignIn?: () => void;
     scope: DiscussionScope;
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => void;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsLoaded, commentsError, onRetryComments, paragraphIndex, paragraphText, onAddComment, onReportComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsLoaded, commentsError, onRetryComments, paragraphIndex, paragraphText, onAddComment, onReportComment, guestSignIn, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
     // All and Chapter both post at chapter level; passage composers have distinct drafts.
     const draftKey = paragraphIndex === null ? 'chapter' : `passage:${paragraphIndex}`;
@@ -268,6 +271,7 @@ const CommentDrawer: React.FC<{
                                 allComments={scopedComments}
                                 onReply={async (parentId, content) => await onAddComment(content, parentId)}
                                 onReport={onReportComment}
+                                guestSignIn={guestSignIn}
                                 depth={0}
                             /></div>
                         ))
@@ -275,7 +279,8 @@ const CommentDrawer: React.FC<{
                 </div>
 
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
-                    {scope === 'passage' && paragraphIndex === null ? <p>Select a passage thread above to reply, or open a passage in the chapter.</p> : <form onSubmit={handleSubmit}>
+                    {guestSignIn ? <button type="button" onClick={guestSignIn} className="w-full bg-accent text-white px-4 py-3 rounded-lg font-semibold">Sign in to join the discussion</button>
+                        : scope === 'passage' && paragraphIndex === null ? <p>Select a passage thread above to reply, or open a passage in the chapter.</p> : <form onSubmit={handleSubmit}>
                         {submitError?.key === draftKey && <p role="alert" className="reader-thread-error">{submitError.message}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <textarea
@@ -858,7 +863,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         replaceReaderChapter(book.id, index, book.chapters[index].id);
     };
 
-    const handleAuthenticate = (authView: ReaderAuthView) => {
+    const handleAuthenticate = (authView: ReaderAuthView, reopenDiscussion = false) => {
         if (!book || !chapter) return;
         trackEvent('reader_gate', 'reader_gate_auth_clicked', undefined, undefined, {
             bookId: book.id,
@@ -874,6 +879,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             chapterIndex: currentChapterIndex,
             source: chapterContent?.access === 'AUTH_REQUIRED' ? 'locked_chapter' : 'preview',
             authView,
+            reopenDiscussion,
             scrollY: window.scrollY,
         });
         navigatePath(`/auth?view=${authView}`);
@@ -893,6 +899,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const handleAddComment = async (content: string, parentId: string | null = null) => {
+        if (!currentUser) throw new Error('Sign in to join the discussion.');
         if (!book || !chapter) return;
         const newComment = await api.addChapterComment(bookId, chapter.id, activeParagraphIndex, content, parentId);
         if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
@@ -1525,7 +1532,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 paragraphIndex={activeParagraphIndex}
                 paragraphText={activeParagraphIndex !== null ? document.getElementById(`paragraph-${activeParagraphIndex}`)?.querySelector('p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre')?.textContent ?? undefined : undefined}
                 onAddComment={handleAddComment}
-                onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : window.location.hash = '/auth'}
+                guestSignIn={!currentUser ? () => handleAuthenticate('login', true) : undefined}
+                onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : handleAuthenticate('login', true)}
             /> : null}
 
             {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools key={JSON.stringify([currentUser?.id, book.id])} open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} getParagraphs={getParagraphs} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={bookmark => { const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published'); if (index < 0) { setReaderActionError('This saved chapter is no longer released.'); return; } pendingPassageRef.current = bookmark; if (index === currentChapterIndex) { const resolved = resolvePassageIndex(getParagraphs(), bookmark.paragraphIndex, bookmark.quote); pendingPassageRef.current = null; if (resolved !== null) scrollToParagraph(resolved); else setReaderActionError('This passage has changed. Your saved quote and note remain available.'); } else { goToChapter(index); setResumedChapterId(bookmark.chapterId); } }} />}

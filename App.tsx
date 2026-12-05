@@ -265,6 +265,7 @@ const App: React.FC = () => {
         bookId: readerIntent.bookId,
         chapterId: readerIntent.chapterId,
         chapterIndex: readerIntent.chapterIndex,
+        ...(readerIntent.reopenDiscussion ? { discussionCommentId: null } : {}),
       });
       setIntendedPage(null);
       return;

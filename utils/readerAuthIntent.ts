@@ -11,6 +11,7 @@ export interface ReaderAuthIntent {
     scrollY: number;
     createdAt: number;
     completed: boolean;
+    reopenDiscussion?: boolean;
 }
 
 export interface ReaderAuthIntentInput {
@@ -21,6 +22,7 @@ export interface ReaderAuthIntentInput {
     source?: ReaderGateSource;
     authView?: ReaderAuthView;
     scrollY?: number;
+    reopenDiscussion?: boolean;
     now?: number;
 }
 
@@ -51,6 +53,7 @@ export function createReaderAuthIntent(input: ReaderAuthIntentInput): ReaderAuth
         scrollY: finiteNonNegativeInteger(input.scrollY),
         createdAt: Number.isFinite(input.now) ? Number(input.now) : Date.now(),
         completed: false,
+        ...(input.reopenDiscussion === true ? { reopenDiscussion: true } : {}),
     };
 }
 
@@ -92,6 +95,7 @@ export function readReaderAuthIntent(
             source: value.source,
             authView: value.authView,
             scrollY: value.scrollY,
+            reopenDiscussion: value.reopenDiscussion,
             now: value.createdAt,
         });
         if (!normalized || !isReaderAuthIntentFresh(normalized, now)) {
