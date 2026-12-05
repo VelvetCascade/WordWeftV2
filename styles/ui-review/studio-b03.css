@@ -1,0 +1,20 @@
+/* Keep writing tools discoverable without sideways scrolling. */
+@media (max-width: 480px) {
+  .ww-writer-v2 .ww-manage-workspace > .ww-manage-tabs {
+    flex-wrap: wrap;
+    column-gap: clamp(14px, 5vw, 24px);
+    row-gap: 0;
+    overflow-x: visible !important;
+  }
+}
+
+/* Separate the privacy choice from the explanation of what will be shared. */
+.account-v2-settings .ww-settings-layout[data-section="security"] .ww-settings-panel > form:first-child > label {
+  cursor: pointer;
+}
+
+.account-v2-settings .ww-settings-layout[data-section="security"] .ww-settings-panel > form:first-child > label > span > span {
+  color: var(--account-copy);
+  font-weight: 400;
+  line-height: 1.6;
+}
