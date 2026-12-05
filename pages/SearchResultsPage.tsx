@@ -43,6 +43,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         const requestId = requestGateRef.current.begin();
         loadingRef.current = true;
         setLoadingPage(page);
+        if (page === 0) setResults({});
         setIsLoading(true);
         setSearchError(null);
         try {
@@ -116,6 +117,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         navigatePath(`/search${inputValue.trim() ? `?q=${encodeURIComponent(inputValue.trim())}` : ''}`);
     };
 
+    const selectTab = (tab: SearchTab) => {
+        if (tab === activeTab) return;
+        restorePageRef.current = 0;
+        setActiveTab(tab);
+    };
+
     const handleLoadMore = () => {
         const nextPage = currentPage + 1;
         fetchResults(query, activeTab, nextPage);
@@ -168,7 +175,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                             type="button"
                             aria-pressed={activeTab === tab.key}
                             className={`search-results-tab ${activeTab === tab.key ? 'search-results-tab-active' : ''}`}
-                            onClick={() => { setActiveTab(tab.key); setCurrentPage(0); }}
+                            onClick={() => selectTab(tab.key)}
                         >
                             {tab.label}
                             {tab.count > 0 && <span className="search-results-tab-count">{tab.count}</span>}
@@ -197,7 +204,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                     <div className="search-results-section-header">
                                         <h2>Books</h2>
                                         {totalBooks > 5 && (
-                                            <button onClick={() => setActiveTab('books')} className="search-results-see-all">
+                                            <button onClick={() => selectTab('books')} className="search-results-see-all">
                                                 See all {totalBooks} results →
                                             </button>
                                         )}
@@ -218,7 +225,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                     <div className="search-results-section-header">
                                         <h2>Users</h2>
                                         {totalAuthors > 3 && (
-                                            <button onClick={() => setActiveTab('authors')} className="search-results-see-all">
+                                            <button onClick={() => selectTab('authors')} className="search-results-see-all">
                                                 See all {totalAuthors} results →
                                             </button>
                                         )}

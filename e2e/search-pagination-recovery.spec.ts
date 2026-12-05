@@ -20,9 +20,9 @@ test('a failed next page keeps loaded books and retries the same page', async ({
     }
     return route.fulfill({ json: { books: { items: [{
       id: 'example-' + pageNumber,
-      title: pageNumber === 0 ? 'The First Classic' : 'The Next Classic',
+      title: ['The First Classic', 'The Next Classic', 'The Final Classic'][pageNumber],
       coverUrl: '', genres: [], rating: 0, score: 1,
-    }], total: 2, totalPages: 2, page: pageNumber } } });
+    }], total: 3, totalPages: 3, page: pageNumber } } });
   });
 
   await page.goto('/search?q=classic');
@@ -36,7 +36,11 @@ test('a failed next page keeps loaded books and retries the same page', async ({
   await expect(page.getByRole('button', { name: 'Open The Next Classic' })).toBeVisible();
   await expect(first).toBeVisible();
   await expect(page.locator('.search-book-card')).toHaveCount(2);
-  expect(bookPages).toEqual([0, 1, 1]);
+  await page.getByRole('button', { name: /^Books/ }).click();
+  await page.getByRole('button', { name: 'Load More Results' }).click();
+  await expect(page.getByRole('button', { name: 'Open The Final Classic' })).toBeVisible();
+  await expect(page.locator('.search-book-card')).toHaveCount(3);
+  expect(bookPages).toEqual([0, 1, 1, 2]);
   if (process.env.WORDWEFT_SEARCH_SCREENSHOT) {
     await page.screenshot({ path: process.env.WORDWEFT_SEARCH_SCREENSHOT });
   }
@@ -86,4 +90,46 @@ test('returning from a story keeps earlier search results if a later page fails 
   await page.getByRole('button', { name: 'Retry loading more' }).click();
   await expect(second).toBeVisible();
   await expect(first).toBeVisible();
+});
+
+test('a failed search tab does not show counts from the previous tab', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let bookAttempts = 0;
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    if (/\.[cm]?[jt]sx?$/.test(url.pathname)) return route.continue();
+    if (url.pathname !== '/api/search') return route.fulfill({ json: [] });
+    const booksTab = url.searchParams.get('type') === 'books';
+    if (booksTab && ++bookAttempts === 1) {
+      await gate;
+      return route.fulfill({ status: 503, json: { message: 'Temporary search failure' } });
+    }
+    return route.fulfill({ json: { books: { items: [{
+      id: booksTab ? 'a-current-mystery' : 'a-mystery-story', title: booksTab ? 'A New Mystery' : 'An Old Mystery',
+      coverUrl: '', genres: [], rating: 0, score: 1,
+    }], total: booksTab ? 1 : 12, totalPages: 1, page: 0 } } });
+  });
+  try {
+    await page.goto('/search?q=mystery');
+    await expect(page.getByRole('button', { name: 'Open An Old Mystery' })).toBeVisible();
+    const counts = page.locator('.search-results-tab-count');
+    await expect(counts.first()).toHaveText('12');
+    await page.getByRole('button', { name: /^Books/ }).click();
+    await expect(page.getByText('Searching for "mystery"...')).toBeVisible();
+    await expect(counts).toHaveCount(0);
+    release();
+    const error = page.getByRole('alert').filter({ hasText: 'Search could not be loaded' });
+    await expect(error).toBeVisible();
+    await expect(counts).toHaveCount(0);
+    await error.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('button', { name: 'Open A New Mystery' })).toBeVisible();
+    await expect(counts.first()).toHaveText('1');
+  } finally {
+    release();
+  }
 });
