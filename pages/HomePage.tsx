@@ -92,14 +92,28 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     }
   }, []);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
+  const updateSearchQuery = (value: string) => {
     requestGateRef.current.invalidate();
-    setQuery(val);
-    setSelectedIndex(-1);
-    if (val.trim().length < 2) { setBooks([]); setAuthors([]); setIsLoading(false); setSearchError(''); }
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => fetchAutocomplete(val), 300);
+    debounceRef.current = null;
+    setQuery(value);
+    setBooks([]);
+    setAuthors([]);
+    setSelectedIndex(-1);
+    setSearchError('');
+    const normalized = value.trim();
+    setIsLoading(normalized.length >= 2);
+    if (normalized.length >= 2) {
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
+        void fetchAutocomplete(normalized);
+      }, 300);
+    }
+  };
+
+  const clearSearchQuery = () => {
+    updateSearchQuery('');
+    inputRef.current?.focus();
   };
 
   const navigateToBook = (bookId: string) => {
@@ -128,7 +142,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
       setSelectedIndex(prev => Math.max(prev - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (selectedIndex >= 0) {
+      if (selectedIndex >= 0 && selectedIndex < totalResults) {
         if (selectedIndex < books.length) {
           navigateToBook(books[selectedIndex].id);
         } else {
@@ -143,7 +157,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     }
   };
 
-  const showDropdown = isFocused && (totalResults > 0 || (query.trim().length >= 2 && !isLoading));
+  const showDropdown = isFocused && query.trim().length >= 2;
 
   return (
     <section className="hero-search-section" ref={containerRef}>
@@ -163,7 +177,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               type="text"
               aria-label="Search books, writers, or genres"
               value={query}
-              onChange={handleInputChange}
+              onChange={event => updateSearchQuery(event.target.value)}
               onFocus={() => setIsFocused(true)}
               onKeyDown={handleKeyDown}
               placeholder="Search for books, users, or genres..."
@@ -172,7 +186,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               spellCheck={false}
             />
             {query && (
-              <button className="hero-search-clear" aria-label="Clear search" onClick={() => { setQuery(''); setBooks([]); setAuthors([]); }}>
+              <button type="button" className="hero-search-clear" aria-label="Clear search" onClick={clearSearchQuery}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 6 6 18" /><path d="m6 6 12 12" />
                 </svg>
@@ -189,7 +203,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
           {showDropdown && (
             <div className="hero-search-dropdown">
               {isLoading && (
-                <div className="hero-search-loading">
+                <div className="hero-search-loading" role="status">
                   <div className="search-overlay-spinner" />
                   <span>Searching...</span>
                 </div>
