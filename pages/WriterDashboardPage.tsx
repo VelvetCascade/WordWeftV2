@@ -35,13 +35,13 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         const entry = readHistoryState().wordWeftWriterStories;
         return entry?.userId === currentUser.id ? entry : null;
     });
-    const storiesPath = useRef(window.location.href);
+    const dashboardPath = useRef(window.location.href);
     const [filter, setFilter] = useState<'all' | 'draft' | 'published'>(
         savedStories?.filter === 'draft' || savedStories?.filter === 'published' ? savedStories.filter : 'all',
     );
     const [search, setSearch] = useState(typeof savedStories?.search === 'string' ? savedStories.search.slice(0, 200) : '');
     useEffect(() => {
-        if (view === 'stories' && window.location.href === storiesPath.current) {
+        if (view === 'stories' && window.location.href === dashboardPath.current) {
             updateHistoryState({ wordWeftWriterStories: { userId: currentUser.id, filter, search } });
         }
     }, [currentUser.id, view, filter, search]);
@@ -55,9 +55,19 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
     const [replyTarget, setReplyTarget] = useState<ReaderComment | null>(null);
-    const [inboxFilter, setInboxFilter] = useState<WriterInboxFilter>('all');
-    const [inboxBookId, setInboxBookId] = useState('');
-    const [lastInboxVisit, setLastInboxVisit] = useState<string|null>(()=>readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
+    const [savedInbox] = useState(() => {
+        const entry = readHistoryState().wordWeftWriterInbox;
+        if (entry?.userId !== currentUser.id) return null;
+        const filter: WriterInboxFilter = ['all', 'new', 'unanswered', 'replied'].includes(entry.filter) ? entry.filter : 'all';
+        const bookId = (currentUser.writtenBooks ?? []).some(book => book.id === entry.bookId && book.publicationStatus === 'published')
+            ? entry.bookId : '';
+        return { userId: currentUser.id, filter, bookId, lastVisit: typeof entry.lastVisit === 'string' ? entry.lastVisit : null };
+    });
+    const inboxOwner = useRef(currentUser.id);
+    const [inboxFilter, setInboxFilter] = useState<WriterInboxFilter>(savedInbox?.filter ?? 'all');
+    const [inboxBookId, setInboxBookId] = useState(savedInbox?.bookId ?? '');
+    const [lastInboxVisit, setLastInboxVisit] = useState<string | null>(() => savedInbox
+        ? savedInbox.lastVisit : readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
     const { trackEvent } = useAnalytics();
     const allBooks = currentUser.writtenBooks || [];
     const published = allBooks.filter(book => book.publicationStatus === 'published');
@@ -142,15 +152,21 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         };
     }, [view, currentUser.id, commentsSourceKey, commentsRefresh]);
 
-    useEffect(()=>{
+    useEffect(() => {
+        if (inboxOwner.current === currentUser.id) return;
+        inboxOwner.current = currentUser.id;
         setReplyTarget(null); setInboxBookId(''); setInboxFilter('all'); setComments([]); setCommentsError('');
         setLastInboxVisit(readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
-    },[currentUser.id]);
-    useEffect(()=>{
-        if(view!=='comments')return;
-        setLastInboxVisit(readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
-        return()=>writeOptionalValue(`ww:writer-inbox:${currentUser.id}`,new Date().toISOString());
-    },[view,currentUser.id]);
+    }, [currentUser.id]);
+    useEffect(() => {
+        if (view !== 'comments') return;
+        // Keep the baseline from entry. A visibility/layout remount must not turn this visit into the previous one.
+        return () => writeOptionalValue(`ww:writer-inbox:${currentUser.id}`, new Date().toISOString());
+    }, [view, currentUser.id]);
+    useEffect(() => {
+        if (view !== 'comments' || window.location.href !== dashboardPath.current) return;
+        updateHistoryState({ wordWeftWriterInbox: { userId: currentUser.id, filter: inboxFilter, bookId: inboxBookId, lastVisit: lastInboxVisit } });
+    }, [view, currentUser.id, inboxFilter, inboxBookId, lastInboxVisit]);
     const inboxComments = filterWriterComments(comments,currentUser.id,inboxFilter,inboxBookId,lastInboxVisit);
 
     const handleUnpublish = async () => {
