@@ -291,6 +291,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [book, setBook] = useState<Book | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
+    const [chapterLoadAttempt, setChapterLoadAttempt] = useState(0);
+    const [failedChapterId, setFailedChapterId] = useState<string | null>(null);
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
@@ -438,6 +440,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!book || !selectedChapterId) return;
         let active = true;
         setIsChapterLoading(true);
+        setFailedChapterId(null);
         setChapterContent(null);
         setComments([]);
 
@@ -489,11 +492,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     }
                 }
             })
-            .catch(() => { if (active) setChapterContent(null); })
+            .catch(() => { if (active) setFailedChapterId(selectedChapterId); })
             .finally(() => { if (active) setIsChapterLoading(false); });
 
         return () => { active = false; };
-    }, [book?.id, selectedChapterId, currentUser?.id]);
+    }, [book?.id, selectedChapterId, currentUser?.id, chapterLoadAttempt]);
 
     useEffect(() => {
         if (chapter) setIsDisclaimerOpen(disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted');
@@ -927,9 +930,24 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => window.clearTimeout(timer);
     }, [chapterContent?.chapterId, chapterContent?.access, isChapterLoading]);
 
-    if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapter?.title} />;
-    if (!book || !chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
-    if (!chapterContent) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
+    if (isLoading || isChapterLoading || (chapter && !chapterContent && failedChapterId !== chapter.id)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapter?.title} />;
+    if (!book || !chapter || !chapterContent) {
+        const canRetry = !!(book && chapter && failedChapterId === chapter.id);
+        return (
+            <main className="min-h-screen flex items-center justify-center px-6 py-12 text-center bg-background dark:bg-dark-background text-text-rich dark:text-dark-text-rich">
+                <div className="max-w-md space-y-4">
+                    <div role="alert">
+                        <h1 className="font-serif text-2xl font-bold">{canRetry ? 'This chapter could not be loaded' : 'This chapter is unavailable'}</h1>
+                        <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{canRetry ? 'Try loading this chapter again, or return to the story.' : 'Return to the story to find its available chapters.'}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-4">
+                        {canRetry && <button type="button" className="rounded-full border border-accent px-4 py-2 text-sm font-semibold hover:underline" onClick={() => { setIsChapterLoading(true); setChapterLoadAttempt(attempt => attempt + 1); }}>Try again</button>}
+                        <a className="rounded-full px-4 py-2 text-sm font-semibold underline underline-offset-4" href={`/book/${encodeURIComponent(bookId)}`}>Return to story</a>
+                    </div>
+                </div>
+            </main>
+        );
+    }
 
     const nextReleasedIndex = book.chapters.findIndex((item, index) => index > currentChapterIndex && item.status === 'published');
     const allReleasedRead = isReadingFinished(book.chapters, mergeReadingSnapshots(readingProgress, [{ chapterId: chapter.id, chapterIndex: currentChapterIndex, progress: Math.max(scrollProgress, observedProgressRef.current.get(chapter.id)?.progress ?? 0), scrollPosition: window.scrollY, timestamp: Date.now() }], book.chapters));

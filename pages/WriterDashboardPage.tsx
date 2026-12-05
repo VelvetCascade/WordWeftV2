@@ -16,6 +16,7 @@ import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage'
 import '../styles/planning.css';
 import '../styles/writer-experience.css';
 import { readerConversationStats } from '../utils/writerExperience';
+import { findResumableChapter } from '../utils/writerDrafts';
 
 interface WriterDashboardProps { currentUser: User; onUserUpdate: (user: User) => void; }
 type StudioView = 'overview' | 'stories' | 'comments';
@@ -53,15 +54,28 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const conversationStats = readerConversationStats(comments, currentUser.id);
     const totalComments = conversationStats.conversations;
     const publishedChapterCount = published.reduce((total, book) => total + book.chapters.filter(chapter => chapter.status === 'published').length, 0);
-    const recentDraft = useMemo(() => {
-        const available = allBooks.flatMap(book => book.chapters.filter(chapter => chapter.status === 'draft' || chapter.hasUnpublishedChanges).map(chapter => ({ book, chapter })));
+    const lastWriting = useMemo(() => {
         try {
-            const recent = JSON.parse(localStorage.getItem(`ww:last-writing:${currentUser.id}`) || 'null');
-            const matched = available.find(item => item.book.id === recent?.bookId && item.chapter.id === recent?.chapterId);
-            if (matched) return matched;
-        } catch { /* The studio can still resume a server draft when browser storage is unavailable. */ }
-        return available[available.length - 1] || (drafts.length ? { book: drafts[drafts.length - 1], chapter: undefined } : undefined);
+            const recent = JSON.parse(readOptionalValue(`ww:last-writing:${currentUser.id}`) || 'null');
+            if (typeof recent?.bookId === 'string' && typeof recent?.chapterId === 'string') {
+                return { bookId: recent.bookId, chapterId: recent.chapterId };
+            }
+        } catch { /* A malformed local hint must not block access to server drafts. */ }
+        return null;
     }, [allBooks, currentUser.id]);
+    const resumableChapters = useMemo(() => new Map(allBooks.map(book => [
+        book.id,
+        findResumableChapter(book.chapters, book.id === lastWriting?.bookId ? lastWriting.chapterId : undefined),
+    ])), [allBooks, lastWriting]);
+    const recentDraft = useMemo(() => {
+        const available = allBooks.flatMap(book => {
+            const chapter = resumableChapters.get(book.id);
+            return chapter ? [{ book, chapter }] : [];
+        });
+        return available.find(item => item.book.id === lastWriting?.bookId && item.chapter.id === lastWriting.chapterId)
+            || available[available.length - 1]
+            || (drafts.length ? { book: drafts[drafts.length - 1], chapter: undefined } : undefined);
+    }, [allBooks, drafts, lastWriting, resumableChapters]);
     const visibleBooks = allBooks.filter(book => (filter === 'all' || book.publicationStatus === filter) && book.title.toLowerCase().includes(search.toLowerCase()));
 
     useEffect(() => { trackEvent('writing', 'writer_dashboard_view'); }, []);
@@ -105,12 +119,15 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         catch (failure) { setActionError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
         finally { setPendingBookId(null); }
     };
-    const renderStory = (book: Book) => <article key={book.id} className="ww-studio-story-row ww-arrive">
+    const renderStory = (book: Book) => {
+        const resumeChapter = resumableChapters.get(book.id);
+        return <article key={book.id} className="ww-studio-story-row ww-arrive">
         <a className="ww-studio-story-cover" href={studioPath(book)}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" className="ww-studio-row-cover" /></a>
         <div className="ww-studio-story-copy"><a href={studioPath(book)}><h3>{book.title}</h3></a><p>{book.genres[0] || book.category || 'Story'} · {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
         <span className={`ww-studio-status ${book.publicationStatus}`}>{book.publicationStatus === 'published' ? 'Published' : 'Private draft'}</span>
-        <DisclosureMenu label={`Actions for ${book.title}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a><a href={editPath(book, [...book.chapters].reverse().find(chapter => chapter.status === 'draft'))}><Plus size={16} />{book.chapters.some(chapter => chapter.status === 'draft') ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => setUnpublishTarget(book)} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
+        <DisclosureMenu label={`Actions for ${book.title}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a><a href={editPath(book, resumeChapter)}><Plus size={16} />{resumeChapter ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => setUnpublishTarget(book)} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
     </article>;
+    };
 
     return (
         <div className="ww-writer-dashboard" data-view={view}>

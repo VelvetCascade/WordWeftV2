@@ -29,7 +29,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const [loadingPage, setLoadingPage] = useState(0);
     const [currentPage, setCurrentPage] = useState(0);
     const [inputValue, setInputValue] = useState(journey?.input || searchQuery);
-    const [searchError, setSearchError] = useState('');
+    const [searchError, setSearchError] = useState<{ page: number; message: string } | null>(null);
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
 
@@ -37,13 +37,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     useEffect(() => { let active = true; api.getGenresRanked().then(value => { if (active) setGenres(value); }).catch(() => {}); return () => { active = false; }; }, []);
 
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
-        if (q.trim().length < 2) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
+        if (q.trim().length < 2) { requestGateRef.current.invalidate(); setResults({}); setSearchError(null); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
         const requestId = requestGateRef.current.begin();
         loadingRef.current = true;
         setLoadingPage(page);
         setIsLoading(true);
-        setSearchError('');
+        setSearchError(null);
         try {
             const data = await api.searchFull(q, tab, page, 12);
             let loadedPage = page;
@@ -77,7 +77,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         } catch (e) {
             if (requestGateRef.current.isLatest(requestId)) {
                 console.error('Search error:', e);
-                setSearchError(e instanceof Error ? e.message : 'Search is unavailable. Please try again.');
+                setSearchError({ page, message: e instanceof Error ? e.message : 'Search is unavailable. Please try again.' });
             }
         } finally {
             if (requestGateRef.current.isLatest(requestId)) {
@@ -167,10 +167,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 </div>
 
                 {/* Results */}
-                {searchError ? (
+                {searchError?.page === 0 ? (
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
-                        <p className="text-text-body dark:text-dark-text-body">{searchError}</p>
+                        <p className="text-text-body dark:text-dark-text-body">{searchError.message}</p>
                         <button type="button" className="search-results-load-more-btn mt-5" onClick={() => void fetchResults(query, activeTab, 0)}>Try again</button>
                     </div>
                 ) : isLoading && loadingPage === 0 ? (
@@ -241,8 +241,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
+                                {searchError && searchError.page > 0 && (
+                                    <p className="mb-3 text-text-body dark:text-dark-text-body" role="alert">
+                                        Could not load more results. Your current results are still here.
+                                    </p>
+                                )}
                                 <button onClick={handleLoadMore} disabled={isLoading} className="search-results-load-more-btn">
-                                    {isLoading ? 'Loading...' : 'Load More Results'}
+                                    {isLoading ? 'Loading...' : searchError && searchError.page > 0 ? 'Retry loading more' : 'Load More Results'}
                                 </button>
                             </div>
                         )}
