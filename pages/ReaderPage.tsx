@@ -399,6 +399,21 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [fontSize, readerFont, readerWidth, lineHeight, contentTheme]);
     const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
     const contentsDialogRef = useDialog(isTocVisible, () => setIsTocVisible(false));
+    useEffect(() => {
+        if (!isTocVisible) return;
+        const frame = requestAnimationFrame(() => {
+            const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+            const current = list?.querySelector<HTMLElement>('[aria-current="location"]');
+            if (!list || !current) return;
+            const listBounds = list.getBoundingClientRect();
+            const chapterBounds = current.getBoundingClientRect();
+            if (chapterBounds.top >= listBounds.top && chapterBounds.bottom <= listBounds.bottom) return;
+            const relativeTop = chapterBounds.top - listBounds.top;
+            // Scroll only the chapter list, never the manuscript behind it.
+            list.scrollTop += relativeTop - (list.clientHeight - chapterBounds.height) / 2;
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [contentsDialogRef, isTocVisible, currentChapterIndex]);
     const preferencesDialogRef = useDialog(isSettingsPanelVisible, () => setIsSettingsPanelVisible(false));
     const contentsPresent = usePresence(isTocVisible);
     const preferencesPresent = usePresence(isSettingsPanelVisible);
@@ -957,6 +972,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     }}
                                     className={`reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${chap.status !== 'published' || chap.accessLabel === 'SIGN_IN' ? 'reader-toc-item-locked' : ''}`}
                                     disabled={chap.status !== 'published'}
+                                    aria-current={index === currentChapterIndex ? 'location' : undefined}
+                                    data-dialog-focus={index === currentChapterIndex && chap.status === 'published' ? '' : undefined}
                                 >
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
                                     <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chapterDisplayTitle(chap.title, index)}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : 'Unread'} · {chap.likesCount} likes{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
