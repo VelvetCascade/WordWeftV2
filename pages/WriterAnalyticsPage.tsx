@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../api/client';
 import type { WriterAnalytics, WriterStoryAnalytics } from '../types';
-import { formatRate, normalizeDailyTrend } from '../utils/writerAnalytics';
+import { formatRate, normalizeDailyTrend, readWriterAnalytics, readWriterStoryOptions } from '../utils/writerAnalytics';
 import { navigatePath } from '../utils/navigation';
 import '../styles/writer-experience.css';
 
@@ -50,7 +50,7 @@ export const WriterAnalyticsPage: React.FC = () => {
         api.getWriterAnalytics()
             .then(result => {
                 if (!active) return;
-                setStoryOptions(result.stories);
+                setStoryOptions(readWriterStoryOptions(result.stories));
                 setStoryListLoaded(true);
             })
             .catch(() => { if (active) setStoryListError(true); });
@@ -62,8 +62,9 @@ export const WriterAnalyticsPage: React.FC = () => {
         setIsLoading(true);
         setError('');
         api.getWriterAnalytics(selectedBookId || undefined)
-            .then(result => {
+            .then(raw => {
                 if (!active) return;
+                const result = readWriterAnalytics(raw);
                 setAnalytics(result);
                 setLoadedBookId(selectedBookId);
                 setRefreshedAt(new Date());

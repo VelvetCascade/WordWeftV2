@@ -1,4 +1,4 @@
-import type { DailyTrendPoint } from '../types.ts';
+import type { DailyTrendPoint, WriterAnalytics, WriterStoryAnalytics } from '../types.ts';
 
 export function normalizeDailyTrend(
     points: DailyTrendPoint[],
@@ -30,4 +30,35 @@ export function formatRate(value: number): string {
 
 function finiteNonNegative(value: number | undefined): number {
     return Number.isFinite(value) ? Math.max(0, value ?? 0) : 0;
+}
+
+function hasFields(value: unknown, text: string[], numbers: string[] = []) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    const record = value as Record<string, unknown>;
+    return text.every(field => typeof record[field] === 'string')
+        && numbers.every(field => typeof record[field] === 'number' && Number.isFinite(record[field]));
+}
+
+export function readWriterStoryOptions(raw: unknown): WriterStoryAnalytics[] {
+    if (!Array.isArray(raw) || !raw.every(story => hasFields(story, ['bookId', 'title']))) {
+        throw new Error('The story list response was incomplete.');
+    }
+    return raw;
+}
+
+export function readWriterAnalytics(raw: unknown): WriterAnalytics {
+    if (!raw || typeof raw !== 'object') throw new Error('The analytics response was incomplete.');
+    const data = raw as Partial<WriterAnalytics>;
+    const rows = (value: unknown, text: string[], numbers: string[] = []) =>
+        Array.isArray(value) && value.every(row => hasFields(row, text, numbers));
+    if (!hasFields(data.summary, [], [
+        'uniqueReaders', 'views', 'completedReaders', 'completionRate', 'returningReaders', 'averageCompletion', 'likes', 'comments',
+    ]) || !rows(data.stories, ['bookId', 'title'])
+        || !rows(data.chapterFunnel, ['bookId', 'chapterId', 'title'], ['chapterNumber', 'views', 'reachedReaders', 'completionRate', 'continuationRate', 'likes', 'comments'])
+        || !rows(data.dailyTrend, ['date'], ['readers', 'views'])
+        || !rows(data.referrers, ['source'], ['readers', 'views'])
+        || !rows(data.releaseMarkers, ['chapterTitle', 'publishedAt'])) {
+        throw new Error('The analytics response was incomplete.');
+    }
+    return data as WriterAnalytics;
 }
