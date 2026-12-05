@@ -294,6 +294,11 @@
 .reader-experience.reader-v2 .reader-toc-header p { font: 400 11px Rubik, sans-serif; }
 .reader-experience.reader-v2 .reader-toc-overall { flex-shrink: 0; height: 4px; }
 .reader-experience.reader-v2 .reader-toc-overall > span { background: #B88A43; }
+.reader-experience.reader-v2 .reader-toc-search { display: flex; flex: none; align-items: center; gap: 10px; margin: 12px 28px 4px; padding: 0 12px; border: 1px solid var(--reader-line); border-radius: 7px; color: var(--reader-muted); }
+.reader-experience.reader-v2 .reader-toc-search:focus-within { outline: 2px solid var(--reader-accent); outline-offset: 2px; }
+.reader-experience.reader-v2 .reader-toc-search input { flex: 1; min-width: 0; min-height: 44px; background: transparent; color: var(--reader-ink); font: 400 16px Rubik, sans-serif; }
+.reader-experience.reader-v2 .reader-toc-search input:focus { outline: none; }
+.reader-experience.reader-v2 .reader-toc-search-empty { margin: 8px 28px 20px; color: var(--reader-muted); font: 400 14px Rubik, sans-serif; }
 .reader-experience.reader-v2 .reader-toc-list { height: auto; min-height: 0; padding: 8px 22px; }
 .reader-experience.reader-v2 .reader-toc-list li + li { margin: 0; }
 .reader-experience.reader-v2 .reader-toc-item { position: relative; min-height: 94px; grid-template-columns: 25px minmax(0, 1fr) 14px; padding: 16px 6px; gap: 14px; border: 0; border-top: 1px solid var(--reader-line); border-radius: 0; }

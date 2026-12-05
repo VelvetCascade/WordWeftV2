@@ -1,7 +1,7 @@
 import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, chapterPath, chapterDisplayTitle } from '../seo/metadata.mjs';
 import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
-import { Flag, MoreHorizontal } from 'lucide-react';
+import { Flag, MoreHorizontal, Search } from 'lucide-react';
 import type { User, Book, BookProgress, ChapterContentResult, Comment, Character, PassageBookmark  } from '../types';
 import { ChevronLeftIcon, ChevronRightIcon, Bars3Icon, BookmarkIcon, BookmarkIconSolid, XMarkIcon, PlusIcon, ArrowUturnLeftIcon, HeartIcon, HeartIconSolid, ShareIcon, EyeIcon, ChatBubbleLeftIcon } from '../components/icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
@@ -21,6 +21,7 @@ import { ChapterDisclaimerModal } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
 import parse, { attributesToProps, domToReact } from 'html-react-parser';
 import { navigatePath, replaceReaderChapter, returnToStory } from '../utils/navigation';
+import { manuscriptChapterMatcher } from '../utils/manuscriptChapterSearch';
 import { readReaderPreferences } from '../utils/runtimeLifecycle';
 import { readLampMode, type LampReadingMode } from '../utils/lampReading';
 import { ReaderLamp } from '../components/ReaderLamp';
@@ -348,6 +349,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [chapterLikeSaving, setChapterLikeSaving] = useState(false);
     const [readerActionError, setReaderActionError] = useState('');
     const [isTocVisible, setIsTocVisible] = useState(false);
+    const [tocQuery, setTocQuery] = useState('');
     const [isSettingsPanelVisible, setIsSettingsPanelVisible] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isReaderMoreOpen, setIsReaderMoreOpen] = useState(false);
@@ -400,9 +402,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
     const contentsDialogRef = useDialog(isTocVisible, () => setIsTocVisible(false));
     useEffect(() => {
-        if (!isTocVisible) return;
+        if (!isTocVisible) {
+            setTocQuery('');
+            return;
+        }
         const frame = requestAnimationFrame(() => {
             const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+            if (list && tocQuery.trim()) {
+                list.scrollTop = 0;
+                return;
+            }
             const current = list?.querySelector<HTMLElement>('[aria-current="location"]');
             if (!list || !current) return;
             const listBounds = list.getBoundingClientRect();
@@ -413,7 +422,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             list.scrollTop += relativeTop - (list.clientHeight - chapterBounds.height) / 2;
         });
         return () => cancelAnimationFrame(frame);
-    }, [contentsDialogRef, isTocVisible, currentChapterIndex]);
+    }, [contentsDialogRef, isTocVisible, currentChapterIndex, tocQuery]);
     const preferencesDialogRef = useDialog(isSettingsPanelVisible, () => setIsSettingsPanelVisible(false));
     const contentsPresent = usePresence(isTocVisible);
     const preferencesPresent = usePresence(isSettingsPanelVisible);
@@ -937,6 +946,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const renderTableOfContents = () => {
         if (!book) return null;
+        const matches = manuscriptChapterMatcher(tocQuery);
+        const listedChapters = book.chapters.map((chap, index) => ({ chap, index }))
+            .filter(({ chap, index }) => matches(chapterDisplayTitle(chap.title, index), index + 1));
         return (
             <div
                 className="reader-toc-overlay reader-toc-overlay-open ww-presence fixed inset-0 z-40"
@@ -961,8 +973,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <button onClick={() => setIsTocVisible(false)} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>
                     <div className="reader-toc-overall"><span style={{ width: `${readingProgress?.overallProgress ?? 0}%` }} /></div>
+                    <label className="reader-toc-search">
+                        <Search size={16} aria-hidden="true" />
+                        <input type="search" aria-label="Find a chapter" placeholder="Find by title or number"
+                            value={tocQuery} onChange={event => setTocQuery(event.target.value)} />
+                    </label>
                     <ul className="reader-toc-list">
-                        {book.chapters.map((chap, index) => {
+                        {listedChapters.map(({ chap, index }) => {
                             const completed = (readingProgress?.chapters?.[chap.id]?.progress ?? 0) >= 90;
                             return <li key={chap.id}>
                                 <button
@@ -982,6 +999,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             </li>;
                         })}
                     </ul>
+                    {listedChapters.length === 0 && <p className="reader-toc-search-empty" role="status">No chapters match.</p>}
                     <button className="ww-bible-guide-action" onClick={() => { setIsTocVisible(false); requestAnimationFrame(() => setIsStoryBibleOpen(true)); }}>Open Story Bible</button>
                     <button className="reader-toc-return" onClick={() => setIsTocVisible(false)}>Return to chapter {currentChapterIndex + 1}</button>
                 </div>

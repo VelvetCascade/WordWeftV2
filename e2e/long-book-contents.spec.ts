@@ -103,5 +103,17 @@ for (const width of [390, 1440]) {
     await expect(current).toBeInViewport();
     await expect(current).toHaveAttribute('aria-current', 'location');
     expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
+    const search = dialog.getByRole('searchbox', { name: 'Find a chapter' });
+    await search.fill('CHAPTER 1');
+    await expect(list.getByRole('button')).toHaveCount(1);
+    await expect(list.getByRole('button', { name: /The crossing, part 1(?:\D|$)/ })).toBeVisible();
+    await search.fill('part 12');
+    await expect(list.getByRole('button')).toHaveCount(1);
+    await expect(current).toBeVisible();
+    await search.fill('an unmatched chapter');
+    await expect(dialog.getByText('No chapters match.')).toBeVisible();
+    await search.clear();
+    await expect(list.getByRole('button')).toHaveCount(12);
+    await expect(current).toBeInViewport();
   });
 }
