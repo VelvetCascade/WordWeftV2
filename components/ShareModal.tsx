@@ -693,6 +693,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             await navigator.clipboard.writeText(publicUrl);
             setCopied(true);
         } catch {
+            setCopied(false);
             setCopyError('Your browser could not copy the link. Select the link below to copy it manually.');
         }
     };
