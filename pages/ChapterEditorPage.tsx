@@ -673,6 +673,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setSaveError('');
         isSavingRef.current = true;
         const scheduleVersion = editVersionRef.current;
+        let draftSaved = false;
         try {
             const savedUser = await api.saveChapter(
                 currentUser.id,
@@ -682,7 +683,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 'preserve',
                 expectedRevisionRef.current,
             );
+            draftSaved = true;
             expectedRevisionRef.current = savedUser.savedChapterRevision ?? expectedRevisionRef.current + 1;
+            broadcastRef.current?.postMessage({ sessionId: draftSessionId, revision: expectedRevisionRef.current });
             onUserUpdate(savedUser);
             const targetId = chapterId;
             if (!targetId) {
@@ -699,8 +702,19 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             if (saveSucceededRef.current) { releaseNavigationRef.current?.(); releaseNavigationRef.current = null; try { localStorage.removeItem(localDraftKey); } catch {} }
             if (isNewChapter) replaceHash(`/write/book/${bookId}/chapter/${targetId}/edit`);
         } catch (failure) {
-            setSaveState('unsaved');
+            const latestEditsWereSaved = draftSaved && scheduleVersion === editVersionRef.current;
+            saveSucceededRef.current = latestEditsWereSaved;
+            setSaveState(latestEditsWereSaved ? 'saved' : 'unsaved');
+            if (latestEditsWereSaved) {
+                releaseNavigationRef.current?.();
+                releaseNavigationRef.current = null;
+                try { localStorage.removeItem(localDraftKey); setLocalDraftSaved(false); } catch { /* The online save still succeeded. */ }
+            }
             if ((failure as { status?: number }).status === 409) { conflictRef.current = true; setSessionNotice('A newer server draft needs comparison. Your version is still here.'); }
+            if (latestEditsWereSaved) {
+                const reason = failure instanceof Error ? failure.message : '';
+                throw new Error(['Your draft was saved, but the release was not confirmed.', reason].filter(Boolean).join(' '));
+            }
             throw failure;
         } finally {
             isSavingRef.current = false;
