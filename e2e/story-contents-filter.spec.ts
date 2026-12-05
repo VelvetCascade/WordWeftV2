@@ -7,7 +7,7 @@ test('the story chapter guide finds the original chapter number and keeps the se
         genres: ['Adventure'], tags: [], publicationStatus: 'published', readingStatus: 'Ongoing',
         ageRating: 'ALL_AGES', rating: 0, reviewsCount: 0, viewCount: 0, likesCount: 0, commentCount: 0,
         chapters: Array.from({ length: 22 }, (_, i) => ({
-            id: 'guide-' + (i + 1), title: i === 11 ? 'Beyond the ridge' : 'Crossing ' + (i + 1),
+            id: 'guide-' + (i + 1), title: i === 11 ? 'Au-delà du col' : 'Crossing ' + (i + 1),
             status: 'published', wordCount: 120, viewCount: 0, likesCount: 0, commentCount: 0,
         })),
     };
@@ -21,7 +21,7 @@ test('the story chapter guide finds the original chapter number and keeps the se
         if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
         if (path === '/api/books/' + story.id) return route.fulfill({ json: story });
         if (path === '/api/books/' + story.id + '/chapters/guide-12/content') return route.fulfill({ json: {
-            bookId: story.id, bookTitle: story.title, chapterId: 'guide-12', chapterTitle: 'Beyond the ridge',
+            bookId: story.id, bookTitle: story.title, chapterId: 'guide-12', chapterTitle: 'Au-delà du col',
             chapterIndex: 11, access: 'FULL', content: '<p>She crested the ridge.</p>',
             previewWordCount: 120, fullWordCount: 120,
         } });
@@ -39,18 +39,19 @@ test('the story chapter guide finds the original chapter number and keeps the se
     await expect(search).toBeFocused();
     const results = guide.locator('.ww-story-full-contents');
     await search.fill('chapter 12');
-    const result = results.getByRole('link', { name: /Beyond the ridge/ });
+    const result = results.getByRole('link', { name: /Au-delà du col/ });
     await expect(results.getByRole('link')).toHaveCount(1);
     await expect(result).toHaveAttribute('href', storyPath + '/chapter/guide-12');
     await search.fill('missing chapter');
     await expect(guide.getByText('No chapters match.')).toBeVisible();
     await guide.getByRole('button', { name: 'Clear chapter search' }).click();
     await expect(results.getByRole('link')).toHaveCount(22);
-    await search.fill('ridge');
+    await search.fill('au-dela');
+    await expect(result).toBeVisible({ timeout: 2500 });
     await result.press('Enter');
     await expect(page.locator('.reader-copy')).toContainText('She crested the ridge.');
     await page.getByRole('button', { name: 'Back to Across the River' }).press('Enter');
-    await expect(search).toHaveValue('ridge');
+    await expect(search).toHaveValue('au-dela');
     await expect(results.getByRole('link')).toHaveCount(1);
     await expect(result).toBeFocused();
 });
