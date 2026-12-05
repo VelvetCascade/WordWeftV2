@@ -719,11 +719,39 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         try { setServerDraft(await api.getChapterEditSession(bookId, chapterId)); }
         catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not load the server draft. Your draft is still here.'); }
     };
-    const keepDeviceDraft = () => {
+    const keepDeviceDraft = (storageKey = localDraftKey) => {
         let verified = false;
-        try { verified = verifyDeviceDraft(localStorage, localDraftKey, { title, content, contentWarnings, disclaimerNote, baseRevision: expectedRevisionRef.current, savedAt: new Date().toISOString() }); } catch {}
+        try { verified = verifyDeviceDraft(localStorage, storageKey, { title, content, contentWarnings, disclaimerNote, baseRevision: expectedRevisionRef.current, savedAt: new Date().toISOString() }); } catch {}
         setLocalDraftSaved(verified);
         return verified;
+    };
+    const useServerDraft = () => {
+        if (!serverDraft || isSavingRef.current) return;
+        // A deliberate backup must not share the autosave slot, which the next save may overwrite or remove.
+        const backupKey = `${draftPrefix}:backup:${manuscriptSessionId()}`;
+        if (!keepDeviceDraft(backupKey)) {
+            setSaveError('Your device draft could not be verified. Export your version before using the server draft.');
+            return;
+        }
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+        queuedSaveRef.current = null;
+        recoveredDraftKeyRef.current = null;
+        try { localStorage.removeItem(localDraftKey); } catch { /* The verified backup is separate. */ }
+        expectedRevisionRef.current = serverDraft.editRevision ?? 0;
+        conflictRef.current = false;
+        setTitle(serverDraft.title);
+        setContent(serverDraft.content);
+        contentWarningsRef.current = serverDraft.contentWarnings || [];
+        disclaimerNoteRef.current = serverDraft.disclaimerNote || '';
+        setContentWarnings(contentWarningsRef.current);
+        setDisclaimerNote(disclaimerNoteRef.current);
+        setServerDraft(null);
+        setLocalRecovery(null);
+        setLocalDraftSaved(false);
+        setSessionNotice('Your previous version is kept on this device.');
+        setSaveError('');
+        setSaveState('saved');
+        saveSucceededRef.current = true;
     };
     const finishExit = (discard = false) => {
         if (!pendingExit) return;
@@ -826,7 +854,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             </header>
             {saveError && <div className="ww-editor-save-error" role="alert"><span>{saveError}</span>{saveError.includes('date of birth') ? <button onClick={() => void leaveEditor('/edit-profile')}>Open Profile Settings</button> : <button onClick={() => handleSave('preserve', content, title)} disabled={saveState === 'saving'}>Retry save</button>}</div>}
             {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}</span><button onClick={() => void compareServerDraft()}>Compare server draft</button><button onClick={() => exportDraft()}>Export my draft</button></div>}
-            {serverDraft && <section className="ww-editor-conflict-comparison" aria-label="Compare manuscript versions"><header><h2>Compare both drafts</h2><button onClick={() => setServerDraft(null)} aria-label="Close comparison"><X size={18} /></button></header><p>Your version remains in the editor. The latest server draft is shown here; saving your version will retain the server draft in revision history.</p><strong>Server revision {serverDraft.editRevision ?? 0}: {serverDraft.title}</strong><div className="ww-server-draft-copy"><ChapterDiff before={serverDraft} after={{ title, content, contentWarnings, disclaimerNote }} beforeLabel="Server draft" afterLabel="Current draft" /></div><p>Server warnings: {serverDraft.contentWarnings?.map(w => warningLabels[w] || w).join(', ') || 'None'} · Author note: {serverDraft.disclaimerNote || 'None'}</p><div className="ww-session-actions"><button onClick={() => { if (!keepDeviceDraft()) { setSaveError('Your device draft could not be verified. Export your version before using the server draft.'); return; } expectedRevisionRef.current = serverDraft.editRevision ?? 0; conflictRef.current = false; setTitle(serverDraft.title); setContent(serverDraft.content); contentWarningsRef.current = serverDraft.contentWarnings || []; disclaimerNoteRef.current = serverDraft.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); setServerDraft(null); setSessionNotice('Your previous version is kept on this device.'); setSaveError(''); setSaveState('saved'); saveSucceededRef.current = true; if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current); }}>Use server draft; keep my device copy</button><button onClick={async () => { keepDeviceDraft(); expectedRevisionRef.current = serverDraft.editRevision ?? 0; conflictRef.current = false; await handleSave('draft', content, title); if (saveSucceededRef.current) { setServerDraft(null); setSessionNotice(''); } }}>Save my version over this server draft</button><button onClick={() => exportDraft()}>Export my draft</button></div></section>}
+            {serverDraft && <section className="ww-editor-conflict-comparison" aria-label="Compare manuscript versions"><header><h2>Compare both drafts</h2><button onClick={() => setServerDraft(null)} aria-label="Close comparison"><X size={18} /></button></header><p>Your version remains in the editor. The latest server draft is shown here; saving your version will retain the server draft in revision history.</p><strong>Server revision {serverDraft.editRevision ?? 0}: {serverDraft.title}</strong><div className="ww-server-draft-copy"><ChapterDiff before={serverDraft} after={{ title, content, contentWarnings, disclaimerNote }} beforeLabel="Server draft" afterLabel="Current draft" /></div><p>Server warnings: {serverDraft.contentWarnings?.map(w => warningLabels[w] || w).join(', ') || 'None'} · Author note: {serverDraft.disclaimerNote || 'None'}</p><div className="ww-session-actions"><button type="button" disabled={saveState === 'saving'} onClick={useServerDraft}>Use server draft; keep my device copy</button><button onClick={async () => { keepDeviceDraft(); expectedRevisionRef.current = serverDraft.editRevision ?? 0; conflictRef.current = false; await handleSave('draft', content, title); if (saveSucceededRef.current) { setServerDraft(null); setSessionNotice(''); } }}>Save my version over this server draft</button><button onClick={() => exportDraft()}>Export my draft</button></div></section>}
             {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.</span><button disabled={isLoadingContent} onClick={() => { recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button><button onClick={() => { try { localStorage.removeItem(localRecovery.key); } catch {} setLocalRecovery(null); }}>Discard device copy</button></div>}
             <div className="ww-editor-workspace">
                 <aside className="ww-editor-chapter-rail">{chapterNavigation}</aside>
