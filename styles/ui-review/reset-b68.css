@@ -1,0 +1,24 @@
+/* Name the password visibility action in the field, not just in an icon. */
+.ww-app .account-v2-auth .ww-auth-card button.ww-reset-password-toggle {
+  position: absolute;
+  inset-inline-end: 3px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 44px;
+  color: var(--ww-brand);
+  background: var(--ww-paper-soft);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: .8125rem;
+}
+
+.ww-app .account-v2-auth .ww-auth-card button.ww-reset-password-toggle:hover {
+  background: var(--ww-paper);
+}
+
+.ww-app .account-v2-auth :is(#newPassword, #confirmPassword) {
+  padding-inline-end: 64px;
+}

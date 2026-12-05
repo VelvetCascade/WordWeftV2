@@ -1,7 +1,7 @@
 import '../styles/account-v2.css';
 
 import React, { useState, useEffect } from 'react';
-import { ArrowLeftIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon } from '../components/icons/Icons';
+import { ArrowLeftIcon, CheckCircleIcon } from '../components/icons/Icons';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
@@ -132,14 +132,10 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         <button
                                             type="button"
                                             onClick={() => setShowNewPassword(!showNewPassword)}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                                            aria-label={showNewPassword ? "Hide password" : "Show password"}
+                                            className="ww-reset-password-toggle"
+                                            aria-label={showNewPassword ? "Hide new password" : "Show new password"}
                                         >
-                                            {showNewPassword ? (
-                                                <EyeSlashIcon className="w-5 h-5" />
-                                            ) : (
-                                                <EyeIcon className="w-5 h-5" />
-                                            )}
+                                            {showNewPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
@@ -177,14 +173,10 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         <button
                                             type="button"
                                             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                                            aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                                            className="ww-reset-password-toggle"
+                                            aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
                                         >
-                                            {showConfirmPassword ? (
-                                                <EyeSlashIcon className="w-5 h-5" />
-                                            ) : (
-                                                <EyeIcon className="w-5 h-5" />
-                                            )}
+                                            {showConfirmPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
                                 </div>
