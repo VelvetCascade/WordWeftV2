@@ -1,0 +1,16 @@
+/* Keep the guest discussion prompt clear without obscuring existing replies. */
+.reader-experience.reader-v2 .reader-thread-panel .reader-thread-guest-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  font: 400 13px/1.55 Rubik, sans-serif;
+}
+
+.reader-experience.reader-v2 .reader-thread-panel .reader-thread-guest-prompt > button {
+  padding-inline: 12px;
+  background: #28675e;
+  color: white;
+  border-radius: 7px;
+}

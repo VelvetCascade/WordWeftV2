@@ -75,6 +75,7 @@ export const WriterAnalyticsPage: React.FC = () => {
         });
         return releases;
     }, [analytics.releaseMarkers]);
+    const hasVisibleRelease = trend.some(point => releasesByDate.has(point.date));
 
     return (
         <div className="ww-writer-analytics" aria-busy={isLoading}>
@@ -117,7 +118,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                     <section className="ww-analytics-panel ww-trend-panel">
                         <div className="ww-analytics-panel-head">
                             <div><span>Last 14 days</span><h2>Reader momentum</h2></div>
-                            <div className="ww-trend-legend"><i /><span>Readers</span><i /><span>Views</span></div>
+                            <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>
                         </div>
                         <div className="ww-trend-chart-frame">
                         <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value}>{value.toLocaleString()}</span>)}</div>
