@@ -30,6 +30,7 @@ import { AlertTriangle, ArrowRight, BookOpenText, Check, ChevronDown, Cloud, His
 import { NoteList } from '../components/NoteList';
 import { useDialog } from '../hooks/useDialog';
 import { publicationStatusLabel } from '../utils/publishing';
+import { manuscriptChapterLabel, manuscriptChapterMatcher } from '../utils/manuscriptChapterSearch';
 import { manuscriptSessionId, verifyDeviceDraft } from '../utils/manuscriptSession';
 import { manuscriptPlainText, manuscriptWordCount } from '../utils/manuscriptText';
 import { usePresence } from '../hooks/usePresence';
@@ -807,12 +808,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         <textarea ref={attachTitleField} rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); document.querySelector<HTMLElement>('.ProseMirror')?.focus(); } }} placeholder="Untitled chapter" aria-label="Chapter title" disabled={isLoadingContent || !!contentLoadError} />
     </div>;
     const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{wordCount.toLocaleString()} words · {Math.max(1, Math.ceil(wordCount / 220))} min read</span><span><LockKeyhole size={14} />{chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
-    const normalizedChapterQuery = chapterSearch.trim().toLocaleLowerCase();
-    const matchesChapter = (label: string, number: number) =>
-        !normalizedChapterQuery || label.toLocaleLowerCase().includes(normalizedChapterQuery)
-        || `chapter ${number}`.includes(normalizedChapterQuery);
+    const matchesChapter = manuscriptChapterMatcher(chapterSearch);
     const matchingChapters = book.chapters
-        .map((item, index) => ({ item, index, label: item.title?.trim() || `Chapter ${index + 1}` }))
+        .map((item, index) => ({ item, index, label: manuscriptChapterLabel(item.title, index + 1) }))
         .filter(({ index, label }) => matchesChapter(label, index + 1));
     const newChapterLabel = title.trim() || 'Untitled chapter';
     const showNewChapter = isNewChapter && matchesChapter(newChapterLabel, chapterNumber);
@@ -840,7 +838,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             ))}
             {showNewChapter && <button className="active" type="button"><span className="ww-editor-chapter-number">{chapterNumber}</span><span>{newChapterLabel}<small>Private draft</small></span></button>}
         </nav>
-        {normalizedChapterQuery && matchingChapters.length === 0 && !showNewChapter && <p className="ww-editor-chapter-empty" role="status">No matching chapters.</p>}
+        {chapterSearch.trim() && matchingChapters.length === 0 && !showNewChapter && <p className="ww-editor-chapter-empty" role="status">No matching chapters.</p>}
         <button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={17} />New chapter</button>
         <div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div>
     </>;

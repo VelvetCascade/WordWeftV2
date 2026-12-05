@@ -12,6 +12,7 @@ import { ImageUpload } from '../components/ImageUpload';
 import { ShareModal } from '../components/ShareModal';
 import { DisclosureMenu } from '../components/DisclosureMenu';
 import { useDialog } from '../hooks/useDialog';
+import { manuscriptChapterLabel, manuscriptChapterMatcher } from '../utils/manuscriptChapterSearch';
 import { validateManuscriptFile } from '../utils/manuscriptImport';
 import { importProgressCopy, type ImportProgressPhase } from '../utils/importProgress';
 import { lockNavigation, navigatePath } from '../utils/navigation';
@@ -482,7 +483,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{index + 1}</span>
             <div className="ww-manage-chapter-copy">
-                <a href={`/write/book/${bookId}/chapter/${chapter.id}/edit`}><h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapter.title || `Chapter ${index + 1}`}</h4></a>
+                <a href={`/write/book/${bookId}/chapter/${chapter.id}/edit`}><h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">{manuscriptChapterLabel(chapter.title, index + 1)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status}
@@ -496,7 +497,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
             </div>
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? `${chapter.viewCount.toLocaleString()} reads` : 'Private'}</span>
-        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapter.title || `Chapter ${index + 1}`}`}>
+        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${manuscriptChapterLabel(chapter.title, index + 1)}`}>
             <button
                 onClick={() => window.location.hash = `/write/book/${bookId}/chapter/${chapter.id}/edit`}
                 className="flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-body dark:text-dark-text-body"
@@ -599,7 +600,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     // Derived state
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
-    const visibleChapters = (book?.chapters || []).filter(chapter => (chapterFilter === 'all' || chapter.status === chapterFilter) && chapter.title.toLowerCase().includes(chapterSearch.toLowerCase()));
+    const matchesChapter = manuscriptChapterMatcher(chapterSearch);
+    const visibleChapters = (book?.chapters || [])
+        .map((chapter, index) => ({ chapter, index }))
+        .filter(({ chapter, index }) => (chapterFilter === 'all' || chapter.status === chapterFilter)
+            && matchesChapter(manuscriptChapterLabel(chapter.title, index + 1), index + 1));
     const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
 
     const performChapterUnpublish = async (chapterId: string) => {
@@ -626,7 +631,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             const laterCount = book.chapters.slice(index + 1).filter(item => item.status === 'published' || item.status === 'scheduled').length;
             setChapterStatusTarget({
                 id: chapter.id,
-                title: chapter.title?.trim() || `Chapter ${index + 1}`,
+                title: manuscriptChapterLabel(chapter.title, index + 1),
                 laterCount,
                 leavesNoPublishedChapters: !book.chapters.slice(0, index).some(item => item.status === 'published'),
             });
@@ -848,14 +853,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount} of {book.chapters.length} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => setChapterFilter(event.target.value as typeof chapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search by title or number" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => setChapterFilter(event.target.value as typeof chapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
                         <div className="ww-manage-chapter-list">
-                            {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
+                            {book.chapters.length > 0 ? visibleChapters.map(({ chapter, index }) => (
                                 <ChapterListItem
                                     key={chapter.id}
                                     chapter={chapter}
                                     bookId={book.id}
-                                    index={book.chapters.indexOf(chapter)}
+                                    index={index}
                                     isBusy={pendingAction !== null}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
                                     onCancelSchedule={() => handleCancelSchedule(chapter.id)}
