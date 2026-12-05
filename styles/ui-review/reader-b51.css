@@ -1,0 +1,7 @@
+/* Bulk organization affects whole stories, not just cover checkboxes.
+   Mark the selected card without moving it or styling unselected cards. */
+.ww-library-v2 .ww-library-book-v2:has(> .ww-library-book-select input:checked) {
+  outline: 2px solid var(--reading-umber);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
