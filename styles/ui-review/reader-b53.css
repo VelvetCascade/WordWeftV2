@@ -1,0 +1,8 @@
+/* This is a dialog header, not the site's navigation. Match the chosen
+   reading paper instead of picking up the global translucent app header. */
+.reader-experience.reader-v2 .reader-tools-panel > header {
+  color: var(--reader-ink);
+  background: var(--reader-panel-solid) !important;
+  border-color: var(--reader-line) !important;
+  backdrop-filter: none !important;
+}
