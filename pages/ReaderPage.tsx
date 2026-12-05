@@ -203,6 +203,7 @@ const CommentDrawer: React.FC<{
     const [failedSubmit, setFailedSubmit] = useState<{ draftKey: string; message: string } | null>(null);
     const submitError = failedSubmit?.draftKey === draftKey ? failedSubmit.message : '';
     const dialogRef = useDialog(isOpen, onClose);
+    const chapterScopeButtonRef = useRef<HTMLButtonElement>(null);
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
     useEffect(() => {
@@ -247,7 +248,7 @@ const CommentDrawer: React.FC<{
                     <button className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
-                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? paragraphIndex : null).length})</button>)}</nav>
+                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? paragraphIndex : null).length})</button>)}</nav>
                 <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                     {paragraphText && (
                         <div className="reader-passage-context p-3 rounded-lg border-l-4 text-sm italic mb-6">
@@ -258,7 +259,17 @@ const CommentDrawer: React.FC<{
                     {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" onClick={onRetryComments}>Retry comments</button></div>}
                     {commentsLoading && <p role="status">Loading comments…</p>}
                     {topLevelComments.length === 0 && !commentsError && !commentsLoading ? (
-                        <div className="text-center py-8 text-gray-500">No comments yet. Be the first!</div>
+                        <div className="text-center py-8 text-gray-500">
+                            {scope === 'passage' && paragraphIndex === null ? <>
+                                <p>No passage comments yet.</p>
+                                {comments.some(comment => !comment.parentId && comment.paragraphIndex === null) && (
+                                    <button type="button" className="reader-return-passage mt-3" onClick={() => {
+                                        onScopeChange('chapter');
+                                        chapterScopeButtonRef.current?.focus({ preventScroll: true });
+                                    }}>View chapter comments</button>
+                                )}
+                            </> : scope === 'passage' ? 'No comments on this passage yet. Be the first!' : 'No comments yet. Be the first!'}
+                        </div>
                     ) : (
                         topLevelComments.map(c => (
                             <div key={c.id} className="reader-thread-comment ww-arrive-quiet">
@@ -276,7 +287,7 @@ const CommentDrawer: React.FC<{
                 </div>
 
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
-                    {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={onSignInToComment}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>Select a passage thread above to reply, or open a passage in the chapter.</p> : <form onSubmit={handleSubmit}>
+                    {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={onSignInToComment}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>{topLevelComments.length > 0 ? 'Select a passage thread above to reply, or open a passage in the chapter.' : 'Open a passage in the chapter to start a discussion.'}</p> : <form onSubmit={handleSubmit}>
                         {submitError && <p role="alert" className="reader-thread-error">{submitError}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <textarea

@@ -82,6 +82,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setCategory(book.category || '');
             setReadingStatus(book.readingStatus || 'Ongoing');
             setGenres(book.genres || []);
+            setGenreSearch('');
             setAgeRating(book.ageRating || 'ALL_AGES');
             setContentWarnings(book.contentWarnings || []);
             setCustomDisclaimer(book.customDisclaimer || '');

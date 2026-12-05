@@ -53,7 +53,7 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
 
 const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void; hoverRating: number; setHoverRating: (r: number) => void; }> = ({ rating, setRating, hoverRating, setHoverRating }) => {
     return (
-        <div className="flex items-center" onMouseLeave={() => setHoverRating(0)}>
+        <div role="group" aria-label="Your star rating" className="flex flex-wrap items-center gap-y-1" onMouseLeave={() => setHoverRating(0)}>
             {[...Array(5)].map((_, i) => {
                 const starValue = i + 1;
                 return (
@@ -61,6 +61,16 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
                         type="button"
                         key={starValue}
                         onClick={() => setRating(starValue)}
+                        onKeyDown={event => {
+                            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                            const next = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? Math.min(5, starValue + 1)
+                                : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? Math.max(1, starValue - 1) : null;
+                            if (next === null) return;
+                            event.preventDefault();
+                            setHoverRating(0);
+                            setRating(next);
+                            event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.ww-review-star-button')[next - 1]?.focus();
+                        }}
                         onMouseEnter={() => setHoverRating(starValue)}
                         className="ww-review-star-button"
                         aria-label={`Rate ${starValue} out of 5 stars`}
@@ -70,6 +80,7 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
                     </button>
                 );
             })}
+            {rating > 0 && <span className="ml-2 text-sm text-text-body dark:text-dark-text-body" aria-live="polite">{rating} of 5 stars</span>}
         </div>
     );
 };
