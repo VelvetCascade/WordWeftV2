@@ -10,8 +10,14 @@ const chapters = [
 const user = { id: 'fixture-reader', name: 'Fixture Reader', username: 'Fixture Reader',
   email: 'reader@example.test', avatarUrl: '', library: [], writtenBooks: [], following: [], hasSeenWritingDemo: true };
 
-for (const chapterIndex of [0, 1]) {
-  test(`account buttons keep the original ${chapterIndex === 0 ? 'preview' : 'locked'} chapter through sign-in`, async ({ page }) => {
+for (const { chapterIndex, abandon } of [
+  { chapterIndex: 0, abandon: false },
+  { chapterIndex: 1, abandon: false },
+  { chapterIndex: 0, abandon: true },
+]) {
+  const name = abandon ? 'leaving preview signup does not hijack an unrelated sign-in'
+    : `account buttons keep the original ${chapterIndex === 0 ? 'preview' : 'locked'} chapter through sign-in`;
+  test(name, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => {
       localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
@@ -53,8 +59,17 @@ for (const chapterIndex of [0, 1]) {
     if (chapterIndex === 0) {
       await gate.getByRole('button', { name: 'Create account', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Create an account', exact: true })).toBeVisible();
-      // An existing reader can switch from signup to sign-in without losing the return location.
-      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      if (abandon) {
+        await page.goBack();
+        await expect(page).toHaveURL(readerPath);
+        await expect.poll(() => page.evaluate(() => sessionStorage.getItem('ww_reader_auth_intent'))).toBeNull();
+        await page.getByRole('button', { name: 'Back to Reading through sign-in' }).click();
+        await expect(page).toHaveURL('/book/' + bookId);
+        await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Sign in', exact: true }).click();
+      } else {
+        // Switching forms inside one flow should preserve the return location.
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      }
     } else {
       await gate.getByRole('button', { name: 'Sign in', exact: true }).click();
     }
@@ -62,8 +77,13 @@ for (const chapterIndex of [0, 1]) {
     await page.getByLabel('Email Address', { exact: true }).fill(user.email);
     await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!');
     await page.getByRole('button', { name: /^sign in$/i }).click();
-    await expect(page).toHaveURL(readerPath);
-    await expect(page.locator('.reader-copy')).toContainText('The complete text of ' + chapter.title);
-    await expect(page.getByRole('navigation', { name: 'Reader controls', exact: true })).toBeVisible();
+    if (abandon) {
+      await expect(page).toHaveURL('/home');
+      await expect(page.locator('.reader-copy')).toHaveCount(0);
+    } else {
+      await expect(page).toHaveURL(readerPath);
+      await expect(page.locator('.reader-copy')).toContainText('The complete text of ' + chapter.title);
+      await expect(page.getByRole('navigation', { name: 'Reader controls', exact: true })).toBeVisible();
+    }
   });
 }

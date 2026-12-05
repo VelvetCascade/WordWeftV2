@@ -62,7 +62,7 @@ const DiscoveryLandingPage = lazy(() => import('./pages/DiscoveryLandingPage').t
 const NotFoundPage = lazy(() => import('./pages/DiscoveryLandingPage').then(m => ({ default: m.NotFoundPage })));
 const PublicCatalogPage = lazy(() => import('./pages/PublicCatalogPage').then(m => ({ default: m.PublicCatalogPage })));
 import { communityReturnLink } from './utils/community';
-import { markReaderAuthComplete, readReaderAuthIntent, type ReaderAuthView } from './utils/readerAuthIntent';
+import { clearReaderAuthIntent, markReaderAuthComplete, readReaderAuthIntent, type ReaderAuthView } from './utils/readerAuthIntent';
 
 export type Page =
   | { name: 'home' }
@@ -126,6 +126,7 @@ const App: React.FC = () => {
   const [intendedPage, setIntendedPage] = useState<Page | null>(null);
   const [showWelcomeJourney, setShowWelcomeJourney] = useState(false);
   const [authInitialView, setAuthInitialView] = useState<ReaderAuthView>('login');
+  const lastResolvedRoute = useRef<Page['name'] | null>(null);
   const notif = useNotifications(isAuthenticated, currentUser?.id || 'guest');
   const [isInitialAuthCheckDone, setIsInitialAuthCheckDone] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -421,6 +422,14 @@ const App: React.FC = () => {
         targetPage = { name: 'home' };
       }
 
+      const previousRoute = lastResolvedRoute.current;
+      const wasInAuth = previousRoute === 'auth' || previousRoute === 'reset-password';
+      const staysInAuth = targetPage.name === 'auth' || targetPage.name === 'reset-password';
+      if (wasInAuth && !staysInAuth && readReaderAuthIntent()?.completed === false) {
+        // Leaving an unfinished signup or login should not affect a later, unrelated sign-in.
+        clearReaderAuthIntent();
+      }
+
       const protectedRoutes: Page['name'][] = ['writer-dashboard', 'writer-create-book', 'writer-manage-book', 'writer-edit-chapter', 'writer-analytics', 'writer-settings', 'profile', 'library', 'edit-profile', 'notifications', 'admin-founding-writers', 'admin-console'];
 
       if (protectedRoutes.includes(targetPage.name) && !sessionAuthenticated.current) {
@@ -444,6 +453,7 @@ const App: React.FC = () => {
         setShowWelcomeJourney(true);
       }
 
+      lastResolvedRoute.current = targetPage.name;
       setPage(targetPage);
       setRouteSurfaceKey(window.location.pathname + window.location.search);
       updateRouteMetadata();
