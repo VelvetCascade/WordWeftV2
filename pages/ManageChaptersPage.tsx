@@ -42,6 +42,13 @@ const BOOK_CATEGORIES = [
     'Journal', 'Guide', 'Other'
 ];
 
+const storyDetailsBaseline = (book: Book) => ({
+    title: book.title, description: book.description || '', summary: book.summary || '', tags: book.tags || [],
+    coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '',
+    readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES',
+    contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false,
+});
+
 const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book; currentUserDateOfBirth?: string; onUpdate: (updates: Partial<Book>) => Promise<void> }> = ({ isOpen, onClose, book, currentUserDateOfBirth, onUpdate }) => {
     const [title, setTitle] = useState(book.title);
     const [description, setDescription] = useState(book.description || '');
@@ -62,9 +69,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [showDiscard, setShowDiscard] = useState(false);
-    const parsedTags = tags === (book.tags || []).join(', ') ? book.tags || [] : tags.split(',').map(tag => tag.trim()).filter(Boolean);
+    const [initialDetails, setInitialDetails] = useState(() => storyDetailsBaseline(book));
+    const parsedTags = tags === initialDetails.tags.join(', ') ? initialDetails.tags : tags.split(',').map(tag => tag.trim()).filter(Boolean);
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
-    const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: book.tags || [], coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
     const isDirty = JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
     const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setShowDiscard(true); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
@@ -73,6 +80,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     useEffect(() => {
         if (isOpen) {
             api.getGenres().then(setAllGenres).catch(() => setAllGenres(book.genres || []));
+            setInitialDetails(storyDetailsBaseline(book));
             setTitle(book.title);
             setDescription(book.description || '');
             setSummary(book.summary || '');
@@ -114,34 +122,30 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isSaving || isCoverUploading) return;
+        if (isSaving || isCoverUploading || !isDirty) return;
         if (!title.trim()) { setSaveError('Give your story a title.'); return; }
         setSaveError('');
-        if (RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
+        const changingAgeRating = ageRating !== initialDetails.ageRating;
+        if (changingAgeRating && RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
             setSaveError(`This story contains chapters requiring at least ${minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}. Choose that rating or higher.`);
             return;
         }
-        if ((ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth) {
+        if (changingAgeRating && (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth) {
             setSaveError('Add your date of birth in Profile Settings before choosing an 18+ or 21+ rating.');
             return;
         }
         try {
             setIsSaving(true);
-            await onUpdate({
-                title: title.trim(),
-                description,
-                summary,
-                tags: parsedTags,
-                coverUrl,
-                coverFileId,
-                category,
-                readingStatus,
-                genres,
-                ageRating,
-                contentWarnings,
-                customDisclaimer,
-                isAIGenerated
-            });
+            const keys = Object.keys(draftDetails) as (keyof typeof draftDetails)[];
+            const updates: Partial<Book> = Object.fromEntries(keys
+                .filter(key => JSON.stringify(draftDetails[key]) !== JSON.stringify(initialDetails[key]))
+                .map(key => [key, draftDetails[key]]));
+            if (updates.title !== undefined) updates.title = title.trim();
+            if (updates.coverUrl !== undefined || updates.coverFileId !== undefined) {
+                updates.coverUrl = coverUrl;
+                updates.coverFileId = coverFileId;
+            }
+            await onUpdate(updates);
             onClose();
         } catch (error) {
             setSaveError(error instanceof Error ? error.message : 'Story details could not be saved. Please try again.');
@@ -291,7 +295,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                 <div className="p-6 border-t dark:border-dark-border flex justify-end gap-3">
                     {saveError && <p className="mr-auto max-w-sm text-xs font-semibold text-red-600 dark:text-red-400" role="alert">{saveError}</p>}
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50">Cancel</button>
-                    <button form="edit-book-form" type="submit" disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50">
+                    <button form="edit-book-form" type="submit" disabled={isSaving || isCoverUploading || !isDirty} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50">
                         {isCoverUploading ? 'Uploading cover…' : isSaving ? 'Saving…' : 'Save Changes'}
                     </button>
                 </div>
