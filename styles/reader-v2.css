@@ -673,3 +673,16 @@
   .reader-experience.reader-v2 .reader-back-button strong { max-width: 100%; }
   .reader-experience.reader-v2 .reader-header-actions button { width: 44px !important; min-width: 44px !important; height: 44px; flex-shrink: 0; }
 }
+
+.reader-experience.reader-v2 .reader-copy .reader-table-scroll-hint {
+  margin: 1.5em 0 0.4rem;
+  color: var(--reader-muted);
+  font: 500 12px/1.4 Rubik, sans-serif;
+}
+.reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table] {
+  margin-top: 0.4rem;
+}
+.reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table]:focus-visible {
+  outline: 2px solid var(--reader-accent);
+  outline-offset: 3px;
+}

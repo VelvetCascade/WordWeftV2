@@ -369,6 +369,7 @@ const PublishStoryDialog: React.FC<{
 
     if (!isOpen) return null;
 
+    const firstIncompleteIndex = chapters.findIndex(chapter => !isComplete(chapter));
     const toggleThrough = (index: number, checked: boolean) => {
         if (checked) {
             setSelectedIds(chapters.slice(0, index + 1).map(chapter => chapter.id));
@@ -388,7 +389,7 @@ const PublishStoryDialog: React.FC<{
                     {chapters.length === 0 && <p className="text-sm text-gray-500">Create a chapter before publishing this story.</p>}
                     {chapters.map((chapter, index) => {
                         const complete = isComplete(chapter);
-                        const prefixComplete = chapters.slice(0, index + 1).every(isComplete);
+                        const prefixComplete = firstIncompleteIndex < 0 || index < firstIncompleteIndex;
                         const checked = selectedIds.includes(chapter.id);
                         return (
                             <label key={chapter.id} className={`flex items-start gap-3 rounded-xl border p-3 ${prefixComplete ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'} dark:border-dark-border`}>
@@ -402,6 +403,7 @@ const PublishStoryDialog: React.FC<{
                                 <span className="min-w-0">
                                     <strong className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{index + 1}. {chapter.title || 'Untitled chapter'}</strong>
                                     <small className="text-gray-500">{complete ? `${chapter.wordCount.toLocaleString()} words · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : 'Add a title and content before publishing'}</small>
+                                    {complete && !prefixComplete && <small className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">Finish Chapter {firstIncompleteIndex + 1} before including this one.</small>}
                                 </span>
                             </label>
                         );

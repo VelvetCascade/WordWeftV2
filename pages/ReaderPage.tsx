@@ -36,6 +36,7 @@ import { usePresence } from '../hooks/usePresence';
 import { ReaderPlaceholder } from '../components/ContentPlaceholder';
 import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
+import { ReaderTable } from '../components/ReaderTable';
 import { authoredPassageTexts, discussionComments, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
@@ -1040,6 +1041,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 return (
                     <SpoilerReveal>{domToReact(domNode.children, parseOptions)}</SpoilerReveal>
                 );
+            }
+
+            if (domNode.type === 'tag' && domNode.name === 'table') {
+                return <ReaderTable {...attributesToProps(domNode.attribs)}>{domToReact(domNode.children, parseOptions)}</ReaderTable>;
             }
 
             // Handle Footnotes
