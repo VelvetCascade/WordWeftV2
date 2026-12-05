@@ -1,0 +1,12 @@
+/* Readers should not have to scroll back through the Story Bible to close
+   it on a phone. Keep the existing heading and Close button in view. */
+@media (max-width: 600px) {
+  .reader-experience.reader-v2 .ww-bible-panel > header {
+    position: sticky;
+    top: -20px;
+    z-index: 1;
+    margin-inline: -20px;
+    padding-inline: 20px;
+    background: var(--reader-panel-solid, var(--ww-paper));
+  }
+}
