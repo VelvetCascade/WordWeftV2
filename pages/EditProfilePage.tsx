@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { User } from '../types';
 import { ArrowLeftIcon, CheckCircleIcon, TwitterIcon, InstagramIcon, ThreadsIcon, XMarkIcon, PlusIcon, EyeIcon, EyeSlashIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
@@ -11,6 +11,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { goBackOrReplace } from '../utils/navigation';
 import '../styles/quality.css';
 import { MAX_FAVORITE_GENRES } from '../utils/onboarding';
+import { profileDraftFromUser, profileDraftPatch, restoreProfileDraft, type ProfileDraft } from '../utils/profileSettingsDraft';
 
 interface EditProfilePageProps {
   user: User;
@@ -19,21 +20,6 @@ interface EditProfilePageProps {
 }
 
 type SettingsSection = 'profile' | 'preferences' | 'security';
-interface ProfileDraft {
-  name: string;
-  avatarUrl: string;
-  avatarFileId: string | null;
-  bio: string;
-  location: string;
-  website: string;
-  dateOfBirth: string;
-  allowMatureContent: boolean;
-  publicReadingStats: boolean;
-  twitter: string;
-  instagram: string;
-  threads: string;
-  selectedGenres: string[];
-}
 interface SettingsHistory {
   userId: string;
   activeSection: SettingsSection;
@@ -76,11 +62,13 @@ const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> =
 
 export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdateProfile, onChangePassword }) => {
     const { trackEvent } = useAnalytics();
-  const [savedSettings] = useState<SettingsHistory | null>(() => {
+  const [initialSettings] = useState(() => {
     const saved = readHistoryState()?.wordWeftSettings as SettingsHistory | undefined;
-    return saved?.userId === user.id && saved.draft ? saved : null;
+    const history = saved?.userId === user.id && saved.draft ? saved : null;
+    const baseline = profileDraftFromUser(user);
+    return { history, baseline, draft: restoreProfileDraft(baseline, history?.lastSavedState, history?.draft) };
   });
-  const draft = savedSettings?.draft;
+  const { history: savedSettings, draft } = initialSettings;
   const [name, setName] = useState(draft?.name ?? user.name);
   const [avatarUrl, setAvatarUrl] = useState(draft?.avatarUrl ?? user.avatarUrl);
   const [avatarFileId, setAvatarFileId] = useState<string | null>(draft ? draft.avatarFileId : user.avatarFileId || null);
@@ -123,15 +111,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [isPasswordSaving, setIsPasswordSaving] = useState(false);
   const [isNewPasswordFocused, setIsNewPasswordFocused] = useState(false);
   const [activeSection, setActiveSection] = useState<SettingsSection>(savedSettings?.activeSection ?? 'profile');
-  const initialProfileState = useMemo(() => JSON.stringify({
-    name: user.name, avatarUrl: user.avatarUrl, avatarFileId: user.avatarFileId || null,
-    bio: user.bio || '', location: user.location || '', website: user.website || '',
-    dateOfBirth: user.dateOfBirth || '', allowMatureContent: user.allowMatureContent || false, publicReadingStats: user.publicReadingStats || false,
-    twitter: user.socials?.twitter || '', instagram: user.socials?.instagram || '', threads: user.socials?.threads || '',
-    selectedGenres: user.favoriteGenres || [],
-  }), [user]);
-  const [lastSavedState, setLastSavedState] = useState(savedSettings?.lastSavedState ?? initialProfileState);
-  const currentProfileState = JSON.stringify({ name, avatarUrl, avatarFileId, bio, location, website, dateOfBirth, allowMatureContent, publicReadingStats, twitter, instagram, threads, selectedGenres });
+  const [lastSavedDraft, setLastSavedDraft] = useState(initialSettings.baseline);
+  const lastSavedState = JSON.stringify(lastSavedDraft);
+  const currentDraft: ProfileDraft = { name, avatarUrl, avatarFileId, bio, location, website, dateOfBirth, allowMatureContent, publicReadingStats, twitter, instagram, threads, selectedGenres };
+  const currentProfileState = JSON.stringify(currentDraft);
   const isDirty = currentProfileState !== lastSavedState;
 
   // Keep this history entry's section and draft when visiting activity or policies.
@@ -211,20 +194,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
     try {
       setIsSaving(true);
-      await onUpdateProfile({
-        name,
-        avatarUrl,
-        avatarFileId,
-        bio,
-        location,
-        website,
-        dateOfBirth,
-        allowMatureContent,
-        publicReadingStats,
-        socials: { twitter, instagram, threads },
-        favoriteGenres: selectedGenres
-      });
-      setLastSavedState(currentProfileState);
+      await onUpdateProfile(profileDraftPatch(lastSavedDraft, currentDraft));
+      setLastSavedDraft(currentDraft);
       setSaveSuccess("Profile updated successfully!");
       setTimeout(() => setSaveSuccess(null), 3000);
     } catch (err: any) {
