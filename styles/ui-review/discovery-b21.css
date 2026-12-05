@@ -1,0 +1,15 @@
+@media (max-width: 480px) {
+    /* Keep a reply count and its unit together in the narrow action row. */
+    .ww-app .community-post-page .community-post-actions {
+        flex-wrap: wrap;
+    }
+
+    .ww-app .community-post-page .community-post-actions > a {
+        min-width: max-content;
+        white-space: nowrap;
+    }
+
+    .ww-app .community-post-page .community-post-actions > a > svg {
+        flex: none;
+    }
+}
