@@ -165,7 +165,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [resetRequestedEmail, setResetRequestedEmail] = useState<string | null>(null);
     const resetRequested = resetRequestedEmail !== null && resetRequestedEmail === email;
     const [resetCooldown, setResetCooldown] = useState(0);
-    useEffect(() => { if (!resetCooldown) return; const timer = window.setTimeout(() => setResetCooldown(value => Math.max(0, value - 1)), 1000); return () => window.clearTimeout(timer); }, [resetCooldown]);
+    const resetResendAt = useRef(0);
+    useEffect(() => {
+        if (!resetCooldown) return;
+        const update = () => setResetCooldown(Math.max(0, Math.ceil((resetResendAt.current - Date.now()) / 1000)));
+        const timer = window.setTimeout(update, 1000);
+        window.addEventListener('focus', update);
+        return () => { window.clearTimeout(timer); window.removeEventListener('focus', update); };
+    }, [resetCooldown]);
     const [isLoading, setIsLoading] = useState(false);
     const [loadingMessage, setLoadingMessage] = useState('');
 
@@ -370,6 +377,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const handleAuthAction = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isLoading) return;
         setError(null);
         setSuccessMsg(null);
         setIsLoading(true);
@@ -423,6 +431,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 if (resetCooldown > 0) return;
                 await api.forgotPassword(email);
                 setResetRequestedEmail(email);
+                resetResendAt.current = Date.now() + 60_000;
                 setResetCooldown(60);
                 setSuccessMsg('If an account uses this email, a reset link is on its way. Check your inbox and spam folder.');
             }
@@ -512,6 +521,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const resetForm = (newView: 'login' | 'signup' | 'forgot') => {
         setView(newView);
         setResetRequestedEmail(null);
+        resetResendAt.current = 0;
         setResetCooldown(0);
         setError(null);
         setSuccessMsg(null);
@@ -557,7 +567,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     </button>
 
                     {view === 'forgot' && (
-                        <button type="button" onClick={() => resetForm('login')} className="ww-auth-back absolute top-4 left-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors" aria-label="Back to sign in">
+                        <button type="button" disabled={isLoading} onClick={() => resetForm('login')} className="ww-auth-back disabled:opacity-60 absolute top-4 left-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors" aria-label="Back to sign in">
                             <ArrowLeftIcon className="w-5 h-5" /><span>Back to sign in</span>
                         </button>
                     )}
@@ -718,7 +728,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             )}
                         </button>
                     </form>
-                    {view === 'forgot' && resetRequested && <button type="button" onClick={() => resetForm('login')} className="mt-4 text-accent underline">Return to sign in</button>}
+                    {view === 'forgot' && resetRequested && <button type="button" disabled={isLoading} onClick={() => resetForm('login')} className="mt-4 text-accent underline disabled:opacity-60">Return to sign in</button>}
                     {view === 'otp' && <p className="ww-account-private-note">Sent to {email}. Your email stays private.</p>}
 
                     {(view === 'login' || view === 'signup') && (

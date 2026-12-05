@@ -639,7 +639,7 @@
 .reader-experience.reader-v2 .reader-copy .footnote-popup .footnote-popup-badge { color: var(--reader-muted) !important; font: 600 10px/1.5 Rubik, sans-serif; font-family: Rubik, sans-serif !important; letter-spacing: .08em; }
 .reader-experience.reader-v2 .footnote-popup-close { width: 36px; height: 36px; flex-shrink: 0; color: var(--reader-accent); font: 400 22px/1 Rubik, sans-serif; }
 .reader-experience.reader-v2 .footnote-popup-close:hover { color: var(--reader-ink); background: var(--reader-accent-soft); }
-.reader-experience.reader-v2 .reader-copy .footnote-popup .footnote-popup-body { padding: 12px 16px 16px; color: var(--reader-copy) !important; font: 400 17px/1.65 'WordWeft Serif', Georgia, serif; font-family: 'WordWeft Serif', Georgia, serif !important; overflow-wrap: anywhere; }
+.reader-experience.reader-v2 .reader-copy .footnote-popup .footnote-popup-body { padding: 12px 16px 16px; white-space: pre-wrap; color: var(--reader-copy) !important; font: 400 17px/1.65 'WordWeft Serif', Georgia, serif; font-family: 'WordWeft Serif', Georgia, serif !important; overflow-wrap: anywhere; }
 .reader-experience.reader-v2 .footnote-marker { color: var(--reader-accent); background: var(--reader-accent-soft); font-family: Rubik, sans-serif; }
 .reader-experience.reader-v2 .footnote-marker:hover, .reader-experience.reader-v2 .footnote-marker.active { color: var(--reader-panel-solid); background: var(--reader-accent); }
 

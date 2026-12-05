@@ -8,6 +8,7 @@ interface ScheduleChapterDialogProps {
     isOpen: boolean;
     chapterTitle: string;
     initialScheduledAt?: string | null;
+    isRescheduling?: boolean;
     releaseSummary?: { bookTitle: string; chapterNumber: number; wordCount: number; contentWarnings: string[]; authorNote: string; blockedReason?: string };
     onConfirm: (scheduledAt: string) => Promise<void>;
     onClose: () => void;
@@ -23,6 +24,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     isOpen,
     chapterTitle,
     initialScheduledAt,
+    isRescheduling = false,
     releaseSummary,
     onConfirm,
     onClose,
@@ -44,6 +46,11 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
 
     if (!present) return null;
 
+    const currentRelease = isRescheduling && initialScheduledAt ? new Date(initialScheduledAt) : null;
+    const currentReleaseLabel = currentRelease && !Number.isNaN(currentRelease.getTime())
+        ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(currentRelease)
+        : '';
+
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         if (isSubmitting || (releaseSummary && (!confirmed || releaseSummary.blockedReason))) return;
@@ -64,11 +71,12 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
             <form className="ww-schedule-dialog" onSubmit={handleSubmit}>
                 <button type="button" className="ww-studio-dialog-close" onClick={onClose} disabled={isSubmitting} aria-label="Close scheduling"><X size={20} /></button>
                 <span className="ww-schedule-eyebrow">Release planning</span>
-                <h2 id="schedule-title">Schedule {chapterTitle.trim() || 'this chapter'}</h2>
-                <p>WordWeft will publish it automatically and notify your followers once.</p>
+                <h2 id="schedule-title">{isRescheduling ? 'Reschedule' : 'Schedule'} {chapterTitle.trim() || 'this chapter'}</h2>
+                <p>{isRescheduling ? 'Saving a new time replaces the current schedule. Followers will be notified once when the chapter publishes.' : 'WordWeft will publish it automatically and notify your followers once.'}</p>
+                {currentReleaseLabel && <p className="ww-current-schedule"><strong>Current release time:</strong> {currentReleaseLabel} ({browserTimezoneLabel()})</p>}
                 {releaseSummary && <section className="ww-schedule-summary" aria-label="Scheduled release summary"><strong>{releaseSummary.bookTitle}</strong><span>Chapter {releaseSummary.chapterNumber} · {releaseSummary.wordCount.toLocaleString()} words</span><span>Content warnings: {releaseSummary.contentWarnings.join(', ') || 'None'}</span>{releaseSummary.authorNote && <span>Reader-visible author note: {releaseSummary.authorNote}</span>}<small>This chapter becomes public at the release time. Saved edits are included until it publishes. Later private chapters stay private.</small>{releaseSummary.blockedReason && <p role="alert">{releaseSummary.blockedReason}</p>}</section>}
 
-                <label htmlFor="chapter-release-time">Release date and time</label>
+                <label htmlFor="chapter-release-time">{isRescheduling ? 'New release date and time' : 'Release date and time'}</label>
                 <input
                     id="chapter-release-time"
                     type="datetime-local"
@@ -83,7 +91,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
 
                 <div className="ww-schedule-actions">
                     <button type="button" onClick={onClose} disabled={isSubmitting}>Keep editing</button>
-                    <button type="submit" disabled={isSubmitting || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)}>{isSubmitting ? 'Scheduling…' : 'Schedule chapter'}</button>
+                    <button type="submit" disabled={isSubmitting || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)}>{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
                 </div>
             </form>
         </div>

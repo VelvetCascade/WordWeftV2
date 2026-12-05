@@ -178,7 +178,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 </div>
 
                 {/* Results */}
-                {searchError ? (
+                {searchError && loadingPage === 0 ? (
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
                         <p className="text-text-body dark:text-dark-text-body">{searchError}</p>
@@ -252,8 +252,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
+                                {searchError && loadingPage > 0 && <p role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">More results couldn’t be loaded. Your current results are still here.</p>}
                                 <button onClick={handleLoadMore} disabled={isLoading} className="search-results-load-more-btn">
-                                    {isLoading ? 'Loading...' : 'Load More Results'}
+                                    {isLoading ? 'Loading...' : searchError ? 'Retry loading more results' : 'Load More Results'}
                                 </button>
                             </div>
                         )}

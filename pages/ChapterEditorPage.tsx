@@ -856,6 +856,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 isOpen={isScheduleOpen}
                 chapterTitle={title}
                 initialScheduledAt={chapter?.scheduledAt}
+                isRescheduling={chapter?.status === 'scheduled'}
                 releaseSummary={{ bookTitle: book.title, chapterNumber, wordCount, contentWarnings: contentWarnings.map(warning => warningLabels[warning]), authorNote: disclaimerNote, blockedReason: wordCount === 0 ? 'Add chapter content before scheduling.' : book.chapters.slice(0, chapterNumber - 1).some(item => item.status !== 'published') ? 'Publish the preceding chapters before scheduling this chapter.' : undefined }}
                 onConfirm={handleSchedule}
                 onClose={() => setIsScheduleOpen(false)}
