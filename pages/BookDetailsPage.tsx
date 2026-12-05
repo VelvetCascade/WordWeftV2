@@ -693,7 +693,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                 {/* More from author */}
                 {authorBooks.length > 0 && (
-                    <section className="max-w-6xl mx-auto">
+                    <section className="ww-more-from-author max-w-6xl mx-auto">
                         <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">More from {book.author.name}</h3>
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
                             {authorBooks.map(b => (
