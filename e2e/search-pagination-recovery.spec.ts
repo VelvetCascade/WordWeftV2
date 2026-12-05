@@ -133,3 +133,31 @@ test('a failed search tab does not show counts from the previous tab', async ({ 
     release();
   }
 });
+
+test('submitting the same search again can recover from a first-page failure', async ({ page }) => {
+  let attempts = 0;
+  let healthy = false;
+  await page.addInitScript(() => {
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', route => {
+    const url = new URL(route.request().url());
+    if (/\.[cm]?[jt]sx?$/.test(url.pathname)) return route.continue();
+    if (url.pathname !== '/api/search') return route.fulfill({ json: [] });
+    expect(url.searchParams.get('q')).toBe('lighthouse');
+    attempts++;
+    if (!healthy) return route.fulfill({ status: 503, json: { message: 'Search unavailable' } });
+    return route.fulfill({ json: { books: { items: [{ id: 'lighthouse-match', title: 'The Lighthouse', coverUrl: '',
+      genres: [], rating: 0, score: 1 }], total: 1, totalPages: 1, page: 0 } } });
+  });
+
+  await page.goto('/search?q=lighthouse');
+  await expect(page.getByRole('alert')).toContainText('Search could not be loaded');
+  const beforeRetry = attempts;
+  healthy = true;
+  await page.getByRole('searchbox', { name: 'Search books and users' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Open The Lighthouse' })).toBeVisible({ timeout: 2500 });
+  await expect(page).toHaveURL('/search?q=lighthouse');
+  expect(attempts).toBeGreaterThan(beforeRetry);
+});

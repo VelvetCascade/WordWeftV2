@@ -112,9 +112,16 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        restorePageRef.current = 0;
-        setQuery(inputValue.trim());
-        navigatePath(`/search${inputValue.trim() ? `?q=${encodeURIComponent(inputValue.trim())}` : ''}`);
+        const nextQuery = inputValue.trim();
+        if (nextQuery === query) {
+            if (loadingRef.current) return;
+            restorePageRef.current = 0;
+            setCurrentPage(0);
+            void fetchResults(nextQuery, activeTab, 0);
+            return;
+        }
+        // Changing the route owns the new search; do not start one on the outgoing page.
+        navigatePath(`/search${nextQuery ? `?q=${encodeURIComponent(nextQuery)}` : ''}`);
     };
 
     const selectTab = (tab: SearchTab) => {
