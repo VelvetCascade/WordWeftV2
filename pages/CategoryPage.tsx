@@ -91,6 +91,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [allGenres, setAllGenres] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [genresError, setGenresError] = useState(false);
   const [genreSearch, setGenreSearch] = useState(journey.genreSearch);
@@ -151,6 +152,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     setIsLoading(true);
     setIsLoadingMore(false);
     setLoadError(null);
+    setLoadMoreFailed(false);
     setPage(0);
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
@@ -190,6 +192,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const nextPage = page + 1;
     const requestSequence = requestSequenceRef.current;
     setIsLoadingMore(true);
+    setLoadMoreFailed(false);
     try {
       const response = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: nextPage, size: 20 });
       if (requestSequence !== requestSequenceRef.current) return;
@@ -200,8 +203,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       setPage(nextPage);
       setHasMore(response.hasMore);
       setTotalBooks(response.totalElements);
-    } catch (error) {
-      if (requestSequence === requestSequenceRef.current) setLoadError(error instanceof Error ? error.message : 'More stories could not be loaded.');
+    } catch {
+      if (requestSequence === requestSequenceRef.current) setLoadMoreFailed(true);
     } finally {
       if (requestSequence === requestSequenceRef.current) setIsLoadingMore(false);
     }
@@ -209,13 +212,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   useEffect(() => {
     const target = loadMoreRef.current;
-    if (!target || !hasMore || isLoading) return;
+    if (!target || !hasMore || isLoading || loadMoreFailed) return;
     const observer = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting) void loadNextPage();
     }, { rootMargin: '500px 0px' });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, isLoadingMore, page, selectedGenres, sortOption]);
+  }, [hasMore, isLoading, isLoadingMore, loadMoreFailed, page, selectedGenres, sortOption]);
 
   const handleSortToggle = () => setIsSortOpen(prev => !prev);
 
@@ -379,11 +382,12 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
         )}
 
-        {!isLoading && books.length > 0 && (
-          <div ref={loadMoreRef} className="flex min-h-28 items-center justify-center py-8" aria-live="polite">
+        {!isLoading && !loadError && books.length > 0 && (
+          <div ref={loadMoreRef} className="flex min-h-28 flex-col items-center justify-center gap-3 py-8" aria-live={loadMoreFailed ? undefined : "polite"}>
+            {loadMoreFailed && <p role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">More stories couldn’t be loaded. Your current results are still here.</p>}
             {hasMore ? (
               <button type="button" onClick={() => void loadNextPage()} disabled={isLoadingMore} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 disabled:opacity-60 dark:bg-dark-surface">
-                {isLoadingMore ? 'Loading more stories…' : 'Load more stories'}
+                {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : 'Load more stories'}
               </button>
             ) : (
               <p className="text-sm text-gray-500">You’ve reached the end of this collection.</p>
