@@ -217,7 +217,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     };
 
     const saveTaste = async () => {
-        if (!taste.length || savingTaste) return;
+        if (savingTaste || (!taste.length && !appliedTaste.length)) return;
         setTasteError('');
         if (!currentUser) {
             setEditingTaste(false);
@@ -318,7 +318,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" onClick={closeTaste} disabled={savingTaste} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
                         <input type="search" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreQuery} onChange={event => setGenreQuery(event.target.value)} /><div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map(genre => <button type="button" key={genre} disabled={savingTaste} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-label={`Remove ${genre}`}>{genre} <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} disabled={savingTaste} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected}>{genre}</button>; })}</div>{catalog.length === 0 && <p role="status">No genres match. Try another name.</p>}
-                        <div className="wv-taste-footer"><span>{taste.length}/{MAX_FAVORITE_GENRES} selected</span><button type="button" disabled={!taste.length || savingTaste} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
+                        <div className="wv-taste-footer"><span>{taste.length}/{MAX_FAVORITE_GENRES} selected{!taste.length ? ' · All genres' : ''}</span><button type="button" disabled={savingTaste || (!taste.length && !appliedTaste.length)} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
                         {tasteError && <p className="wv-error" role="alert">{tasteError}</p>}
                     </section>
                 </dialog>}
