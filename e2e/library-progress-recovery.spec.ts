@@ -53,3 +53,38 @@ for (const manuallyPickTab of [false, true]) {
     }
   });
 }
+
+test('a saved story with no released chapters opens its details instead of doing nothing', async ({ page }) => {
+  const book = { id: 'not-released-yet', title: 'Coming to the shelf', coverUrl: '', summary: 'A forthcoming story.',
+    author: { id: 'fixture-writer', name: 'Test Writer' }, genres: [], tags: [], publicationStatus: 'published',
+    readingStatus: 'Ongoing', ageRating: 'ALL_AGES', chapters: [], rating: 0, reviewsCount: 0,
+    viewCount: 0, likesCount: 0, commentCount: 0 };
+  await page.addInitScript(() => {
+    localStorage.setItem('wordweft_jwt', 'library-unreleased-fixture');
+    localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+    localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+  });
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+    if (path === '/api/users/me') return route.fulfill({ json: {
+      id: 'fixture-reader', username: 'Test Reader', avatarUrl: '',
+      library: [{ id: 'all', name: 'All books', books: [book] }], writtenBooks: [], following: [],
+      hasSeenWritingDemo: true,
+    } });
+    if (path === '/api/reading/progress') return route.fulfill({ json: {} });
+    if (path === '/api/books/' + book.id) return route.fulfill({ json: book });
+    if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+    if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+    if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto('/library');
+  const card = page.locator('.ww-library-book-v2').filter({ hasText: book.title });
+  await expect(card.getByRole('button', { name: /^Start reading/ })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Story details: ' + book.title }).last().click();
+  await expect(page).toHaveURL('/book/' + book.id);
+  await expect(page.getByRole('heading', { name: book.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chapters coming soon' })).toBeDisabled();
+});

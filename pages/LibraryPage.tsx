@@ -12,7 +12,7 @@ import {
     XMarkIcon,
 } from '../components/icons/Icons';
 import * as api from '../api/client';
-import { openReaderFromStory } from '../utils/navigation';
+import { navigatePath, openReaderFromStory } from '../utils/navigation';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { hasNewReleasedChapter, nextUnreadChapterIndex } from '../utils/readingTools';
@@ -34,10 +34,14 @@ const LibraryBookCard: React.FC<{
     selecting: boolean; selected: boolean; onSelect: (id: string) => void;
 }> = ({ book, progressInfo, onOpen, onRemove, onRestart, selecting, selected, onSelect }) => {
     const isCompleted = isReadingFinished(book.chapters, progressInfo);
-    const hasStarted = book.progress > 0 || Object.values(progressInfo?.chapters ?? {}).some(chapter => chapter.progress > 0);
-    const chapterIndex = resumeChapterIndex(book.chapters, progressInfo) ?? 0;
+    const resumeIndex = resumeChapterIndex(book.chapters, progressInfo);
+    const hasStarted = resumeIndex !== null && (book.progress > 0 || book.chapters.some(chapter =>
+        chapter.status === 'published' && (progressInfo?.chapters?.[chapter.id]?.progress ?? 0) > 0));
+    const chapterIndex = resumeIndex ?? 0;
     const chapter = book.chapters[chapterIndex];
-    const actionLabel = isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
+    const actionLabel = resumeIndex === null ? 'Story details'
+        : isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story'
+        : hasStarted ? 'Continue reading' : 'Start reading';
     return (
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
             {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {book.title}</span></label>}
@@ -189,7 +193,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const openBook = (book: LibraryBook) => {
         const progress = allProgress[book.id];
         const chapterIndex = resumeChapterIndex(book.chapters, progress);
-        if (chapterIndex === null) return;
+        if (chapterIndex === null) {
+            navigatePath(`/book/${encodeURIComponent(book.id)}`);
+            return;
+        }
         openReaderFromStory(book.id, chapterIndex, book.chapters[chapterIndex]?.id);
     };
 
