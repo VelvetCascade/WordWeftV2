@@ -43,6 +43,10 @@ test('a failed review reply keeps the draft and allows one retry', async ({ page
     await page.goto('/book/' + book.id);
     await page.getByRole('button', { name: /^Reviews/ }).click();
     await expect(page.getByText('Posted on December 1, 2026')).toBeVisible();
+    const reviewer = page.getByRole('link', { name: 'Other Reader', exact: true });
+    await expect(reviewer).toHaveAttribute('href', '/author/others');
+    await reviewer.focus();
+    await expect(reviewer).toBeFocused();
     await page.getByRole('button', { name: 'Reply', exact: true }).click();
     const draft = page.getByPlaceholder('Write a reply...');
     await draft.fill(replyText);
@@ -60,6 +64,7 @@ test('a failed review reply keeps the draft and allows one retry', async ({ page
     await page.getByRole('button', { name: 'Post Reply' }).click();
     await expect(page.getByText(replyText, { exact: true })).toBeVisible();
     await expect(draft).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Current Reader', exact: true })).toHaveAttribute('href', '/author/reader');
     expect(attempts).toBe(2);
   } finally {
     release();

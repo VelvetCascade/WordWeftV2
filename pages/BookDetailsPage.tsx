@@ -86,6 +86,11 @@ function formatReviewDate(value: string) {
     });
 }
 
+function ReviewProfileName({ user }: { user?: { id?: string; name?: string } | null }) {
+    const name = user?.name?.trim() || 'Reader';
+    return user?.id ? <a href={`/author/${encodeURIComponent(user.id)}`} className="rounded-sm hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">{name}</a> : <span>{name}</span>;
+}
+
 const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void> }> = ({ review, currentUser, onReply }) => {
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
@@ -119,17 +124,15 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
             <div className="flex items-start gap-4">
                 <img
                     src={review.user.avatarUrl}
-                    alt={review.user.name}
-                    className="w-12 h-12 rounded-full cursor-pointer hover:opacity-80 transition-opacity"
-                    onClick={() => window.location.hash = `/author/${review.user.id}`}
+                    alt=""
+                    className="w-12 h-12 rounded-full"
                 />
                 <div className="flex-1">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1">
                         <h4
-                            className="font-sans font-semibold text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent transition-colors"
-                            onClick={() => window.location.hash = `/author/${review.user.id}`}
+                            className="font-sans font-semibold text-text-rich dark:text-dark-text-rich"
                         >
-                            {review.user.name}
+                            <ReviewProfileName user={review.user} />
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
                             Posted on <time dateTime={review.date}>{formatReviewDate(review.date)}</time>
@@ -194,15 +197,13 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                     <div className="flex items-center gap-2 mb-2">
                                         <img
                                             src={reply.user.avatarUrl}
-                                            alt={reply.user.name}
-                                            className="w-6 h-6 rounded-full cursor-pointer hover:opacity-80"
-                                            onClick={() => window.location.hash = `/author/${reply.user.id}`}
+                                            alt=""
+                                            className="w-6 h-6 rounded-full"
                                         />
                                         <span
-                                            className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent"
-                                            onClick={() => window.location.hash = `/author/${reply.user.id}`}
+                                            className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich"
                                         >
-                                            {reply.user.name}
+                                            <ReviewProfileName user={reply.user} />
                                         </span>
                                         <span className="text-[10px] text-gray-400">{new Date(reply.timestamp).toLocaleDateString()}</span>
                                     </div>
