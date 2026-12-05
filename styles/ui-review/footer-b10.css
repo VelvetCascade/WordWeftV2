@@ -1,0 +1,18 @@
+/* Footer destinations should be reliable touch targets, not tiny text rows. */
+@media (max-width: 760px) {
+  .ww-app .ww-footer-links ul {
+    gap: 0;
+  }
+
+  .ww-app .ww-footer-links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 4px;
+    font-size: 13px;
+  }
+
+  .ww-app .ww-footer-links a:focus-visible {
+    outline-offset: 1px;
+  }
+}
