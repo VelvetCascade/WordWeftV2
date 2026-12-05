@@ -51,7 +51,12 @@ const formatJoinDate = (dateStr?: string) => {
 type AuthorPortfolio = { authorId: string; status: 'loading' | 'error' } | { authorId: string; status: 'ready'; books: Book[] };
 const noAuthorBooks: Book[] = [];
 
-export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onSignIn?: () => void }> = ({ authorId, currentUser = null, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const AuthorPage: React.FC<{
+    authorId: string;
+    currentUser?: User | null;
+    onSignIn?: () => void;
+    onFollowingChange?: (viewerId: string, targetId: string, isFollowing: boolean) => void;
+}> = ({ authorId, currentUser = null, onSignIn = () => { window.location.hash = '/auth'; }, onFollowingChange }) => {
     const { trackEvent } = useAnalytics();
     const [author, setAuthor] = useState<Author | null>(null);
     const [portfolio, setPortfolio] = useState<AuthorPortfolio>({ authorId, status: 'loading' });
@@ -136,6 +141,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         try {
             const confirmed = prevAuthor.isFollowing ? await api.unfollowUser(author.id) : await api.followUser(author.id);
             if (confirmed?.id === prevAuthor.id) {
+                if (typeof confirmed.isFollowing === 'boolean') onFollowingChange?.(currentUser.id, prevAuthor.id, confirmed.isFollowing);
                 setAuthor(current => current?.id !== prevAuthor.id ? current : {
                     ...current,
                     isFollowing: typeof confirmed.isFollowing === 'boolean' ? confirmed.isFollowing : current.isFollowing,
@@ -563,6 +569,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 userId={author.id}
                 viewerId={currentUser?.id}
                 onSignIn={onSignIn}
+                onFollowingChange={(id, following) => {
+                    if (currentUser) onFollowingChange?.(currentUser.id, id, following);
+                }}
                 type={connectionModalType || 'followers'}
             />
             

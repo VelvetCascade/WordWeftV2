@@ -79,3 +79,36 @@ test('unfollowing on the signed-in profile removes that writer and updates Follo
     await expect(page.getByRole('button', { name: '0 Following', exact: true })).toBeVisible();
     expect(called).toBe(1);
 });
+
+test('following from a public author profile updates the signed-in reader’s profile on navigation', async ({ page }) => {
+    const viewer = { id: 'cross-view-viewer', username: 'Fixture Reader', avatarUrl: '', library: [], writtenBooks: [],
+        following: [], followingCount: 0 };
+    const writer = { id: 'cross-view-writer', username: 'A writer worth following', avatarUrl: '', followersCount: 6 };
+    let called = 0;
+    await page.addInitScript(() => {
+        localStorage.setItem('wordweft_jwt', 'cross-view-follow-fixture');
+        localStorage.setItem('ww_welcomeJourneyCompleted', 'true');
+        localStorage.setItem('hasSeenWhatsNewPopup_v1', 'true');
+    });
+    await page.route('**/api/**', route => {
+        const path = new URL(route.request().url()).pathname;
+        if (/\.[cm]?[jt]sx?$/.test(path)) return route.continue();
+        if (path === '/api/users/me') return route.fulfill({ json: viewer });
+        if (path === '/api/users/' + writer.id + '/profile') return route.fulfill({ json: writer });
+        if (path === '/api/users/' + writer.id + '/follow' && route.request().method() === 'POST') {
+            called++;
+            return route.fulfill({ json: { ...writer, followersCount: 7, isFollowing: true } });
+        }
+        if (path === '/api/notifications/unread-count') return route.fulfill({ json: 0 });
+        if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
+        if (path === '/api/notifications') return route.fulfill({ json: { notifications: [], hasNext: false } });
+        return route.fulfill({ json: [] });
+    });
+
+    await page.goto('/author/' + writer.id);
+    await page.getByRole('button', { name: 'Follow', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Following', exact: true })).toBeVisible();
+    await page.evaluate(() => { location.hash = '/profile'; });
+    await expect(page.getByRole('button', { name: '1 Following', exact: true })).toBeVisible({ timeout: 2500 });
+    expect(called).toBe(1);
+});

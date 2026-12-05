@@ -577,7 +577,7 @@ const App: React.FC = () => {
       case 'feedback':
         return <FeedbackPage />;
       case 'author':
-        return <AuthorPage authorId={page.authorId} currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
+        return <AuthorPage authorId={page.authorId} currentUser={currentUser} onFollowingChange={handleFollowingChange} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'community':
         return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'community-post':
