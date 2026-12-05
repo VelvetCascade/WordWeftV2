@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import type { Book, User, Shelf, LibraryBook, BookProgress, Review } from '../types';
 import { discussLink } from '../utils/community';
 import { BookCard } from '../components/BookCard';
@@ -19,6 +19,7 @@ import { AgeRatingBadge } from '../components/AgeRatingBadge';
 import { warningLabel } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
 import { goBackOrReplace, openReaderFromStory } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { applyBookMetadata } from '../utils/entityMetadata';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
@@ -196,6 +197,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
+    const contentsScrollRef = useRef<HTMLDivElement | null>(null);
+    const restoreContentsScroll = useCallback((node: HTMLDivElement | null) => {
+        contentsScrollRef.current = node;
+        if (!node) return;
+        const saved = readHistoryState().wordWeftStoryContents;
+        if (saved?.bookId === bookId && Number.isFinite(saved.scrollTop)) {
+            node.scrollTop = saved.scrollTop;
+        }
+    }, [bookId]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -603,7 +613,30 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
-                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={readingProgress?.chapters?.[chapter.id]?.progress || 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => { setActiveTab('Chapters'); requestAnimationFrame(() => document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button></aside>
+                    <aside className="ww-story-contents-rail" aria-label="Table of contents">
+                        <span className="ww-page-eyebrow">Table of contents</span>
+                        <h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>
+                        <p>Read in chapter order</p>
+                        <div className="ww-story-contents-scroll" ref={restoreContentsScroll} role="region" aria-label="Chapter list" tabIndex={book.chapters.length ? 0 : undefined}>
+                            {book.chapters.map((chapter, index) => (
+                                <ChapterItem
+                                    key={chapter.id}
+                                    bookId={book.id}
+                                    chapter={chapter}
+                                    index={index}
+                                    progress={readingProgress?.chapters?.[chapter.id]?.progress || 0}
+                                    current={hasStartedReading && !isFinished && resumeIndex === index}
+                                    onRead={() => {
+                                        updateHistoryState({ wordWeftStoryContents: { bookId: book.id, scrollTop: contentsScrollRef.current?.scrollTop ?? 0 } });
+                                        handleReadChapterClick(index);
+                                    }}
+                                    onToggleLike={handleToggleChapterLike}
+                                    isLikePending={pendingChapterLikes.has(chapter.id)}
+                                />
+                            ))}
+                        </div>
+                        <button className="ww-story-view-contents" onClick={() => { setActiveTab('Chapters'); requestAnimationFrame(() => document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>
+                    </aside>
                 </section>
 
                 {/* Tab Navigation */}
