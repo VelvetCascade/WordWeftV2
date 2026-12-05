@@ -1,0 +1,6 @@
+@media (pointer: coarse) {
+    /* Keep a full touch target for each section shortcut. */
+    .ww-app .wv-reading-growth .wv-growth-nav a {
+        min-height: 44px;
+    }
+}
