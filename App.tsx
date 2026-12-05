@@ -54,7 +54,8 @@ import { useFeedbackTriggers } from './hooks/useFeedbackTriggers';
 import { useNotifications } from './hooks/useNotifications';
 import type { Book, User, Author } from './types';
 import * as api from './api/client';
-import { restoreLockedNavigation } from './utils/navigation';
+import { navigatePath, restoreLockedNavigation } from './utils/navigation';
+import { readHistoryState, updateHistoryState } from './utils/historyEntryState';
 import { updateRouteMetadata } from './utils/pageMetadata';
 import { landingPages } from './seo/content.mjs';
 import { parseRoute } from './seo/metadata.mjs';
@@ -269,12 +270,25 @@ const App: React.FC = () => {
       return;
     }
 
+    const storyReturn = window.location.pathname === '/auth' ? readHistoryState().wordWeftStoryAuth : null;
+    const storyDestination: Page | null = typeof storyReturn?.bookId === 'string' && storyReturn.bookId.trim()
+      ? { name: 'book-details', bookId: storyReturn.bookId } : null;
+    if (storyDestination) updateHistoryState({ wordWeftStoryAuth: undefined });
+
     // Check if user should see the Welcome Journey
     const hasCompletedJourney = readOptionalValue('ww_welcomeJourneyCompleted');
     if (!hasCompletedJourney) {
       setShowWelcomeJourney(true);
+      if (storyDestination) setIntendedPage(storyDestination);
       // Keep the intended route until onboarding completes or is skipped.
       window.location.hash = '/';
+      return;
+    }
+
+    if (storyDestination?.name === 'book-details') {
+      navigatePath(`/book/${encodeURIComponent(storyDestination.bookId)}`, true);
+      updateHistoryState({ wordWeftStoryTab: { bookId: storyDestination.bookId, tab: storyReturn.tab } });
+      setIntendedPage(null);
       return;
     }
 
