@@ -27,6 +27,9 @@ export const WriterAnalyticsPage: React.FC = () => {
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
     const [storyOptions, setStoryOptions] = useState<WriterStoryAnalytics[]>([]);
+    const [storyListLoaded, setStoryListLoaded] = useState(false);
+    const [storyListError, setStoryListError] = useState(false);
+    const [storyListAttempt, setStoryListAttempt] = useState(0);
     const [selectedBookId, setSelectedBookId] = useState(() => new URLSearchParams(window.location.search).get('book') || '');
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
@@ -40,11 +43,18 @@ export const WriterAnalyticsPage: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (!selectedBookId || storyOptions.length) return;
+        if (!selectedBookId || storyListLoaded) return;
         let active = true;
-        api.getWriterAnalytics().then(result => { if (active) setStoryOptions(result.stories); }).catch(() => {});
+        setStoryListError(false);
+        api.getWriterAnalytics()
+            .then(result => {
+                if (!active) return;
+                setStoryOptions(result.stories);
+                setStoryListLoaded(true);
+            })
+            .catch(() => { if (active) setStoryListError(true); });
         return () => { active = false; };
-    }, [selectedBookId, refreshKey]);
+    }, [selectedBookId, refreshKey, storyListAttempt, storyListLoaded]);
 
     useEffect(() => {
         let active = true;
@@ -94,6 +104,9 @@ export const WriterAnalyticsPage: React.FC = () => {
                 </label>
                 <button className="ww-analytics-refresh" onClick={() => setRefreshKey(value => value + 1)} disabled={isLoading}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
             </header>
+            {selectedBookId && storyListError && <div className="ww-analytics-feedback" role="alert">
+                <p>Other stories could not be loaded. <button type="button" onClick={() => setStoryListAttempt(value => value + 1)}>Retry story list</button></p>
+            </div>}
             <div className="ww-analytics-feedback" aria-live="polite">{isLoading && <p role="status">Gathering your reader signals…</p>}{error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}</div>
 
             {!isLoading && !error && storyOptions.length === 0 ? (
