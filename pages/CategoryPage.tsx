@@ -85,6 +85,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [hasMore, setHasMore] = useState(false);
   const [totalBooks, setTotalBooks] = useState(0);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [rankedGenres, setRankedGenres] = useState<AvailableGenre[]>([]);
   const [draftGenre, setDraftGenre] = useState<string[]>([]);
   const [draftSort, setDraftSort] = useState<SortOption>(sortOption);
@@ -100,6 +101,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const requestSequenceRef = useRef(0);
+  const loadingMoreRef = useRef(false);
   const journeyPathRef = useRef(window.location.pathname);
   const initialFiltersRef = useRef({ genre: selectedGenres[0], sort: sortOption });
   const restoringPageRef = useRef(journey.page);
@@ -149,7 +151,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const restorePage = initialFiltersRef.current.genre === selectedGenres[0] && initialFiltersRef.current.sort === sortOption ? restoringPageRef.current : 0;
     restoringPageRef.current = restorePage;
     setIsLoading(true);
+    loadingMoreRef.current = false;
     setIsLoadingMore(false);
+    setLoadMoreFailed(false);
     setLoadError(null);
     setPage(0);
     const load = async () => {
@@ -186,7 +190,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [viewMode, sortOption, selectedGenres, genreSearch, libraryQuery, page, isLoading]);
 
   const loadNextPage = async () => {
-    if (!hasMore || isLoading || isLoadingMore) return;
+    if (!hasMore || isLoading || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadMoreFailed(false);
     const nextPage = page + 1;
     const requestSequence = requestSequenceRef.current;
     setIsLoadingMore(true);
@@ -200,22 +206,25 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       setPage(nextPage);
       setHasMore(response.hasMore);
       setTotalBooks(response.totalElements);
-    } catch (error) {
-      if (requestSequence === requestSequenceRef.current) setLoadError(error instanceof Error ? error.message : 'More stories could not be loaded.');
+    } catch {
+      if (requestSequence === requestSequenceRef.current) setLoadMoreFailed(true);
     } finally {
-      if (requestSequence === requestSequenceRef.current) setIsLoadingMore(false);
+      if (requestSequence === requestSequenceRef.current) {
+        loadingMoreRef.current = false;
+        setIsLoadingMore(false);
+      }
     }
   };
 
   useEffect(() => {
     const target = loadMoreRef.current;
-    if (!target || !hasMore || isLoading) return;
+    if (!target || !hasMore || isLoading || isLoadingMore || loadMoreFailed) return;
     const observer = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting) void loadNextPage();
     }, { rootMargin: '500px 0px' });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, isLoadingMore, page, selectedGenres, sortOption]);
+  }, [hasMore, isLoading, isLoadingMore, loadMoreFailed, page, selectedGenres, sortOption]);
 
   const handleSortToggle = () => setIsSortOpen(prev => !prev);
 
@@ -380,10 +389,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         )}
 
         {!isLoading && books.length > 0 && (
-          <div ref={loadMoreRef} className="flex min-h-28 items-center justify-center py-8" aria-live="polite">
+          <div ref={loadMoreRef} className="flex min-h-28 flex-col items-center justify-center gap-3 py-8" aria-live="polite">
+            {loadMoreFailed && <p role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">Could not load more stories. The stories you already loaded are still here.</p>}
             {hasMore ? (
               <button type="button" onClick={() => void loadNextPage()} disabled={isLoadingMore} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 disabled:opacity-60 dark:bg-dark-surface">
-                {isLoadingMore ? 'Loading more stories…' : 'Load more stories'}
+                {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more' : 'Load more stories'}
               </button>
             ) : (
               <p className="text-sm text-gray-500">You’ve reached the end of this collection.</p>
