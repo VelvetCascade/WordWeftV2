@@ -144,6 +144,17 @@
 .ww-library-v2 .ww-library-create-shelf { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; color: var(--reading-umber); font: 500 12px Rubik, sans-serif; border: 1px solid var(--reading-line); border-radius: 7px; }
 .ww-library-v2 .ww-library-error { display: flex; justify-content: space-between; gap: 12px; padding: 14px; margin: 12px 0; background: #A5403B0C; border: 1px solid #A5403B30; border-radius: 8px; color: #A5403B; font-size: 12px; }
 .ww-library-v2 .ww-library-error button { text-decoration: underline; }
+.ww-library-v2 .ww-library-restart-notice {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  margin: 12px 0 20px; padding: 14px; border: 1px solid var(--reading-line);
+  border-radius: 8px; background: var(--reading-panel); color: var(--reading-ink);
+  font: 500 13px/1.5 Rubik, sans-serif;
+}
+.ww-library-v2 .ww-library-restart-notice p { min-width: 0; overflow-wrap: anywhere; }
+.ww-library-v2 .ww-library-restart-notice > :is(button, a) {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;
+  border-radius: 7px; background: var(--ww-brand); color: var(--ww-on-brand, white);
+}
 .ww-library-v2 .ww-library-resume-v2 { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 52px; padding: 32px; background: #EDF3EE; border-radius: 14px; }
 .dark .ww-library-v2 .ww-library-resume-v2 { background: #29382F; }
 .ww-library-v2 .ww-library-resume-cover { width: 190px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 5px; }

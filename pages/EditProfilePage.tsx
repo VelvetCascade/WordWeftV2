@@ -123,6 +123,19 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
     return section === 'security' ? 'security' : savedSettings?.activeSection ?? 'profile';
   });
+  useEffect(() => {
+    if (activeSection === 'security') return;
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+    setIsNewPasswordFocused(false);
+    setPasswordError(null);
+    setPasswordSuccess(null);
+  }, [activeSection]);
+
   const initialProfileState = useMemo(() => JSON.stringify({
     name: user.name, avatarUrl: user.avatarUrl, avatarFileId: user.avatarFileId || null,
     bio: user.bio || '', location: user.location || '', website: user.website || '',
@@ -267,6 +280,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setShowCurrentPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
       setTimeout(() => setPasswordSuccess(null), 3000);
     } catch (err: any) {
       setPasswordError(err.message || "Failed to update password.");
@@ -551,7 +567,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <input type="email" id="email" value={user.email} disabled className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-not-allowed" />
               <p className="mt-1.5 text-xs text-gray-500">Your email is tied to this account and cannot be edited here.</p>
             </div>
-            <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich">Change password</h3></div>
+            <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
             <div>
               <label htmlFor="currentPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
                 Current Password

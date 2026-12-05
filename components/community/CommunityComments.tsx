@@ -20,7 +20,7 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comme
   if (!user) return <button className="community-sign-in-comment community-button" onClick={requireAuth}>Sign in to join the conversation</button>;
   return <form className="community-comment-form" onSubmit={submit}><label className="community-field">{parentId ? 'Your reply' : 'Add your voice'}<textarea rows={3} maxLength={2000} value={body} onChange={event => setBody(event.target.value)} placeholder="Be thoughtful. Be curious. Keep it about the story." /><small>{body.length}/2,000</small></label>{error && <p role="alert" className="community-error">{error}</p>}<div className="community-dialog-actions">{onCancel && <button type="button" className="community-button" disabled={pending} onClick={onCancel}>Cancel</button>}<button className="community-button primary" disabled={pending}>{pending ? 'Posting…' : parentId ? 'Post reply' : 'Post comment'}</button></div></form>;
 };
-const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment) => void; orphan?: boolean }> = ({ comment, post, onUpdate, onAdded, orphan }) => {
+const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean }> = ({ comment, post, onUpdate, onAdded, orphan, parentLoaded, hasMore }) => {
   const { user, requireAuth } = useCommunitySession();
   const [reply, setReply] = useState(false);
   const [report, setReport] = useState(false);
@@ -44,8 +44,12 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       setAction(null); setReason('');
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
-  return <article className="community-comment" id={`comment-${comment.id}`}>
-    {orphan && <p className="community-muted">Reply to an earlier comment · Load more to find the full thread.</p>}
+  return <article className="community-comment" id={`comment-${comment.id}`} tabIndex={-1}>
+    {orphan && <p className="community-muted">Reply to an earlier comment{parentLoaded ? <> · <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
+      const parent = document.getElementById(`comment-${comment.parentCommentId}`);
+      parent?.focus({ preventScroll: true });
+      parent?.scrollIntoView({ block: 'center' });
+    }}>Go to parent comment</button></> : hasMore ? ' · Load more to find the full thread.' : ' · The parent comment is not available.'}</p>}
     {showContent ? <><CommunityAuthor author={comment.author} date={comment.createdAt} />{!active && <p className="community-moderation-preview">Removed comment · visible to moderators only</p>}<p className="community-post-body">{comment.body}</p></> : <p className="community-tombstone">{comment.status === 'DELETED' ? 'This comment was deleted by its author.' : 'This comment was removed by moderation.'}</p>}
     <div className="community-comment-actions">{active && <><button aria-label={comment.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={comment.liked} disabled={pending || comment.author.id === user?.id} onClick={like}><Heart size={14} fill={comment.liked ? 'currentColor' : 'none'} />{comment.likeCount}</button>{!post.locked && <button disabled={pending} onClick={() => { if (requireAuth()) setReply(!reply); }}>Reply</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{comment.author.id !== user?.id && <button onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && comment.status !== 'DELETED' && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
     {error && !action && <p className="community-error" role="alert">{error}</p>}
@@ -85,8 +89,9 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     setComments(previous => previous.map(item => item.id === comment.id ? comment : item));
     if (delta) onCountChange(delta);
   };
+  const loadedCommentIds = new Set(comments.map(item => item.id));
   return <section className="community-comments"><header><h2>The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
-    {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
+    {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
     {!loading && !comments.length && !error && (
       post.status !== 'ACTIVE' || post.locked
         ? <p className="community-muted">No comments have been posted.</p>

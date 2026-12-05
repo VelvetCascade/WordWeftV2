@@ -98,6 +98,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     };
     const [libraryAction, setLibraryAction] = useState<{ kind: 'remove' | 'restart'; bookId: string } | null>(null);
     const [libraryActionBusy, setLibraryActionBusy] = useState(false);
+    const [restartedBookId, setRestartedBookId] = useState<string | null>(null);
     const createShelfDialogRef = useDialog(isCreateShelfOpen, () => setIsCreateShelfOpen(false), !isCreatingShelf);
 
     useEffect(() => {
@@ -225,11 +226,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (!libraryAction || libraryActionBusy) return;
         setLibraryActionBusy(true);
         setActionError('');
+        setRestartedBookId(null);
         try {
             if (libraryAction.kind === 'remove') {
                 onUserUpdate(await api.removeBookFromLibrary(user.id, libraryAction.bookId));
             } else {
                 await api.clearReadingProgress(user.id, libraryAction.bookId);
+                setRestartedBookId(libraryAction.bookId);
             }
             setAllProgress(current => {
                 const next = { ...current };
@@ -256,6 +259,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const hiddenSelectedCount = [...selectedBooks].filter(id => !visibleBookIds.has(id)).length;
 
     const pendingStoryTitle = libraryAction ? allBooks.find(book => book.id === libraryAction.bookId)?.title : undefined;
+    const restartedBook = restartedBookId ? allBooks.find(book => book.id === restartedBookId) : undefined;
+    const restartChapterIndex = restartedBook ? resumeChapterIndex(restartedBook.chapters) : null;
     const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><ResilientImage src={resumeBook.coverUrl} alt={resumeBook.title} fallbackLabel={resumeBook.title} variant="cover" className="ww-library-resume-cover" /><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2>{resumeBook.title}</h2><p>{resumeBook.author.name}{resumeChapter && <> · Chapter {resumeIndex + 1}<br />{resumeChapter.title}</>}</p><div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{Math.round(resumeBook.progress)}%</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, resumeBook.progress)}%` }} /></div><p>{completedChapterCount(resumeBook.chapters, resumeProgress)} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished · Your next chapter{resumeChapter ? ` · ${Math.round(resumeProgress?.chapters?.[resumeChapter.id]?.progress ?? 0)}% through this chapter` : ''}{resumeProgress?.pendingSync ? ' · Saved on this device; sync pending' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><button type="button" onClick={() => openBook(resumeBook)}>Continue{resumeChapter ? ` chapter ${resumeIndex + 1}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></button><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${resumeBook.title}`} title="Restart reading progress" onClick={() => setLibraryAction({ kind: 'restart', bookId: resumeBook.id })}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${resumeBook.title} from library`} title="Remove story from library" onClick={() => setLibraryAction({ kind: 'remove', bookId: resumeBook.id })}>Remove</button></div></div></section> : null;
 
     return (
@@ -272,6 +277,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} outside this view` : ''} · Up to 100</span><label>Shelf<select value={bulkShelfId} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label><button type="button" disabled={!selectedBooks.size || !bulkShelfId || bulkBusy} onClick={() => organizeSelected('ADD')}>{bulkBusy ? 'Saving…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId || bulkBusy} onClick={() => organizeSelected('REMOVE')}>Remove from shelf</button>{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
                 </details>
                 {actionStatus && <p className="ww-library-action-status" role="status">{actionStatus}</p>}
+                {restartedBook && <div className="ww-library-restart-notice">
+                    <p role="status">Reading progress reset for “{restartedBook.title}”.</p>
+                    {restartChapterIndex !== null
+                        ? <button type="button" onClick={() => openReaderFromStory(restartedBook.id, restartChapterIndex, restartedBook.chapters[restartChapterIndex]?.id)}>Start from beginning</button>
+                        : <a href={`/book/${encodeURIComponent(restartedBook.id)}`}>Story details</a>}
+                </div>}
                 <main>
                     {isProgressLoading ? <div className="ww-library-progress-loading" role="status"><span />Loading your reading place…</div> : <>
 
