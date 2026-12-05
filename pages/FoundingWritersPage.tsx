@@ -196,7 +196,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
               <p>Paid publishing is not live. If it launches, the founding commission benefit will be based on the order in which writers are accepted:</p>
               <div className="fw-table-wrap">
                 <table className="fw-commission-table">
-                  <thead><tr><th scope="col">Accepted group</th><th scope="col">WordWeft platform commission</th><th scope="col">Benefit period</th></tr></thead>
+                  <thead><tr><th scope="col">Accepted group</th><th scope="col">Commission</th><th scope="col">Benefit period</th></tr></thead>
                   <tbody>
                     <tr><td>First 10 Founding Writers</td><td>0%</td><td rowSpan={3}>On the first ₹50,000 (or $500) of eligible net earnings, or for 12 months after paid publishing launches—whichever comes first</td></tr>
                     <tr><td>Next 15 Founding Writers</td><td>5%</td></tr>

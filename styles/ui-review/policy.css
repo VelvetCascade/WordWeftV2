@@ -1,0 +1,66 @@
+@media (max-width: 900px) {
+  .ww-app .wv-legal .wv-policy-mobile > summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    list-style: none;
+    padding-block: 6px;
+  }
+
+  .ww-app .wv-legal .wv-policy-mobile > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ww-app .wv-legal .wv-policy-mobile > summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 3px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .ww-app .wv-legal .wv-policy-mobile[open] > summary::after {
+    transform: translateY(2px) rotate(225deg);
+  }
+}
+
+@media (max-width: 440px) {
+  .ww-app .wv-feedback-form .wv-feedback-group-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-app .wv-feedback-form .wv-feedback-tag-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .ww-app .wv-feedback-form .wv-feedback-tag-input > input {
+    width: 100%;
+    min-height: 46px;
+  }
+}
+
+@media (max-width: 540px) {
+  .ww-app .fw-page .fw-commission-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .ww-app .fw-page .fw-commission-table :is(th, td) {
+    padding: 9px 7px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-app .fw-page .fw-commission-table th:nth-child(1) {
+    width: 30%;
+  }
+
+  .ww-app .fw-page .fw-commission-table th:nth-child(2) {
+    width: 32%;
+  }
+}

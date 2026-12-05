@@ -1,0 +1,46 @@
+/* Keep the mobile trend readable; the daily-data table still lists every value. */
+@media (max-width: 480px) {
+  .ww-writer-v2 .ww-trend-bars .ww-trend-value {
+    display: none;
+  }
+
+  .ww-writer-v2 .ww-trend-chart .ww-trend-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-writer-v2 .ww-trend-chart .ww-trend-day > span {
+    justify-self: center;
+  }
+
+  .ww-writer-v2 .ww-trend-chart .ww-trend-day:not(:nth-child(1), :nth-child(5), :nth-child(9), :last-child) > span {
+    visibility: hidden;
+  }
+
+  .ww-writer-v2 .ww-trend-chart .ww-trend-day:first-child > span {
+    justify-self: start;
+  }
+
+  .ww-writer-v2 .ww-trend-chart .ww-trend-day:last-child > span {
+    justify-self: end;
+  }
+}
+
+/* Keep release actions visible while the chapter list scrolls independently. */
+.ww-studio-dialog[aria-labelledby="publish-story-title"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.ww-studio-dialog[aria-labelledby="publish-story-title"] > :is(header, footer) {
+  flex-shrink: 0;
+}
+
+.ww-studio-dialog[aria-labelledby="publish-story-title"] > :not(header, footer) {
+  min-height: 0;
+}
+
+@media (max-height: 440px) {
+  .ww-studio-dialog[aria-labelledby="publish-story-title"] > * {
+    padding-block: 12px;
+  }
+}
