@@ -11,6 +11,7 @@ interface ImageUploadProps {
     className?: string;
     fallbackUrl?: string;
     label?: string;
+    cropContextLabel?: string;
     /** Aspect ratio for crop (width/height). e.g., 2/3 for book covers, 1 for avatars. Undefined = free-form. */
     aspectRatio?: number;
     /** Shape of the crop area. 'circle' for avatars, 'rect' for everything else. */
@@ -25,6 +26,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     className = "",
     fallbackUrl = "https://via.placeholder.com/150",
     label = "Upload Image",
+    cropContextLabel,
     aspectRatio,
     cropShape = 'rect',
     disabled = false,
@@ -217,7 +219,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     file={cropFile}
                     aspectRatio={aspectRatio}
                     cropShape={cropShape}
-                    contextLabel={label}
+                    contextLabel={cropContextLabel || label || 'image'}
                     onConfirm={handleCropConfirm}
                     onCancel={handleCropCancel}
                 />

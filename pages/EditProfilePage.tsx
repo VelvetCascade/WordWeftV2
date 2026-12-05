@@ -331,6 +331,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               fallbackUrl="/logo.svg"
               label=""
               className="ww-settings-upload"
+              cropContextLabel="profile photo"
               aspectRatio={1}
               cropShape="circle"
               onBusyChange={setIsAvatarUploading}
