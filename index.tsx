@@ -79,6 +79,8 @@ import "./styles/ui-review/report-b19.css";
 import "./styles/ui-review/studio-b19.css";
 import "./styles/ui-review/reader-b19.css";
 import "./styles/ui-review/discovery-b19.css";
+import "./styles/ui-review/studio-b20.css";
+import "./styles/ui-review/discovery-b20.css";
 import { installNavigation, isNavigationLocked } from './utils/navigation';
 import { installPageLoadRecovery } from './utils/pageLoadRecovery';
 import { PageErrorBoundary } from './components/RouteSurface';
