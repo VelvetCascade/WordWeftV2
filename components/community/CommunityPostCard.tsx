@@ -7,6 +7,7 @@ import { ReportModal } from '../ReportModal';
 import { CommunityAuthor, CommunityModal, useCommunitySession } from './CommunityShared';
 import { CommunityComposer } from './CommunityComposer';
 import { ResilientImage } from '../ResilientImage';
+import { bookPath, chapterPath } from '../../seo/metadata.mjs';
 
 export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost) => void; onDelete: (id: string) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, detail = false, onWarningRevealChange }) => {
   const { user, requireAuth } = useCommunitySession();
@@ -68,7 +69,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         {post.title && (detail ? <h1 className="community-post-title">{post.title}</h1> : <h2 className="community-post-title"><a href={href}>{post.title}</a></h2>)}
         <p className="community-post-body">{post.body}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
-        {post.attachment && <a className="community-book-attachment" href={post.attachment.chapterId && post.attachment.chapterIndex !== null ? `#/read/book/${encodeURIComponent(post.attachment.bookId)}/chapter/${post.attachment.chapterIndex}` : `#/book/${encodeURIComponent(post.attachment.bookId)}`}>
+        {post.attachment && <a className="community-book-attachment" href={post.attachment.chapterId ? chapterPath(post.attachment.bookId, post.attachment.chapterId) : bookPath(post.attachment.bookId)}>
           <ResilientImage src={post.attachment.coverUrl} alt="" fallbackLabel={post.attachment.title} variant="cover" className="community-book-placeholder" />
           <span><small>{post.type === 'RELEASE' ? 'New release' : post.type === 'RECOMMENDATION' ? 'Recommended reading' : post.attachment.chapterTitle ? 'Chapter conversation' : 'On the bookshelf'} · {post.attachment.ageRating.replaceAll('_', ' ')}</small><strong>{post.attachment.title}</strong><span>{post.attachment.chapterTitle || `by ${post.attachment.authorName}`}</span></span><ArrowUpRight size={18} aria-hidden="true" />
         </a>}
