@@ -46,6 +46,16 @@ test('visible landing-page FAQs are represented in structured data', () => {
   assert.equal(faq.mainEntity[0].name, landingPages['/wattpad-alternatives'].faqs[0][0]);
   assert.match(renderHead(meta), /max-snippet:-1/);
 });
+test('reader FAQ describes the guest preview and shares its answer with structured data', () => {
+  const path = '/read-online';
+  const question = 'Do I need an account to read?';
+  const [, answer] = landingPages[path].faqs.find(([label]) => label === question);
+  assert.match(answer, /preview the first published chapter without signing in/);
+  assert.match(answer, /Sign in to finish the chapter and keep reading/);
+  assert.match(answer, /age restrictions/);
+  const faq = metadataFor(parseRoute(path)).graph.find(item => item['@type'] === 'FAQPage');
+  assert.equal(faq.mainEntity.find(item => item.name === question).acceptedAnswer.text, answer);
+});
 test('book HTML contains public content, links, metadata and no unpublished chapters', async () => {
   const result = await response('/book/story?utm_source=test');
   assert.equal(result.status, 200);
