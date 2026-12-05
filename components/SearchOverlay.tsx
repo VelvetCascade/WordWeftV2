@@ -188,7 +188,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 <div className="ww-search-progress" role="status">{showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span>Searching…</span></>}</div>
 
                 {/* Results */}
-                {(books.length > 0 || authors.length > 0 || isLoading) && (
+                {!searchError && (books.length > 0 || authors.length > 0 || isLoading) && (
                     <div className="search-overlay-results" id="search-overlay-results" aria-busy={isLoading}>
 
                         {/* Books Section */}

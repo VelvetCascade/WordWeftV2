@@ -6,6 +6,8 @@ import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 
+const PASSWORD_MISMATCH = 'Passwords do not match.';
+
 interface ResetPasswordPageProps {
     token: string;
 }
@@ -20,6 +22,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const [isLoading, setIsLoading] = useState(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
+    const visibleError = error === PASSWORD_MISMATCH && !mismatch ? null : error;
 
     const validatePassword = (pw: string) => {
         const hasLength = pw.length >= 8 && pw.length <= 64;
@@ -47,7 +51,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             return;
         }
         if (newPassword !== confirmPassword) {
-            setError("Passwords do not match.");
+            setError(PASSWORD_MISMATCH);
             return;
         }
 
@@ -169,6 +173,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             required
                                             value={confirmPassword}
                                             onChange={e => setConfirmPassword(e.target.value)}
+                                            aria-invalid={mismatch || undefined}
+                                            aria-describedby={mismatch ? 'ww-reset-error' : undefined}
                                         />
                                         <button
                                             type="button"
@@ -181,7 +187,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                     </div>
                                 </div>
 
-                                {error && <p role="alert" className="text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
+                                {visibleError && <p id="ww-reset-error" role="alert" className="text-center text-xs text-danger font-sans pt-2 leading-tight">{visibleError}</p>}
 
                                 <button
                                     type="submit"
