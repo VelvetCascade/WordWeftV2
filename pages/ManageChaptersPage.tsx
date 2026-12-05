@@ -602,6 +602,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
+    const [returnDraftError, setReturnDraftError] = useState('');
     const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; impact: api.ChapterWithdrawalImpact } | null>(null);
 
     useEffect(() => {
@@ -735,20 +736,21 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             setShowPublishStoryDialog(true);
             return;
         }
+        setReturnDraftError('');
         setShowReturnDraftConfirm(true);
     };
 
     const confirmReturnStoryToDraft = async () => {
         if (!book || pendingAction) return;
+        setReturnDraftError('');
         try {
             setPendingAction('book-status');
             const updatedUser = await api.setBookStatus(currentUser.id, bookId, 'draft');
             onUserUpdate(updatedUser);
             setShowReturnDraftConfirm(false);
             setErrorMsg(null);
-        } catch (e: any) {
-            setErrorMsg(e.message);
-            setTimeout(() => setErrorMsg(null), 5000);
+        } catch (error) {
+            setReturnDraftError(error instanceof Error ? error.message : 'Could not confirm whether the story returned to draft.');
         } finally {
             setPendingAction(null);
         }
@@ -1031,6 +1033,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <ConfirmDialog
                 isOpen={showReturnDraftConfirm}
                 title="Return story to draft?"
+                error={returnDraftError}
                 message="The story and every chapter will be removed from public reading. Your writing stays saved and can be published again later."
                 confirmLabel="Return to draft"
                 processingLabel="Updating story…"
