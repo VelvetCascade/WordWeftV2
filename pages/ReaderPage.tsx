@@ -1350,8 +1350,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <div className="reader-shortcuts"><span><kbd>F</kbd> Focus</span><span><kbd>[</kbd><kbd>]</kbd> Text size</span><span><kbd>Esc</kbd> Close panels</span></div>
             </div></div>}
 
-            {/* Keep the primary authentication actions unobstructed on a locked chapter. */}
-            {chapterContent.access !== 'AUTH_REQUIRED' ? <nav className={`reader-dock ${isToolbarVisible ? 'reader-dock-visible' : 'reader-dock-hidden'}`} aria-label="Reader controls">
+            {/* Guests keep the header tools; the fixed dock must not cover the preview's account actions. */}
+            {chapterContent.access === 'FULL' ? <nav className={`reader-dock ${isToolbarVisible ? 'reader-dock-visible' : 'reader-dock-hidden'}`} aria-label="Reader controls">
                 <button aria-label="Open contents" onClick={() => setIsTocVisible(true)} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
                 <button aria-label="Previous chapter" onClick={() => goToChapter(previousReleasedIndex)} disabled={previousReleasedIndex < 0} data-label="Previous"><ChevronLeftIcon className="w-5 h-5" /></button>
