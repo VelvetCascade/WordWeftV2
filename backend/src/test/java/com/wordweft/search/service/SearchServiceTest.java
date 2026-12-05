@@ -64,6 +64,15 @@ class SearchServiceTest {
     }
 
     @Test
+    void autocompleteFindsLiteralTitleWhenTheSearchIndexHasNoHit() {
+        var service = serviceFor(List.of(
+                book("gatsby", "The Great Gatsby", "published"),
+                book("private-gatsby", "A Gatsby Draft", "draft")), true);
+
+        assertEquals(List.of("gatsby"), autocompleteIds(service, "Gatsby"));
+    }
+
+    @Test
     void autocompleteFallbackTreatsRegexPunctuationLiterally() {
         SearchService service = fallbackServiceFor(List.of(
                 book("literal", "The A. Garden", "published"),
@@ -117,6 +126,10 @@ class SearchServiceTest {
     }
 
     private SearchService fallbackServiceFor(List<Book> storedBooks) {
+        return serviceFor(storedBooks, false);
+    }
+
+    private SearchService serviceFor(List<Book> storedBooks, boolean atlasAvailable) {
         SecurityContextHolder.clearContext(); // These searches run as anonymous readers.
         MongoTemplate mongo = mock(MongoTemplate.class);
         SearchService service = new SearchService();
@@ -136,8 +149,9 @@ class SearchServiceTest {
                     .toList();
         });
         when(mongo.find(any(Query.class), eq(User.class))).thenReturn(List.of());
-        when(mongo.aggregate(any(Aggregation.class), eq(Book.class), eq(Document.class)))
-                .thenThrow(new IllegalStateException("Atlas Search is unavailable"));
+        var atlas = when(mongo.aggregate(any(Aggregation.class), eq(Book.class), eq(Document.class)));
+        if (atlasAvailable) atlas.thenReturn(new AggregationResults<>(List.of(), new Document()));
+        else atlas.thenThrow(new IllegalStateException("Atlas Search is unavailable"));
         when(mongo.aggregate(any(Aggregation.class), eq(User.class), eq(Document.class)))
                 .thenReturn(new AggregationResults<>(List.of(), new Document()));
         return service;

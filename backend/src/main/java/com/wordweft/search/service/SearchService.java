@@ -52,7 +52,11 @@ public class SearchService {
             additional = bookDocuments(stages).stream().map(doc -> bookHit(doc, false)).toList();
         } catch (RuntimeException unavailableAtlasSearch) {
             // Standalone Mongo supports the same literal substring fallback as before.
-            additional = searchBookTitles(containsPattern(query), 5, allowedRatings);
+            return enrichBooks(mergeBooks(prefix, searchBookTitles(containsPattern(query), 5, allowedRatings), 5));
+        }
+        if (prefix.isEmpty() && additional.isEmpty()) {
+            // A title can exist before the index returns a hit. Keep the same visibility guard.
+            return enrichBooks(searchBookTitles(containsPattern(query), 5, allowedRatings));
         }
         return enrichBooks(mergeBooks(prefix, additional, 5));
     }
