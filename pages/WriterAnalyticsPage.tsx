@@ -26,6 +26,7 @@ const EMPTY_ANALYTICS: WriterAnalytics = {
 export const WriterAnalyticsPage: React.FC = () => {
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
+    const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
     const [storyOptions, setStoryOptions] = useState<WriterStoryAnalytics[]>([]);
     const [storyListLoaded, setStoryListLoaded] = useState(false);
     const [storyListError, setStoryListError] = useState(false);
@@ -65,6 +66,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                 if (!active) return;
                 setAnalytics(result);
                 setLoadedBookId(selectedBookId);
+                setRefreshedAt(new Date());
                 setStoryOptions(previous => selectedBookId && previous.length ? previous : result.stories);
             })
             .catch(failure => {
@@ -74,6 +76,7 @@ export const WriterAnalyticsPage: React.FC = () => {
         return () => { active = false; };
     }, [selectedBookId, refreshKey]);
 
+    const lastRefresh = loadedBookId === selectedBookId ? refreshedAt : null;
     const trend = useMemo(() => normalizeDailyTrend(analytics.dailyTrend, 14), [analytics.dailyTrend]);
     const maxTrendValue = Math.max(1, ...trend.map(point => Math.max(point.readers, point.views)));
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
@@ -107,7 +110,17 @@ export const WriterAnalyticsPage: React.FC = () => {
             {selectedBookId && storyListError && <div className="ww-analytics-feedback" role="alert">
                 <p>Other stories could not be loaded. <button type="button" onClick={() => setStoryListAttempt(value => value + 1)}>Retry story list</button></p>
             </div>}
-            <div className="ww-analytics-feedback" aria-live="polite">{isLoading && <p role="status">Gathering your reader signals…</p>}{error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}</div>
+            <div className="ww-analytics-feedback" aria-live="polite">
+                {isLoading && <p role="status">Gathering your reader signals…</p>}
+                {error && <div role="alert">
+                    <p>{lastRefresh ? 'Statistics could not be refreshed' : 'Statistics could not load'}: {error}</p>
+                    {lastRefresh && <p>Showing statistics from the last successful refresh.</p>}
+                    <button type="button" onClick={() => setRefreshKey(value => value + 1)}>Try again</button>
+                </div>}
+                {lastRefresh && <p>Last updated <time dateTime={lastRefresh.toISOString()}>{lastRefresh.toLocaleString(undefined, {
+                    year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+                })}</time></p>}
+            </div>
 
             {!isLoading && !error && storyOptions.length === 0 ? (
                 <section className="ww-analytics-empty">
