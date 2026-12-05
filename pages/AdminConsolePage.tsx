@@ -276,11 +276,12 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
-                  <textarea id="ac-reason" maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Write a specific reason for this decision." />
+                  <textarea id="ac-reason" disabled={saving} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Write a specific reason for this decision." />
                   <div><button type="button" className="ac-primary" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'RESOLVED')}><CheckCircle2 size={16} /> Resolve</button>
                   <button type="button" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'DISMISSED')}><XCircle size={16} /> Dismiss</button>
-                  <button type="button" onClick={() => { setReviewId(null); setReason(''); }}>Cancel</button></div></div>
-                : <button className="ac-outline" type="button" onClick={() => { setReviewId(report.id); setReason(''); }}>Review report <ArrowRight size={16} /></button>}
+                  <button type="button" disabled={saving} onClick={() => { setReviewId(null); setReason(''); }}>Cancel</button></div>
+                  {saving && <p role="status">Recording this decision…</p>}</div>
+                : <button className="ac-outline" type="button" disabled={saving} onClick={() => { setReviewId(report.id); setReason(''); }}>Review report <ArrowRight size={16} /></button>}
               </> : <div className="ac-resolution"><CheckCircle2 size={16} /> {report.resolutionReason || 'Decision recorded.'}</div>}
             </article>)}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}

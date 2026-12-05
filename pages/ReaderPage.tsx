@@ -173,6 +173,7 @@ const CommentDrawer: React.FC<{
     commentsError: string;
     onRetryComments: () => void;
     chapterKey: string;
+    chapterTitle: string;
     paragraphIndex: number | null;
     paragraphText?: string;
     onAddComment: (content: string, parentId?: string | null) => Promise<void>;
@@ -182,7 +183,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => void;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, chapterKey, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     const newComment = drafts[draftKey] || '';
@@ -231,14 +232,17 @@ const CommentDrawer: React.FC<{
             <div className="absolute inset-0 bg-black/20 backdrop-blur-sm"></div>
             <div
                 className="reader-thread-panel relative w-full max-w-md h-full flex flex-col"
-                ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-thread-title"
+                ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-thread-title" aria-describedby="reader-thread-chapter"
                 onClick={e => e.stopPropagation()}
             >
-                <div className="p-4 border-b border-gray-200 dark:border-dark-border flex justify-between items-center bg-gray-50 dark:bg-dark-surface-alt">
-                    <h3 id="reader-thread-title" className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich">
-                        {paragraphIndex !== null ? `Passage ${paragraphIndex + 1}` : 'Story discussions'}
-                    </h3>
-                    <button onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
+                <div className="p-4 border-b border-gray-200 dark:border-dark-border flex justify-between items-center gap-3 bg-gray-50 dark:bg-dark-surface-alt">
+                    <div className="min-w-0">
+                        <h3 id="reader-thread-title" className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich">
+                            {paragraphIndex !== null ? `Passage ${paragraphIndex + 1}` : 'Chapter discussion'}
+                        </h3>
+                        <p id="reader-thread-chapter" className="break-words text-xs">{chapterTitle}</p>
+                    </div>
+                    <button className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
                 <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? paragraphIndex : null).length})</button>)}</nav>
@@ -1394,6 +1398,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}
                 chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}
+                chapterTitle={chapter.title}
                 paragraphIndex={activeParagraphIndex}
                 paragraphText={activeParagraphIndex !== null ? document.getElementById(`paragraph-${activeParagraphIndex}`)?.querySelector('p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre')?.textContent ?? undefined : undefined}
                 onAddComment={handleAddComment}
