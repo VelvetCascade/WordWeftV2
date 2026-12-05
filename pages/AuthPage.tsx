@@ -498,7 +498,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setResetCooldown(0);
         setError(null);
         setSuccessMsg(null);
-        setEmail('');
+        if (!(view === 'login' && newView === 'forgot')) setEmail('');
         setPassword('');
         setConfirmPassword('');
         setShowPassword(false);

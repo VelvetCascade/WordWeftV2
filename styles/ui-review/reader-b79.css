@@ -1,0 +1,10 @@
+/* A reader who has followed the writer sees a status, not a second link. */
+.reader-experience.reader-v2 .reader-ending-context > button:disabled {
+  padding-inline: 12px;
+  border: 1px solid var(--reader-line);
+  border-radius: 8px;
+  background: var(--reader-accent-soft);
+  color: var(--reader-ink);
+  text-decoration: none;
+  cursor: default;
+}
