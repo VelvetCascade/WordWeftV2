@@ -302,33 +302,52 @@ public class BookController {
                 "filename", uploadResult.filename()));
     }
 
-    private final java.util.concurrent.ConcurrentHashMap<String, Long> bookCreationDebounce = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long BOOK_CREATION_RETRY_WINDOW_MS = 5_000;
+    private record BookCreationAttempt(long timestamp, String createdBookId) {}
+    private final java.util.concurrent.ConcurrentHashMap<String, BookCreationAttempt> bookCreationDebounce = new java.util.concurrent.ConcurrentHashMap<>();
 
     @PostMapping
     public ResponseEntity<?> createBook(@Valid @RequestBody Book book) {
         UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication()
                 .getPrincipal();
-        String debounceKey = userDetails.getId() + ":" + (book.getTitle() != null ? book.getTitle().trim().toLowerCase(java.util.Locale.ROOT) : "");
-        Long lastCreated = bookCreationDebounce.get(debounceKey);
+        String writerId = userDetails.getId();
+        String debounceKey = writerId + ":" + book.getTitle().trim().toLowerCase(java.util.Locale.ROOT);
         long now = System.currentTimeMillis();
-        if (lastCreated != null && (now - lastCreated) < 5000) {
-            return ResponseEntity.ok(userService.getUserProfile(userDetails.getId()));
-        }
-        bookCreationDebounce.put(debounceKey, now);
+        bookCreationDebounce.entrySet().removeIf(entry -> entry.getValue().createdBookId() != null
+                && now - entry.getValue().timestamp() >= BOOK_CREATION_RETRY_WINDOW_MS);
 
-        book.setAuthorId(userDetails.getId());
-        book.setPublicationStatus("draft");
-        book.setCreatedAt(LocalDate.now());
-        if (!STORY_STATUSES.contains(book.getReadingStatus())) book.setReadingStatus("Ongoing");
-        if (book.getAgeRating() == null) book.setAgeRating(AgeRating.ALL_AGES);
-        book.setMature(book.getAgeRating().getMinimumAge() >= 18);
-        if ((book.isMature() || book.getAgeRating().getMinimumAge() >= 18) && contentAccessService != null && userRepository != null) {
-            User author = userRepository.findById(userDetails.getId()).orElse(null);
-            contentAccessService.validateAuthorCanPostRating(author, book.getAgeRating());
+        BookCreationAttempt reservation = new BookCreationAttempt(now, null);
+        BookCreationAttempt active = bookCreationDebounce.computeIfAbsent(debounceKey, key -> reservation);
+        if (active != reservation) {
+            if (active.createdBookId() == null) {
+                return ResponseEntity.status(409).body(Map.of("message", "This story is still being saved. Try again in a moment."));
+            }
+            return createdBookProfile(writerId, active.createdBookId());
         }
-        Book saved = bookRepository.save(book);
-        Map<String, Object> profile = new java.util.LinkedHashMap<>(userService.getUserProfile(userDetails.getId()));
-        profile.put("createdBookId", saved.getId());
+
+        try {
+            book.setAuthorId(writerId);
+            book.setPublicationStatus("draft");
+            book.setCreatedAt(LocalDate.now());
+            if (!STORY_STATUSES.contains(book.getReadingStatus())) book.setReadingStatus("Ongoing");
+            if (book.getAgeRating() == null) book.setAgeRating(AgeRating.ALL_AGES);
+            book.setMature(book.getAgeRating().getMinimumAge() >= 18);
+            if ((book.isMature() || book.getAgeRating().getMinimumAge() >= 18) && contentAccessService != null && userRepository != null) {
+                User author = userRepository.findById(writerId).orElse(null);
+                contentAccessService.validateAuthorCanPostRating(author, book.getAgeRating());
+            }
+            Book saved = bookRepository.save(book);
+            bookCreationDebounce.replace(debounceKey, reservation, new BookCreationAttempt(System.currentTimeMillis(), saved.getId()));
+            return createdBookProfile(writerId, saved.getId());
+        } catch (RuntimeException failure) {
+            bookCreationDebounce.remove(debounceKey, reservation);
+            throw failure;
+        }
+    }
+
+    private ResponseEntity<?> createdBookProfile(String writerId, String bookId) {
+        Map<String, Object> profile = new java.util.LinkedHashMap<>(userService.getUserProfile(writerId));
+        profile.put("createdBookId", bookId);
         return ResponseEntity.ok(profile);
     }
 

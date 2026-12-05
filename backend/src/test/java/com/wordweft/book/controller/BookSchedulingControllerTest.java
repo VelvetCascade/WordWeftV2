@@ -88,6 +88,30 @@ class BookSchedulingControllerTest {
     }
 
     @Test
+    void failedCreateCanRetryImmediatelyAndConfirmedRetryDoesNotDuplicateIt() throws Exception {
+        when(bookRepository.save(any(com.wordweft.book.model.Book.class)))
+                .thenThrow(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE))
+                .thenAnswer(invocation -> {
+                    var book = invocation.getArgument(0, com.wordweft.book.model.Book.class);
+                    book.setId("saved-on-retry");
+                    return book;
+                });
+        when(userService.getUserProfile("author")).thenReturn(Map.of("id", "author", "writtenBooks", List.of()));
+
+        String draft = "{\"title\":\"An immediately retryable draft\"}";
+        mvc.perform(post("/api/books").with(user(author)).contentType("application/json").content(draft))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/books").with(user(author)).contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("saved-on-retry"));
+        mvc.perform(post("/api/books").with(user(author)).contentType("application/json").content(draft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdBookId").value("saved-on-retry"));
+
+        verify(bookRepository, org.mockito.Mockito.times(2)).save(any(com.wordweft.book.model.Book.class));
+    }
+
+    @Test
     void malformedMetadataReturnsBadRequestBeforeWriting() throws Exception {
         mvc.perform(patch("/api/books/book").with(user(author)).contentType("application/json").content("{\"ageRating\":\"invalid\"}"))
                 .andExpect(status().isBadRequest());
