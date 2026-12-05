@@ -124,8 +124,14 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         setCommentsError('');
         loadWriterComments(commentTargets, api.getChapterComments, () => active).then(result => {
             if (!active) return;
-            const ids = new Set(result.comments.map(comment => comment.id));
-            setComments([...result.comments, ...request.replies.filter(reply => !ids.has(reply.id))]);
+            const chapterKey = (item: { bookId: string; chapterId: string }) => JSON.stringify([item.bookId, item.chapterId]);
+            const failed = new Set(result.failedTargets.map(chapterKey));
+            setComments(previous => {
+                const byId = new Map(result.comments.map(comment => [comment.id, comment]));
+                for (const comment of previous) if (failed.has(chapterKey(comment)) && !byId.has(comment.id)) byId.set(comment.id, comment);
+                for (const reply of request.replies) if (!byId.has(reply.id)) byId.set(reply.id, reply);
+                return [...byId.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+            });
             if (inboxLoad.current === request) inboxLoad.current = null;
             if (result.partialFailure) setCommentsError('Some chapter comments could not load. Try again to fetch the rest.');
             setCommentsLoading(false);

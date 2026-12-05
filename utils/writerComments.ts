@@ -21,12 +21,12 @@ export async function loadWriterComments(
     targets: readonly ChapterCommentTarget[],
     read: (bookId: string, chapterId: string) => Promise<Comment[]>,
     isActive: () => boolean,
-): Promise<{ comments: ReaderComment[]; partialFailure: boolean }> {
+): Promise<{ comments: ReaderComment[]; partialFailure: boolean; failedTargets: ChapterCommentTarget[] }> {
     // A disposed mount can cancel its queue before any requests are dispatched.
     await Promise.resolve();
     const results: ReaderComment[][] = targets.map(() => []);
     let next = 0;
-    let partialFailure = false;
+    const failedTargets: ChapterCommentTarget[] = [];
     const worker = async () => {
         while (isActive() && next < targets.length) {
             const index = next++;
@@ -34,12 +34,13 @@ export async function loadWriterComments(
             try {
                 results[index] = (await read(target.bookId, target.chapterId)).map(comment => ({ ...comment, bookTitle: target.bookTitle, chapterTitle: target.chapterTitle }));
             } catch {
-                partialFailure = true;
+                failedTargets.push(target);
             }
         }
     };
     await Promise.all(Array.from({ length: Math.min(4, targets.length) }, worker));
-    return { comments: results.flat().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)), partialFailure };
+    return { comments: results.flat().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+        partialFailure: failedTargets.length > 0, failedTargets };
 }
 
 export type WriterInboxFilter = 'all' | 'new' | 'unanswered' | 'replied';

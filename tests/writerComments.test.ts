@@ -54,6 +54,7 @@ test('failed chapters preserve the other comments and report a partial failure f
         return [comment(chapterId, chapterId === 'chapter-2' ? '2026-02-01T00:00:00Z' : '2026-01-01T00:00:00Z')];
     }, () => true);
     assert.equal(result.partialFailure, true);
+    assert.deepEqual(result.failedTargets.map(target => target.chapterId), ["chapter-1"]);
     assert.deepEqual(result.comments.map(item => item.chapterId), ['chapter-2', 'chapter-0']);
 });
 
