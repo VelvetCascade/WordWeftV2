@@ -289,11 +289,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 // ─── Book Result Card ─────────────────────────────────────────
 
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number }> = ({ book, index }) => (
-    <button
-        type="button"
+    <a
+        href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
         style={{ animationDelay: `${Math.min(index * 60, 180)}ms` }}
-        onClick={() => { navigatePath(`/book/${book.id}`); }}
         aria-label={`Open ${book.title}${book.author ? ` by ${book.author.name}` : ''}`}
     >
         <div className="search-book-card-cover-wrapper">
@@ -341,17 +340,17 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number }> = ({ b
                 </p>
             )}
         </div>
-    </button>
+    </a>
 );
 
 // ─── Author Result Card ───────────────────────────────────────
 
 const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> = ({ author, index }) => (
-    <button
-        type="button"
+    <a
+        href={`/author/${encodeURIComponent(author.id)}`}
         className="search-author-card"
+        aria-label={`Open ${author.name}'s profile`}
         style={{ animationDelay: `${Math.min(index * 80, 180)}ms` }}
-        onClick={() => { navigatePath(`/author/${author.id}`); }}
     >
         <ResilientImage
             src={author.avatarUrl}
@@ -379,5 +378,5 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> 
         <span className="search-author-card-btn">
             View Profile
         </span>
-    </button>
+    </a>
 );

@@ -29,18 +29,18 @@ test('a failed next page keeps loaded books and retries the same page', async ({
 
   await page.goto('/search?q=classic');
   await page.getByRole('button', { name: /^Books/ }).click();
-  const first = page.getByRole('button', { name: 'Open The First Classic' });
+  const first = page.getByRole('link', { name: 'Open The First Classic' });
   await expect(first).toBeVisible();
   await page.getByRole('button', { name: 'Load More Results' }).click();
   await expect(page.getByRole('alert')).toContainText('Could not load more results');
   await expect(first).toBeVisible();
   await page.getByRole('button', { name: 'Retry loading more' }).click();
-  await expect(page.getByRole('button', { name: 'Open The Next Classic' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open The Next Classic' })).toBeVisible();
   await expect(first).toBeVisible();
   await expect(page.locator('.search-book-card')).toHaveCount(2);
   await page.getByRole('button', { name: /^Books/ }).click();
   await page.getByRole('button', { name: 'Load More Results' }).click();
-  await expect(page.getByRole('button', { name: 'Open The Final Classic' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open The Final Classic' })).toBeVisible();
   await expect(page.locator('.search-book-card')).toHaveCount(3);
   expect(bookPages).toEqual([0, 1, 1, 2]);
   if (process.env.WORDWEFT_SEARCH_SCREENSHOT) {
@@ -76,8 +76,8 @@ test('returning from a story keeps earlier search results if a later page fails 
 
   await page.goto('/search?q=classics');
   await page.getByRole('button', { name: /^Books/ }).click();
-  const first = page.getByRole('button', { name: 'Open The First Result' });
-  const second = page.getByRole('button', { name: 'Open The Second Result' });
+  const first = page.getByRole('link', { name: 'Open The First Result' });
+  const second = page.getByRole('link', { name: 'Open The Second Result' });
   await expect(first).toBeVisible();
   await page.getByRole('button', { name: 'Load More Results' }).click();
   await expect(second).toBeVisible();
@@ -120,7 +120,7 @@ test('a failed search tab does not show counts from the previous tab', async ({ 
   });
   try {
     await page.goto('/search?q=mystery');
-    await expect(page.getByRole('button', { name: 'Open An Old Mystery' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open An Old Mystery' })).toBeVisible();
     const counts = page.locator('.search-results-tab-count');
     await expect(counts.first()).toHaveText('12');
     await page.getByRole('button', { name: /^Books/ }).click();
@@ -131,7 +131,7 @@ test('a failed search tab does not show counts from the previous tab', async ({ 
     await expect(error).toBeVisible();
     await expect(counts).toHaveCount(0);
     await error.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('button', { name: 'Open A New Mystery' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open A New Mystery' })).toBeVisible();
     await expect(counts.first()).toHaveText('1');
   } finally {
     release();
@@ -161,7 +161,7 @@ test('submitting the same search again can recover from a first-page failure', a
   const beforeRetry = attempts;
   healthy = true;
   await page.getByRole('searchbox', { name: 'Search books and users' }).press('Enter');
-  await expect(page.getByRole('button', { name: 'Open The Lighthouse' })).toBeVisible({ timeout: 2500 });
+  await expect(page.getByRole('link', { name: 'Open The Lighthouse' })).toBeVisible({ timeout: 2500 });
   await expect(page).toHaveURL('/search?q=lighthouse');
   expect(attempts).toBeGreaterThan(beforeRetry);
 });
