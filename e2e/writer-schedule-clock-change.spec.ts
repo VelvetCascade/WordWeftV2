@@ -54,7 +54,12 @@ for (const failsAfterSaving of [false, true]) {
     await input.fill('2027-03-14T02:30');
     await dialog.getByRole('button', { name: 'Schedule chapter', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('does not exist');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(input).toHaveAccessibleDescription(/does not exist/);
     await input.fill('2027-11-07T01:30');
+    await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Schedule chapter', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('occurs twice');
     expect(writes).toEqual([]);

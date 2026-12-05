@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { browserTimezoneLabel, localScheduleInputValue, toUtcSchedule } from '../utils/publishing';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
@@ -29,6 +29,8 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
 }) => {
     const [localValue, setLocalValue] = useState(() => toLocalInput(initialScheduledAt));
     const [error, setError] = useState('');
+    const [timeError, setTimeError] = useState('');
+    const timeInput = useRef<HTMLInputElement>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [confirmed, setConfirmed] = useState(false);
     const dialogRef = useDialog(isOpen, onClose, !isSubmitting);
@@ -38,9 +40,12 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         if (isOpen) {
             setLocalValue(toLocalInput(initialScheduledAt));
             setError('');
+            setTimeError('');
             setConfirmed(false);
         }
     }, [isOpen, initialScheduledAt]);
+
+    useEffect(() => { if (isOpen && timeError) timeInput.current?.focus(); }, [isOpen, timeError]);
 
     if (!present) return null;
 
@@ -48,9 +53,17 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         event.preventDefault();
         if (isSubmitting || (releaseSummary && (!confirmed || releaseSummary.blockedReason))) return;
         setError('');
+        setTimeError('');
+        let instant: string;
+        try {
+            instant = toUtcSchedule(localValue);
+        } catch (failure) {
+            setTimeError(failure instanceof Error ? failure.message : 'Choose a valid release time.');
+            return;
+        }
         setIsSubmitting(true);
         try {
-            await onConfirm(toUtcSchedule(localValue));
+            await onConfirm(instant);
             onClose();
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Could not schedule this chapter.');
@@ -71,13 +84,17 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <label htmlFor="chapter-release-time">Release date and time</label>
                 <input
                     id="chapter-release-time"
+                    ref={timeInput}
                     type="datetime-local"
                     value={localValue}
-                    onChange={event => setLocalValue(event.target.value)}
+                    onChange={event => { setLocalValue(event.target.value); setTimeError(''); }}
+                    aria-invalid={timeError ? true : undefined}
+                    aria-describedby={timeError ? 'chapter-release-zone chapter-release-error' : 'chapter-release-zone'}
+                    data-dialog-focus
                     required
-                    autoFocus
                 />
-                <small>Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
+                <small id="chapter-release-zone">Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
+                {timeError && <div id="chapter-release-error" className="ww-schedule-error" role="alert">{timeError}</div>}
                 {error && <div className="ww-schedule-error" role="alert">{error}</div>}
                 {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
 
