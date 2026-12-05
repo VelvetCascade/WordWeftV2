@@ -51,6 +51,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     const [natW, setNatW] = useState(0);
     const [natH, setNatH] = useState(0);
     const [loaded, setLoaded] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
 
     // Display (how big the image renders in the canvas area)
     const [dispW, setDispW] = useState(0);
@@ -94,6 +95,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     useEffect(() => {
         const url = URL.createObjectURL(file);
+        setLoaded(false);
+        setLoadFailed(false);
         setImgSrc(url);
         return () => URL.revokeObjectURL(url);
     }, [file]);
@@ -615,17 +618,27 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     >
                         {/* Hidden loader img — always in DOM so onLoad fires immediately */}
                         <img
-                            src={imgSrc}
+                            src={imgSrc || undefined}
                             alt=""
                             onLoad={handleImgLoad}
+                            onError={() => { setLoaded(false); setLoadFailed(true); }}
                             style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}
                             draggable={false}
                         />
 
-                        {!loaded && (
-                            <div className="crop-loading">
+                        {!loaded && !loadFailed && (
+                            <div className="crop-loading" role="status">
                                 <div className="crop-loading-spinner" />
                                 <span>Loading image…</span>
+                            </div>
+                        )}
+
+                        {loadFailed && (
+                            <div className="crop-loading">
+                                <p role="alert">This image couldn’t be opened. Choose another file.</p>
+                                <button type="button" className="crop-toolbar-btn" onClick={() => onCancelRef.current()}>
+                                    Back to image picker
+                                </button>
                             </div>
                         )}
 
