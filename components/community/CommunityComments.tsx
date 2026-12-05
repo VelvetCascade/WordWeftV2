@@ -9,16 +9,31 @@ import { CommunityAuthor, CommunityEmpty, CommunityError, CommunityLoading, Comm
 const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comment: CommunityComment) => void; onCancel?: () => void }> = ({ postId, parentId, onAdded, onCancel }) => {
   const { user, requireAuth } = useCommunitySession();
   const [body, setBody] = useState('');
+  const draftRevision = useRef(0);
+  const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (!requireAuth() || pending) return;
-    const validation = validateComment(body); setError(validation); if (validation) return;
+    const validation = validateComment(body);
+    setError(validation);
+    setConfirmation('');
+    if (validation) return;
+    const submittedRevision = draftRevision.current;
     setPending(true);
-    try { const comment = await api.addComment(postId, body.trim(), parentId); onAdded(comment); setBody(''); onCancel?.(); } catch (err) { setError(communityError(err)); } finally { setPending(false); }
+    try {
+      const comment = await api.addComment(postId, body.trim(), parentId);
+      onAdded(comment);
+      if (draftRevision.current === submittedRevision) {
+        setBody('');
+        onCancel?.();
+      } else {
+        setConfirmation(parentId ? 'Reply posted. Your newer draft is still here.' : 'Comment posted. Your newer draft is still here.');
+      }
+    } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
   if (!user) return <button className="community-sign-in-comment community-button" onClick={requireAuth}>Sign in to join the conversation</button>;
-  return <form className="community-comment-form" onSubmit={submit}><label className="community-field">{parentId ? 'Your reply' : 'Add your voice'}<textarea rows={3} maxLength={2000} value={body} onChange={event => setBody(event.target.value)} placeholder="Be thoughtful. Be curious. Keep it about the story." /><small>{body.length}/2,000</small></label>{error && <p role="alert" className="community-error">{error}</p>}<div className="community-dialog-actions">{onCancel && <button type="button" className="community-button" disabled={pending} onClick={onCancel}>Cancel</button>}<button className="community-button primary" disabled={pending}>{pending ? 'Posting…' : parentId ? 'Post reply' : 'Post comment'}</button></div></form>;
+  return <form className="community-comment-form" onSubmit={submit}><label className="community-field">{parentId ? 'Your reply' : 'Add your voice'}<textarea rows={3} maxLength={2000} value={body} onChange={event => { draftRevision.current++; setConfirmation(''); setBody(event.target.value); }} placeholder="Be thoughtful. Be curious. Keep it about the story." /><small>{body.length}/2,000</small></label>{error && <p role="alert" className="community-error">{error}</p>}{confirmation && <p role="status" className="community-muted">{confirmation}</p>}<div className="community-dialog-actions">{onCancel && <button type="button" className="community-button" disabled={pending} onClick={onCancel}>Cancel</button>}<button className="community-button primary" disabled={pending}>{pending ? 'Posting…' : parentId ? 'Post reply' : 'Post comment'}</button></div></form>;
 };
 const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment) => void; orphan?: boolean }> = ({ comment, post, onUpdate, onAdded, orphan }) => {
   const { user, requireAuth } = useCommunitySession();
