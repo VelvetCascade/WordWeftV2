@@ -833,12 +833,12 @@ function visibleReadingProgress(state: ProgressState): BookProgress | null {
     return merged ? { ...merged, pendingSync: state.pending.size > 0, syncError: state.failed.size > 0 } : null;
 }
 
-export async function getReadingProgressForBook(userId: string, bookId: string): Promise<BookProgress | null> {
+export async function getReadingProgressForBook(userId: string, bookId: string, signal?: AbortSignal): Promise<BookProgress | null> {
     const state = progressState(userId, bookId);
     const headers = readingSessionHeaders(userId);
     const version = state.version;
     try {
-        const response = await fetch(`${API_BASE_URL}/reading/progress/${bookId}`, { headers });
+        const response = await fetch(`${API_BASE_URL}/reading/progress/${bookId}`, { headers, signal });
         if (headers.Authorization !== getHeaders().Authorization) return null;
         const saved = await handleResponse(response, { allowEmpty: true, allowNull: true });
         if (headers.Authorization !== getHeaders().Authorization) return null;

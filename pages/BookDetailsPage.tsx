@@ -225,7 +225,17 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-    const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
+    const readerId = currentUser?.id;
+    const [progressAttempt, setProgressAttempt] = useState(0);
+    const progressKey = JSON.stringify([readerId, bookId, loadAttempt, progressAttempt]);
+    const [progressResult, setProgressResult] = useState<{
+        key: string;
+        progress: BookProgress | null;
+        failed: boolean;
+    } | null>(null);
+    const currentProgress = readerId && progressResult?.key === progressKey ? progressResult : null;
+    const readingProgress = currentProgress?.progress ?? null;
+    const progressLoading = Boolean(readerId && !currentProgress);
 
     const [allReviews, setAllReviews] = useState<Review[]>([]);
     const [reviewsLoading, setReviewsLoading] = useState(true);
@@ -355,28 +365,36 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }, [bookId, loadAttempt, reviewsAttempt]);
 
     useEffect(() => {
+        if (!readerId) return;
         let active = true;
-        setReadingProgress(null);
-        if (currentUser) {
-            api.getReadingProgressForBook(currentUser.id, bookId).then(result => { if (active) setReadingProgress(result); }).catch(() => {});
-        }
-        return () => { active = false; };
-    }, [currentUser?.id, bookId, loadAttempt]);
-
-    useEffect(() => book ? applyBookMetadata(book) : undefined, [book]);
-
-    useEffect(() => {
-        if (!currentUser) return;
-        let active = true;
+        let updatedByEvent = false;
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 8000);
         const refresh = (event: Event) => {
             const detail = (event as CustomEvent).detail;
-            if (detail?.userId === currentUser.id && detail?.bookId === bookId) {
-                if (active) setReadingProgress(detail.progress);
+            if (active && detail?.userId === readerId && detail?.bookId === bookId) {
+                updatedByEvent = true;
+                setProgressResult({ key: progressKey, progress: detail.progress, failed: false });
             }
         };
         window.addEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh);
-        return () => { active = false; window.removeEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh); };
-    }, [currentUser?.id, bookId]);
+        api.getReadingProgressForBook(readerId, bookId, controller.signal)
+            .then(progress => {
+                if (active && !updatedByEvent) setProgressResult({ key: progressKey, progress, failed: false });
+            })
+            .catch(() => {
+                if (active && !updatedByEvent) setProgressResult({ key: progressKey, progress: null, failed: true });
+            })
+            .finally(() => window.clearTimeout(timeout));
+        return () => {
+            active = false;
+            window.clearTimeout(timeout);
+            controller.abort();
+            window.removeEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh);
+        };
+    }, [readerId, bookId, progressKey]);
+
+    useEffect(() => book ? applyBookMetadata(book) : undefined, [book]);
 
     useEffect(() => {
         if (currentUserReview) {
@@ -442,7 +460,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleReadClick = () => {
-        if (!book) return;
+        if (!book || progressLoading) return;
         const startChapter = resumeChapterIndex(book.chapters, readingProgress);
         if (startChapter === null) return;
         trackEvent('reading', 'start_reading', book.title, undefined, { bookId: book.id, chapterIndex: startChapter });
@@ -564,7 +582,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     );
     const isFinished = isReadingFinished(book.chapters, readingProgress);
     const resumeIndex = resumeChapterIndex(book.chapters, readingProgress);
-    const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
+    const mainButtonText = resumeIndex === null ? 'Chapters coming soon'
+        : progressLoading ? 'Finding your place…'
+        : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
     const storySummary = book.description?.trim() || book.summary;
 
     return (
@@ -607,7 +627,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1>{book.title}</h1>
                         <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(book.author.id)}`}><ResilientImage src={book.author.avatarUrl} alt="" fallbackLabel={book.author.name} className="w-11 h-11 rounded-full" /><span><strong>{book.author.name}</strong><small>Writer</small></span></a>
-                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || progressLoading}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        {resumeIndex !== null && currentProgress?.failed && (
+                            <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-text-body dark:text-dark-text-body">
+                                <p role="status">Your saved reading position couldn’t be loaded.</p>
+                                <button type="button" className="min-h-11 underline" onClick={() => setProgressAttempt(value => value + 1)}>Retry reading progress</button>
+                            </div>
+                        )}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         <div className={`ww-story-summary ${isSummaryExpanded ? 'is-expanded' : ''}`}><p>{storySummary}</p>{storySummary.length > 240 && <button type="button" aria-expanded={isSummaryExpanded} onClick={() => setIsSummaryExpanded(value => !value)}>{isSummaryExpanded ? 'Show less' : 'Read full synopsis'}</button>}</div>
                         {book.tags?.filter(tag => !book.genres.includes(tag)).length > 0 && <div className="ww-story-tag-list">{book.tags.filter(tag => !book.genres.includes(tag)).map(tag => <a key={tag} href={`/tag/${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>}
