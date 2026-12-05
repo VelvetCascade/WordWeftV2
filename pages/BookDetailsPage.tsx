@@ -662,7 +662,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const mainButtonText = resumeIndex === null ? 'Chapters coming soon'
         : progressLoading ? 'Finding your place…'
         : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
-    const storySummary = book.description?.trim() || book.summary;
+    const storySummary = book.description?.trim() || book.summary?.trim() || 'No synopsis has been added yet.';
     const matchesChapter = manuscriptChapterMatcher(contentsQuery);
     const chapterResults = book.chapters
         .map((chapter, index) => ({ chapter, index }))
