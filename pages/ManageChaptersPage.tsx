@@ -548,6 +548,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const { trackEvent } = useAnalytics();
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [chapterCopyNotice, setChapterCopyNotice] = useState<{ chapterId: string | null } | null>(null);
     const readTab = (): Tab => { const value = new URLSearchParams(window.location.search).get('tab'); return value === 'characters' || value === 'scenes' || value === 'notes' || value === 'bible' ? value : 'chapters'; };
     const [activeTab, setActiveTab] = useState<Tab>(readTab);
     useEffect(() => { const sync = () => setActiveTab(readTab()); window.addEventListener('wordweft:navigate', sync); window.addEventListener('popstate', sync); return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); }; }, [bookId]);
@@ -802,8 +803,18 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (direction && !chapterIds) return;
         setPendingAction(direction ? 'reorder-chapters' : `duplicate-chapter:${chapterId}`);
         setErrorMsg(null);
-        try { onUserUpdate(direction ? await api.reorderChapters(bookId, chapterIds!) : await api.duplicateChapter(bookId, chapterId)); }
-        catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The chapter could not be changed.'); }
+        if (!direction) setChapterCopyNotice(null);
+        try {
+            if (chapterIds) {
+                onUserUpdate(await api.reorderChapters(bookId, chapterIds));
+            } else {
+                const copy = await api.duplicateChapter(bookId, chapterId);
+                onUserUpdate(copy.user);
+                const draft = copy.user.writtenBooks?.find(item => item.id === bookId)?.chapters
+                    .find(item => item.id === copy.chapterId && item.status === 'draft');
+                setChapterCopyNotice({ chapterId: draft?.id ?? null });
+            }
+        } catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The chapter could not be changed.'); }
         finally { setPendingAction(null); }
     };
     const undoManuscript = async () => {
@@ -914,6 +925,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 <div><div><h1>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
+            {chapterCopyNotice && <div className="ww-manage-import-notice">
+                <span role="status">{chapterCopyNotice.chapterId ? 'Chapter copied as a private draft.' : 'Chapter copied. Find it under Private drafts.'}</span>
+                {chapterCopyNotice.chapterId && book.chapters.some(chapter => chapter.id === chapterCopyNotice.chapterId && chapter.status === 'draft') &&
+                    <a className="ww-studio-text-link" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapterCopyNotice.chapterId)}/edit`}>Open copied chapter</a>}
+            </div>}
             {importNotice && <div className="ww-manage-import-notice">
                 <span role="status">{importNotice}</span>
                 {activeTab === 'chapters' && importedChapterIds.length > 0 && <button type="button" className="ww-studio-text-link" onClick={() => {
