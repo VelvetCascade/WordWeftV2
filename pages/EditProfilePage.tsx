@@ -108,6 +108,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [allGenres, setAllGenres] = useState<string[]>([]);
   const [genreSearch, setGenreSearch] = useState(savedSettings?.genreSearch ?? '');
   const [genreError, setGenreError] = useState<string | null>(null);
+  const [genresLoadError, setGenresLoadError] = useState(false);
+  const [genresLoading, setGenresLoading] = useState(true);
+  const [genresAttempt, setGenresAttempt] = useState(0);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -145,9 +148,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   useEffect(() => {
     let active = true;
-    api.getGenres().then(genres => { if (active) setAllGenres(genres); }).catch(() => { if (active) setGenreError('Genres could not be loaded. Please try again later.'); });
+    setGenresLoading(true);
+    setGenresLoadError(false);
+    api.getGenres().then(genres => { if (active) setAllGenres(genres); })
+      .catch(() => { if (active) setGenresLoadError(true); })
+      .finally(() => { if (active) setGenresLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [genresAttempt]);
 
   const validateUrl = (url: string, type: 'twitter' | 'instagram' | 'threads') => {
     if (!url) return '';
@@ -449,6 +456,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             {activeSection === 'preferences' && <><p className="ww-account-security-note">For font, theme and spacing, open a chapter and choose <strong>Reading appearance</strong>. Your appearance choices stay in the reader. <a href="/library">Choose a story from your library →</a></p><div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4">Favorite genres · {selectedGenres.length}/{MAX_FAVORITE_GENRES}</h3>
               {genreError && <p role="alert" className="mb-3 text-sm text-danger">{genreError}</p>}
+              {genresLoading && <p role="status" className="mb-3 text-sm">Loading genres…</p>}
+              {genresLoadError && <div role="alert" className="mb-3 text-sm text-danger"><p>Genres could not be loaded.</p><button type="button" className="min-h-10 font-bold underline" onClick={() => setGenresAttempt(attempt => attempt + 1)}>Retry genres</button></div>}
               {selectedGenres.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mb-3">
                   {selectedGenres.map(genre => (
@@ -481,7 +490,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     {genre}
                   </button>
                 ))}
-                {filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
+                {!genresLoading && !genresLoadError && filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are listed yet.'}</p>}
               </div>
             </div>
 
