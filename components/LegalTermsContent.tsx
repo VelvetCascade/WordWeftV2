@@ -39,7 +39,7 @@ const Section: React.FC<{
     const contentsId = React.useContext(TermsReturnTarget);
     return (
     <section id={`terms-${id}`} className="scroll-mt-28 border-t border-gray-200 pt-7 first:border-t-0 first:pt-0 dark:border-dark-border">
-        <h2 className="mb-3 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich">
+        <h2 id={contentsId ? `terms-${id}-heading` : undefined} tabIndex={contentsId ? -1 : undefined} className={`mb-3 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich ${contentsId ? 'focus:outline focus:outline-2 focus:outline-offset-4' : ''}`}>
             {number}. {title}
         </h2>
         <div className="space-y-3 text-[0.95rem] leading-7 text-text-body dark:text-dark-text-body">

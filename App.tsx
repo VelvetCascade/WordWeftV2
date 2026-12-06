@@ -636,7 +636,18 @@ const App: React.FC = () => {
   return (
     <AnalyticsProvider>
     <FeedbackContext.Provider value={feedbackCtx}>
-      <a className="v2-skip-link" href="#main-content">Skip to content</a>
+      <a className="v2-skip-link" href="#main-content" onClick={event => {
+        if (page.name !== 'reader' || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const activeDialog = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'))
+          .some(dialog => dialog.getClientRects().length > 0 && !dialog.closest('[inert], [aria-hidden="true"]'));
+        if (activeDialog) { event.preventDefault(); return; }
+        const heading = document.querySelector<HTMLElement>('#main-content [data-reader-skip-target]');
+        if (!heading) return;
+        event.preventDefault();
+        heading.dataset.keyboardEntry = 'true';
+        heading.scrollIntoView({ behavior: 'instant', block: 'center' });
+        heading.focus({ preventScroll: true });
+      }}>Skip to content</a>
       <div className={`ww-app ww-route-${page.name} min-h-screen bg-background dark:bg-dark-background text-text-body dark:text-dark-text-body selection:bg-accent/20`}>
         {showNavbar && <Navbar isAuthenticated={isAuthenticated} onLogout={handleLogout} isLoggingOut={isLoggingOut}
           notificationBell={

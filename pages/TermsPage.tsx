@@ -6,7 +6,10 @@ import { LegalTermsContent, TERMS_EFFECTIVE_DATE, TERMS_SECTIONS } from '../comp
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import '../styles/support-v2.css';
 
-const TermsLinks = () => <ol>{TERMS_SECTIONS.map(([id, title], index) => <li key={id}><a href={`#terms-${id}`}>{index + 1}. {title}</a></li>)}</ol>;
+const TermsLinks = () => <ol>{TERMS_SECTIONS.map(([id, title], index) => <li key={id}><a href={`#terms-${id}`} onClick={event => {
+    if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    requestAnimationFrame(() => document.getElementById(`terms-${id}-heading`)?.focus({ preventScroll: true }));
+}}>{index + 1}. {title}</a></li>)}</ol>;
 
 export const TermsPage: React.FC = () => {
     const { trackEvent } = useAnalytics();
