@@ -1292,8 +1292,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             const completed = chapterProgress >= 90;
                             return <li key={chap.id}>
                                 <button
-                                    onClick={() => {
-                                        goToChapter(index);
+                                    onClick={event => {
+                                        goToChapter(index, event.detail === 0);
                                         setIsTocVisible(false);
                                     }}
                                     className={`reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${chap.status !== 'published' || chap.accessLabel === 'SIGN_IN' ? 'reader-toc-item-locked' : ''}`}

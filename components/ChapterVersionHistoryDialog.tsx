@@ -141,6 +141,9 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     if (!present) return null;
     const selectedReaderDetailsMissing = Boolean(comparison && comparison.contentWarnings == null);
     const comparisonReaderDetailsMissing = selectedReaderDetailsMissing || Boolean(compareTo !== 'draft' && !destinationLoading && destination && destination.contentWarnings == null);
+    const changingCompareFrom = comparison && !restoreTarget && busy
+        ? revisions.find(revision => revision.id === busy && revision.id !== comparison.id)
+        : undefined;
     const withdrawing = restoreTarget?.mode === 'withdraw';
     return (
         <div className="ww-presence ww-version-backdrop" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => event.target === event.currentTarget && !busy && !restoreTarget && onClose()}>
@@ -159,6 +162,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                     <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {new Date(revision.createdAt).toLocaleString()}</option>)}</select></label>
                     <label>Compare to<select aria-label="Compare to" disabled={!!busy} value={compareTo} onChange={event => setCompareTo(event.target.value)}><option value="draft">Current draft (including unsaved changes)</option><option value="published">Published snapshot</option>{revisions.filter(revision => revision.id !== comparison.id).map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {new Date(revision.createdAt).toLocaleString()}</option>)}</select></label>
                 </div>
+                {changingCompareFrom && <p role="status">Opening “{changingCompareFrom.label || revisionReasonLabel(changingCompareFrom.reason)}”… The previous comparison is still shown.</p>}
                 {destinationLoading && <p role="status">Opening comparison version…</p>}
                 {destinationError && <><p role="alert">{destinationError}</p><button onClick={() => setDestinationAttempt(value => value + 1)}>Retry comparison</button></>}
                 {compareTo === 'published' && publishedUnavailable && <div>

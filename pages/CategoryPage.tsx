@@ -465,7 +465,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         ) : viewMode === 'grid' ? (
           <div ref={catalogResults} className="ww-catalog-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-10">
             {books.map(book => (
-              <BookCard key={book.id} book={book} onClick={() => navigatePath(`/book/${book.id}`)} />
+              <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => navigatePath(`/book/${book.id}`)} />
             ))}
           </div>
         ) : (

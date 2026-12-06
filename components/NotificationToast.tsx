@@ -52,9 +52,16 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
             case 'NEW_FOLLOWER':
                 onNavigate({ name: 'author', authorId: notification.entityId });
                 break;
+            case 'AUTHOR_NEW_CHAPTER': {
+                const bookId = notification.metadata?.bookId;
+                const chapterId = notification.metadata?.chapterId || notification.entityId;
+                if (bookId) onNavigate(chapterId
+                    ? { name: 'reader', bookId, chapterId, chapterIndex: -1 }
+                    : { name: 'book-details', bookId });
+                break;
+            }
             case 'NEW_COMMENT':
             case 'COMMENT_REPLY':
-            case 'AUTHOR_NEW_CHAPTER':
                 if (notification.metadata?.bookId) {
                     onNavigate({ name: 'book-details', bookId: notification.metadata.bookId });
                 }

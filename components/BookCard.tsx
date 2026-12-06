@@ -8,9 +8,10 @@ import { ResilientImage } from './ResilientImage';
 interface BookCardProps {
   book: Book;
   onClick: () => void;
+  coverTabStop?: boolean;
 }
 
-export const BookCard: React.FC<BookCardProps> = ({ book, onClick }) => {
+export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true }) => {
   const primaryGenre = book.genres?.[0];
 
   return (
@@ -20,9 +21,9 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick }) => {
       aria-label={`Open ${book.title} by ${book.author.name}`}
     >
       <div className="ww-book-cover-wrap">
-        <a href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Read about ${book.title}`}><ResilientImage
+        <a href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Read about ${book.title}`} tabIndex={coverTabStop ? undefined : -1} aria-hidden={coverTabStop ? undefined : true}><ResilientImage
           src={book.coverUrl}
-          alt={`Cover of ${book.title}`}
+          alt={coverTabStop ? `Cover of ${book.title}` : ""}
           fallbackLabel={book.title}
           variant="cover"
           className="ww-book-cover"
