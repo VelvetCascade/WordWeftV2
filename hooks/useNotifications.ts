@@ -72,6 +72,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         try {
             const data = await api.getNotifications(pageNum, 20);
             if (generation !== generationRef.current) return;
+            if (!Array.isArray(data?.notifications)) throw new Error('Unexpected notification list format.');
             if (append) {
                 setNotifications(prev => [...prev, ...data.notifications]);
             } else {

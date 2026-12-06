@@ -34,9 +34,9 @@ const findExcerpt = (text: string, matchOffset: number) => {
 
 export const ReaderPassageTools: React.FC<{
     open: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
-    userId?: string; paragraphIndex: number | null; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
+    userId?: string; paragraphIndex: number | null; isPreview?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
     onFind: (index: number) => void; findPassages: AuthoredPassage[]; onSignIn: () => void;
-}> = ({ open, onClose, bookId, chapterId, chapters, userId, paragraphIndex, recoveredBookmarkId, onNavigate, onFind, findPassages, onSignIn }) => {
+}> = ({ open, onClose, bookId, chapterId, chapters, userId, paragraphIndex, isPreview = false, recoveredBookmarkId, onNavigate, onFind, findPassages, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
     const [removeTarget, setRemoveTarget] = useState<PassageBookmark | null>(null);
     const [removeError, setRemoveError] = useState('');
@@ -155,12 +155,13 @@ export const ReaderPassageTools: React.FC<{
     return <div className="reader-tools-overlay" onClick={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
         <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
             <header><div><span className="ww-page-eyebrow">Your reading space</span><h2 id="passage-tools-title">Passages & find</h2></div><button type="button" onClick={onClose} disabled={busy} aria-label="Close passage tools"><XMarkIcon className="w-5 h-5" /></button></header>
-            <label htmlFor="reader-find">Find in this chapter</label><input id="reader-find" type="search" value={query} onChange={event => { setQuery(event.target.value); setFindPage(0); }} placeholder="A name, phrase, or word" />
+            <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><input id="reader-find" aria-describedby={isPreview ? 'reader-find-preview-help' : undefined} type="search" value={query} onChange={event => { setQuery(event.target.value); setFindPage(0); }} placeholder="A name, phrase, or word" />
+            {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
             {query.trim() && <>
                 <p role="status">
                     {matches.length > FIND_PAGE_SIZE
                         ? `Showing ${firstMatch + 1}–${lastMatch} of ${matches.length} matching passages`
-                        : `${matches.length} ${matches.length === 1 ? 'passage matches' : 'passages match'}`}
+                        : `${matches.length} ${matches.length === 1 ? 'passage matches' : 'passages match'}${isPreview && matches.length === 0 ? ' in this preview' : ''}`}
                 </p>
                 {maxFindPage > 0 && <nav aria-label="Passage search pages" className="my-2 flex flex-wrap gap-2">
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(activeFindPage - 1); }}>Previous matches</button>

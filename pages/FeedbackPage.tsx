@@ -60,6 +60,18 @@ export const FeedbackPage: React.FC = () => {
     const [incidentId] = useState(latestSupportIncident);
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState('');
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const submitRef = useRef<HTMLButtonElement>(null);
+    const keyboardSubmit = useRef(false);
+    const focusError = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        const trigger = focusError.current;
+        if (!error || isSubmitting || !trigger) return;
+        focusError.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            errorRef.current?.focus();
+        }
+    }, [error, isSubmitting]);
     const features = ['Writing a story', 'Reading stories', 'Comments/discussions', 'Library/shelves', 'Searching for stories', 'Profile', 'Notifications'];
     const sendsPerformanceDetails = !!performanceIssue && performanceIssue !== 'no';
     const ratingLabels = ['Very confusing', 'Somewhat confusing', 'Neutral', 'Easy to use', 'Extremely smooth'];
@@ -81,13 +93,18 @@ export const FeedbackPage: React.FC = () => {
             return;
         }
         setMissingIdea(false);
+        const trigger = keyboardSubmit.current ? submitRef.current : null;
+        keyboardSubmit.current = false;
         setError(''); setIsSubmitting(true);
         try {
             await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${sendsPerformanceDetails ? performanceDetails : ''}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
             updateHistoryState({ wordWeftFeedback: undefined });
             setSubmitted(true);
             window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        } catch (failure) { setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again.'); }
+        } catch (failure) {
+            focusError.current = trigger;
+            setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again.');
+        }
         finally { setIsSubmitting(false); }
     };
 
@@ -114,8 +131,8 @@ export const FeedbackPage: React.FC = () => {
                     <Group number={10} title="Can we follow up?" subtitle="Only if you’re open to it."><CheckOption label="Allow us to contact you for clarification" checked={contactPermission} onChange={setContactPermission} />{contactPermission && <label className="wv-field">Email address <span aria-hidden="true">*</span><input type="email" autoComplete="email" value={contactEmail} onChange={event => setContactEmail(event.target.value)} placeholder="you@example.com" aria-describedby="feedback-follow-up-email" required /><span className="wv-hint" id="feedback-follow-up-email">Required only if you allow follow-up.</span></label>}</Group>
                     <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                     </fieldset>
-                    {error && <p className="wv-error" role="alert">{error}</p>}
-                    <div className="wv-feedback-submit"><p className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : 'Your responses are shared with the WordWeft team.'}</p><button type="submit" disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Submitting…' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
+                    {error && <p ref={errorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
+                    <div className="wv-feedback-submit"><p className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Submitting…' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
                 </form>
             </div>
         </main>}
