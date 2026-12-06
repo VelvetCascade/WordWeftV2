@@ -663,6 +663,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const { trackEvent } = useAnalytics();
 
     const chapter = book?.chapters[currentChapterIndex];
+    const outlineChapterList = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const list = outlineChapterList.current;
+        if (!list?.clientHeight || !chapter || isLoading || isChapterLoading || chapterContent?.chapterId !== chapter.id) return;
+        const current = list.querySelector<HTMLElement>('[aria-current="page"]');
+        if (!current) return;
+        const bounds = list.getBoundingClientRect();
+        const row = current.getBoundingClientRect();
+        if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+        else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+    }, [chapter?.id, chapterContent?.chapterId, isLoading, isChapterLoading]);
     const commentsScope = JSON.stringify([bookId, chapter?.id]);
     const discussionCount = comments.length > 0 || confirmedCommentsScope === commentsScope ? comments.length : null;
     const discussionLoading = commentsLoading || (!commentsError && confirmedCommentsScope !== commentsScope);
@@ -1655,7 +1666,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} disabled={chapterLikeSaving} aria-pressed={currentUser ? !!chapter.isLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${discussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
                 <div><span>YOUR CURRENT READ</span><h2>{book.title}</h2></div>
-                <nav aria-label="Chapter outline">{book.chapters.map((item, index) => <button key={item.id} disabled={item.status !== 'published'} aria-current={index === currentChapterIndex ? 'page' : undefined} onClick={event => goToChapter(index, event.detail === 0)}><span>CHAPTER {index + 1}{item.status !== 'published' ? ' · NOT RELEASED' : item.accessLabel === 'SIGN_IN' ? ' · SIGN IN TO READ' : ''}</span><strong>{item.title}</strong></button>)}</nav>
+                <nav ref={outlineChapterList} aria-label="Chapter outline">{book.chapters.map((item, index) => <button key={item.id} disabled={item.status !== 'published'} aria-current={index === currentChapterIndex ? 'page' : undefined} onClick={event => goToChapter(index, event.detail === 0)}><span>CHAPTER {index + 1}{item.status !== 'published' ? ' · NOT RELEASED' : item.accessLabel === 'SIGN_IN' ? ' · SIGN IN TO READ' : ''}</span><strong>{item.title}</strong></button>)}</nav>
                 <footer><span>{Math.round(scrollProgress)}% of this chapter · {readingMinutes} min read</span><progress value={scrollProgress} max={100} aria-label="Reading progress" /></footer>
             </aside>
             <aside className="reader-margin-progress" aria-label="Chapter progress"><span>{Math.round(scrollProgress)}%</span><i><span style={{ height: `${scrollProgress}%` }} /></i><small>{readingMinutes} min</small></aside>

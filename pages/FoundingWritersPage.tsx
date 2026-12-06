@@ -73,6 +73,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const setForm = recovery.setValue;
   const [reviewing, setReviewing] = useState(false);
   const reviewSection = useRef<HTMLDivElement>(null);
+  const receiptHeading = useRef<HTMLHeadingElement>(null);
+  const keyboardConfirmation = useRef<HTMLButtonElement | null>(null);
   const [chapterFile, setChapterFile] = useState<File | null>(null);
   const [chapterFileError, setChapterFileError] = useState('');
   const chapterFileInput = useRef<HTMLInputElement>(null);
@@ -115,6 +117,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const confirmationTrigger = keyboardConfirmation.current;
+    keyboardConfirmation.current = null;
     if (!chapterFile || chapterFile.size === 0 || chapterFile.size > 5 * 1024 * 1024 || !/\.(pdf|docx|txt)$/i.test(chapterFile.name)) {
       setError('Upload a non-empty PDF, DOCX or TXT file, up to 5 MB, containing at least three chapters.');
       document.getElementById('fw-chapter-file')?.focus();
@@ -152,7 +156,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
       analytics.trackEvent('founding_writers', 'submit_success', 'Application');
       recovery.clear();
       setSubmitted(true);
-      requestAnimationFrame(scrollToForm);
+      requestAnimationFrame(() => {
+        if (confirmationTrigger && document.activeElement !== confirmationTrigger && document.activeElement !== document.body) return;
+        scrollToForm();
+        if (confirmationTrigger) receiptHeading.current?.focus({ preventScroll: true });
+      });
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : 'We couldn\'t submit your application right now. Please try again shortly.';
       setError(message);
@@ -247,7 +255,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             {submitted ? (
               <div className="fw-success" role="status" aria-live="polite">
                 <span className="fw-success-icon"><Check size={26} /></span>
-                <h3>Application received</h3>
+                <h3 ref={receiptHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Application received</h3>
                 <p>We’ll review it and normally respond within 3–4 business days using the email address you provided.</p>
                 <div className="fw-success-actions">
                   <a className="fw-primary-button" href="/auth?view=signup">Create a WordWeft account</a>
@@ -336,7 +344,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                 ) : (
                   <div className="fw-submit-row">
                     <p>We use this information only to review and respond to your application.</p>
-                    <button className="fw-primary-button" type="submit">{reviewing ? 'Confirm and send application' : 'Review application'} <ArrowRight size={17} /></button>
+                    <button className="fw-primary-button" type="submit" onClick={event => {
+                      keyboardConfirmation.current = reviewing && event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+                    }}>{reviewing ? 'Confirm and send application' : 'Review application'} <ArrowRight size={17} /></button>
                   </div>
                 )}
                 </fieldset>

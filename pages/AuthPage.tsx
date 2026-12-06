@@ -177,6 +177,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, [resetCooldown]);
     const [isLoading, setIsLoading] = useState(false);
     const [loadingMessage, setLoadingMessage] = useState('');
+    const resetConfirmationHeading = useRef<HTMLHeadingElement>(null);
+    const keyboardSubmit = useRef(false);
+    const resetFocusTrigger = useRef<Element | null>(null);
+    useEffect(() => {
+        const trigger = resetFocusTrigger.current;
+        if (isLoading || view !== 'forgot' || !resetRequested || !trigger) return;
+        resetFocusTrigger.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            resetConfirmationHeading.current?.focus();
+        }
+    }, [isLoading, resetRequested, view]);
 
     // Google Auth State
     const [showGoogleProfileModal, setShowGoogleProfileModal] = useState(false);
@@ -380,6 +391,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const handleAuthAction = async (e: React.FormEvent) => {
         e.preventDefault();
         if (isLoading) return;
+        const resetTrigger = view === 'forgot' && keyboardSubmit.current ? document.activeElement : null;
+        keyboardSubmit.current = false;
         setError(null);
         setSuccessMsg(null);
         setIsLoading(true);
@@ -432,6 +445,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             } else if (view === 'forgot') {
                 if (resetCooldown > 0) return;
                 await api.forgotPassword(email);
+                resetFocusTrigger.current = resetTrigger;
                 setResetRequestedEmail(email);
                 resetResendAt.current = Date.now() + 60_000;
                 setResetCooldown(60);
@@ -577,7 +591,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </button>
                     )}
 
-                    <h1 className="text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans">
+                    <h1 ref={resetConfirmationHeading} tabIndex={view === 'forgot' && resetRequested ? -1 : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans ${view === 'forgot' && resetRequested ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
                         {view === 'login' && 'Welcome back'}
                         {view === 'signup' && 'Create an account'}
                         {view === 'forgot' && (resetRequested ? 'Check your inbox' : 'Reset your password')}
@@ -726,7 +740,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         {error && <p role="alert" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
                         {successMsg && (view !== 'forgot' || resetRequested) && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
 
-                        <button type="submit" disabled={isLoading || (view === 'otp' && otp.length !== 6) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100">
+                        <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && otp.length !== 6) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100">
                             {isLoading ? 'Processing...' : (
                                 view === 'login' ? 'Sign In' :
                                     view === 'signup' ? 'Create an account' :
