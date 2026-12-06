@@ -20,7 +20,12 @@ interface ReadingGrowthPageProps {
 export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUser, onSignIn }) => {
     const [challenges, setChallenges] = useState<ReadingChallenge[]>([]);
     const [events, setEvents] = useState<GenreEvent[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [loadingChallenges, setLoadingChallenges] = useState(true);
+    const [loadingEvents, setLoadingEvents] = useState(true);
+    const [challengeError, setChallengeError] = useState(false);
+    const [eventError, setEventError] = useState(false);
+    const [challengeReload, setChallengeReload] = useState(0);
+    const [eventReload, setEventReload] = useState(0);
     const pendingJoins = useRef(new Set<string>());
     const [joining, setJoining] = useState<Set<string>>(() => new Set());
     const pendingSubmissions = useRef(new Set<string>());
@@ -28,27 +33,27 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [submissionErrors, setSubmissionErrors] = useState<Record<string, string>>({});
     const [selectedStories, setSelectedStories] = useState<Record<string, string>>({});
     const [error, setError] = useState('');
-    const [reload, setReload] = useState(0);
+    const ownerId = currentUser?.id;
+    useEffect(() => {
+        let active = true;
+        setLoadingEvents(true);
+        setEventError(false);
+        api.getGenreEvents().then(items => { if (active) setEvents(items); })
+            .catch(() => { if (active) setEventError(true); })
+            .finally(() => { if (active) setLoadingEvents(false); });
+        return () => { active = false; };
+    }, [ownerId, eventReload]);
 
     useEffect(() => {
-        const load = async () => {
-            setLoading(true);
-            setError('');
-            try {
-                const [publicEvents, personalChallenges] = await Promise.all([
-                    api.getGenreEvents(),
-                    currentUser ? api.getReadingChallenges() : Promise.resolve([]),
-                ]);
-                setEvents(publicEvents);
-                setChallenges(personalChallenges);
-            } catch (loadError) {
-                setError(loadError instanceof Error ? loadError.message : 'Reading goals could not be loaded.');
-            } finally {
-                setLoading(false);
-            }
-        };
-        void load();
-    }, [currentUser?.id, reload]);
+        let active = true;
+        setLoadingChallenges(!!ownerId);
+        setChallengeError(false);
+        if (ownerId) api.getReadingChallenges().then(items => { if (active) setChallenges(items); })
+            .catch(() => { if (active) setChallengeError(true); })
+            .finally(() => { if (active) setLoadingChallenges(false); });
+        else setChallenges([]);
+        return () => { active = false; };
+    }, [ownerId, challengeReload]);
 
     const writtenBooks = useMemo(() => currentUser?.writtenBooks || [], [currentUser?.writtenBooks]);
 
@@ -99,10 +104,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             <main className="wv-support-shell">
                 <header className="wv-pagehead"><p className="wv-eyebrow">Read at your own pace</p><h1>A little direction.<br />A new story to discover.</h1><p className="wv-lead">Choose a private reading goal or explore a curated genre event. Your pace and your progress stay yours.</p></header>
                 <nav className="wv-growth-nav" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
-                {error && <div className="wv-error wv-growth-error" role="alert"><span>{error}</span><button type="button" className="wv-button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={15} /> Try again</button></div>}
+                {error && <div className="wv-error wv-growth-error" role="alert"><span>{error}</span><button type="button" className="wv-button" disabled={loadingChallenges} onClick={() => { setError(''); setChallengeReload(value => value + 1); }}><RefreshCw size={15} /> Try again</button></div>}
                 <section className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 id="challenges-title">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
-                    {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loading ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => <article key={challenge.id} className="wv-challenge-card">
+                    {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p>Reading challenges could not be loaded.</p><button type="button" className="wv-button" onClick={() => setChallengeReload(value => value + 1)}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => <article key={challenge.id} className="wv-challenge-card">
                         <div className="wv-challenge-meta"><span>{challenge.metric}</span>{challenge.completed ? <span><Check size={14} /> Completed</span> : challenge.joined && <span><Check size={14} /> Joined</span>}</div><h3>{challenge.title}</h3><p>{challenge.description}</p>
                         <div className="wv-challenge-progress"><div><span>{challengeProgressLabel(challenge)}</span><span>{challenge.progressPercent}%</span></div><progress max={100} value={Math.min(100, Math.max(0, challenge.progressPercent))} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} /></div>
                         {!challenge.joined && <button type="button" disabled={joining.has(challenge.id)} onClick={() => void join(challenge.id)} className="wv-button wv-button-primary">{joining.has(challenge.id) ? 'Joining…' : 'Join challenge'}</button>}
@@ -110,7 +115,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 </section>
                 <section className="wv-growth-section" aria-labelledby="events-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Curated by WordWeft</p><h2 id="events-title">Genre events</h2><p>A prompt and a collection of stories, with a clear moment for writers to share their work.</p></div></div>
-                    {loading ? <div className="wv-event-loading" role="status">Loading genre events…</div> : events.length === 0 ? !error && <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3>No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
+                    {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p>Genre events could not be loaded.</p><button type="button" className="wv-button" onClick={() => setEventReload(value => value + 1)}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3>No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
                         const eligible = eligibleBooks(event);
                         const open = event.timing === 'active';
                         return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventTimingLabel(event.startAt, event.endAt)}</span></div><h3>{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>

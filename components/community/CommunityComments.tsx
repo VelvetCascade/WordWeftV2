@@ -23,6 +23,15 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comme
 const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean }> = ({ comment, post, onUpdate, onAdded, orphan, parentLoaded, hasMore }) => {
   const { user, requireAuth } = useCommunitySession();
   const [reply, setReply] = useState(false);
+  const replyButton = useRef<HTMLButtonElement>(null);
+  const replyComposer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reply) replyComposer.current?.querySelector('textarea')?.focus();
+  }, [reply]);
+  const closeReply = () => {
+    setReply(false);
+    replyButton.current?.focus();
+  };
   const [report, setReport] = useState(false);
   const [action, setAction] = useState<'DELETE' | 'REMOVE' | 'RESTORE' | null>(null);
   const [reason, setReason] = useState('');
@@ -51,9 +60,9 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       parent?.scrollIntoView({ block: 'center' });
     }}>Go to parent comment</button></> : hasMore ? ' · Load more to find the full thread.' : ' · The parent comment is not available.'}</p>}
     {showContent ? <><CommunityAuthor author={comment.author} date={comment.createdAt} />{!active && <p className="community-moderation-preview">Removed comment · visible to moderators only</p>}<p className="community-post-body">{comment.body}</p></> : <p className="community-tombstone">{comment.status === 'DELETED' ? 'This comment was deleted by its author.' : 'This comment was removed by moderation.'}</p>}
-    <div className="community-comment-actions">{active && <><button aria-label={comment.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={comment.liked} disabled={pending || comment.author.id === user?.id} onClick={like}><Heart size={14} fill={comment.liked ? 'currentColor' : 'none'} />{comment.likeCount}</button>{!post.locked && <button disabled={pending} onClick={() => { if (requireAuth()) setReply(!reply); }}>Reply</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{comment.author.id !== user?.id && <button onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && comment.status !== 'DELETED' && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
+    <div className="community-comment-actions">{active && <><button aria-label={comment.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={comment.liked} disabled={pending || comment.author.id === user?.id} onClick={like}><Heart size={14} fill={comment.liked ? 'currentColor' : 'none'} />{comment.likeCount}</button>{!post.locked && <button ref={replyButton} aria-expanded={reply} disabled={pending} onClick={() => { if (requireAuth()) { if (reply) closeReply(); else setReply(true); } }}>Reply</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{comment.author.id !== user?.id && <button onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && comment.status !== 'DELETED' && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
     {error && !action && <p className="community-error" role="alert">{error}</p>}
-    {reply && !post.locked && <CommentForm postId={post.id} parentId={communityReplyTargetId(comment)} onAdded={onAdded} onCancel={() => setReply(false)} />}
+    {reply && !post.locked && <div ref={replyComposer}><CommentForm postId={post.id} parentId={communityReplyTargetId(comment)} onAdded={onAdded} onCancel={closeReply} /></div>}
     <ReportModal isOpen={report} onClose={() => setReport(false)} targetType="COMMUNITY_COMMENT" targetId={comment.id} targetTitle={`Comment by ${comment.author.name}`} />
     {action && <CommunityModal title={`${action === 'DELETE' ? 'Delete' : action === 'REMOVE' ? 'Remove' : 'Restore'} this comment?`} onClose={() => setAction(null)} busy={pending}><form className="community-dialog-body" onSubmit={confirm}><p>{action === 'DELETE' ? 'The comment text will be deleted. Replies remain in the conversation.' : 'This moderation action changes visibility for everyone.'}</p>{action !== 'DELETE' && <label className="community-field">Reason<textarea value={reason} maxLength={1000} required={action === 'REMOVE'} onChange={event => setReason(event.target.value)} /></label>}{error && <p className="community-error" role="alert">{error}</p>}<div className="community-dialog-actions"><button type="button" disabled={pending} className="community-button" onClick={() => setAction(null)}>Cancel</button><button className="community-button primary" disabled={pending || action === 'REMOVE' && !reason.trim()}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
   </article>;
