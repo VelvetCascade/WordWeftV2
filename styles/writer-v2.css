@@ -360,6 +360,8 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-studio-metrics article { padding: 22px 16px; }
   .ww-studio-metrics article > svg { right: 15px; }
   .ww-writer-v2 .ww-create-form { grid-template-columns: 190px minmax(0,1fr); gap: 25px; }
+  .ww-writer-v2 .ww-create-aside { grid-template-columns: minmax(0,1fr); min-width: 0; }
+  .ww-writer-v2 .ww-create-aside > .ww-create-cover { grid-row: auto; }
   .ww-writer-v2 .ww-analytics-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 760px) {

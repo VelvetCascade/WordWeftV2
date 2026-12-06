@@ -26,6 +26,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   const restoredCircleId = useRef(recovery.restored ? draft.circleId : null);
 
   const [query, setQuery] = useState('');
+  const lookupLimit = 100;
+  const lookupOverLimit = Math.max(query.length - lookupLimit, 0);
   const [choices, setChoices] = useState<AttachmentChoice[]>([]);
   const [attachmentOption, setAttachmentOption] = useState(0);
   const attachmentSearch = useRef<HTMLInputElement>(null);
@@ -86,6 +88,12 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   useEffect(() => { if (!draft.circleId && circles.length) setDraft(previous => ({ ...previous, ...composerDefaults(circles, initialCircleId, previous.type) })); }, [circles, initialCircleId, draft.circleId]);
   useEffect(() => {
     if (editing) return;
+    if (lookupOverLimit) {
+      setLookupLoading(false);
+      setLookupError('');
+      setLookupFailed(false);
+      return;
+    }
     const controller = new AbortController();
     setLookupLoading(true); setLookupError(''); setLookupFailed(false);
     const timeout = window.setTimeout(() => {
@@ -108,7 +116,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
       }).catch(err => { if (!controller.signal.aborted) { setLookupError(communityError(err)); setLookupFailed(true); } }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
     }, query ? 300 : 0);
     return () => { controller.abort(); window.clearTimeout(timeout); };
-  }, [query, draft.type, bookId, editing, lookupAttempt]);
+  }, [query, draft.type, bookId, editing, lookupAttempt, lookupOverLimit]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (pending) return;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
@@ -139,20 +147,23 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
       <label className="community-field">{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}<textarea rows={6} maxLength={5000} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body} /><small>{draft.body.length.toLocaleString()}/5,000 · Plain text</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</label>
       {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor"><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input maxLength={100} value={option} placeholder={`Option ${index + 1}`} onChange={event => patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) })} /></label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={() => patch({ pollOptions: draft.pollOptions?.filter((_, i) => i !== index) })}><Trash2 size={16} /></button>}</div>)}{draft.pollOptions!.length < 6 && <button type="button" className="community-text-button" onClick={() => patch({ pollOptions: [...draft.pollOptions!, ''] })}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small className="community-field-error">{errors.pollOptions}</small>}<small>One vote per person. Votes cannot be changed.</small></fieldset>}
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
-        <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" ref={attachmentSearch} value={query} onChange={event => setQuery(event.target.value)} aria-keyshortcuts="ArrowDown" onKeyDown={event => {
+        <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" ref={attachmentSearch} value={query} onChange={event => setQuery(event.target.value)} aria-keyshortcuts="ArrowDown" aria-invalid={lookupOverLimit > 0 || undefined} onKeyDown={event => {
             if (event.key !== 'ArrowDown' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
             const first = attachmentOptions()[0];
             if (first) { event.preventDefault(); first.focus(); }
           }} placeholder="Search stories by title…" /></label>
-        {lookupLoading && <p role="status">Looking up stories…</p>}{lookupError && <div className="community-field-error" role="alert"><p>{lookupError}</p>{lookupFailed && <button type="button" className="community-button" onClick={() => setLookupAttempt(value => value + 1)}>Retry story lookup</button>}</div>}
-        {!lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
+        {lookupOverLimit > 0 && <p role="status" className="community-field-error">
+          Search is {lookupOverLimit} {lookupOverLimit === 1 ? 'character' : 'characters'} over the {lookupLimit}-character limit.
+        </p>}
+        {!lookupOverLimit && lookupLoading && <p role="status">Looking up stories…</p>}{!lookupOverLimit && lookupError && <div className="community-field-error" role="alert"><p>{lookupError}</p>{lookupFailed && <button type="button" className="community-button" onClick={() => setLookupAttempt(value => value + 1)}>Retry story lookup</button>}</div>}
+        {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
           {choices.map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => { didChooseInitialAttachment.current = true; setAttachmentNotice(''); patch({ attachment: item, chapterId: undefined }); }}>
             <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong>{item.title}</strong><small>by {item.authorName}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>)}
         </div>}
-        {!lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
+        {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
         {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => { didChooseInitialAttachment.current = true; patch({ attachment: null, chapterId: undefined }); }}>Remove</button></div>}
         {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></label>}{errors.attachment && <small className="community-field-error">{errors.attachment}</small>}

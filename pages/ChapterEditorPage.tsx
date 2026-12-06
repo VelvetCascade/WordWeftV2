@@ -677,6 +677,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setSaveError('');
         isSavingRef.current = true;
         const scheduleVersion = editVersionRef.current;
+        let draftSaved = false;
         try {
             const savedUser = await api.saveChapter(
                 currentUser.id,
@@ -687,6 +688,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 expectedRevisionRef.current,
             );
             expectedRevisionRef.current = savedUser.savedChapterRevision ?? expectedRevisionRef.current + 1;
+            draftSaved = true;
             onUserUpdate(savedUser);
             const targetId = chapterId;
             if (!targetId) {
@@ -703,6 +705,15 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             if (saveSucceededRef.current) { releaseNavigationRef.current?.(); releaseNavigationRef.current = null; try { localStorage.removeItem(localDraftKey); } catch {} }
             if (isNewChapter) replaceHash(`/write/book/${bookId}/chapter/${targetId}/edit`);
         } catch (failure) {
+            if (draftSaved && scheduleVersion === editVersionRef.current && (failure as { status?: number }).status !== 409) {
+                saveSucceededRef.current = true;
+                setSaveState('saved');
+                releaseNavigationRef.current?.();
+                releaseNavigationRef.current = null;
+                try { localStorage.removeItem(localDraftKey); } catch {}
+                const detail = failure instanceof Error ? failure.message : '';
+                throw new Error(`Your draft was saved, but WordWeft couldn’t confirm the release time.${detail ? ` ${detail}` : ''}`);
+            }
             setSaveState('unsaved');
             if ((failure as { status?: number }).status === 409) { conflictRef.current = true; setSessionNotice('A newer server draft needs comparison. Your version is still here.'); }
             throw failure;
