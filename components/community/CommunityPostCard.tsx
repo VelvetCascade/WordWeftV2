@@ -49,10 +49,22 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       else onUpdate(updated);
     } catch (err) { onUpdate(post); setError(communityError(err)); } finally { setPending(false); }
   };
-  const vote = async (optionId: string) => {
+  const voteSummary = useRef<HTMLElement>(null);
+  const keyboardVoteTrigger = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const trigger = keyboardVoteTrigger.current;
+    if (!trigger || !post.votedOptionId) return;
+    keyboardVoteTrigger.current = null;
+    if (document.activeElement === document.body || document.activeElement === trigger) voteSummary.current?.focus();
+  }, [post.votedOptionId]);
+  const vote = async (optionId: string, keyboardTrigger: HTMLButtonElement | null) => {
     if (!requireAuth() || pending) return;
     setPending(true); setError('');
-    try { onUpdate(await api.vote(post.id, optionId)); } catch (err) { setError(communityError(err)); } finally { setPending(false); }
+    try {
+      const updated = await api.vote(post.id, optionId);
+      keyboardVoteTrigger.current = updated.votedOptionId ? keyboardTrigger : null;
+      onUpdate(updated);
+    } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
   const share = async () => {
     const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
@@ -97,8 +109,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         </a>}
         {post.type === 'POLL' && <div className="community-poll" role="group" aria-label={post.title || 'Community poll'}>{post.pollOptions.map(option => {
           const percentage = post.voteCount ? Math.round(option.voteCount / post.voteCount * 100) : 0;
-          return showResults ? <div key={option.id} className={`community-poll-result ${post.votedOptionId === option.id ? 'selected' : ''}`}><span className="community-poll-bar" style={{ width: `${percentage}%` }} /><span>{option.text}{post.votedOptionId === option.id && <Check size={15} aria-label="Your vote" />}</span><strong>{percentage}% <small>({option.voteCount})</small></strong></div> : <button key={option.id} className="community-poll-option" disabled={pending || own || post.locked} onClick={() => vote(option.id)}>{option.text}</button>;
-        })}<small>{showResults ? `${post.voteCount} ${post.voteCount === 1 ? 'vote' : 'votes'}${post.votedOptionId ? ` · Your vote: ${post.pollOptions.find(option => option.id === post.votedOptionId)?.text || 'Recorded'}` : ' · Results'}` : post.locked ? 'Voting is closed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
+          return showResults ? <div key={option.id} className={`community-poll-result ${post.votedOptionId === option.id ? 'selected' : ''}`}><span className="community-poll-bar" style={{ width: `${percentage}%` }} /><span>{option.text}{post.votedOptionId === option.id && <Check size={15} aria-label="Your vote" />}</span><strong>{percentage}% <small>({option.voteCount})</small></strong></div> : <button key={option.id} className="community-poll-option" disabled={pending || own || post.locked} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}>{option.text}</button>;
+        })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? `${post.voteCount} ${post.voteCount === 1 ? 'vote' : 'votes'}${post.votedOptionId ? ` · Your vote: ${post.pollOptions.find(option => option.id === post.votedOptionId)?.text || 'Recorded'}` : ' · Results'}` : post.locked ? 'Voting is closed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
       {active && <footer className="community-post-actions"><button aria-label={post.liked ? 'Unlike post' : 'Like post'} aria-pressed={post.liked} disabled={pending || own} onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /><span>{post.likeCount}</span></button><a href={href}><MessageCircle size={17} /><span>{post.commentCount} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a><button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={() => react('save')}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button onClick={share} aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{shared ? 'Copied' : 'Share'}</span></button></footer>}
     </>}

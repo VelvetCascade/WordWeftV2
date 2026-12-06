@@ -45,6 +45,7 @@ type ReaderFont = 'literary' | 'modern';
 type ReaderWidth = 'narrow' | 'standard' | 'wide';
 const MIN_READER_TEXT_SIZE = 12;
 const MAX_READER_TEXT_SIZE = 32;
+const READER_WIDTH_FITS_VIEWPORT_QUERY = '(max-width: 620px)';
 const MAX_READER_QUOTE_LENGTH = 280;
 const lampPointerLimit = (fine: boolean, reducedMotion: boolean) => !fine ? 'mouse' : reducedMotion ? 'motion' : null;
 
@@ -387,6 +388,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, []);
     const [readerFont, setReaderFont] = useState<ReaderFont>(initialReaderPreferences.readerFont);
     const [readerWidth, setReaderWidth] = useState<ReaderWidth>(initialReaderPreferences.readerWidth);
+    const [readerWidthFitsViewport, setReaderWidthFitsViewport] = useState(
+        () => typeof window !== 'undefined' && window.matchMedia(READER_WIDTH_FITS_VIEWPORT_QUERY).matches,
+    );
+    useEffect(() => {
+        const viewport = window.matchMedia(READER_WIDTH_FITS_VIEWPORT_QUERY);
+        const update = () => setReaderWidthFitsViewport(viewport.matches);
+        update();
+        viewport.addEventListener('change', update);
+        return () => viewport.removeEventListener('change', update);
+    }, []);
     const [lineHeight, setLineHeight] = useState(initialReaderPreferences.lineHeight);
     const [scrollProgress, setScrollProgress] = useState(0);
     const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
@@ -1471,7 +1482,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group">
                         <label>Page width</label>
-                        <div className="reader-segmented reader-width-options"><button onClick={() => changeAppearance(() => setReaderWidth('narrow'))} aria-pressed={readerWidth === 'narrow'} className={readerWidth === 'narrow' ? 'active' : ''}>Narrow</button><button onClick={() => changeAppearance(() => setReaderWidth('standard'))} aria-pressed={readerWidth === 'standard'} className={readerWidth === 'standard' ? 'active' : ''}>Standard</button><button onClick={() => changeAppearance(() => setReaderWidth('wide'))} aria-pressed={readerWidth === 'wide'} className={readerWidth === 'wide' ? 'active' : ''}>Wide</button></div>
+                        <div className="reader-segmented reader-width-options" role="group" aria-label="Page width"
+                            aria-describedby={readerWidthFitsViewport ? 'reader-width-fitted' : undefined}>
+                            {(['narrow', 'standard', 'wide'] as const).map(width => <button key={width} type="button"
+                                onClick={() => changeAppearance(() => setReaderWidth(width))} disabled={readerWidthFitsViewport}
+                                aria-pressed={readerWidth === width} className={`${readerWidth === width ? 'active' : ''} disabled:cursor-not-allowed disabled:opacity-50`}>
+                                {width.charAt(0).toUpperCase() + width.slice(1)}
+                            </button>)}
+                        </div>
+                        {readerWidthFitsViewport && <p id="reader-width-fitted">This page fits your screen. Your saved width applies on wider screens.</p>}
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Line spacing</label>

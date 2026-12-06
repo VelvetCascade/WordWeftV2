@@ -4,6 +4,7 @@ import { ArrowRight, Bell, BookOpen, CheckCheck, MessageCircle, Reply, Settings,
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostId } from '../utils/community';
+import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
@@ -38,8 +39,12 @@ const getNotificationTarget = (notification: AppNotification): Page | null => {
         case 'NEW_FOLLOWER': return { name: 'author', authorId: notification.entityId };
         case 'NEW_COMMENT':
         case 'COMMENT_REPLY':
-        case 'AUTHOR_NEW_CHAPTER':
-            return notification.metadata?.bookId ? { name: 'book-details', bookId: notification.metadata.bookId } : null;
+        case 'AUTHOR_NEW_CHAPTER': {
+            const bookId = notification.metadata?.bookId;
+            if (!bookId) return null;
+            const chapterId = notification.metadata?.chapterId || (notification.type === 'AUTHOR_NEW_CHAPTER' ? notification.entityId : '');
+            return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
+        }
         case 'AUTHOR_NEW_STORY':
         case 'BOOK_UPDATE': return { name: 'book-details', bookId: notification.entityId };
         default: return null;
@@ -98,7 +103,14 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             return <button className={`v2-notification-item ww-arrive-quiet ${notification.read ? '' : 'is-unread'}`} key={notification.id} onClick={() => {
                                 if (!notification.read) onMarkRead(notification.id);
                                 const target = getNotificationTarget(notification);
-                                if (target) { setIsOpen(false); onNavigate(target); }
+                                if (target) {
+                                    setIsOpen(false);
+                                    if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
+                                        const params = new URLSearchParams({ discussion: 'all' });
+                                        if (notification.metadata?.commentId) params.set('comment', notification.metadata.commentId);
+                                        navigatePath(`/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}?${params}`);
+                                    } else onNavigate(target);
+                                }
                             }}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={notification.metadata.actorName || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
                                 <span className="v2-notification-copy"><span>{copy.actor && <strong>{copy.actor} </strong>}{copy.message}</span><time dateTime={notification.createdAt}>{getTimeAgo(notification.createdAt)}</time></span>
