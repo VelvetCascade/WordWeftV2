@@ -206,7 +206,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span>{selectedGenres.length} selected</span></div>
-                                <input id="genre-search" type="search" placeholder="Search genres" value={genreSearch} onChange={e => setGenreSearch(e.target.value)} />
+                                <input id="genre-search" type="search" placeholder="Search genres" value={genreSearch} onChange={e => setGenreSearch(e.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) event.preventDefault(); }} />
                                 <div className="ww-create-genres">
                                     {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <>
                                         <p role="alert">{genresError}</p>

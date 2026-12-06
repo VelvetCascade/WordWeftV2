@@ -62,7 +62,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const [isShareOpen, setIsShareOpen] = useState(false);
     const [profileLoadError, setProfileLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
-    const [intent] = useState(() => readOptionalValue('ww_userRole'));
+    const [intent] = useState(() => readOptionalValue(`ww_userRole:${user.id}`));
     const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
     const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');

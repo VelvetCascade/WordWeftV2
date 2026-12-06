@@ -306,6 +306,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [userRating, setUserRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [userComment, setUserComment] = useState('');
+    const reviewCharacterLimit = 5000;
+    const submittedReviewText = userComment.trim();
+    const reviewCharacterCount = submittedReviewText.length;
+    const reviewOverLimit = reviewCharacterCount > reviewCharacterLimit;
     const [isEditingReview, setIsEditingReview] = useState(false);
     const [isReviewComposeOpen, setIsReviewComposeOpen] = useState(false);
     // Share nudge state
@@ -577,12 +581,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const handleSubmitReview = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!currentUser || userRating === 0 || !userComment.trim() || pendingAction) return;
+        if (!currentUser || userRating === 0 || !submittedReviewText || reviewOverLimit || pendingAction) return;
         setPendingAction('save-review');
         setReviewError(null);
         try {
-            const updatedReviews = await api.submitReview(currentUser.id, bookId, userRating, userComment.trim());
-            trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: userComment.trim().length });
+            const updatedReviews = await api.submitReview(currentUser.id, bookId, userRating, submittedReviewText);
+            trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: reviewCharacterCount });
             applyConfirmedReviewList(updatedReviews);
             setIsEditingReview(false);
             setIsReviewComposeOpen(false);
@@ -893,7 +897,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 )}
             </div>
 
-            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p>{book.title} by {book.author.name}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={setUserRating} hoverRating={hoverRating} setHoverRating={setHoverRating} /><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" value={userComment} onChange={event => setUserComment(event.target.value)} placeholder="What stayed with you?" rows={6} required data-dialog-focus />{reviewError && <p className="ww-review-compose-error" role="alert">{reviewError}</p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>Cancel</button><button type="submit" disabled={!userRating || !userComment.trim() || pendingAction === 'save-review'}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
+            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p>{book.title} by {book.author.name}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={setUserRating} hoverRating={hoverRating} setHoverRating={setHoverRating} /><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" aria-describedby="story-review-count" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => setUserComment(event.target.value)} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ' · Shorten your review before posting.' : ''}</p>{reviewError && <p className="ww-review-compose-error" role="alert">{reviewError}</p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>Cancel</button><button type="submit" disabled={!userRating || !submittedReviewText || reviewOverLimit || pendingAction === 'save-review'}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
 
             {/* Manage Shelves Modal */}
             {isManageShelvesModalOpen && (
