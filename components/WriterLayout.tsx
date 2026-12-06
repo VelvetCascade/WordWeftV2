@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { LayoutDashboard, NotebookPen, MessageCircle, ChartNoAxesCombined, Users, Settings, CircleHelp, Menu, ArrowLeft, X } from 'lucide-react';
 import type { User } from '../types';
 import { navigatePath } from '../utils/navigation';
@@ -12,11 +12,29 @@ interface WriterLayoutProps {
 }
 
 const currentRoute = () => window.location.pathname + window.location.search;
+const mobileStudioViewport = '(max-width: 760px)'; // Keep in sync with the Studio navigation breakpoint in writer-v2.css.
 
 export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUser }) => {
   const [route, setRoute] = useState(currentRoute);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreDialogRef = useDialog(moreOpen, () => setMoreOpen(false));
+  const desktopSidebar = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const mobile = window.matchMedia(mobileStudioViewport);
+    const syncViewport = () => {
+      if (mobile.matches) return;
+      setMoreOpen(false);
+      if (moreDialogRef.current?.contains(document.activeElement)) {
+        const active = desktopSidebar.current?.querySelector<HTMLElement>('[aria-current="page"]');
+        active?.focus({ preventScroll: true });
+      }
+    };
+    syncViewport();
+    mobile.addEventListener('change', syncViewport);
+    return () => mobile.removeEventListener('change', syncViewport);
+  }, [moreOpen, moreDialogRef]);
 
   useEffect(() => {
     const syncRoute = () => { setRoute(currentRoute()); setMoreOpen(false); };
@@ -48,7 +66,7 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
   ];
   return (
     <div className="ww-writer-v2 ww-writer-shell">
-      <aside className="ww-studio-sidebar" aria-label="Writer studio navigation">
+      <aside ref={desktopSidebar} className="ww-studio-sidebar" aria-label="Writer studio navigation">
         <div className="ww-studio-identity">
           <ResilientImage src={currentUser?.avatarUrl} alt="" fallbackLabel={currentUser?.name || 'Writer'} className="ww-studio-avatar" />
           <div><strong>{currentUser?.name || 'Your studio'}</strong><small>Writer studio</small></div>

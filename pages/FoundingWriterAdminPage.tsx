@@ -44,6 +44,7 @@ const ReviewCard: React.FC<{
   };
 
   const save = async () => {
+    if (saving) return;
     setSaving(true);
     setMessage('');
     try {
@@ -87,10 +88,11 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Pasted writing sample</dt><dd>{application.pastedWritingSample || 'Not provided'}</dd></div>
         </dl>
         <div className="fw-admin-review">
-          <label className="fw-field">Application status<select value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-          <label className="fw-field">Admin notes <small>Private</small><textarea maxLength={3000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
+          <label className="fw-field">Application status<select disabled={saving} value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label className="fw-field">Admin notes <small>Private</small><textarea readOnly={saving} maxLength={3000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
           <button className="fw-primary-button" type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
+        {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
         {message && <p className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error'} role="status">{message}</p>}
       </div>
     </details>

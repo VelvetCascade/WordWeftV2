@@ -214,6 +214,7 @@ const CommentDrawer: React.FC<{
     onClose: () => void;
     comments: Comment[];
     commentsLoading: boolean;
+    commentsConfirmed: boolean;
     commentsError: string;
     onRetryComments: () => void;
     chapterKey: string;
@@ -227,7 +228,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [missingPassage, setMissingPassage] = useState<number | null>(null);
     useEffect(() => { setMissingPassage(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -269,6 +270,9 @@ const CommentDrawer: React.FC<{
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
     const openedCommentFocus = useRef<string | null>(null);
+    const missingLinkedComment = !!initialCommentId && commentsConfirmed && !commentsLoading && !commentsError
+        && !comments.some(comment => comment.id === initialCommentId);
+    const missingLinkedCommentRef = useRef<HTMLParagraphElement>(null);
     useEffect(() => {
         if (!isOpen || !initialCommentId) {
             openedCommentFocus.current = null;
@@ -276,7 +280,8 @@ const CommentDrawer: React.FC<{
         }
         const focusScope = JSON.stringify([chapterKey, initialCommentId]);
         if (openedCommentFocus.current === focusScope || commentsLoading) return;
-        const target = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []).find(element => element.dataset.commentId === initialCommentId);
+        const target = missingLinkedComment ? missingLinkedCommentRef.current
+            : Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []).find(element => element.dataset.commentId === initialCommentId);
         if (!target) return;
         // Run after the drawer's default focus on Close.
         const frame = requestAnimationFrame(() => {
@@ -287,7 +292,7 @@ const CommentDrawer: React.FC<{
             target.focus({ preventScroll: true });
         });
         return () => cancelAnimationFrame(frame);
-    }, [isOpen, chapterKey, initialCommentId, commentsLoading, comments]);
+    }, [isOpen, chapterKey, initialCommentId, commentsLoading, missingLinkedComment, comments]);
     if (!present) return null;
 
     const scopedComments = discussionComments(comments, scope, paragraphIndex);
@@ -334,6 +339,7 @@ const CommentDrawer: React.FC<{
                     )}
 
                     {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" onClick={onRetryComments}>Retry comments</button></div>}
+                    {missingLinkedComment && <p ref={missingLinkedCommentRef} tabIndex={-1} role="status" className="reader-thread-error">This linked comment isn’t available. You can still read the chapter discussion.</p>}
                     {commentsLoading && <p role="status">Loading comments…</p>}
                     {topLevelComments.length === 0 && !commentsError && !commentsLoading ? (
                         <div className="text-center py-8 text-gray-500">
@@ -1784,6 +1790,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     return true;
                 }}
                 commentsLoading={discussionLoading}
+                commentsConfirmed={confirmedCommentsScope === commentsScope}
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}
                 chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}

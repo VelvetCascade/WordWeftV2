@@ -95,12 +95,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
     const navigateToBook = (bookId: string) => {
         onClose();
-        navigatePath(`/book/${bookId}`);
+        navigatePath(`/book/${encodeURIComponent(bookId)}`);
     };
 
     const navigateToAuthor = (authorId: string) => {
         onClose();
-        navigatePath(`/author/${authorId}`);
+        navigatePath(`/author/${encodeURIComponent(authorId)}`);
     };
 
     const navigateToFullSearch = () => {
@@ -108,6 +108,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
             onClose();
             navigatePath(`/search?q=${encodeURIComponent(query.trim())}`);
         }
+    };
+
+    const handleSuggestionLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (suggestionsPending) { event.preventDefault(); return; }
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+        const href = event.currentTarget.getAttribute('href');
+        if (!href) return;
+        event.preventDefault();
+        onClose();
+        navigatePath(href);
     };
 
     const moveKeyboardSelection = (index: number) => {
@@ -203,13 +213,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                     Books
                                 </div>
                                 {books.map((book, i) => (
-                                    <button
-                                        type="button"
+                                    <a
                                         key={book.id}
-                                        disabled={suggestionsPending}
-                                        className={`search-overlay-item ${selectedIndex === i ? 'search-overlay-item-active' : ''}`}
-                                        onClick={() => navigateToBook(book.id)}
-                                        onMouseMove={() => setSelectedIndex(i)}
+                                        href={suggestionsPending ? undefined : `/book/${encodeURIComponent(book.id)}`}
+                                        aria-disabled={suggestionsPending || undefined}
+                                        className={`search-overlay-item aria-disabled:cursor-wait ${selectedIndex === i ? 'search-overlay-item-active' : ''}`}
+                                        onClick={handleSuggestionLink}
+                                        onMouseMove={() => { if (!suggestionsPending) setSelectedIndex(i); }}
                                     >
                                         <ResilientImage
                                             src={book.coverUrl}
@@ -240,7 +250,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                         <svg className="search-overlay-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                             <path d="m9 18 6-6-6-6" />
                                         </svg>
-                                    </button>
+                                    </a>
                                 ))}
                             </div>
                         )}
@@ -258,13 +268,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                 {authors.map((author, i) => {
                                     const idx = books.length + i;
                                     return (
-                                        <button
-                                            type="button"
-                                        key={author.id}
-                                        disabled={suggestionsPending}
-                                            className={`search-overlay-item ${selectedIndex === idx ? 'search-overlay-item-active' : ''}`}
-                                            onClick={() => navigateToAuthor(author.id)}
-                                            onMouseMove={() => setSelectedIndex(idx)}
+                                        <a
+                                            key={author.id}
+                                            href={suggestionsPending ? undefined : `/author/${encodeURIComponent(author.id)}`}
+                                            aria-disabled={suggestionsPending || undefined}
+                                            className={`search-overlay-item aria-disabled:cursor-wait ${selectedIndex === idx ? 'search-overlay-item-active' : ''}`}
+                                            onClick={handleSuggestionLink}
+                                            onMouseMove={() => { if (!suggestionsPending) setSelectedIndex(idx); }}
                                         >
                                             <ResilientImage
                                                 src={author.avatarUrl}
@@ -286,7 +296,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             <svg className="search-overlay-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                                 <path d="m9 18 6-6-6-6" />
                                             </svg>
-                                        </button>
+                                        </a>
                                     );
                                 })}
                             </div>
