@@ -43,6 +43,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   };
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [lookupFailed, setLookupFailed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null);
   const didChooseInitialAttachment = useRef(false);
@@ -81,7 +83,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   useEffect(() => {
     if (editing) return;
     const controller = new AbortController();
-    setLookupLoading(true); setLookupError('');
+    setLookupLoading(true); setLookupError(''); setLookupFailed(false);
     const timeout = window.setTimeout(() => {
       const initialBookId = !query && !didChooseInitialAttachment.current ? bookId : undefined;
       api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: initialBookId }, controller.signal).then(items => {
@@ -99,10 +101,10 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
             });
           } else setLookupError('This story is not available for this format. Choose another published story.');
         }
-      }).catch(err => { if (!controller.signal.aborted) setLookupError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
+      }).catch(err => { if (!controller.signal.aborted) { setLookupError(communityError(err)); setLookupFailed(true); } }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
     }, query ? 300 : 0);
     return () => { controller.abort(); window.clearTimeout(timeout); };
-  }, [query, draft.type, bookId, editing]);
+  }, [query, draft.type, bookId, editing, lookupAttempt]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (pending) return;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
@@ -130,8 +132,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
             const first = attachmentOptions()[0];
             if (first) { event.preventDefault(); first.focus(); }
           }} placeholder="Search stories by title…" /></label>
-        {lookupLoading && <p role="status">Looking up stories…</p>}{lookupError && <p className="community-field-error" role="alert">{lookupError}</p>}
-        {!lookupLoading && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
+        {lookupLoading && <p role="status">Looking up stories…</p>}{lookupError && <div className="community-field-error" role="alert"><p>{lookupError}</p>{lookupFailed && <button type="button" className="community-button" onClick={() => setLookupAttempt(value => value + 1)}>Retry story lookup</button>}</div>}
+        {!lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
           {choices.slice(0, 8).map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => { didChooseInitialAttachment.current = true; setAttachmentNotice(''); patch({ attachment: item, chapterId: undefined }); }}>
             <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong>{item.title}</strong><small>by {item.authorName}</small></span>

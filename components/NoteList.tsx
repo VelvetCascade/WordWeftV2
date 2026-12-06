@@ -28,7 +28,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     useEffect(() => { setEditing(null); setDeleteTarget(null); setExpanded(false); setError(''); setSuccess(''); setQuery(''); }, [bookId, chapterId, ownerId]);
     useEffect(() => { if (!availableChapterId) setScope('story'); }, [availableChapterId]);
     const changeScope = (next: 'story' | 'chapter') => { setScope(next); setQuery(''); setSuccess(''); onScopeChange?.(next); };
-    const closeEditor = () => { setEditing(null); setExpanded(false); };
+    const closeEditor = () => { setEditing(null); setExpanded(false); setError(''); };
     const save = async (draft: typeof emptyNote, clear: () => void) => {
         if (!draft.content.trim() || busyAction || !editing) return;
         setBusyAction('save'); setError(''); setSuccess('');

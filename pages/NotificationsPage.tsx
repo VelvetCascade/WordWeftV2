@@ -146,6 +146,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     });
 
     const allLoadedAndRead = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0;
+    const categoryIsEmpty = !hasMore && !normalizedSearch && notifications.length > 0 && activeFilter !== 'ALL' && activeFilter !== 'UNREAD';
 
     return (
         <div className="account-v2-notifications min-h-screen flex flex-col bg-gray-50 dark:bg-dark-background transition-colors duration-300 pb-20 xl:pb-0">
@@ -281,12 +282,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : allLoadedAndRead ? 'No unread notifications' : 'No notifications yet'}
+                                {hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : allLoadedAndRead ? 'No unread notifications' : categoryIsEmpty ? 'No notifications in this category' : 'No notifications yet'}
                             </p>
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : "You're all caught up!"}
+                                {hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
                             </p>
-                            {allLoadedAndRead && <button type="button" className="ww-notification-clear-search" onClick={() => {
+                            {(allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={() => {
                                 setActiveFilter('ALL');
                                 allFilter.current?.focus({ preventScroll: true });
                             }}>View all activity</button>}
