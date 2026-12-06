@@ -19,6 +19,13 @@ const eventTimingAt = (event: GenreEvent, now: number): GenreEvent['timing'] => 
     return now < starts ? 'upcoming' : now > ends ? 'ended' : 'active';
 };
 
+const EventStoryCover = ({ coverUrl }: { coverUrl?: string | null }) => {
+    const [failed, setFailed] = useState(false);
+    return <div className="wv-event-cover" aria-hidden="true">{coverUrl && !failed
+        ? <img src={coverUrl} alt="" loading="lazy" onError={() => setFailed(true)} />
+        : <BookOpen size={22} />}</div>;
+};
+
 interface ReadingGrowthPageProps {
     currentUser: User | null;
     onSignIn: () => void;
@@ -192,7 +199,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const open = timing === 'active';
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
                         return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{timing === 'ended' ? 'Ended' : eventTimingLabel(event.startAt, event.endAt, new Date(eventClock))}</span></div><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
-                            {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><div className="wv-event-cover">{story.coverUrl ? <img src={story.coverUrl} alt={`Cover of ${story.title}`} loading="lazy" /> : <BookOpen size={22} aria-hidden="true" />}</div><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
+                            {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);

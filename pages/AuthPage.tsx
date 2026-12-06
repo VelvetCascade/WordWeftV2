@@ -195,6 +195,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const googleButtonRef = useRef<HTMLDivElement>(null);
     const [googleButtonReady, setGoogleButtonReady] = useState(false);
+    const [googleButtonTimedOut, setGoogleButtonTimedOut] = useState(false);
 
     // --- Stable refs for Google GIS callback (avoids stale closure) ---
     const googleCallbackRef = useRef<(response: any) => void>(() => {});
@@ -293,7 +294,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     // This runs whenever `view` changes so the button text updates (signin_with vs signup_with)
     useEffect(() => {
         setGoogleButtonReady(false);
+        setGoogleButtonTimedOut(false);
         if (view === 'otp' || view === 'forgot') return; // No Google button on these views
+        let waitId: number | undefined;
+        let timeoutId: number | undefined;
+        const stopWaiting = () => {
+            if (waitId !== undefined) window.clearInterval(waitId);
+            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        };
 
         const renderBtn = () => {
             if (!window.google?.accounts?.id || !googleButtonRef.current) return;
@@ -319,18 +327,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 renderBtn();
             } else {
                 // If GIS hasn't initialized yet, wait briefly then try
-                const waitId = setInterval(() => {
+                waitId = window.setInterval(() => {
                     if (googleGsiInitialized) {
+                        stopWaiting();
                         renderBtn();
-                        clearInterval(waitId);
                     }
                 }, 150);
-                // Safety: stop waiting after 5s
-                setTimeout(() => clearInterval(waitId), 5000);
+                // Tell the fallback action when this view is no longer waiting.
+                timeoutId = window.setTimeout(() => {
+                    stopWaiting();
+                    setGoogleButtonTimedOut(true);
+                }, 5000);
             }
         });
 
-        return () => cancelAnimationFrame(rafId);
+        return () => { cancelAnimationFrame(rafId); stopWaiting(); };
     }, [view]);
 
     useEffect(() => {
@@ -609,7 +620,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             {/* Google Sign-in Button Container */}
                             <div className={`ww-google-signin w-full flex justify-center mb-2 ${isLoading ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={isLoading}>
                                 <div ref={googleButtonRef} className={`w-full overflow-hidden rounded-xl ${googleButtonReady ? '' : 'absolute opacity-0 pointer-events-none'}`}></div>
-                                {!googleButtonReady && <button type="button" className="ww-google-fallback" disabled={isLoading} onClick={() => setError(import.meta.env.VITE_GOOGLE_CLIENT_ID ? 'Google sign-in is still loading. Please try again, or continue with email.' : 'Google sign-in is unavailable in this environment. You can continue with email.')}><img src="/design-v2/assets/google-mark.png" alt="" width={20} height={20} /> Continue with Google</button>}
+                                {!googleButtonReady && <button type="button" className="ww-google-fallback" disabled={isLoading} onClick={() => setError(!import.meta.env.VITE_GOOGLE_CLIENT_ID ? 'Google sign-in is unavailable in this environment. You can continue with email.' : googleButtonTimedOut ? 'Google sign-in didn’t load. Continue with email, or reload the page to try Google again.' : 'Google sign-in is still loading. Please try again, or continue with email.')}><img src="/design-v2/assets/google-mark.png" alt="" width={20} height={20} /> Continue with Google</button>}
                             </div>
 
                             <div className="flex items-center my-6">
