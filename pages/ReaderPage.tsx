@@ -947,7 +947,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div className="reader-toc-overall"><span style={{ width: `${readingProgress?.overallProgress ?? 0}%` }} /></div>
                     <ul className="reader-toc-list">
                         {book.chapters.map((chap, index) => {
-                            const completed = (readingProgress?.chapters?.[chap.id]?.progress ?? 0) >= 90;
+                            const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
+                            const completed = chapterProgress >= 90;
                             return <li key={chap.id}>
                                 <button
                                     onClick={() => {
@@ -960,7 +961,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     data-dialog-focus={index === currentChapterIndex && chap.status === 'published' ? true : undefined}
                                 >
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : 'Unread'} · {chap.likesCount} likes{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : 'Unread'} · {chap.likesCount} likes{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                                 </button>
                             </li>;

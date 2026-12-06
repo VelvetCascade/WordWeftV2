@@ -395,7 +395,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const handleCopyLink = async () => {
         setCopyError('');
         try { await navigator.clipboard.writeText(publicUrl); setCopied(true); }
-        catch { setCopyError('Your browser could not copy the link. Select the link below to copy it manually.'); }
+        catch { setCopied(false); setCopyError('Your browser could not copy the link. Select the link to copy it manually.'); }
     };
 
     const shareLinks = {
