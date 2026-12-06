@@ -221,6 +221,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const impactVersionRef = useRef(-1);
     const publicationReviewAttempt = useRef(0);
     const [reviewLoading, setReviewLoading] = useState(false);
+    const [reviewError, setReviewError] = useState('');
     const [releaseConfirmed, setReleaseConfirmed] = useState(false);
     const isSavingRef = useRef(false);
     const queuedSaveRef = useRef<{ status: 'draft' | 'published' | 'preserve'; content: string; title: string } | null>(null);
@@ -243,6 +244,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         publicationReviewAttempt.current++;
         setIsPublishReviewOpen(false);
         setReviewLoading(false);
+        setReviewError('');
     };
     const publishDialogRef = useDialog(isPublishReviewOpen, closePublicationReview, publishState !== 'publishing');
     const focusChapterSearchOnOpen = useRef(false);
@@ -746,7 +748,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
     const openPublicationReview = async () => {
         const attempt = ++publicationReviewAttempt.current;
-        setIsPublishReviewOpen(true); setArtworkConfirmed(false); setReleaseConfirmed(false); setPublicationImpact(null); setReviewLoading(true);
+        setIsPublishReviewOpen(true); setArtworkConfirmed(false); setReleaseConfirmed(false); setPublicationImpact(null); setReviewLoading(true); setReviewError('');
         try {
             if (isSavingRef.current) throw new Error('Wait for the current save to finish, then refresh the release review.');
             await handleSave('preserve', content, title.trim() || `Chapter ${chapterNumber}`);
@@ -756,9 +758,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             const impact = await api.getPublicationImpact(bookId, chapterId);
             if (attempt !== publicationReviewAttempt.current) return;
             if (version !== editVersionRef.current) throw new Error('Your draft changed. Refresh the review before publishing.');
-            impactVersionRef.current = version; setPublicationImpact(impact); setSaveError('');
+            impactVersionRef.current = version; setPublicationImpact(impact);
         } catch (error) {
-            if (attempt === publicationReviewAttempt.current) setSaveError(error instanceof Error ? error.message : 'Could not review this release.');
+            if (attempt === publicationReviewAttempt.current) setReviewError(error instanceof Error ? error.message : 'Could not review this release.');
         } finally {
             if (attempt === publicationReviewAttempt.current) setReviewLoading(false);
         }
@@ -904,12 +906,12 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                             <h3>{publicationImpact.chapters.length} {publicationImpact.chapters.length === 1 ? 'chapter' : 'chapters'} in this release</h3>
                             <p>{publicationImpact.storyBecomesPublic ? 'Your private story becomes public and can appear in discovery.' : 'Your story stays public. Readers will see these released versions immediately.'}</p>
                             <p>Story age rating after release: <strong>{publicationImpact.resultingAgeRating.replaceAll('_', ' ').toLowerCase()}</strong>{publicationImpact.resultingAgeRating !== book.ageRating && ' · This raises the story’s rating.'}</p>
-                            <ReleaseChangesList bookId={bookId} releaseChapterId={chapterId} impact={publicationImpact} disabled={publishState === 'publishing'} onStale={message => { setSaveError(message); setPublicationImpact(null); setReleaseConfirmed(false); setArtworkConfirmed(false); }} />
+                            <ReleaseChangesList bookId={bookId} releaseChapterId={chapterId} impact={publicationImpact} disabled={publishState === 'publishing'} onStale={message => { setReviewError(message); setPublicationImpact(null); setReleaseConfirmed(false); setArtworkConfirmed(false); }} />
                             <label className="ww-editor-artwork-check"><input type="checkbox" checked={releaseConfirmed} onChange={event => setReleaseConfirmed(event.target.checked)} />I approve every chapter, visibility change, rating and schedule change listed above.</label>
                             <label className="ww-editor-artwork-check"><input type="checkbox" checked={artworkConfirmed} onChange={event => setArtworkConfirmed(event.target.checked)} />Artwork in this story is mine or used with permission.</label>
                             <p className="ww-editor-publication-note">A new story or chapter release notifies followers. Publishing updates to an already published chapter does not send another notification. Sharing a community release is a separate action.</p>
                         </>}
-                        {saveError && <p className="ww-studio-alert" role="alert">{saveError}</p>}
+                        {(reviewError || saveError) && <p className="ww-studio-alert" role="alert">{reviewError || saveError}</p>}
                         <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" disabled={!artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
                     </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button className="ww-studio-text-link" onClick={() => { closePublicationReview(); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
                 </div>

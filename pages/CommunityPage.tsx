@@ -105,7 +105,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         <div className="community-sidebar-footer"><button type="button" onClick={() => { document.querySelector('[aria-label="Explore circles"]')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); }}>Explore circles <ArrowUpRight size={15} /></button><a href="/safety">Community guidelines <ArrowUpRight size={13} /></a><p>A little kindness makes a better story.</p></div>
       </aside>
       <div className="community-main">
-        <div className="community-mobile-circles"><label>Explore a circle<select value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circles.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label></div>
+        <div className="community-mobile-circles"><label>Explore a circle<select value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : 'Circle unavailable'}</option>}{circles.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label></div>
         {circle && <details key={circle.id} className="community-compact-rules">
           <summary>Circle rules</summary>
           <div className="community-rules">{localRules}</div>

@@ -630,6 +630,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const [posterTheme, setPosterTheme] = useState<PosterTheme>('midnight');
     const [isGenerating, setIsGenerating] = useState(false);
     const [imageExportError, setImageExportError] = useState('');
+    const [imageExportNotice, setImageExportNotice] = useState('');
+    const imageExportAttempt = useRef(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || storyShareUrl(book.id);
@@ -662,11 +664,12 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             setCopied(false);
             setCopyError('');
             setImageExportError('');
+            setImageExportNotice('');
             setNativeShareError('');
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
-        return () => { copyAttempt.current += 1; };
+        return () => { copyAttempt.current += 1; imageExportAttempt.current += 1; };
     }, [isOpen, initialTab, quickShareOnly, publicUrl]);
 
     // Draw poster/quote card whenever relevant state changes
@@ -744,6 +747,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
     const handleDownloadCanvas = async (canvas: HTMLCanvasElement | null, filenamePrefix: string) => {
         setImageExportError('');
+        setImageExportNotice('');
+        const attempt = ++imageExportAttempt.current;
         if (!canvas) {
             setImageExportError('The image isn’t ready to download. Try again.');
             return;
@@ -764,7 +769,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         return;
                     }
                 } catch (e) {
-                    console.log('Web share not supported or cancelled', e);
+                    if ((e as { name?: string } | null)?.name === 'AbortError') {
+                        if (attempt === imageExportAttempt.current) setImageExportNotice('Sharing canceled. No card was downloaded.');
+                        return;
+                    }
+                    console.log('Web share not supported', e);
                 }
             }
 
@@ -979,6 +988,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 />
                             </div>
 
+                            {imageExportNotice && <p role="status" className="mt-3 w-full rounded-lg border border-gray-200 dark:border-dark-border p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportNotice}</p>}
                             {imageExportError && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
                             <button
                                 onClick={() => handleDownloadCanvas(quoteCanvasRef.current, 'quote')}
