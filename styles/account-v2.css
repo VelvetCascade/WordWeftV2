@@ -178,3 +178,5 @@
 .account-v2-notifications .ww-notification-list .ww-notification-load-more:focus-visible {
     outline-offset: -4px;
 }
+
+.v2-route-surface :is(h1,h2)[data-profile-retry-focus="true"][tabindex="-1"]:focus{outline:2px solid var(--account-teal, #28675e);outline-offset:4px;border-radius:3px}

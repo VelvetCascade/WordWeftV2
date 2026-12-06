@@ -2,7 +2,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { CalendarDays as CalendarIcon, MapPin as MapPinIcon, Link as LinkIcon, Feather as QuillIcon, Search } from 'lucide-react';
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { Author, Book, User } from '../types';
 import { CommunityFeed } from '../components/community/CommunityFeed';
 import { CommunitySession } from '../components/community/CommunityShared';
@@ -58,6 +58,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
+    const retryProfileFocus = useRef<{ authorId: string; trigger: HTMLButtonElement } | null>(null);
+    const retryProfileButton = useRef<HTMLButtonElement>(null);
+    const authorResultHeading = useRef<HTMLHeadingElement>(null);
     const [isFollowLoading, setIsFollowLoading] = useState(false);
     const [followError, setFollowError] = useState('');
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
@@ -90,6 +93,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         }).finally(() => { if (active) setIsLoading(false); });
         return () => { active = false; };
     }, [authorId, loadAttempt]);
+
+    useEffect(() => {
+        const retry = retryProfileFocus.current;
+        if (isLoading || !retry) return;
+        retryProfileFocus.current = null;
+        if (retry.authorId !== authorId || (document.activeElement !== retry.trigger && document.activeElement !== document.body)) return;
+        const target = loadError ? retryProfileButton.current : authorResultHeading.current;
+        if (!loadError) target?.setAttribute('data-profile-retry-focus', 'true');
+        target?.focus();
+    }, [authorId, isLoading, loadError]);
 
     useEffect(() => {
         let active = true;
@@ -187,7 +200,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 <ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" />
                 <h2 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich">This profile couldn’t be loaded.</h2>
                 <p className="max-w-md text-text-body dark:text-dark-text-body">{loadError}</p>
-                <button onClick={() => setLoadAttempt(value => value + 1)} className="bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">Try again</button>
+                <button ref={retryProfileButton} onClick={event => {
+                    retryProfileFocus.current = event.detail === 0 ? { authorId, trigger: event.currentTarget } : null;
+                    setLoadAttempt(value => value + 1);
+                }} className="bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">Try again</button>
             </div>
         );
     }
@@ -196,7 +212,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return (
             <div className="min-h-screen flex flex-col items-center justify-center gap-4">
                 <Search className="h-12 w-12 text-accent" aria-hidden="true" />
-                <h2 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich">Author Not Found</h2>
+                <h2 ref={authorResultHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Author Not Found</h2>
                 <p className="text-text-body dark:text-dark-text-body">This profile doesn't exist or may have been removed.</p>
                 <button onClick={() => window.location.hash = '/'} className="mt-4 bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">
                     Go Home
@@ -258,7 +274,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <p className="ww-author-eyebrow">{listedBooks.length ? 'Writer profile' : 'Public profile'}</p>
                             {(author.communityBadges?.length || author.communityInterests?.length) ? <div className="community-author-identity">{author.communityBadges?.map(badge => <span key={badge}>{badge === 'VERIFIED_CREATOR' ? 'Verified creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial staff' : 'Community moderator'}</span>)}{author.communityInterests?.map(interest => <span key={interest}>{({ READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' })[interest]}</span>)}</div> : null}
                             <div className="ww-author-title-row flex flex-col md:flex-row items-center md:items-start gap-4 mb-3">
-                                <h1 className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight">
+                                <h1 ref={authorResultHeading} tabIndex={-1} className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                                     {author.name}
                                 </h1>
                                 {isOwnProfile ? <a href="/edit-profile" className="ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl transition-all">Edit profile</a> : <button

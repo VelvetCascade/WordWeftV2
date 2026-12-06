@@ -66,6 +66,10 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
     const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
+    const joinedAt = new Date(user.joinDate);
+    const joinedDateLabel = user.joinDate && Number.isFinite(joinedAt.getTime())
+        ? joinedAt.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+        : null;
 
     useEffect(() => {
         let active = true;
@@ -101,7 +105,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                     <h1 className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{user.name}</h1>
                                     <p className="max-w-2xl break-words text-lg leading-relaxed text-text-body dark:text-dark-text-body">{user.bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        <p>Joined {new Date(user.joinDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}</p>
+                                        {joinedDateLabel && <p>Joined {joinedDateLabel}</p>}
                                         {user.location && <p>Based in {user.location}</p>}
                                         {user.website && <a href={user.website.startsWith('http') ? user.website : `https://${user.website}`} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{user.website.replace(/^https?:\/\//, '')}</a>}
                                     </div>

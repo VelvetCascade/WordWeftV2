@@ -1670,7 +1670,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         locked
                         bookTitle={book.title}
                         onAuthenticate={handleAuthenticate}
-                        onReadPreview={book.chapters[0] ? () => goToChapter(0) : undefined}
+                        onReadPreview={book.chapters[0] ? keyboard => goToChapter(0, keyboard) : undefined}
                     />
                 ) : null}
 

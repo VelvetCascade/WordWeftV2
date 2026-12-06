@@ -268,7 +268,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const shortcuts = (event: KeyboardEvent) => {
             if (event.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
             if (!(event.metaKey || event.ctrlKey)) return;
-            if (event.shiftKey && event.key.toLowerCase() === 'f') { event.preventDefault(); setIsFocusMode(value => !value); }
+            if (event.shiftKey && event.key.toLowerCase() === 'f') { event.preventDefault(); if (!event.repeat) setIsFocusMode(value => !value); }
             if (!event.shiftKey && event.key.toLowerCase() === 'j') { event.preventDefault(); setMobilePanel('chapters'); }
         };
         window.addEventListener('keydown', shortcuts);
