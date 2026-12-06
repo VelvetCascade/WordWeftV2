@@ -237,6 +237,7 @@
 .reader-experience.reader-v2 .reader-chapter-intro::after { display: none; }
 .reader-experience.reader-v2 .reader-chapter-intro > span { color: var(--reader-muted); font: 600 10px/1.5 Rubik, sans-serif; letter-spacing: .12em; }
 .reader-experience.reader-v2 .reader-chapter-intro h1 { max-width: 680px; text-align: left; font: 700 clamp(34px, 4.3vw, 47px)/1.16 'WordWeft Serif', Georgia, serif !important; letter-spacing: -.035em !important; margin: 24px 0 20px; color: var(--reader-ink) !important; }
+.reader-experience.reader-v2 .reader-chapter-intro h1[data-keyboard-entry]:focus { outline: 2px solid var(--reader-accent); outline-offset: 4px; }
 .reader-experience.reader-v2 .reader-chapter-meta { justify-content: start; font: 400 11px Rubik, sans-serif; }
 .reader-experience.reader-v2 .reader-copy.reader-font-literary { font-family: 'WordWeft Serif', Georgia, serif !important; letter-spacing: 0; }
 .reader-experience.reader-v2 .reader-copy.reader-font-modern { font-family: Rubik, sans-serif !important; letter-spacing: 0; }

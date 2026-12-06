@@ -863,7 +863,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [isTocVisible, currentUser?.id, bookId]);
 
 
-    const goToChapter = (index: number) => {
+    const keyboardChapterTarget = useRef<string | null>(null);
+    const chapterHeadingRef = useRef<HTMLHeadingElement>(null);
+    const goToChapter = (index: number, focusHeading = false) => {
         if (!book || index === currentChapterIndex || index < 0 || index >= book.chapters.length) return;
         saveProgress();
         trackEvent('reading', 'chapter_navigate', index > currentChapterIndex ? 'next' : 'prev', undefined, { bookId: book.id, fromChapter: currentChapterIndex, toChapter: index });
@@ -871,6 +873,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setResumedChapterId(null);
         setResumeAnnouncement('');
         setChapterLikeError('');
+        keyboardChapterTarget.current = focusHeading ? book.chapters[index].id : null;
         setCurrentChapterIndex(index);
         replaceReaderChapter(book.id, index, book.chapters[index].id);
     };
@@ -1098,6 +1101,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => window.clearTimeout(timer);
     }, [chapterContent?.chapterId, chapterContent?.access, isChapterLoading]);
 
+    useEffect(() => {
+        if (!keyboardChapterTarget.current || isChapterLoading || isLoading || keyboardChapterTarget.current !== chapterContent?.chapterId) return;
+        keyboardChapterTarget.current = null;
+        if (!disclaimerRequired || readOptionalSessionValue(disclaimerKey) === 'accepted') {
+            const heading = chapterHeadingRef.current;
+            if (heading) {
+                heading.dataset.keyboardEntry = 'true';
+                heading.focus({ preventScroll: true });
+            }
+        }
+    }, [chapterContent?.chapterId, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey]);
+
     if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapter?.title} />;
     if (!book || !chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
     if (!chapterContent) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
@@ -1309,7 +1324,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             >
                 <div className="reader-chapter-intro">
                     <span>{book.genres[0] && `${book.genres[0]} · `}Chapter {currentChapterIndex + 1}{chapterContent.access !== 'AUTH_REQUIRED' && ` · ${readingEstimateLabel}`}</span>
-                    <h1>{chapter.title}</h1>
+                    <h1 ref={chapterHeadingRef} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }}>{chapter.title}</h1>
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
                     ) : (
@@ -1348,7 +1363,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <p>{nextReleasedIndex >= 0 ? 'The next chapter is ready when you are.' : storyComplete ? `You reached the final page of ${book.author.name}'s story.` : allReleasedRead ? 'Your place is here when the next chapter arrives.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
                     <div className="reader-end-primary-actions">
                         {nextReleasedIndex >= 0 ? (
-                            <button onClick={() => goToChapter(nextReleasedIndex)}>Read next chapter <ChevronRightIcon className="w-5 h-5" /></button>
+                            <button onClick={event => goToChapter(nextReleasedIndex, event.detail === 0)}>Read next chapter <ChevronRightIcon className="w-5 h-5" /></button>
                         ) : (
                             <button onClick={handleReturnToStory}>Return to story <ChevronRightIcon className="w-5 h-5" /></button>
                         )}

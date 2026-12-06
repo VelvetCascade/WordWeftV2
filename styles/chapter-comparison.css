@@ -19,7 +19,9 @@
 .ww-diff-row, .ww-diff-column-labels { display: grid; grid-template-columns: 34px 34px 22px minmax(0,1fr); }
 .ww-diff-row { border-top: 1px solid color-mix(in srgb, var(--ww-line) 40%, transparent); }
 .ww-diff-column-labels { position: sticky; top: 0; background: var(--ww-canvas); color: var(--ww-muted); font-size: 10px; z-index: 1; padding-block: 6px; }
-.ww-diff-column-labels > span { padding-inline: 4px; }.ww-diff-column-labels > span:last-child { padding-left: 10px; }
+.ww-diff-column-labels > span { padding-inline: 4px; }
+.ww-diff-column-labels > span:nth-child(-n+2) { padding-inline: 0; text-align: center; white-space: nowrap; }
+.ww-diff-column-labels > span:last-child { padding-left: 10px; }
 .ww-chapter-diff .ww-diff-number { text-align: right; font: 400 10px/1.6 ui-monospace, monospace; padding: 12px 4px; color: var(--ww-muted); user-select: none; }
 .ww-diff-sign { text-align: center; font: 600 14px/1.6 ui-monospace, monospace; flex-shrink: 0; }
 .ww-diff-row > .ww-diff-sign { padding-top: 10px; }
