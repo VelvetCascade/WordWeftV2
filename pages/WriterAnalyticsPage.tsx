@@ -30,6 +30,9 @@ export const WriterAnalyticsPage: React.FC = () => {
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
     const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
     const [storyOptions, setStoryOptions] = useState<WriterStoryAnalytics[]>([]);
+    const [storyListState, setStoryListState] = useState<'idle' | 'loading' | 'failed' | 'ready'>('idle');
+    const [storyListAttempt, setStoryListAttempt] = useState(0);
+    const storyListReady = storyListState === 'ready';
     const [selectedBookId, setSelectedBookId] = useState(() => new URLSearchParams(window.location.search).get('book') || '');
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
@@ -44,11 +47,16 @@ export const WriterAnalyticsPage: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (!selectedBookId || storyOptions.length) return;
+        if (!selectedBookId || storyListReady) return;
         let active = true;
-        api.getWriterAnalytics().then(result => { if (active) setStoryOptions(result.stories); }).catch(() => {});
+        setStoryListState('loading');
+        api.getWriterAnalytics().then(result => {
+            if (!active) return;
+            setStoryOptions(result.stories);
+            setStoryListState('ready');
+        }).catch(() => { if (active) setStoryListState('failed'); });
         return () => { active = false; };
-    }, [selectedBookId, refreshKey]);
+    }, [selectedBookId, refreshKey, storyListAttempt, storyListReady]);
 
     useEffect(() => {
         let active = true;
@@ -61,7 +69,12 @@ export const WriterAnalyticsPage: React.FC = () => {
                 setAnalytics(result);
                 setLoadedBookId(selectedBookId);
                 setLastLoadedAt(new Date().toISOString());
-                setStoryOptions(previous => selectedBookId && previous.length ? previous : result.stories);
+                if (!selectedBookId) {
+                    setStoryOptions(result.stories);
+                    setStoryListState('ready');
+                } else {
+                    setStoryOptions(previous => previous.length ? previous : result.stories);
+                }
             })
             .catch(failure => {
                 if (!active) return;
@@ -117,6 +130,8 @@ export const WriterAnalyticsPage: React.FC = () => {
             </header>
             <div className="ww-analytics-feedback" aria-live="polite">
                 {isLoading && <p role="status">Gathering your reader signals…</p>}
+                {selectedBookId && storyListState === 'failed' && <p role="alert">The full story list could not load. <button type="button" onClick={() => setStoryListAttempt(value => value + 1)}>Retry story list</button></p>}
+                {selectedBookId && storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
                 {error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}
                 {error && lastLoadedAt && loadedBookId === selectedBookId && storyOptions.length > 0 && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time>.</p>}
             </div>

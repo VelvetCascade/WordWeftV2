@@ -58,6 +58,20 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     }, [isOpen, userId, type, retry]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    const retryFocus = useRef<{ trigger: HTMLButtonElement; userId: string; type: typeof type } | null>(null);
+    useEffect(() => {
+        const pending = retryFocus.current;
+        if (!pending) return;
+        if (!isOpen || pending.userId !== userId || pending.type !== type) {
+            retryFocus.current = null;
+            return;
+        }
+        if (isLoading) return;
+        retryFocus.current = null;
+        if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
+        dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]')?.focus();
+    }, [dialogRef, error, isLoading, isOpen, type, userId, users]);
+
 
     const handleFollowToggle = async (user: Author, trigger: HTMLButtonElement, keyboard: boolean) => {
         if (!viewerId) { onClose(); onSignIn(); return; }
@@ -115,14 +129,17 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     {isLoading ? (
                         <div className="p-8 text-center text-gray-500" role="status">Loading connections…</div>
                     ) : error ? (
-                        <div className="p-8 text-center" role="alert"><p className="text-sm text-danger">{error}</p><button type="button" className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={() => setRetry(value => value + 1)}>Try again</button></div>
+                        <div className="p-8 text-center" role="alert"><p className="text-sm text-danger">{error}</p><button type="button" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
+                            retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
+                            setRetry(value => value + 1);
+                        }}>Try again</button></div>
                     ) : users.length === 0 ? (
-                        <div className="p-8 text-center text-gray-500">{type === 'followers' ? 'No followers yet. Your people will find you.' : 'No writers followed yet. Explore a profile to get started.'}</div>
+                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 focus:outline focus:outline-2 focus:outline-inset">{type === 'followers' ? 'No followers yet. Your people will find you.' : 'No writers followed yet. Explore a profile to get started.'}</div>
                     ) : (
                         <div className="space-y-1">
-                            {users.map(user => (
+                            {users.map((user, index) => (
                                 <React.Fragment key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
-                                    <a className="ww-connection-profile" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
+                                    <a data-connection-retry-result={index === 0 ? true : undefined} className="ww-connection-profile focus:outline focus:outline-2 focus:outline-offset-2" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
                                         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
                                         event.preventDefault();
                                         onClose();

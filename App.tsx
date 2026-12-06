@@ -8,6 +8,7 @@ import { WriterLayout } from './components/WriterLayout';
 import { OptionalSurfaceBoundary, PageErrorBoundary, RouteSurface } from './components/RouteSurface';
 import { readOptionalValue, writeOptionalValue, removeOptionalValue } from './utils/optionalStorage';
 import { isQuietJourney } from './utils/onboarding';
+import { readHistoryState, updateHistoryState } from './utils/historyEntryState';
 const HomePage = lazy(() => import('./pages/HomePage').then(module => ({ default: module.HomePage })));
 const CategoryPage = lazy(() => import('./pages/CategoryPage').then(module => ({ default: module.CategoryPage })));
 const BookDetailsPage = lazy(() => import('./pages/BookDetailsPage').then(module => ({ default: module.BookDetailsPage })));
@@ -83,7 +84,7 @@ export type Page =
   | { name: 'profile' }
   | { name: 'library' }
   | { name: 'auth' }
-  | { name: 'author'; authorId: string }
+  | { name: 'author'; authorId: string; returnContext?: { tab?: 'published' | 'about' | 'posts'; pageNumber: number } }
   | { name: 'community'; circleSlug?: string; query?: string }
   | { name: 'community-post'; postId: string; commentFragment?: string }
   | { name: 'edit-profile' }
@@ -152,7 +153,16 @@ const App: React.FC = () => {
       case 'writer-settings': window.location.hash = '/edit-profile'; break;
       case 'discovery-landing': case 'public-catalog': window.location.hash = target.path; break;
       case 'genre-page': window.location.hash = `/genre/${encodeURIComponent(target.genre)}`; break;
-      case 'author': window.location.hash = `/author/${target.authorId}`; break;
+      case 'author': {
+        if (!target.returnContext) { window.location.hash = `/author/${target.authorId}`; break; }
+        const base = `/author/${encodeURIComponent(target.authorId)}`;
+        const { pageNumber, tab } = target.returnContext;
+        navigatePath(base + (pageNumber > 1 ? `?page=${pageNumber}` : ''));
+        if (tab && window.location.pathname === base) {
+          updateHistoryState({ wordWeftAuthor: { authorId: target.authorId, tab } });
+        }
+        break;
+      }
       case 'community': window.location.hash = `/community${target.circleSlug ? `/circle/${encodeURIComponent(target.circleSlug)}` : ''}${target.query ? `?${target.query}` : ''}`; break;
       case 'community-post': navigatePath(`/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`); break;
       case 'profile': window.location.hash = '/profile'; break;
@@ -568,7 +578,14 @@ const App: React.FC = () => {
               followingCount: Math.max(0, (current.followingCount ?? current.following.length) + (following ? 1 : -1))
             };
           });
-        }} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
+        }} onSignIn={() => {
+          const entry = readHistoryState().wordWeftAuthor;
+          const tab = entry?.authorId === page.authorId && (entry.tab === 'published' || entry.tab === 'about' || entry.tab === 'posts') ? entry.tab : undefined;
+          const currentRoute = parseRoute(window.location.pathname + window.location.search);
+          const pageNumber = currentRoute.kind === 'author' && currentRoute.id === page.authorId ? currentRoute.page || 1 : 1;
+          setIntendedPage({ ...page, returnContext: { tab, pageNumber } });
+          navigatePath('/auth');
+        }} />;
       case 'community':
         return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'community-post':
