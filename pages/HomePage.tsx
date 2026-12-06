@@ -35,6 +35,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
   const requestGateRef = useRef(createLatestRequestGate());
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
 
   const hasCurrentResults = !isLoading && !searchError && resultQuery === query.trim();
   const totalResults = hasCurrentResults ? books.length + authors.length : 0;
@@ -124,15 +125,26 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     }
   };
 
+  const moveKeyboardSelection = (index: number) => {
+    setSelectedIndex(index);
+    const list = suggestionsRef.current;
+    const option = list?.querySelectorAll<HTMLElement>('.hero-search-item')[index];
+    if (!list || !option) return;
+    const viewport = list.getBoundingClientRect();
+    const row = option.getBoundingClientRect();
+    if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
+    else if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // IME uses Enter and arrows to pick a candidate before text is committed.
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex(prev => Math.min(prev + 1, totalResults - 1));
+      moveKeyboardSelection(Math.min(selectedIndex + 1, totalResults - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex(prev => Math.max(prev - 1, -1));
+      moveKeyboardSelection(Math.max(selectedIndex - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (selectedIndex >= 0 && selectedIndex < totalResults) {
@@ -194,7 +206,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
           {/* Inline Autocomplete Dropdown */}
           {showDropdown && (
-            <div className="hero-search-dropdown">
+            <div className="hero-search-dropdown" ref={suggestionsRef}>
               {isLoading && (
                 <div className="hero-search-loading" role="status">
                   <div className="search-overlay-spinner" />
@@ -214,7 +226,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                       key={book.id}
                       className={`hero-search-item ${selectedIndex === i ? 'hero-search-item-active' : ''}`}
                       onClick={() => navigateToBook(book.id)}
-                      onMouseEnter={() => setSelectedIndex(i)}
+                      onMouseMove={() => setSelectedIndex(i)}
                     >
                       <ResilientImage
                         src={book.coverUrl}
@@ -262,7 +274,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                         key={author.id}
                         className={`hero-search-item ${selectedIndex === idx ? 'hero-search-item-active' : ''}`}
                         onClick={() => navigateToAuthor(author.id)}
-                        onMouseEnter={() => setSelectedIndex(idx)}
+                        onMouseMove={() => setSelectedIndex(idx)}
                       >
                         <ResilientImage
                           src={author.avatarUrl}

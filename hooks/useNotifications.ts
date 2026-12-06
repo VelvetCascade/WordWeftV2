@@ -15,6 +15,7 @@ interface UseNotificationsReturn {
     loadMore: () => void;
     markAsRead: (id: string) => void;
     markAllAsRead: () => void;
+    isMarkingAllRead: boolean;
     dismissToast: () => void;
     refresh: () => void;
 }
@@ -35,6 +36,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     notificationsRef.current = notifications;
     const pendingRead = useRef(new Set<string>());
     const pendingAllRead = useRef(false);
+    const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
 
     const identity = `${isLoggedIn}:${ownerId}`;
     const identityRef = useRef(identity);
@@ -87,7 +89,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     // Initial load
     useEffect(() => {
         stateOwnerRef.current = identity;
-        notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false;
+        notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
         setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setUnreadCountStatus('loading'); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
@@ -195,6 +197,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (pendingAllRead.current || pendingRead.current.size) return;
         const generation = generationRef.current;
         pendingAllRead.current = true;
+        setIsMarkingAllRead(true);
+        setError(previous => previous === 'Notifications could not be marked as read. Try again.' ? '' : previous);
         const changed = new Set(notificationsRef.current.filter(n => !n.read).map(n => n.id));
         notificationsRef.current = notificationsRef.current.map(n => ({ ...n, read: true }));
         setNotifications(notificationsRef.current);
@@ -205,8 +209,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             if (generation !== generationRef.current) return;
             setNotifications(prev => prev.map(n => changed.has(n.id) ? { ...n, read: false } : n));
             await fetchUnreadCount();
-            setError('Notifications could not be marked as read. Try again.');
-        } finally { if (generation === generationRef.current) pendingAllRead.current = false; }
+            if (generation === generationRef.current) setError('Notifications could not be marked as read. Try again.');
+        } finally { if (generation === generationRef.current) { pendingAllRead.current = false; setIsMarkingAllRead(false); } }
     }, [fetchUnreadCount]);
 
     const dismissToast = useCallback(() => {
@@ -233,6 +237,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         loadMore,
         markAsRead,
         markAllAsRead,
+        isMarkingAllRead: belongsToAccount && isMarkingAllRead,
         dismissToast,
         refresh,
     };

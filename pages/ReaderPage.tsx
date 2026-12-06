@@ -373,6 +373,23 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [readingProgress]);
     const [progressSaveState, setProgressSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const [isFocusMode, setIsFocusMode] = useState(false);
+    const focusModeReturnRef = useRef<HTMLButtonElement | null>(null);
+    const exitFocusModeRef = useRef<HTMLButtonElement>(null);
+    const moreActionsTriggerRef = useRef<HTMLButtonElement>(null);
+    const enterFocusMode = (event: React.MouseEvent<HTMLButtonElement>, returnTarget = event.currentTarget) => {
+        if (event.detail === 0) focusModeReturnRef.current = returnTarget;
+        setIsFocusMode(true);
+    };
+    useLayoutEffect(() => {
+        const returnTarget = focusModeReturnRef.current;
+        if (!returnTarget) return;
+        if (isFocusMode) {
+            exitFocusModeRef.current?.focus({ preventScroll: true });
+        } else {
+            focusModeReturnRef.current = null;
+            returnTarget.focus({ preventScroll: true });
+        }
+    }, [isFocusMode]);
     const [isToolbarVisible, setIsToolbarVisible] = useState(true);
     const [quietControls, setQuietControls] = useState(() => readOptionalValue('ww_reader_quiet_controls') === 'true');
     const [discussionCommentId, setDiscussionCommentId] = useState<string | null>(null);
@@ -1179,19 +1196,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             {isBookmarked ? <BookmarkIconSolid className="w-5 h-5 text-accent" /> : <BookmarkIcon className="w-5 h-5" />}
                         </button>
                         <button onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes"><span className="reader-aa">Aa</span></button>
-                        <button onClick={() => setIsFocusMode(true)} aria-label="Enter focus mode"><EyeIcon className="w-5 h-5" /></button>
+                        <button onClick={enterFocusMode} aria-label="Enter focus mode"><EyeIcon className="w-5 h-5" /></button>
                         <button onClick={openChapterShare} aria-label="Share chapter"><ShareIcon className="w-5 h-5" /></button>
                         <button onClick={handleReportChapter} aria-label={currentUser ? 'Report chapter' : 'Sign in to report chapter'} className="reader-report-button"><Flag className="w-4 h-4" /></button>
                         <button onClick={() => setIsTocVisible(true)} aria-label="Open table of contents"><Bars3Icon className="w-5 h-5" /></button>
-                        <button aria-label="Open saved passages and find in chapter" onClick={() => { setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" /></button><button className="reader-more-button" onClick={() => setIsReaderMoreOpen(true)} aria-label="More reader actions"><MoreHorizontal className="w-5 h-5" /></button>
+                        <button aria-label="Open saved passages and find in chapter" onClick={() => { setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" /></button><button ref={moreActionsTriggerRef} className="reader-more-button" onClick={() => setIsReaderMoreOpen(true)} aria-label="More reader actions"><MoreHorizontal className="w-5 h-5" /></button>
                     </div>
                 </div>
             </header>
 
-            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(); }} disabled={readerAccountActionPending}><BookmarkIcon className="w-5 h-5" />{!currentUser ? 'Sign in to save to library' : isBookmarked ? 'Remove from library' : 'Save to library'}</button><button onClick={() => { setIsReaderMoreOpen(false); setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={() => { setIsReaderMoreOpen(false); setIsFocusMode(true); }}><EyeIcon className="w-5 h-5" />Focus mode</button><button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button></div></div>}
+            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(); }} disabled={readerAccountActionPending}><BookmarkIcon className="w-5 h-5" />{!currentUser ? 'Sign in to save to library' : isBookmarked ? 'Remove from library' : 'Save to library'}</button><button onClick={() => { setIsReaderMoreOpen(false); setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button><button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button></div></div>}
 
             {isFocusMode && (
-                <button className="reader-focus-exit" onClick={() => setIsFocusMode(false)}>
+                <button ref={exitFocusModeRef} className="reader-focus-exit" onClick={() => setIsFocusMode(false)}>
                     Exit focus <kbd>F</kbd>
                 </button>
             )}
@@ -1434,7 +1451,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <span className="reader-dock-divider" />
                 <button aria-label="Open reading appearance settings" onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
                 <button aria-label="Open chapter discussion" onClick={() => openCommentDrawer(null)} disabled={chapterContent.access !== 'FULL'} data-label="Discuss"><ChatBubbleLeftIcon className="w-5 h-5" /></button>
-                <button aria-label="Enter focus mode" onClick={() => setIsFocusMode(true)} data-label="Focus"><EyeIcon className="w-5 h-5" /></button>
+                <button aria-label="Enter focus mode" onClick={enterFocusMode} data-label="Focus"><EyeIcon className="w-5 h-5" /></button>
             </nav> : null}
 
             {chapterContent.access === 'FULL' ? <CommentDrawer

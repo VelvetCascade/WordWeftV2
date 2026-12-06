@@ -18,6 +18,7 @@ interface NotificationsPageProps {
     notifications: AppNotification[];
     onMarkRead: (id: string) => void;
     onMarkAllRead: () => void;
+    isMarkingAllRead: boolean;
     unreadCount: number;
     unreadCountStatus: 'loading' | 'known' | 'unavailable';
     hasMore: boolean;
@@ -83,7 +84,7 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
-    onMarkAllRead, unreadCount, unreadCountStatus, hasMore, onLoadMore, isLoading, error, onRetry,
+    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
     const [activeFilter, setActiveFilter] = useState('ALL');
     const [verticalFilters, setVerticalFilters] = useState(() => window.matchMedia('(min-width: 1000px)').matches);
@@ -165,11 +166,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     </div>
                     <div className="flex flex-wrap gap-2">
                         <button
-                                disabled={unreadCount === 0}
+                                disabled={isMarkingAllRead || unreadCount === 0}
+                                aria-busy={isMarkingAllRead}
                                 onClick={onMarkAllRead}
                                 className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md"
                             >
-                                <CheckCheck size={17} aria-hidden="true" /> {unreadCount ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
+                                <CheckCheck size={17} aria-hidden="true" /> {isMarkingAllRead ? 'Marking as read…' : unreadCount ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
                             </button>
                         <button
                             onClick={() => setShowSettings(!showSettings)}

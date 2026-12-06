@@ -575,6 +575,7 @@ const App: React.FC = () => {
           onMarkAllRead={notif.markAllAsRead}
           unreadCount={notif.unreadCount}
           unreadCountStatus={notif.unreadCountStatus}
+          isMarkingAllRead={notif.isMarkingAllRead}
           hasMore={notif.hasMore}
           onLoadMore={notif.loadMore}
           isLoading={notif.isLoading}
