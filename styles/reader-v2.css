@@ -744,3 +744,5 @@
   color: var(--reader-ink); box-shadow: var(--reader-shadow); font: 500 13px/1.5 Rubik, sans-serif;
   text-align: center; pointer-events: none;
 }
+
+.footnote-popup[data-keyboard-entry]:focus { outline: 2px solid var(--reader-accent, currentColor); outline-offset: 3px; }

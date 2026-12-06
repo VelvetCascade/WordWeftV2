@@ -8,6 +8,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
     const markerRef = useRef<HTMLSpanElement>(null);
     const popupRef = useRef<HTMLSpanElement>(null);
     const popupId = useId();
+    const focusScrollableOnOpen = useRef(false);
 
     useEffect(() => {
         if (!isOpen || !markerRef.current || !popupRef.current) return;
@@ -71,19 +72,33 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         };
     }, [isOpen]);
 
-    const toggle = () => { setPosition(null); setIsOpen(open => !open); };
+    useEffect(() => {
+        const popup = popupRef.current;
+        if (!isOpen || !position || !popup || !focusScrollableOnOpen.current) return;
+        focusScrollableOnOpen.current = false;
+        if (popup.scrollHeight > popup.clientHeight + 1 && document.activeElement === markerRef.current?.querySelector('.footnote-marker')) {
+            popup.dataset.keyboardEntry = 'true';
+            popup.focus({ preventScroll: true });
+        }
+    }, [isOpen, position]);
+
+    const toggle = (fromKeyboard: boolean) => {
+        focusScrollableOnOpen.current = fromKeyboard && !isOpen;
+        setPosition(null);
+        setIsOpen(open => !open);
+    };
     return (
         <span className="footnote-wrapper" ref={markerRef}>
             <button
                 type="button"
                 className={`footnote-marker${isOpen ? ' active' : ''}`}
-                onClick={event => { event.stopPropagation(); toggle(); }}
+                onClick={event => { event.stopPropagation(); toggle(event.detail === 0); }}
                 aria-label={`Footnote ${index}`}
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? popupId : undefined}
             >{index}</button>
             {isOpen && (
-                <span ref={popupRef} id={popupId} role="note" aria-label={`Footnote ${index}`} className="footnote-popup"
+                <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${index}`} className="footnote-popup"
                     style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' }}
                     onClick={event => event.stopPropagation()}>
                     <span className="footnote-popup-header">

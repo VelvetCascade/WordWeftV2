@@ -275,7 +275,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                         setChapterFileError(error);
                         if (error) event.currentTarget.value = '';
                         setChapterFile(error ? null : file);
-                        setReviewing(false); setError('');
+                        setField('chaptersConfirmed', false);
                       }} /></label>
                       {chapterFileError && <p id="fw-upload-error" className="fw-form-error fw-field-error" role="alert">{chapterFileError}</p>}
                       <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${(chapterFile.size / 1024 / 1024).toFixed(2)} MB selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
