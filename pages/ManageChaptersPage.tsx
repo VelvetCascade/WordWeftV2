@@ -538,12 +538,14 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
     );
 };
 
+const chapterRowTitle = (chapter: Chapter, index: number) => chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
+
 const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: () => void, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{index + 1}</span>
             <div className="ww-manage-chapter-copy">
-                <a href={`/write/book/${bookId}/chapter/${chapter.id}/edit`}><h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapter.title || `Chapter ${index + 1}`}</h4></a>
+                <a href={`/write/book/${bookId}/chapter/${chapter.id}/edit`}><h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status}
@@ -557,7 +559,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
             </div>
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? `${chapter.viewCount.toLocaleString()} reads` : 'Private'}</span>
-        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapter.title || `Chapter ${index + 1}`}`}>
+        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index)}`}>
             <button
                 onClick={() => window.location.hash = `/write/book/${bookId}/chapter/${chapter.id}/edit`}
                 className="flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-body dark:text-dark-text-body"
@@ -987,7 +989,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     isBusy={pendingAction !== null}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
                                     onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapter.title }); }}
-                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapter.title }); }}
+                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)) }); }}
                                     onShare={() => setShareChapter(chapter)}
                                     onDuplicate={() => performChapterAction(chapter.id)}
                                     onMove={direction => performChapterAction(chapter.id, direction)}

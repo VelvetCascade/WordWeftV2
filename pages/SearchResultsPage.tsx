@@ -182,6 +182,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
             : bookResults.length === 0 && authorResults.length === 0;
     const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
     const emptyLabel = activeTab === 'books' ? 'books' : activeTab === 'authors' ? 'users' : 'results';
+    const openPreviewScope = (scope: 'books' | 'authors', event: React.MouseEvent<HTMLButtonElement>) => {
+        setActiveTab(scope);
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
+        }
+    };
     const otherLabel = activeTab === 'books' ? (otherMatches === 1 ? 'user' : 'users') : (otherMatches === 1 ? 'book' : 'books');
     const tabs: { key: SearchTab; label: string; count: number }[] = [
         { key: 'all', label: 'All', count: totalResults },
@@ -251,7 +257,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                     <div className="search-results-section-header">
                                         <h2>Books</h2>
                                         {totalBooks > Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) && (
-                                            <button onClick={() => setActiveTab('books')} className="search-results-see-all">
+                                            <button type="button" onClick={event => openPreviewScope('books', event)} className="search-results-see-all">
                                                 See all {totalBooks} results →
                                             </button>
                                         )}
@@ -272,7 +278,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                     <div className="search-results-section-header">
                                         <h2>Users</h2>
                                         {totalAuthors > Math.min(authorResults.length, USER_PREVIEW_LIMIT) && (
-                                            <button onClick={() => setActiveTab('authors')} className="search-results-see-all">
+                                            <button type="button" onClick={event => openPreviewScope('authors', event)} className="search-results-see-all">
                                                 See all {totalAuthors} results →
                                             </button>
                                         )}

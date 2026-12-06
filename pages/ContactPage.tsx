@@ -119,9 +119,10 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         }
         finally { setIsSubmitting(false); }
     };
-    const keywords = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const normalizeHelpSearch = (value: string) => value.toLowerCase().replace(/[-‐‑‒–—]/g, ' ');
+    const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
     const topics = helpTopics.filter(topic => {
-        const text = topic.join(' ').toLowerCase();
+        const text = normalizeHelpSearch(topic.join(' '));
         return keywords.every(keyword => text.includes(keyword));
     });
     return (
