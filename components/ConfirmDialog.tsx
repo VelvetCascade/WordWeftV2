@@ -13,7 +13,7 @@ interface ConfirmDialogProps {
     tone?: 'danger' | 'warning' | 'primary';
     error?: string;
     onCancel: () => void;
-    onConfirm: () => void;
+    onConfirm: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({

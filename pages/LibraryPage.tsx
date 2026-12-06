@@ -124,6 +124,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [actionError, setActionError] = useState('');
     const [createShelfError, setCreateShelfError] = useState('');
     const [actionStatus, setActionStatus] = useState('');
+    const actionStatusRef = React.useRef<HTMLParagraphElement>(null);
+    const focusRemovalReceipt = React.useRef(false);
     const [createdShelf, setCreatedShelf] = useState<{ id: string; name: string } | null>(null);
     const shelfSelectorRef = React.useRef<HTMLSelectElement>(null);
     const [newShelfVisibility, setNewShelfVisibility] = useState<'PRIVATE'|'PUBLIC'>('PRIVATE');
@@ -204,6 +206,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     };
     const [libraryAction, setLibraryAction] = useState<{ kind: 'remove' | 'restart'; bookId: string } | null>(null);
     const [libraryActionBusy, setLibraryActionBusy] = useState(false);
+    useEffect(() => {
+        if (libraryAction || !actionStatus || !focusRemovalReceipt.current) return;
+        focusRemovalReceipt.current = false;
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement === document.body || document.activeElement?.closest('[data-state="closed"][inert]')) {
+                actionStatusRef.current?.focus();
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [actionStatus, libraryAction]);
     const [libraryActionError, setLibraryActionError] = useState('');
     const openLibraryAction = (kind: 'remove' | 'restart', bookId: string) => {
         setLibraryActionError('');
@@ -367,7 +379,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
     };
 
-    const runLibraryAction = async () => {
+    const runLibraryAction = async (keyboard: boolean) => {
         if (!libraryAction || libraryActionBusy) return;
         setLibraryActionBusy(true);
         setLibraryActionError('');
@@ -376,6 +388,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         try {
             if (libraryAction.kind === 'remove') {
                 onUserUpdate(await api.removeBookFromLibrary(user.id, libraryAction.bookId));
+                focusRemovalReceipt.current = keyboard;
                 setActionStatus(pendingStoryTitle ? `“${pendingStoryTitle}” was removed from your library.` : 'The story was removed from your library.');
             } else {
                 await api.clearReadingProgress(user.id, libraryAction.bookId);
@@ -458,7 +471,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 }}>{bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PRIVATE' ? 'Making private…' : bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PUBLIC' ? 'Making public…' : activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
                 <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} outside this view` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT}`}</span><label>Shelf<select value={bulkShelfId} disabled={bulkBusy} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label><button type="button" disabled={!addableSelected.length || !bulkShelfId || bulkBusy} onClick={addSelectionToShelf}>{bulkAction?.kind === 'ADD' ? 'Adding to shelf…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId || bulkBusy} onClick={removeSelectionFromShelf}>{bulkAction?.kind === 'REMOVE' ? 'Removing from shelf…' : 'Remove from shelf'}</button>{bulkShelfId && selectedBooks.size > 0 && addableSelected.length === 0 && <p className="w-full text-sm">All selected stories are already on this shelf.</p>}{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
                 </details>
-                {actionStatus && <div className="ww-library-action-status"><p role="status">{actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
+                {actionStatus && <div className="ww-library-action-status"><p ref={actionStatusRef} role="status" tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
                     setActiveShelfId(createdShelf.id);
                     chooseView('all');
                     setShelfQuery('');
@@ -490,7 +503,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
             {isCreateShelfOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !isCreatingShelf) setIsCreateShelfOpen(false); }}><div ref={createShelfDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-shelf-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-dark-surface"><div className="mb-6 flex items-center justify-between"><div><span className="ww-page-eyebrow">Organize your reading</span><h2 id="create-shelf-title" className="mt-1 text-xl font-bold">Create a shelf</h2></div><button type="button" aria-label="Close create shelf dialog" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="grid min-h-11 min-w-11 place-items-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt disabled:opacity-50"><XMarkIcon className="h-6 w-6" /></button></div><label className="block text-sm font-semibold">Shelf name<input autoFocus disabled={isCreatingShelf} maxLength={60} aria-describedby={createShelfError ? "create-shelf-error" : undefined} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) void createShelf(); }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><fieldset disabled={isCreatingShelf} className="ww-shelf-visibility-options disabled:opacity-70"><legend>Who can see this shelf?</legend><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your public profile</label></fieldset>{isCreatingShelf && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Creating this shelf as {newShelfVisibility === 'PUBLIC' ? 'Public' : 'Private'}. You can edit it again if saving fails.</p>}{createShelfError && <p id="create-shelf-error" role="alert" className="mt-3 text-sm text-danger dark:text-red-300">{createShelfError}</p>}<div className="mt-6 flex gap-3"><button type="button" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="flex-1 rounded-xl bg-gray-100 py-3 font-bold dark:bg-dark-surface-alt">Cancel</button><button type="button" disabled={!newShelfName.trim() || isCreatingShelf} onClick={() => void createShelf()} className="flex-1 rounded-xl bg-accent py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{isCreatingShelf ? 'Creating…' : 'Create shelf'}</button></div></div></div>}
 
-            <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? 'Remove this book?' : 'Restart this book?'} message={libraryAction?.kind === 'remove' ? (pendingStoryTitle ? `“${pendingStoryTitle}” will be removed from your library. You can save it again later.` : 'This removes the story from your library. You can save it again later.') : (pendingStoryTitle ? `Your reading progress for “${pendingStoryTitle}” will return to the beginning.` : 'Your saved reading progress will return to the beginning.')} confirmLabel={libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} error={libraryActionError} tone={libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={() => void runLibraryAction()} />
+            <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? 'Remove this book?' : 'Restart this book?'} message={libraryAction?.kind === 'remove' ? (pendingStoryTitle ? `“${pendingStoryTitle}” will be removed from your library. You can save it again later.` : 'This removes the story from your library. You can save it again later.') : (pendingStoryTitle ? `Your reading progress for “${pendingStoryTitle}” will return to the beginning.` : 'Your saved reading progress will return to the beginning.')} confirmLabel={libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} error={libraryActionError} tone={libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={event => void runLibraryAction(event.detail === 0)} />
             <ConfirmDialog
                 isOpen={!!pendingPublicShelf}
                 title="Share this shelf publicly?"

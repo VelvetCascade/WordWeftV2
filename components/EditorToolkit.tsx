@@ -150,6 +150,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const [current, setCurrent] = useState(0);
     const [confirmAll, setConfirmAll] = useState(false);
     const [message, setMessage] = useState('');
+    const [outlineNotice, setOutlineNotice] = useState('');
     const input = useRef<HTMLInputElement>(null);
     const region = useRef<HTMLDivElement>(null);
     const id = useId();
@@ -201,6 +202,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         if (panel === 'find') input.current?.focus();
         else setConfirmAll(false);
         if (panel === 'outline') region.current?.querySelector<HTMLButtonElement>('button')?.focus();
+        else setOutlineNotice('');
     }, [panel]);
     useEffect(() => {
         const keydown = (event: KeyboardEvent) => {
@@ -229,6 +231,25 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         editor.commands.setTextSelection(matches[index]);
         editor.view.dispatch(editor.state.tr.scrollIntoView());
     };
+    const jumpToOutlineEntry = (item: (typeof outline)[number]) => {
+        const node = editor.view.domAtPos(item.position).node;
+        let element = node instanceof Element ? node : node.parentElement;
+        let collapsed: HTMLDetailsElement | null = null;
+        while (element && editor.view.dom.contains(element)) {
+            if (element instanceof HTMLDetailsElement && !element.open) collapsed = element;
+            element = element.parentElement;
+        }
+        const summary = collapsed?.querySelector(':scope > summary');
+        if (summary) {
+            setOutlineNotice(`“${item.label}” is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Its section start is shown in the editor.`);
+            summary.scrollIntoView({ block: 'nearest' });
+            return;
+        }
+        setOutlineNotice('');
+        const selection = TextSelection.near(editor.state.doc.resolve(item.position));
+        editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
+        editor.commands.focus();
+    };
     const replace = (all: boolean) => {
         const activeMatch = matches[Math.min(current, matches.length - 1)];
         const selected = all ? replaceableMatches : activeMatch && replaceableMatches.includes(activeMatch) ? [activeMatch] : [];
@@ -256,10 +277,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
                 <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!matches.length} onClick={() => { if (replaceableMatches.length) { setMessage(''); setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
                 {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" onClick={() => setConfirmAll(false)}>Cancel</button><button type="button" onClick={() => replace(true)}>Confirm replace all</button></div>}
                 {message && <p role="status">{message}</p>}
-            </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={() => {
-                const selection = TextSelection.near(editor.state.doc.resolve(item.position));
-                editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView()); editor.commands.focus();
-            }}><span>{item.kind === 'scene' ? '— ' : ''}{item.label}</span><small>{item.kind === 'heading' ? `H${item.level}` : 'Scene break'}</small></button></li>)}</ol> : <p>Add headings or scene breaks to navigate your chapter here.</p>}</>}
+            </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={() => jumpToOutlineEntry(item)}><span>{item.kind === 'scene' ? '— ' : ''}{item.label}</span><small>{item.kind === 'heading' ? `H${item.level}` : 'Scene break'}</small></button></li>)}</ol> : <p>Add headings or scene breaks to navigate your chapter here.</p>}{outlineNotice && <p role="status">{outlineNotice}</p>}</>}
         </div>}
     </div>;
 }

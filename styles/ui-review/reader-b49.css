@@ -10,3 +10,16 @@
     background: var(--reader-panel-solid, var(--ww-paper));
   }
 }
+
+/* The desktop sheet scrolls independently too; keep its dismiss action
+   reachable on short windows while preserving the existing phone style. */
+@media (min-width: 601px) {
+  .reader-experience.reader-v2 .ww-bible-panel > header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-inline: -26px;
+    padding-inline: 26px;
+    background: var(--reader-panel-solid, var(--ww-paper));
+  }
+}
