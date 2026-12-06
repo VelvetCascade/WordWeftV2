@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as api from '../api/client';
 import type { ChapterRevision } from '../types';
 import { revisionReasonLabel } from '../utils/chapterRevisions';
@@ -86,15 +86,33 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
             .finally(() => { if (active) setDestinationLoading(false); });
         return () => { active = false; };
     }, [isOpen, comparison?.id, compareTo, bookId, chapterId, destinationAttempt]);
+    const activeInspection = useRef<symbol | null>(null);
+    const returnToVersions = () => {
+        if (activeInspection.current) {
+            activeInspection.current = null;
+            setBusy('');
+        }
+        setComparison(null);
+        setError('');
+    };
     const inspect = async (revision: ChapterRevision) => {
         if (busy) return;
+        const request = Symbol();
+        activeInspection.current = request;
         setBusy(revision.id); setError('');
         try {
             const snapshot = await api.getChapterRevision(bookId, chapterId, revision.id);
+            if (activeInspection.current !== request) return;
             setCompareTo(current => current === snapshot.id ? 'draft' : current);
             setComparison(snapshot);
-        } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not open this version.'); }
-        finally { setBusy(''); }
+        } catch (failure) {
+            if (activeInspection.current === request) setError(failure instanceof Error ? failure.message : 'Could not open this version.');
+        } finally {
+            if (activeInspection.current === request) {
+                activeInspection.current = null;
+                setBusy('');
+            }
+        }
     };
     const checkpoint = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -133,7 +151,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 </div>}
                 <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input id="checkpoint-name" maxLength={100} value={label} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!!busy || isLoading} /><button disabled={!!busy || isLoading || !label.trim()}>{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div></form>
                 <small role="status">{notice}</small>
-                {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3>{comparison.label || revisionReasonLabel(comparison.reason)}</h3><button type="button" onClick={() => setComparison(null)}>Back to versions</button></header><div className="ww-version-comparison-selectors">
+                {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3>{comparison.label || revisionReasonLabel(comparison.reason)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {new Date(revision.createdAt).toLocaleString()}</option>)}</select></label>
                     <label>Compare to<select aria-label="Compare to" disabled={!!busy} value={compareTo} onChange={event => setCompareTo(event.target.value)}><option value="draft">Current draft (including unsaved changes)</option><option value="published">Published snapshot</option>{revisions.filter(revision => revision.id !== comparison.id).map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {new Date(revision.createdAt).toLocaleString()}</option>)}</select></label>
                 </div>

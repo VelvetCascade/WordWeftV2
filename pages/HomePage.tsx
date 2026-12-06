@@ -165,7 +165,9 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
   const showDropdown = isFocused && query.trim().length >= 2;
 
   return (
-    <section className="hero-search-section" ref={containerRef}>
+    <section className="hero-search-section" ref={containerRef} onBlur={event => {
+      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
+    }}>
       <div className="container mx-auto px-6">
         <div className="hero-search-wrapper">
           {/* Glow ring */}
