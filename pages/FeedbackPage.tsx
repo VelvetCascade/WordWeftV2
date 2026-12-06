@@ -16,6 +16,15 @@ const Group: React.FC<{ number: number; title: string; subtitle?: string; childr
 
 const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; input: string; setInput: (value: string) => void; missingIdea: boolean }> = ({ tags, onChange, input, setInput, missingIdea }) => {
     const [alreadyAdded, setAlreadyAdded] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+    const remove = (tag: string, index: number, event: React.MouseEvent<HTMLButtonElement>) => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            const neighbor = tags[index + 1] ?? tags[index - 1];
+            (neighbor ? removeButtons.current.get(neighbor) ?? inputRef.current : inputRef.current)?.focus();
+        }
+        onChange(tags.filter(item => item !== tag));
+    };
     const matchesExistingTag = tags.some(tag => tag.toLowerCase() === input.trim().toLowerCase());
     const add = () => {
         const value = input.trim();
@@ -26,7 +35,10 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         }
         onChange([...tags, value]); setInput(''); setAlreadyAdded(false);
     };
-    return <div><div className="wv-feedback-tags">{tags.map(tag => <span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter(item => item !== tag))}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={missingIdea ? "feedback-feature-unsaved" : undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
+    return <div><div className="wv-feedback-tags">{tags.map((tag, index) => <span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} ref={node => {
+        if (node) removeButtons.current.set(tag, node);
+        else removeButtons.current.delete(tag);
+    }} onClick={event => remove(tag, index, event)}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={missingIdea ? "feedback-feature-unsaved" : undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
 export const FeedbackPage: React.FC = () => {
