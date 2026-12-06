@@ -214,8 +214,10 @@ const CommentDrawer: React.FC<{
     scope: DiscussionScope;
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
-    onReturnToPassage: (index: number) => void;
+    onReturnToPassage: (index: number) => boolean;
 }> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+    const [missingPassage, setMissingPassage] = useState<number | null>(null);
+    useEffect(() => { setMissingPassage(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     // Reply items are intentionally unmounted by the discussion filters.
@@ -328,7 +330,13 @@ const CommentDrawer: React.FC<{
                     ) : (
                         topLevelComments.map(c => (
                             <div key={c.id} className="reader-thread-comment ww-arrive-quiet">
-                            {c.paragraphIndex !== null && <button type="button" className="reader-return-passage" onClick={() => onReturnToPassage(c.paragraphIndex!)}>Return to passage {c.paragraphIndex + 1}</button>}
+                            {c.paragraphIndex !== null && <>
+                                <button type="button" className="reader-return-passage" onClick={() => {
+                                    const index = c.paragraphIndex!;
+                                    if (!onReturnToPassage(index)) setMissingPassage(index);
+                                }}>Return to passage {c.paragraphIndex + 1}</button>
+                                {missingPassage === c.paragraphIndex && <p role="alert" className="reader-thread-error">This passage is no longer available. You can still read its discussion.</p>}
+                            </>}
                             <CommentItem
                                 comment={c}
                                 allComments={scopedComments}
@@ -1609,7 +1617,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 scope={discussionScope}
                 initialCommentId={discussionCommentId}
                 onScopeChange={scope => { setDiscussionScope(scope); if (scope !== 'passage') setActiveParagraphIndex(null); }}
-                onReturnToPassage={index => { setIsCommentDrawerOpen(false); scrollToParagraph(index); }}
+                onReturnToPassage={index => {
+                    if (!document.getElementById(`paragraph-${index}`)) return false;
+                    setIsCommentDrawerOpen(false);
+                    scrollToParagraph(index);
+                    return true;
+                }}
                 commentsLoading={commentsLoading}
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}

@@ -121,9 +121,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
+        const nextQuery = inputValue.trim();
+        if (nextQuery === query.trim() && searchError && loadingPage === 0) {
+            if (!loadingRef.current) void fetchResults(nextQuery, activeTab, 0);
+            return;
+        }
         restorePageRef.current = 0;
-        setQuery(inputValue.trim());
-        navigatePath(`/search${inputValue.trim() ? `?q=${encodeURIComponent(inputValue.trim())}` : ''}`);
+        setQuery(nextQuery);
+        navigatePath(`/search${nextQuery ? `?q=${encodeURIComponent(nextQuery)}` : ''}`);
     };
 
     const handleLoadMore = (event: React.MouseEvent<HTMLButtonElement>) => {
