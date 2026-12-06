@@ -80,7 +80,7 @@ const CommentItem: React.FC<{
     getReplyDraft: (parentId: string) => string;
     onReplyDraftChange: (parentId: string, content: string, submittedContent?: string) => void;
     onReport: (comment: Comment) => void;
-    onSignInToReply?: () => void;
+    onSignInToReply?: (commentId: string) => void;
     depth: number;
     parentName?: string;
 }> = ({ comment, allComments, onReply, getReplyDraft, onReplyDraftChange, onReport, onSignInToReply, depth, parentName }) => {
@@ -152,7 +152,7 @@ const CommentItem: React.FC<{
                     <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>
                     <button
                         ref={replyTriggerRef}
-                        onClick={onSignInToReply ?? (() => { setReplyPosted(false); setIsReplying(!isReplying); })}
+                        onClick={onSignInToReply ? () => onSignInToReply(comment.id) : () => { setReplyPosted(false); setIsReplying(!isReplying); }}
                         className="text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-accent dark:hover:text-accent flex items-center gap-1"
                     >
                         <ArrowUturnLeftIcon className="w-3 h-3" /> {onSignInToReply ? 'Sign in to reply' : 'Reply'}
@@ -227,7 +227,7 @@ const CommentDrawer: React.FC<{
     paragraphText?: string;
     onAddComment: (content: string, parentId?: string | null) => Promise<void>;
     onReportComment: (comment: Comment) => void;
-    onSignInToComment?: () => void;
+    onSignInToComment?: (commentId?: string) => void;
     scope: DiscussionScope;
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
@@ -407,7 +407,7 @@ const CommentDrawer: React.FC<{
                 </div>
 
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
-                    {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={onSignInToComment}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>{topLevelComments.length > 0 ? 'Select a passage thread above to reply, or open a passage in the chapter.' : 'Open a passage in the chapter to start a discussion.'}</p> : <form onSubmit={handleSubmit}>
+                    {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={() => onSignInToComment()}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>{topLevelComments.length > 0 ? 'Select a passage thread above to reply, or open a passage in the chapter.' : 'Open a passage in the chapter to start a discussion.'}</p> : <form onSubmit={handleSubmit}>
                         {submitError && <p role="alert" className="reader-thread-error">{submitError}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <textarea
@@ -1904,7 +1904,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 originParagraphIndex={discussionOriginPassage}
                 paragraphText={activeParagraphIndex !== null ? maskedPassages[activeParagraphIndex]?.text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
-                onSignInToComment={currentUser ? undefined : () => handleAuthenticate('login')}
+                onSignInToComment={currentUser ? undefined : commentId => handleAuthenticate('login', commentId)}
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 

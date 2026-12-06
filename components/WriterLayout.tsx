@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LayoutDashboard, NotebookPen, MessageCircle, ChartNoAxesCombined, Users, Settings, CircleHelp, Menu, ArrowLeft, X } from 'lucide-react';
 import type { User } from '../types';
-import { navigatePath } from '../utils/navigation';
 import '../styles/writer-v2.css';
 import { useDialog } from '../hooks/useDialog';
 import { ResilientImage } from './ResilientImage';
@@ -88,7 +87,7 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
         <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="ww-studio-more"><Menu size={20} strokeWidth={1.6} /><span>More</span></button>
       </nav>
       <main id="main-content" tabIndex={-1} className="ww-writer-main">{children}</main>
-      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header>{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: '/help' }].map(item => <button className="ww-studio-link" key={item.id} onClick={() => { setMoreOpen(false); navigatePath(item.path); }}><item.icon size={20} />{item.label}</button>)}</div></div>}
+      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header>{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: '/help' }].map(item => <a className="ww-studio-link" key={item.id} href={item.path} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setMoreOpen(false); }}><item.icon size={20} />{item.label}</a>)}</div></div>}
     </div>
   );
 };

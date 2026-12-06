@@ -271,8 +271,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     aria-label={`${label} notifications`}
                                     aria-describedby={preferenceError?.key === key ? `notification-pref-error-${key}` : undefined}
                                     aria-busy={pendingPreference === key}
-                                    disabled={pendingPreference !== null}
-                                    className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}
+                                    aria-disabled={pendingPreference !== null || undefined}
+                                    className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-60 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}
                                 >
                                     <span
                                         className={`absolute top-0.5 left-0.5 bg-white w-5 h-5 rounded-full shadow transition-transform duration-200 transform ${preferences[key] ? 'translate-x-5' : 'translate-x-0'}`}
