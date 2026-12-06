@@ -18,6 +18,10 @@ import '../styles/reader-v2.css';
 import { hasNewReleasedChapter, nextUnreadChapterIndex } from '../utils/readingTools';
 import { useDialog } from '../hooks/useDialog';
 
+// Library's local book filter should find Latin titles even without typed accents.
+const normalizeLibrarySearch = (value: string) => value.toLocaleLowerCase().normalize('NFD')
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+
 type LibrarySort = 'recent' | 'title' | 'progress';
 type LibraryView = 'reading' | 'saved' | 'finished' | 'caughtup' | 'updates' | 'all';
 
@@ -197,10 +201,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return groups;
     }, [activeShelf, allProgress]);
     const filteredBooks = useMemo(() => {
-        const normalizedQuery = query.trim().toLocaleLowerCase();
+        const normalizedQuery = normalizeLibrarySearch(query.trim());
         const selected = booksByView[activeView];
         const filtered = normalizedQuery
-            ? selected.filter(book => [book.title, book.author.name, ...(book.genres ?? [])].join(' ').toLocaleLowerCase().includes(normalizedQuery))
+            ? selected.filter(book => normalizeLibrarySearch([book.title, book.author.name, ...(book.genres ?? [])].join(' ')).includes(normalizedQuery))
             : selected;
         return [...filtered].sort((left, right) => {
             if (sort === 'title') return left.title.localeCompare(right.title);

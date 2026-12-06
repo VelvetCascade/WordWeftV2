@@ -99,7 +99,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [socialErrors, setSocialErrors] = useState<{ twitter?: string, instagram?: string, threads?: string }>({});
 
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [saveSucceeded, setSaveSucceeded] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
 
@@ -148,6 +148,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [lastSavedState, setLastSavedState] = useState(savedSettings?.lastSavedState ?? initialProfileState);
   const currentProfileState = JSON.stringify({ name, avatarUrl, avatarFileId, bio, location, website, dateOfBirth, allowMatureContent, publicReadingStats, twitter, instagram, threads, selectedGenres });
   const isDirty = currentProfileState !== lastSavedState;
+  const saveSuccess = saveSucceeded ? isDirty ? 'Earlier changes saved. You still have unsaved edits.' : 'Profile updated successfully!' : '';
+  useEffect(() => {
+    if (!saveSucceeded) return;
+    const timer = window.setTimeout(() => setSaveSucceeded(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [saveSucceeded]);
 
   // Keep this history entry's section and draft when visiting activity or policies.
   // Password fields remain local to the form and are never written to history.
@@ -218,7 +224,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const thErr = validateUrl(threads, 'threads');
 
     setSaveError(null);
-    setSaveSuccess(null);
+    setSaveSucceeded(false);
 
     if (twErr || igErr || thErr) {
       setSocialErrors({ twitter: twErr, instagram: igErr, threads: thErr });
@@ -241,8 +247,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         favoriteGenres: selectedGenres
       });
       setLastSavedState(currentProfileState);
-      setSaveSuccess("Profile updated successfully!");
-      setTimeout(() => setSaveSuccess(null), 3000);
+      setSaveSucceeded(true);
     } catch (err: any) {
       setSaveError(err.message || "Failed to update profile.");
     } finally {
@@ -546,7 +551,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             <div className={`ww-settings-savebar flex justify-between items-center w-full ${isDirty ? 'is-dirty' : ''}`}>
               <div>
-                {isDirty && !saveError && <p>Unsaved profile changes</p>}
+                {isDirty && !saveError && !saveSuccess && <p>Unsaved profile changes</p>}
                 {saveError && <p role="alert" className="text-sm text-danger font-sans">{saveError}</p>}
                 {saveSuccess && <p role="status" className="text-sm text-success font-sans">{saveSuccess}</p>}
               </div>
