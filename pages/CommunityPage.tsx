@@ -40,6 +40,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [membershipErrors, setMembershipErrors] = useState<Record<string, string>>({});
   useEffect(() => { setMembershipErrors({}); }, [user?.id]);
   const circle = circles.find(item => item.slug === circleSlug);
+  const localRules = <><ol>{(circle?.rules.length ? circle.rules : ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.']).map((rule, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span><p>{rule}</p></li>)}</ol><a href="/safety">Read the community guidelines <ArrowUpRight size={14} /></a></>;
   const params = new URLSearchParams(query);
   const desiredType = params.get('type') as PostType;
   const initialType = Object.prototype.hasOwnProperty.call(POST_LABELS, desiredType) ? desiredType : 'UPDATE';
@@ -102,6 +103,10 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       </aside>
       <div className="community-main">
         <div className="community-mobile-circles"><label>Explore a circle<select value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circles.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label></div>
+        {circle && <details key={circle.id} className="community-compact-rules">
+          <summary>Circle rules</summary>
+          <div className="community-rules">{localRules}</div>
+        </details>}
         {circleSlug && !circle && !loadingCircles && !error ? <CommunityEmpty title="This circle isn’t available.">Choose another circle to find a conversation.<a href="/community" className="community-button">Explore conversations</a></CommunityEmpty> : <>
           <div className="community-feed-tabs" aria-label="Community feeds">{MODES.map(item => <button key={item.mode} aria-pressed={mode === item.mode && !moderating && !circleSlug} onClick={() => navigateFeed(item.mode)}>{item.label}</button>)}</div>
           <button className="community-compose-invitation" onClick={compose}><span className="community-compose-avatar">{user ? <ResilientImage src={user.avatarUrl} alt="" fallbackLabel={user.name} className="community-avatar-image" /> : <Feather size={22} />}</span><span><strong>What are you reading or writing?</strong><small>Share an update, ask a question, or recommend a story.</small></span><span className="community-compose-post">Post <Plus size={18} /></span></button>
@@ -112,7 +117,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         </>}
       </div>
       <aside className="community-right"><div className="community-right-heading"><h2>Around the stories</h2><p>Find company for the writing life.</p></div><section className="community-welcome-note"><p className="community-eyebrow">{circle ? 'IN THIS CIRCLE' : 'CIRCLES TO EXPLORE'}</p><h2>{circle ? circle.name : 'Your kind of company.'}</h2><p>{circle ? `${circle.memberCount.toLocaleString()} readers and writers are part of this circle.` : 'From new releases to the craft of writing. Find a conversation that feels like home.'}</p><button className="community-button" onClick={compose}><Plus size={16} /> Start a conversation</button></section>
-        <section className="community-rules"><h2>{circle ? 'Circle notes' : 'Good conversations start here'}</h2><ol>{(circle?.rules.length ? circle.rules : ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.']).map((rule, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span><p>{rule}</p></li>)}</ol><a href="/safety">Read the community guidelines <ArrowUpRight size={14} /></a></section>
+        <section className="community-rules"><h2>{circle ? 'Circle notes' : 'Good conversations start here'}</h2>{localRules}</section>
         {!circle && circles.slice(0, 3).map(item => <div key={item.id} className="community-suggested-circle"><div><a href={`/community/circle/${encodeURIComponent(item.slug)}`}>{item.name}</a><small>{item.memberCount.toLocaleString()} members</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} className="community-error" role="alert">{membershipErrors[item.id]}</p>}</div><button className="community-button" disabled={joining.includes(item.id)} aria-describedby={membershipErrors[item.id] ? `suggested-circle-error-${item.id}` : undefined} aria-pressed={item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? '…' : item.joined ? 'Joined' : 'Join'}</button></div>)}
       </aside>
     </div>

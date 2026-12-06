@@ -95,6 +95,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     if (field === 'draftedChapterCount' || field === 'plannedChapterCount') setPlannedChapterCountError(false);
   };
 
+  const applicantNameRef = useRef<HTMLInputElement>(null);
+
   const scrollToForm = () => formSection.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 
   useEffect(() => {
@@ -249,7 +251,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                 <fieldset>
                   <legend>Personal information</legend>
                   <div className="fw-field-grid">
-                    <label className="fw-field">Full name <b>*</b><input required maxLength={120} autoComplete="name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} /></label>
+                    <label className="fw-field">Full name <b>*</b><input ref={applicantNameRef} required maxLength={120} autoComplete="name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} /></label>
                     <label className="fw-field">Pen name <small>Optional</small><input maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
                     <label className="fw-field">Email address <b>*</b><input required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
                     <label className="fw-field">Country <b>*</b><input required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} /></label>
@@ -305,7 +307,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <h3 id="fw-review-heading">Review your application</h3>
                   <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd><dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>
                   <p>Your manuscript is private. Sending this application does not publish your story.</p>
-                  <button type="button" className="fw-secondary-button" onClick={() => { setReviewing(false); scrollToForm(); }}>Edit application</button>
+                  <button type="button" className="fw-secondary-button" onClick={() => { setReviewing(false); requestAnimationFrame(() => {
+                    applicantNameRef.current?.focus({ preventScroll: true });
+                    applicantNameRef.current?.scrollIntoView({ block: 'center' });
+                  }); }}>Edit application</button>
                 </div>}
                 {error && <p className="fw-form-error" role="alert">{error}</p>}
 
