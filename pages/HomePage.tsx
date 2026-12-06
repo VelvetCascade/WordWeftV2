@@ -341,6 +341,7 @@ export const HomePage: React.FC = () => {
   const genreShelfRef = useRef<HTMLDivElement>(null);
   const [sortMode, setSortMode] = useState<'most_read' | 'most_viewed' | 'recent_update' | 'new'>('most_read');
   const [loadedSortMode, setLoadedSortMode] = useState(sortMode);
+  const [shelfSortAvailable, setShelfSortAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -357,6 +358,7 @@ export const HomePage: React.FC = () => {
     api.getBooks({ sort: sortMode, page: 0, size: 7 }).then(response => {
       if (!active) return;
       setBooks(response.content);
+      if (response.content.length > 3) setShelfSortAvailable(true);
       setLoadedSortMode(sortMode);
       if (window.location.pathname === '/home' || window.location.pathname === '/') applyMetadata(metadataFor(parseRoute('/home'), { books: response.content.filter(isPublicBook) }));
     }).catch(error => { if (active) setLoadError(error instanceof Error ? error.message : 'Stories could not be loaded.'); })
@@ -415,7 +417,7 @@ export const HomePage: React.FC = () => {
     <nav className="ww-discovery-shortcuts" aria-label="More ways to discover"><a href="/hooks"><BookOpen size={17} />Find a story by its opening<ArrowRight size={16} /></a><a href="/events">Reading events & challenges<ArrowRight size={16} /></a></nav>
     <section className="v2-discovery-section" aria-labelledby="stories-heading">
       <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2 id="stories-heading">Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories <ArrowRight size={18} /></a></div>
-      {loadError && books.length <= 3 ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p>{loadError}</p><button className="v2-button secondary" onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid">{books.slice(0,3).map((book,index) => <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
+      {loadError && !shelfSortAvailable ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p>{loadError}</p><button className="v2-button secondary" onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length && shelfSortAvailable ? null : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid">{books.slice(0,3).map((book,index) => <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
         <a className="v2-feature-cover" tabIndex={-1} href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Open ${book.title}`}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" /></a>
         <div className="v2-feature-info"><p className="ww-page-eyebrow">{book.genres[0] || 'Original story'} · {book.readingStatus}</p><h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3><a className="v2-feature-author" href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a><p className="v2-feature-summary">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{book.chapters?.length || 0} chapters</span><span><StarIcon className="w-4 h-4" />{book.rating || 'New'}</span><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-label={`Read ${book.title}`}>Read <ArrowRight size={16} /></a></div></div>
       </article>)}</div>}
@@ -433,9 +435,10 @@ export const HomePage: React.FC = () => {
       })}</div>
       {!!featuredArtwork.length && <details className="v2-artwork-credits"><summary>Artwork credits</summary><ul>{featuredArtwork.map(art => <li key={art.file}><a href={art.source} target="_blank" rel="noopener noreferrer">{art.title}</a><span>{art.artist}{art.date ? `, ${art.date}` : ''} · {art.genre}</span></li>)}</ul><p>The Metropolitan Museum of Art, Open Access. Public domain images (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0</a>).</p></details>}
     </section>}
-    {books.length > 3 && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div>
+    {shelfSortAvailable && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div>
       {loadError ? <div className="ww-section-retry" role="alert"><p>Couldn’t load “{requestedOrder}”. Still showing “{loadedOrder}”.</p><button type="button" className="v2-button secondary" onClick={() => setAttempt(value => value + 1)}>Retry sort</button></div>
-        : isLoading && <p role="status" className="mb-3">Loading “{requestedOrder}”. Still showing “{loadedOrder}”.</p>}
+        : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”. Still showing “{loadedOrder}”.</p>
+        : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `All ${books.length === 1 ? '1 story' : `${books.length} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.` : `No stories are available for “${loadedOrder}”.`} Try another sort to see more.</p>}
       <div className="v2-shelf-grid" aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
     {!availableShelves.length && (genreShelvesLoading || genreShelvesError) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">

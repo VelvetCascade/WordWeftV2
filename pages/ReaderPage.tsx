@@ -221,6 +221,7 @@ const CommentDrawer: React.FC<{
     chapterKey: string;
     chapterTitle: string;
     paragraphIndex: number | null;
+    originParagraphIndex: number | null;
     paragraphText?: string;
     onAddComment: (content: string, parentId?: string | null) => Promise<void>;
     onReportComment: (comment: Comment) => void;
@@ -229,7 +230,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [missingPassage, setMissingPassage] = useState<number | null>(null);
     useEffect(() => { setMissingPassage(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -331,7 +332,7 @@ const CommentDrawer: React.FC<{
                     <button className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
-                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? paragraphIndex : null).length})</button>)}</nav>
+                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length})</button>)}</nav>
                 <div ref={discussionResultsRef} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                     {paragraphText && (
                         <div className="reader-passage-context p-3 rounded-lg border-l-4 text-sm italic mb-6">
@@ -544,6 +545,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
     const [activeParagraphIndex, setActiveParagraphIndex] = useState<number | null>(null);
+    const [discussionOriginPassage, setDiscussionOriginPassage] = useState<number | null>(null);
     const [revealedCommentIndex, setRevealedCommentIndex] = useState<number | null>(null);
     const [isCommentDrawerOpen, setIsCommentDrawerOpen] = useState(false);
     const needsMaskedPassages = isPassageToolsOpen || (isCommentDrawerOpen && activeParagraphIndex !== null);
@@ -809,6 +811,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     if (returnedIds.has(pending.commentId)) {
                         setDiscussionScope('all');
                         setActiveParagraphIndex(null);
+                        setDiscussionOriginPassage(null);
                         setDiscussionCommentId(pending.commentId);
                         setIsCommentDrawerOpen(true);
                     }
@@ -1108,6 +1111,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setDiscussionCommentId(targetCommentId);
         setDiscussionScope(scope);
         setActiveParagraphIndex(index);
+        setDiscussionOriginPassage(index);
         setIsCommentDrawerOpen(true);
     };
 
@@ -1274,6 +1278,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     useEffect(() => {
         setIsPassageToolsOpen(false); setPassageIndex(null); setFailedCrossChapterPassage(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
+        setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null);
     }, [book?.id, selectedChapterId, currentUser?.id]);
     useEffect(() => {
         if (!book || !selectedChapterId) return;
@@ -1300,6 +1305,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             setDiscussionCommentId(comment);
             setDiscussionScope('all');
             setActiveParagraphIndex(null);
+            setDiscussionOriginPassage(null);
             setIsCommentDrawerOpen(true);
             // The targeted thread owns focus; don't redirect it behind the drawer to the passage.
             if (comment) { readerEntryQueryRef.current = null; return; }
@@ -1819,14 +1825,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {chapterContent.access === 'FULL' ? <CommentDrawer
                 isOpen={isCommentDrawerOpen}
-                onClose={() => setIsCommentDrawerOpen(false)}
+                onClose={() => { setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null); }}
                 comments={comments}
                 scope={discussionScope}
                 initialCommentId={discussionCommentId}
-                onScopeChange={scope => { setDiscussionScope(scope); if (scope !== 'passage') setActiveParagraphIndex(null); }}
+                onScopeChange={scope => { setDiscussionScope(scope); setActiveParagraphIndex(scope === 'passage' ? discussionOriginPassage : null); }}
                 onReturnToPassage={index => {
                     if (!document.getElementById(`paragraph-${index}`)) return false;
                     setIsCommentDrawerOpen(false);
+                    setActiveParagraphIndex(null);
+                    setDiscussionOriginPassage(null);
                     scrollToParagraph(index);
                     return true;
                 }}
@@ -1837,6 +1845,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}
                 chapterTitle={chapter.title}
                 paragraphIndex={activeParagraphIndex}
+                originParagraphIndex={discussionOriginPassage}
                 paragraphText={activeParagraphIndex !== null ? maskedPassages[activeParagraphIndex]?.text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
                 onSignInToComment={currentUser ? undefined : () => handleAuthenticate('login')}

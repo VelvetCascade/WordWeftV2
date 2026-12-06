@@ -20,20 +20,22 @@ declare global {
 }
 
 const PUBLISHER_ID = 'ca-pub-2048279980945962';
-let adsenseScriptLoaded = false;
+let adsenseScriptElement: HTMLScriptElement | null = null;
+let adsenseScriptFailed = false;
 
-const loadAdsenseScript = (): void => {
-  if (adsenseScriptLoaded) return;
-  if (document.querySelector(`script[src*="adsbygoogle"]`)) {
-    adsenseScriptLoaded = true;
-    return;
+const loadAdsenseScript = (): HTMLScriptElement => {
+  if (adsenseScriptElement) return adsenseScriptElement;
+  const existing = document.querySelector<HTMLScriptElement>('script[src*="adsbygoogle"]');
+  const script = existing || document.createElement('script');
+  adsenseScriptElement = script;
+  script.addEventListener('error', () => { adsenseScriptFailed = true; }, { once: true });
+  if (!existing) {
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${PUBLISHER_ID}`;
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    document.head.appendChild(script);
   }
-  const script = document.createElement('script');
-  script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${PUBLISHER_ID}`;
-  script.async = true;
-  script.crossOrigin = 'anonymous';
-  document.head.appendChild(script);
-  adsenseScriptLoaded = true;
+  return script;
 };
 
 interface AdUnitProps {
@@ -49,9 +51,14 @@ const AdUnit: React.FC<AdUnitProps> = ({ format = 'horizontal', className = '' }
   const [loadState, setLoadState] = useState<'pending' | 'filled' | 'empty'>('pending');
 
   useEffect(() => {
-    loadAdsenseScript();
-
+    const script = loadAdsenseScript();
     const ad = adRef.current;
+    const collapseFailedSlot = () => {
+      if (ad?.getAttribute('data-ad-status') !== 'filled') setLoadState('empty');
+    };
+    script.addEventListener('error', collapseFailedSlot);
+    if (adsenseScriptFailed) collapseFailedSlot();
+
     const updateLoadState = () => {
       const status = ad?.getAttribute('data-ad-status');
       if (status === 'filled') setLoadState('filled');
@@ -82,6 +89,7 @@ const AdUnit: React.FC<AdUnitProps> = ({ format = 'horizontal', className = '' }
       clearTimeout(timer);
       window.clearTimeout(emptyFallback);
       observer?.disconnect();
+      script.removeEventListener('error', collapseFailedSlot);
     };
   }, []);
 

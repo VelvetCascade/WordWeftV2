@@ -5,6 +5,8 @@ import { formatRate, normalizeDailyTrend } from '../utils/writerAnalytics';
 import { navigatePath } from '../utils/navigation';
 import '../styles/writer-experience.css';
 
+const nextChapterReachFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+
 const EMPTY_ANALYTICS: WriterAnalytics = {
     summary: {
         uniqueReaders: 0,
@@ -175,11 +177,11 @@ export const WriterAnalyticsPage: React.FC = () => {
 
                     <div className="ww-analytics-grid">
                         <section className="ww-analytics-panel ww-funnel-panel">
-                            <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2>Where readers continue</h2></div></div>
+                            <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2>How far readers reach</h2></div></div>
                             {analytics.chapterFunnel.length ? (
                                 <div className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" tabIndex={0}>
                                     <table className="ww-funnel-table">
-                                        <thead><tr><th scope="col">Chapter</th><th scope="col">Reached</th><th scope="col">Views</th><th scope="col">Finished</th><th scope="col">Continued</th><th scope="col">Signals</th></tr></thead>
+                                        <thead><tr><th scope="col">Chapter</th><th scope="col">Reached</th><th scope="col">Views</th><th scope="col">Finished</th><th scope="col">Next-chapter reach</th><th scope="col">Signals</th></tr></thead>
                                         <tbody>
                                             {analytics.chapterFunnel.map(row => (
                                                 <tr key={`${row.bookId}-${row.chapterId}`}>
@@ -187,7 +189,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                                                     <td>{row.reachedReaders}</td>
                                                     <td>{row.views}</td>
                                                     <td>{formatRate(row.completionRate)}</td>
-                                                    <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) ? formatRate(row.continuationRate) : '—'}</td>
+                                                    <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) && Number.isFinite(row.continuationRate) ? nextChapterReachFormat.format(row.continuationRate / 100) : '—'}</td>
                                                     <td>{row.likes} {row.likes === 1 ? 'like' : 'likes'} · {row.comments} {row.comments === 1 ? 'comment' : 'comments'}</td>
                                                 </tr>
                                             ))}
@@ -195,7 +197,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                                     </table>
                                 </div>
                             ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
-                            {analytics.chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Continued means no readers reached that chapter or there is no next published chapter.</p>}
+                            {analytics.chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.</p>}
                         </section>
 
                         <aside className="ww-analytics-side">
