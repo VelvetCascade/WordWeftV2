@@ -691,9 +691,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const storySummary = book.description?.trim() || (book.summary?.trim() ? book.summary : '');
     const showChapterFinder = book.chapters.length > 12;
     const chapterQuery = showChapterFinder ? chapterSearch.trim().toLocaleLowerCase() : '';
-    const chapterNumber = chapterQuery.match(/^(?:chapter\s+)?(\d+)$/)?.[1];
+    const chapterNumber = Number(chapterQuery.match(/^(?:chapter\s+)?(\d+)$/)?.[1]);
+    const hasChapterNumber = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
     const matchingChapters = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) =>
-        !chapterQuery || (chapterNumber ? index + 1 === Number(chapterNumber) : (chapter.title || '').toLocaleLowerCase().includes(chapterQuery)));
+        !chapterQuery || (hasChapterNumber ? index + 1 === chapterNumber : (chapter.title || '').toLocaleLowerCase().includes(chapterQuery)));
 
     return (
         <div className="ww-story-page ww-story-v2">

@@ -142,7 +142,14 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         setLiked(previous => new Set(previous).add(confirmed.chapterId));
                         journeyRef.current = writeHookFeedJourney({ card: confirmed, taste: requestedTaste, pendingLike: false });
                     } catch (likeError) {
-                        if (generation === feedGenerationRef.current) setError(`Your opening is ready, but the like could not be saved. ${likeError instanceof Error ? likeError.message : 'Please retry.'}`);
+                        if (generation === feedGenerationRef.current) {
+                            journeyRef.current = writeHookFeedJourney({ card: opening, taste: requestedTaste, pendingLike: false });
+                            setReactionError({
+                                bookId: opening.bookId,
+                                chapterId: opening.chapterId,
+                                message: likeError instanceof Error ? likeError.message : 'The like could not be saved. Try liking this opening again.',
+                            });
+                        }
                     } finally {
                         if (generation === feedGenerationRef.current) setLikingChapterId(null);
                     }

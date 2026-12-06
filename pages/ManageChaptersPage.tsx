@@ -620,6 +620,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
     const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; text: string } | null>(null);
+    const [copiedChapter, setCopiedChapter] = useState<{ bookId: string; chapterId: string | null; title?: string } | null>(null);
     const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
     useEffect(() => {
         const restore = () => {
@@ -814,8 +815,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setPendingAction(direction ? 'reorder-chapters' : `duplicate-chapter:${chapterId}`);
         setErrorMsg(null);
         setChapterOrderNotice(null);
+        setCopiedChapter(null);
         try {
-            const updatedUser = direction ? await api.reorderChapters(bookId, chapterIds!) : await api.duplicateChapter(bookId, chapterId);
+            const duplicate = direction ? null : await api.duplicateChapter(bookId, chapterId);
+            const updatedUser = duplicate ? duplicate.user : await api.reorderChapters(bookId, chapterIds!);
             if (direction) {
                 const chapterIndex = book.chapters.findIndex(chapter => chapter.id === chapterId);
                 const newIndex = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.findIndex(chapter => chapter.id === chapterId) ?? -1;
@@ -823,6 +826,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     const title = book.chapters[chapterIndex]?.title || `Chapter ${chapterIndex + 1}`;
                     setChapterOrderNotice({ bookId, text: `“${title}” moved to chapter ${newIndex + 1}.` });
                 }
+            } else if (duplicate) {
+                const copy = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.find(chapter => chapter.id === duplicate.chapterId && chapter.status === 'draft');
+                setCopiedChapter({ bookId, chapterId: copy?.id ?? null, title: copy?.title || '' });
             }
             onUserUpdate(updatedUser);
         }
@@ -945,6 +951,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         </div>
                         {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => changeChapterControls(event.target.value, chapterFilter)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
                         {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
+                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? `Private draft created: “${copiedChapter.title}”.` : 'Private draft created.'}</p>{copiedChapter.chapterId && <a className="ww-studio-text-link" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
                                 <ChapterListItem
