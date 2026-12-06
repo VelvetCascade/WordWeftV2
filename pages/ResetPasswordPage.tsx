@@ -67,6 +67,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             return;
         }
 
+        setShowNewPassword(false);
+        setShowConfirmPassword(false);
         setIsLoading(true);
         try {
             await api.resetPassword(token, newPassword);
@@ -151,6 +153,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         <button
                                             type="button"
                                             onClick={() => setShowNewPassword(!showNewPassword)}
+                                            disabled={isLoading}
                                             className="ww-reset-password-toggle"
                                             aria-label={showNewPassword ? "Hide new password" : "Show new password"}
                                         >
@@ -197,6 +200,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         <button
                                             type="button"
                                             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                            disabled={isLoading}
                                             className="ww-reset-password-toggle"
                                             aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
                                         >

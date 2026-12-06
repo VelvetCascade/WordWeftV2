@@ -112,7 +112,9 @@ export const ReaderPassageTools: React.FC<{
         const index = chapters.findIndex(chapter => chapter.id === bookmark.chapterId);
         return index < 0 ? 'Unavailable chapter' : chapters[index].title?.trim() || `Chapter ${index + 1}`;
     };
-    useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id]);
+    // The same bookmark can acquire a newer saved note on another device.
+    // An open, unsaved local draft still takes precedence over that snapshot.
+    useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id, existing?.note]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
     const normalizedQuery = indexFindText(query.trim()).text;
     const indexedPassages = useMemo(() => findPassages.map(passage => indexFindText(passage.text)), [findPassages]);
