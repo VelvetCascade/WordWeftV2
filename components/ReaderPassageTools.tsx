@@ -1,4 +1,4 @@
-import { HIDDEN_SPOILER_MARKER } from '../utils/readingTools';
+import { HIDDEN_SPOILER_MARKER, type AuthoredPassage } from '../utils/readingTools';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Chapter, PassageBookmark } from '../types';
@@ -35,8 +35,8 @@ const findExcerpt = (text: string, matchOffset: number) => {
 export const ReaderPassageTools: React.FC<{
     open: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
     userId?: string; paragraphIndex: number | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
-    onFind: (index: number) => void; findPassageTexts: string[]; onSignIn: () => void;
-}> = ({ open, onClose, bookId, chapterId, chapters, userId, paragraphIndex, onNavigate, onFind, findPassageTexts, onSignIn }) => {
+    onFind: (index: number) => void; findPassages: AuthoredPassage[]; onSignIn: () => void;
+}> = ({ open, onClose, bookId, chapterId, chapters, userId, paragraphIndex, onNavigate, onFind, findPassages, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
     const [removeTarget, setRemoveTarget] = useState<PassageBookmark | null>(null);
     const [removeError, setRemoveError] = useState('');
@@ -87,14 +87,22 @@ export const ReaderPassageTools: React.FC<{
     useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
     const normalizedQuery = indexFindText(query.trim()).text;
-    const indexedPassages = useMemo(() => findPassageTexts.map(indexFindText), [findPassageTexts]);
-    const matches = useMemo(() => normalizedQuery ? findPassageTexts
-        .map((text, index) => {
+    const indexedPassages = useMemo(() => findPassages.map(passage => indexFindText(passage.text)), [findPassages]);
+    const matches = useMemo(() => {
+        if (!normalizedQuery) return [];
+        const found = findPassages.map(({ text }, index) => {
             const passage = indexedPassages[index];
             const match = passage.text.indexOf(normalizedQuery);
             return { text, index, offset: match < 0 ? -1 : passage.offsets?.[match] ?? match };
-        })
-        .filter(block => block.offset >= 0) : [], [normalizedQuery, findPassageTexts, indexedPassages]);
+        }).filter(block => block.offset >= 0);
+        const wrappers = new Set<number>();
+        for (const result of found) {
+            for (let parent = findPassages[result.index].parentIndex; parent >= 0; parent = findPassages[parent].parentIndex) {
+                if (findPassages[parent].text === result.text) wrappers.add(parent);
+            }
+        }
+        return found.filter(result => !wrappers.has(result.index));
+    }, [normalizedQuery, findPassages, indexedPassages]);
     const maxFindPage = Math.max(0, Math.ceil(matches.length / FIND_PAGE_SIZE) - 1);
     const activeFindPage = Math.min(findPage, maxFindPage);
     const firstMatch = activeFindPage * FIND_PAGE_SIZE;
@@ -150,7 +158,7 @@ export const ReaderPassageTools: React.FC<{
                 </nav>}
                 <div id="reader-find-results" ref={findResultsRef} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}><strong>Passage {match.index + 1}</strong><span>{renderHiddenSpoilers(match.text.length > FIND_EXCERPT_LENGTH ? findExcerpt(match.text, match.offset) : match.text)}</span></button>)}</div>
             </>}
-            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{renderHiddenSpoilers(findPassageTexts[paragraphIndex] ?? '')}</blockquote><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" aria-describedby="reader-note-length" maxLength={PRIVATE_NOTE_LIMIT} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length >= PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p><button type="button" className="reader-tools-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
+            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" aria-describedby="reader-note-length" maxLength={PRIVATE_NOTE_LIMIT} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length >= PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p><button type="button" className="reader-tools-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
             {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
             <section><h3>Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loading ? <p role="status">Loading your private passages…</p> : loadError ? <div role="alert"><p>Saved passages could not be loaded. Your unsaved note stays here.</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Reload saved passages</button></div> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" onClick={() => onNavigate(bookmark, message => {
                 setOpenError(message ? { id: bookmark.id, message } : null);

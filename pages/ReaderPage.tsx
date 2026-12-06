@@ -37,7 +37,7 @@ import { ReaderPlaceholder } from '../components/ContentPlaceholder';
 import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ReaderTable } from '../components/ReaderTable';
-import { authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
+import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 type ContentTheme = 'light' | 'dark' | 'sepia';
@@ -493,8 +493,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [revealedCommentIndex, setRevealedCommentIndex] = useState<number | null>(null);
     const [isCommentDrawerOpen, setIsCommentDrawerOpen] = useState(false);
     const needsMaskedPassages = isPassageToolsOpen || (isCommentDrawerOpen && activeParagraphIndex !== null);
-    const findPassageTexts = useMemo(
-        () => needsMaskedPassages ? authoredPassageTexts(chapterContent?.content ?? '', true) : [],
+    const maskedPassages = useMemo(
+        () => needsMaskedPassages ? authoredPassages(chapterContent?.content ?? '', true) : [],
         [chapterContent?.content, needsMaskedPassages],
     );
 
@@ -1726,13 +1726,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}
                 chapterTitle={chapter.title}
                 paragraphIndex={activeParagraphIndex}
-                paragraphText={activeParagraphIndex !== null ? findPassageTexts[activeParagraphIndex]?.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
+                paragraphText={activeParagraphIndex !== null ? maskedPassages[activeParagraphIndex]?.text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
                 onSignInToComment={currentUser ? undefined : () => handleAuthenticate('login')}
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 
-            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassageTexts={findPassageTexts} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
+            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
                 const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published');
                 if (index < 0) { finish('This saved chapter is no longer released. Your saved excerpt stays here.'); return; }
                 if (index === currentChapterIndex) {

@@ -160,7 +160,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
         </p>}
         {!lookupOverLimit && lookupLoading && <p role="status">Looking up stories…</p>}{!lookupOverLimit && lookupError && <div className="community-field-error" role="alert"><p>{lookupError}</p>{lookupFailed && <button type="button" className="community-button" onClick={() => setLookupAttempt(value => value + 1)}>Retry story lookup</button>}</div>}
         {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
-          {choices.map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => { didChooseInitialAttachment.current = true; setAttachmentNotice(''); patch({ attachment: item, chapterId: undefined }); }}>
+          {choices.map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => {
+            didChooseInitialAttachment.current = true;
+            setAttachmentNotice('');
+            const sameStoryChapter = draft.attachment?.bookId === item.bookId
+              && item.chapters.some(chapter => chapter.id === draft.chapterId) ? draft.chapterId : undefined;
+            patch({ attachment: item, chapterId: sameStoryChapter });
+          }}>
             <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong>{item.title}</strong><small>by {item.authorName}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
