@@ -20,6 +20,16 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     const dropdownRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    const focusSortOption = (option?: HTMLElement | null) => {
+        const menu = menuRef.current;
+        if (!menu || !option) return;
+        option.focus({ preventScroll: true });
+        const optionBox = option.getBoundingClientRect();
+        const menuBox = menu.getBoundingClientRect();
+        const inset = 3;
+        if (optionBox.bottom > menuBox.bottom - inset) menu.scrollTop += optionBox.bottom - menuBox.bottom + inset;
+        else if (optionBox.top < menuBox.top + inset) menu.scrollTop -= menuBox.top - optionBox.top + inset;
+    };
     const close = (restoreFocus = false) => {
         setIsOpen(false);
         if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
@@ -39,7 +49,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     useEffect(() => {
         if (!isOpen) return;
         const frame = requestAnimationFrame(() => {
-            (menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') || menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus({ preventScroll: true });
+            focusSortOption(menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') || menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]'));
         });
         return () => cancelAnimationFrame(frame);
     }, [isOpen]);
@@ -53,7 +63,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
         const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') || []);
         const index = items.indexOf(document.activeElement as HTMLElement);
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-        items[next]?.focus({ preventScroll: true });
+        focusSortOption(items[next]);
     };
 
     const selectedOption = options.find(o => o.value === value);

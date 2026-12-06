@@ -26,10 +26,15 @@ export const CommunitySession: React.FC<{ user: User | null; onSignIn: () => voi
     {signInOpen && <CommunityModal title="A good story starts a conversation." onClose={() => setSignInOpen(false)}><div className="community-dialog-body"><p>Sign in to join circles, share your writing, and talk with the people behind your next favorite story.</p><div className="community-dialog-actions"><button className="community-button" onClick={() => setSignInOpen(false)}>Keep exploring</button><button className="community-button primary" onClick={() => { setSignInOpen(false); onSignIn(); }}>Sign in to WordWeft</button></div></div></CommunityModal>}
   </SessionContext.Provider>;
 };
-export const CommunityAuthor: React.FC<{ author: AuthorSummary; date?: string }> = ({ author, date }) => <div className="community-author">
+export const CommunityAuthor: React.FC<{ author: AuthorSummary; date?: string }> = ({ author, date }) => {
+  const formattedDate = date ? new Date(date) : null;
+  return <div className="community-author">
   <a href={`/author/${encodeURIComponent(author.id)}`} className="community-avatar" aria-label={`${author.name}'s profile`}><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="community-avatar-image" /></a>
-  <div><a href={`/author/${encodeURIComponent(author.id)}`} className="community-author-name">{author.name}</a><span className="community-badges">{author.badges.map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && <time dateTime={date}>{new Date(date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>}</div>
+  <div><a href={`/author/${encodeURIComponent(author.id)}`} className="community-author-name">{author.name}</a><span className="community-badges">{author.badges.map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && (formattedDate && Number.isFinite(formattedDate.getTime())
+    ? <time dateTime={date}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
+    : <span className="community-muted text-xs">Date unavailable</span>)}</div>
 </div>;
+};
 export const CommunityEmpty: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => <div className="community-empty"><MessageCircle size={30} strokeWidth={1.3} aria-hidden="true" /><h3>{title}</h3><p>{children}</p></div>;
 export const CommunityLoading = () => <div className="community-loading" role="status" aria-label="Loading community"><span /><span /><span /><p>Gathering the conversation…</p></div>;
 export const CommunityError: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => <div className="community-error" role="alert"><p>{message}</p>{onRetry && <button className="community-button" onClick={onRetry}>Try again</button>}</div>;

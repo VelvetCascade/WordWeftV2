@@ -563,6 +563,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
     const [chapterLikeSaving, setChapterLikeSaving] = useState(false);
     const [readerActionError, setReaderActionError] = useState('');
+    const [endingFollowError, setEndingFollowError] = useState<{ bookId: string; chapterId: string; userId: string } | null>(null);
     const [chapterLikeError, setChapterLikeError] = useState('');
     const [isTocVisible, setIsTocVisible] = useState(false);
     const [isSettingsPanelVisible, setIsSettingsPanelVisible] = useState(false);
@@ -1114,6 +1115,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setResumedChapterId(null);
         setResumeAnnouncement('');
         setChapterLikeError('');
+        setEndingFollowError(null);
         pendingDiscussionResume.current = null;
         keyboardChapterTarget.current = focusHeading ? book.chapters[index].id : null;
         setCurrentChapterIndex(index);
@@ -1710,7 +1712,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     {nextReleasedIndex < 0 && <div className="reader-ending-context">{book.readingStatus === 'Completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{Number.isFinite(nextReleaseTime)
                         ? nextReleaseTime > releaseClock ? `Next chapter scheduled for ${new Date(nextReleaseTime).toLocaleString()}.` : 'The scheduled time has passed. Check the story for the latest release.'
-                        : 'The writer has not announced the next release yet.'}</p>{currentUser?.id !== book.author.id && <button type="button" disabled={readerAccountActionPending || currentUser?.following.includes(book.author.id)} onClick={async () => { if (!currentUser) { handleAuthenticate('login'); return; } setReaderAccountAction('follow'); try { await api.followUser(book.author.id); onUserUpdate({ ...currentUser, following: [...currentUser.following, book.author.id] }); } catch { setReaderActionError('The writer could not be followed. Please try again.'); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(book.author.id) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : 'Follow writer for new releases'}</button>}</>}</div>}
+                        : 'The writer has not announced the next release yet.'}</p>{currentUser?.id !== book.author.id && <button type="button" disabled={readerAccountActionPending || currentUser?.following.includes(book.author.id)} onClick={async () => { if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { await api.followUser(book.author.id); onUserUpdate({ ...currentUser, following: [...currentUser.following, book.author.id] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(book.author.id) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : 'Follow writer for new releases'}</button>}
+                    {endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && !currentUser?.following.includes(book.author.id) && <p role="alert">Could not follow this writer. Please try again.</p>}
+                    </>}</div>}
                     <div className="reader-end-secondary-actions">
                         <button onClick={handleToggleLike} disabled={chapterLikeSaving} aria-busy={chapterLikeSaving} className={chapter.isLiked ? 'active' : ''}>
                             {chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}
