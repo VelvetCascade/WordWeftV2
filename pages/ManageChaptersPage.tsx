@@ -71,14 +71,32 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [isSaving, setIsSaving] = useState(false);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [saveError, setSaveError] = useState('');
-    const [showDiscard, setShowDiscard] = useState(false);
+    const [discardDestination, setDiscardDestination] = useState<'close' | 'profile' | null>(null);
+    const unlockDetails = useRef<(() => void) | null>(null);
     const parsedTags = tags === (book.tags || []).join(', ') ? book.tags || [] : tags.split(',').map(tag => tag.trim()).filter(Boolean);
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
     const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: book.tags || [], coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
     const isDirty = JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
-    const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setShowDiscard(true); else onClose(); };
+    const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setDiscardDestination('close'); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
-    useEffect(() => { if (!isOpen || !isDirty) return; return lockNavigation('Save or discard your story detail changes before leaving.'); }, [isOpen, isDirty]);
+    useEffect(() => {
+        if (!isOpen || !isDirty) return;
+        const unlock = lockNavigation('Save or discard your story detail changes before leaving.');
+        unlockDetails.current = unlock;
+        return () => {
+            if (unlockDetails.current === unlock) {
+                unlockDetails.current = null;
+                unlock();
+            }
+        };
+    }, [isOpen, isDirty]);
+    const openProfileSettings = () => {
+        const unlock = unlockDetails.current;
+        unlockDetails.current = null;
+        unlock?.();
+        onClose();
+        navigatePath('/edit-profile');
+    };
 
     useEffect(() => {
         if (isOpen) {
@@ -86,7 +104,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setDescription(book.description || '');
             setSummary(book.summary || '');
             setTags((book.tags || []).join(', '));
-            setShowDiscard(false);
+            setDiscardDestination(null);
             setCoverUrl(book.coverUrl);
             setCoverFileId(book.coverFileId || null);
             setCategory(book.category || '');
@@ -292,7 +310,13 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             )}
                             {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth && (
                                 <p className="text-xs text-red-600 dark:text-red-400 mt-1 font-semibold">
-                                    Date of birth is required before setting this rating. Add it in <a href="#/edit-profile" className="underline">Profile Settings</a>.
+                                    Date of birth is required before setting this rating. Add it in <a href="/edit-profile" className="underline" onClick={event => {
+                                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                        event.preventDefault();
+                                        if (isSaving || isCoverUploading) return;
+                                        if (isDirty) setDiscardDestination('profile');
+                                        else openProfileSettings();
+                                    }}>Profile Settings</a>.
                                 </p>
                             )}
                             <label className="block text-sm font-bold mt-4 mb-2 dark:text-dark-text-body">Content warnings</label>
@@ -325,7 +349,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     </button>
                 </div>
             </div>
-            <ConfirmDialog isOpen={showDiscard} title="Discard story detail changes?" message="Your changes have not been saved. Keep editing to save them, or discard them to close story details." confirmLabel="Discard changes" processingLabel="Discarding…" onConfirm={onClose} onCancel={() => setShowDiscard(false)} />
+            <ConfirmDialog isOpen={!!discardDestination} title="Discard story detail changes?" message={discardDestination === 'profile' ? 'Your story details have not been saved. Keep editing to retain them, or discard them and open Profile Settings.' : 'Your changes have not been saved. Keep editing to save them, or discard them to close story details.'} confirmLabel={discardDestination === 'profile' ? 'Discard and open Profile Settings' : 'Discard changes'} processingLabel="Discarding…" onConfirm={discardDestination === 'profile' ? openProfileSettings : onClose} onCancel={() => setDiscardDestination(null)} />
         </div>
     );
 };

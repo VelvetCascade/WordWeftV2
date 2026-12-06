@@ -17,3 +17,8 @@
   .ww-character-preview-overlay { padding: 0; place-items: end center; }
   .ww-character-preview-panel { width: 100%; max-height: 85dvh; padding: 24px 24px max(24px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
 }
+
+.ww-character-preview-spoiler:not([open]) .ww-character-preview-spoiler-hide,
+.ww-character-preview-spoiler[open] .ww-character-preview-spoiler-show {
+    display: none;
+}
