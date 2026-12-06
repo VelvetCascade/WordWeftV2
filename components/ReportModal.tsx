@@ -27,12 +27,15 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const keepEditingRef = useRef<HTMLButtonElement>(null);
     const noteRef = useRef<HTMLTextAreaElement>(null);
     const returnToDraft = useRef(false);
+    const returnToReason = useRef(false);
     const closeOrKeepDraft = () => {
         if (submitting) return;
         if (confirmDiscard) {
             returnToDraft.current = true;
             setConfirmDiscard(false);
         } else if (!ticket && (category || description)) {
+            const activeField = document.activeElement;
+            returnToReason.current = !!category && (Boolean(reasonsRef.current?.contains(activeField)) || (!description && activeField !== noteRef.current));
             setConfirmDiscard(true);
         } else {
             onClose();
@@ -44,7 +47,10 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
         if (confirmDiscard) keepEditingRef.current?.focus();
         else if (returnToDraft.current) {
             returnToDraft.current = false;
-            noteRef.current?.focus();
+            const reason = returnToReason.current
+                ? reasonsRef.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')
+                : null;
+            (reason || noteRef.current)?.focus();
         }
     }, [confirmDiscard, isOpen]);
     const successHeadingRef = useRef<HTMLHeadingElement>(null);

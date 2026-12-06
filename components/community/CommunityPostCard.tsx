@@ -18,6 +18,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const [reporting, setReporting] = useState(false);
   const [action, setAction] = useState<'DELETE' | PostModerationAction | null>(null);
   const [reason, setReason] = useState('');
+  const [actionError, setActionError] = useState('');
+  const dismissAction = () => { setAction(null); setActionError(''); };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainer = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -89,12 +91,12 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   };
   const confirmAction = async (event: React.FormEvent) => {
     event.preventDefault(); if (!action || pending) return;
-    setPending(true); setError('');
+    setPending(true); setActionError('');
     try {
       if (action === 'DELETE') { await api.deletePost(post.id); onDelete(post.id); }
       else onUpdate(await api.moderatePost(post.id, action, reason.trim() || undefined));
-      setAction(null); setReason('');
-    } catch (err) { setError(communityError(err)); } finally { setPending(false); }
+      dismissAction(); setReason('');
+    } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
   };
   return <article className={`community-post community-post-${post.type.toLowerCase()} ${detail ? '' : 'ww-arrive-quiet'}`}>
     <header className="community-post-header"><CommunityAuthor author={post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
@@ -135,6 +137,6 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     {error && !action && <p className="community-error" role="alert">{error}</p>}
     {editing && <CommunityComposer circles={[post.circle]} editing={post} onClose={() => setEditing(false)} onSaved={onUpdate} />}
     <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={post.title || `Post by ${post.author.name}`} />
-    {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={() => { setAction(null); setError(''); }} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea required={action === 'REMOVE'} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>}{error && <p className="community-error" role="alert">{error}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={() => setAction(null)}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
+    {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea required={action === 'REMOVE'} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
   </article>;
 };
