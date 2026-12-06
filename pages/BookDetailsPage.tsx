@@ -31,7 +31,7 @@ import { ReturnNavigation } from '../components/ReturnNavigation';
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: () => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending }) => {
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
-    const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : index === 0 ? 'Start here' : 'Unread';
+    const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? `${Math.max(1, Math.round(progress))}% read` : index === 0 ? 'Start here' : 'Unread';
     return (
         <article className={`ww-chapter-timeline-row ww-arrive-quiet ${isCompleted ? 'is-finished' : ''} ${current ? 'is-current' : ''} ${chapter.status !== 'published' ? 'is-unreleased' : ''}`}>
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : index + 1}</span>

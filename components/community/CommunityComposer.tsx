@@ -26,6 +26,21 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
 
   const [query, setQuery] = useState('');
   const [choices, setChoices] = useState<AttachmentChoice[]>([]);
+  const [attachmentOption, setAttachmentOption] = useState(0);
+  const attachmentSearch = useRef<HTMLInputElement>(null);
+  const attachmentList = useRef<HTMLDivElement>(null);
+  const attachmentOptions = () => Array.from(attachmentList.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
+  const moveAttachmentFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    const options = attachmentOptions();
+    const current = options.indexOf(document.activeElement as HTMLButtonElement);
+    if (current < 0) return;
+    event.preventDefault();
+    if (event.key === 'ArrowUp' && current === 0) { attachmentSearch.current?.focus(); return; }
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+      : Math.max(0, Math.min(options.length - 1, current + (event.key === 'ArrowUp' ? -1 : 1)));
+    options[next]?.focus();
+  };
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -72,6 +87,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
       api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: initialBookId }, controller.signal).then(items => {
         if (controller.signal.aborted) return;
         const eligible = draft.type === 'RECOMMENDATION' ? items.filter(item => !item.owned) : items;
+        setAttachmentOption(0);
         setChoices(eligible);
         if (initialBookId && !didChooseInitialAttachment.current) {
           const initial = eligible.find(item => item.bookId === initialBookId);
@@ -109,10 +125,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
       <label className="community-field">{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}<textarea rows={6} maxLength={5000} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body} /><small>{draft.body.length.toLocaleString()}/5,000 · Plain text</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</label>
       {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor"><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input maxLength={100} value={option} placeholder={`Option ${index + 1}`} onChange={event => patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) })} /></label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={() => patch({ pollOptions: draft.pollOptions?.filter((_, i) => i !== index) })}><Trash2 size={16} /></button>}</div>)}{draft.pollOptions!.length < 6 && <button type="button" className="community-text-button" onClick={() => patch({ pollOptions: [...draft.pollOptions!, ''] })}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small className="community-field-error">{errors.pollOptions}</small>}<small>One vote per person. Votes cannot be changed.</small></fieldset>}
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
-        <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search stories by title…" /></label>
+        <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" ref={attachmentSearch} value={query} onChange={event => setQuery(event.target.value)} aria-keyshortcuts="ArrowDown" onKeyDown={event => {
+            if (event.key !== 'ArrowDown' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            const first = attachmentOptions()[0];
+            if (first) { event.preventDefault(); first.focus(); }
+          }} placeholder="Search stories by title…" /></label>
         {lookupLoading && <p role="status">Looking up stories…</p>}{lookupError && <p className="community-field-error" role="alert">{lookupError}</p>}
-        {!lookupLoading && choices.length > 0 && <div className="community-attachment-results" role="listbox" aria-label="Published story results">
-          {choices.slice(0, 8).map(item => <button key={item.bookId} type="button" role="option" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => { didChooseInitialAttachment.current = true; setAttachmentNotice(''); patch({ attachment: item, chapterId: undefined }); }}>
+        {!lookupLoading && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
+          {choices.slice(0, 8).map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => { didChooseInitialAttachment.current = true; setAttachmentNotice(''); patch({ attachment: item, chapterId: undefined }); }}>
             <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong>{item.title}</strong><small>by {item.authorName}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
