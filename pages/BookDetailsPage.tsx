@@ -406,6 +406,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             }
         });
         setSelectedShelfIds(currentCustomShelfIds);
+        setNewShelfName('');
+        setNewShelfVisibility('PRIVATE');
+        setShelfError('');
         setIsManageShelvesModalOpen(true);
     };
 

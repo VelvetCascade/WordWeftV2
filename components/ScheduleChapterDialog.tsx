@@ -20,6 +20,23 @@ function toLocalInput(instant?: string | null): string {
     return Number.isNaN(date.getTime()) ? localScheduleInputValue() : localScheduleInputValue(date);
 }
 
+/** Find the offset used by the existing Date conversion if the local hour repeats. */
+function repeatedLocalTimeOffset(localValue: string): string | null {
+    const first = new Date(localValue);
+    if (!localValue || !Number.isFinite(first.getTime()) || localScheduleInputValue(first) !== localValue.slice(0, 16)) return null;
+
+    const offset = first.getTimezoneOffset();
+    const dayLater = new Date(first.getTime() + 24 * 60 * 60 * 1000);
+    const offsetChange = dayLater.getTimezoneOffset() - offset;
+    if (offsetChange <= 0) return null;
+    const second = new Date(first.getTime() + offsetChange * 60 * 1000);
+    if (localScheduleInputValue(second) !== localValue.slice(0, 16)) return null;
+
+    return new Intl.DateTimeFormat(undefined, { timeZoneName: 'shortOffset' })
+        .formatToParts(first)
+        .find(part => part.type === 'timeZoneName')?.value || null;
+}
+
 export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     isOpen,
     chapterTitle,
@@ -45,6 +62,8 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     }, [isOpen, initialScheduledAt]);
 
     if (!present) return null;
+
+    const repeatedOffset = repeatedLocalTimeOffset(localValue);
 
     const currentRelease = isRescheduling && initialScheduledAt ? new Date(initialScheduledAt) : null;
     const currentReleaseLabel = currentRelease && !Number.isNaN(currentRelease.getTime())
@@ -85,12 +104,14 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     id="chapter-release-time"
                     type="datetime-local"
                     value={localValue}
+                    aria-describedby={repeatedOffset ? 'chapter-release-zone chapter-release-repeated-time' : 'chapter-release-zone'}
                     onChange={event => setLocalValue(event.target.value)}
                     required
                     disabled={isSubmitting}
                     autoFocus
                 />
-                <small>Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
+                <small id="chapter-release-zone">Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
+                {repeatedOffset && <small id="chapter-release-repeated-time" role="status">This time occurs twice when the clocks go back. WordWeft uses the first occurrence ({repeatedOffset}).</small>}
                 {error && <div className="ww-schedule-error" role="alert">{error}</div>}
                 {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
 
