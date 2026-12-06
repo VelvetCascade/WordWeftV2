@@ -623,6 +623,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const { theme } = useTheme();
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
+    const copyAttempt = useRef(0);
     const [nativeShareError, setNativeShareError] = useState('');
     const [activeTab, setActiveTab] = useState<'quick' | 'story' | 'quote'>(initialTab);
     const [posterTheme, setPosterTheme] = useState<PosterTheme>('midnight');
@@ -664,7 +665,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
-    }, [isOpen, initialTab, quickShareOnly]);
+        return () => { copyAttempt.current += 1; };
+    }, [isOpen, initialTab, quickShareOnly, publicUrl]);
 
     // Draw poster/quote card whenever relevant state changes
     const drawPoster = useCallback(async () => {
@@ -690,12 +692,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     if (!isOpen) return null;
 
     const handleCopyLink = async () => {
+        const attempt = ++copyAttempt.current;
         setCopyError('');
         setNativeShareError('');
         try {
             await navigator.clipboard.writeText(publicUrl);
-            setCopied(true);
+            if (attempt === copyAttempt.current) setCopied(true);
         } catch {
+            if (attempt !== copyAttempt.current) return;
             setCopied(false);
             setCopyError('Your browser could not copy the link. Select the link below to copy it manually.');
         }

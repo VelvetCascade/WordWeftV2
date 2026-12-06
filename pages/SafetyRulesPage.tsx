@@ -8,6 +8,18 @@ import '../styles/support-v2.css';
 
 const policySections = [["1", "Legal Compliance"], ["2", "Age Restrictions"], ["3", "Adult / NSFW Content"], ["4", "Violence & Harmful Content"], ["5", "Hate & Harassment"], ["6", "Spam & Platform Abuse"], ["7", "Plagiarism & Copyright"], ["8", "AI Content Rules"], ["9", "Covers & Media"], ["10", "Comment & Interaction Rules"], ["11", "Monetization Rules"], ["12", "Tagging & Content Warnings"], ["13", "Reporting & Enforcement"], ["14", "Appeals"], ["15", "Platform Protection Clause"], ["16", "Changes to Rules"]] as const;
 
+const returnToRuleContents = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const contents = document.getElementById('safety-rule-contents');
+    const mobile = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
+    const useMobile = !!mobile?.getClientRects().length;
+    if (mobile && useMobile) mobile.open = true;
+    requestAnimationFrame(() => {
+        const target = useMobile ? mobile?.querySelector('summary') : contents?.querySelector<HTMLElement>('.wv-policy-desktop a');
+        target?.focus({ preventScroll: true });
+    });
+};
+
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
     <section id={`safety-${number}`} className="wv-policy-section">
         <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
@@ -72,7 +84,7 @@ export const SafetyRulesPage: React.FC = () => {
 
             {/* Content */}
             <main className="wv-support-shell wv-legal-layout">
-                <aside className="wv-policy-nav">
+                <aside id="safety-rule-contents" className="wv-policy-nav scroll-mt-28">
                     <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`}>{number}. {title}</a></li>)}</ol></nav>
                     <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`}>{number}. {title}</a></li>)}</ol></nav></details>
                 </aside>
@@ -299,6 +311,10 @@ export const SafetyRulesPage: React.FC = () => {
                     <p>Rules may update anytime to maintain legal and operational safety.</p>
                     <p className="font-medium text-text-rich dark:text-dark-text-rich">Continued use = acceptance.</p>
                 </Section>
+
+                <a href="#safety-rule-contents" onClick={returnToRuleContents} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline">
+                    Back to rule contents
+                </a>
 
                 {/* Contact Section */}
                 <section className="mt-12 pt-8 border-t border-gray-200 dark:border-dark-border">
