@@ -55,12 +55,14 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     if (event.target instanceof Element && event.target.closest('a,button')) return;
     if (!window.getSelection()?.toString()) onClick();
   }}>
-    <ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" className="w-full sm:w-32 h-48 sm:h-auto object-cover rounded-xl" />
+    <a className="ww-list-cover-link rounded-xl" href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">
+      <ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="size-full object-cover rounded-xl" />
+    </a>
     <div className="flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
         {book.genres.map(g => <button type="button" key={g} onClick={event => { event.stopPropagation(); navigatePath(`/genre/${encodeURIComponent(g)}`); }} className="text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20">{g}</button>)}
       </div>
-      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich">{book.title}</h3>
+      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2">by {book.author.name}</p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
         <StarIcon className="w-4 h-4 text-amber-600 mr-1" />
@@ -69,7 +71,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
         <span>{book.reviewsCount.toLocaleString()} reviews</span>
       </div>
       <p className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4">{book.summary}</p>
-      <button data-catalog-open={book.id} onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
+      <button type="button" tabIndex={-1} onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
     </div>
   </div>
 );

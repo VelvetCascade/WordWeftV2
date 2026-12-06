@@ -170,8 +170,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             <button 
                                 type="button" 
                                 onClick={handleRemove}
-                                aria-label={cropShape === 'circle' ? 'Remove portrait' : undefined}
-                                className={`absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-600 focus:opacity-100 ${cropShape === 'circle' ? '[@media(hover:none)]:opacity-100 [@media(hover:none)]:min-h-11 [@media(hover:none)]:min-w-11 [@media(hover:none)]:grid [@media(hover:none)]:place-items-center' : ''}`}
+                                aria-label={cropShape === 'circle' ? 'Remove portrait' : 'Remove story cover'}
+                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-600 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:min-h-11 [@media(hover:none)]:min-w-11 [@media(hover:none)]:grid [@media(hover:none)]:place-items-center"
                             >
                                 <X className="w-3 h-3" />
                             </button>

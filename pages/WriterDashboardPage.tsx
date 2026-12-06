@@ -161,7 +161,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const renderStory = (book: Book) => {
         const latestFirst = [...book.chapters].reverse();
         const draft = latestFirst.find(chapter => chapter.status === 'draft');
-        const unpublishedEdits = !draft && latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges);
+        const unpublishedEdits = latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges);
         return <article key={book.id} className="ww-studio-story-row ww-arrive">
         <a className="ww-studio-story-cover" href={studioPath(book)}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" className="ww-studio-row-cover" /></a>
         <div className="ww-studio-story-copy"><a href={studioPath(book)}><h3>{book.title}</h3></a><p>{book.genres[0] || book.category || 'Story'} · {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
