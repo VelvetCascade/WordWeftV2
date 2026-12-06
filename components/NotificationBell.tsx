@@ -56,6 +56,7 @@ interface NotificationBellProps {
     notifications: AppNotification[];
     onMarkRead: (id: string) => void;
     onMarkAllRead: () => void;
+    isMarkingAllRead: boolean;
     onNavigate: NavigateTo;
     hasMore: boolean;
     onLoadMore: () => void;
@@ -65,7 +66,7 @@ interface NotificationBellProps {
 }
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({
-    unreadCount, notifications, onMarkRead, onMarkAllRead, onNavigate,
+    unreadCount, notifications, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
     hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -94,7 +95,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <div><small>YOUR READING & WRITING</small><h2>Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
-                    {unreadCount > 0 && <div className="v2-notifications-tools"><span>{unreadCount} unread</span><button disabled={isLoading} onClick={onMarkAllRead}><CheckCheck size={17} />Mark all read</button></div>}
+                    {(unreadCount > 0 || isMarkingAllRead) && <div className="v2-notifications-tools"><span role={isMarkingAllRead ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : `${unreadCount} unread`}</span><button disabled={isLoading || isMarkingAllRead} aria-busy={isMarkingAllRead || undefined} onClick={onMarkAllRead}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : 'Mark all read'}</button></div>}
                     {error && <div className="v2-notifications-error" role="alert"><p>{error}</p>{onRetry && <button onClick={onRetry} disabled={isLoading}>Try again</button>}</div>}
                     <div className="v2-notifications-list" aria-busy={isLoading}>
                         {notifications.map(notification => {

@@ -25,7 +25,7 @@ const normalizeLibrarySearch = (value: string) => value.toLocaleLowerCase().norm
 
 type LibrarySort = 'recent' | 'title' | 'progress';
 type LibraryView = 'reading' | 'saved' | 'finished' | 'caughtup' | 'updates' | 'all';
-type LibraryEntryState = { userId: string; shelfId: string; view: LibraryView; query: string; sort: LibrarySort; shelfQuery: string };
+type LibraryEntryState = { userId: string; shelfId: string; view: LibraryView; query: string; sort: LibrarySort; shelfQuery: string; visibleCount: number };
 const libraryViews = new Set<LibraryView>(['reading', 'saved', 'finished', 'caughtup', 'updates', 'all']);
 const librarySorts = new Set<LibrarySort>(['recent', 'title', 'progress']);
 
@@ -39,6 +39,8 @@ function readLibraryEntry(user: User): LibraryEntryState | null {
         query: typeof entry.query === 'string' ? entry.query : '',
         sort: entry.sort && librarySorts.has(entry.sort) ? entry.sort : 'recent',
         shelfQuery: typeof entry.shelfQuery === 'string' ? entry.shelfQuery : '',
+        visibleCount: typeof entry.visibleCount === 'number' && Number.isSafeInteger(entry.visibleCount)
+            ? Math.max(LIBRARY_BATCH_SIZE, entry.visibleCount) : LIBRARY_BATCH_SIZE,
     };
 }
 
@@ -90,7 +92,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [query, setQuery] = useState(entry?.query ?? '');
     const bookSearchInputRef = React.useRef<HTMLInputElement>(null);
     const [sort, setSort] = useState<LibrarySort>(entry?.sort ?? 'recent');
-    const [visibleBookCount, setVisibleBookCount] = useState(LIBRARY_BATCH_SIZE);
+    const [visibleBookCount, setVisibleBookCount] = useState(entry?.visibleCount ?? LIBRARY_BATCH_SIZE);
     const libraryBookListRef = React.useRef<HTMLDivElement>(null);
     const nextFocusedBookIndex = React.useRef<number | null>(null);
     React.useLayoutEffect(() => {
@@ -115,8 +117,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [shelfQuery, setShelfQuery] = useState(entry?.shelfQuery ?? '');
     useEffect(() => {
         if (window.location.pathname !== '/library') return;
-        updateHistoryState({ wordWeftLibrary: { userId: user.id, shelfId: activeShelfId, view: activeView, query, sort, shelfQuery } });
-    }, [user.id, activeShelfId, activeView, query, sort, shelfQuery]);
+        updateHistoryState({ wordWeftLibrary: { userId: user.id, shelfId: activeShelfId, view: activeView, query, sort, shelfQuery, visibleCount: visibleBookCount } });
+    }, [user.id, activeShelfId, activeView, query, sort, shelfQuery, visibleBookCount]);
     const shelfSearchRef = React.useRef<HTMLInputElement>(null);
     const [isOrganizing, setIsOrganizing] = useState(false);
     const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
@@ -292,7 +294,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         });
     }, [booksByView, activeView, query, sort]);
 
-    useEffect(() => setVisibleBookCount(LIBRARY_BATCH_SIZE), [activeShelfId, activeView, query, sort]);
+    const listFilters = JSON.stringify([activeShelfId, activeView, query, sort]);
+    const previousListFilters = React.useRef(listFilters);
+    useEffect(() => {
+        if (previousListFilters.current === listFilters) return;
+        previousListFilters.current = listFilters;
+        setVisibleBookCount(LIBRARY_BATCH_SIZE);
+    }, [listFilters]);
 
 
     const openBook = (book: LibraryBook) => {

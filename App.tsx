@@ -646,6 +646,7 @@ const App: React.FC = () => {
                 notifications={notif.notifications}
                 onMarkRead={notif.markAsRead}
                 onMarkAllRead={notif.markAllAsRead}
+                isMarkingAllRead={notif.isMarkingAllRead}
                 onNavigate={navigateTo}
                 hasMore={notif.hasMore}
                 onLoadMore={notif.loadMore}

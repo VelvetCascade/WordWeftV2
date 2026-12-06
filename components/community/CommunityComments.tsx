@@ -10,6 +10,7 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comme
   const { user, requireAuth } = useCommunitySession();
   const [body, setBody] = useState('');
   const countId = useId();
+  const postingId = useId();
   const bodyLength = body.trim().length;
   const overflow = Math.max(bodyLength - 2000, 0);
   const [error, setError] = useState('');
@@ -21,9 +22,9 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comme
     try { const comment = await api.addComment(postId, body.trim(), parentId); onAdded(comment); setBody(''); onCancel?.(); } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
   if (!user) return <button className="community-sign-in-comment community-button" onClick={requireAuth}>Sign in to join the conversation</button>;
-  return <form className="community-comment-form" onSubmit={submit}><label className="community-field">{parentId ? 'Your reply' : 'Add your voice'}<textarea rows={3} aria-invalid={overflow > 0 || undefined} aria-describedby={countId} value={body} onChange={event => setBody(event.target.value)} placeholder="Be thoughtful. Be curious. Keep it about the story." /><small id={countId}>
+  return <form className="community-comment-form" onSubmit={submit} aria-busy={pending}><label className="community-field">{parentId ? 'Your reply' : 'Add your voice'}<textarea rows={3} readOnly={pending} aria-invalid={overflow > 0 || undefined} aria-describedby={pending ? `${countId} ${postingId}` : countId} value={body} onChange={event => setBody(event.target.value)} placeholder="Be thoughtful. Be curious. Keep it about the story." /><small id={countId}>
     {bodyLength.toLocaleString()}/2,000{overflow > 0 && <span className="community-field-error"> · Remove {overflow.toLocaleString()} {overflow === 1 ? 'character' : 'characters'} to post.</span>}
-  </small></label>{error && <p role="alert" className="community-error">{error}</p>}<div className="community-dialog-actions">{onCancel && <button type="button" className="community-button" disabled={pending} onClick={onCancel}>Cancel</button>}<button className="community-button primary" disabled={pending || overflow > 0}>{pending ? 'Posting…' : parentId ? 'Post reply' : 'Post comment'}</button></div></form>;
+  </small></label>{pending && <p id={postingId} role="status" className="community-muted">Sending this text. You can edit it again if posting fails.</p>}{error && <p role="alert" className="community-error">{error}</p>}<div className="community-dialog-actions">{onCancel && <button type="button" className="community-button" disabled={pending} onClick={onCancel}>Cancel</button>}<button className="community-button primary" disabled={pending || overflow > 0}>{pending ? 'Posting…' : parentId ? 'Post reply' : 'Post comment'}</button></div></form>;
 };
 const readLinkedComment = () => {
   const prefix = '#comment-';
