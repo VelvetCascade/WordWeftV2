@@ -526,7 +526,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                     </span>
                     <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapter.wordCount.toLocaleString()} words</p>
                     {chapter.status === 'scheduled' && chapter.scheduledAt && (
-                        <p className="ww-manage-scheduled-time">{new Date(chapter.scheduledAt).toLocaleString()}</p>
+                        <time className="ww-manage-scheduled-time" dateTime={chapter.scheduledAt}>{new Date(chapter.scheduledAt).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>
                     )}
                     {chapter.hasUnpublishedChanges && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>

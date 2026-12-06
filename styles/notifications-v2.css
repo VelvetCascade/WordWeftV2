@@ -10,7 +10,7 @@
 .v2-notifications-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--ww-line); }
 .v2-notification-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 18px 20px; text-align: left; border-bottom: 1px solid var(--ww-line); background: transparent; transition: background .15s; }
 .v2-notification-item.is-unread { background: color-mix(in srgb, var(--ww-brand-soft) 60%, var(--ww-paper)); }
-.v2-notification-item:hover { background: var(--ww-paper-soft); }
+button.v2-notification-item:hover { background: var(--ww-paper-soft); }
 .v2-notification-icon, .v2-notification-avatar { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--ww-brand-soft); color: var(--ww-brand); }
 .v2-notification-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .v2-notification-copy > span { display: block; font-size: 13px; line-height: 1.6; }

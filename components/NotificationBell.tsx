@@ -101,9 +101,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         {notifications.map(notification => {
                             const Icon = getNotificationIcon(notification.type);
                             const copy = notificationCopy(notification);
-                            return <button className={`v2-notification-item ww-arrive-quiet ${notification.read ? '' : 'is-unread'}`} key={notification.id} onClick={() => {
+                            const target = getNotificationTarget(notification);
+                            const actionable = !notification.read || !!target;
+                            const Row = actionable ? 'button' : 'div';
+                            return <Row className={`v2-notification-item ww-arrive-quiet ${notification.read ? '' : 'is-unread'}`} key={notification.id} onClick={actionable ? () => {
                                 if (!notification.read) onMarkRead(notification.id);
-                                const target = getNotificationTarget(notification);
                                 if (target) {
                                     setIsOpen(false);
                                     if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
@@ -112,11 +114,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                         navigatePath(`/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}?${params}`);
                                     } else onNavigate(target);
                                 }
-                            }}>
+                            } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={notification.metadata.actorName || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
                                 <span className="v2-notification-copy"><span>{copy.actor && <strong>{copy.actor} </strong>}{copy.message}</span><time dateTime={notification.createdAt}>{getTimeAgo(notification.createdAt)}</time></span>
                                 {!notification.read && <span className="v2-notification-unread" aria-label="Unread" />}
-                            </button>;
+                            </Row>;
                         })}
                         {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3>{isLoading ? 'Loading your updates…' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
                         {hasMore && notifications.length > 0 && !error && <button className="v2-notifications-load" onClick={onLoadMore} disabled={isLoading}>{isLoading ? 'Loading…' : 'Load earlier notifications'}</button>}
