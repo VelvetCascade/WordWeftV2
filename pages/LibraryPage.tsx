@@ -94,7 +94,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
     const [bulkShelfId, setBulkShelfId] = useState('');
     const [bulkBusy, setBulkBusy] = useState(false);
+    const [pendingPublicShelfId, setPendingPublicShelfId] = useState<string | null>(null);
+    const [publicShelfError, setPublicShelfError] = useState('');
     const customShelves = (user.library ?? []).filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List').sort((a,b) => a.name.localeCompare(b.name));
+    const pendingPublicShelf = customShelves.find(shelf => shelf.id === pendingPublicShelfId);
+    const pendingPublicBookCount = pendingPublicShelf?.books.length ?? 0;
     const targetShelfBooks = new Set(customShelves.find(shelf => shelf.id === bulkShelfId)?.books.map(book => book.id) ?? []);
     const removableSelected = [...selectedBooks].filter(id => targetShelfBooks.has(id));
     const toggleSelectedBook = (id: string) => { if (!bulkBusy) setSelectedBooks(ids => { const next = new Set(ids); if (next.has(id)) next.delete(id); else if (next.size < 100) next.add(id); return next; }); };
@@ -106,12 +110,18 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         catch { setActionError('Your selected stories could not be organized. Your selection is still here; try again.'); setActionStatus(''); }
         finally { setBulkBusy(false); }
     };
-    const changeShelfVisibility = async () => {
-        if (!activeShelf || bulkBusy) return;
-        setBulkBusy(true); setActionError('');
-        try { onUserUpdate(await api.toggleShelfVisibility(activeShelf.id, activeShelf.visibility === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC')); setActionStatus('Shelf visibility saved online.'); }
-        catch { setActionError('Shelf visibility could not be changed. Your existing privacy choice remains in place.'); }
-        finally { setBulkBusy(false); }
+    const changeShelfVisibility = async (shelfId: string, visibility: 'PUBLIC' | 'PRIVATE') => {
+        if (bulkBusy || !customShelves.some(shelf => shelf.id === shelfId)) return;
+        setBulkBusy(true); setActionError(''); setPublicShelfError('');
+        try {
+            onUserUpdate(await api.toggleShelfVisibility(shelfId, visibility));
+            setPendingPublicShelfId(null);
+            setActionStatus('Shelf visibility saved online.');
+        } catch {
+            const message = 'Shelf visibility could not be changed. Your existing privacy choice remains in place.';
+            if (visibility === 'PUBLIC') setPublicShelfError(message);
+            else setActionError(message);
+        } finally { setBulkBusy(false); }
     };
     const [libraryAction, setLibraryAction] = useState<{ kind: 'remove' | 'restart'; bookId: string } | null>(null);
     const [libraryActionBusy, setLibraryActionBusy] = useState(false);
@@ -319,7 +329,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     </div>}
                 </>}
                 <details className="ww-library-section-tools"><summary>Shelf tools</summary>
-                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" disabled={bulkBusy} onClick={changeShelfVisibility}>{activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
+                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" disabled={bulkBusy} onClick={() => {
+                    if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE');
+                    else { setPublicShelfError(''); setPendingPublicShelfId(activeShelf.id); }
+                }}>{activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
                 <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} outside this view` : ''} · Up to 100</span><label>Shelf<select value={bulkShelfId} disabled={bulkBusy} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label><button type="button" disabled={!selectedBooks.size || !bulkShelfId || bulkBusy} onClick={() => organizeSelected('ADD')}>{bulkBusy ? 'Saving…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId || bulkBusy} onClick={() => organizeSelected('REMOVE')}>Remove from shelf</button>{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
                 </details>
                 {actionStatus && <p className="ww-library-action-status" role="status">{actionStatus}</p>}
@@ -348,6 +361,20 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             {isCreateShelfOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !isCreatingShelf) setIsCreateShelfOpen(false); }}><div ref={createShelfDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-shelf-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-dark-surface"><div className="mb-6 flex items-center justify-between"><div><span className="ww-page-eyebrow">Organize your reading</span><h2 id="create-shelf-title" className="mt-1 text-xl font-bold">Create a shelf</h2></div><button type="button" aria-label="Close create shelf dialog" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="grid min-h-11 min-w-11 place-items-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt disabled:opacity-50"><XMarkIcon className="h-6 w-6" /></button></div><label className="block text-sm font-semibold">Shelf name<input autoFocus maxLength={60} aria-describedby={createShelfError ? "create-shelf-error" : undefined} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) void createShelf(); }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><fieldset className="ww-shelf-visibility-options"><legend>Who can see this shelf?</legend><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your public profile</label></fieldset>{createShelfError && <p id="create-shelf-error" role="alert" className="mt-3 text-sm text-danger dark:text-red-300">{createShelfError}</p>}<div className="mt-6 flex gap-3"><button type="button" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="flex-1 rounded-xl bg-gray-100 py-3 font-bold dark:bg-dark-surface-alt">Cancel</button><button type="button" disabled={!newShelfName.trim() || isCreatingShelf} onClick={() => void createShelf()} className="flex-1 rounded-xl bg-accent py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{isCreatingShelf ? 'Creating…' : 'Create shelf'}</button></div></div></div>}
 
             <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? 'Remove this book?' : 'Restart this book?'} message={libraryAction?.kind === 'remove' ? (pendingStoryTitle ? `“${pendingStoryTitle}” will be removed from your library. You can save it again later.` : 'This removes the story from your library. You can save it again later.') : (pendingStoryTitle ? `Your reading progress for “${pendingStoryTitle}” will return to the beginning.` : 'Your saved reading progress will return to the beginning.')} confirmLabel={libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} error={libraryActionError} tone={libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={() => void runLibraryAction()} />
+            <ConfirmDialog
+                isOpen={!!pendingPublicShelf}
+                title="Share this shelf publicly?"
+                message={pendingPublicShelf ? `“${pendingPublicShelf.name}” will appear on your public profile. ${pendingPublicBookCount === 0
+                    ? 'It has no stories yet.'
+                    : `It contains ${pendingPublicBookCount.toLocaleString()} ${pendingPublicBookCount === 1 ? 'story' : 'stories'}.`}` : ''}
+                confirmLabel="Make shelf public"
+                processingLabel="Updating visibility…"
+                isProcessing={bulkBusy}
+                error={publicShelfError}
+                tone="warning"
+                onCancel={() => { if (!bulkBusy) setPendingPublicShelfId(null); }}
+                onConfirm={() => { if (pendingPublicShelf) void changeShelfVisibility(pendingPublicShelf.id, 'PUBLIC'); }}
+            />
             <Footer />
         </div>
     );

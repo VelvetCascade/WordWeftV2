@@ -173,10 +173,16 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       let content = res.content;
       let loadedPage = 0;
       while (loadedPage < restorePage && res.hasMore && active && requestSequence === requestSequenceRef.current) {
-        res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
-        const seen = new Set(content.map(book => book.id));
-        content = [...content, ...res.content.filter(book => !seen.has(book.id))];
-        loadedPage++;
+        try {
+          res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
+          const seen = new Set(content.map(book => book.id));
+          content = [...content, ...res.content.filter(book => !seen.has(book.id))];
+          loadedPage++;
+        } catch {
+          if (!active || requestSequence !== requestSequenceRef.current) return;
+          setLoadMoreFailed(true);
+          break;
+        }
       }
       if (!active || requestSequence !== requestSequenceRef.current) return;
       restoringPageRef.current = 0;

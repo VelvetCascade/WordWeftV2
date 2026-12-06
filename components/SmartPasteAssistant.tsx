@@ -8,6 +8,7 @@ import { useDialog } from '../hooks/useDialog';
 
 interface SmartPasteAssistantProps {
     isOpen: boolean;
+    suspended?: boolean;
     text: string;
     onClose: () => void;
     onAddCharacters: (names: CharacterNameDraft[]) => Promise<void>;
@@ -16,7 +17,7 @@ interface SmartPasteAssistantProps {
 }
 
 export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
-    isOpen, text, onClose, onAddCharacters, onShowDemo, existingCharacters
+    isOpen, suspended = false, text, onClose, onAddCharacters, onShowDemo, existingCharacters
 }) => {
     const { candidates, selected, selectedNames, toggle, status, retry } = useCharacterSuggestions(isOpen, text, existingCharacters);
     const submissionRef = useRef(false);
@@ -24,7 +25,7 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [error, setError] = useState('');
     const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const dialogRef = useDialog(isOpen, onClose, !isProcessing);
+    const dialogRef = useDialog(isOpen && !suspended, onClose, !isProcessing);
     useEffect(() => () => { if (closeTimerRef.current) clearTimeout(closeTimerRef.current); }, []);
 
     useEffect(() => {
@@ -36,7 +37,7 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
 
     }, [isOpen, text]);
 
-    if (!isOpen) return null;
+    if (!isOpen || suspended) return null;
 
     const handleApplyAll = async () => {
         if (submissionRef.current || status !== 'ready' || !selected.length) return;

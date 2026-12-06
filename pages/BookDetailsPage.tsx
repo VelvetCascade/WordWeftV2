@@ -234,6 +234,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
 
     const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
+    const [chapterSearch, setChapterSearch] = useState('');
+    const chapterSearchRef = useRef<HTMLInputElement>(null);
+    useEffect(() => { setChapterSearch(''); }, [bookId]);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
     const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
@@ -617,6 +620,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const checkingReadingPlace = !!currentUser && resumeIndex !== null && readingPlaceStatus === 'checking';
     const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
     const storySummary = book.description?.trim() || book.summary;
+    const showChapterFinder = book.chapters.length > 12;
+    const chapterQuery = showChapterFinder ? chapterSearch.trim().toLocaleLowerCase() : '';
+    const chapterNumber = chapterQuery.match(/^(?:chapter\s+)?(\d+)$/)?.[1];
+    const matchingChapters = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) =>
+        !chapterQuery || (chapterNumber ? index + 1 === Number(chapterNumber) : (chapter.title || '').toLocaleLowerCase().includes(chapterQuery)));
 
     return (
         <div className="ww-story-page ww-story-v2">
@@ -673,7 +681,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
                     <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={readingProgress?.chapters?.[chapter.id]?.progress || 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
-                        setActiveTab('Chapters');
+                        setChapterSearch(''); setActiveTab('Chapters');
                         requestAnimationFrame(() => {
                             const heading = chapterListHeadingRef.current;
                             heading?.focus({ preventScroll: true });
@@ -713,9 +721,18 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
                             <h3 ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-32 font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>
+                            {showChapterFinder && <div className="mb-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-border">
+                                <label className="block text-sm font-semibold" htmlFor="story-chapter-search">Find a chapter</label>
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <input ref={chapterSearchRef} id="story-chapter-search" type="search" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} placeholder="Chapter number or title" className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
+                                    {chapterSearch && <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
+                                </div>
+                                {chapterQuery && <p className="mt-2 text-sm" role="status">{matchingChapters.length} {matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}</p>}
+                            </div>}
                             <div className="ww-story-full-contents">
                                 {book.chapters.length === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.</p>}
-                                {book.chapters.map((chapter, i) => {
+                                {chapterQuery && matchingChapters.length === 0 && <p>No chapters match that title or number.</p>}
+                                {matchingChapters.map(({ chapter, index: i }) => {
                                     const chapterProgress = readingProgress?.chapters?.[chapter.id]?.progress || 0;
                                     return (
                                         <ChapterItem
