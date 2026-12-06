@@ -578,7 +578,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleReplyToReview = async (reviewId: string, content: string) => {
         if (!currentUser) return;
         const updatedReviews = await api.replyToReview(currentUser.id, bookId, reviewId, content);
-        setAllReviews(updatedReviews);
+        const updatedReview = updatedReviews.find(review => review.id === reviewId);
+        if (!updatedReview) throw new Error('Your reply could not be confirmed.');
+        setAllReviews(previous => previous.map(review => review.id === reviewId ? updatedReview : review));
     };
 
     const handleToggleChapterLike = async (chapterId: string) => {

@@ -9,6 +9,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
 import { notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
 interface NotificationsPageProps {
     currentUser: User | null;
@@ -36,6 +37,16 @@ const FILTER_TABS = [
     { key: 'STORIES', label: 'Stories' },
     { key: 'SYSTEM', label: 'System' },
 ];
+
+const restoreNotificationView = (userId: string | undefined) => {
+    const saved = userId ? readHistoryState().wordWeftNotificationView : null;
+    const isOwnView = saved?.userId === userId && Boolean(userId);
+    return {
+        userId,
+        filter: isOwnView && FILTER_TABS.some(tab => tab.key === saved.filter) ? String(saved.filter) : 'ALL',
+        query: isOwnView && typeof saved.query === 'string' ? saved.query : '',
+    };
+};
 
 const getNotificationIcon = (type: string): React.ReactNode => {
     const Icon = type.includes('REPLY') ? CornerDownRight : type.includes('COMMENT') ? MessageCircle : type === 'NEW_FOLLOWER' ? UserPlus : type.includes('CHAPTER') || type.includes('STORY') || type.includes('RELEASE') ? BookOpen : type === 'SYSTEM_UPDATE' ? Settings2 : Bell;
@@ -86,7 +97,25 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
     onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
-    const [activeFilter, setActiveFilter] = useState('ALL');
+    const viewerId = currentUser?.id;
+    const [view, setView] = useState(() => restoreNotificationView(viewerId));
+    const currentView = view.userId === viewerId ? view : restoreNotificationView(viewerId);
+    const { filter: activeFilter, query: searchQuery } = currentView;
+    const setActiveFilter = (filter: string) => setView(previous => ({
+        ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), filter,
+    }));
+    const setSearchQuery = (query: string) => setView(previous => ({
+        ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), query,
+    }));
+    useEffect(() => {
+        if (view.userId !== viewerId) {
+            setView(restoreNotificationView(viewerId));
+            return;
+        }
+        if (viewerId && window.location.pathname === '/notifications') {
+            updateHistoryState({ wordWeftNotificationView: view });
+        }
+    }, [viewerId, view]);
     const [verticalFilters, setVerticalFilters] = useState(() => window.matchMedia('(min-width: 1000px)').matches);
     useEffect(() => {
         const query = window.matchMedia('(min-width: 1000px)');
@@ -95,7 +124,6 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return () => query.removeEventListener('change', sync);
     }, []);
     const { trackEvent } = useAnalytics();
-    const [searchQuery, setSearchQuery] = useState('');
     const notificationSearch = useRef<HTMLInputElement>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
     const unreadFilter = useRef<HTMLButtonElement>(null);

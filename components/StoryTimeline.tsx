@@ -12,16 +12,16 @@ function revealLabel(entry: StoryBibleEntry, chapter: Chapter | null): string {
     return chapter.status === 'published' ? 'Reader reveal' : 'Hidden · chapter not released';
 }
 
-export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, onAdd, busy, chapterMapControls, filteredChapterIds }: {
+export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, onAdd, busy, chapterMapControls, filteredChapterIds, castStatus }: {
     scenes: Scene[]; chapters: Chapter[]; characters: Character[]; entries: StoryBibleEntry[];
-    chapterMapControls?: React.ReactNode; filteredChapterIds?: Set<string>; onEdit: (scene: Scene) => void; onAdd: (chapterId?: string) => void; busy: boolean;
+    chapterMapControls?: React.ReactNode; filteredChapterIds?: Set<string>; castStatus?: 'loading' | 'failed'; onEdit: (scene: Scene) => void; onAdd: (chapterId?: string) => void; busy: boolean;
 }) {
     const [order, setOrder] = useState<'chapters' | 'chronology'>('chapters');
     const chronology = chronologyTimeline(scenes);
     const card = (scene: Scene) => <article className="ww-timeline-card ww-arrive-quiet" key={scene.id}>
         <div className="ww-timeline-card-kicker">{scene.kind === 'EVENT' ? <Flag size={15} /> : <Layers size={15} />}<span>{scene.kind === 'EVENT' ? 'Important event' : 'Scene'}{order === 'chronology' && scene.chronologyOrder != null ? ` · ${scene.chronologyOrder}` : ''}</span></div>
         <h4>{scene.title}</h4><p className="ww-timeline-context">{[scene.time, scene.setting].filter(Boolean).join(' · ') || 'Time and setting not set'}</p>
-        {scene.description && <p>{scene.description}</p>}{scene.characterIds?.length > 0 && <p className="ww-bible-linked-cast">{scene.characterIds.map(id => characters.find(character => character.id === id)?.name || 'Character unavailable').join(' · ')}</p>}
+        {scene.description && <p>{scene.description}</p>}{scene.characterIds?.length > 0 && <p className="ww-bible-linked-cast">{scene.characterIds.map(id => characters.find(character => character.id === id)?.name || (castStatus === 'loading' ? 'Loading character name…' : castStatus === 'failed' ? 'Character name not loaded' : 'Character unavailable')).join(' · ')}</p>}
         {order === 'chronology' && <small>{scene.chapterId ? (chapters.find(chapter => chapter.id === scene.chapterId)?.title ?? 'Linked chapter unavailable') : 'No chapter linked'}</small>}
         <button type="button" disabled={busy} onClick={() => onEdit(scene)}>Edit {scene.kind === 'EVENT' ? 'event' : 'scene'}</button>
     </article>;
