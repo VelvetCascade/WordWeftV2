@@ -929,8 +929,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             setIsToolbarVisible(true);
             if (event.ctrlKey || event.metaKey || event.altKey) return;
             const target = event.target as HTMLElement;
-            if (event.defaultPrevented || target.closest('[role="dialog"]')) return;
-            if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+            if (event.defaultPrevented || target.closest('input, textarea, select, [contenteditable="true"]')) return;
+            const dialog = target.closest('[role="dialog"]');
+            const isAppearanceSizeShortcut = dialog === preferencesDialogRef.current && (event.key === '[' || event.key === ']');
+            if (dialog && !isAppearanceSizeShortcut) return;
 
             if (event.key.toLowerCase() === 'f') {
                 if (!event.repeat) setIsFocusMode(mode => !mode);
