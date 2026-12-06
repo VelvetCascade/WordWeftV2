@@ -33,6 +33,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const [searchError, setSearchError] = useState('');
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
+    const resultsContainerRef = React.useRef<HTMLDivElement>(null);
+    const loadMoreButtonRef = React.useRef<HTMLButtonElement>(null);
+    const loadMoreFocusRef = React.useRef<{ tab: 'books' | 'authors'; nextIndex: number } | null>(null);
 
     useEffect(() => { journeyPathRef.current = window.location.href; if (query !== searchQuery) { setQuery(searchQuery); setInputValue(searchQuery); } }, [searchQuery]);
     useEffect(() => { let active = true; api.getGenresRanked().then(value => { if (active) setGenres(value); }).catch(() => {}); return () => { active = false; }; }, []);
@@ -40,6 +43,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
         if (q.trim().length < 2) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
+        if (page === 0) loadMoreFocusRef.current = null;
         const requestId = requestGateRef.current.begin();
         loadingRef.current = true;
         setLoadingPage(page);
@@ -122,8 +126,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         navigatePath(`/search${inputValue.trim() ? `?q=${encodeURIComponent(inputValue.trim())}` : ''}`);
     };
 
-    const handleLoadMore = () => {
+    const handleLoadMore = (event: React.MouseEvent<HTMLButtonElement>) => {
         const nextPage = currentPage + 1;
+        if (activeTab !== 'all' && event.currentTarget.matches(':focus-visible')) {
+            loadMoreFocusRef.current = { tab: activeTab, nextIndex: activeTab === 'books' ? (results.books?.items.length ?? 0) : (results.authors?.items.length ?? 0) };
+        }
         fetchResults(query, activeTab, nextPage);
     };
 
@@ -138,6 +145,18 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const hasMoreBooks = (results.books?.page ?? 0) < (results.books?.totalPages ?? 0) - 1;
     const hasMoreAuthors = (results.authors?.page ?? 0) < (results.authors?.totalPages ?? 0) - 1;
     const hasMore = activeTab === 'books' ? hasMoreBooks : activeTab === 'authors' ? hasMoreAuthors : (hasMoreBooks || hasMoreAuthors);
+
+    useEffect(() => {
+        const pending = loadMoreFocusRef.current;
+        if (isLoading || !pending) return;
+        loadMoreFocusRef.current = null;
+        if (document.activeElement !== document.body) return;
+        const button = loadMoreButtonRef.current;
+        if (button) { button.focus({ preventScroll: true }); return; }
+        const selector = pending.tab === 'books' ? '.search-book-card' : '.search-author-card';
+        const cards = resultsContainerRef.current?.querySelectorAll<HTMLElement>(selector);
+        (cards?.[pending.nextIndex] || (cards?.length ? cards[cards.length - 1] : undefined))?.focus();
+    }, [isLoading]);
 
     const recovery = searchRecovery(query, genres);
     const emptyResults = activeTab === 'books' ? bookResults.length === 0
@@ -154,7 +173,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 
     return (
         <div className="search-results-page">
-            <div className="container mx-auto px-4 md:px-6 py-8">
+            <div ref={resultsContainerRef} className="container mx-auto px-4 md:px-6 py-8">
                 <div className="v2-search-heading"><p className="ww-page-eyebrow">Follow your curiosity</p><h1>Find your next story.</h1><p>Search story titles, genres, tags, summaries and descriptions, or people’s usernames and bios.</p></div>
                 {/* Search Bar */}
                 <form onSubmit={handleSearch} className="search-results-bar">
@@ -268,7 +287,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
                                 {searchError && loadingPage > 0 && <p role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">More results couldn’t be loaded. Your current results are still here.</p>}
-                                <button onClick={handleLoadMore} disabled={isLoading} className="search-results-load-more-btn">
+                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} disabled={isLoading} className="search-results-load-more-btn">
                                     {isLoading ? 'Loading...' : searchError ? 'Retry loading more results' : 'Load More Results'}
                                 </button>
                             </div>

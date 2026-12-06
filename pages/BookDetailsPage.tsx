@@ -545,31 +545,30 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const prevIsLiked = chapter.isLiked;
         const prevCount = chapter.likesCount;
 
-        const newChapters = [...book.chapters];
-        newChapters[chapterIndex] = {
-            ...chapter,
-            isLiked: !prevIsLiked,
-            likesCount: prevIsLiked ? prevCount - 1 : prevCount + 1
+        const updateChapterLike = (isLiked: boolean, likesCount: number) => {
+            setBook(current => {
+                if (!current || current.id !== book.id) return current;
+                const currentChapter = current.chapters.find(item => item.id === chapterId);
+                if (!currentChapter) return current;
+                return {
+                    ...current,
+                    likesCount: Math.max(0, current.likesCount + likesCount - currentChapter.likesCount),
+                    chapters: current.chapters.map(item => item.id === chapterId ? { ...item, isLiked, likesCount } : item),
+                };
+            });
         };
-
-        // Update book level likes count locally
-        const bookLikesAdjustment = prevIsLiked ? -1 : 1;
-        const previousBook = book;
         setPendingChapterLikes(previous => new Set(previous).add(chapterId));
         setActionError(null);
-        setBook({
-            ...book,
-            chapters: newChapters,
-            likesCount: book.likesCount + bookLikesAdjustment
-        });
+        updateChapterLike(!prevIsLiked, Math.max(0, prevCount + (prevIsLiked ? -1 : 1)));
 
         try {
             const updatedBook = await api.toggleChapterLike(book.id, chapterId);
-            setBook(updatedBook);
+            const updatedChapter = updatedBook.chapters.find(item => item.id === chapterId);
+            if (updatedChapter) updateChapterLike(updatedChapter.isLiked, updatedChapter.likesCount);
         } catch (e) {
-            // Revert on error
+            // A failed reaction must not undo other chapters’ completed reactions.
             console.error("Failed to like chapter", e);
-            setBook(previousBook);
+            updateChapterLike(prevIsLiked, prevCount);
             setActionError(e instanceof Error ? e.message : 'The chapter like could not be updated.');
         } finally {
             setPendingChapterLikes(previous => {
