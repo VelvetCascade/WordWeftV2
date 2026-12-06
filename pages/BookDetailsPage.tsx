@@ -314,6 +314,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         } catch { setShelfError('The shelf could not be created. Your name and selections are still here.'); }
         finally { setIsSavingShelves(false); }
     };
+    const [deleteReviewError, setDeleteReviewError] = useState<string | null>(null);
     const [confirmation, setConfirmation] = useState<'library' | 'review' | null>(null);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
@@ -541,7 +542,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleDeleteReview = async () => {
         if (!currentUser || !currentUserReview || pendingAction) return;
         setPendingAction('delete-review');
-        setActionError(null);
+        setDeleteReviewError(null);
         try {
             const updatedReviews = await api.deleteReview(currentUser.id, bookId);
             setAllReviews(updatedReviews);
@@ -549,7 +550,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setUserComment('');
             setConfirmation(null);
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : 'Your review could not be deleted.');
+            setDeleteReviewError(error instanceof Error ? error.message : 'Your review could not be deleted.');
         } finally {
             setPendingAction(null);
         }
@@ -775,7 +776,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" className="v2-button secondary" onClick={() => setReviewsAttempt(value => value + 1)}>Retry reviews</button></div>}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p>{currentUserReview.comment}</p>
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p>{currentUserReview.comment}</p>
                                     {currentUserReview.replies && currentUserReview.replies.length > 0 && (
                                         <details className="ww-story-own-review-replies">
                                             <summary>{currentUserReview.replies.length} {currentUserReview.replies.length === 1 ? 'reply' : 'replies'} to your review</summary>
@@ -888,6 +889,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 message={confirmation === 'review'
                     ? 'Your rating and review text will be permanently removed.'
                     : `“${book.title}” will be removed from every shelf. Your reading progress will remain available if you add it again.`}
+                error={confirmation === 'review' ? deleteReviewError ?? undefined : undefined}
                 confirmLabel={confirmation === 'review' ? 'Delete review' : 'Remove story'}
                 processingLabel={confirmation === 'review' ? 'Deleting…' : 'Removing…'}
                 isProcessing={pendingAction === 'delete-review' || pendingAction === 'remove-library'}

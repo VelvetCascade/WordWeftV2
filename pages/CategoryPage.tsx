@@ -150,13 +150,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       setGenresStatus('ready');
     }).catch(() => { if (active) setGenresStatus('error'); });
     return () => { active = false; };
-  }, [loadAttempt, genreAttempt]);
+  }, [genreAttempt]);
 
   useEffect(() => {
     let active = true;
     api.getGenresRanked().then(value => { if (active) setRankedGenres(value); }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, []);
 
   useEffect(() => {
     let active = true;
