@@ -225,7 +225,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const hasSocials = author.socials?.twitter || author.socials?.instagram || author.socials?.threads;
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
-    const hasAboutContent = author.bio || joinDate || author.location || website || hasSocials || hasFavoriteGenres || author.stats;
+    const publicStats = author.publicReadingStats === true ? author.stats : undefined;
+    const showReadingActivity = !!publicStats && (publicStats.booksRead > 0 || publicStats.totalWordsRead > 0);
+    const hasAboutContent = author.bio || joinDate || author.location || website || hasSocials || hasFavoriteGenres || showReadingActivity;
     const selectedTab = activeTab === 'about' && !hasAboutContent ? 'published' : activeTab;
     const authorTabs: Array<{ key: typeof activeTab; label: string }> = [
         { key: 'published', label: 'Stories' }, { key: 'posts', label: 'Activity' },
@@ -261,10 +263,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 className="w-36 h-36 rounded-full object-cover ring-4 ring-white dark:ring-dark-surface shadow-lifted transition-transform duration-300 group-hover:scale-105"
                             />
                             {/* Reader level badge */}
-                            {author.stats?.readerLevel && (
+                            {publicStats?.readerLevel && (
                                 <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-white dark:bg-dark-surface px-3 py-1 rounded-full shadow-md border border-gray-100 dark:border-dark-border">
                                     <span className="text-[10px] font-extrabold text-accent uppercase tracking-widest whitespace-nowrap">
-                                        {author.stats.readerLevel}
+                                        {publicStats.readerLevel}
                                     </span>
                                 </div>
                             )}
@@ -514,26 +516,26 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
 
                         {/* Reading Stats (public) */}
-                        {author.stats && (author.stats.booksRead > 0 || author.stats.totalWordsRead > 0) && (
+                        {publicStats && showReadingActivity && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-6 flex items-center gap-2">
                                     <TrophyIcon className="w-5 h-5 text-accent" /> Reading Activity
                                 </h3>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{author.stats.readerLevel || 'Novice'}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{publicStats.readerLevel || 'Novice'}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Reader Level</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{(author.stats.totalWordsRead || 0).toLocaleString()}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{(publicStats.totalWordsRead || 0).toLocaleString()}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Words Read</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(author.stats.readingTimeMinutes || 0)}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicStats.readingTimeMinutes || 0)}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Time Reading</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{author.stats.booksRead || 0}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{publicStats.booksRead || 0}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Books Read</p>
                                     </div>
                                 </div>

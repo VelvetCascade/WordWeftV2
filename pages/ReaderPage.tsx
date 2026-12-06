@@ -470,7 +470,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [resumeAnnouncement, setResumeAnnouncement] = useState('');
     const [fontSize, setFontSize] = useState(initialReaderPreferences.fontSize);
     const [atmosphereIntensity, setAtmosphereIntensity] = useState<AtmosphereIntensity>(() => { try { return readAtmosphereIntensity(localStorage.getItem('ww_reader_atmosphere')); } catch { return 'full'; } });
-    useEffect(() => { try { localStorage.setItem('ww_reader_atmosphere', atmosphereIntensity); } catch { /* Reading remains available without storage. */ } }, [atmosphereIntensity]);
+    const [canSaveAtmosphere, setCanSaveAtmosphere] = useState(true);
+    useEffect(() => {
+        try {
+            localStorage.setItem('ww_reader_atmosphere', atmosphereIntensity);
+            setCanSaveAtmosphere(true);
+        } catch { setCanSaveAtmosphere(false); }
+    }, [atmosphereIntensity]);
     const [contentTheme, setContentTheme] = useState<ContentTheme>(initialReaderPreferences.contentTheme);
     const [lampMode, setLampMode] = useState<LampReadingMode>(() => { try { return readLampMode(JSON.parse(localStorage.getItem('ww_reader_preferences') || '{}').lampMode); } catch { return 'off'; } });
     const [pointerLimit, setPointerLimit] = useState(() => typeof window === 'undefined' ? null : lampPointerLimit(window.matchMedia(LAMP_FINE_POINTER_QUERY).matches, window.matchMedia(LAMP_REDUCED_MOTION_QUERY).matches));
@@ -1817,7 +1823,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <div ref={preferencesDialogRef} tabIndex={-1} className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
                 <div className="reader-settings-heading">
                     <div><span>Reading preferences</span><p role="status">{canSaveAppearance
-                        ? 'Saved automatically on this device'
+                        ? canSaveAtmosphere ? 'Saved automatically on this device' : 'Reading preferences apply right away.'
                         : 'Appearance changes apply here, but this browser couldn’t save them.'}</p></div>
                     <button onClick={() => setIsSettingsPanelVisible(false)} aria-label="Close preferences"><XMarkIcon className="w-5 h-5" /></button>
                 </div>
@@ -1841,6 +1847,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <label>Passage atmospheres</label>
                         <div className="reader-segmented" role="group" aria-label="Atmosphere intensity">{(['full', 'subtle', 'off'] as const).map(value => <button key={value} type="button" aria-pressed={atmosphereIntensity === value} className={atmosphereIntensity === value ? 'active' : ''} onClick={() => setAtmosphereIntensity(value)}>{value === 'full' ? 'Full' : value === 'subtle' ? 'Subtle' : 'Off'}</button>)}</div>
                         <p>Follows the writer’s passage moods. Reduced motion keeps the atmosphere still.</p>
+                        {!canSaveAtmosphere && <p role="status">Atmosphere changes apply here, but this browser couldn’t save that setting.</p>}
                     </div>
                     <div className="reader-setting-group">
                         <label>Type size</label>
