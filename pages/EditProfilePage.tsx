@@ -3,7 +3,7 @@ import '../styles/account-v2.css';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { User } from '../types';
-import { ArrowLeftIcon, CheckCircleIcon, TwitterIcon, InstagramIcon, ThreadsIcon, XMarkIcon, PlusIcon, EyeIcon, EyeSlashIcon } from '../components/icons/Icons';
+import { ArrowLeftIcon, CheckCircleIcon, TwitterIcon, InstagramIcon, ThreadsIcon, XMarkIcon, PlusIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ImageUpload } from '../components/ImageUpload';
@@ -614,16 +614,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-invalid={passwordFieldError?.field === 'currentPassword' || undefined}
                     aria-describedby={passwordFieldError?.field === 'currentPassword' ? 'currentPassword-error' : undefined}
                     placeholder="Enter current password"
-                    className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
+                    className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                   />
                   <button
                     type="button"
                     onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                    aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+                    aria-controls="currentPassword"
+                    aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
                   >
-                    {showCurrentPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+                    {showCurrentPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
                 {passwordFieldMessage('currentPassword')}
@@ -644,16 +645,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     onFocus={() => setIsNewPasswordFocused(true)}
                     onBlur={() => setIsNewPasswordFocused(false)}
                     placeholder="Enter new password"
-                    className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
+                    className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                    aria-label={showNewPassword ? "Hide password" : "Show password"}
+                    aria-controls="newPassword"
+                    aria-label={showNewPassword ? "Hide new password" : "Show new password"}
                   >
-                    {showNewPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+                    {showNewPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
                 {passwordFieldMessage('newPassword')}
@@ -671,16 +673,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-invalid={passwordFieldError?.field === 'confirmPassword' || undefined}
                     aria-describedby={passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : undefined}
                     placeholder="Confirm new password"
-                    className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
+                    className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                    aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                    aria-controls="confirmPassword"
+                    aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
                   >
-                    {showConfirmPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+                    {showConfirmPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
                 {passwordFieldMessage('confirmPassword')}

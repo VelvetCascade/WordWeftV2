@@ -137,7 +137,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
     const selectionLimitReached = selectedBooks.size >= LIBRARY_SELECTION_LIMIT;
     const [bulkShelfId, setBulkShelfId] = useState('');
-    const [bulkBusy, setBulkBusy] = useState(false);
+    const [bulkAction, setBulkAction] = useState<{ kind: 'ADD' | 'REMOVE' | 'PUBLIC' | 'PRIVATE'; shelfId: string } | null>(null);
+    const bulkBusy = bulkAction !== null;
     const [pendingPublicAdd, setPendingPublicAdd] = useState<PendingPublicAdd | null>(null);
     const [publicAddError, setPublicAddError] = useState('');
     const [pendingPublicShelfId, setPendingPublicShelfId] = useState<string | null>(null);
@@ -153,7 +154,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const shelfId = confirmed?.shelfId ?? bulkShelfId;
         const bookIds = confirmed?.bookIds ?? (operation === 'REMOVE' ? removableSelected : addableSelected);
         if (!bookIds.length || !shelfId || bulkBusy) return;
-        setBulkBusy(true); setActionError(''); setPublicAddError(''); setActionStatus('Saving shelf choices…');
+        setBulkAction({ kind: operation, shelfId }); setActionError(''); setPublicAddError(''); setActionStatus('Saving shelf choices…');
         try {
             onUserUpdate(await api.organizeLibraryBooks(bookIds, shelfId, operation));
             setActionStatus(`${bookIds.length} ${bookIds.length === 1 ? 'story' : 'stories'} ${operation === 'ADD' ? 'added to shelf' : 'organized'}. Saved online.`);
@@ -164,7 +165,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             if (confirmed) setPublicAddError(message);
             else setActionError(message);
             setActionStatus('');
-        } finally { setBulkBusy(false); }
+        } finally { setBulkAction(null); }
     };
     const addSelectionToShelf = () => {
         const shelf = customShelves.find(item => item.id === bulkShelfId);
@@ -179,7 +180,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     };
     const changeShelfVisibility = async (shelfId: string, visibility: 'PUBLIC' | 'PRIVATE') => {
         if (bulkBusy || !customShelves.some(shelf => shelf.id === shelfId)) return;
-        setBulkBusy(true); setActionError(''); setPublicShelfError('');
+        setBulkAction({ kind: visibility, shelfId }); setActionError(''); setPublicShelfError('');
         try {
             onUserUpdate(await api.toggleShelfVisibility(shelfId, visibility));
             setPendingPublicShelfId(null);
@@ -188,7 +189,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             const message = 'Shelf visibility could not be changed. Your existing privacy choice remains in place.';
             if (visibility === 'PUBLIC') setPublicShelfError(message);
             else setActionError(message);
-        } finally { setBulkBusy(false); }
+        } finally { setBulkAction(null); }
     };
     const [libraryAction, setLibraryAction] = useState<{ kind: 'remove' | 'restart'; bookId: string } | null>(null);
     const [libraryActionBusy, setLibraryActionBusy] = useState(false);
@@ -425,8 +426,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" disabled={bulkBusy} onClick={() => {
                     if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE');
                     else { setPublicShelfError(''); setPendingPublicShelfId(activeShelf.id); }
-                }}>{activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
-                <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} outside this view` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT}`}</span><label>Shelf<select value={bulkShelfId} disabled={bulkBusy} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label><button type="button" disabled={!addableSelected.length || !bulkShelfId || bulkBusy} onClick={addSelectionToShelf}>{bulkBusy ? 'Saving…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId || bulkBusy} onClick={() => organizeSelected('REMOVE')}>Remove from shelf</button>{bulkShelfId && selectedBooks.size > 0 && addableSelected.length === 0 && <p className="w-full text-sm">All selected stories are already on this shelf.</p>}{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
+                }}>{bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PRIVATE' ? 'Making private…' : bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PUBLIC' ? 'Making public…' : activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
+                <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} outside this view` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT}`}</span><label>Shelf<select value={bulkShelfId} disabled={bulkBusy} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label><button type="button" disabled={!addableSelected.length || !bulkShelfId || bulkBusy} onClick={addSelectionToShelf}>{bulkAction?.kind === 'ADD' ? 'Adding to shelf…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId || bulkBusy} onClick={() => organizeSelected('REMOVE')}>{bulkAction?.kind === 'REMOVE' ? 'Removing from shelf…' : 'Remove from shelf'}</button>{bulkShelfId && selectedBooks.size > 0 && addableSelected.length === 0 && <p className="w-full text-sm">All selected stories are already on this shelf.</p>}{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
                 </details>
                 {actionStatus && <div className="ww-library-action-status"><p role="status">{actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
                     setActiveShelfId(createdShelf.id);

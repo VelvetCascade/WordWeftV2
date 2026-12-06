@@ -627,8 +627,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleToggleChapterLike = async (chapterId: string) => {
-        if (!currentUser || !book) {
-            window.location.hash = '/auth';
+        if (!book) return;
+        if (!currentUser) {
+            onSignInWithStoryReturn();
             return;
         }
 
