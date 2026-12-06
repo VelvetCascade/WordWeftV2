@@ -54,7 +54,7 @@ import { useFeedbackTriggers } from './hooks/useFeedbackTriggers';
 import { useNotifications } from './hooks/useNotifications';
 import type { Book, User, Author } from './types';
 import * as api from './api/client';
-import { restoreLockedNavigation } from './utils/navigation';
+import { navigatePath, restoreLockedNavigation } from './utils/navigation';
 import { updateRouteMetadata } from './utils/pageMetadata';
 import { landingPages } from './seo/content.mjs';
 import { parseRoute } from './seo/metadata.mjs';
@@ -85,7 +85,7 @@ export type Page =
   | { name: 'auth' }
   | { name: 'author'; authorId: string }
   | { name: 'community'; circleSlug?: string; query?: string }
-  | { name: 'community-post'; postId: string }
+  | { name: 'community-post'; postId: string; commentFragment?: string }
   | { name: 'edit-profile' }
   | { name: 'terms' }
   | { name: 'privacy' }
@@ -154,7 +154,7 @@ const App: React.FC = () => {
       case 'genre-page': window.location.hash = `/genre/${encodeURIComponent(target.genre)}`; break;
       case 'author': window.location.hash = `/author/${target.authorId}`; break;
       case 'community': window.location.hash = `/community${target.circleSlug ? `/circle/${encodeURIComponent(target.circleSlug)}` : ''}${target.query ? `?${target.query}` : ''}`; break;
-      case 'community-post': window.location.hash = `/community/post/${encodeURIComponent(target.postId)}`; break;
+      case 'community-post': navigatePath(`/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`); break;
       case 'profile': window.location.hash = '/profile'; break;
       case 'library': window.location.hash = '/library'; break;
       case 'auth': window.location.hash = '/auth'; break;
@@ -572,7 +572,19 @@ const App: React.FC = () => {
       case 'community':
         return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'community-post':
-        return <CommunityPostPage postId={page.postId} currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
+        return <CommunityPostPage postId={page.postId} currentUser={currentUser} onSignIn={() => {
+          const prefix = '#comment-';
+          const { pathname, hash } = window.location;
+          let commentFragment: string | undefined;
+          if (pathname === `/community/post/${encodeURIComponent(page.postId)}` && hash.startsWith(prefix)) {
+            try {
+              const id = decodeURIComponent(hash.slice(prefix.length));
+              if (id.trim()) commentFragment = prefix + encodeURIComponent(id);
+            } catch { /* Ignore a malformed comment fragment. */ }
+          }
+          setIntendedPage({ ...page, commentFragment });
+          window.location.hash = '/auth';
+        }} />;
       case 'notifications':
         return <NotificationsPage
           currentUser={currentUser}
@@ -693,7 +705,9 @@ const App: React.FC = () => {
               const communityReturn = communityReturnLink(intendedPage);
               setIntendedPage(null);
               // Preserve a public acquisition destination through first-time onboarding.
-              if (communityReturn) {
+              if (destination?.name === 'community-post' && destination.commentFragment) {
+                navigateTo(destination);
+              } else if (communityReturn) {
                 window.location.hash = communityReturn;
               } else if (destination && !['home', 'auth'].includes(destination.name)) {
                 navigateTo(destination);

@@ -332,6 +332,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         finally { setIsSavingShelves(false); }
     };
     const [deleteReviewError, setDeleteReviewError] = useState<string | null>(null);
+    const [libraryRemovalError, setLibraryRemovalError] = useState<string | null>(null);
     const [confirmation, setConfirmation] = useState<'library' | 'review' | null>(null);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
@@ -370,17 +371,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     };
 
+    const openLibraryRemoval = () => {
+        setLibraryRemovalError(null);
+        setConfirmation('library');
+    };
     const handleRemoveFromLibrary = async () => {
-        if (!currentUser || !book) return;
+        if (!currentUser || !book || pendingAction) return;
         setPendingAction('remove-library');
-        setActionError(null);
+        setLibraryRemovalError(null);
         try {
             const updatedUser = await api.removeBookFromLibrary(currentUser.id, book.id);
             onUserUpdate(updatedUser);
             setIsManageShelvesModalOpen(false);
             setConfirmation(null);
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : 'The story could not be removed from your library.');
+            setLibraryRemovalError(error instanceof Error ? error.message : 'The story could not be removed from your library.');
         } finally {
             setPendingAction(null);
         }
@@ -501,9 +506,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             return;
         }
 
-        if (pendingAction === 'toggle-library') return;
-        const nextState = !isBookInLibrary;
-        setOptimisticInLibrary(nextState);
+        if (pendingAction === 'toggle-library' || pendingAction === 'remove-library') return;
+        if (isBookInLibrary) {
+            openLibraryRemoval();
+            return;
+        }
+        setOptimisticInLibrary(true);
         setPendingAction('toggle-library');
         setActionError(null);
 
@@ -512,11 +520,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             onUserUpdate(updatedUser);
             setOptimisticInLibrary(null);
             triggerFeedback('FIRST_EXPERIENCE');
-            // R5: Show share nudge when adding (not removing)
-            if (nextState) {
-                setShowLibraryNudge(true);
-                setTimeout(() => setShowLibraryNudge(false), 6000);
-            }
+            setShowLibraryNudge(true);
+            setTimeout(() => setShowLibraryNudge(false), 6000);
         } catch (err) {
             setOptimisticInLibrary(null);
             setActionError(err instanceof Error ? err.message : 'Your library could not be updated.');
@@ -695,7 +700,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <button className="ww-story-header-icon" aria-label="Share this book" onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>
-                        <button className="ww-story-header-icon disabled:cursor-wait disabled:opacity-60" disabled={pendingAction === 'toggle-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={isBookInLibrary} onClick={handleToggleLibrary}>
+                        <button className="ww-story-header-icon disabled:cursor-wait disabled:opacity-60" disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={isBookInLibrary} onClick={handleToggleLibrary}>
                             {isBookInLibrary ? (
                                 <BookmarkIconSolid className="w-6 h-6 text-accent transition-colors" />
                             ) : (
@@ -718,7 +723,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1>{book.title}</h1>
                         <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(book.author.id)}`}><ResilientImage src={book.author.avatarUrl} alt="" fallbackLabel={book.author.name} className="w-11 h-11 rounded-full" /><span><strong>{book.author.name}</strong><small>Writer</small></span></a>
-                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
                         {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status">Your saved reading place could not load. <button type="button" className="font-semibold underline" onClick={() => setReadingPlaceAttempt(value => value + 1)}>Retry reading place</button></p>}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         {storySummary && <div className={`ww-story-summary ${isSummaryExpanded ? 'is-expanded' : ''}`}><p>{storySummary}</p>{storySummary.length > 240 && <button type="button" aria-expanded={isSummaryExpanded} onClick={() => setIsSummaryExpanded(value => !value)}>{isSummaryExpanded ? 'Show less' : 'Read full synopsis'}</button>}</div>}
@@ -926,7 +931,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 {isSavingShelves ? 'Saving...' : 'Save Changes'}
                             </button>
                             <button
-                                onClick={() => { setIsManageShelvesModalOpen(false); setConfirmation('library'); }}
+                                onClick={() => { setIsManageShelvesModalOpen(false); openLibraryRemoval(); }}
                                 disabled={isSavingShelves || pendingAction === 'remove-library'}
                                 className="w-full py-2.5 font-bold text-danger bg-danger/10 hover:bg-danger/20 rounded-xl transition-colors text-sm"
                             >
@@ -949,7 +954,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 message={confirmation === 'review'
                     ? 'Your rating and review text will be permanently removed.'
                     : `“${book.title}” will be removed from every shelf. Your reading progress will remain available if you add it again.`}
-                error={confirmation === 'review' ? deleteReviewError ?? undefined : undefined}
+                error={(confirmation === 'review' ? deleteReviewError : libraryRemovalError) ?? undefined}
                 confirmLabel={confirmation === 'review' ? 'Delete review' : 'Remove story'}
                 processingLabel={confirmation === 'review' ? 'Deleting…' : 'Removing…'}
                 isProcessing={pendingAction === 'delete-review' || pendingAction === 'remove-library'}

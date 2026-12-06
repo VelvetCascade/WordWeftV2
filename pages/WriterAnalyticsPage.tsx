@@ -137,7 +137,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                     <section className="ww-analytics-summary" aria-label="Analytics summary">
                         <MetricCard label="Unique readers" value={analytics.summary.uniqueReaders.toLocaleString()} note="distinct readers in the last 400 days, plus saved progress" />
                         <MetricCard label="Chapter views" value={analytics.summary.views.toLocaleString()} note="all-time chapter opens" />
-                        <MetricCard label="Completion" value={formatRate(analytics.summary.completionRate)} note={`${analytics.summary.completedReaders} distinct readers reached 90% of a story`} />
+                        <MetricCard label="Completion" value={analytics.summary.uniqueReaders > 0 ? formatRate(analytics.summary.completionRate) : '—'} note={analytics.summary.uniqueReaders > 0 ? `${analytics.summary.completedReaders} distinct readers reached 90% of a story` : 'No recorded readers to calculate a completion rate.'} />
                         <MetricCard label="Returning readers" value={analytics.summary.returningReaders.toLocaleString()} note="reached two or more chapters" />
                     </section>
 

@@ -53,6 +53,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isLoading) return;
         setError(null);
 
         if (!validatePassword(newPassword)) {
@@ -138,6 +139,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             autoComplete="new-password"
                                             id="newPassword"
                                             ref={newPasswordInput}
+                                            disabled={isLoading}
                                             placeholder="Create a new password"
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
@@ -183,6 +185,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             autoComplete="new-password"
                                             id="confirmPassword"
                                             ref={confirmPasswordInput}
+                                            disabled={isLoading}
                                             placeholder="Re-enter your new password"
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
@@ -212,6 +215,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 >
                                     {isLoading ? 'Resetting...' : 'Reset Password'}
                                 </button>
+                                {isLoading && <p role="status" className="text-center text-xs text-text-body dark:text-dark-text-body">Updating your password. You can edit it again if this fails.</p>}
                             </form>
                         </>
                     )}
