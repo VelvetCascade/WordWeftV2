@@ -141,6 +141,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      if (query.trim().length >= 2) setIsFocused(true);
       moveKeyboardSelection(Math.min(selectedIndex + 1, totalResults - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
@@ -156,9 +157,10 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
       } else {
         navigateToFullSearch();
       }
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && isFocused && query.trim().length >= 2) {
+      e.preventDefault();
       setIsFocused(false);
-      inputRef.current?.blur();
+      setSelectedIndex(-1);
     }
   };
 
@@ -184,7 +186,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               type="text"
               aria-label="Search books, writers, or genres"
               value={query}
-              onChange={event => updateQuery(event.target.value)}
+              onChange={event => { setIsFocused(true); updateQuery(event.target.value); }}
               onFocus={() => setIsFocused(true)}
               onKeyDown={handleKeyDown}
               placeholder="Search for books, users, or genres..."

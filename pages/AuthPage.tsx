@@ -606,7 +606,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </>
                     )}
 
-                    <form onSubmit={handleAuthAction} className={`space-y-4 ${isLoading ? 'pointer-events-none opacity-60' : ''}`} aria-busy={isLoading}>
+                    <form onSubmit={handleAuthAction} className={isLoading ? 'opacity-60' : ''} aria-busy={isLoading}>
+                        <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
                             <>
                                 <InputField id="username" label="Username" type="text" helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={e => setUsername(e.target.value)} />
@@ -733,6 +734,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         resetCooldown > 0 ? `${resetRequested ? 'Resend available' : 'Next request'} in ${resetCooldown}s` : resetRequested ? 'Resend reset link' : 'Send reset link'
                             )}
                         </button>
+                        </fieldset>
                     </form>
                     {view === 'forgot' && resetRequested && <button type="button" disabled={isLoading} onClick={() => resetForm('login')} className="mt-4 text-accent underline disabled:opacity-60">Return to sign in</button>}
                     {view === 'otp' && <p className="ww-account-private-note">Sent to {email}. Your email stays private.</p>}

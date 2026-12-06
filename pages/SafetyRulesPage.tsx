@@ -20,9 +20,14 @@ const returnToRuleContents = (event: React.MouseEvent<HTMLAnchorElement>) => {
     });
 };
 
+const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    requestAnimationFrame(() => document.getElementById(`safety-${number}-heading`)?.focus({ preventScroll: true }));
+};
+
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
     <section id={`safety-${number}`} className="wv-policy-section">
-        <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
+        <h2 id={`safety-${number}-heading`} tabIndex={-1} className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
             <span className="text-accent font-extrabold text-2xl">{number}.</span>
             {title}
         </h2>
@@ -85,8 +90,8 @@ export const SafetyRulesPage: React.FC = () => {
             {/* Content */}
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="safety-rule-contents" className="wv-policy-nav scroll-mt-28">
-                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`}>{number}. {title}</a></li>)}</ol></nav></details>
+                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
+                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 
