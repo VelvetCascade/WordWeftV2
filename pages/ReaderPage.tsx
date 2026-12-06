@@ -407,6 +407,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [book, setBook] = useState<Book | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
+    const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
@@ -674,6 +675,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         let active = true;
         setIsChapterLoading(true);
         setChapterContent(null);
+        setRestrictedChapterId(null);
         setComments([]);
 
         api.getChapterContent(book.id, selectedChapterId)
@@ -727,7 +729,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     }
                 }
             })
-            .catch(() => { if (active) setChapterContent(null); })
+            .catch(error => {
+                if (!active) return;
+                setChapterContent(null);
+                if (error instanceof api.ApiError && error.status === 403 && error.code === 'MATURE_CONTENT_RESTRICTED') {
+                    setRestrictedChapterId(selectedChapterId);
+                }
+            })
             .finally(() => { if (active) setIsChapterLoading(false); });
 
         return () => { active = false; };
@@ -1267,6 +1275,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapter?.title} />;
     if (!book || !chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
+    if (!chapterContent && restrictedChapterId === chapter.id) return (
+        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title">
+                <p className="reader-sign-in-gate-kicker">{book.title} · {chapter.title}</p>
+                <h1 id="restricted-chapter-title">This chapter isn’t available to you</h1>
+                <p role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <button type="button" className="reader-sign-in-primary" onClick={handleReturnToStory}>Back to story</button>
+                </div>
+            </section>
+        </main>
+    );
     if (!chapterContent) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
 
     let previousReleasedIndex = currentChapterIndex - 1;

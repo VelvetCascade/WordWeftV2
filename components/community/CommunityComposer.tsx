@@ -160,7 +160,10 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
         <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" ref={attachmentSearch} value={query} onChange={event => setQuery(event.target.value)} aria-keyshortcuts="ArrowDown" aria-invalid={lookupOverLimit > 0 || !!errors.attachment || undefined}
             aria-describedby={[lookupOverLimit > 0 && lookupLimitId, errors.attachment && attachmentErrorId].filter(Boolean).join(' ') || undefined} onKeyDown={event => {
-            if (event.key !== 'ArrowDown' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            // Searching for an optional attachment must never submit the post.
+            if (event.key === 'Enter') { event.preventDefault(); return; }
+            if (event.key !== 'ArrowDown') return;
             const first = attachmentOptions()[0];
             if (first) { event.preventDefault(); first.focus(); }
           }} placeholder="Search stories by title…" /></label>
