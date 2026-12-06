@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, RefreshCw, Send, Target } from 'lucide-react';
+import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, Send, Target } from 'lucide-react';
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
 import { challengeStatusLabel, eventTimingLabel } from '../utils/readingGrowth';
@@ -32,7 +32,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [submitting, setSubmitting] = useState<Set<string>>(() => new Set());
     const [submissionErrors, setSubmissionErrors] = useState<Record<string, string>>({});
     const [selectedStories, setSelectedStories] = useState<Record<string, string>>({});
-    const [error, setError] = useState('');
+    const [joinErrors, setJoinErrors] = useState<Record<string, string>>({});
     const ownerId = currentUser?.id;
     useEffect(() => {
         let active = true;
@@ -68,12 +68,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (pendingJoins.current.has(challengeId)) return;
         pendingJoins.current.add(challengeId);
         setJoining(new Set(pendingJoins.current));
-        setError('');
+        setJoinErrors(previous => ({ ...previous, [challengeId]: '' }));
         try {
             const updated = await api.joinReadingChallenge(challengeId);
             setChallenges(previous => previous.map(item => item.id === updated.id ? updated : item));
-        } catch (joinError) {
-            setError(joinError instanceof Error ? joinError.message : 'Could not join this challenge.');
+        } catch {
+            setJoinErrors(previous => ({ ...previous, [challengeId]: 'Could not join this challenge. Please try again.' }));
         } finally {
             pendingJoins.current.delete(challengeId);
             setJoining(new Set(pendingJoins.current));
@@ -105,14 +105,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             <main className="wv-support-shell">
                 <header className="wv-pagehead"><p className="wv-eyebrow">Read at your own pace</p><h1>A little direction.<br />A new story to discover.</h1><p className="wv-lead">Choose a private reading goal or explore a curated genre event. Your pace and your progress stay yours.</p></header>
                 <nav className="wv-growth-nav" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
-                {error && <div className="wv-error wv-growth-error" role="alert"><span>{error}</span><button type="button" className="wv-button" disabled={loadingChallenges} onClick={() => { setError(''); setChallengeReload(value => value + 1); }}><RefreshCw size={15} /> Try again</button></div>}
                 <section className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 id="challenges-title">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p>Reading challenges could not be loaded.</p><button type="button" className="wv-button" onClick={() => setChallengeReload(value => value + 1)}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => <article key={challenge.id} className="wv-challenge-card">
                         <div className="wv-challenge-meta"><span>{challenge.metric}</span>{challenge.completed ? <span><Check size={14} /> Completed</span> : challenge.joined && <span><Check size={14} /> Joined</span>}</div><h3>{challenge.title}</h3><p>{challenge.description}</p>
                         <div className="wv-challenge-progress"><div><span>{challengeProgressLabel(challenge)}</span><span>{challenge.progressPercent}%</span></div><progress max={100} value={Math.min(100, Math.max(0, challenge.progressPercent))} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} /></div>
-                        {!challenge.joined && <button type="button" disabled={joining.has(challenge.id)} onClick={() => void join(challenge.id)} className="wv-button wv-button-primary">{joining.has(challenge.id) ? 'Joining…' : 'Join challenge'}</button>}
-                    </article>)}</div> : !error ? <div className="wv-empty"><h3>No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div> : null}
+                        {joinErrors[challenge.id] && <p className="wv-error mt-3" role="alert">{joinErrors[challenge.id]}</p>}
+                        {!challenge.joined && <button type="button" disabled={joining.has(challenge.id)} onClick={() => void join(challenge.id)} className="wv-button wv-button-primary">{joining.has(challenge.id) ? 'Joining…' : joinErrors[challenge.id] ? 'Retry joining' : 'Join challenge'}</button>}
+                    </article>)}</div> : <div className="wv-empty"><h3>No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div>}
                 </section>
                 <section className="wv-growth-section" aria-labelledby="events-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Curated by WordWeft</p><h2 id="events-title">Genre events</h2><p>A prompt and a collection of stories, with a clear moment for writers to share their work.</p></div></div>

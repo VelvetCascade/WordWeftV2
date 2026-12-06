@@ -357,7 +357,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     authorBooks,
     url,
 }) => {
-    const [isGenerating, setIsGenerating] = useState(false);
+    const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
@@ -373,6 +373,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     useEffect(() => {
         const canvas = canvasRef.current;
         setCardStatus('loading');
+        setCardDownloadMessage(null);
         if (!isOpen || activeTab !== 'card' || !canvas) return;
         let active = true;
         const draftCanvas = document.createElement('canvas');
@@ -419,34 +420,16 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         }
     };
 
-    const handleDownloadCanvas = async () => {
+    const handleDownloadCanvas = () => {
         if (!canvasRef.current || cardStatus !== 'ready') return;
-        setIsGenerating(true);
         try {
-            const dataUrl = canvasRef.current.toDataURL('image/png');
-
-            if (navigator.canShare) {
-                try {
-                    const blob = await (await fetch(dataUrl)).blob();
-                    const file = new File([blob], `wordweft-author-${author.name.replace(/\s+/g, '-').toLowerCase()}.png`, { type: 'image/png' });
-                    if (navigator.canShare({ files: [file] })) {
-                        await navigator.share({ files: [file], title: shareTitle, text: shareText });
-                        setIsGenerating(false);
-                        return;
-                    }
-                } catch (e) {
-                    console.log('Web share not supported or cancelled', e);
-                }
-            }
-
             const link = document.createElement('a');
             link.download = `wordweft-author-${author.name.replace(/\s+/g, '-').toLowerCase()}.png`;
-            link.href = dataUrl;
+            link.href = canvasRef.current.toDataURL('image/png');
             link.click();
-        } catch (error) {
-            console.error('Error generating image:', error);
-        } finally {
-            setIsGenerating(false);
+            setCardDownloadMessage('requested');
+        } catch {
+            setCardDownloadMessage('error');
         }
     };
 
@@ -536,11 +519,13 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
 
                             <button
                                 onClick={handleDownloadCanvas}
-                                disabled={isGenerating || cardStatus !== 'ready'}
+                                disabled={cardStatus !== 'ready'}
                                 className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
                             >
-                                {isGenerating ? 'Generating...' : cardStatus === 'loading' ? 'Preparing card…' : 'Download Card'}
+                                {cardStatus === 'loading' ? 'Preparing card…' : 'Download Card'}
                             </button>
+                            {cardDownloadMessage === 'requested' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
+                            {cardDownloadMessage === 'error' && <p className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. Try Download Card again.</p>}
                         </div>
                     )}
                 </div>
