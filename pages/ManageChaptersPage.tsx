@@ -279,6 +279,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 placeholder="Search genres..."
                                 value={genreSearch}
                                 onChange={e => setGenreSearch(e.target.value)}
+                                onKeyDown={event => {
+                                    if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                                        event.preventDefault();
+                                    }
+                                }}
                                 className="w-full p-2 mb-2 rounded-lg border text-sm dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich focus:ring-1 focus:ring-accent focus:border-accent"
                             />
                             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">

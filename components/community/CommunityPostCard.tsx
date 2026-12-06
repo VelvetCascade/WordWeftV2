@@ -86,13 +86,30 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
   const [manualShareUrl, setManualShareUrl] = useState('');
-  const share = async () => {
+  const manualShareLink = useRef<HTMLInputElement>(null);
+  const manualShareTrigger = useRef<HTMLButtonElement | null>(null);
+  const shareAttempt = useRef(0);
+  useLayoutEffect(() => {
+    if (!manualShareUrl) return;
+    const trigger = manualShareTrigger.current;
+    manualShareTrigger.current = null;
+    if (trigger && document.activeElement === trigger) manualShareLink.current?.focus();
+  }, [manualShareUrl]);
+  const share = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+    const attempt = ++shareAttempt.current;
+    manualShareTrigger.current = null;
     const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
     setManualShareUrl('');
     try {
       if (navigator.share) await navigator.share({ title: post.title || `Conversation by ${post.author.name}`, url });
       else { await navigator.clipboard.writeText(url); setShared(true); window.setTimeout(() => setShared(false), 2500); }
-    } catch (failure) { if (!(failure instanceof DOMException && failure.name === 'AbortError')) setManualShareUrl(url); }
+    } catch (failure) {
+      if (attempt === shareAttempt.current && !(failure instanceof DOMException && failure.name === 'AbortError')) {
+        manualShareTrigger.current = trigger;
+        setManualShareUrl(url);
+      }
+    }
   };
   const confirmAction = async (event: React.FormEvent) => {
     event.preventDefault(); if (!action || pending) return;
@@ -137,7 +154,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     </>}
     {manualShareUrl && <label className="community-field px-4 pb-4">
       <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
-      <input aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
+      <input ref={manualShareLink} aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
     </label>}
     {error && !action && <p className="community-error" role="alert">{error}</p>}
     {editing && <CommunityComposer circles={[post.circle]} editing={post} onClose={() => setEditing(false)} onSaved={onUpdate} />}

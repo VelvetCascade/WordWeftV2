@@ -32,7 +32,7 @@ export const ChapterDisclaimerModal: React.FC<{
                     <div className="content-disclaimer-icon" aria-hidden="true">!</div>
                     <AgeRatingBadge rating={rating} />
                     <p className="content-disclaimer-kicker">Before you continue</p>
-                    <h2 id="content-disclaimer-title">This chapter contains sensitive material.</h2>
+                    <h2 id="content-disclaimer-title" tabIndex={-1} data-dialog-focus className="focus:outline focus:outline-2 focus:outline-offset-4">This chapter contains sensitive material.</h2>
                     <p className="content-disclaimer-context"><strong>{storyTitle}</strong> · {chapterTitle}</p>
                     {warnings.length > 0 && <div className="content-warning-list">{warnings.map(w => <span key={w}>{warningLabel(w)}</span>)}</div>}
                     {note && <blockquote>{note}</blockquote>}
