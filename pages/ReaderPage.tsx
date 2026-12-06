@@ -522,6 +522,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => document.removeEventListener('selectionchange', clearResolvedWarning);
     }, [quoteLimitChapter]);
     const [quoteTooltipPos, setQuoteTooltipPos] = useState<{ x: number; y: number } | null>(null);
+    useEffect(() => {
+        if (!quoteTooltipPos) return;
+        const dismissStaleQuote = () => {
+            const selection = window.getSelection();
+            if (selection && !selection.isCollapsed && selection.toString().trim() === selectedQuote) return;
+            quoteSelectionAnchorRef.current = null;
+            setQuoteTooltipPos(null);
+            setSelectedQuote('');
+        };
+        document.addEventListener('selectionchange', dismissStaleQuote);
+        return () => document.removeEventListener('selectionchange', dismissStaleQuote);
+    }, [quoteTooltipPos, selectedQuote]);
     const [shareInitialTab, setShareInitialTab] = useState<'quick' | 'story' | 'quote'>('quick');
 
     // Character Mention State

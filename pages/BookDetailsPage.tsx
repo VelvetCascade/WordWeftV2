@@ -110,7 +110,7 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
                     </a>
                     <span className="text-[10px] text-gray-400">{new Date(reply.timestamp).toLocaleDateString()}</span>
                 </div>
-                <p className="text-sm text-text-body dark:text-dark-text-body">{reply.content}</p>
+                <p className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap">{reply.content}</p>
             </div>
         ))}
     </div>

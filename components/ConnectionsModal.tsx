@@ -1,5 +1,6 @@
 import '../styles/account-v2.css';
 import { useDialog } from '../hooks/useDialog';
+import { navigatePath } from '../utils/navigation';
 
 import React, { useState, useEffect, useRef } from 'react';
 import type { Author } from '../types';
@@ -109,13 +110,18 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                         <div className="space-y-1">
                             {users.map(user => (
                                 <React.Fragment key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
-                                    <button type="button" className="ww-connection-profile" onClick={() => { onClose(); window.location.hash = `/author/${user.id}`; }}>
+                                    <a className="ww-connection-profile" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
+                                        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
+                                        event.preventDefault();
+                                        onClose();
+                                        navigatePath(event.currentTarget.getAttribute('href')!);
+                                    }}>
                                         <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 rounded-full object-cover" />
                                         <div>
                                             <h4 className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich">{user.name}</h4>
                                             {user.bio && <p className="text-xs text-gray-500 truncate max-w-[150px]">{user.bio}</p>}
                                         </div>
-                                    </button>
+                                    </a>
                                     {user.id !== viewerId && <button
                                         type="button"
                                         onClick={event => void handleFollowToggle(user, event.currentTarget, event.detail === 0)}
