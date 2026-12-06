@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, Send, Target } from 'lucide-react';
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
-import { challengeStatusLabel, eventTimingLabel } from '../utils/readingGrowth';
+import { challengeStatusLabel } from '../utils/readingGrowth';
 import { Footer } from '../components/Footer';
 import '../styles/support-v2.css';
 
@@ -17,6 +17,14 @@ const eventTimingAt = (event: GenreEvent, now: number): GenreEvent['timing'] => 
     const starts = Date.parse(event.startAt), ends = Date.parse(event.endAt);
     if (!Number.isFinite(starts) || !Number.isFinite(ends)) return event.timing;
     return now < starts ? 'upcoming' : now > ends ? 'ended' : 'active';
+};
+
+const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing']) => {
+    if (timing === 'ended') return 'Ended';
+    const starting = timing === 'upcoming';
+    const date = new Date(starting ? event.startAt : event.endAt);
+    if (!Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
+    return `${starting ? 'Starts' : 'Open until'} ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 };
 
 const EventStoryCover = ({ coverUrl }: { coverUrl?: string | null }) => {
@@ -213,7 +221,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
                         const earlierSubmitted = open && currentUser && eligible.length > 0
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
-                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{timing === 'ended' ? 'Ended' : eventTimingLabel(event.startAt, event.endAt, new Date(eventClock))}</span></div><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
+                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing)}</span></div><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
                             {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);

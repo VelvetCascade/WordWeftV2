@@ -480,6 +480,12 @@ const PublishStoryDialog: React.FC<{
     );
 };
 
+function importedImageSummary(embeddedImages: number, uploadedImages: number): string {
+    if (!embeddedImages) return '';
+    const placed = `${uploadedImages} of ${embeddedImages} embedded ${embeddedImages === 1 ? 'image' : 'images'} added.`;
+    return uploadedImages < embeddedImages ? `${placed} You can add missing images in the chapter editor.` : placed;
+}
+
 const ImportCharacterReviewDialog: React.FC<{
     candidates: string[];
     embeddedImages: number;
@@ -497,9 +503,9 @@ const ImportCharacterReviewDialog: React.FC<{
             <section ref={dialogRef} tabIndex={-1} className="ww-studio-dialog w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-dark-surface sm:rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="import-review-title">
                 <h3 id="import-review-title" className="text-xl font-bold text-text-rich dark:text-dark-text-rich">Import complete</h3>
                 <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">
-                    {uploadedImages > 0 ? `${uploadedImages} of ${embeddedImages} embedded images were placed in the imported chapters. ` : ''}
                     {retryNotice ? 'Choose which remaining names to retry. Your imported chapters are already saved.' : 'We also found names that may be characters. Choose any you want to add to the story bible.'}
                 </p>
+                {embeddedImages > 0 && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{importedImageSummary(embeddedImages, uploadedImages)}</p>}
                 {retryNotice && <p role="alert" className="ww-studio-alert mt-3">{retryNotice}</p>}
                 <div className="ww-import-review-candidates my-5 max-h-64 space-y-2 overflow-y-auto">
                     {candidates.map(name => (
@@ -629,6 +635,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [importPercent, setImportPercent] = useState(0);
     const [importElapsedSeconds, setImportElapsedSeconds] = useState(0);
     const [importNotice, setImportNotice] = useState('');
+    const [importImageNotice, setImportImageNotice] = useState('');
     const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number; retryNotice?: string; addedSoFar?: number } | null>(null);
     useEffect(() => {
         if (isImporting) {
@@ -647,7 +654,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [undoImport, setUndoImport] = useState<{ importId: string; count: number } | null>(() => { try { return parseImportUndo(JSON.parse(readOptionalSessionValue(importUndoKey) || 'null')); } catch { return null; } });
     const [showUndoImport, setShowUndoImport] = useState(false);
     const [undoImportError, setUndoImportError] = useState('');
-    useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); }, [importUndoKey]);
+    useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); setImportImageNotice(''); }, [importUndoKey]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
     const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; text: string } | null>(null);
@@ -875,7 +882,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!undoImport || pendingAction) return;
         setPendingAction('undo-import');
         setUndoImportError('');
-        try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
+        try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportImageNotice(''); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
         catch (failure) { setUndoImportError(failure instanceof Error ? failure.message : 'The import could not be undone.'); }
         finally { setPendingAction(null); }
     };
@@ -884,6 +891,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         isImportingRef.current = true;
         setErrorMsg(null);
         setImportNotice('');
+        setImportImageNotice('');
         try {
             validateManuscriptFile(file.name, file.size);
             setImportFileName(file.name);
@@ -898,8 +906,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             });
             onUserUpdate(result.user);
             if (result.importId) { const undo = { importId: result.importId, count: result.importedChapters }; setUndoImport(undo); writeOptionalSessionValue(importUndoKey, JSON.stringify(undo)); }
-            const imageSummary = result.embeddedImages > 0 ? ` ${result.uploadedImages} embedded ${result.uploadedImages === 1 ? 'image was' : 'images were'} placed in the imported chapters.` : '';
-            setImportNotice(`${result.importedChapters} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.${imageSummary}`);
+            setImportImageNotice(importedImageSummary(result.embeddedImages, result.uploadedImages));
+            setImportNotice(`${result.importedChapters} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.`);
             if (result.characterCandidates.length > 0) {
                 try {
                     const existing = await api.getCharactersByBookId(bookId);
@@ -963,7 +971,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 <div><div><h1 ref={importReturnHeading} tabIndex={-1}>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
-            {importNotice && <div className="ww-manage-import-notice" role="status">{importNotice}</div>}
+            {(importNotice || importImageNotice) && <div className="ww-manage-import-notice" role="status">{importNotice}{importNotice && importImageNotice ? ' ' : ''}{importImageNotice}</div>}
             {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
 
             <div className="ww-manage-workspace">

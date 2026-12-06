@@ -679,6 +679,14 @@
 .reader-experience.reader-v2 .reader-copy .footnote-popup .footnote-popup-body { padding: 12px 16px 16px; white-space: pre-wrap; color: var(--reader-copy) !important; font: 400 17px/1.65 'WordWeft Serif', Georgia, serif; font-family: 'WordWeft Serif', Georgia, serif !important; overflow-wrap: anywhere; }
 .reader-experience.reader-v2 .footnote-marker { color: var(--reader-accent); background: var(--reader-accent-soft); font-family: Rubik, sans-serif; }
 .reader-experience.reader-v2 .footnote-marker:hover, .reader-experience.reader-v2 .footnote-marker.active { color: var(--reader-panel-solid); background: var(--reader-accent); }
+@media (pointer: coarse) {
+  .reader-experience.reader-v2 .reader-copy .footnote-marker {
+    min-width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    vertical-align: middle;
+  }
+}
 
 /* Keep 44px paragraph actions beside the prose on phones. Their previous
    inset overlapped right-aligned links/notes and could intercept a repeat tap. */
