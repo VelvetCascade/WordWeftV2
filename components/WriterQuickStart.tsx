@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { navigatePath } from '../utils/navigation';
-import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
+import { readOptionalValue, removeOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
 import '../styles/writer-experience.css';
 import { writerMilestones, type WriterGuideProgress } from '../utils/writerExperience';
 import * as api from '../api/client';
@@ -65,6 +65,13 @@ interface WriterQuickStartProps {
 
 export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser }) => {
     const [isHidden, setIsHidden] = useState(() => !!readOptionalValue(hiddenKey(currentUser.id)));
+    const visibilityButton = useRef<HTMLButtonElement>(null);
+    const restoreVisibilityFocus = useRef(false);
+    useEffect(() => {
+        if (!restoreVisibilityFocus.current) return;
+        restoreVisibilityFocus.current = false;
+        visibilityButton.current?.focus({ preventScroll: true });
+    }, [isHidden]);
 
     const [guideProgress, setGuideProgress] = useState<{ ownerId: string; value: WriterGuideProgress } | null>(null);
     const [guideLoading, setGuideLoading] = useState(false);
@@ -89,7 +96,11 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
     const progressPercent = (completedCount / totalSteps) * 100;
     const nextStep = hasUncheckedProgress ? undefined : STEPS.find(step => !complete(step));
 
-    if (isHidden) return null;
+    if (isHidden) return <button type="button" ref={visibilityButton} className="ww-studio-text-link min-h-11" onClick={() => {
+        removeOptionalValue(hiddenKey(currentUser.id));
+        restoreVisibilityFocus.current = true;
+        setIsHidden(false);
+    }}>Show Studio guide</button>;
 
     const handleCTA = (step: QuickStartStep) => {
         const book = currentUser.writtenBooks?.find(candidate => candidate.chapters.some(chapter => chapter.status !== 'published')) || currentUser.writtenBooks?.[0];
@@ -117,9 +128,12 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
                     </p>
                 </div>
                 <button
+                    type="button"
+                    ref={visibilityButton}
                     className="writer-qs-dismiss"
                     onClick={() => {
                         writeOptionalValue(hiddenKey(currentUser.id), 'true');
+                        restoreVisibilityFocus.current = true;
                         setIsHidden(true);
                     }}
                 >

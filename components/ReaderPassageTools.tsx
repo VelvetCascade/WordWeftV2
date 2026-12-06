@@ -55,6 +55,10 @@ export const ReaderPassageTools: React.FC<{
     const [loading, setLoading] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const ref = useDialog(open, onClose, !busy);
+    const bookmarkContext = JSON.stringify([userId, bookId]);
+    const bookmarkContextRef = useRef(bookmarkContext);
+    bookmarkContextRef.current = bookmarkContext;
+    const bookmarkRead = useRef<{ context: string; saves: Map<string, PassageBookmark> } | null>(null);
     const draftKey = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
     const draftVersion = useRef({ key: draftKey, version: 0 });
     if (draftVersion.current.key !== draftKey) draftVersion.current = { key: draftKey, version: draftVersion.current.version + 1 };
@@ -62,11 +66,23 @@ export const ReaderPassageTools: React.FC<{
     useEffect(() => {
         if (!open || !userId) return;
         let active = true; setLoading(true);
-        api.getPassageBookmarks(bookId).then(items => { if (active) { setBookmarks(items); setLoadError(false); } })
-            .catch(() => { if (active) setLoadError(true); })
-            .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
-    }, [bookId, userId, open, attempt]);
+        const read = { context: bookmarkContext, saves: new Map<string, PassageBookmark>() };
+        bookmarkRead.current = read;
+        api.getPassageBookmarks(bookId).then(items => {
+            if (active) {
+                setBookmarks([...Array.from(read.saves.values()).reverse(), ...items.filter(item => !read.saves.has(item.id))]);
+                setLoadError(false);
+            }
+        }).catch(() => { if (active) setLoadError(true); })
+            .finally(() => {
+                if (bookmarkRead.current === read) bookmarkRead.current = null;
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
+            if (bookmarkRead.current === read) bookmarkRead.current = null;
+        };
+    }, [bookId, userId, bookmarkContext, open, attempt]);
     const existing = bookmarks.find(item => item.chapterId === chapterId && item.paragraphIndex === paragraphIndex);
     useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
@@ -93,11 +109,19 @@ export const ReaderPassageTools: React.FC<{
         setBusy(true); setError(''); setStatus('Saving online…');
         try {
             const saved = await api.savePassageBookmark(bookId, chapterId, paragraphIndex, submittedNote);
+            if (bookmarkContextRef.current !== bookmarkContext) return;
+            const inFlightRead = bookmarkRead.current;
+            if (inFlightRead?.context === bookmarkContext) inFlightRead.saves.set(saved.id, saved);
             const unchanged = draftVersion.current.key === draftKey && draftVersion.current.version === submittedVersion;
             if (unchanged) unsavedNotes.delete(draftKey);
             setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id)]);
             setStatus(unchanged ? 'Saved online · Only you can see this passage and note.' : 'Earlier note saved online. Newer changes are unsaved and retained in this tab.');
-        } catch { setError('This passage could not be saved. Your note remains here; try again.'); setStatus('Not saved online'); }
+        } catch {
+            if (bookmarkContextRef.current === bookmarkContext) {
+                setError('This passage could not be saved. Your note remains here; try again.');
+                setStatus('Not saved online');
+            }
+        }
         finally { setBusy(false); }
     };
     const remove = async (bookmark: PassageBookmark) => {

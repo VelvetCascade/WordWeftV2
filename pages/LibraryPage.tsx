@@ -277,10 +277,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return groups;
     }, [activeShelf, allProgress]);
     const filteredBooks = useMemo(() => {
-        const normalizedQuery = normalizeLibrarySearch(query.trim());
+        const words = normalizeLibrarySearch(query.trim()).split(/\s+/).filter(Boolean);
         const selected = booksByView[activeView];
-        const filtered = normalizedQuery
-            ? selected.filter(book => normalizeLibrarySearch([book.title, book.author.name, ...(book.genres ?? [])].join(' ')).includes(normalizedQuery))
+        const filtered = words.length
+            ? selected.filter(book => {
+                const searchable = normalizeLibrarySearch([book.title, book.author.name, ...(book.genres ?? [])].join(' '));
+                return words.every(word => searchable.includes(word));
+            })
             : selected;
         return [...filtered].sort((left, right) => {
             if (sort === 'title') return left.title.localeCompare(right.title);

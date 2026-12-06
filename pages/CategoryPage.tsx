@@ -69,7 +69,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
         <span>{book.reviewsCount.toLocaleString()} reviews</span>
       </div>
       <p className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4">{book.summary}</p>
-      <button onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
+      <button data-catalog-open={book.id} onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
     </div>
   </div>
 );
@@ -105,6 +105,19 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const catalogResults = useRef<HTMLDivElement>(null);
+  const keyboardAppend = useRef<{ bookId: string; trigger: HTMLButtonElement } | null>(null);
+  useEffect(() => {
+    if (isLoadingMore || hasMore) return;
+    const requested = keyboardAppend.current;
+    if (!requested) return;
+    keyboardAppend.current = null;
+    if (document.activeElement !== requested.trigger && document.activeElement !== document.body) return;
+    const href = '/book/' + encodeURIComponent(requested.bookId);
+    const destination = Array.from(catalogResults.current?.querySelectorAll<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') || [])
+      .find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
+    destination?.focus();
+  }, [books, hasMore, isLoadingMore]);
   const requestSequenceRef = useRef(0);
   const journeyPathRef = useRef(window.location.pathname);
   const initialFiltersRef = useRef({ genre: selectedGenres[0], sort: sortOption });
@@ -207,7 +220,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     } });
   }, [viewMode, sortOption, selectedGenres, genreSearch, libraryQuery, page, isLoading]);
 
-  const loadNextPage = async () => {
+  const loadNextPage = async (keyboardTrigger?: HTMLButtonElement) => {
     if (!hasMore || isLoading || isLoadingMore) return;
     const nextPage = page + 1;
     const requestSequence = requestSequenceRef.current;
@@ -216,6 +229,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     try {
       const response = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: nextPage, size: 20 });
       if (requestSequence !== requestSequenceRef.current) return;
+      if (keyboardTrigger && !response.hasMore) {
+        const currentIds = new Set(books.map(book => book.id));
+        const appended = response.content.find(book => !currentIds.has(book.id));
+        if (appended) keyboardAppend.current = { bookId: appended.id, trigger: keyboardTrigger };
+      }
       setBooks(current => {
         const seen = new Set(current.map(book => book.id));
         return [...current, ...response.content.filter(book => !seen.has(book.id))];
@@ -419,13 +437,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             {selectedGenres.length > 0 && <button onClick={() => setSelectedGenres([])} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Show all stories</button>}
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="ww-catalog-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-10">
+          <div ref={catalogResults} className="ww-catalog-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-10">
             {books.map(book => (
               <BookCard key={book.id} book={book} onClick={() => navigatePath(`/book/${book.id}`)} />
             ))}
           </div>
         ) : (
-          <div className="flex flex-col gap-6">
+          <div ref={catalogResults} className="flex flex-col gap-6">
             {books.map(book => (
               <BookListItem key={book.id} book={book} onClick={() => navigatePath(`/book/${book.id}`)} />
             ))}
@@ -436,7 +454,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div ref={loadMoreRef} className="flex min-h-28 flex-col items-center justify-center gap-3 py-8" aria-live={loadMoreFailed ? undefined : "polite"}>
             {loadMoreFailed && <p role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">More stories couldn’t be loaded. Your current results are still here.</p>}
             {hasMore ? (
-              <button type="button" onClick={() => void loadNextPage()} disabled={isLoadingMore} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 disabled:opacity-60 dark:bg-dark-surface">
+              <button type="button" onClick={event => void loadNextPage(event.detail === 0 ? event.currentTarget : undefined)} disabled={isLoadingMore} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 disabled:opacity-60 dark:bg-dark-surface">
                 {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : 'Load more stories'}
               </button>
             ) : (
