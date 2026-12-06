@@ -843,8 +843,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!file || isImportingRef.current) return;
         setErrorMsg(null);
         if (importInputRef.current) importInputRef.current.value = '';
-        try { validateManuscriptFile(file.name, file.size); } catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'Choose a supported manuscript.'); return; }
         const sequence = ++preflightSequence.current;
+        try {
+            validateManuscriptFile(file.name, file.size);
+        } catch (failure) {
+            const error = failure instanceof Error ? failure.message : 'Choose a supported manuscript.';
+            if (stagedImport) setStagedImport({ file, preview: null, error, needsAnotherFile: true });
+            else setErrorMsg(error);
+            return;
+        }
         setStagedImport({ file, preview: null, error: '', needsAnotherFile: false });
         try { const preview = await api.preflightManuscript(bookId, file); if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '', needsAnotherFile: false }); }
         catch (failure) { if (sequence === preflightSequence.current) setStagedImport({ file, preview: null, error: failure instanceof Error ? failure.message : 'Could not check this manuscript.', needsAnotherFile: failure instanceof Error && 'status' in failure && failure.status === 400 }); }

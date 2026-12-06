@@ -395,6 +395,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     };
 
     const hasSavedStories = allBooks.some(book => book.progress === 0);
+    const savedStoriesOnThisShelf = booksByView.saved.length > 0;
+    const savedStoriesAction = activeShelf.id === 'all' ? 'Explore your saved stories'
+        : savedStoriesOnThisShelf ? 'Explore saved stories on this shelf' : 'Browse saved stories across all shelves';
     const hasSearchQuery = Boolean(query.trim());
     const searchMatchesOtherStatuses = activeView !== 'all' && filteredBooks.length === 0 && !!matchingShelfIds?.size;
     const resumeBook = !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left, right) => {
@@ -480,7 +483,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount)} more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${hasSearchQuery ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{hasSearchQuery ? searchMatchesOtherStatuses ? 'No matches in this reading view.' : 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : shelfStatusEmptyState ? shelfStatusEmptyState.title : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{hasSearchQuery ? searchMatchesOtherStatuses ? 'Your search matches saved stories on this shelf under another reading status.' : 'Try a different title, author, or genre.' : shelfStatusEmptyState ? shelfStatusEmptyState.detail : activeView === 'reading' && hasSavedStories ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{hasSearchQuery ? <div className="flex flex-wrap gap-2">{searchMatchesOtherStatuses && <button type="button" onClick={() => chooseView('all')}>Search all stories on this shelf</button>}<button type="button" onClick={event => {
                             setQuery('');
                             if (event.detail === 0) bookSearchInputRef.current?.focus();
-                        }}>Clear search</button></div> : shelfStatusEmptyState ? <button type="button" onClick={() => chooseView('all')}>Show all stories</button> : activeView === 'reading' && hasSavedStories ? <button type="button" onClick={() => { setActiveShelfId('all'); chooseView('saved'); }}>Explore your saved stories</button> : <a href="/category">Find your next story</a>}</div></section>}
+                        }}>Clear search</button></div> : shelfStatusEmptyState ? <button type="button" onClick={() => chooseView('all')}>Show all stories</button> : activeView === 'reading' && hasSavedStories ? <button type="button" onClick={() => { if (!savedStoriesOnThisShelf) setActiveShelfId('all'); chooseView('saved'); }}>{savedStoriesAction}</button> : <a href="/category">Find your next story</a>}</div></section>}
                     </>}
                 </main>
             </div>
