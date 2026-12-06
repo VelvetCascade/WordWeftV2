@@ -1,5 +1,5 @@
 import { navigatePath } from '../utils/navigation';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Heart, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import type { HookCard, User } from '../types';
 import * as api from '../api/client';
@@ -73,6 +73,17 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [reactionError, setReactionError] = useState<{ bookId: string; chapterId: string; message: string } | null>(null);
 
     const tasteDialog = useRef<HTMLDialogElement>(null);
+    const tasteSearch = useRef<HTMLInputElement>(null);
+    const removedTasteChip = useRef<{ index: number; trigger: HTMLButtonElement } | null>(null);
+    useLayoutEffect(() => {
+        const removed = removedTasteChip.current;
+        if (!removed) return;
+        removedTasteChip.current = null;
+        if (!editingTaste || (document.activeElement !== document.body && document.activeElement !== removed.trigger)) return;
+        const chips = tasteDialog.current?.querySelectorAll<HTMLButtonElement>('.wv-taste-selected button');
+        const neighbor = chips?.length ? chips[Math.min(removed.index, chips.length - 1)] : null;
+        (neighbor || tasteSearch.current)?.focus();
+    }, [editingTaste, taste]);
     const tasteTrigger = useRef<HTMLButtonElement>(null);
     const cardRef = useRef<HTMLElement>(null);
     const restoreOpeningFocus = useRef(false);
@@ -348,7 +359,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" disabled={savingTaste} onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
-                        <input type="search" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreQuery} onChange={event => setGenreQuery(event.target.value)} /><div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map(genre => <button type="button" key={genre} disabled={savingTaste} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-label={`Remove ${genre}`}>{genre} <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60">{genre}</button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
+                        <input ref={tasteSearch} type="search" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreQuery} onChange={event => setGenreQuery(event.target.value)} /><div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map((genre, index) => <button type="button" key={genre} disabled={savingTaste} onClick={event => {
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) removedTasteChip.current = { index, trigger: event.currentTarget };
+                            setTaste(previous => toggleTasteGenre(previous, genre));
+                        }} aria-label={`Remove ${genre}`}>{genre} <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60">{genre}</button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
                         {genresFailed && <div role="status" className="wv-error">
                             <p>Only the short genre list is available. Some genres may be missing.</p>
                             <button type="button" className="wv-button" disabled={savingTaste} onClick={() => setGenresAttempt(value => value + 1)}>Retry full genre list</button>

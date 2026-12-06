@@ -48,7 +48,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [shareBook, setShareBook] = useState<Book | null>(null);
     const [unpublishTarget, setUnpublishTarget] = useState<Book | null>(null);
     const [pendingBookId, setPendingBookId] = useState<string | null>(null);
-    const [actionError, setActionError] = useState('');
+    const [unpublishError, setUnpublishError] = useState('');
     const [comments, setComments] = useState<ReaderComment[]>([]);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsError, setCommentsError] = useState('');
@@ -153,9 +153,9 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const handleUnpublish = async () => {
         if (!unpublishTarget || pendingBookId) return;
         setPendingBookId(unpublishTarget.id);
-        setActionError('');
+        setUnpublishError('');
         try { onUserUpdate(await api.unpublishBook(currentUser.id, unpublishTarget.id)); setUnpublishTarget(null); }
-        catch (failure) { setActionError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
+        catch (failure) { setUnpublishError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
         finally { setPendingBookId(null); }
     };
     const renderStory = (book: Book) => {
@@ -166,7 +166,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         <a className="ww-studio-story-cover" href={studioPath(book)}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" className="ww-studio-row-cover" /></a>
         <div className="ww-studio-story-copy"><a href={studioPath(book)}><h3>{book.title}</h3></a><p>{book.genres[0] || book.category || 'Story'} · {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
         <span className={`ww-studio-status ${book.publicationStatus}`}>{book.publicationStatus === 'published' ? 'Published' : 'Private draft'}</span>
-        <DisclosureMenu label={`Actions for ${book.title}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a>{unpublishedEdits && <a href={editPath(book, unpublishedEdits)}><NotebookPen size={16} />Continue unpublished edits</a>}<a href={editPath(book, draft)}><Plus size={16} />{draft ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => setUnpublishTarget(book)} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
+        <DisclosureMenu label={`Actions for ${book.title}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a>{unpublishedEdits && <a href={editPath(book, unpublishedEdits)}><NotebookPen size={16} />Continue unpublished edits</a>}<a href={editPath(book, draft)}><Plus size={16} />{draft ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => { setUnpublishError(''); setUnpublishTarget(book); }} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
         </article>;
     };
 
@@ -176,7 +176,6 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 <span className="ww-studio-eyebrow">{view === 'comments' ? 'Reader conversation' : 'Your writing'}</span>
                 <div><div><h1>{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p>{view === 'overview' ? `Welcome back, ${currentUser.name.split(' ')[0]}. Pick up your draft, or start something new.` : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
             </header>
-            {actionError && <p className="ww-studio-alert" role="alert">{actionError}</p>}
 
             {view === 'overview' && <>
                 {recentDraft ? <section className="ww-studio-resume" aria-label="Continue your draft"><ResilientImage src={recentDraft.book.coverUrl} alt="" fallbackLabel={recentDraft.book.title} variant="cover" className="ww-studio-resume-cover" loading="eager" /><div><span className="ww-studio-eyebrow">Continue your draft</span><h2>{recentDraft.chapter?.title || recentDraft.book.title}</h2><p>{recentDraft.book.title}{recentDraft.chapter ? ` · Chapter ${recentDraft.book.chapters.indexOf(recentDraft.chapter) + 1} · ${recentDraft.chapter.wordCount.toLocaleString()} words` : ' · Ready for its first chapter'}</p><span className="ww-studio-private"><Cloud size={16} />{recentDraft.chapter?.status === 'published' ? 'New edits stay private until published' : recentDraft.chapter?.status === 'scheduled' ? 'Private until its scheduled release' : 'Private until you publish'}</span></div><a href={editPath(recentDraft.book, recentDraft.chapter)} className="ww-studio-primary">Continue writing <ArrowRight size={19} /></a></section> : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
@@ -205,7 +204,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 {!commentsLoading&&!inboxComments.length&&<div className="ww-studio-empty"><MessageCircle size={34}/><h3>{comments.length?'No comments match these filters.':'No reader comments yet.'}</h3><p>{comments.length?'Try All comments or choose another story.':'Publish and share a chapter to invite a conversation.'}</p>{comments.length?<button className="ww-studio-text-link" onClick={()=>{setInboxFilter('all');setInboxBookId('');}}>Show all comments</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
             </section>}
             {shareBook && <ShareModal isOpen onClose={() => setShareBook(null)} book={shareBook} shareTextOverride={`Read my story '${shareBook.title}' on WordWeft.`} />}
-            <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={`“${unpublishTarget?.title || 'This story'}” will be removed from public reading and return to your drafts. The manuscript stays saved, and you can publish it again.`} confirmLabel="Unpublish story" processingLabel="Unpublishing…" isProcessing={!!pendingBookId} tone="warning" onCancel={() => setUnpublishTarget(null)} onConfirm={handleUnpublish} />
+            <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={`“${unpublishTarget?.title || 'This story'}” will be removed from public reading and return to your drafts. The manuscript stays saved, and you can publish it again.`} confirmLabel="Unpublish story" processingLabel="Unpublishing…" isProcessing={!!pendingBookId} tone="warning" error={unpublishError} onCancel={() => { setUnpublishTarget(null); setUnpublishError(''); }} onConfirm={handleUnpublish} />
         </div>
     );
 };

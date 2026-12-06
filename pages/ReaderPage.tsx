@@ -1278,6 +1278,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const paragraphCommentCount = (index: number) => discussionComments(comments, 'passage', index).length;
 
     let blockIndex = 0;
+    let footnoteOrdinal = 0;
 
     const parseOptions = {
         replace: (domNode: any) => {
@@ -1331,9 +1332,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             // Handle Footnotes
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-footnote']) {
+                footnoteOrdinal += 1;
+                const storedMarker = domNode.attribs['data-footnote-index'];
+                const legacyMarker = domNode.children.map(child => child.type === 'text' ? child.data : '').join('');
+                const index = [storedMarker, legacyMarker].map(value => {
+                    const marker = value?.trim() ?? '';
+                    return /^\d+$/.test(marker) ? Number(marker) : NaN;
+                }).find(value => Number.isSafeInteger(value) && value > 0) ?? footnoteOrdinal;
                 return (
                     <FootnoteTooltip
-                        index={parseInt(domNode.attribs['data-footnote-index'] || '1')}
+                        index={index}
                         note={domNode.attribs['data-footnote']}
                     />
                 );
@@ -1387,8 +1395,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         ? ensureCipherFontLoaded(chapterContent.obfuscationSeed, readerFont)
         : '';
 
-    // Reset block index
+    // Reset manuscript marker positions before parsing the visible chapter.
     blockIndex = 0;
+    footnoteOrdinal = 0;
 
     return (
         <div onPointerDownCapture={() => { keyboardNavigationRef.current = false; }} className={`reader-experience reader-v2 transition-colors duration-300 min-h-screen flex flex-col ${contentThemeClasses[lampMode === 'off' ? contentTheme : 'dark']} ${lampMode !== 'off' ? 'reader-lamp' : ''} ${isFocusMode ? 'reader-focus-mode' : ''} ${quietControls && !isToolbarVisible ? 'reader-quiet-hidden' : ''}`}>

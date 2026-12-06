@@ -34,6 +34,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     }, [isOpen, notice]);
     const [retry, setRetry] = useState(0);
     const [pendingUsers, setPendingUsers] = useState<Set<string>>(new Set());
+    const activeList = useRef({ isOpen, userId, type, viewerId });
+    activeList.current = { isOpen, userId, type, viewerId };
 
     useEffect(() => {
         if (isOpen) {
@@ -67,17 +69,27 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
         try {
             if (user.isFollowing) await api.unfollowUser(user.id);
             else await api.followUser(user.id);
-            if (!nextFollowing && type === 'following' && userId === viewerId) {
-                focusNotice.current = keyboard && !!dialogRef.current?.contains(trigger)
-                    && (document.activeElement === trigger || document.activeElement === document.body);
+            const current = activeList.current;
+            if (current.viewerId !== viewerId) return;
+            const initiatedInOwnFollowing = type === 'following' && userId === viewerId;
+            const viewingOwnFollowing = current.type === 'following' && current.userId === viewerId;
+            if (!nextFollowing && initiatedInOwnFollowing) onOwnUnfollow?.(user.id);
+            if (!current.isOpen) return;
+            if (!nextFollowing && viewingOwnFollowing) {
                 setUsers(previous => previous.filter(item => item.id !== user.id));
-                setNotice(`Unfollowed ${user.name}. They are no longer in your Following list.`);
-                onOwnUnfollow?.(user.id);
+                if (initiatedInOwnFollowing) {
+                    focusNotice.current = keyboard && !!dialogRef.current?.contains(trigger)
+                        && (document.activeElement === trigger || document.activeElement === document.body);
+                    setNotice(`Unfollowed ${user.name}. They are no longer in your Following list.`);
+                }
             } else {
-                setUsers(prev => prev.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
+                setUsers(previous => previous.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
             }
         } catch (failure) {
-            setFollowErrors(previous => ({ ...previous, [user.id]: failure instanceof Error ? failure.message : 'This follow could not be updated.' }));
+            const current = activeList.current;
+            if (current.isOpen && current.viewerId === viewerId && current.userId === userId && current.type === type) {
+                setFollowErrors(previous => ({ ...previous, [user.id]: failure instanceof Error ? failure.message : 'This follow could not be updated.' }));
+            }
         } finally {
             setPendingUsers(previous => {
                 const next = new Set(previous);
