@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, BookOpen, Plus } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -6,6 +7,19 @@ import { discoveryLinks, landingPages } from '../seo/content.mjs';
 import '../styles/support-v2.css';
 
 export const DiscoveryLandingPage: React.FC<{ path: string }> = ({ path }) => {
+    const [initialFaqs] = useState(() => {
+        const entry = readHistoryState().wordWeftLandingFAQ;
+        return entry?.path === path && Array.isArray(entry.questions)
+            ? entry.questions.filter((question: unknown): question is string => typeof question === 'string') : [];
+    });
+    const rememberFaq = (question: string, isOpen: boolean) => {
+        if (window.location.pathname !== path) return;
+        const entry = readHistoryState().wordWeftLandingFAQ;
+        const questions = new Set<unknown>(entry?.path === path && Array.isArray(entry.questions) ? entry.questions : []);
+        if (isOpen) questions.add(question);
+        else questions.delete(question);
+        updateHistoryState({ wordWeftLandingFAQ: { path, questions: [...questions] } });
+    };
     const page = landingPages[path];
     if (!page) return <NotFoundPage />;
     const details = page as typeof page & { criteria?: [string, string][]; related?: string[] };
@@ -17,7 +31,7 @@ export const DiscoveryLandingPage: React.FC<{ path: string }> = ({ path }) => {
             {details.criteria?.length ? <section className="wv-discovery-criteria" aria-labelledby="seo-criteria-title"><div><p className="wv-eyebrow">A practical comparison</p><h2 id="seo-criteria-title">What to check before choosing a platform</h2></div><dl>{details.criteria.map(([term, description]) => <div key={term}><dt>{term}</dt><dd>{description}</dd></div>)}</dl></section> : null}
             <div className="wv-discovery-sections">{page.sections.map(([heading, text]) => <section key={heading}><h2>{heading}</h2><p>{text}</p></section>)}</div>
             <section className="wv-discovery-steps"><h2>Getting started</h2><ol>{page.steps.map((step, index) => <li key={step}><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>{step}</li>)}</ol></section>
-            <section className="wv-discovery-faq"><h2>Before you begin</h2>{page.faqs.map(([question, answer]) => <details className="wv-faq" key={question}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}</section>
+            <section className="wv-discovery-faq"><h2>Before you begin</h2>{page.faqs.map(([question, answer]) => <details className="wv-faq" key={question} open={initialFaqs.includes(question)} onToggle={event => rememberFaq(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}</section>
             <nav className="wv-discovery-related" aria-label="Explore WordWeft"><h2>More to explore</h2><div>{links.map(link => <a className="wv-button" key={link.href} href={link.href}>{link.label} <ArrowRight size={16} /></a>)}<a className="wv-button wv-button-plain" href="/features">Explore all features <ArrowRight size={16} /></a></div></nav>
         </main><Footer />
     </div>;

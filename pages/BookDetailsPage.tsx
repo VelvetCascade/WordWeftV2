@@ -25,6 +25,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { useDialog } from '../hooks/useDialog';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
@@ -265,13 +266,23 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const reviewsRequested = new URLSearchParams(window.location.search).get('tab') === 'reviews';
     const storyTabs = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
     const storyTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-    const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(() => reviewsRequested ? 'Reviews' : 'Chapters');
+    const storyViewerId = currentUser?.id ?? null;
+    const initialStoryTab = (): typeof storyTabs[number] => {
+        if (reviewsRequested) return 'Reviews';
+        const saved = readHistoryState().wordWeftStoryTab;
+        return saved?.bookId === bookId && saved.viewerId === storyViewerId && storyTabs.includes(saved.tab) ? saved.tab : 'Chapters';
+    };
+    const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(initialStoryTab);
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
     const reviewEntryScrolled = useRef<string | null>(null);
     useEffect(() => {
-        setActiveTab(reviewsRequested ? 'Reviews' : 'Chapters');
+        setActiveTab(initialStoryTab());
         reviewEntryScrolled.current = null;
-    }, [bookId, reviewsRequested]);
+    }, [bookId, reviewsRequested, storyViewerId]);
+    useEffect(() => {
+        if (window.location.pathname !== `/book/${encodeURIComponent(bookId)}`) return;
+        updateHistoryState({ wordWeftStoryTab: { bookId, viewerId: storyViewerId, tab: activeTab } });
+    }, [bookId, activeTab, storyViewerId]);
     useEffect(() => {
         if (!reviewsRequested || isLoading || !book || loadedBookAccessKey !== bookAccessKey || activeTab !== 'Reviews' || reviewEntryScrolled.current === bookId) return;
         const frame = requestAnimationFrame(() => {

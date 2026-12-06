@@ -618,6 +618,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); }, [importUndoKey]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
+    const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; text: string } | null>(null);
     const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
     useEffect(() => {
         const restore = () => {
@@ -807,7 +808,19 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (direction && !chapterIds) return;
         setPendingAction(direction ? 'reorder-chapters' : `duplicate-chapter:${chapterId}`);
         setErrorMsg(null);
-        try { onUserUpdate(direction ? await api.reorderChapters(bookId, chapterIds!) : await api.duplicateChapter(bookId, chapterId)); }
+        setChapterOrderNotice(null);
+        try {
+            const updatedUser = direction ? await api.reorderChapters(bookId, chapterIds!) : await api.duplicateChapter(bookId, chapterId);
+            if (direction) {
+                const chapterIndex = book.chapters.findIndex(chapter => chapter.id === chapterId);
+                const newIndex = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.findIndex(chapter => chapter.id === chapterId) ?? -1;
+                if (newIndex >= 0 && newIndex !== chapterIndex) {
+                    const title = book.chapters[chapterIndex]?.title || `Chapter ${chapterIndex + 1}`;
+                    setChapterOrderNotice({ bookId, text: `“${title}” moved to chapter ${newIndex + 1}.` });
+                }
+            }
+            onUserUpdate(updatedUser);
+        }
         catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The chapter could not be changed.'); }
         finally { setPendingAction(null); }
     };
@@ -926,6 +939,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <p>{publishedChapterCount} of {book.chapters.length} published</p>
                         </div>
                         {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => changeChapterControls(event.target.value, chapterFilter)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                        {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
                         <div className="ww-manage-chapter-list">
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
                                 <ChapterListItem
