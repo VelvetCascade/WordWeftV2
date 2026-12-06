@@ -573,6 +573,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-editor-mature-note strong { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
 .ww-editor-mature-note a { text-decoration: underline; text-underline-offset: 3px; }
 .ww-editor-preview-backdrop { z-index: 90; }
+.ww-editor-shell > .ww-editor-preview-backdrop[data-state="open"] ~ .ww-character-preview-overlay { z-index: 91; }
 .ww-editor-smart-paste-backdrop { z-index: 95; }
 .ww-editor-smart-paste { max-height: calc(100dvh - 32px); border: 1px solid var(--studio-line); border-radius: 13px; background: var(--studio-paper); }
 .ww-editor-smart-paste button { min-height: 44px; }
