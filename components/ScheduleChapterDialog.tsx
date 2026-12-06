@@ -9,7 +9,7 @@ interface ScheduleChapterDialogProps {
     chapterTitle: string;
     initialScheduledAt?: string | null;
     isRescheduling?: boolean;
-    releaseSummary?: { bookTitle: string; chapterNumber: number; wordCount: number; contentWarnings: string[]; authorNote: string; blockedReason?: string };
+    releaseSummary?: { bookTitle: string; chapterNumber: number; wordCount: number; contentWarnings: string[]; authorNote: string; blockedReason?: string; blockedAction?: { label: string; onClick: () => void } };
     onConfirm: (scheduledAt: string) => Promise<void>;
     onClose: () => void;
 }
@@ -78,7 +78,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <h2 id="schedule-title">{isRescheduling ? 'Reschedule' : 'Schedule'} {chapterTitle.trim() || 'this chapter'}</h2>
                 <p>{isRescheduling ? 'Saving a new time replaces the current schedule. Followers will be notified once when the chapter publishes.' : 'WordWeft will publish it automatically and notify your followers once.'}</p>
                 {currentReleaseLabel && <p className="ww-current-schedule"><strong>Current release time:</strong> {currentReleaseLabel} ({browserTimezoneLabel()})</p>}
-                {releaseSummary && <section className="ww-schedule-summary" aria-label="Scheduled release summary"><strong>{releaseSummary.bookTitle}</strong><span>Chapter {releaseSummary.chapterNumber} · {releaseSummary.wordCount.toLocaleString()} words</span><span>Content warnings: {releaseSummary.contentWarnings.join(', ') || 'None'}</span>{releaseSummary.authorNote && <span>Reader-visible author note: {releaseSummary.authorNote}</span>}<small>This chapter becomes public at the release time. Saved edits are included until it publishes. Later private chapters stay private.</small>{releaseSummary.blockedReason && <p role="alert">{releaseSummary.blockedReason}</p>}</section>}
+                {releaseSummary && <section className="ww-schedule-summary" aria-label="Scheduled release summary"><strong>{releaseSummary.bookTitle}</strong><span>Chapter {releaseSummary.chapterNumber} · {releaseSummary.wordCount.toLocaleString()} words</span><span>Content warnings: {releaseSummary.contentWarnings.join(', ') || 'None'}</span>{releaseSummary.authorNote && <span>Reader-visible author note: {releaseSummary.authorNote}</span>}<small>This chapter becomes public at the release time. Saved edits are included until it publishes. Later private chapters stay private.</small>{releaseSummary.blockedReason && <div><p role="alert">{releaseSummary.blockedReason}</p>{releaseSummary.blockedAction && <button type="button" className="ww-studio-text-link" disabled={isSubmitting} onClick={releaseSummary.blockedAction.onClick}>{releaseSummary.blockedAction.label}</button>}</div>}</section>}
 
                 <label htmlFor="chapter-release-time">{isRescheduling ? 'New release date and time' : 'Release date and time'}</label>
                 <input

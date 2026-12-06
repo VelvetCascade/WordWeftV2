@@ -138,7 +138,7 @@ const CommentItem: React.FC<{
                 </div>
 
                 <div className="flex justify-end gap-3 mt-2">
-                    <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">Report</button>
+                    <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>
                     <button
                         ref={replyTriggerRef}
                         onClick={onSignInToReply ?? (() => { setReplyPosted(false); setIsReplying(!isReplying); })}
@@ -468,6 +468,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [passageIndex, setPassageIndex] = useState<number | null>(null);
     const pendingPassageRef = useRef<PassageBookmark | null>(null);
     const readerEntryQueryRef = useRef<URLSearchParams | null>(null);
+    const pendingDiscussionResume = useRef<{ chapterId: string; commentId: string } | null>(null);
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
     const getParagraphs = useCallback(() => passageTexts, [passageTexts]);
     useEffect(() => { writeOptionalValue('ww_reader_quiet_controls', String(quietControls)); setIsToolbarVisible(true); }, [quietControls]);
@@ -690,6 +691,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             accessState: result.access,
                         });
                         setResumedChapterId(selectedChapterId);
+                        if (resume.discussionCommentId) {
+                            pendingDiscussionResume.current = { chapterId: selectedChapterId, commentId: resume.discussionCommentId };
+                        }
                         setResumeAnnouncement("You're signed in — keep reading");
                         window.setTimeout(() => window.scrollTo({ top: resume.scrollY, behavior: 'instant' }), 100);
                     }
@@ -717,7 +721,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 if (!active) return;
                 // Keep comments posted while this older server snapshot was in flight.
                 const returnedIds = new Set(result.map(item => item.id));
+
                 setComments([...request.additions.filter(item => !returnedIds.has(item.id)), ...result]);
+                const pending = pendingDiscussionResume.current;
+                if (pending?.chapterId === chapter.id) {
+                    pendingDiscussionResume.current = null;
+                    if (returnedIds.has(pending.commentId)) {
+                        setDiscussionScope('all');
+                        setActiveParagraphIndex(null);
+                        setDiscussionCommentId(pending.commentId);
+                        setIsCommentDrawerOpen(true);
+                    }
+                }
             })
             .catch(error => { if (active) setCommentsError(error instanceof Error ? error.message : 'Comments could not load. Please try again.'); })
             .finally(() => {
@@ -950,12 +965,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setResumedChapterId(null);
         setResumeAnnouncement('');
         setChapterLikeError('');
+        pendingDiscussionResume.current = null;
         keyboardChapterTarget.current = focusHeading ? book.chapters[index].id : null;
         setCurrentChapterIndex(index);
         replaceReaderChapter(book.id, index, book.chapters[index].id);
     };
 
-    const handleAuthenticate = (authView: ReaderAuthView) => {
+    const handleAuthenticate = (authView: ReaderAuthView, discussionCommentId?: string) => {
         if (!book || !chapter) return;
         trackEvent('reader_gate', 'reader_gate_auth_clicked', undefined, undefined, {
             bookId: book.id,
@@ -971,6 +987,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             chapterIndex: currentChapterIndex,
             source: chapterContent?.access === 'AUTH_REQUIRED' ? 'locked_chapter' : 'preview',
             authView,
+            discussionCommentId,
             scrollY: window.scrollY,
         });
         window.location.hash = '/auth';
@@ -1666,7 +1683,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 paragraphText={activeParagraphIndex !== null ? findPassageTexts[activeParagraphIndex]?.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
                 onSignInToComment={currentUser ? undefined : () => handleAuthenticate('login')}
-                onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : window.location.hash = '/auth'}
+                onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 
             {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassageTexts={findPassageTexts} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {

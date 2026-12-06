@@ -96,8 +96,13 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   };
 
   const applicantNameRef = useRef<HTMLInputElement>(null);
+  const formHeading = useRef<HTMLHeadingElement>(null);
 
   const scrollToForm = () => formSection.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  const jumpToApplication = () => {
+    formHeading.current?.focus({ preventScroll: true });
+    scrollToForm();
+  };
 
   useEffect(() => {
     analytics.trackEvent('founding_writers', 'page_view', 'Founding Writers Application Page');
@@ -164,8 +169,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             <div className="fw-intro-point"><h2>Your story stays yours.</h2><p>Publishing is non-exclusive. You keep ownership of your work and can publish elsewhere.</p></div>
             <div className="fw-intro-point"><h2>Start with three chapters.</h2><p>Send us a sample, tell us what you are writing, and share honest feedback as the platform grows.</p></div>
             <p className="fw-intro-note">Stories are free to read at this stage. Paid publishing has not launched and readers or earnings are not guaranteed.</p>
+            <button className="fw-secondary-button fw-mobile-apply" type="button" onClick={jumpToApplication}>Go to application <ArrowRight size={17} /></button>
             <img className="fw-founder-art" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
-            <button className="fw-secondary-button fw-mobile-apply" type="button" onClick={scrollToForm}>Go to application <ArrowRight size={17} /></button>
           </div>
         </header>
 
@@ -230,7 +235,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
         <section className="fw-application-section" ref={formSection} aria-labelledby="founding-application-heading">
           <div className="fw-content-shell">
             <div className="fw-section-heading fw-form-heading">
-              <h2 id="founding-application-heading">Share your story with us.</h2>
+              <h2 id="founding-application-heading" ref={formHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Share your story with us.</h2>
               <p>Complete the form below. Fields marked <span aria-hidden="true">*</span><span className="sr-only">with an asterisk</span> are required.</p>
             </div>
 
