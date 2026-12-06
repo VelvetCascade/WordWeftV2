@@ -18,7 +18,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuPresent = usePresence(menuOpen);
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, themeSaveIssue } = useTheme();
   const menuRef = useDialog(menuOpen, () => setMenuOpen(false));
   useEffect(() => {
     const update = () => { setPath(route()); setMenuOpen(false); setSearchOpen(false); };
@@ -77,7 +77,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
         <div className="v2-menu-heading"><div><small>{isAuthenticated ? 'YOUR ACCOUNT' : 'FIND YOUR NEXT CHAPTER'}</small><h2 id="navigation-title">{currentUser?.name || 'Explore WordWeft'}</h2></div><button className="v2-icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X size={20} /></button></div>
         {isAuthenticated && <div className="v2-menu-group"><a href="/profile"><UserRound size={18} />Your profile</a><a href="/edit-profile"><Settings size={18} />Account settings</a><a href="/library"><Library size={18} />Your library</a></div>}
         <div className="v2-menu-group">{more.map(item => <a href={item.href} key={item.href} target={item.href.startsWith('https://') ? '_blank' : undefined} rel={item.href.startsWith('https://') ? 'noopener noreferrer' : undefined}><item.icon size={18} />{item.label}</a>)}{currentUser?.roles?.includes('ROLE_ADMIN') && <><a href="/admin"><ShieldCheck size={18} />Admin console</a><a href="/admin/founding-writers"><Feather size={18} />Writer applications</a></>}{onForYouClick && <button onClick={() => { setMenuOpen(false); onForYouClick(); }}><Compass size={18} />Personalized discovery</button>}</div>
-        <div className="v2-menu-group"><button onClick={toggleTheme}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}{theme === 'light' ? 'Use dark appearance' : 'Use light appearance'}</button>{isAuthenticated ? <button disabled={isLoggingOut} onClick={() => void onLogout()}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
+        <div className="v2-menu-group"><button onClick={toggleTheme}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}{theme === 'light' ? 'Use dark appearance' : 'Use light appearance'}</button>{themeSaveIssue && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.</p>}{isAuthenticated ? <button disabled={isLoggingOut} onClick={() => void onLogout()}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
       </div>
     </div>}
     <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} />

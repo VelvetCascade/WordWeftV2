@@ -1,9 +1,10 @@
-import React, { createContext, useState, useContext, useEffect, useMemo } from 'react';
+import React, { createContext, useState, useContext, useEffect, useMemo, useRef } from 'react';
 
 type Theme = 'light' | 'dark';
 
 interface ThemeContextType {
   theme: Theme;
+  themeSaveIssue: boolean;
   toggleTheme: () => void;
 }
 
@@ -20,22 +21,30 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
+  const [themeSaveIssue, setThemeSaveIssue] = useState(false);
+  const explicitThemeChoice = useRef(false);
+
   useEffect(() => {
+    const chosen = explicitThemeChoice.current;
+    explicitThemeChoice.current = false;
     const root = window.document.documentElement;
     root.classList.remove(theme === 'light' ? 'dark' : 'light');
     root.classList.add(theme);
      try {
         localStorage.setItem('theme', theme);
+        if (chosen) setThemeSaveIssue(false);
     } catch (error) {
+        if (chosen) setThemeSaveIssue(true);
         console.warn('Could not save theme to localStorage');
     }
   }, [theme]);
 
   const toggleTheme = () => {
+    explicitThemeChoice.current = true;
     setTheme((prevTheme) => (prevTheme === 'light' ? 'dark' : 'light'));
   };
 
-  const value = useMemo(() => ({ theme, toggleTheme }), [theme]);
+  const value = useMemo(() => ({ theme, toggleTheme, themeSaveIssue }), [theme, themeSaveIssue]);
 
   return (
     <ThemeContext.Provider value={value}>
