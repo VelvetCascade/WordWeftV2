@@ -8,9 +8,14 @@ import '../styles/support-v2.css';
 
 const policySections = [["1", "What Data We Collect"], ["2", "How We Use Your Data"], ["3", "Cookies & Advertising Partners"], ["4", "Content Visibility & Public Data"], ["5", "Data Sharing"], ["6", "User Content Responsibility"], ["7", "Data Retention"], ["8", "Account Deletion"], ["9", "Security Measures"], ["10", "Children's Privacy"], ["11", "International Users"], ["12", "Your Rights"], ["13", "Changes to Policy"], ["14", "Contact"]] as const;
 
+const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    requestAnimationFrame(() => document.getElementById(`privacy-${number}-heading`)?.focus({ preventScroll: true }));
+};
+
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
     <section id={`privacy-${number}`} className="wv-policy-section">
-        <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
+        <h2 id={`privacy-${number}-heading`} tabIndex={-1} className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
             <span className="text-accent font-extrabold text-2xl">{number}.</span>
             {title}
         </h2>
@@ -83,8 +88,8 @@ export const PrivacyPage: React.FC = () => {
             {/* Content */}
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="privacy-contents" className="wv-policy-nav scroll-mt-32">
-                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`}>{number}. {title}</a></li>)}</ol></nav></details>
+                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
+                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 

@@ -112,6 +112,7 @@
 .report-notes > small { margin-top: 5px; text-align: right; }
 .report-privacy { margin-top: 15px; color: var(--ww-muted); font-family: 'Rubik', sans-serif; font-size: 0.58rem; line-height: 1.6; }
 .report-error { margin-top: 12px; color: #a13737; font-size: 0.7rem; }
+.report-modal .report-error:focus { outline: 2px solid currentColor; outline-offset: 3px; }
 .report-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
 .report-success { display: grid; justify-items: center; padding: 32px 0 12px; text-align: center; }
 .report-success svg { color: #287451; }

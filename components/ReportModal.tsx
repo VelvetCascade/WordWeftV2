@@ -26,6 +26,15 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const dialogRef = useDialog(isOpen, onClose, !submitting);
     const successHeadingRef = useRef<HTMLHeadingElement>(null);
     const reasonsRef = useRef<HTMLFieldSetElement>(null);
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const keyboardSubmit = useRef(false);
+    useEffect(() => {
+        if (!isOpen || submitting || !error || !keyboardSubmit.current) return;
+        keyboardSubmit.current = false;
+        if (document.activeElement === document.body || dialogRef.current?.contains(document.activeElement)) {
+            errorRef.current?.focus();
+        }
+    }, [dialogRef, error, isOpen, submitting]);
     useEffect(() => {
         if (!isOpen || !ticket) return;
         if (dialogRef.current) dialogRef.current.scrollTop = 0;
@@ -46,7 +55,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
 
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (!category) return;
+        if (!category || submitting) return;
         setSubmitting(true); setError('');
         try {
             const report = await api.submitReport({ targetType, targetId, category, description: description.trim() });
@@ -81,13 +90,13 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     </div></fieldset>
                     <label className="report-notes"><span>Additional context <small>Optional</small></span><textarea disabled={submitting} maxLength={1500} rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small>{description.length}/1500</small></label>
                     <p className="report-privacy">Your identity is not shared with the reported user. Deliberately false or abusive reports may lead to account action.</p>
-                    {error && <p className="report-error">{error}</p>}
+                    {error && <p ref={errorRef} className="report-error" role="alert" tabIndex={-1}>{error}</p>}
                     {!category && <button type="button" className="min-h-11 text-left text-sm font-semibold text-accent underline" onClick={() => {
                         const firstReason = reasonsRef.current?.querySelector<HTMLInputElement>('input[type="radio"]');
                         firstReason?.focus({ preventScroll: true });
                         firstReason?.scrollIntoView({ block: 'center' });
                     }}>Choose a reason to enable Submit report</button>}
-                    <div className="report-actions"><button type="button" disabled={submitting} onClick={onClose}>Cancel</button><button type="submit" className="primary" disabled={!category || submitting}>{submitting ? 'Sending…' : 'Submit report'}</button></div>
+                    <div className="report-actions"><button type="button" disabled={submitting} onClick={onClose}>Cancel</button><button type="submit" className="primary" disabled={!category || submitting} onClick={event => { keyboardSubmit.current = event.detail === 0; }}>{submitting ? 'Sending…' : error ? 'Retry report' : 'Submit report'}</button></div>
                 </form>}
             </section>
         </div>

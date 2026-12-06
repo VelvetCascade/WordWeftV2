@@ -232,6 +232,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [mobilePanel, setMobilePanel] = useState<'chapters' | 'details' | 'notes' | null>(null);
     const [isPublishReviewOpen, setIsPublishReviewOpen] = useState(false);
     const [confirmScheduleCancellation, setConfirmScheduleCancellation] = useState(false);
+    const [scheduleCancellationPending, setScheduleCancellationPending] = useState(false);
+    const [scheduleCancellationError, setScheduleCancellationError] = useState('');
     const [isPublishedComparisonOpen, setIsPublishedComparisonOpen] = useState(false);
     const [artworkConfirmed, setArtworkConfirmed] = useState(false);
     const publishDialogRef = useDialog(isPublishReviewOpen, () => setIsPublishReviewOpen(false), publishState !== 'publishing');
@@ -759,13 +761,23 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     };
     const cancelSchedule = async () => {
         if (isSavingRef.current) return;
-        setSaveError(''); setSaveState('saving'); isSavingRef.current = true;
+        setScheduleCancellationError('');
+        setScheduleCancellationPending(true);
+        isSavingRef.current = true;
         try {
             const updated = await api.cancelChapterSchedule(bookId, chapterId, expectedRevisionRef.current);
             expectedRevisionRef.current = updated.savedChapterRevision ?? expectedRevisionRef.current + 1;
-            onUserUpdate(updated); setSaveState(saveSucceededRef.current ? 'saved' : 'unsaved');
-        } catch (error) { setSaveState('unsaved'); setSaveError(error instanceof Error ? error.message : 'Could not cancel the schedule.'); }
-        finally { isSavingRef.current = false; const queued = queuedSaveRef.current; queuedSaveRef.current = null; if (queued && !conflictRef.current) void handleSave('preserve', queued.content, queued.title); }
+            onUserUpdate(updated);
+            setConfirmScheduleCancellation(false);
+        } catch (error) {
+            setScheduleCancellationError(error instanceof Error ? error.message : 'Could not cancel the schedule.');
+        } finally {
+            setScheduleCancellationPending(false);
+            isSavingRef.current = false;
+            const queued = queuedSaveRef.current;
+            queuedSaveRef.current = null;
+            if (queued && !conflictRef.current) void handleSave('preserve', queued.content, queued.title);
+        }
     };
 
 
@@ -874,7 +886,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 characters={characters}
                 onCharacterClick={setViewingCharacter}
             />
-            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message="This chapter returns to a private draft. Your chapter text is kept, and you can choose a new release time later." cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" onCancel={() => setConfirmScheduleCancellation(false)} onConfirm={() => { setConfirmScheduleCancellation(false); void cancelSchedule(); }} />
+            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message="This chapter returns to a private draft. Your chapter text is kept, and you can choose a new release time later." cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
             <PublishedComparisonDialog open={isPublishedComparisonOpen} bookId={bookId} chapterId={chapterId} draft={{ title, content, contentWarnings, disclaimerNote }} onClose={() => setIsPublishedComparisonOpen(false)} />
             <ScheduleChapterDialog
                 isOpen={isScheduleOpen}

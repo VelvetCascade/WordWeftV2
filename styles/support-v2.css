@@ -115,6 +115,7 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-feedback-submit { display:flex; flex-wrap:wrap; justify-content:space-between; gap:20px; align-items:center; border-top:1px solid var(--support-line); padding-top:26px; margin-top:30px; }
 .wv-feedback-success { min-height:65vh; display:grid; align-items:center; justify-items:center; }
 .wv-feedback-success .wv-notice { max-width:600px; padding:40px; }
+.wv-policy-section > h2[tabindex="-1"]:focus { outline:2px solid var(--ww-brand, #28675e); outline-offset:4px; border-radius:2px; }
 .wv-feedback-success h1 { font-size:38px; margin-top:20px; }
 .v2-route-surface .wv-feedback-success h1[tabindex="-1"]:focus { outline:2px solid #28675e; outline-offset:4px; border-radius:2px; }
 .wv-feature-hero { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr); gap:64px; align-items:center; }
