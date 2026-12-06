@@ -112,8 +112,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     useEffect(() => {
         if (loading || !restoreOpeningFocus.current) return;
         restoreOpeningFocus.current = false;
-        if (current && document.activeElement === document.body) cardRef.current?.focus({ preventScroll: true });
-    }, [loading, current]);
+        if (document.activeElement !== document.body) return;
+        if (current) cardRef.current?.focus({ preventScroll: true });
+        else if (!error) emptyOpeningsHeading.current?.focus();
+    }, [loading, current, error]);
 
     useEffect(() => {
         const trigger = retryOpeningTrigger.current;

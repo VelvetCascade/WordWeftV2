@@ -631,6 +631,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [characterSnapshot, setCharacterSnapshot] = useState<{ context: string; items: Character[] } | null>(null);
     const [characterLoadIssue, setCharacterLoadIssue] = useState<{ context: string; retrying: boolean } | null>(null);
     const [characterLoadAttempt, setCharacterLoadAttempt] = useState(0);
+    const characterRetryTrigger = useRef<{ context: string; button: HTMLButtonElement } | null>(null);
+    const recoveredCharacterFocus = useRef<string | null>(null);
     const [viewingCharacter, setViewingCharacter] = useState<Character | null>(null);
 
     const lastScrollY = useRef(0);
@@ -764,6 +766,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const characterContext = JSON.stringify([book?.id, selectedChapterId, currentUser?.id]);
     const characters = characterSnapshot?.context === characterContext ? characterSnapshot.items : EMPTY_READER_CHARACTERS;
     const activeViewingCharacter = characters.find(character => character.id === viewingCharacter?.id) ?? null;
+    useLayoutEffect(() => {
+        if (recoveredCharacterFocus.current !== characterContext || characterLoadIssue) return;
+        recoveredCharacterFocus.current = null;
+        if (document.activeElement !== document.body) return;
+        const mention = Array.from(contentRef.current?.querySelectorAll<HTMLButtonElement>('.reader-character-mention:not(:disabled)') ?? [])
+            .find(button => button.getClientRects().length && !button.closest('[hidden],[inert],[aria-hidden="true"]'));
+        if (mention) mention.focus();
+        else focusCharacterRecoveryHeading();
+    }, [characterContext, characterLoadIssue, characters]);
+    function focusCharacterRecoveryHeading() {
+        if (chapterHeadingRef.current?.dataset.readerSkipTarget) chapterHeadingRef.current.focus({ preventScroll: true });
+    }
     useEffect(() => {
         if (!book || !selectedChapterId) return;
         let active = true;
@@ -1347,11 +1361,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         let active = true;
         api.getCharactersByBookId(book.id, selectedChapterId).then(items => {
             if (active) {
+                const retry = characterRetryTrigger.current;
+                if (retry?.context === characterContext) {
+                    characterRetryTrigger.current = null;
+                    if (document.activeElement === retry.button) recoveredCharacterFocus.current = characterContext;
+                }
                 setCharacterSnapshot({ context: characterContext, items });
                 setCharacterLoadIssue(null);
             }
         }).catch(() => {
             if (active) {
+                if (characterRetryTrigger.current?.context === characterContext) characterRetryTrigger.current = null;
                 setCharacterSnapshot(current => current?.context === characterContext ? null : current);
                 setCharacterLoadIssue({ context: characterContext, retrying: false });
             }
@@ -1455,7 +1475,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <button type="button"
                         onClick={() => character && setViewingCharacter(character)}
                         disabled={!character}
-                        className="reader-character-mention"
+                        className="reader-character-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         aria-label={character ? `View ${label || character.name}` : undefined}
                     >
                         {label || (character ? character.name : 'Unknown')}
@@ -1469,7 +1489,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <button type="button"
                         onClick={() => character && setViewingCharacter(character)}
                         disabled={!character}
-                        className="reader-character-mention"
+                        className="reader-character-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         aria-label={character ? `View ${character.name}` : undefined}
                     >
                         {domToReact(domNode.children, parseOptions)}
@@ -1667,7 +1687,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     /\b(?:data-type|class)\s*=\s*["']mention["']/i.test(chapterContent.content) && (
                     <div role="status" className="reader-thread-error">
                         <span>{characterLoadIssue.retrying ? 'Loading character guide…' : 'The character guide couldn’t load. You can keep reading.'}</span>
-                        <button type="button" disabled={characterLoadIssue.retrying} onClick={() => {
+                        <button type="button" aria-disabled={characterLoadIssue.retrying || undefined} onClick={event => {
+                            if (characterLoadIssue.retrying) return;
+                            characterRetryTrigger.current = event.detail === 0 ? { context: characterContext, button: event.currentTarget } : null;
                             setCharacterLoadIssue({ context: characterContext, retrying: true });
                             setCharacterLoadAttempt(value => value + 1);
                         }}>Retry character guide</button>

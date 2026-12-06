@@ -63,16 +63,16 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
 
     if (!present) return null;
 
-    const repeatedOffset = repeatedLocalTimeOffset(localValue);
-
     const currentRelease = isRescheduling && initialScheduledAt ? new Date(initialScheduledAt) : null;
+    const unchangedReleaseTime = !!currentRelease && Number.isFinite(currentRelease.getTime()) && localValue === toLocalInput(initialScheduledAt);
+    const repeatedOffset = unchangedReleaseTime ? null : repeatedLocalTimeOffset(localValue);
     const currentReleaseLabel = currentRelease && !Number.isNaN(currentRelease.getTime())
         ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(currentRelease)
         : '';
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (isSubmitting || (releaseSummary && (!confirmed || releaseSummary.blockedReason))) return;
+        if (isSubmitting || unchangedReleaseTime || (releaseSummary && (!confirmed || releaseSummary.blockedReason))) return;
         setError('');
         setIsSubmitting(true);
         try {
@@ -104,7 +104,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     id="chapter-release-time"
                     type="datetime-local"
                     value={localValue}
-                    aria-describedby={repeatedOffset ? 'chapter-release-zone chapter-release-repeated-time' : 'chapter-release-zone'}
+                    aria-describedby={`chapter-release-zone${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}`}
                     onChange={event => setLocalValue(event.target.value)}
                     required
                     disabled={isSubmitting}
@@ -112,12 +112,13 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 />
                 <small id="chapter-release-zone">Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
                 {repeatedOffset && <small id="chapter-release-repeated-time" role="status">This time occurs twice when the clocks go back. WordWeft uses the first occurrence ({repeatedOffset}).</small>}
+                {unchangedReleaseTime && <small id="chapter-release-unchanged">Choose a different date or time to update this schedule.</small>}
                 {error && <div className="ww-schedule-error" role="alert">{error}</div>}
                 {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
 
                 <div className="ww-schedule-actions">
                     <button type="button" onClick={onClose} disabled={isSubmitting}>Keep editing</button>
-                    <button type="submit" disabled={isSubmitting || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)}>{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
+                    <button type="submit" disabled={isSubmitting || unchangedReleaseTime || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)}>{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
                 </div>
             </form>
         </div>
