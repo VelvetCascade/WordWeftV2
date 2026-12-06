@@ -151,6 +151,15 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const highlightKey = useMemo(() => new PluginKey('manuscriptFind'), []);
     const lastHighlights = useRef('');
     const matches = useMemo(() => findEditorMatches(editor.state.doc, query, caseSensitive), [editor, query, caseSensitive, revision]);
+    const replaceableMatches = useMemo(() => {
+        if (caseSensitive && query === replacement) return [];
+        return matches.filter(({ from, to }) => {
+            // Find ranges stay inside one textblock. Avoid walking the entire
+            // chapter for each match when replacement text changes.
+            const start = editor.state.doc.resolve(from);
+            return start.parent.textBetween(start.parentOffset, start.parentOffset + to - from, '', '\uFFFC') !== replacement;
+        });
+    }, [caseSensitive, editor, matches, query, replacement]);
     const outline = useMemo(() => editorOutline(editor.state.doc), [editor, revision]);
     useEffect(() => {
         const listener = ({ transaction }: { transaction: { docChanged: boolean } }) => { if (transaction.docChanged) { setRevision(value => value + 1); setConfirmAll(false); setMessage(''); } };
@@ -216,8 +225,13 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         editor.view.dispatch(editor.state.tr.scrollIntoView());
     };
     const replace = (all: boolean) => {
-        const selected = all ? matches : matches.slice(Math.min(current, matches.length - 1), Math.min(current, matches.length - 1) + 1);
-        if (!selected.length) return;
+        const activeMatch = matches[Math.min(current, matches.length - 1)];
+        const selected = all ? replaceableMatches : activeMatch && replaceableMatches.includes(activeMatch) ? [activeMatch] : [];
+        if (!selected.length) {
+            setConfirmAll(false);
+            setMessage('No text changed. The replacement is already an exact match.');
+            return;
+        }
         editor.view.dispatch(replaceEditorMatches(editor.state, selected, replacement));
         setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced. Undo restores your words.`);
         setConfirmAll(false);
@@ -234,8 +248,8 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
                     <button type="button" onClick={() => navigate(-1)} disabled={!matches.length} aria-label="Previous match"><ChevronUp size={18} /></button><button type="button" onClick={() => navigate(1)} disabled={!matches.length} aria-label="Next match"><ChevronDown size={18} /></button>
                 </div>
                 <div className="rte-find-options"><span role="status" aria-live="polite">{query ? matches.length ? `${Math.min(current + 1, matches.length)} of ${matches.length} matches` : 'No matches' : 'Search this chapter'}</span><label><input type="checkbox" checked={caseSensitive} onChange={event => { setCaseSensitive(event.target.checked); setCurrent(0); setConfirmAll(false); }} /> Match case</label></div>
-                <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!matches.length} onClick={() => setConfirmAll(true)}>Replace all</button></div>
-                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace all {matches.length} matches{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" onClick={() => setConfirmAll(false)}>Cancel</button><button type="button" onClick={() => replace(true)}>Confirm replace all</button></div>}
+                <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!matches.length} onClick={() => { if (replaceableMatches.length) { setMessage(''); setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
+                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" onClick={() => setConfirmAll(false)}>Cancel</button><button type="button" onClick={() => replace(true)}>Confirm replace all</button></div>}
                 {message && <p role="status">{message}</p>}
             </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={() => {
                 const selection = TextSelection.near(editor.state.doc.resolve(item.position));

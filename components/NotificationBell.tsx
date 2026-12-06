@@ -53,6 +53,7 @@ const getNotificationTarget = (notification: AppNotification): Page | null => {
 
 interface NotificationBellProps {
     unreadCount: number;
+    unreadCountStatus: 'loading' | 'known' | 'unavailable';
     notifications: AppNotification[];
     onMarkRead: (id: string) => void;
     onMarkAllRead: () => void;
@@ -66,10 +67,12 @@ interface NotificationBellProps {
 }
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({
-    unreadCount, notifications, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
+    unreadCount, unreadCountStatus, notifications, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
     hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
+    const confirmedUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
+    const hasKnownUnread = confirmedUnreadCount > 0 || notifications.some(notification => !notification.read);
     const present = usePresence(isOpen);
     const dialogRef = useDialog(isOpen, () => setIsOpen(false));
     useEffect(() => {
@@ -86,7 +89,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         <button className="v2-icon-button v2-notifications-trigger" onClick={() => setIsOpen(true)}
             aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="notification-preview">
             <Bell size={20} aria-hidden="true" />
-            {unreadCount > 0 && <span className="v2-notifications-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+            {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{unreadCountStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? '99+' : confirmedUnreadCount}</span>}
         </button>
         {present && createPortal(
             <div className="v2-notifications-scrim ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => { if (event.target === event.currentTarget) setIsOpen(false); }}>
@@ -95,7 +98,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <div><small>YOUR READING & WRITING</small><h2>Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
-                    {(unreadCount > 0 || isMarkingAllRead) && <div className="v2-notifications-tools"><span role={isMarkingAllRead ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : `${unreadCount} unread`}</span><button disabled={isLoading || isMarkingAllRead} aria-busy={isMarkingAllRead || undefined} onClick={onMarkAllRead}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : 'Mark all read'}</button></div>}
+                    {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable') && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${confirmedUnreadCount} unread` : 'Unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead) && <button disabled={isLoading || isMarkingAllRead} aria-busy={isMarkingAllRead || undefined} onClick={onMarkAllRead}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : 'Mark all read'}</button>}</div>}
                     {error && <div className="v2-notifications-error" role="alert"><p>{error}</p>{onRetry && <button onClick={onRetry} disabled={isLoading}>Try again</button>}</div>}
                     <div className="v2-notifications-list" aria-busy={isLoading}>
                         {notifications.map(notification => {

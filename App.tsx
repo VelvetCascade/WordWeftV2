@@ -643,6 +643,7 @@ const App: React.FC = () => {
             isAuthenticated ? (
               <NotificationBell
                 unreadCount={notif.unreadCount}
+                unreadCountStatus={notif.unreadCountStatus}
                 notifications={notif.notifications}
                 onMarkRead={notif.markAsRead}
                 onMarkAllRead={notif.markAllAsRead}

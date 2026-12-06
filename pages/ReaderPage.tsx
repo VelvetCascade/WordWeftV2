@@ -488,7 +488,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [discussionScope, setDiscussionScope] = useState<DiscussionScope>('all');
     const [isPassageToolsOpen, setIsPassageToolsOpen] = useState(false);
     const [passageIndex, setPassageIndex] = useState<number | null>(null);
-    const pendingPassageRef = useRef<PassageBookmark | null>(null);
+    const pendingPassageRef = useRef<{ bookmark: PassageBookmark; userId?: string } | null>(null);
+    const [failedCrossChapterPassage, setFailedCrossChapterPassage] = useState<string | null>(null);
     const readerEntryQueryRef = useRef<URLSearchParams | null>(null);
     const pendingDiscussionResume = useRef<{ chapterId: string; commentId: string } | null>(null);
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
@@ -1227,7 +1228,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }
 
     useEffect(() => {
-        setIsPassageToolsOpen(false); setPassageIndex(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
+        setIsPassageToolsOpen(false); setPassageIndex(null); setFailedCrossChapterPassage(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
     }, [book?.id, selectedChapterId, currentUser?.id]);
     useEffect(() => {
         if (!book || !selectedChapterId) return;
@@ -1267,16 +1268,21 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         readerEntryQueryRef.current = null;
     }, [chapterContent?.chapterId, chapterContent?.access]);
     useEffect(() => {
-        const pending = pendingPassageRef.current;
-        if (!pending || pending.chapterId !== chapterContent?.chapterId || isChapterLoading || chapterContent.access !== 'FULL') return;
+        const jump = pendingPassageRef.current;
+        const pending = jump?.bookmark;
+        if (!pending || jump?.userId !== currentUser?.id || pending.bookId !== bookId || pending.chapterId !== chapterContent?.chapterId || isChapterLoading || chapterContent.access !== 'FULL') return;
         const timer = window.setTimeout(() => {
             const index = resolvePassageIndex(getParagraphs(), pending.paragraphIndex, pending.quote);
             pendingPassageRef.current = null;
-            if (index === null) { setReaderActionError('The writer has revised this passage. Your saved quote and private note are still in Passages & find.'); return; }
+            if (index === null) {
+                setFailedCrossChapterPassage(pending.id);
+                setIsPassageToolsOpen(true);
+                return;
+            }
             scrollToParagraph(index); setResumeAnnouncement(`Returned to saved passage ${index + 1}.`);
         }, 180);
         return () => window.clearTimeout(timer);
-    }, [chapterContent?.chapterId, chapterContent?.access, isChapterLoading]);
+    }, [bookId, currentUser?.id, chapterContent?.chapterId, chapterContent?.access, isChapterLoading]);
 
     useEffect(() => {
         if (!keyboardChapterTarget.current || isChapterLoading || isLoading || keyboardChapterTarget.current !== chapterContent?.chapterId) return;
@@ -1789,7 +1795,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 
-            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
+            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => { setIsPassageToolsOpen(false); setFailedCrossChapterPassage(null); }} recoveredBookmarkId={failedCrossChapterPassage} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
                 const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published');
                 if (index < 0) { finish('This saved chapter is no longer released. Your saved excerpt stays here.'); return; }
                 if (index === currentChapterIndex) {
@@ -1799,7 +1805,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     finish(null);
                     scrollToParagraph(resolved);
                 } else {
-                    pendingPassageRef.current = bookmark;
+                    pendingPassageRef.current = { bookmark, userId: currentUser?.id };
                     finish(null);
                     goToChapter(index);
                     setResumedChapterId(bookmark.chapterId);
