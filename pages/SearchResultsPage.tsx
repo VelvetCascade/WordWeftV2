@@ -15,6 +15,8 @@ import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 
 type SearchTab = 'all' | 'books' | 'authors';
+const BOOK_PREVIEW_LIMIT = 6;
+const USER_PREVIEW_LIMIT = 4;
 
 function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
     const seen = new Set(previous.map(item => item.id));
@@ -248,7 +250,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                 {activeTab === 'all' && (
                                     <div className="search-results-section-header">
                                         <h2>Books</h2>
-                                        {totalBooks > 5 && (
+                                        {totalBooks > Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) && (
                                             <button onClick={() => setActiveTab('books')} className="search-results-see-all">
                                                 See all {totalBooks} results →
                                             </button>
@@ -256,7 +258,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                     </div>
                                 )}
                                 <div className="search-results-book-grid">
-                                    {(activeTab === 'all' ? bookResults.slice(0, 6) : bookResults).map((book, i) => (
+                                    {(activeTab === 'all' ? bookResults.slice(0, BOOK_PREVIEW_LIMIT) : bookResults).map((book, i) => (
                                         <BookResultCard key={book.id} book={book} index={i} />
                                     ))}
                                 </div>
@@ -269,7 +271,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                 {activeTab === 'all' && (
                                     <div className="search-results-section-header">
                                         <h2>Users</h2>
-                                        {totalAuthors > 3 && (
+                                        {totalAuthors > Math.min(authorResults.length, USER_PREVIEW_LIMIT) && (
                                             <button onClick={() => setActiveTab('authors')} className="search-results-see-all">
                                                 See all {totalAuthors} results →
                                             </button>
@@ -277,7 +279,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                     </div>
                                 )}
                                 <div className="search-results-author-grid">
-                                    {(activeTab === 'all' ? authorResults.slice(0, 4) : authorResults).map((author, i) => (
+                                    {(activeTab === 'all' ? authorResults.slice(0, USER_PREVIEW_LIMIT) : authorResults).map((author, i) => (
                                         <AuthorResultCard key={author.id} author={author} index={i} />
                                     ))}
                                 </div>

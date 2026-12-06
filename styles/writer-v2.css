@@ -65,6 +65,8 @@
 .ww-studio-story-cover { flex: 0 0 52px; }
 .ww-studio-story-cover img { width: 52px; height: 70px; border-radius: 4px; object-fit: cover; }
 .ww-studio-story-copy { flex: 1; min-width: 0; }
+.ww-studio-story-copy > a { display: inline-block; max-width: 100%; }
+.ww-studio-story-copy > a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
 .ww-studio-story-copy h3 { font: 400 23px/1.25 'WordWeft Serif',serif; overflow-wrap: anywhere; }
 .ww-studio-story-copy p { margin-top: 9px; color: var(--studio-muted); font-size: 12px; line-height: 1.6; }
 .ww-studio-status { flex-shrink: 0; display: inline-flex; padding: 5px 8px; border-radius: 4px; color: var(--studio-blue); background: var(--studio-blue-soft); font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }

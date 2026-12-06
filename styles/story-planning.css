@@ -63,3 +63,9 @@
 .ww-story-tool-heading-actions > button { min-height: 44px; padding: 10px 14px; border-radius: 8px; font-size: 13px; }
 
 .dark :is(.ww-bible-entry button, .ww-timeline-card button, .ww-timeline-reveal a, .ww-timeline-chapter > header > button) { color: var(--reader-accent, var(--ww-blue)); }
+
+.ww-bible-reader .ww-bible-entry summary:focus-visible {
+    outline: 2px solid var(--reader-accent, #925632);
+    outline-offset: 3px;
+    border-radius: 4px;
+}

@@ -48,6 +48,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
         }
     }, [confirmDiscard, isOpen]);
     const successHeadingRef = useRef<HTMLHeadingElement>(null);
+    const ticketRef = useRef<HTMLElement>(null);
     const reasonsRef = useRef<HTMLFieldSetElement>(null);
     const errorRef = useRef<HTMLParagraphElement>(null);
     const keyboardSubmit = useRef(false);
@@ -67,12 +68,26 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setError(''); setTicket(''); setCopyStatus(''); setConfirmDiscard(false); returnToDraft.current = false; } }, [isOpen, targetId]);
     if (!isOpen) return null;
 
-    const copyTicket = async () => {
+    const copyTicket = async (source: HTMLButtonElement) => {
+        const reference = ticketRef.current;
+        const stillShowingTicket = () => !!reference?.isConnected && reference === ticketRef.current && reference.textContent === ticket;
         try {
             await navigator.clipboard.writeText(ticket);
-            setCopyStatus('Reference copied.');
+            if (stillShowingTicket()) setCopyStatus('Reference copied.');
         } catch {
-            setCopyStatus('Couldn’t copy automatically. Select the reference to copy it.');
+            if (!stillShowingTicket()) return;
+            const selection = window.getSelection();
+            const focused = document.activeElement;
+            if (reference && selection && (focused === source || focused === successHeadingRef.current || focused === document.body)) {
+                reference.focus({ preventScroll: true });
+                const range = document.createRange();
+                range.selectNodeContents(reference);
+                selection.removeAllRanges();
+                selection.addRange(range);
+                setCopyStatus('Reference selected. Use your keyboard or copy menu to copy it.');
+            } else {
+                setCopyStatus('Couldn’t copy automatically. Select the reference to copy it.');
+            }
         }
     };
 
@@ -104,9 +119,9 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     <CheckCircleIcon className="w-12 h-12" />
                     <p className="report-eyebrow">Report received</p><h2 id="report-title" ref={successHeadingRef} tabIndex={-1}>Thank you for speaking up.</h2>
                     <p>Our moderation queue now has your report. Keep this reference in case you need to follow up.</p>
-                    <strong className="select-text">{ticket}</strong>
+                    <strong ref={ticketRef} tabIndex={-1} className="select-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{ticket}</strong>
                     <div className="report-actions flex-wrap justify-center gap-2">
-                        <button type="button" onClick={copyTicket}>Copy reference</button>
+                        <button type="button" onClick={event => void copyTicket(event.currentTarget)}>Copy reference</button>
                         <button type="button" className="primary" onClick={onClose}>Done</button>
                     </div>
                     <p role="status">{copyStatus}</p>
