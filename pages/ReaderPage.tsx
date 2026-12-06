@@ -539,6 +539,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     // Character Mention State
     const [characterSnapshot, setCharacterSnapshot] = useState<{ context: string; items: Character[] } | null>(null);
+    const [characterLoadIssue, setCharacterLoadIssue] = useState<{ context: string; retrying: boolean } | null>(null);
+    const [characterLoadAttempt, setCharacterLoadAttempt] = useState(0);
     const [viewingCharacter, setViewingCharacter] = useState<Character | null>(null);
 
     const lastScrollY = useRef(0);
@@ -1184,15 +1186,23 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     useEffect(() => {
         setIsPassageToolsOpen(false); setPassageIndex(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
+    }, [book?.id, selectedChapterId, currentUser?.id]);
+    useEffect(() => {
         if (!book || !selectedChapterId) return;
         let active = true;
         api.getCharactersByBookId(book.id, selectedChapterId).then(items => {
-            if (active) setCharacterSnapshot({ context: characterContext, items });
+            if (active) {
+                setCharacterSnapshot({ context: characterContext, items });
+                setCharacterLoadIssue(null);
+            }
         }).catch(() => {
-            if (active) setCharacterSnapshot(current => current?.context === characterContext ? null : current);
+            if (active) {
+                setCharacterSnapshot(current => current?.context === characterContext ? null : current);
+                setCharacterLoadIssue({ context: characterContext, retrying: false });
+            }
         });
         return () => { active = false; };
-    }, [book?.id, selectedChapterId, characterContext]);
+    }, [book?.id, selectedChapterId, characterContext, characterLoadAttempt]);
     useEffect(() => {
         if (chapterContent?.access !== 'FULL') return;
         const query = readerEntryQueryRef.current;
@@ -1459,6 +1469,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{isPreview ? `${previewWords.toLocaleString()} of ${wordCount.toLocaleString()}` : wordCount.toLocaleString()} words</span><i /><span>{isPreview ? 'Preview' : `${Math.round(scrollProgress)}% complete`}</span></div>
                     )}
                 </div>
+                {chapterContent.access !== 'AUTH_REQUIRED' && characterLoadIssue?.context === characterContext &&
+                    /\b(?:data-type|class)\s*=\s*["']mention["']/i.test(chapterContent.content) && (
+                    <div role="status" className="reader-thread-error">
+                        <span>{characterLoadIssue.retrying ? 'Loading character guide…' : 'The character guide couldn’t load. You can keep reading.'}</span>
+                        <button type="button" disabled={characterLoadIssue.retrying} onClick={() => {
+                            setCharacterLoadIssue({ context: characterContext, retrying: true });
+                            setCharacterLoadAttempt(value => value + 1);
+                        }}>Retry character guide</button>
+                    </div>
+                )}
                 {chapterContent.access !== 'AUTH_REQUIRED' ? (
                     <div
                         ref={moodContentRef}

@@ -360,12 +360,18 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
+    const [nativeShareError, setNativeShareError] = useState(false);
+    const nativeShareAttempt = useRef(0);
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
     const [cardStatus, setCardStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [cardAttempt, setCardAttempt] = useState(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
     useEffect(() => { if (isOpen) { setCopied(false); setCopyError(''); } }, [isOpen]);
+    useEffect(() => {
+        if (isOpen) setNativeShareError(false);
+        return () => { nativeShareAttempt.current += 1; };
+    }, [isOpen, publicUrl]);
 
     const shareTitle = `${author.name} on WordWeft`;
     const shareText = `Discover ${author.name}'s stories on WordWeft!`;
@@ -411,12 +417,14 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     };
 
     const handleNativeShare = async () => {
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
-            } catch (e) {
-                console.log('Native share cancelled or failed', e);
-            }
+        if (!navigator.share) return;
+        const attempt = ++nativeShareAttempt.current;
+        setNativeShareError(false);
+        try {
+            await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
+        } catch (failure) {
+            if (attempt !== nativeShareAttempt.current || (failure instanceof Error && failure.name === 'AbortError')) return;
+            setNativeShareError(true);
         }
     };
 
@@ -475,6 +483,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     <ShareIcon className="w-5 h-5" /> Share via...
                                 </button>
                             )}
+
+                            {nativeShareError && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
 
                             <div className="ww-share-channels grid grid-cols-5 gap-3">
                                 <button onClick={() => openLink(shareLinks.twitter)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></button>
