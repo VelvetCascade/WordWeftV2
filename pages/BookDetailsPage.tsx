@@ -228,9 +228,10 @@ interface BookDetailsPageProps {
     currentUser: User | null;
     onUserUpdate: (user: User) => void;
     onSignInToReview: () => void;
+    onSignInToSave: (tab?: 'reviews') => void;
 }
 
-export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate, onSignInToReview }) => {
+export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate, onSignInToReview, onSignInToSave }) => {
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
@@ -465,8 +466,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleToggleLibrary = async () => {
-        if (!currentUser || !book) {
-            window.location.hash = '/auth';
+        if (!book) return;
+        if (!currentUser) {
+            onSignInToSave(activeTab === 'Reviews' ? 'reviews' : undefined);
             return;
         }
 
@@ -654,7 +656,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <button className="ww-story-header-icon" aria-label="Share this book" onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>
-                        <button className="ww-story-header-icon disabled:cursor-wait disabled:opacity-60" disabled={pendingAction === 'toggle-library'} aria-label={isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={isBookInLibrary} onClick={handleToggleLibrary}>
+                        <button className="ww-story-header-icon disabled:cursor-wait disabled:opacity-60" disabled={pendingAction === 'toggle-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={isBookInLibrary} onClick={handleToggleLibrary}>
                             {isBookInLibrary ? (
                                 <BookmarkIconSolid className="w-6 h-6 text-accent transition-colors" />
                             ) : (
@@ -677,7 +679,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1>{book.title}</h1>
                         <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(book.author.id)}`}><ResilientImage src={book.author.avatarUrl} alt="" fallbackLabel={book.author.name} className="w-11 h-11 rounded-full" /><span><strong>{book.author.name}</strong><small>Writer</small></span></a>
-                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
                         {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status">Your saved reading place could not load. <button type="button" className="font-semibold underline" onClick={() => setReadingPlaceAttempt(value => value + 1)}>Retry reading place</button></p>}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         <div className={`ww-story-summary ${isSummaryExpanded ? 'is-expanded' : ''}`}><p>{storySummary}</p>{storySummary.length > 240 && <button type="button" aria-expanded={isSummaryExpanded} onClick={() => setIsSummaryExpanded(value => !value)}>{isSummaryExpanded ? 'Show less' : 'Read full synopsis'}</button>}</div>

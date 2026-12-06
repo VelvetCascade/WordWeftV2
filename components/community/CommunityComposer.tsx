@@ -23,6 +23,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   };
   const recovery = useRecoverableForm(user?.id || 'guest', editing ? `community-edit:${editing.id}` : 'community-post', initialDraft, validDraft);
   const { value: draft, setValue: setDraft } = recovery;
+  const restoredCircleId = useRef(recovery.restored ? draft.circleId : null);
 
   const [query, setQuery] = useState('');
   const [choices, setChoices] = useState<AttachmentChoice[]>([]);
@@ -53,6 +54,9 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   const [formatHelp, setFormatHelp] = useState<PostType | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState('');
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
+  const contextCircle = circles.find(circle => circle.id === initialCircleId);
+  const restoredInDifferentCircle = !editing && recovery.restored && selectedCircle && contextCircle
+    && draft.circleId === restoredCircleId.current && contextCircle.id !== selectedCircle.id;
   const allowed = selectedCircle?.allowedPostTypes || [];
   const patch = (value: Partial<PostDraft>) => {
     setDraft(previous => ({ ...previous, ...value }));
@@ -121,6 +125,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
     <form ref={formRef} className="community-composer" onSubmit={submit} aria-busy={pending}>
       <fieldset className="ww-pending-fields" disabled={pending} aria-label="Post details">
       <p className="community-form-intro">{draft.type === 'RELEASE' ? 'Share a published story or chapter with your readers.' : draft.type === 'POLL' ? 'Ask a question and give the community a few ways to answer.' : draft.type === 'WORKSHOP' ? 'Share an excerpt and explain the feedback you’re looking for.' : draft.type === 'RECOMMENDATION' ? 'Give another writer’s story a place in the conversation.' : 'Share a moment from your reading or writing life.'}</p>
+      {restoredInDifferentCircle && <div role="status" className="community-publish-audience">
+        <p>This draft is set to {selectedCircle.name}. You opened the composer from {contextCircle.name}.</p>
+        <button type="button" className="community-button" onClick={() => {
+          const type = contextCircle.allowedPostTypes.includes(draft.type) ? draft.type : contextCircle.allowedPostTypes[0] || 'UPDATE';
+          changeFormat(type, contextCircle.id);
+          setFormatHelp(null);
+        }}>Use {contextCircle.name}</button>
+      </div>}
       {!editing && <><label className="community-field">Circle<select aria-label="Circle" value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
       <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" aria-pressed={draft.type === type} data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={() => { if (!allowed.includes(type)) { setFormatHelp(type); return; } setFormatHelp(null); changeFormat(type); }}>{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p>{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={() => { changeFormat(formatHelp, circle.id); setFormatHelp(null); }}>Use {circle.name}</button>)}</div></div>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
       <label className="community-field">Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}<input value={draft.title} maxLength={140} onChange={event => patch({ title: event.target.value })} aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'} />{errors.title && <small className="community-field-error">{errors.title}</small>}</label>

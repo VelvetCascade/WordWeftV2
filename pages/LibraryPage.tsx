@@ -304,10 +304,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (!libraryAction || libraryActionBusy) return;
         setLibraryActionBusy(true);
         setLibraryActionError('');
+        setActionStatus('');
         setRestartedBookId(null);
         try {
             if (libraryAction.kind === 'remove') {
                 onUserUpdate(await api.removeBookFromLibrary(user.id, libraryAction.bookId));
+                setActionStatus(pendingStoryTitle ? `“${pendingStoryTitle}” was removed from your library.` : 'The story was removed from your library.');
             } else {
                 await api.clearReadingProgress(user.id, libraryAction.bookId);
                 setRestartedBookId(libraryAction.bookId);
