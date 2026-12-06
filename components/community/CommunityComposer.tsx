@@ -30,6 +30,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   const [lookupError, setLookupError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null);
+  const didChooseInitialAttachment = useRef(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [formatHelp, setFormatHelp] = useState<PostType | null>(null);
@@ -67,13 +68,20 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
     const controller = new AbortController();
     setLookupLoading(true); setLookupError('');
     const timeout = window.setTimeout(() => {
-      api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: !query && bookId ? bookId : undefined }, controller.signal).then(items => {
+      const initialBookId = !query && !didChooseInitialAttachment.current ? bookId : undefined;
+      api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: initialBookId }, controller.signal).then(items => {
+        if (controller.signal.aborted) return;
         const eligible = draft.type === 'RECOMMENDATION' ? items.filter(item => !item.owned) : items;
         setChoices(eligible);
-        if (!query && bookId) {
-          const initial = eligible.find(item => item.bookId === bookId);
-          if (initial) setDraft(previous => ({ ...previous, attachment: initial, chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined }));
-          else setLookupError('This story is not available for this format. Choose another published story.');
+        if (initialBookId && !didChooseInitialAttachment.current) {
+          const initial = eligible.find(item => item.bookId === initialBookId);
+          if (initial) {
+            didChooseInitialAttachment.current = true;
+            setDraft(previous => previous.attachment ? previous : {
+              ...previous, attachment: initial,
+              chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined,
+            });
+          } else setLookupError('This story is not available for this format. Choose another published story.');
         }
       }).catch(err => { if (!controller.signal.aborted) setLookupError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
     }, query ? 300 : 0);
@@ -104,7 +112,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
         <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search stories by title…" /></label>
         {lookupLoading && <p role="status">Looking up stories…</p>}{lookupError && <p className="community-field-error" role="alert">{lookupError}</p>}
         {!lookupLoading && choices.length > 0 && <div className="community-attachment-results" role="listbox" aria-label="Published story results">
-          {choices.slice(0, 8).map(item => <button key={item.bookId} type="button" role="option" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => { setAttachmentNotice(''); patch({ attachment: item, chapterId: undefined }); }}>
+          {choices.slice(0, 8).map(item => <button key={item.bookId} type="button" role="option" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => { didChooseInitialAttachment.current = true; setAttachmentNotice(''); patch({ attachment: item, chapterId: undefined }); }}>
             <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong>{item.title}</strong><small>by {item.authorName}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
@@ -112,7 +120,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
         </div>}
         {!lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => patch({ attachment: null, chapterId: undefined })}>Remove</button></div>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => { didChooseInitialAttachment.current = true; patch({ attachment: null, chapterId: undefined }); }}>Remove</button></div>}
         {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></label>}{errors.attachment && <small className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}

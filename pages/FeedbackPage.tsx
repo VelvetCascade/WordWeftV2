@@ -14,8 +14,7 @@ const Options: React.FC<{ name: string; choices: Array<[string, string]>; value:
 const CheckOption: React.FC<{ label: string; checked: boolean; onChange: (value: boolean) => void }> = ({ label, checked, onChange }) => <label className={`wv-feedback-check ${checked ? 'is-selected' : ''}`}><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} /><span>{label}</span></label>;
 const Group: React.FC<{ number: number; title: string; subtitle?: string; children: React.ReactNode }> = ({ number, title, subtitle, children }) => <fieldset className="wv-feedback-group"><legend><span>{String(number).padStart(2, '0')}</span>{title}</legend>{subtitle && <p className="wv-hint">{subtitle}</p>}<div className="wv-feedback-group-fields">{children}</div></fieldset>;
 
-const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void }> = ({ tags, onChange }) => {
-    const [input, setInput] = useState('');
+const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; input: string; setInput: (value: string) => void; missingIdea: boolean }> = ({ tags, onChange, input, setInput, missingIdea }) => {
     const [alreadyAdded, setAlreadyAdded] = useState(false);
     const matchesExistingTag = tags.some(tag => tag.toLowerCase() === input.trim().toLowerCase());
     const add = () => {
@@ -27,7 +26,7 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void }>
         }
         onChange([...tags, value]); setInput(''); setAlreadyAdded(false);
     };
-    return <div><div className="wv-feedback-tags">{tags.map(tag => <span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter(item => item !== tag))}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input id="feedback-feature" value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
+    return <div><div className="wv-feedback-tags">{tags.map(tag => <span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter(item => item !== tag))}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={missingIdea ? "feedback-feature-unsaved" : undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
 export const FeedbackPage: React.FC = () => {
@@ -42,6 +41,8 @@ export const FeedbackPage: React.FC = () => {
     const [whatFeltGood, setWhatFeltGood] = useState(() => textDraft('whatFeltGood'));
     const [whatWasFrustrating, setWhatWasFrustrating] = useState(() => textDraft('whatWasFrustrating'));
     const [missingFeatures, setMissingFeatures] = useState<string[]>(() => Array.isArray(initialDraft.missingFeatures) ? initialDraft.missingFeatures.filter((item: unknown) => typeof item === 'string') : []);
+    const [featureIdea, setFeatureIdea] = useState(() => textDraft('featureIdea'));
+    const [missingIdea, setMissingIdea] = useState(false);
     const [performanceIssue, setPerformanceIssue] = useState(() => textDraft('performanceIssue'));
     const [performanceDetails, setPerformanceDetails] = useState(() => textDraft('performanceDetails'));
     const [usageFrequency, setUsageFrequency] = useState(() => textDraft('usageFrequency'));
@@ -60,12 +61,21 @@ export const FeedbackPage: React.FC = () => {
 
     useEffect(() => {
         if (window.location.pathname !== '/feedback' || submitted) return;
-        updateHistoryState({ wordWeftFeedback: { userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail } });
-    }, [userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted]);
+        updateHistoryState({ wordWeftFeedback: { userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail } });
+    }, [userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted]);
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         if (isSubmitting) return;
+        const typedIdea = featureIdea.trim();
+        if (typedIdea && !missingFeatures.some(idea => idea.toLowerCase() === typedIdea.toLowerCase())) {
+            setMissingIdea(true);
+            const field = document.getElementById('feedback-feature');
+            field?.focus({ preventScroll: true });
+            field?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        setMissingIdea(false);
         setError(''); setIsSubmitting(true);
         try {
             await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${sendsPerformanceDetails ? performanceDetails : ''}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
@@ -89,7 +99,7 @@ export const FeedbackPage: React.FC = () => {
                     <Group number={3} title="What did you try?" subtitle="Select all that apply."><div className="wv-feedback-options">{features.map(feature => <CheckOption key={feature} label={feature} checked={!!triedFeatures[feature]} onChange={selected => setTriedFeatures(previous => ({ ...previous, [feature]: selected }))} />)}</div><label className="wv-field">Other feature <span className="wv-hint">Optional</span><input value={otherFeature} onChange={event => setOtherFeature(event.target.value)} placeholder="Anything else you tried" /></label></Group>
                     <Group number={4} title="What felt good?"><label className="wv-field">What you enjoyed<textarea value={whatFeltGood} onChange={event => setWhatFeltGood(event.target.value)} rows={4} placeholder="Anything you enjoyed, even small things." /></label></Group>
                     <Group number={5} title="What was frustrating?"><label className="wv-field">What could work better<textarea value={whatWasFrustrating} onChange={event => setWhatWasFrustrating(event.target.value)} rows={4} placeholder="Confusing steps, missing features, or bugs." /></label></Group>
-                    <Group number={6} title="Missing features" subtitle="What do you wish existed? Add as many as you like."><TagInput tags={missingFeatures} onChange={setMissingFeatures} /></Group>
+                    <Group number={6} title="Missing features" subtitle="What do you wish existed? Add as many as you like."><TagInput tags={missingFeatures} onChange={setMissingFeatures} input={featureIdea} setInput={value => { setFeatureIdea(value); setMissingIdea(false); }} missingIdea={missingIdea} /></Group>
                     <Group number={7} title="Performance" subtitle="Did anything feel slow?"><Options name="performance" choices={[["no", "No"], ["sometimes", "Sometimes"], ["often", "Often"], ["very_often", "Very often"]]} value={performanceIssue} onChange={setPerformanceIssue} />{performanceIssue === 'no' && performanceDetails.trim() && <p className="wv-hint">Earlier speed details won’t be included with No selected.</p>}{sendsPerformanceDetails && <label className="wv-field">Where did it happen? <span className="wv-hint">Optional</span><input value={performanceDetails} onChange={event => setPerformanceDetails(event.target.value)} placeholder="A page or action that felt slow" /></label>}</Group>
                     <Group number={8} title="Would you use this regularly?"><Options name="usage" choices={[["daily", "Yes, daily"], ["few_times_week", "Few times a week"], ["occasionally", "Occasionally"], ["probably_not", "Probably not yet"]]} value={usageFrequency} onChange={setUsageFrequency} /><label className="wv-field">Why? <span className="wv-hint">Optional</span><input value={usageWhy} onChange={event => setUsageWhy(event.target.value)} placeholder="What would bring you back?" /></label></Group>
                     <Group number={9} title="Open thoughts" subtitle="If WordWeft could improve one thing, what would it be?"><label className="wv-field">Your thoughts<textarea value={openThoughts} onChange={event => setOpenThoughts(event.target.value)} rows={4} placeholder="Write freely…" /></label></Group>

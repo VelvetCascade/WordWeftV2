@@ -920,6 +920,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 character={viewingCharacter}
                 isOpen={!!viewingCharacter}
                 onClose={() => setViewingCharacter(null)}
+                chapters={book.chapters}
+                previewChapterId={chapter?.status === 'published' ? chapter.id : undefined}
             />
             <WritingDemoModal 
                 isOpen={showDemoModal} 

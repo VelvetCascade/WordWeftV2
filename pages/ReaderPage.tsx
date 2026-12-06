@@ -236,7 +236,14 @@ const CommentDrawer: React.FC<{
     useEffect(() => {
         if (!isOpen || !initialCommentId || commentsLoading) return;
         const target = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []).find(element => element.dataset.commentId === initialCommentId);
-        if (target) { target.tabIndex = -1; target.scrollIntoView({ block: 'center' }); target.focus({ preventScroll: true }); }
+        if (!target) return;
+        // Run after the drawer's default focus on Close.
+        const frame = requestAnimationFrame(() => {
+            target.tabIndex = -1;
+            target.scrollIntoView({ block: 'center' });
+            target.focus({ preventScroll: true });
+        });
+        return () => cancelAnimationFrame(frame);
     }, [isOpen, initialCommentId, commentsLoading, comments.length]);
     if (!present) return null;
 
@@ -872,7 +879,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setIsShareModalOpen(true);
     };
 
-    const openCommentDrawer = (index: number | null, scope: DiscussionScope = index === null ? 'all' : 'passage') => {
+    const openCommentDrawer = (index: number | null, scope: DiscussionScope = index === null ? 'all' : 'passage', targetCommentId: string | null = null) => {
+        setDiscussionCommentId(targetCommentId);
         setDiscussionScope(scope);
         setActiveParagraphIndex(index);
         setIsCommentDrawerOpen(true);
@@ -1346,7 +1354,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 <div
                                     key={comment.id}
                                     className="reader-discussion-card cursor-pointer transition-colors"
-                                    onClick={() => openCommentDrawer(comment.paragraphIndex)}
+                                    onClick={() => openCommentDrawer(comment.paragraphIndex, undefined, comment.id)}
                                 >
                                     <div className="flex items-start gap-4">
                                         <ResilientImage
@@ -1391,7 +1399,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                             <button
                                                 type="button"
                                                 className="reader-discussion-open mt-3 text-xs font-semibold hover:underline"
-                                                onClick={(event) => { event.stopPropagation(); openCommentDrawer(comment.paragraphIndex); }}
+                                                onClick={(event) => { event.stopPropagation(); openCommentDrawer(comment.paragraphIndex, undefined, comment.id); }}
                                             >
                                                 Open discussion
                                             </button>
