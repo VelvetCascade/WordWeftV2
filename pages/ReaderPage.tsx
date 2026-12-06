@@ -47,6 +47,7 @@ const MIN_READER_TEXT_SIZE = 12;
 const MAX_READER_TEXT_SIZE = 32;
 const READER_WIDTH_FITS_VIEWPORT_QUERY = '(max-width: 620px)';
 const MAX_READER_QUOTE_LENGTH = 280;
+const EMPTY_READER_CHARACTERS: Character[] = [];
 const rangeIncludesHiddenSpoiler = (range: Range | undefined, manuscript: HTMLElement | null) => !!range && !range.collapsed && !!manuscript &&
     Array.from(manuscript.querySelectorAll('[data-revealed="false"].spoiler-text')).some(node => range.intersectsNode(node));
 const lampPointerLimit = (fine: boolean, reducedMotion: boolean) => !fine ? 'mouse' : reducedMotion ? 'motion' : null;
@@ -523,7 +524,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [shareInitialTab, setShareInitialTab] = useState<'quick' | 'story' | 'quote'>('quick');
 
     // Character Mention State
-    const [characters, setCharacters] = useState<Character[]>([]);
+    const [characterSnapshot, setCharacterSnapshot] = useState<{ context: string; items: Character[] } | null>(null);
     const [viewingCharacter, setViewingCharacter] = useState<Character | null>(null);
 
     const lastScrollY = useRef(0);
@@ -614,6 +615,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [bookId, chapterId, chapterIndex]);
 
     const selectedChapterId = book?.chapters[currentChapterIndex]?.id;
+    const characterContext = JSON.stringify([book?.id, selectedChapterId, currentUser?.id]);
+    const characters = characterSnapshot?.context === characterContext ? characterSnapshot.items : EMPTY_READER_CHARACTERS;
+    const activeViewingCharacter = characters.find(character => character.id === viewingCharacter?.id) ?? null;
     useEffect(() => {
         if (!book || !selectedChapterId) return;
         let active = true;
@@ -1125,9 +1129,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setIsPassageToolsOpen(false); setPassageIndex(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
         if (!book || !selectedChapterId) return;
         let active = true;
-        api.getCharactersByBookId(book.id, selectedChapterId).then(items => { if (active) setCharacters(items); }).catch(() => {});
+        api.getCharactersByBookId(book.id, selectedChapterId).then(items => {
+            if (active) setCharacterSnapshot({ context: characterContext, items });
+        }).catch(() => {
+            if (active) setCharacterSnapshot(current => current?.context === characterContext ? null : current);
+        });
         return () => { active = false; };
-    }, [book?.id, selectedChapterId, currentUser?.id]);
+    }, [book?.id, selectedChapterId, characterContext]);
     useEffect(() => {
         if (chapterContent?.access !== 'FULL') return;
         const query = readerEntryQueryRef.current;
@@ -1653,8 +1661,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }} />}
             <ReaderStoryBibleDialog isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} refreshKey={knownBibleRevision} onClose={() => setIsStoryBibleOpen(false)} />
             <CharacterPreview
-                character={viewingCharacter}
-                isOpen={!!viewingCharacter}
+                character={activeViewingCharacter}
+                isOpen={!!activeViewingCharacter}
                 onClose={() => setViewingCharacter(null)}
                 chapters={book.chapters}
                 previewChapterId={chapter.id}

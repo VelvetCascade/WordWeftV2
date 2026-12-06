@@ -539,6 +539,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setIsReviewComposeOpen(true);
     };
 
+    const applyConfirmedReviewList = (reviews: Review[]) => {
+        setAllReviews(reviews);
+        const reviewsCount = reviews.length;
+        const average = reviewsCount ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviewsCount : 0;
+        const rating = Math.round(average * 10) / 10;
+        setBook(previous => previous?.id === bookId ? { ...previous, rating, reviewsCount } : previous);
+    };
+
     const handleSubmitReview = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!currentUser || userRating === 0 || !userComment.trim() || pendingAction) return;
@@ -547,7 +555,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         try {
             const updatedReviews = await api.submitReview(currentUser.id, bookId, userRating, userComment.trim());
             trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: userComment.trim().length });
-            setAllReviews(updatedReviews);
+            applyConfirmedReviewList(updatedReviews);
             setIsEditingReview(false);
             setIsReviewComposeOpen(false);
             setShowReviewShareNudge(true);
@@ -565,7 +573,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setDeleteReviewError(null);
         try {
             const updatedReviews = await api.deleteReview(currentUser.id, bookId);
-            setAllReviews(updatedReviews);
+            applyConfirmedReviewList(updatedReviews);
             setUserRating(0);
             setUserComment('');
             setConfirmation(null);
