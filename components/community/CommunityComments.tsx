@@ -141,7 +141,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     target.scrollIntoView({ block: 'center' });
   }, [linkedId, linkedComment, loading, more]);
   const loadedCommentIds = new Set(comments.map(item => item.id));
-  return <section ref={commentSection} className="community-comments"><header><h2>The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
+  return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
     {linkedId && !loading && !more && !error && !linkedComment && <p className="community-locked-note" role="status">
       {cursor ? 'The linked comment may be further down. Choose More comments to keep looking.' : 'The linked comment is not available in this discussion.'}
     </p>}
