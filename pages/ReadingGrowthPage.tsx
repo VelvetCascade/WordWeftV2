@@ -12,6 +12,13 @@ const challengeProgressLabel = (challenge: ReadingChallenge) => {
     return `Goal: ${challenge.target.toLocaleString()} ${challenge.target === 1 ? unit : `${unit}s`}`;
 };
 
+const eventTimingAt = (event: GenreEvent, now: number): GenreEvent['timing'] => {
+    if (event.timing === 'ended') return 'ended';
+    const starts = Date.parse(event.startAt), ends = Date.parse(event.endAt);
+    if (!Number.isFinite(starts) || !Number.isFinite(ends)) return event.timing;
+    return now < starts ? 'upcoming' : now > ends ? 'ended' : 'active';
+};
+
 interface ReadingGrowthPageProps {
     currentUser: User | null;
     onSignIn: () => void;
@@ -20,6 +27,20 @@ interface ReadingGrowthPageProps {
 export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUser, onSignIn }) => {
     const [challenges, setChallenges] = useState<ReadingChallenge[]>([]);
     const [events, setEvents] = useState<GenreEvent[]>([]);
+    const [eventClock, setEventClock] = useState(Date.now);
+    useEffect(() => {
+        const boundaries = events.flatMap(event => [Date.parse(event.startAt), Date.parse(event.endAt) + 1]);
+        const next = Math.min(...boundaries.filter(value => Number.isFinite(value) && value > eventClock));
+        const updateClock = () => setEventClock(Date.now());
+        const timer = Number.isFinite(next) ? window.setTimeout(updateClock, Math.min(2_147_483_647, Math.max(0, next - Date.now()))) : undefined;
+        window.addEventListener('focus', updateClock);
+        document.addEventListener('visibilitychange', updateClock);
+        return () => {
+            if (timer !== undefined) window.clearTimeout(timer);
+            window.removeEventListener('focus', updateClock);
+            document.removeEventListener('visibilitychange', updateClock);
+        };
+    }, [events, eventClock]);
     const [loadingChallenges, setLoadingChallenges] = useState(true);
     const [loadingEvents, setLoadingEvents] = useState(true);
     const [challengeError, setChallengeError] = useState(false);
@@ -38,7 +59,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         let active = true;
         setLoadingEvents(true);
         setEventError(false);
-        api.getGenreEvents().then(items => { if (active) setEvents(items); })
+        api.getGenreEvents().then(items => { if (active) { setEvents(items); setEventClock(Date.now()); } })
             .catch(() => { if (active) setEventError(true); })
             .finally(() => { if (active) setLoadingEvents(false); });
         return () => { active = false; };
@@ -82,6 +103,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
 
     const submit = async (event: GenreEvent) => {
         if (!currentUser) { onSignIn(); return; }
+        if (eventTimingAt(event, Date.now()) !== 'active') { setEventClock(Date.now()); return; }
         const bookId = selectedStories[event.id];
         if (!bookId || !eligibleBooks(event).some(book => book.id === bookId)) return;
         if (pendingSubmissions.current.has(event.id)) return;
@@ -121,10 +143,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const matching = matchingPublishedBooks(event);
                         const eligible = matching.filter(book => !submittedIds.has(book.id));
                         const alreadySubmitted = matching.filter(book => submittedIds.has(book.id));
-                        const open = event.timing === 'active';
-                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventTimingLabel(event.startAt, event.endAt)}</span></div><h3>{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
+                        const timing = eventTimingAt(event, eventClock);
+                        const open = timing === 'active';
+                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventTimingLabel(event.startAt, event.endAt, new Date(eventClock))}</span></div><h3>{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
                             {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><div className="wv-event-cover">{story.coverUrl ? <img src={story.coverUrl} alt={`Cover of ${story.title}`} loading="lazy" /> : <BookOpen size={22} aria-hidden="true" />}</div><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
-                            <footer className="wv-event-submit">{!open ? <p>{event.timing === 'upcoming' ? 'Submissions open when the event begins.' : 'Submissions have closed.'}</p> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={() => void submit(event)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div>{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</div> : alreadySubmitted.length > 0 ? <>
+                            <footer className="wv-event-submit">{!open ? <p>{timing === 'upcoming' ? 'Submissions open when the event begins.' : 'Submissions have closed.'}</p> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={() => void submit(event)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div>{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</div> : alreadySubmitted.length > 0 ? <>
                                 <p>{alreadySubmitted.length === 1 ? 'Your story is already in this event.' : 'Your stories are already in this event.'}</p>
                                 {alreadySubmitted.length === 1 && <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a>}
                             </> : <p>{`Publish a ${event.genre} story to submit it here.`}</p>}</footer>

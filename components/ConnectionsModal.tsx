@@ -1,7 +1,7 @@
 import '../styles/account-v2.css';
 import { useDialog } from '../hooks/useDialog';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { Author } from '../types';
 import { XMarkIcon, UserCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
@@ -24,6 +24,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     const [error, setError] = useState('');
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
     const [notice, setNotice] = useState('');
+    const noticeRef = useRef<HTMLParagraphElement>(null);
+    const focusNotice = useRef(false);
+    useEffect(() => {
+        if (!isOpen || !notice || !focusNotice.current) return;
+        focusNotice.current = false;
+        noticeRef.current?.focus();
+    }, [isOpen, notice]);
     const [retry, setRetry] = useState(0);
     const [pendingUsers, setPendingUsers] = useState<Set<string>>(new Set());
 
@@ -34,6 +41,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             setError('');
             setFollowErrors({});
             setNotice('');
+            focusNotice.current = false;
             const fetchFn = type === 'followers' ? api.getUserFollowers : api.getUserFollowing;
             fetchFn(userId).then(data => {
                 if (active) setUsers(data);
@@ -48,7 +56,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
 
     const dialogRef = useDialog(isOpen, onClose);
 
-    const handleFollowToggle = async (user: Author) => {
+    const handleFollowToggle = async (user: Author, trigger: HTMLButtonElement, keyboard: boolean) => {
         if (!viewerId) { onClose(); onSignIn(); return; }
         if (user.id === viewerId || pendingUsers.has(user.id)) return;
         const nextFollowing = !user.isFollowing;
@@ -59,6 +67,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             if (user.isFollowing) await api.unfollowUser(user.id);
             else await api.followUser(user.id);
             if (!nextFollowing && type === 'following' && userId === viewerId) {
+                focusNotice.current = keyboard && !!dialogRef.current?.contains(trigger)
+                    && (document.activeElement === trigger || document.activeElement === document.body);
                 setUsers(previous => previous.filter(item => item.id !== user.id));
                 setNotice(`Unfollowed ${user.name}. They are no longer in your Following list.`);
                 onOwnUnfollow?.(user.id);
@@ -88,7 +98,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2">
-                    {notice && <p role="status" className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice}</p>}
+                    {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice}</p>}
                     {isLoading ? (
                         <div className="p-8 text-center text-gray-500" role="status">Loading connections…</div>
                     ) : error ? (
@@ -108,7 +118,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                     </button>
                                     {user.id !== viewerId && <button
                                         type="button"
-                                        onClick={() => handleFollowToggle(user)}
+                                        onClick={event => void handleFollowToggle(user, event.currentTarget, event.detail === 0)}
                                         disabled={pendingUsers.has(user.id)}
                                         aria-busy={pendingUsers.has(user.id)}
                                         aria-describedby={followErrors[user.id] ? `follow-error-${user.id}` : undefined}

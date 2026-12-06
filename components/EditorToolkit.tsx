@@ -46,6 +46,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     const selection = useRef<EditorEntryTarget>({ from: 0, to: 0, notePosition: null, deleted: false });
     const formOpen = useRef(false);
     const [editingNote, setEditingNote] = useState(false);
+    const [editingLink, setEditingLink] = useState(false);
     const id = useId();
     const close = () => { formOpen.current = false; setOpen(false); };
     const dialog = useDialog(open, close);
@@ -54,7 +55,9 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         const note = kind === 'footnote' && selected instanceof NodeSelection && selected.node.type.name === 'footnote' ? selected.node : null;
         selection.current = { from: selected.from, to: selected.to, notePosition: note ? selected.from : null, deleted: false };
         setEditingNote(!!note);
-        setValue(kind === 'link' ? editor.getAttributes('link').href || '' : note?.attrs.note || '');
+        const existingLink = kind === 'link' ? editor.getAttributes('link').href || '' : '';
+        setEditingLink(Boolean(existingLink));
+        setValue(kind === 'link' ? existingLink : note?.attrs.note || '');
         setError(''); formOpen.current = true; setOpen(true);
     };
     useEffect(() => {
@@ -82,6 +85,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
             }
             editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').setLink({ href: candidate }).run();
         } else if (kind === 'link') {
+            if (!editingLink) return;
             editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').unsetLink().run();
         } else {
             if (!input) { setError('Write a note before adding it.'); return; }
@@ -106,13 +110,13 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         {open && createPortal(<div className="rte-mood-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}>
             <div ref={dialog} className="rte-mood-dialog rte-entry-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}>
                 <header><h2 id={`${id}-title`}>{kind === 'link' ? 'Add a link' : editingNote ? 'Edit footnote' : 'Add a footnote'}</h2><button type="button" onClick={close} aria-label="Close"><X size={20} /></button></header>
-                <p>{kind === 'link' ? 'Link the selected words. Leave the address empty to remove an existing link.' : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
+                <p>{kind === 'link' ? (editingLink ? 'Link the selected words. Leave the address empty to remove the existing link.' : 'Enter an address to link the selected words.') : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
                 <form onSubmit={submit}>
                     <label htmlFor={`${id}-value`}>{kind === 'link' ? 'Web address' : 'Note text'}</label>
                     {kind === 'link' ? <input id={`${id}-value`} data-dialog-focus value={value} onChange={event => setValue(event.target.value)} placeholder="https://example.com" inputMode="url" autoComplete="url" aria-describedby={error ? `${id}-error` : undefined} aria-invalid={!!error} />
                         : <textarea id={`${id}-value`} data-dialog-focus rows={4} value={value} onChange={event => setValue(event.target.value)} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={!!error} />}
                     {error && <p id={`${id}-error`} role="alert" className="rte-tool-error">{error}</p>}
-                    <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit">{kind === 'link' ? value.trim() ? 'Save link' : 'Remove link' : editingNote ? 'Save note' : 'Add note'}</button></div>
+                    <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit" disabled={kind === 'link' && !editingLink && !value.trim()}>{kind === 'link' ? editingLink && !value.trim() ? 'Remove link' : 'Save link' : editingNote ? 'Save note' : 'Add note'}</button></div>
                 </form>
             </div>
         </div>, document.body)}

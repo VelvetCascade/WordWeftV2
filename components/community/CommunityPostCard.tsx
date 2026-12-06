@@ -66,12 +66,14 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       onUpdate(updated);
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
+  const [manualShareUrl, setManualShareUrl] = useState('');
   const share = async () => {
     const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
+    setManualShareUrl('');
     try {
       if (navigator.share) await navigator.share({ title: post.title || `Conversation by ${post.author.name}`, url });
       else { await navigator.clipboard.writeText(url); setShared(true); window.setTimeout(() => setShared(false), 2500); }
-    } catch (failure) { if (!(failure instanceof DOMException && failure.name === 'AbortError')) setError('This link could not be shared. Open the discussion to copy its address.'); }
+    } catch (failure) { if (!(failure instanceof DOMException && failure.name === 'AbortError')) setManualShareUrl(url); }
   };
   const confirmAction = async (event: React.FormEvent) => {
     event.preventDefault(); if (!action || pending) return;
@@ -114,6 +116,10 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       </div>}
       {active && <footer className="community-post-actions"><button aria-label={post.liked ? 'Unlike post' : 'Like post'} aria-pressed={post.liked} disabled={pending || own} onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /><span>{post.likeCount}</span></button><a href={href}><MessageCircle size={17} /><span>{post.commentCount} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a><button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={() => react('save')}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button onClick={share} aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{shared ? 'Copied' : 'Share'}</span></button></footer>}
     </>}
+    {manualShareUrl && <label className="community-field px-4 pb-4">
+      <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
+      <input aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
+    </label>}
     {error && !action && <p className="community-error" role="alert">{error}</p>}
     {editing && <CommunityComposer circles={[post.circle]} editing={post} onClose={() => setEditing(false)} onSaved={onUpdate} />}
     <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={post.title || `Post by ${post.author.name}`} />
