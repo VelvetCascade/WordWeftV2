@@ -98,6 +98,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const notificationSearch = useRef<HTMLInputElement>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
+    const unreadFilter = useRef<HTMLButtonElement>(null);
     const [showSettings, setShowSettings] = useState(false);
     const [preferences, setPreferences] = useState<NotificationPreferences>({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
@@ -248,7 +249,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     {FILTER_TABS.map(tab => (
                         <button
                             key={tab.key}
-                            ref={tab.key === 'ALL' ? allFilter : undefined}
+                            ref={tab.key === 'ALL' ? allFilter : tab.key === 'UNREAD' ? unreadFilter : undefined}
                             role="tab"
                             aria-selected={activeFilter === tab.key}
                             tabIndex={activeFilter === tab.key ? 0 : -1}
@@ -301,11 +302,21 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             const rowId = `notification-${n.id}`;
                             return <Row
                                 key={n.id} id={rowId} tabIndex={actionable ? undefined : -1}
-                                onClick={actionable ? () => {
+                                onClick={actionable ? event => {
                                     if (!n.read) {
+                                        const moveWithinUnread = !target && activeFilter === 'UNREAD' && event.detail === 0;
+                                        const clickedRow = event.currentTarget as HTMLButtonElement;
+                                        const rows = moveWithinUnread
+                                            ? Array.from(clickedRow.closest('.ww-notification-list')?.querySelectorAll<HTMLButtonElement>('button.ww-notification-row') ?? [])
+                                            : [];
+                                        const rowIndex = rows.indexOf(clickedRow);
+                                        const nextRowId = (rows[rowIndex + 1] ?? rows[rowIndex - 1])?.id;
                                         onMarkRead(n.id);
                                         if (!target) requestAnimationFrame(() => {
-                                            if (document.activeElement === document.body) document.getElementById(rowId)?.focus({ preventScroll: true });
+                                            if (document.activeElement !== document.body) return;
+                                            const current = document.getElementById(rowId);
+                                            const next = nextRowId ? document.getElementById(nextRowId) : null;
+                                            (current ?? (moveWithinUnread ? next ?? unreadFilter.current : null))?.focus({ preventScroll: true });
                                         });
                                     }
                                     if (target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)) {
