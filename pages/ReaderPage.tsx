@@ -987,6 +987,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const keyboardChapterTarget = useRef<string | null>(null);
     const chapterHeadingRef = useRef<HTMLHeadingElement>(null);
+    const focusChapterHeading = useCallback(() => {
+        const heading = chapterHeadingRef.current;
+        if (!heading) return;
+        heading.dataset.keyboardEntry = 'true';
+        heading.focus({ preventScroll: true });
+    }, []);
     const goToChapter = (index: number, focusHeading = false) => {
         if (!book || index === currentChapterIndex || index < 0 || index >= book.chapters.length) return;
         saveProgress();
@@ -1255,13 +1261,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!keyboardChapterTarget.current || isChapterLoading || isLoading || keyboardChapterTarget.current !== chapterContent?.chapterId) return;
         keyboardChapterTarget.current = null;
         if (!disclaimerRequired || readOptionalSessionValue(disclaimerKey) === 'accepted') {
-            const heading = chapterHeadingRef.current;
-            if (heading) {
-                heading.dataset.keyboardEntry = 'true';
-                heading.focus({ preventScroll: true });
-            }
+            focusChapterHeading();
         }
-    }, [chapterContent?.chapterId, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey]);
+    }, [chapterContent?.chapterId, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
 
     if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapter?.title} />;
     if (!book || !chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
@@ -1802,7 +1804,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 rating={book.ageRating}
                 warnings={[...(book.contentWarnings || []), ...(chapter.contentWarnings || [])].filter((warning, index, all) => all.indexOf(warning) === index)}
                 note={chapter.disclaimerNote || book.customDisclaimer}
-                onContinue={() => { writeOptionalSessionValue(disclaimerKey, 'accepted'); setIsDisclaimerOpen(false); }}
+                onContinue={withKeyboard => {
+                    writeOptionalSessionValue(disclaimerKey, 'accepted');
+                    setIsDisclaimerOpen(false);
+                    if (withKeyboard) requestAnimationFrame(focusChapterHeading);
+                }}
                 onLeave={handleReturnToStory}
             />
             {reportTarget && <ReportModal isOpen onClose={() => setReportTarget(null)} targetType={reportTarget.type} targetId={reportTarget.id} targetTitle={reportTarget.title} />}

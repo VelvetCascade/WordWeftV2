@@ -19,7 +19,7 @@ export const ChapterDisclaimerModal: React.FC<{
     rating: AgeRating;
     warnings: ContentWarning[];
     note?: string;
-    onContinue: () => void;
+    onContinue: (withKeyboard: boolean) => void;
     onLeave: () => void;
 }> = ({ isOpen, storyTitle, chapterTitle, rating, warnings, note, onContinue, onLeave }) => {
     // The warning can only be left or acknowledged using its explicit actions.
@@ -40,7 +40,7 @@ export const ChapterDisclaimerModal: React.FC<{
                 </div>
                 <div className="content-disclaimer-actions">
                     <button type="button" onClick={onLeave}>Leave this chapter</button>
-                    <button type="button" className="primary" onClick={onContinue}>I understand, continue</button>
+                    <button type="button" className="primary" onClick={event => onContinue(event.detail === 0)}>I understand, continue</button>
                 </div>
             </section>
         </div>

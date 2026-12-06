@@ -40,11 +40,9 @@ const formatReadingTime = (minutes: number) => {
 
 const formatJoinDate = (dateStr?: string) => {
     if (!dateStr) return null;
-    try {
-        return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
-    } catch {
-        return null;
-    }
+    const date = new Date(dateStr);
+    if (!Number.isFinite(date.getTime())) return null;
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' });
 };
 
 // ── Main Component ──
