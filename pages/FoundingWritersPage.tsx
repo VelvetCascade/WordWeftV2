@@ -297,6 +297,15 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                       }} /></label>
                       {chapterFileError && <p id="fw-upload-error" className="fw-form-error fw-field-error" role="alert">{chapterFileError}</p>}
                       <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${(chapterFile.size / 1024 / 1024).toFixed(2)} MB selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
+                      {chapterFile && <button type="button" className="fw-secondary-button w-fit" onClick={event => {
+                        setChapterFile(null);
+                        setChapterFileError('');
+                        setField('chaptersConfirmed', false);
+                        if (chapterFileInput.current) {
+                          chapterFileInput.current.value = '';
+                          if (event.detail === 0) chapterFileInput.current.focus({ preventScroll: true });
+                        }
+                      }}>Remove selected chapter file</button>}
                       <div className="fw-confirmations"><label><input required type="checkbox" checked={form.chaptersConfirmed} onChange={event => setField('chaptersConfirmed', event.target.checked)} /><span>I confirm that this file contains at least three chapters.</span></label></div>
                     </div>
                     <label className="fw-field fw-field-wide">Where do you currently publish? <small>Optional</small><input maxLength={300} placeholder="Platform, publication or website" value={form.existingPublishingPlatform} onChange={event => setField('existingPublishingPlatform', event.target.value)} /></label>

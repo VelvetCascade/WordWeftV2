@@ -85,6 +85,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         (neighbor || tasteSearch.current)?.focus();
     }, [editingTaste, taste]);
     const tasteTrigger = useRef<HTMLButtonElement>(null);
+    const tasteReturnFocus = useRef<HTMLButtonElement | null>(null);
     const cardRef = useRef<HTMLElement>(null);
     const restoreOpeningFocus = useRef(false);
     const retryOpeningTrigger = useRef<HTMLButtonElement | null>(null);
@@ -349,8 +350,22 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         dialog.showModal();
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
-        return () => { dialog.close(); document.body.style.overflow = previousOverflow; tasteTrigger.current?.focus(); };
+        return () => {
+            dialog.close();
+            document.body.style.overflow = previousOverflow;
+            const trigger = tasteReturnFocus.current;
+            (trigger?.isConnected ? trigger : tasteTrigger.current)?.focus();
+            tasteReturnFocus.current = null;
+        };
     }, [editingTaste]);
+
+    const openTasteSettings = (event: React.MouseEvent<HTMLButtonElement>) => {
+        tasteReturnFocus.current = event.currentTarget;
+        setTaste(appliedTaste);
+        setGenreQuery('');
+        setTasteError('');
+        setEditingTaste(true);
+    };
 
     const reshuffle = () => {
         try { localStorage.removeItem(SEEN_KEY); } catch { /* History still resets in this session. */ }
@@ -365,7 +380,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             <main className="wv-support-shell">
                 <header className="wv-hook-header wv-pagehead">
                     <div><p className="wv-eyebrow">Hook Feed</p><h1>Find your next read.</h1><p className="wv-lead">Read a short opening, then open the story or move to the next one.</p></div>
-                    <button type="button" ref={tasteTrigger} onClick={() => { setTaste(appliedTaste); setGenreQuery(''); setTasteError(''); setEditingTaste(true); }} className="wv-button"><SlidersHorizontal size={17} /> Tune my feed</button>
+                    <button type="button" ref={tasteTrigger} onClick={openTasteSettings} className="wv-button"><SlidersHorizontal size={17} /> Tune my feed</button>
                 </header>
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
@@ -401,7 +416,16 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             }} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></a></div><p id="hook-keys" className="wv-hook-keyboard">When the opening is focused: ← skip · → open</p>
                         </div>
                     </div>
-                </article> : !error ? <section className="wv-empty wv-hook-empty"><RotateCcw size={30} aria-hidden="true" /><h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">No more openings for now.</h2><p>Reset your recent history to reshuffle the feed, or choose different genres.</p><div className="wv-actions"><button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button><a href="/category" className="wv-button">Browse stories</a></div></section> : null}
+                </article> : !error ? <section className="wv-empty wv-hook-empty">
+                    {seen.length > 0 ? <RotateCcw size={30} aria-hidden="true" /> : <BookOpen size={30} aria-hidden="true" />}
+                    <h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{seen.length > 0 ? 'No more openings for now.' : selectedTaste.length > 0 ? 'No openings match your genres right now.' : 'No openings are available right now.'}</h2>
+                    <p>{seen.length > 0 ? 'Reset your recent history to reshuffle the feed, or choose different genres.' : selectedTaste.length > 0 ? 'Choose different genres, or browse the full catalogue.' : 'You can still explore the story catalogue.'}</p>
+                    <div className="wv-actions">
+                        {seen.length > 0 ? <button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button>
+                            : selectedTaste.length > 0 && <button type="button" onClick={openTasteSettings} className="wv-button wv-button-primary">Change genres <SlidersHorizontal size={16} /></button>}
+                        <a href="/category" className="wv-button">Browse stories</a>
+                    </div>
+                </section> : null}
             </main><Footer />
         </div>
     );
