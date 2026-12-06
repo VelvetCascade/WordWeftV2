@@ -203,7 +203,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                             type="button"
                             aria-pressed={activeTab === tab.key}
                             className={`search-results-tab ${activeTab === tab.key ? 'search-results-tab-active' : ''}`}
-                            onClick={() => { setActiveTab(tab.key); setCurrentPage(0); }}
+                            onClick={() => { if (activeTab !== tab.key) { setActiveTab(tab.key); setCurrentPage(0); } }}
                         >
                             {tab.label}
                             {tab.count > 0 && <span className="search-results-tab-count">{tab.count}</span>}

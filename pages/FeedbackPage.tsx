@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -52,6 +52,10 @@ export const FeedbackPage: React.FC = () => {
     const [contactEmail, setContactEmail] = useState(() => textDraft('contactEmail'));
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
+    const confirmationHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (submitted) confirmationHeading.current?.focus();
+    }, [submitted]);
     const [incidentId] = useState(latestSupportIncident);
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState('');
@@ -87,7 +91,7 @@ export const FeedbackPage: React.FC = () => {
     };
 
     return <div className="wv-support">
-        {submitted ? <main className="wv-support-shell wv-feedback-success"><ReturnNavigation /><div className="wv-notice wv-success" role="status"><Check size={30} /><h1>Thank you.</h1><p>Thanks for helping shape WordWeft. Your feedback helps us decide what to improve next.</p><a href="/" className="wv-button wv-button-primary">Back to WordWeft <ArrowRight size={18} /></a></div></main> : <main className="wv-support-shell">
+        {submitted ? <main className="wv-support-shell wv-feedback-success"><ReturnNavigation /><div className="wv-notice wv-success" role="status"><Check size={30} /><h1 ref={confirmationHeading} tabIndex={-1}>Thank you.</h1><p>Thanks for helping shape WordWeft. Your feedback helps us decide what to improve next.</p><a href="/" className="wv-button wv-button-primary">Back to WordWeft <ArrowRight size={18} /></a></div></main> : <main className="wv-support-shell">
             <ReturnNavigation />
             <header className="wv-pagehead"><p className="wv-eyebrow">Your experience matters</p><h1>Help shape WordWeft.</h1><p className="wv-lead">Tell us what worked, what felt difficult, and what you wish existed. Answer the questions that are useful to you.</p></header>
             <div className="wv-feedback-layout">
