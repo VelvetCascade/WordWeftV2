@@ -42,7 +42,9 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
             if (!items.length) return;
             event.preventDefault();
             const index = items.indexOf(document.activeElement as HTMLElement);
-            const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+            const next = event.key === 'Home' || (index < 0 && event.key === 'ArrowDown') ? 0
+                : event.key === 'End' || index < 0 ? items.length - 1
+                : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
             items[next]?.focus();
         };
         document.addEventListener('pointerdown', outside);

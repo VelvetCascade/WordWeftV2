@@ -500,6 +500,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [reportTarget, setReportTarget] = useState<{ type: 'CHAPTER' | 'COMMENT'; id: string; title: string } | null>(null);
 
     const [comments, setComments] = useState<Comment[]>([]);
+    const [confirmedCommentsScope, setConfirmedCommentsScope] = useState<string | null>(null);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
@@ -621,6 +622,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const { trackEvent } = useAnalytics();
 
     const chapter = book?.chapters[currentChapterIndex];
+    const commentsScope = JSON.stringify([bookId, chapter?.id]);
+    const discussionCount = comments.length > 0 || confirmedCommentsScope === commentsScope ? comments.length : null;
+    const discussionLoading = commentsLoading || (!commentsError && confirmedCommentsScope !== commentsScope);
     activeChapterRef.current = chapter?.id;
     useEffect(() => {
         readerMountedRef.current = true;
@@ -759,6 +763,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const returnedIds = new Set(result.map(item => item.id));
 
                 setComments([...request.additions.filter(item => !returnedIds.has(item.id)), ...result]);
+                setConfirmedCommentsScope(commentsScope);
                 const pending = pendingDiscussionResume.current;
                 if (pending?.chapterId === chapter.id) {
                     pendingDiscussionResume.current = null;
@@ -779,7 +784,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             active = false;
             if (commentsRequestRef.current === request) commentsRequestRef.current = null;
         };
-    }, [bookId, chapter?.id, chapterContent?.access, commentsRefresh]);
+    }, [bookId, chapter?.id, chapterContent?.access, commentsRefresh, commentsScope]);
 
     useEffect(() => {
         if (book && chapter && chapterContent?.access === 'FULL') {
@@ -1569,7 +1574,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <span>{chapter.isLiked ? 'Liked' : 'Like chapter'}</span><small>{chapter.likesCount}</small>
                         </button>
                         <button onClick={openChapterShare}><ShareIcon className="w-5 h-5" /><span>Share</span></button>
-                        <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" /><span>Discuss</span><small>{comments.length}</small></button>
+                        <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" /><span>Discuss</span>{discussionCount !== null && <small>{discussionCount}</small>}</button>
                     </div>
                     <p className="reader-copyright">&copy; {new Date().getFullYear()} {book.author.name}. All rights reserved. Protected from unauthorized distribution and model training.</p>
                     <a href={discussLink(book.id, chapter.id, currentUser?.id === book.author.id)} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
@@ -1580,7 +1585,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     void retryLoadProgress.current();
                 }}>{progressLoadState === 'retrying' ? 'Loading saved place…' : 'Retry loading saved place'}</button> : progressSaveState === 'error' && <button type="button" onClick={() => { const observation = observedProgressRef.current.get(chapter.id); if (observation) observation.dirty = true; saveProgress(); }}>Retry saving your place</button>}<span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100)))} min left in this chapter</span></div>}
             </main>
-            {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} disabled={chapterLikeSaving} aria-pressed={chapter.isLiked}>{chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{comments.length} {comments.length === 1 ? 'comment' : 'comments'} · All discussions</button></aside>}
+            {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} disabled={chapterLikeSaving} aria-pressed={chapter.isLiked}>{chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${discussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
                 <div><span>YOUR CURRENT READ</span><h2>{book.title}</h2></div>
                 <nav aria-label="Chapter outline">{book.chapters.map((item, index) => <button key={item.id} disabled={item.status !== 'published'} aria-current={index === currentChapterIndex ? 'page' : undefined} onClick={event => goToChapter(index, event.detail === 0)}><span>CHAPTER {index + 1}{item.status !== 'published' ? ' · NOT RELEASED' : item.accessLabel === 'SIGN_IN' ? ' · SIGN IN TO READ' : ''}</span><strong>{item.title}</strong></button>)}</nav>
@@ -1592,7 +1597,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
                 <div className="reader-discussion-head flex items-center justify-between mb-8">
                     <h2 className="font-sans text-2xl font-bold dark:text-dark-text-rich">
-                        Chapter Discussion <span className="text-base font-normal text-gray-500">({comments.length})</span>
+                        Chapter Discussion {discussionCount !== null && <span className="text-base font-normal text-gray-500">({discussionCount})</span>}
                     </h2>
                     <button
                         onClick={() => openCommentDrawer(null, 'chapter')}
@@ -1604,8 +1609,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
                 <div className="space-y-6">
                     {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" onClick={() => setCommentsRefresh(value => value + 1)}>Retry comments</button></div>}
-                    {commentsLoading && <p role="status">Loading comments…</p>}
-                    {comments.filter(c => !c.parentId).length === 0 && !commentsError && !commentsLoading ? (
+                    {discussionLoading && <p role="status">Loading comments…</p>}
+                    {comments.filter(c => !c.parentId).length === 0 && !commentsError && !discussionLoading ? (
                         <p className="text-center text-gray-500 py-8">No discussions yet.</p>
                     ) : (
                         comments.filter(c => !c.parentId).slice(0, 3).map(comment => {
@@ -1764,7 +1769,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     scrollToParagraph(index);
                     return true;
                 }}
-                commentsLoading={commentsLoading}
+                commentsLoading={discussionLoading}
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}
                 chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}

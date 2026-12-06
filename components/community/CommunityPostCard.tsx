@@ -9,7 +9,7 @@ import { CommunityComposer } from './CommunityComposer';
 import { ResilientImage } from '../ResilientImage';
 import { bookPath, chapterPath } from '../../seo/metadata.mjs';
 
-export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
+export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
   const { user, requireAuth } = useCommunitySession();
   const [revealed, setRevealed] = useState(false);
   const [pending, setPending] = useState(false);
@@ -48,7 +48,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     setRevealed(next);
     onWarningRevealChange?.(next);
   };
-  const react = async (kind: 'like' | 'save') => {
+  const react = async (kind: 'like' | 'save', keyboardTrigger?: HTMLButtonElement) => {
     if (!requireAuth() || pending) return;
     const active = kind === 'like' ? !post.liked : !post.saved;
     const reactionCommentCount = post.commentCount;
@@ -57,7 +57,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     if (!removeFromSaved) onUpdate(optimisticReaction(post, kind, active));
     try {
       const updated = await api.setReaction(post.id, kind, active);
-      if (removeFromSaved && !updated.saved) removeFromSaved(post.id);
+      if (removeFromSaved && !updated.saved) removeFromSaved(post.id, keyboardTrigger);
       else onUpdate(updated, reactionCommentCount);
     } catch (err) { onUpdate(post, reactionCommentCount); setError(communityError(err)); } finally { setPending(false); }
   };
@@ -126,7 +126,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
           return showResults ? <div key={option.id} className={`community-poll-result ${post.votedOptionId === option.id ? 'selected' : ''}`}><span className="community-poll-bar" style={{ width: `${percentage}%` }} /><span>{option.text}{post.votedOptionId === option.id && <Check size={15} aria-label="Your vote" />}</span><strong>{percentage}% <small>({option.voteCount})</small></strong></div> : <button key={option.id} className="community-poll-option" disabled={pending || own || post.locked} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}>{option.text}</button>;
         })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? `${post.voteCount} ${post.voteCount === 1 ? 'vote' : 'votes'}${post.votedOptionId ? ` · Your vote: ${post.pollOptions.find(option => option.id === post.votedOptionId)?.text || 'Recorded'}` : ' · Results'}` : post.locked ? 'Voting is closed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
-      {active && <footer className="community-post-actions"><button aria-label={post.liked ? 'Unlike post' : 'Like post'} aria-pressed={post.liked} disabled={pending || own} onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /><span>{post.likeCount}</span></button><a href={href}><MessageCircle size={17} /><span>{post.commentCount} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a><button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={() => react('save')}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button onClick={share} aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{shared ? 'Copied' : 'Share'}</span></button></footer>}
+      {active && <footer className="community-post-actions"><button aria-label={post.liked ? 'Unlike post' : 'Like post'} aria-pressed={post.liked} disabled={pending || own} onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /><span>{post.likeCount}</span></button><a href={href}><MessageCircle size={17} /><span>{post.commentCount} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a><button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button onClick={share} aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{shared ? 'Copied' : 'Share'}</span></button></footer>}
     </>}
     {manualShareUrl && <label className="community-field px-4 pb-4">
       <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
