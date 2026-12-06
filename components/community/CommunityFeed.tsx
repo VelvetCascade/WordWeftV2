@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '../../api/community';
 import type { CommunityPost, FeedQuery } from '../../types/community';
-import { communityError, mergeById } from '../../utils/community';
+import { communityError, mergeById, POST_LABELS } from '../../utils/community';
 import { CommunityEmpty, CommunityError, CommunityLoading, useCommunitySession } from './CommunityShared';
 import { CommunityPostCard } from './CommunityPostCard';
 
-export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number }> = ({ query, refreshKey = 0 }) => {
+export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; onClearFormat?: () => void }> = ({ query, refreshKey = 0, onClearFormat }) => {
   const { user, requireAuth } = useCommunitySession();
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number }> 
   };
   if (restricted) return <CommunityEmpty title="Make this space your own">Sign in to see {mode === 'following' ? 'the writers you follow' : mode === 'saved' ? 'your saved conversations' : 'your joined circles'}.<button className="community-button primary" onClick={requireAuth}>Sign in to continue</button></CommunityEmpty>;
   return <div className="community-feed" aria-busy={loading || loadingMore}>
-    {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onUpdate={updated => setPosts(previous => previous.map(item => item.id === updated.id ? updated : item))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !error && <CommunityEmpty title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'The next chapter is still being written.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? 'Save a post to find it here later.' : mode === 'following' ? 'Follow readers and writers from their profiles to see their updates here.' : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</>}
+    {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onUpdate={updated => setPosts(previous => previous.map(item => item.id === updated.id ? updated : item))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !error && (type && onClearFormat ? <CommunityEmpty title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={onClearFormat}>Show all formats</button></CommunityEmpty> : <CommunityEmpty title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'The next chapter is still being written.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? 'Save a post to find it here later.' : mode === 'following' ? 'Follow readers and writers from their profiles to see their updates here.' : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>)}</>}
     {error && <CommunityError message={error} onRetry={posts.length ? loadMore : () => setRetry(value => value + 1)} />}
     {cursor && <button className="community-button community-load-more" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading conversations…' : 'More conversations'}</button>}
   </div>;

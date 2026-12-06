@@ -83,6 +83,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     value={localValue}
                     onChange={event => setLocalValue(event.target.value)}
                     required
+                    disabled={isSubmitting}
                     autoFocus
                 />
                 <small>Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>

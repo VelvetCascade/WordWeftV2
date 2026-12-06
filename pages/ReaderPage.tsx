@@ -61,13 +61,15 @@ const CommentItem: React.FC<{
     comment: Comment;
     allComments: Comment[];
     onReply: (parentId: string, content: string) => Promise<void>;
+    getReplyDraft: (parentId: string) => string;
+    onReplyDraftChange: (parentId: string, content: string, submittedContent?: string) => void;
     onReport: (comment: Comment) => void;
     onSignInToReply?: () => void;
     depth: number;
     parentName?: string;
-}> = ({ comment, allComments, onReply, onReport, onSignInToReply, depth, parentName }) => {
+}> = ({ comment, allComments, onReply, getReplyDraft, onReplyDraftChange, onReport, onSignInToReply, depth, parentName }) => {
     const [isReplying, setIsReplying] = useState(false);
-    const [replyContent, setReplyContent] = useState('');
+    const replyContent = getReplyDraft(comment.id);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [replyError, setReplyError] = useState('');
 
@@ -80,7 +82,7 @@ const CommentItem: React.FC<{
         setReplyError('');
         try {
             await onReply(comment.id, replyContent);
-            setReplyContent('');
+            onReplyDraftChange(comment.id, '', replyContent);
             setIsReplying(false);
         } catch (error) {
             setReplyError(error instanceof Error ? error.message : 'Your reply could not be posted. Please try again.');
@@ -134,7 +136,7 @@ const CommentItem: React.FC<{
                         <textarea
                             id={`reply-${comment.id}`}
                             value={replyContent}
-                            onChange={e => setReplyContent(e.target.value)}
+                            onChange={e => onReplyDraftChange(comment.id, e.target.value)}
                             placeholder={`Replying to ${comment.user.name}...`}
                             className="w-full p-2 text-xs rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={2}
@@ -161,6 +163,8 @@ const CommentItem: React.FC<{
                         comment={reply}
                         allComments={allComments}
                         onReply={onReply}
+                        getReplyDraft={getReplyDraft}
+                        onReplyDraftChange={onReplyDraftChange}
                         onReport={onReport}
                         onSignInToReply={onSignInToReply}
                         depth={depth + 1}
@@ -193,6 +197,20 @@ const CommentDrawer: React.FC<{
 }> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
     const [drafts, setDrafts] = useState<Record<string, string>>({});
+    // Reply items are intentionally unmounted by the discussion filters.
+    const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+    const replyDraftKey = (parentId: string) => JSON.stringify([chapterKey, parentId]);
+    const getReplyDraft = (parentId: string) => replyDrafts[replyDraftKey(parentId)] ?? '';
+    const updateReplyDraft = (parentId: string, text: string, submittedContent?: string) => {
+        const key = replyDraftKey(parentId);
+        setReplyDrafts(previous => {
+            if (submittedContent !== undefined && previous[key] !== submittedContent) return previous;
+            if (text) return { ...previous, [key]: text };
+            const next = { ...previous };
+            delete next[key];
+            return next;
+        });
+    };
     const newComment = drafts[draftKey] || '';
     const setNewComment = (text: string, submittedText?: string) => {
         setDrafts(previous => {
@@ -287,6 +305,8 @@ const CommentDrawer: React.FC<{
                                 comment={c}
                                 allComments={scopedComments}
                                 onReply={async (parentId, content) => await onAddComment(content, parentId)}
+                                getReplyDraft={getReplyDraft}
+                                onReplyDraftChange={updateReplyDraft}
                                 onReport={onReportComment}
                                 onSignInToReply={onSignInToComment}
                                 depth={0}
