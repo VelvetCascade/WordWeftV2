@@ -31,6 +31,7 @@ export const WriterAnalyticsPage: React.FC = () => {
     const [selectedBookId, setSelectedBookId] = useState(() => new URLSearchParams(window.location.search).get('book') || '');
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
+    const [unavailableStoryId, setUnavailableStoryId] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
 
     useEffect(() => {
@@ -51,6 +52,7 @@ export const WriterAnalyticsPage: React.FC = () => {
         let active = true;
         setIsLoading(true);
         setError('');
+        setUnavailableStoryId('');
         api.getWriterAnalytics(selectedBookId || undefined)
             .then(result => {
                 if (!active) return;
@@ -60,7 +62,12 @@ export const WriterAnalyticsPage: React.FC = () => {
                 setStoryOptions(previous => selectedBookId && previous.length ? previous : result.stories);
             })
             .catch(failure => {
-                if (active) setError(failure instanceof Error ? failure.message : 'Could not load analytics.');
+                if (!active) return;
+                if (selectedBookId && failure instanceof api.ApiError && (failure.status === 403 || failure.status === 404)) {
+                    setUnavailableStoryId(selectedBookId);
+                    return;
+                }
+                setError(failure instanceof Error ? failure.message : 'Could not load analytics.');
             })
             .finally(() => active && setIsLoading(false));
         return () => { active = false; };
@@ -86,6 +93,8 @@ export const WriterAnalyticsPage: React.FC = () => {
     }, [analytics.releaseMarkers]);
     const hasVisibleRelease = trend.some(point => releasesByDate.has(point.date));
 
+    const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
+
     return (
         <div className="ww-writer-analytics" aria-busy={isLoading}>
             <header className="ww-analytics-header">
@@ -110,7 +119,13 @@ export const WriterAnalyticsPage: React.FC = () => {
                 {error && lastLoadedAt && loadedBookId === selectedBookId && storyOptions.length > 0 && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time>.</p>}
             </div>
 
-            {!isLoading && !error && storyOptions.length === 0 ? (
+            {storyUnavailable ? (
+                <section className="ww-analytics-empty" role="status">
+                    <h2>Statistics are unavailable for this story.</h2>
+                    <p>You can still view statistics for your other stories.</p>
+                    <button type="button" onClick={() => { const params = new URLSearchParams(window.location.search); params.delete('book'); navigatePath(`/write/analytics${params.size ? `?${params}` : ''}`); }}>View all stories</button>
+                </section>
+            ) : !isLoading && !error && storyOptions.length === 0 ? (
                 <section className="ww-analytics-empty">
                     <span>01</span>
                     <h2>Publish your first story to begin.</h2>
