@@ -28,6 +28,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             .then(response => { if (!response.ok) throw new Error('Stories could not be loaded. Please try again.'); return response.json(); })
             .then(result => {
                 if (controller.signal.aborted) return;
+                if (!Array.isArray(result?.books)) throw new Error('Stories could not be loaded. Please try again.');
                 setData(result);
                 const meta = metadataFor(route, result);
                 if (route.filter === 'tag' && route.page === 1 && result.books.length < 3) meta.index = false;

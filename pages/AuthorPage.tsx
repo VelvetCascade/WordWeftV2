@@ -241,7 +241,6 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             : (focused + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
         tabs[next].focus({ preventScroll: true });
     };
-    const initial = author.name ? author.name.charAt(0).toUpperCase() : '?';
     const isOwnProfile = currentUser?.id === author.id;
 
     return (
@@ -257,7 +256,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <ResilientImage
                                 src={author.avatarUrl}
                                 alt={author.name}
-                                fallbackLabel={initial}
+                                fallbackLabel={author.name}
                                 className="w-36 h-36 rounded-full object-cover ring-4 ring-white dark:ring-dark-surface shadow-lifted transition-transform duration-300 group-hover:scale-105"
                             />
                             {/* Reader level badge */}

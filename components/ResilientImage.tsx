@@ -6,7 +6,15 @@ type ResilientImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'
     variant?: 'avatar' | 'cover';
 };
 
-const fallbackInitial = (value: string) => value.trim().charAt(0).toUpperCase() || 'W';
+const initialSegments = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+
+const fallbackInitial = (value: string) => {
+    const label = value.trim();
+    const initial = initialSegments?.segment(label)[Symbol.iterator]().next().value?.segment ?? Array.from(label)[0];
+    return initial?.toUpperCase() || 'W';
+};
 
 /**
  * Keeps remote media failures from becoming broken-image icons. ImageKit URLs can
