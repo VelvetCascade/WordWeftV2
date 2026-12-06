@@ -449,6 +449,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerAccountActionPending = readerAccountAction !== null;
     const [chapterLikeSaving, setChapterLikeSaving] = useState(false);
     const [readerActionError, setReaderActionError] = useState('');
+    const [chapterLikeError, setChapterLikeError] = useState('');
     const [isTocVisible, setIsTocVisible] = useState(false);
     const [isSettingsPanelVisible, setIsSettingsPanelVisible] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -869,6 +870,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setChapterContent(null);
         setResumedChapterId(null);
         setResumeAnnouncement('');
+        setChapterLikeError('');
         setCurrentChapterIndex(index);
         replaceReaderChapter(book.id, index, book.chapters[index].id);
     };
@@ -955,7 +957,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
         const likeDiff = prevIsLiked ? -1 : 1;
 
-        setReaderActionError('');
+        setChapterLikeError('');
         setChapterLikeSaving(true);
         setBook(current => current ? {
             ...current,
@@ -978,7 +980,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 likesCount: current.likesCount - likeDiff,
             } : current);
             if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
-                setReaderActionError(e instanceof Error ? e.message : 'Your chapter like could not be updated.');
+                setChapterLikeError(e instanceof Error ? e.message : 'Your chapter like could not be updated.');
             }
         } finally {
             setChapterLikeSaving(false);
@@ -1239,7 +1241,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {contentsPresent && renderTableOfContents()}
 
-            {readerActionError && <div className="reader-action-error" role="alert">{readerActionError}<button type="button" onClick={() => setReaderActionError('')} aria-label="Dismiss message"><XMarkIcon className="w-4 h-4" /></button></div>}
+            {(chapterLikeError || readerActionError) && <div className="reader-action-error" role="alert">{chapterLikeError || readerActionError}<button type="button" onClick={() => {
+                if (chapterLikeError) setChapterLikeError('');
+                else setReaderActionError('');
+            }} aria-label="Dismiss message"><XMarkIcon className="w-4 h-4" /></button></div>}
 
             <div className="reader-progress-track" aria-hidden="true"><span style={{ width: `${scrollProgress}%` }} /></div>
 

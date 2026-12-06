@@ -55,6 +55,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [subjectError, setSubjectError] = useState('');
+    const [messageError, setMessageError] = useState('');
     const messageToSend = `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}`;
     const messageTooLong = messageToSend.length > MESSAGE_LIMIT;
     useEffect(() => {
@@ -64,6 +65,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         setFormData(previous => ({ ...previous, [event.target.name]: event.target.value }));
         if (event.target.name === 'subject') setSubjectError('');
+        if (event.target.name === 'message') setMessageError('');
         setError(null);
     };
     const handleSubmit = async (event: React.FormEvent) => {
@@ -74,6 +76,13 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             const subject = document.getElementById('contact-subject');
             subject?.focus({ preventScroll: true });
             subject?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        if (!formData.message.trim()) {
+            setMessageError('Write a message so support knows what happened.');
+            const message = document.getElementById('contact-message');
+            message?.focus({ preventScroll: true });
+            message?.scrollIntoView({ block: 'center' });
             return;
         }
         setIsSubmitting(true); setError(null);
@@ -115,7 +124,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                             <label className="wv-field" htmlFor="contact-subject">Subject <span aria-hidden="true">*</span><input id="contact-subject" name="subject" aria-invalid={!!subjectError || undefined} aria-describedby={subjectError ? "contact-subject-error" : undefined} value={formData.subject} onChange={handleChange} required placeholder="A short description" />{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block" role="alert">{subjectError}</span>}</label>
-                            <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" aria-describedby="contact-message-length" aria-invalid={messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." /></label><p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">Shorten your message before sending.</span>}</p>
+                            <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" aria-describedby={messageError ? "contact-message-length contact-message-error" : "contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." />{messageError && <span id="contact-message-error" className="wv-error mt-2 block" role="alert">{messageError}</span>}</label><p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">Shorten your message before sending.</span>}</p>
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
                             {error && <p className="wv-error" role="alert">{error}</p>}
