@@ -1,5 +1,5 @@
 import { HIDDEN_SPOILER_MARKER, type AuthoredPassage } from '../utils/readingTools';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Chapter, PassageBookmark } from '../types';
 import * as api from '../api/client';
@@ -57,6 +57,9 @@ export const ReaderPassageTools: React.FC<{
     const [attempt, setAttempt] = useState(0);
     const ref = useDialog(open, onClose, !busy);
     const recoveredRow = useRef<HTMLButtonElement>(null);
+    const savedPassagesHeading = useRef<HTMLHeadingElement>(null);
+    const [keyboardRemovalId, setKeyboardRemovalId] = useState<string | null>(null);
+    const pendingRemovalFocus = useRef<{ removed: string; next?: string; context: string } | null>(null);
     useEffect(() => {
         if (!open || !recoveredBookmarkId || loading || loadError) return;
         const frame = requestAnimationFrame(() => {
@@ -69,6 +72,16 @@ export const ReaderPassageTools: React.FC<{
     const bookmarkContext = JSON.stringify([userId, bookId]);
     const bookmarkContextRef = useRef(bookmarkContext);
     bookmarkContextRef.current = bookmarkContext;
+    useLayoutEffect(() => {
+        const target = pendingRemovalFocus.current;
+        if (!target) return;
+        if (!open || target.context !== bookmarkContext) { pendingRemovalFocus.current = null; return; }
+        if (bookmarks.some(bookmark => bookmark.id === target.removed)) return;
+        pendingRemovalFocus.current = null;
+        const rowButton = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[data-saved-passage-open]') ?? [])
+            .find(button => button.dataset.savedPassageOpen === target.next);
+        (rowButton ?? savedPassagesHeading.current)?.focus();
+    }, [bookmarks, bookmarkContext, open, ref]);
     const bookmarkRead = useRef<{ context: string; saves: Map<string, PassageBookmark> } | null>(null);
     const draftKey = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
     const draftVersion = useRef({ key: draftKey, version: 0 });
@@ -147,22 +160,33 @@ export const ReaderPassageTools: React.FC<{
         }
         finally { setBusy(false); }
     };
-    const remove = async (bookmark: PassageBookmark) => {
+    const remove = async (bookmark: PassageBookmark, keyboardTrigger?: HTMLButtonElement) => {
         if (busy) return; setBusy(true); setError(''); setRemoveError('');
+        if (keyboardTrigger) setKeyboardRemovalId(bookmark.id);
         setRowRemovalErrors(previous => {
             if (!previous[bookmark.id]) return previous;
             const next = { ...previous };
             delete next[bookmark.id];
             return next;
         });
-        try { await api.deletePassageBookmark(bookmark.id); setBookmarks(items => items.filter(item => item.id !== bookmark.id)); setStatus('Passage removed.'); setRemoveTarget(null); }
+        try {
+            await api.deletePassageBookmark(bookmark.id);
+            if (bookmarkContextRef.current !== bookmarkContext) return;
+            if (keyboardTrigger && document.activeElement === keyboardTrigger) {
+                const index = bookmarks.findIndex(item => item.id === bookmark.id);
+                pendingRemovalFocus.current = { removed: bookmark.id, next: (bookmarks[index + 1] ?? bookmarks[index - 1])?.id, context: bookmarkContext };
+            }
+            setBookmarks(items => items.filter(item => item.id !== bookmark.id));
+            setStatus('Passage removed.');
+            setRemoveTarget(null);
+        }
         catch {
             const message = 'The passage could not be removed. Try again.';
             if (bookmarkContextRef.current !== bookmarkContext) return;
             if (bookmark.note?.trim()) setRemoveError(message);
             else setRowRemovalErrors(previous => ({ ...previous, [bookmark.id]: message }));
         }
-        finally { setBusy(false); }
+        finally { setBusy(false); setKeyboardRemovalId(null); }
     };
     return <div className="reader-tools-overlay" onClick={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
         <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
@@ -183,10 +207,10 @@ export const ReaderPassageTools: React.FC<{
             </>}
             {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" aria-describedby="reader-note-length" maxLength={PRIVATE_NOTE_LIMIT} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length >= PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}<button type="button" className="reader-tools-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
             {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
-            <section><h3>Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loading ? <p role="status">Loading your private passages…</p> : loadError ? <div role="alert"><p>Saved passages could not be loaded. Your unsaved note stays here.</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Reload saved passages</button></div> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} onClick={() => onNavigate(bookmark, message => {
+            <section><h3 ref={savedPassagesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loading ? <p role="status">Loading your private passages…</p> : loadError ? <div role="alert"><p>Saved passages could not be loaded. Your unsaved note stays here.</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Reload saved passages</button></div> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => onNavigate(bookmark, message => {
                 setOpenError(message ? { id: bookmark.id, message } : null);
                 if (!message) onClose();
-            })}><strong>{chapters.find(chapter => chapter.id === bookmark.chapterId)?.title ?? 'Chapter'} · Passage {bookmark.paragraphIndex + 1}</strong><span>{bookmark.quote.slice(0, 180)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={() => { if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>)}</section>
+            })}><strong>{chapters.find(chapter => chapter.id === bookmark.chapterId)?.title ?? 'Chapter'} · Passage {bookmark.paragraphIndex + 1}</strong><span>{bookmark.quote.slice(0, 180)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>)}</section>
         </section>
         {/* Keep confirmation colors independent of the Reader’s per-chapter theme. */}
         {createPortal(<ConfirmDialog isOpen={!!removeTarget} title="Remove this saved passage and note?"

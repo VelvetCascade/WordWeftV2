@@ -319,7 +319,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                     <div className="search-overlay-error" role="alert">
                         <strong>Search could not be loaded.</strong>
                         <span>{searchError}</span>
-                        <button type="button" onClick={() => void fetchAutocomplete(query)}>Try again</button>
+                        <button type="button" onClick={event => {
+                            if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
+                            void fetchAutocomplete(query);
+                        }}>Try again</button>
                     </div>
                 )}
 
