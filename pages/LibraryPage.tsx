@@ -222,15 +222,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 setAllProgress(progress);
                 if (loadAttempt === 0 && !viewChosen.current) {
                     const savedBooks = new Map(user.library.flatMap(shelf => shelf.books).map(book => [book.id, book]));
-                    const started = Object.entries(progress).filter(([id, item]) => {
-                        const saved = savedBooks.get(id);
-                        return item.overallProgress > 0 && (!saved || saved.chapters.some(chapter => chapter.status === 'published'));
+                    const started = Object.entries(progress).flatMap(([id, item]) => {
+                        const book = savedBooks.get(id);
+                        return item.overallProgress > 0 && book?.chapters.some(chapter => chapter.status === 'published') ? [{ book, item }] : [];
                     });
-                    const hasUnfinished = started.some(([bookId, item]) => {
-                        const book = user.library.flatMap(shelf => shelf.books).find(book => book.id === bookId);
-                        return book ? !isReadingFinished(book.chapters, item) : item.overallProgress < 100;
-                    });
-                    if (!hasUnfinished) setActiveView(started.length ? started.some(([bookId]) => user.library.flatMap(shelf => shelf.books).some(book => book.id === bookId && book.readingStatus === 'Completed')) ? 'finished' : 'caughtup' : 'saved');
+                    const hasUnfinished = started.some(({ book, item }) => !isReadingFinished(book.chapters, item));
+                    if (!hasUnfinished) setActiveView(started.length ? started.some(({ book }) => book.readingStatus === 'Completed') ? 'finished' : 'caughtup' : 'saved');
                 }
             })
             .catch(() => { if (active) setLoadError('Your reading progress could not be loaded.'); })

@@ -756,6 +756,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         try {
             const updatedUser = await api.deleteChapter(bookId, chapterId);
             onUserUpdate(updatedUser);
+            setCopiedChapter(current => current?.bookId === bookId && current?.chapterId === chapterId ? null : current);
             setDeleteChapterTarget(null);
             setErrorMsg(null);
         } catch (e: any) {
