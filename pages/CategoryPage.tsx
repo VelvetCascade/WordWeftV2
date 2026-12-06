@@ -106,6 +106,20 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const sortButtonRef = useRef<HTMLButtonElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const catalogResults = useRef<HTMLDivElement>(null);
+  const retryCatalogButton = useRef<HTMLButtonElement>(null);
+  const emptyCatalogHeading = useRef<HTMLHeadingElement>(null);
+  const keyboardCatalogRetry = useRef<{ filter: string | undefined; sort: SortOption; trigger: HTMLButtonElement } | null>(null);
+  useEffect(() => {
+    if (isLoading) return;
+    const requested = keyboardCatalogRetry.current;
+    if (!requested) return;
+    keyboardCatalogRetry.current = null;
+    if (requested.filter !== selectedGenres[0] || requested.sort !== sortOption) return;
+    if (document.activeElement !== requested.trigger && document.activeElement !== document.body) return;
+    const destination = loadError ? retryCatalogButton.current
+      : catalogResults.current?.querySelector<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') ?? emptyCatalogHeading.current;
+    destination?.focus();
+  }, [books, isLoading, loadError, selectedGenres, sortOption]);
   const keyboardAppend = useRef<{ bookId: string; trigger: HTMLButtonElement } | null>(null);
   useEffect(() => {
     if (isLoadingMore || hasMore) return;
@@ -428,11 +442,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="mx-auto max-w-xl rounded-2xl border border-danger/20 bg-white p-8 text-center shadow-soft dark:bg-dark-surface" role="alert">
             <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich">The library couldn’t be loaded.</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{loadError}</p>
-            <button onClick={() => setLoadAttempt(value => value + 1)} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Try again</button>
+            <button ref={retryCatalogButton} onClick={event => {
+              keyboardCatalogRetry.current = event.detail === 0 ? { filter: selectedGenres[0], sort: sortOption, trigger: event.currentTarget } : null;
+              setLoadAttempt(value => value + 1);
+            }} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Try again</button>
           </div>
         ) : books.length === 0 ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft dark:border-dark-border dark:bg-dark-surface">
-            <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich">No stories match these filters yet.</h2>
+            <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">No stories match these filters yet.</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Try another genre or clear the current filter.</p>
             {selectedGenres.length > 0 && <button onClick={() => setSelectedGenres([])} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Show all stories</button>}
           </div>

@@ -750,3 +750,21 @@
   border: 1px solid var(--reader-line);
   font: 600 11px/1.3 Rubik, sans-serif;
 }
+
+/* A real passage discussion should be discoverable on touch without first
+   tapping unrelated prose. Keep its action out of the text flow's last line. */
+@media (max-width: 720px) and (hover: none) {
+  .reader-experience.reader-v2 .reader-comment-block:not(.is-comment-revealed) > .reader-comment-button.has-comments {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin-block-start: 6px;
+    background: var(--reader-accent-soft) !important;
+    opacity: 1 !important;
+    pointer-events: auto;
+  }
+}

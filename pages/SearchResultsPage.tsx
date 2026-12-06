@@ -16,6 +16,15 @@ import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 
 type SearchTab = 'all' | 'books' | 'authors';
 
+function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
+    const seen = new Set(previous.map(item => item.id));
+    return [...previous, ...incoming.filter(item => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+    })];
+}
+
 export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQuery = '' }) => {
     const { trackEvent } = useAnalytics();
     const [query, setQuery] = useState(searchQuery);
@@ -60,8 +69,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
                     try {
                         const next = await api.searchFull(q, tab, loadedPage + 1, 12);
-                        if (data.books && next.books) data.books = { ...next.books, items: [...data.books.items, ...next.books.items] };
-                        if (data.authors && next.authors) data.authors = { ...next.authors, items: [...data.authors.items, ...next.authors.items] };
+                        if (data.books && next.books) data.books = { ...next.books, items: mergeSearchPage(data.books.items, next.books.items) };
+                        if (data.authors && next.authors) data.authors = { ...next.authors, items: mergeSearchPage(data.authors.items, next.authors.items) };
                         loadedPage++;
                     } catch (restoreError) {
                         if (!requestGateRef.current.isLatest(requestId)) return;
@@ -85,11 +94,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 setResults(prev => ({
                     books: data.books ? {
                         ...data.books,
-                        items: [...(prev.books?.items || []), ...data.books.items],
+                        items: mergeSearchPage(prev.books?.items || [], data.books.items),
                     } : prev.books,
                     authors: data.authors ? {
                         ...data.authors,
-                        items: [...(prev.authors?.items || []), ...data.authors.items],
+                        items: mergeSearchPage(prev.authors?.items || [], data.authors.items),
                     } : prev.authors,
                 }));
             }
@@ -160,7 +169,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         if (button) { button.focus({ preventScroll: true }); return; }
         const selector = pending.tab === 'books' ? '.search-book-card' : '.search-author-card';
         const cards = resultsContainerRef.current?.querySelectorAll<HTMLElement>(selector);
-        (cards?.[pending.nextIndex] || (cards?.length ? cards[cards.length - 1] : undefined))?.focus();
+        const firstNewCard = cards?.[pending.nextIndex];
+        const activeTabButton = resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${pending.tab}"]`);
+        (firstNewCard || activeTabButton)?.focus();
     }, [isLoading]);
 
     const recovery = searchRecovery(query, genres);
@@ -206,6 +217,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         <button
                             key={tab.key}
                             type="button"
+                            data-search-tab={tab.key}
                             aria-pressed={activeTab === tab.key}
                             className={`search-results-tab ${activeTab === tab.key ? 'search-results-tab-active' : ''}`}
                             onClick={() => { if (activeTab !== tab.key) { setActiveTab(tab.key); setCurrentPage(0); } }}
