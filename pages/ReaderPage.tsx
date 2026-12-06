@@ -55,14 +55,17 @@ interface ReaderPageProps {
     onUserUpdate: (user: User) => void;
 }
 
+const MAX_READER_THREAD_INDENT = 3;
+
 const CommentItem: React.FC<{
     comment: Comment;
     allComments: Comment[];
     onReply: (parentId: string, content: string) => Promise<void>;
     onReport: (comment: Comment) => void;
     onSignInToReply?: () => void;
-    depth: number
-}> = ({ comment, allComments, onReply, onReport, onSignInToReply, depth }) => {
+    depth: number;
+    parentName?: string;
+}> = ({ comment, allComments, onReply, onReport, onSignInToReply, depth, parentName }) => {
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -85,9 +88,9 @@ const CommentItem: React.FC<{
     };
 
     return (
-        <div data-comment-id={comment.id} className={`relative ${depth > 0 ? 'ml-6 mt-3' : 'mt-4'}`}>
-            {depth > 0 && (
-                <div className="absolute -left-4 top-4 w-4 h-[1px] bg-gray-300 dark:bg-dark-border"></div>
+        <div data-comment-id={comment.id} className={`relative ${depth === 0 ? 'mt-4' : depth <= MAX_READER_THREAD_INDENT ? 'ms-6 mt-3' : 'mt-3'}`}>
+            {depth > 0 && depth <= MAX_READER_THREAD_INDENT && (
+                <div className="absolute -start-4 top-4 w-4 h-[1px] bg-gray-300 dark:bg-dark-border" aria-hidden="true"></div>
             )}
 
             <div className={`bg-gray-50 dark:bg-dark-surface-alt p-3 rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
@@ -109,6 +112,7 @@ const CommentItem: React.FC<{
                             </span>
                             <span className="text-[10px] text-gray-400">{new Date(comment.createdAt).toLocaleDateString()}</span>
                         </div>
+                        {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
                         <p className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words">{comment.content}</p>
                     </div>
                 </div>
@@ -150,7 +154,7 @@ const CommentItem: React.FC<{
                 )}
             </div>
 
-            <div className="border-l-2 border-gray-100 dark:border-dark-border/50 ml-2 pl-0">
+            <div className={depth < MAX_READER_THREAD_INDENT ? 'border-s-2 border-gray-100 dark:border-dark-border/50 ms-2 ps-0' : ''}>
                 {replies.map(reply => (
                     <CommentItem
                         key={reply.id}
@@ -160,6 +164,7 @@ const CommentItem: React.FC<{
                         onReport={onReport}
                         onSignInToReply={onSignInToReply}
                         depth={depth + 1}
+                        parentName={comment.user.name}
                     />
                 ))}
             </div>

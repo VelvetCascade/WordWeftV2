@@ -67,6 +67,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     const cropHelpId = useId();
     const [showGrid, setShowGrid] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
+    const [exportError, setExportError] = useState('');
     const [cursor, setCursor] = useState('default');
 
     // Refs
@@ -472,6 +473,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     const handleConfirm = useCallback(async () => {
         if (!loaderImgRef.current || isExporting || !loaded) return;
+        setExportError('');
         setIsExporting(true);
 
         try {
@@ -520,6 +522,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
             onConfirmRef.current(croppedFile);
         } catch (err) {
             console.error('Crop export failed:', err);
+            setExportError('Could not create the cropped image. Your crop is kept. Select Done to try again.');
             setIsExporting(false);
         }
     }, [isExporting, loaded, rotation, natW, natH, dispW, dispH, crop, file.name]);
@@ -623,6 +626,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 </div>
 
                 {/* ── Body ─────────────────────────────────────────────── */}
+                {exportError && <p className="shrink-0 px-4 py-2 text-sm font-semibold text-danger dark:text-red-300" role="alert">{exportError}</p>}
                 <div className="crop-modal-body">
 
                     {/* Crop canvas area */}
