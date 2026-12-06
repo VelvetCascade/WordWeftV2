@@ -1,0 +1,12 @@
+/* Keep the admin destinations visible without hunting through a hidden swipe row. */
+@media (max-width: 480px) {
+  .ac-shell .ac-sidebar-links {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .ac-shell .ac-sidebar-links > :is(button, a) {
+    width: auto;
+    min-height: 44px;
+  }
+}

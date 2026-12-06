@@ -1,0 +1,9 @@
+@media (max-width: 767px) {
+    /* Mobile Browse readers also need to tell ongoing stories from finished ones. */
+    .ww-app .v2-browse-results .ww-catalog-grid .ww-book-meta > .ww-book-status {
+        display: block !important;
+        flex-basis: 100%;
+        margin-inline-start: 0;
+        font-weight: 600;
+    }
+}

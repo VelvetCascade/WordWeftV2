@@ -51,7 +51,7 @@ export const Footer: React.FC = () => {
             <span>WordWeft</span>
           </a>
           <p>A quiet corner of the internet for bold stories, thoughtful readers, and writers building worlds one line at a time.</p>
-          <a className="ww-footer-cta" href="/auth">Begin your story <span aria-hidden="true">→</span></a>
+          <a className="ww-footer-cta" href="/write/book/create">Begin your story <span aria-hidden="true">→</span></a>
         </div>
 
         <div className="ww-footer-links">

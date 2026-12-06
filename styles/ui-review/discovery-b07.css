@@ -1,0 +1,29 @@
+/* Keep the search recovery panel and its retry action legible in dark mode. */
+html.dark .ww-app .search-overlay-error {
+    color: #edaaa0;
+    background: #382924;
+    border-top-color: #835148;
+}
+
+html.dark .ww-app .search-overlay-error span {
+    color: var(--ww-ink);
+}
+
+/* Keep Close available after users scroll the mobile navigation menu. */
+@media (max-width: 760px) {
+    .ww-app .v2-account-menu .v2-menu-heading {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--ww-paper);
+    }
+
+    .ww-app .community-post-page .community-post-actions:has(> button[aria-label="Link copied"]) {
+        flex-wrap: wrap;
+    }
+
+    /* The icon-only Share action still needs visible clipboard confirmation. */
+    .ww-app .community-post-page .community-post-actions > button[aria-label="Link copied"] > span {
+        display: inline;
+    }
+}

@@ -1,9 +1,9 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { User } from '../types';
-import { ArrowLeftIcon, CheckCircleIcon, TwitterIcon, InstagramIcon, ThreadsIcon, XMarkIcon, PlusIcon, EyeIcon, EyeSlashIcon } from '../components/icons/Icons';
+import { ArrowLeftIcon, CheckCircleIcon, TwitterIcon, InstagramIcon, ThreadsIcon, XMarkIcon, PlusIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ImageUpload } from '../components/ImageUpload';
@@ -99,13 +99,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [socialErrors, setSocialErrors] = useState<{ twitter?: string, instagram?: string, threads?: string }>({});
 
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [saveSucceeded, setSaveSucceeded] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
 
   // Genres
   const [selectedGenres, setSelectedGenres] = useState<string[]>(draft?.selectedGenres ?? user.favoriteGenres ?? []);
   const [allGenres, setAllGenres] = useState<string[]>([]);
+  const [genreLoad, setGenreLoad] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [genreLoadAttempt, setGenreLoadAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(savedSettings?.genreSearch ?? '');
   const [genreError, setGenreError] = useState<string | null>(null);
 
@@ -116,10 +118,28 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordFieldError, setPasswordFieldError] = useState<{ field: 'currentPassword' | 'newPassword' | 'confirmPassword'; message: string } | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [isPasswordSaving, setIsPasswordSaving] = useState(false);
   const [isNewPasswordFocused, setIsNewPasswordFocused] = useState(false);
-  const [activeSection, setActiveSection] = useState<SettingsSection>(savedSettings?.activeSection ?? 'profile');
+  const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
+    const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
+    return section === 'security' ? 'security' : savedSettings?.activeSection ?? 'profile';
+  });
+  useEffect(() => {
+    if (activeSection === 'security') return;
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordFieldError(null);
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+    setIsNewPasswordFocused(false);
+    setPasswordError(null);
+    setPasswordSuccess(null);
+  }, [activeSection]);
+
   const initialProfileState = useMemo(() => JSON.stringify({
     name: user.name, avatarUrl: user.avatarUrl, avatarFileId: user.avatarFileId || null,
     bio: user.bio || '', location: user.location || '', website: user.website || '',
@@ -130,6 +150,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [lastSavedState, setLastSavedState] = useState(savedSettings?.lastSavedState ?? initialProfileState);
   const currentProfileState = JSON.stringify({ name, avatarUrl, avatarFileId, bio, location, website, dateOfBirth, allowMatureContent, publicReadingStats, twitter, instagram, threads, selectedGenres });
   const isDirty = currentProfileState !== lastSavedState;
+  const saveSuccess = saveSucceeded ? isDirty ? 'Earlier changes saved. You still have unsaved edits.' : 'Profile updated successfully!' : '';
+  useEffect(() => {
+    if (!saveSucceeded) return;
+    const timer = window.setTimeout(() => setSaveSucceeded(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [saveSucceeded]);
 
   // Keep this history entry's section and draft when visiting activity or policies.
   // Password fields remain local to the form and are never written to history.
@@ -145,9 +171,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   useEffect(() => {
     let active = true;
-    api.getGenres().then(genres => { if (active) setAllGenres(genres); }).catch(() => { if (active) setGenreError('Genres could not be loaded. Please try again later.'); });
+    setGenreLoad('loading');
+    api.getGenres().then(genres => {
+      if (!active) return;
+      setAllGenres(genres);
+      setGenreLoad('ready');
+    }).catch(() => { if (active) setGenreLoad('error'); });
     return () => { active = false; };
-  }, []);
+  }, [genreLoadAttempt]);
 
   const validateUrl = (url: string, type: 'twitter' | 'instagram' | 'threads') => {
     if (!url) return '';
@@ -195,7 +226,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const thErr = validateUrl(threads, 'threads');
 
     setSaveError(null);
-    setSaveSuccess(null);
+    setSaveSucceeded(false);
 
     if (twErr || igErr || thErr) {
       setSocialErrors({ twitter: twErr, instagram: igErr, threads: thErr });
@@ -218,8 +249,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         favoriteGenres: selectedGenres
       });
       setLastSavedState(currentProfileState);
-      setSaveSuccess("Profile updated successfully!");
-      setTimeout(() => setSaveSuccess(null), 3000);
+      setSaveSucceeded(true);
     } catch (err: any) {
       setSaveError(err.message || "Failed to update profile.");
     } finally {
@@ -236,24 +266,39 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     return hasLength && hasUpper && hasLower && hasNumber && hasSpecial;
   };
 
+  const passwordFormRef = useRef<HTMLFormElement>(null);
+  function showPasswordFieldError(field: 'currentPassword' | 'newPassword' | 'confirmPassword', message: string) {
+    setPasswordFieldError({ field, message });
+    passwordFormRef.current?.querySelector<HTMLInputElement>(`#${field}`)?.focus();
+  }
+  function clearPasswordFieldError(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
+    setPasswordFieldError(error => error && (error.field === field || (field === 'newPassword' && error.field === 'confirmPassword')) ? null : error);
+  }
+  function passwordFieldMessage(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
+    return passwordFieldError?.field === field && <p id={`${field}-error`} role="alert" className="mt-2 text-sm text-danger">{passwordFieldError.message}</p>;
+  }
+
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isPasswordSaving) return;
     setPasswordError(null);
     setPasswordSuccess(null);
+    setPasswordFieldError(null);
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordError("Please fill in all password fields.");
+      if (!currentPassword) showPasswordFieldError('currentPassword', 'Enter your current password.');
+      else if (!newPassword) showPasswordFieldError('newPassword', 'Enter a new password.');
+      else showPasswordFieldError('confirmPassword', 'Enter your new password again.');
       return;
     }
 
     if (!validatePassword(newPassword)) {
-      setPasswordError("Password does not meet the requirements.");
+      showPasswordFieldError('newPassword', 'Your new password does not meet the requirements.');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError("New passwords do not match.");
+      showPasswordFieldError('confirmPassword', 'This does not match your new password.');
       return;
     }
 
@@ -264,6 +309,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setShowCurrentPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
       setTimeout(() => setPasswordSuccess(null), 3000);
     } catch (err: any) {
       setPasswordError(err.message || "Failed to update password.");
@@ -278,7 +326,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     goBackOrReplace('/profile');
   };
 
-  const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.toLowerCase()));
+  const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.trim().toLowerCase()));
+  const invalidSocialKey = (['twitter', 'instagram', 'threads'] as const).find(key => !!validateUrl({ twitter, instagram, threads }[key], key));
+  const goToInvalidSocial = () => {
+    if (!invalidSocialKey) return;
+    setActiveSection('profile');
+    requestAnimationFrame(() => {
+      const field = document.getElementById(`ww-settings-social-${invalidSocialKey}`);
+      field?.scrollIntoView({ block: 'center' });
+      field?.focus({ preventScroll: true });
+    });
+  };
 
   return (
     <div className="account-v2-settings ww-profile-settings min-h-screen bg-gray-50 dark:bg-dark-background">
@@ -311,6 +369,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </nav>
 
         <div className="ww-settings-panel bg-white dark:bg-dark-surface rounded-2xl border dark:border-dark-border">
+          {activeSection !== 'profile' && invalidSocialKey && <div className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm">
+            <p role="status">Fix an invalid social link in Profile before saving your settings.</p>
+            <button type="button" onClick={goToInvalidSocial} className="min-h-11 font-semibold text-accent underline">Fix the social link</button>
+          </div>}
           {activeSection !== 'security' && <form onSubmit={handleSave} className={`space-y-6 ${activeSection === 'profile' ? 'ww-settings-profile-form' : ''}`}>
             <header className="ww-settings-panel-head">
               <div><h2>{activeSection === 'profile' ? 'Public profile' : 'Story preferences'}</h2><p>{activeSection === 'profile' ? 'This is how your author portfolio appears to readers.' : 'Choose what helps WordWeft shape your library.'}</p></div>
@@ -328,6 +390,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               fallbackUrl="/logo.svg"
               label=""
               className="ww-settings-upload"
+              cropContextLabel="profile photo"
               aspectRatio={1}
               cropShape="circle"
               onBusyChange={setIsAvatarUploading}
@@ -401,6 +464,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     <TwitterIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
+                    id="ww-settings-social-twitter"
                     aria-label="X or Twitter profile URL"
                     type="url"
                     value={twitter}
@@ -416,6 +480,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     <InstagramIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
+                    id="ww-settings-social-instagram"
                     aria-label="Instagram profile URL"
                     type="url"
                     value={instagram}
@@ -431,6 +496,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     <ThreadsIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
+                    id="ww-settings-social-threads"
                     aria-label="Threads profile URL"
                     type="url"
                     value={threads}
@@ -463,6 +529,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 aria-label="Search favorite genres"
                 placeholder="Search genres..."
                 value={genreSearch}
+                disabled={genreLoad !== 'ready'}
                 onChange={e => setGenreSearch(e.target.value)}
                 className="w-full h-10 px-4 mb-2 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
               />
@@ -481,7 +548,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     {genre}
                   </button>
                 ))}
-                {filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
+                {genreLoad === 'loading' && <p role="status" className="text-sm py-2">Loading genres…</p>}
+                {genreLoad === 'error' && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p role="alert" className="text-danger">Genres could not be loaded.</p><button type="button" className="font-semibold text-accent underline" onClick={() => setGenreLoadAttempt(attempt => attempt + 1)}>Retry genres</button></div>}
+                {genreLoad === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>}
               </div>
             </div>
 
@@ -499,7 +568,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             <div className={`ww-settings-savebar flex justify-between items-center w-full ${isDirty ? 'is-dirty' : ''}`}>
               <div>
-                {isDirty && !saveError && <p>Unsaved profile changes</p>}
+                {isDirty && !saveError && !saveSuccess && <p>Unsaved profile changes</p>}
                 {saveError && <p role="alert" className="text-sm text-danger font-sans">{saveError}</p>}
                 {saveSuccess && <p role="status" className="text-sm text-success font-sans">{saveSuccess}</p>}
               </div>
@@ -523,95 +592,110 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </form>}
 
           {activeSection === 'security' && <form onSubmit={handleSave} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2>Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header><label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} onChange={event => setPublicReadingStats(event.target.checked)} className="mt-1" /><span><strong>Show reading statistics on my public profile</strong><span className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="text-accent underline">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} className="block text-accent underline">Preview saved public profile →</a><p className="text-sm">Saves your profile, visibility and story preferences together.</p>{saveError && <p role="alert" className="text-danger">{saveError}</p>}{saveSuccess && <p role="status">{saveSuccess}</p>}<button type="submit" className="bg-accent text-white px-5 py-3 rounded-xl" disabled={!isDirty || isSaving || isAvatarUploading}>{isSaving ? 'Saving…' : 'Save profile changes'}</button></form>}
-          {activeSection === 'security' && <form onSubmit={handlePasswordChange} className="space-y-6">
+          {activeSection === 'security' && <form ref={passwordFormRef} onSubmit={handlePasswordChange} className="space-y-6">
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
               <label htmlFor="email" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Email</label>
               <input type="email" id="email" value={user.email} disabled className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-not-allowed" />
               <p className="mt-1.5 text-xs text-gray-500">Your email is tied to this account and cannot be edited here.</p>
             </div>
-            <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich">Change password</h3></div>
-            <div>
-              <label htmlFor="currentPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
-                Current Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showCurrentPassword ? "text" : "password"}
-                  id="currentPassword"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter current password"
-                  className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
+            <fieldset aria-label="Password fields" disabled={isPasswordSaving} className="m-0 min-w-0 space-y-6 border-0 p-0 disabled:opacity-70">
+              <div>
+                <label htmlFor="currentPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
+                  Current Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showCurrentPassword ? "text" : "password"}
+                    id="currentPassword"
+                    value={currentPassword}
+                    onChange={e => { setCurrentPassword(e.target.value); clearPasswordFieldError('currentPassword'); }}
+                    aria-invalid={passwordFieldError?.field === 'currentPassword' || undefined}
+                    aria-describedby={passwordFieldError?.field === 'currentPassword' ? 'currentPassword-error' : undefined}
+                    placeholder="Enter current password"
+                    className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                  aria-label={showCurrentPassword ? "Hide password" : "Show password"}
-                >
-                  {showCurrentPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
-                </button>
+                    aria-controls="currentPassword"
+                    aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
+                  >
+                    {showCurrentPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                {passwordFieldMessage('currentPassword')}
               </div>
-            </div>
-            <div className="relative">
-              <label htmlFor="newPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
-                New Password
-              </label>
-              <PasswordRequirements password={newPassword} isVisible={isNewPasswordFocused} />
               <div className="relative">
-                <input
-                  type={showNewPassword ? "text" : "password"}
-                  id="newPassword"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  onFocus={() => setIsNewPasswordFocused(true)}
-                  onBlur={() => setIsNewPasswordFocused(false)}
-                  placeholder="Enter new password"
-                  className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                <label htmlFor="newPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
+                  New Password
+                </label>
+                <PasswordRequirements password={newPassword} isVisible={isNewPasswordFocused} />
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? "text" : "password"}
+                    id="newPassword"
+                    value={newPassword}
+                    onChange={e => { setNewPassword(e.target.value); clearPasswordFieldError('newPassword'); }}
+                    aria-invalid={passwordFieldError?.field === 'newPassword' || undefined}
+                    aria-describedby={passwordFieldError?.field === 'newPassword' ? 'newPassword-error' : undefined}
+                    onFocus={() => setIsNewPasswordFocused(true)}
+                    onBlur={() => setIsNewPasswordFocused(false)}
+                    placeholder="Enter new password"
+                    className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                  aria-label={showNewPassword ? "Hide password" : "Show password"}
-                >
-                  {showNewPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
-                </button>
+                    aria-controls="newPassword"
+                    aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                  >
+                    {showNewPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                {passwordFieldMessage('newPassword')}
               </div>
-            </div>
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
-                Confirm New Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  id="confirmPassword"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
-                  className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+              <div>
+                <label htmlFor="confirmPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
+                  Confirm New Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    id="confirmPassword"
+                    value={confirmPassword}
+                    onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
+                    aria-invalid={passwordFieldError?.field === 'confirmPassword' || undefined}
+                    aria-describedby={passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : undefined}
+                    placeholder="Confirm new password"
+                    className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                >
-                  {showConfirmPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
-                </button>
+                    aria-controls="confirmPassword"
+                    aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
+                  >
+                    {showConfirmPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                {passwordFieldMessage('confirmPassword')}
               </div>
-            </div>
+            </fieldset>
 
             {passwordError && <p role="alert" className="text-sm text-danger font-sans">{passwordError}</p>}
             {passwordSuccess && <p role="status" className="text-sm text-success font-sans">{passwordSuccess}</p>}
 
             <p className="ww-account-security-note">Your email, birthday, private library and drafts are never shown on your public profile. <a href="/privacy">Read our privacy policy</a>.</p>
-            <div className="flex justify-end">
+            <div className="flex flex-col items-end gap-2">
+              {isPasswordSaving && <p className="text-sm text-text-muted dark:text-dark-text-muted" role="status">Updating your password. The fields will unlock if it doesn’t go through.</p>}
               <button
                 type="submit"
                 disabled={isPasswordSaving}

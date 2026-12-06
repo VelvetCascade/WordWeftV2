@@ -1,0 +1,5 @@
+/* Full-search scores need a legible rating color, not pale gold on white. */
+.ww-app .search-results-page .search-book-card-rating,
+.ww-app .search-results-page .search-book-card-rating > svg {
+    color: var(--ww-brand);
+}

@@ -19,6 +19,10 @@ html { scroll-behavior: auto; }
 /* Feedback belongs to the card's links, never a lift of its entire contents. */
 .ww-book-card:focus-within .ww-book-info h3 a,
 .v2-feature-story:focus-within h3 a { text-decoration: underline; text-underline-offset: 4px; }
+.ww-app .ww-catalog-grid .ww-book-info h3:has(> a:focus-visible) {
+  overflow: visible;
+}
+
 @media (hover: none) {
   .ww-app .ww-book-card:hover .ww-book-cover,
   .v2-feature-story:hover .v2-feature-cover > img,

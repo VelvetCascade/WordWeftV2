@@ -1,6 +1,6 @@
 import { Bell, BookOpen, MessageCircle, CornerDownRight, UserPlus, Settings2, CheckCheck } from 'lucide-react';
 import '../styles/account-v2.css';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { AppNotification, User, NavigateTo, NotificationPreferences } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostId } from '../utils/community';
@@ -9,6 +9,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
 import { notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
 interface NotificationsPageProps {
     currentUser: User | null;
@@ -18,7 +19,9 @@ interface NotificationsPageProps {
     notifications: AppNotification[];
     onMarkRead: (id: string) => void;
     onMarkAllRead: () => void;
+    isMarkingAllRead: boolean;
     unreadCount: number;
+    unreadCountStatus: 'loading' | 'known' | 'unavailable';
     hasMore: boolean;
     onLoadMore: () => void;
     isLoading: boolean;
@@ -35,6 +38,16 @@ const FILTER_TABS = [
     { key: 'SYSTEM', label: 'System' },
 ];
 
+const restoreNotificationView = (userId: string | undefined) => {
+    const saved = userId ? readHistoryState().wordWeftNotificationView : null;
+    const isOwnView = saved?.userId === userId && Boolean(userId);
+    return {
+        userId,
+        filter: isOwnView && FILTER_TABS.some(tab => tab.key === saved.filter) ? String(saved.filter) : 'ALL',
+        query: isOwnView && typeof saved.query === 'string' ? saved.query : '',
+    };
+};
+
 const getNotificationIcon = (type: string): React.ReactNode => {
     const Icon = type.includes('REPLY') ? CornerDownRight : type.includes('COMMENT') ? MessageCircle : type === 'NEW_FOLLOWER' ? UserPlus : type.includes('CHAPTER') || type.includes('STORY') || type.includes('RELEASE') ? BookOpen : type === 'SYSTEM_UPDATE' ? Settings2 : Bell;
     return <Icon size={19} strokeWidth={1.6} aria-hidden="true" />;
@@ -42,6 +55,7 @@ const getNotificationIcon = (type: string): React.ReactNode => {
 
 const getTimeAgo = (dateStr: string): string => {
     const date = new Date(dateStr);
+    if (!Number.isFinite(date.getTime())) return 'Date unavailable';
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
@@ -69,8 +83,12 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
             return { name: 'author', authorId: n.entityId };
         case 'NEW_COMMENT':
         case 'COMMENT_REPLY':
-        case 'AUTHOR_NEW_CHAPTER':
-            return n.metadata?.bookId ? { name: 'reader', bookId: n.metadata.bookId, chapterId: n.metadata.chapterId || n.entityId, chapterIndex: -1 } : null;
+        case 'AUTHOR_NEW_CHAPTER': {
+            const bookId = n.metadata?.bookId;
+            if (!bookId) return null;
+            const chapterId = n.metadata?.chapterId || (n.entityType === 'CHAPTER' || n.type === 'AUTHOR_NEW_CHAPTER' ? n.entityId : '');
+            return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
+        }
         case 'AUTHOR_NEW_STORY':
         case 'BOOK_UPDATE':
             return { name: 'book-details', bookId: n.entityId };
@@ -81,9 +99,27 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
-    onMarkAllRead, unreadCount, hasMore, onLoadMore, isLoading, error, onRetry,
+    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
-    const [activeFilter, setActiveFilter] = useState('ALL');
+    const viewerId = currentUser?.id;
+    const [view, setView] = useState(() => restoreNotificationView(viewerId));
+    const currentView = view.userId === viewerId ? view : restoreNotificationView(viewerId);
+    const { filter: activeFilter, query: searchQuery } = currentView;
+    const setActiveFilter = (filter: string) => setView(previous => ({
+        ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), filter,
+    }));
+    const setSearchQuery = (query: string) => setView(previous => ({
+        ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), query,
+    }));
+    useEffect(() => {
+        if (view.userId !== viewerId) {
+            setView(restoreNotificationView(viewerId));
+            return;
+        }
+        if (viewerId && window.location.pathname === '/notifications') {
+            updateHistoryState({ wordWeftNotificationView: view });
+        }
+    }, [viewerId, view]);
     const [verticalFilters, setVerticalFilters] = useState(() => window.matchMedia('(min-width: 1000px)').matches);
     useEffect(() => {
         const query = window.matchMedia('(min-width: 1000px)');
@@ -92,13 +128,17 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return () => query.removeEventListener('change', sync);
     }, []);
     const { trackEvent } = useAnalytics();
-    const [searchQuery, setSearchQuery] = useState('');
+    const notificationSearch = useRef<HTMLInputElement>(null);
+    const notificationsMain = useRef<HTMLElement>(null);
+    const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string } | null>(null);
+    const allFilter = useRef<HTMLButtonElement>(null);
+    const unreadFilter = useRef<HTMLButtonElement>(null);
     const [showSettings, setShowSettings] = useState(false);
     const [preferences, setPreferences] = useState<NotificationPreferences>({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
     });
     const [pendingPreference, setPendingPreference] = useState<keyof NotificationPreferences | null>(null);
-    const [preferenceError, setPreferenceError] = useState('');
+    const [preferenceError, setPreferenceError] = useState<{ key: keyof NotificationPreferences; message: string } | null>(null);
 
     // Load preferences from user
     useEffect(() => {
@@ -114,7 +154,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         if (pendingPreference) return;
         const newPrefs = { ...preferences, [key]: !preferences[key] };
         setPendingPreference(key);
-        setPreferenceError('');
+        setPreferenceError(null);
         setPreferences(newPrefs);
         try {
             const saved = await api.updateNotificationPreferences(newPrefs);
@@ -123,25 +163,47 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         } catch (e) {
             // Revert on error
             setPreferences(preferences);
-            setPreferenceError('That preference could not be saved. Please try again.');
+            setPreferenceError({ key, message: 'That preference could not be saved. Please try again.' });
         } finally {
             setPendingPreference(null);
         }
     };
 
-    // Filter notifications
+    // Search the same actor and message sentence shown in the notification.
+    const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
     const filtered = notifications.filter(n => {
         const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? !n.read : getTypeCategory(n.type) === activeFilter);
-        const matchesSearch = !searchQuery ||
-            n.message.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (n.metadata?.actorName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (n.metadata?.bookTitle || '').toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesFilter && matchesSearch;
+        if (!matchesFilter || !normalizedSearch) return matchesFilter;
+        const { actor, message } = notificationCopy(n);
+        const visibleText = [actor, message].filter(Boolean).join(' ');
+        return visibleText.toLocaleLowerCase().includes(normalizedSearch)
+            || (n.metadata?.bookTitle || '').toLocaleLowerCase().includes(normalizedSearch);
     });
+
+    useEffect(() => {
+        const previous = keyboardLoad.current;
+        if (!previous || isLoading) return;
+        keyboardLoad.current = null;
+        if (previous.filter !== activeFilter || previous.query !== searchQuery) return;
+        if (document.activeElement !== document.body && document.activeElement !== previous.trigger) return;
+        if (hasMore && previous.trigger.isConnected) {
+            previous.trigger.focus({ preventScroll: true });
+            return;
+        }
+        const firstNew = filtered.find(notice => !previous.previousIds.has(notice.id));
+        const row = firstNew ? document.getElementById(`notification-${firstNew.id}`) : null;
+        const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
+        (row ?? selectedFilter)?.focus();
+    }, [activeFilter, filtered, hasMore, isLoading, searchQuery]);
+
+    const shownUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
+    const hasConfirmedUnread = shownUnreadCount > 0 || notifications.some(notification => !notification.read);
+    const allLoadedAndRead = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0;
+    const categoryIsEmpty = !hasMore && !normalizedSearch && notifications.length > 0 && activeFilter !== 'ALL' && activeFilter !== 'UNREAD';
 
     return (
         <div className="account-v2-notifications min-h-screen flex flex-col bg-gray-50 dark:bg-dark-background transition-colors duration-300 pb-20 xl:pb-0">
-            <main className="flex-1 w-full max-w-3xl mx-auto px-4 py-6 md:py-8">
+            <main ref={notificationsMain} className="flex-1 w-full max-w-3xl mx-auto px-4 py-6 md:py-8">
                 <ReturnNavigation fallbackPath="/edit-profile" fallbackLabel="Back to settings" />
                 {/* Header */}
                 <div className="ww-notifications-header flex flex-wrap items-center justify-between mb-6 gap-3">
@@ -151,19 +213,23 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             Notifications
                         </h1>
                         <p className="mt-2 text-sm text-gray-500">New chapters, replies, and the people around your stories.</p>
-                        {unreadCount > 0 && (
-                            <p className="font-sans mt-1 text-[13px] font-medium text-gray-500 dark:text-gray-400">
-                                {unreadCount} unread
+                        {(shownUnreadCount > 0 || (hasConfirmedUnread && unreadCountStatus !== 'known')) && (
+                            <p role={unreadCountStatus === 'known' ? undefined : 'status'} className="font-sans mt-1 text-[13px] font-medium text-gray-500 dark:text-gray-400">
+                                {unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : `${shownUnreadCount} unread`}
                             </p>
                         )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <button
-                                disabled={unreadCount === 0}
-                                onClick={onMarkAllRead}
-                                className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md"
+                                aria-disabled={isMarkingAllRead || !hasConfirmedUnread}
+                                aria-busy={isMarkingAllRead}
+                                tabIndex={isMarkingAllRead || !hasConfirmedUnread ? -1 : 0}
+                                onClick={() => {
+                                    if (!isMarkingAllRead && hasConfirmedUnread) onMarkAllRead();
+                                }}
+                                className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:hover:bg-accent aria-disabled:hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                <CheckCheck size={17} aria-hidden="true" /> {unreadCount ? 'Mark all read' : 'All read'}
+                                <CheckCheck size={17} aria-hidden="true" /> {isMarkingAllRead ? 'Marking as read…' : hasConfirmedUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
                             </button>
                         <button
                             onClick={() => setShowSettings(!showSettings)}
@@ -182,7 +248,6 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <h3 className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich">
                             Notification Preferences
                         </h3>
-                        {preferenceError && <p role="alert" className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError}</p>}
                         {[
                             { key: 'follows' as const, label: 'Follows', desc: 'When someone follows you' },
                             { key: 'comments' as const, label: 'Comments', desc: 'Comments on your chapters and replies' },
@@ -197,15 +262,17 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <p className="font-sans m-0 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                         {desc}
                                     </p>
+                                    {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError.message}</p>}
                                 </div>
                                 <button
                                     onClick={() => handlePreferenceChange(key)}
                                     role="switch"
                                     aria-checked={preferences[key]}
                                     aria-label={`${label} notifications`}
+                                    aria-describedby={preferenceError?.key === key ? `notification-pref-error-${key}` : undefined}
                                     aria-busy={pendingPreference === key}
-                                    disabled={pendingPreference !== null}
-                                    className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}
+                                    aria-disabled={pendingPreference !== null || undefined}
+                                    className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-60 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}
                                 >
                                     <span
                                         className={`absolute top-0.5 left-0.5 bg-white w-5 h-5 rounded-full shadow transition-transform duration-200 transform ${preferences[key] ? 'translate-x-5' : 'translate-x-0'}`}
@@ -237,6 +304,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     {FILTER_TABS.map(tab => (
                         <button
                             key={tab.key}
+                            ref={tab.key === 'ALL' ? allFilter : tab.key === 'UNREAD' ? unreadFilter : undefined}
                             role="tab"
                             aria-selected={activeFilter === tab.key}
                             tabIndex={activeFilter === tab.key ? 0 : -1}
@@ -256,35 +324,61 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
+                        ref={notificationSearch}
                         className="w-full px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
                     />
                 </div>
 
                 </div>
                 {/* Notification List */}
-                <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
-                    {filtered.length === 0 ? (
+                {(!error || filtered.length > 0) && <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
+                    {filtered.length === 0 ? isLoading ? (
+                        <p className="px-5 py-10 text-center text-sm text-text-body dark:text-dark-text-body" role="status">Loading notifications…</p>
+                    ) : (
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {searchQuery ? 'No matching notifications' : 'No notifications yet'}
+                                {hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : allLoadedAndRead ? 'No unread notifications' : categoryIsEmpty ? 'No notifications in this category' : 'No notifications yet'}
                             </p>
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {searchQuery ? 'Try a different search term' : "You're all caught up!"}
+                                {hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
                             </p>
+                            {(allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={() => {
+                                setActiveFilter('ALL');
+                                allFilter.current?.focus({ preventScroll: true });
+                            }}>View all activity</button>}
+                            {searchQuery && <button type="button" className="ww-notification-clear-search" onClick={() => { setSearchQuery(''); notificationSearch.current?.focus(); }}>Clear search</button>}
                         </div>
                     ) : (
-                        groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => (
-                            <button
-                                key={n.id}
-                                onClick={() => {
-                                    if (!n.read) onMarkRead(n.id);
-                                    const target = getNotificationTarget(n);
+                        groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => {
+                            const target = getNotificationTarget(n);
+                            const actionable = !n.read || !!target;
+                            const Row = actionable ? 'button' : 'div';
+                            const rowId = `notification-${n.id}`;
+                            return <Row
+                                key={n.id} id={rowId} tabIndex={actionable ? undefined : -1}
+                                onClick={actionable ? event => {
+                                    if (!n.read) {
+                                        const moveWithinUnread = !target && activeFilter === 'UNREAD' && event.detail === 0;
+                                        const clickedRow = event.currentTarget as HTMLButtonElement;
+                                        const rows = moveWithinUnread
+                                            ? Array.from(clickedRow.closest('.ww-notification-list')?.querySelectorAll<HTMLButtonElement>('button.ww-notification-row') ?? [])
+                                            : [];
+                                        const rowIndex = rows.indexOf(clickedRow);
+                                        const nextRowId = (rows[rowIndex + 1] ?? rows[rowIndex - 1])?.id;
+                                        onMarkRead(n.id);
+                                        if (!target) requestAnimationFrame(() => {
+                                            if (document.activeElement !== document.body) return;
+                                            const current = document.getElementById(rowId);
+                                            const next = nextRowId ? document.getElementById(nextRowId) : null;
+                                            (current ?? (moveWithinUnread ? next ?? unreadFilter.current : null))?.focus({ preventScroll: true });
+                                        });
+                                    }
                                     if (target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)) {
                                         window.location.hash = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}`;
                                     } else if (target) navigateTo(target);
-                                }}
-                                className={`ww-notification-row ww-arrive-quiet ${!n.read ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${!n.read ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt'}`}
+                                } : undefined}
+                                className={`ww-notification-row ww-arrive-quiet ${actionable ? '' : 'cursor-auto'} ${!n.read ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${!n.read ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : actionable ? 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt' : 'bg-transparent'}`}
                             >
                                 {/* Icon / Avatar */}
                                 {n.metadata?.actorAvatar ? (
@@ -311,27 +405,35 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <span className="ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block">
                                         {getTimeAgo(n.createdAt)}
                                     </span>
-                                    {getNotificationTarget(n) && <span className="ww-notification-action">{notificationAction(n.type)} →</span>}
+                                    {target ? <span className="ww-notification-action">{notificationAction(n.type)} →</span> : !n.read && <span className="ww-notification-action">Mark as read</span>}
                                 </div>
                                 {/* Unread dot */}
                                 {!n.read && (
                                     <span className="w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0 mt-3"><span className="sr-only">Unread</span></span>
                                 )}
-                            </button>
-                        ))}</section>)
+                            </Row>;
+                        })}</section>)
                     )}
 
                     {/* Load More */}
-                    {hasMore && filtered.length > 0 && (
+                    {hasMore && (
                         <button
-                            onClick={onLoadMore}
+                            onClick={event => {
+                                if (event.detail === 0) keyboardLoad.current = {
+                                    previousIds: new Set(notifications.map(notice => notice.id)),
+                                    trigger: event.currentTarget,
+                                    filter: activeFilter,
+                                    query: searchQuery,
+                                };
+                                onLoadMore();
+                            }}
                             disabled={isLoading}
-                            className="w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors focus:outline-none"
+                            className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                         >
-                            {isLoading ? 'Loading...' : 'Load more'}
+                            {isLoading ? 'Loading...' : filtered.length ? 'Load more' : 'Load older notifications'}
                         </button>
                     )}
-                </div>
+                </div>}
                 </div>
             </main>
         </div>

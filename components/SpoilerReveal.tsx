@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 /**
  * Interactive spoiler reveal component for preview & reader views.
@@ -7,6 +7,7 @@ import React, { useState } from 'react';
  */
 export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [revealed, setRevealed] = useState(false);
+    const spoilerTextId = useId();
 
     const toggle = () => setRevealed(current => !current);
 
@@ -29,9 +30,11 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
             }}
             aria-pressed={revealed}
             aria-label={revealed ? 'Hide spoiler' : 'Reveal spoiler'}
+            aria-describedby={revealed ? spoilerTextId : undefined}
             title={revealed ? 'Hide spoiler' : 'Reveal spoiler'}
         >
-            {children}
+            <span id={spoilerTextId} aria-hidden={!revealed || undefined}>{children}</span>
+
         </span>
     );
 };

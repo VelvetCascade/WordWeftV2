@@ -4,6 +4,7 @@ import { ArrowRight, Bell, BookOpen, CheckCheck, MessageCircle, Reply, Settings,
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostId } from '../utils/community';
+import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
@@ -38,8 +39,12 @@ const getNotificationTarget = (notification: AppNotification): Page | null => {
         case 'NEW_FOLLOWER': return { name: 'author', authorId: notification.entityId };
         case 'NEW_COMMENT':
         case 'COMMENT_REPLY':
-        case 'AUTHOR_NEW_CHAPTER':
-            return notification.metadata?.bookId ? { name: 'book-details', bookId: notification.metadata.bookId } : null;
+        case 'AUTHOR_NEW_CHAPTER': {
+            const bookId = notification.metadata?.bookId;
+            if (!bookId) return null;
+            const chapterId = notification.metadata?.chapterId || (notification.type === 'AUTHOR_NEW_CHAPTER' ? notification.entityId : '');
+            return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
+        }
         case 'AUTHOR_NEW_STORY':
         case 'BOOK_UPDATE': return { name: 'book-details', bookId: notification.entityId };
         default: return null;
@@ -48,9 +53,11 @@ const getNotificationTarget = (notification: AppNotification): Page | null => {
 
 interface NotificationBellProps {
     unreadCount: number;
+    unreadCountStatus: 'loading' | 'known' | 'unavailable';
     notifications: AppNotification[];
     onMarkRead: (id: string) => void;
     onMarkAllRead: () => void;
+    isMarkingAllRead: boolean;
     onNavigate: NavigateTo;
     hasMore: boolean;
     onLoadMore: () => void;
@@ -60,10 +67,12 @@ interface NotificationBellProps {
 }
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({
-    unreadCount, notifications, onMarkRead, onMarkAllRead, onNavigate,
+    unreadCount, unreadCountStatus, notifications, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
     hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
+    const confirmedUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
+    const hasKnownUnread = confirmedUnreadCount > 0 || notifications.some(notification => !notification.read);
     const present = usePresence(isOpen);
     const dialogRef = useDialog(isOpen, () => setIsOpen(false));
     useEffect(() => {
@@ -80,7 +89,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         <button className="v2-icon-button v2-notifications-trigger" onClick={() => setIsOpen(true)}
             aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="notification-preview">
             <Bell size={20} aria-hidden="true" />
-            {unreadCount > 0 && <span className="v2-notifications-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+            {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{unreadCountStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? '99+' : confirmedUnreadCount}</span>}
         </button>
         {present && createPortal(
             <div className="v2-notifications-scrim ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => { if (event.target === event.currentTarget) setIsOpen(false); }}>
@@ -89,21 +98,30 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <div><small>YOUR READING & WRITING</small><h2>Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
-                    {unreadCount > 0 && <div className="v2-notifications-tools"><span>{unreadCount} unread</span><button disabled={isLoading} onClick={onMarkAllRead}><CheckCheck size={17} />Mark all read</button></div>}
+                    {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable') && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${confirmedUnreadCount} unread` : 'Unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead) && <button disabled={isLoading || isMarkingAllRead} aria-busy={isMarkingAllRead || undefined} onClick={onMarkAllRead}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : 'Mark all read'}</button>}</div>}
                     {error && <div className="v2-notifications-error" role="alert"><p>{error}</p>{onRetry && <button onClick={onRetry} disabled={isLoading}>Try again</button>}</div>}
                     <div className="v2-notifications-list" aria-busy={isLoading}>
                         {notifications.map(notification => {
                             const Icon = getNotificationIcon(notification.type);
                             const copy = notificationCopy(notification);
-                            return <button className={`v2-notification-item ww-arrive-quiet ${notification.read ? '' : 'is-unread'}`} key={notification.id} onClick={() => {
+                            const target = getNotificationTarget(notification);
+                            const actionable = !notification.read || !!target;
+                            const Row = actionable ? 'button' : 'div';
+                            return <Row className={`v2-notification-item ww-arrive-quiet ${notification.read ? '' : 'is-unread'}`} key={notification.id} onClick={actionable ? () => {
                                 if (!notification.read) onMarkRead(notification.id);
-                                const target = getNotificationTarget(notification);
-                                if (target) { setIsOpen(false); onNavigate(target); }
-                            }}>
+                                if (target) {
+                                    setIsOpen(false);
+                                    if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
+                                        const params = new URLSearchParams({ discussion: 'all' });
+                                        if (notification.metadata?.commentId) params.set('comment', notification.metadata.commentId);
+                                        navigatePath(`/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}?${params}`);
+                                    } else onNavigate(target);
+                                }
+                            } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={notification.metadata.actorName || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
                                 <span className="v2-notification-copy"><span>{copy.actor && <strong>{copy.actor} </strong>}{copy.message}</span><time dateTime={notification.createdAt}>{getTimeAgo(notification.createdAt)}</time></span>
                                 {!notification.read && <span className="v2-notification-unread" aria-label="Unread" />}
-                            </button>;
+                            </Row>;
                         })}
                         {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3>{isLoading ? 'Loading your updates…' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
                         {hasMore && notifications.length > 0 && !error && <button className="v2-notifications-load" onClick={onLoadMore} disabled={isLoading}>{isLoading ? 'Loading…' : 'Load earlier notifications'}</button>}

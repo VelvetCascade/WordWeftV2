@@ -1,0 +1,43 @@
+@media (max-width: 480px) {
+    /* Keep the two catalog directions together on narrow screens. */
+    .ww-app .wv-public-catalog .wv-catalog-pagination {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .ww-app .wv-public-catalog .wv-catalog-pagination > span {
+        grid-area: 1 / 1 / 2 / -1;
+        text-align: center;
+    }
+
+    .ww-app .wv-public-catalog .wv-catalog-pagination > a {
+        min-width: 0;
+        padding-inline: 8px;
+        gap: 6px;
+    }
+
+    .ww-app .wv-public-catalog .wv-catalog-pagination > a:only-of-type {
+        grid-column: 1 / -1;
+        justify-self: center;
+    }
+
+    /* Keep the count-bearing search filters inside the mobile content width. */
+    .ww-app .search-results-page .search-results-tabs {
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .ww-app .search-results-page .search-results-tab {
+        flex: 1 0 auto;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px;
+        white-space: nowrap;
+    }
+
+    .ww-app .search-results-page .search-results-tab-active::after {
+        left: 8px;
+        right: 8px;
+    }
+}

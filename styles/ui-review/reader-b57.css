@@ -1,0 +1,33 @@
+/* At tiny widths the flexible brand grid cell is narrower than the full
+   wordmark. Compact the visual mark without shrinking the action targets. */
+@media (max-width: 300px) {
+  html .v2-nav {
+    padding-inline: 8px;
+  }
+
+  html .v2-nav > .v2-brand {
+    min-width: 44px;
+    min-height: 44px;
+    gap: 4px;
+    font-size: 16px;
+    letter-spacing: -.5px;
+  }
+
+  html .v2-nav > .v2-brand > .ww-brand-logo {
+    width: 22px;
+    height: 22px;
+  }
+
+  html .v2-nav > .v2-brand > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Retain the labelled home link when even the compact wordmark will not fit. */
+@media (max-width: 270px) {
+  html .v2-nav > .v2-brand > span {
+    display: none;
+  }
+}

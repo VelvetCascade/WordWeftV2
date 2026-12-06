@@ -1,6 +1,6 @@
 .ww-release-impact-list { display: grid; gap: 12px; margin: 18px 0; padding: 0; list-style: none; }
 .ww-release-impact-list li { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--ww-line, #dedbd5); border-radius: 12px; overflow-wrap: anywhere; }
-.ww-release-impact-list li span { font-size: .82rem; line-height: 1.6; }
+.ww-release-impact-list > li > span { font-size: .82rem; line-height: 1.6; }
 .ww-release-impact-list .has-warnings, .ww-editor-details-content .chapter-disclosure-editor.has-warnings { border-color: #ad731c; }
 .ww-release-impact-list .is-mature, .ww-editor-details-content .chapter-disclosure-editor.has-mature-warnings { border-color: #bf5353; }
 .ww-editor-details-content .chapter-disclosure-editor.has-warnings .ww-editor-warning-label,

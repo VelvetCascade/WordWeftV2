@@ -65,6 +65,8 @@
 .ww-studio-story-cover { flex: 0 0 52px; }
 .ww-studio-story-cover img { width: 52px; height: 70px; border-radius: 4px; object-fit: cover; }
 .ww-studio-story-copy { flex: 1; min-width: 0; }
+.ww-studio-story-copy > a { display: inline-block; max-width: 100%; }
+.ww-studio-story-copy > a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
 .ww-studio-story-copy h3 { font: 400 23px/1.25 'WordWeft Serif',serif; overflow-wrap: anywhere; }
 .ww-studio-story-copy p { margin-top: 9px; color: var(--studio-muted); font-size: 12px; line-height: 1.6; }
 .ww-studio-status { flex-shrink: 0; display: inline-flex; padding: 5px 8px; border-radius: 4px; color: var(--studio-blue); background: var(--studio-blue-soft); font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
@@ -360,6 +362,8 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-studio-metrics article { padding: 22px 16px; }
   .ww-studio-metrics article > svg { right: 15px; }
   .ww-writer-v2 .ww-create-form { grid-template-columns: 190px minmax(0,1fr); gap: 25px; }
+  .ww-writer-v2 .ww-create-aside { grid-template-columns: minmax(0,1fr); min-width: 0; }
+  .ww-writer-v2 .ww-create-aside > .ww-create-cover { grid-row: auto; }
   .ww-writer-v2 .ww-analytics-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 760px) {
@@ -573,6 +577,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-editor-mature-note strong { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
 .ww-editor-mature-note a { text-decoration: underline; text-underline-offset: 3px; }
 .ww-editor-preview-backdrop { z-index: 90; }
+.ww-editor-shell > .ww-editor-preview-backdrop[data-state="open"] ~ .ww-character-preview-overlay { z-index: 91; }
 .ww-editor-smart-paste-backdrop { z-index: 95; }
 .ww-editor-smart-paste { max-height: calc(100dvh - 32px); border: 1px solid var(--studio-line); border-radius: 13px; background: var(--studio-paper); }
 .ww-editor-smart-paste button { min-height: 44px; }

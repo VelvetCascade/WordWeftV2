@@ -23,6 +23,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isLoading) return;
         setError('');
 
         if (username.length < 3) {
@@ -71,7 +72,8 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="space-y-5" aria-busy={isLoading}>
+                    <fieldset disabled={isLoading} className="m-0 min-w-0 space-y-5 border-0 p-0">
                     <div>
                         <label htmlFor="google-profile-name" className="block text-sm font-medium text-text-rich dark:text-dark-text-rich mb-1">
                             Choose a Username <span className="text-danger">*</span>
@@ -109,6 +111,8 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
 
                     <ModernBirthdaySelector value={birthday} onChange={setBirthday} />
                     <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1" /><span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms</a> and <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</span></label>
+                    </fieldset>
+                    {isLoading && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving your profile. You can edit it again if saving fails.</p>}
                     <div className="flex gap-4 pt-4">
                         <button
                             type="button"

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ReportCategory, ReportTargetType } from '../types';
 import { XMarkIcon, CheckCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
@@ -21,15 +21,85 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const [description, setDescription] = useState('');
     const [error, setError] = useState('');
     const [ticket, setTicket] = useState('');
+    const [copyStatus, setCopyStatus] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    const dialogRef = useDialog(isOpen, onClose, !submitting);
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const keepEditingRef = useRef<HTMLButtonElement>(null);
+    const noteRef = useRef<HTMLTextAreaElement>(null);
+    const returnToDraft = useRef(false);
+    const returnToReason = useRef(false);
+    const closeOrKeepDraft = () => {
+        if (submitting) return;
+        if (confirmDiscard) {
+            returnToDraft.current = true;
+            setConfirmDiscard(false);
+        } else if (!ticket && (category || description)) {
+            const activeField = document.activeElement;
+            returnToReason.current = !!category && (Boolean(reasonsRef.current?.contains(activeField)) || (!description && activeField !== noteRef.current));
+            setConfirmDiscard(true);
+        } else {
+            onClose();
+        }
+    };
+    const dialogRef = useDialog(isOpen, closeOrKeepDraft, !submitting);
+    useEffect(() => {
+        if (!isOpen) return;
+        if (confirmDiscard) keepEditingRef.current?.focus();
+        else if (returnToDraft.current) {
+            returnToDraft.current = false;
+            const reason = returnToReason.current
+                ? reasonsRef.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')
+                : null;
+            (reason || noteRef.current)?.focus();
+        }
+    }, [confirmDiscard, isOpen]);
+    const successHeadingRef = useRef<HTMLHeadingElement>(null);
+    const ticketRef = useRef<HTMLElement>(null);
+    const reasonsRef = useRef<HTMLFieldSetElement>(null);
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const keyboardSubmit = useRef(false);
+    useEffect(() => {
+        if (!isOpen || submitting || !error || !keyboardSubmit.current) return;
+        keyboardSubmit.current = false;
+        if (document.activeElement === document.body || dialogRef.current?.contains(document.activeElement)) {
+            errorRef.current?.focus();
+        }
+    }, [dialogRef, error, isOpen, submitting]);
+    useEffect(() => {
+        if (!isOpen || !ticket) return;
+        if (dialogRef.current) dialogRef.current.scrollTop = 0;
+        successHeadingRef.current?.focus({ preventScroll: true });
+    }, [dialogRef, isOpen, ticket]);
 
-    useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setError(''); setTicket(''); } }, [isOpen, targetId]);
+    useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setError(''); setTicket(''); setCopyStatus(''); setConfirmDiscard(false); returnToDraft.current = false; } }, [isOpen, targetId]);
     if (!isOpen) return null;
+
+    const copyTicket = async (source: HTMLButtonElement) => {
+        const reference = ticketRef.current;
+        const stillShowingTicket = () => !!reference?.isConnected && reference === ticketRef.current && reference.textContent === ticket;
+        try {
+            await navigator.clipboard.writeText(ticket);
+            if (stillShowingTicket()) setCopyStatus('Reference copied.');
+        } catch {
+            if (!stillShowingTicket()) return;
+            const selection = window.getSelection();
+            const focused = document.activeElement;
+            if (reference && selection && (focused === source || focused === successHeadingRef.current || focused === document.body)) {
+                reference.focus({ preventScroll: true });
+                const range = document.createRange();
+                range.selectNodeContents(reference);
+                selection.removeAllRanges();
+                selection.addRange(range);
+                setCopyStatus('Reference selected. Use your keyboard or copy menu to copy it.');
+            } else {
+                setCopyStatus('Couldn’t copy automatically. Select the reference to copy it.');
+            }
+        }
+    };
 
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (!category) return;
+        if (!category || submitting) return;
         setSubmitting(true); setError('');
         try {
             const report = await api.submitReport({ targetType, targetId, category, description: description.trim() });
@@ -40,27 +110,45 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     };
 
     return (
-        <div className="report-modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-            <section className="report-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="report-title">
-                <button type="button" className="report-modal-close" onClick={onClose} aria-label="Close report form"><XMarkIcon className="w-5 h-5" /></button>
-                {ticket ? <div className="report-success">
+        <div className="report-modal-backdrop" onMouseDown={e => e.target === e.currentTarget && !submitting && closeOrKeepDraft()}>
+            <section className="report-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="report-title" aria-busy={submitting}>
+                {!confirmDiscard && <div className="report-modal-dismiss"><button type="button" className="report-modal-close" disabled={submitting} onClick={closeOrKeepDraft} aria-label="Close report form"><XMarkIcon className="w-5 h-5" /></button></div>}
+                {confirmDiscard ? <div>
+                    <p className="report-eyebrow">Unsent report</p>
+                    <h2 id="report-title">Discard this report draft?</h2>
+                    <p>Your chosen reason and notes will be lost.</p>
+                    <div className="report-actions">
+                        <button type="button" className="primary" ref={keepEditingRef} onClick={closeOrKeepDraft}>Keep editing</button>
+                        <button type="button" onClick={onClose}>Discard draft</button>
+                    </div>
+                </div> : ticket ? <div className="report-success">
                     <CheckCircleIcon className="w-12 h-12" />
-                    <p className="report-eyebrow">Report received</p><h2 id="report-title">Thank you for speaking up.</h2>
+                    <p className="report-eyebrow">Report received</p><h2 id="report-title" ref={successHeadingRef} tabIndex={-1}>Thank you for speaking up.</h2>
                     <p>Our moderation queue now has your report. Keep this reference in case you need to follow up.</p>
-                    <strong>{ticket}</strong><button type="button" onClick={onClose}>Done</button>
+                    <strong ref={ticketRef} tabIndex={-1} className="select-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{ticket}</strong>
+                    <div className="report-actions flex-wrap justify-center gap-2">
+                        <button type="button" onClick={event => void copyTicket(event.currentTarget)}>Copy reference</button>
+                        <button type="button" className="primary" onClick={onClose}>Done</button>
+                    </div>
+                    <p role="status">{copyStatus}</p>
                 </div> : <form onSubmit={submit}>
                     <p className="report-eyebrow">Private report</p><h2 id="report-title">Tell us what’s wrong.</h2>
                     <p className="report-target">Reporting: <strong>{targetTitle}</strong></p>
-                    <fieldset><legend>Choose the closest reason</legend><div className="report-reasons">
+                    <fieldset ref={reasonsRef} disabled={submitting}><legend>Choose the closest reason</legend><div className="report-reasons">
                         {CATEGORIES.map(item => <label key={item.value} className={category === item.value ? 'selected' : ''}>
                             <input type="radio" name="report-category" value={item.value} checked={category === item.value} onChange={() => setCategory(item.value)} />
                             <span><strong>{item.label}</strong><small>{item.help}</small></span>
                         </label>)}
                     </div></fieldset>
-                    <label className="report-notes"><span>Additional context <small>Optional</small></span><textarea maxLength={1500} rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small>{description.length}/1500</small></label>
+                    <label className="report-notes"><span>Additional context <small>Optional</small></span><textarea ref={noteRef} disabled={submitting} maxLength={1500} rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small>{description.length}/1500</small></label>
                     <p className="report-privacy">Your identity is not shared with the reported user. Deliberately false or abusive reports may lead to account action.</p>
-                    {error && <p className="report-error">{error}</p>}
-                    <div className="report-actions"><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="primary" disabled={!category || submitting}>{submitting ? 'Sending…' : 'Submit report'}</button></div>
+                    {error && <p ref={errorRef} className="report-error" role="alert" tabIndex={-1}>{error}</p>}
+                    {!category && <button type="button" className="min-h-11 text-left text-sm font-semibold text-accent underline" onClick={() => {
+                        const firstReason = reasonsRef.current?.querySelector<HTMLInputElement>('input[type="radio"]');
+                        firstReason?.focus({ preventScroll: true });
+                        firstReason?.scrollIntoView({ block: 'center' });
+                    }}>Choose a reason to enable Submit report</button>}
+                    <div className="report-actions"><button type="button" disabled={submitting} onClick={closeOrKeepDraft}>Cancel</button><button type="submit" className="primary" disabled={!category || submitting} onClick={event => { keyboardSubmit.current = event.detail === 0; }}>{submitting ? 'Sending…' : error ? 'Retry report' : 'Submit report'}</button></div>
                 </form>}
             </section>
         </div>

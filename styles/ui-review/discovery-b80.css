@@ -1,0 +1,15 @@
+@media (max-width: 420px) {
+    /* Keep the full search hint readable on standard-width phones as well as the smallest. */
+    .ww-app .search-results-page .search-results-bar {
+        grid-template-columns: 24px minmax(0, 1fr);
+        column-gap: 8px;
+        padding-inline: 12px;
+        row-gap: 8px;
+    }
+
+    .ww-app .search-results-page .search-results-bar-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-height: 44px;
+    }
+}

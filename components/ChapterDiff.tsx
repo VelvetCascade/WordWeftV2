@@ -1,20 +1,26 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { chapterDiff, chapterMetadataChanges, changedWords, diffGroups, manuscriptLines, type ChapterSnapshot, type DiffRow } from '../utils/chapterComparison';
 import '../styles/chapter-comparison.css';
 
-function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: DiffRow[]) => React.ReactNode }) {
+function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: DiffRow[], focusRow?: number) => React.ReactNode }) {
     const [open, setOpen] = useState(false), [limit, setLimit] = useState(100);
-    return <details className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)}><summary>Show {rows.length} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
-        {open && <>{render(rows.slice(0, limit))}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={() => setLimit(value => value + 100)}>Show next {Math.min(100, rows.length - limit)} unchanged lines</button>}</>}
+    const [focusRow, setFocusRow] = useState<number>();
+    const details = useRef<HTMLDetailsElement>(null);
+    useLayoutEffect(() => {
+        if (focusRow === undefined || !open) return;
+        details.current?.querySelector<HTMLElement>('.ww-diff-row[tabindex="-1"]')?.focus();
+    }, [focusRow]);
+    return <details ref={details} className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)}><summary>Show {rows.length} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
+        {open && <>{render(rows.slice(0, limit), focusRow)}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={event => { if (event.detail === 0) setFocusRow(limit); setLimit(value => value + 100); }}>Show next {Math.min(100, rows.length - limit)} unchanged lines</button>}</>}
     </details>;
 }
 
 /** One readable comparison for recovery points, current edits and release review. */
-export function ChapterDiff({ before, after, beforeLabel, afterLabel }: {
-    before: ChapterSnapshot | null; after: ChapterSnapshot; beforeLabel: string; afterLabel: string;
+export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareReaderDetails = true }: {
+    before: ChapterSnapshot | null; after: ChapterSnapshot; beforeLabel: string; afterLabel: string; compareReaderDetails?: boolean;
 }) {
     const diff = useMemo(() => chapterDiff(before?.content || '', after.content), [before?.content, after.content]);
-    const metadata = useMemo(() => chapterMetadataChanges(before || { title: '', content: '' }, after), [before, after]);
+    const metadata = useMemo(() => chapterMetadataChanges(before || { title: '', content: '' }, after).filter(change => compareReaderDetails || change.label === 'Title'), [before, after, compareReaderDetails]);
     const groups = useMemo(() => diffGroups(diff.rows), [diff.rows]);
     const highlights = useMemo(() => {
         const result = new Map<DiffRow, ReturnType<typeof changedWords>['before']>();
@@ -33,7 +39,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel }: {
         }
         return result;
     }, [diff.rows]);
-    const renderRows = (rows: DiffRow[]) => rows.map((row, index) => <div className={`ww-diff-row ww-diff-${row.kind}`} key={`${row.before || '-'}:${row.after || '-'}:${index}`}>
+    const renderRows = (rows: DiffRow[], focusRow?: number) => rows.map((row, index) => <div tabIndex={index === focusRow ? -1 : undefined} className={`ww-diff-row ww-diff-${row.kind}`} key={`${row.before || '-'}:${row.after || '-'}:${index}`}>
         <span className="ww-diff-number" aria-label={row.before ? `${beforeLabel} line ${row.before}` : undefined}>{row.before || ''}</span>
         <span className="ww-diff-number" aria-label={row.after ? `${afterLabel} line ${row.after}` : undefined}>{row.after || ''}</span>
         <span className="ww-diff-sign"><span className="sr-only">{row.kind === 'add' ? 'Added: ' : row.kind === 'delete' ? 'Deleted: ' : 'Unchanged: '}</span><span aria-hidden="true">{row.kind === 'add' ? '+' : row.kind === 'delete' ? '−' : ' '}</span></span>
@@ -45,7 +51,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel }: {
         <header className="ww-diff-heading"><div><strong>{beforeLabel}</strong><span aria-hidden="true"> → </span><strong>{afterLabel}</strong></div><div className="ww-diff-counts"><span className="ww-diff-added">+{diff.added} added</span><span className="ww-diff-deleted">−{diff.deleted} deleted</span></div></header>
         <p className="ww-diff-help">Paragraphs and story elements are numbered as lines. Formatting changes appear beside the passage.</p>
         {metadata.length > 0 && <details className="ww-diff-details" open={!diff.added && !diff.deleted}><summary>{metadata.length} chapter {metadata.length === 1 ? 'detail' : 'details'} changed · {metadata.map(change => change.label.toLowerCase()).join(', ')}</summary><dl className="ww-diff-metadata">{metadata.map(change => <div key={change.label}><dt>{change.label}</dt><dd>{before && <div className="ww-diff-delete"><span className="ww-diff-sign" aria-label="Deleted">−</span><span>{change.before}</span></div>}<div className="ww-diff-add"><span className="ww-diff-sign" aria-label="Added">+</span><span>{change.after}</span></div></dd></div>)}</dl></details>}
-        {!diff.added && !diff.deleted && <p className="ww-diff-empty">{metadata.length ? 'Chapter text and formatting are unchanged.' : 'No changes between these versions.'}</p>}
+        {!diff.added && !diff.deleted && <p className="ww-diff-empty">{metadata.length ? 'Chapter text and formatting are unchanged.' : compareReaderDetails ? 'No changes between these versions.' : 'No title or manuscript changes between these versions.'}</p>}
         {diff.simplified && <p className="ww-diff-help" role="status">Large rewrite: the changed portion is shown as a complete replacement.</p>}
         {diff.rows.length > 0 && <div className="ww-diff-manuscript" role="region" aria-label="Manuscript changes" tabIndex={0}>
             <div className="ww-diff-column-labels" aria-hidden="true"><span>Old</span><span>New</span><span /><span>Manuscript</span></div>

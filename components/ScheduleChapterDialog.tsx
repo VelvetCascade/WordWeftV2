@@ -8,7 +8,8 @@ interface ScheduleChapterDialogProps {
     isOpen: boolean;
     chapterTitle: string;
     initialScheduledAt?: string | null;
-    releaseSummary?: { bookTitle: string; chapterNumber: number; wordCount: number; contentWarnings: string[]; authorNote: string; blockedReason?: string };
+    isRescheduling?: boolean;
+    releaseSummary?: { bookTitle: string; chapterNumber: number; wordCount: number; contentWarnings: string[]; authorNote: string; blockedReason?: string; blockedAction?: { label: string; onClick: () => void } };
     onConfirm: (scheduledAt: string) => Promise<void>;
     onClose: () => void;
 }
@@ -19,10 +20,28 @@ function toLocalInput(instant?: string | null): string {
     return Number.isNaN(date.getTime()) ? localScheduleInputValue() : localScheduleInputValue(date);
 }
 
+/** Find the offset used by the existing Date conversion if the local hour repeats. */
+function repeatedLocalTimeOffset(localValue: string): string | null {
+    const first = new Date(localValue);
+    if (!localValue || !Number.isFinite(first.getTime()) || localScheduleInputValue(first) !== localValue.slice(0, 16)) return null;
+
+    const offset = first.getTimezoneOffset();
+    const dayLater = new Date(first.getTime() + 24 * 60 * 60 * 1000);
+    const offsetChange = dayLater.getTimezoneOffset() - offset;
+    if (offsetChange <= 0) return null;
+    const second = new Date(first.getTime() + offsetChange * 60 * 1000);
+    if (localScheduleInputValue(second) !== localValue.slice(0, 16)) return null;
+
+    return new Intl.DateTimeFormat(undefined, { timeZoneName: 'shortOffset' })
+        .formatToParts(first)
+        .find(part => part.type === 'timeZoneName')?.value || null;
+}
+
 export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     isOpen,
     chapterTitle,
     initialScheduledAt,
+    isRescheduling = false,
     releaseSummary,
     onConfirm,
     onClose,
@@ -44,13 +63,24 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
 
     if (!present) return null;
 
+    const currentRelease = isRescheduling && initialScheduledAt ? new Date(initialScheduledAt) : null;
+    const unchangedReleaseTime = !!currentRelease && Number.isFinite(currentRelease.getTime()) && localValue === toLocalInput(initialScheduledAt);
+    const repeatedOffset = unchangedReleaseTime ? null : repeatedLocalTimeOffset(localValue);
+    const currentReleaseLabel = currentRelease && !Number.isNaN(currentRelease.getTime())
+        ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(currentRelease)
+        : '';
+
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (isSubmitting || (releaseSummary && (!confirmed || releaseSummary.blockedReason))) return;
+        if (isSubmitting || unchangedReleaseTime || (releaseSummary && (!confirmed || releaseSummary.blockedReason))) return;
         setError('');
         setIsSubmitting(true);
         try {
-            await onConfirm(toUtcSchedule(localValue));
+            const scheduledAt = toUtcSchedule(localValue);
+            if (localScheduleInputValue(new Date(scheduledAt)) !== localValue.slice(0, 16)) {
+                throw new Error('This local time does not exist because the clocks change. Choose a different release time.');
+            }
+            await onConfirm(scheduledAt);
             onClose();
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Could not schedule this chapter.');
@@ -64,26 +94,31 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
             <form className="ww-schedule-dialog" onSubmit={handleSubmit}>
                 <button type="button" className="ww-studio-dialog-close" onClick={onClose} disabled={isSubmitting} aria-label="Close scheduling"><X size={20} /></button>
                 <span className="ww-schedule-eyebrow">Release planning</span>
-                <h2 id="schedule-title">Schedule {chapterTitle.trim() || 'this chapter'}</h2>
-                <p>WordWeft will publish it automatically and notify your followers once.</p>
-                {releaseSummary && <section className="ww-schedule-summary" aria-label="Scheduled release summary"><strong>{releaseSummary.bookTitle}</strong><span>Chapter {releaseSummary.chapterNumber} · {releaseSummary.wordCount.toLocaleString()} words</span><span>Content warnings: {releaseSummary.contentWarnings.join(', ') || 'None'}</span>{releaseSummary.authorNote && <span>Reader-visible author note: {releaseSummary.authorNote}</span>}<small>This chapter becomes public at the release time. Saved edits are included until it publishes. Later private chapters stay private.</small>{releaseSummary.blockedReason && <p role="alert">{releaseSummary.blockedReason}</p>}</section>}
+                <h2 id="schedule-title">{isRescheduling ? 'Reschedule' : 'Schedule'} {chapterTitle.trim() || 'this chapter'}</h2>
+                <p>{isRescheduling ? 'Saving a new time replaces the current schedule. Followers will be notified once when the chapter publishes.' : 'WordWeft will publish it automatically and notify your followers once.'}</p>
+                {currentReleaseLabel && <p className="ww-current-schedule"><strong>Current release time:</strong> {currentReleaseLabel} ({browserTimezoneLabel()})</p>}
+                {releaseSummary && <section className="ww-schedule-summary" aria-label="Scheduled release summary"><strong>{releaseSummary.bookTitle}</strong><span>Chapter {releaseSummary.chapterNumber} · {releaseSummary.wordCount.toLocaleString()} words</span><span>Content warnings: {releaseSummary.contentWarnings.join(', ') || 'None'}</span>{releaseSummary.authorNote && <span>Reader-visible author note: {releaseSummary.authorNote}</span>}<small>This chapter becomes public at the release time. Saved edits are included until it publishes. Later private chapters stay private.</small>{releaseSummary.blockedReason && <div><p role="alert">{releaseSummary.blockedReason}</p>{releaseSummary.blockedAction && <button type="button" className="ww-studio-text-link" disabled={isSubmitting} onClick={releaseSummary.blockedAction.onClick}>{releaseSummary.blockedAction.label}</button>}</div>}</section>}
 
-                <label htmlFor="chapter-release-time">Release date and time</label>
+                <label htmlFor="chapter-release-time">{isRescheduling ? 'New release date and time' : 'Release date and time'}</label>
                 <input
                     id="chapter-release-time"
                     type="datetime-local"
                     value={localValue}
+                    aria-describedby={`chapter-release-zone${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}`}
                     onChange={event => setLocalValue(event.target.value)}
                     required
+                    disabled={isSubmitting}
                     autoFocus
                 />
-                <small>Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
+                <small id="chapter-release-zone">Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
+                {repeatedOffset && <small id="chapter-release-repeated-time" role="status">This time occurs twice when the clocks go back. WordWeft uses the first occurrence ({repeatedOffset}).</small>}
+                {unchangedReleaseTime && <small id="chapter-release-unchanged">Choose a different date or time to update this schedule.</small>}
                 {error && <div className="ww-schedule-error" role="alert">{error}</div>}
                 {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
 
                 <div className="ww-schedule-actions">
                     <button type="button" onClick={onClose} disabled={isSubmitting}>Keep editing</button>
-                    <button type="submit" disabled={isSubmitting || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)}>{isSubmitting ? 'Scheduling…' : 'Schedule chapter'}</button>
+                    <button type="submit" disabled={isSubmitting || unchangedReleaseTime || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)}>{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
                 </div>
             </form>
         </div>

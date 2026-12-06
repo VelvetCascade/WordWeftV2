@@ -1,0 +1,5 @@
+/* Keep an applied genre and its clear action readable on a dark empty shelf. */
+.dark .ww-app .v2-browse-results .ww-library-filter .text-accent:has(> button[aria-label^="Remove "][aria-label$=" filter"]) {
+    color: var(--ww-brand);
+    background-color: var(--ww-brand-soft);
+}

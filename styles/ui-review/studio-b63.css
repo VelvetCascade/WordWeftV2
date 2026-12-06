@@ -1,0 +1,4 @@
+/* Published retains its pale badge background, so use dark green ink. */
+.dark .ww-writer-v2 .ww-manage-chapter-meta > .bg-green-100 {
+  color: #245e51;
+}

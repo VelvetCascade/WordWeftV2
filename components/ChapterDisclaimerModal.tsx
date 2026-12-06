@@ -1,6 +1,7 @@
 import React from 'react';
 import type { AgeRating, ContentWarning } from '../types';
 import { AgeRatingBadge } from './AgeRatingBadge';
+import { useDialog } from '../hooks/useDialog';
 
 const WARNING_LABELS: Record<ContentWarning, string> = {
     VIOLENCE: 'Violence', GORE: 'Graphic injury or gore', STRONG_LANGUAGE: 'Strong language',
@@ -18,24 +19,28 @@ export const ChapterDisclaimerModal: React.FC<{
     rating: AgeRating;
     warnings: ContentWarning[];
     note?: string;
-    onContinue: () => void;
+    onContinue: (withKeyboard: boolean) => void;
     onLeave: () => void;
 }> = ({ isOpen, storyTitle, chapterTitle, rating, warnings, note, onContinue, onLeave }) => {
+    // The warning can only be left or acknowledged using its explicit actions.
+    const dialogRef = useDialog(isOpen, onLeave, false);
     if (!isOpen) return null;
     return (
         <div className="content-disclaimer-backdrop" role="presentation">
-            <section className="content-disclaimer-card" role="dialog" aria-modal="true" aria-labelledby="content-disclaimer-title">
-                <div className="content-disclaimer-icon" aria-hidden="true">!</div>
-                <AgeRatingBadge rating={rating} />
-                <p className="content-disclaimer-kicker">Before you continue</p>
-                <h2 id="content-disclaimer-title">This chapter contains sensitive material.</h2>
-                <p className="content-disclaimer-context"><strong>{storyTitle}</strong> · {chapterTitle}</p>
-                {warnings.length > 0 && <div className="content-warning-list">{warnings.map(w => <span key={w}>{warningLabel(w)}</span>)}</div>}
-                {note && <blockquote>{note}</blockquote>}
-                <p className="content-disclaimer-help">These labels are supplied by the author to help you make an informed reading choice.</p>
+            <section className="content-disclaimer-card" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="content-disclaimer-title">
+                <div className="content-disclaimer-body">
+                    <div className="content-disclaimer-icon" aria-hidden="true">!</div>
+                    <AgeRatingBadge rating={rating} />
+                    <p className="content-disclaimer-kicker">Before you continue</p>
+                    <h2 id="content-disclaimer-title" tabIndex={-1} data-dialog-focus className="focus:outline focus:outline-2 focus:outline-offset-4">This chapter contains sensitive material.</h2>
+                    <p className="content-disclaimer-context"><strong>{storyTitle}</strong> · {chapterTitle}</p>
+                    {warnings.length > 0 && <div className="content-warning-list">{warnings.map(w => <span key={w}>{warningLabel(w)}</span>)}</div>}
+                    {note && <blockquote>{note}</blockquote>}
+                    <p className="content-disclaimer-help">These labels are supplied by the author to help you make an informed reading choice.</p>
+                </div>
                 <div className="content-disclaimer-actions">
                     <button type="button" onClick={onLeave}>Leave this chapter</button>
-                    <button type="button" className="primary" onClick={onContinue}>I understand, continue</button>
+                    <button type="button" className="primary" onClick={event => onContinue(event.detail === 0)}>I understand, continue</button>
                 </div>
             </section>
         </div>

@@ -6,6 +6,7 @@
 .ww-bible-entry p { margin-top: 10px; white-space: pre-wrap; font-size: 14px; line-height: 1.75; color: var(--reader-copy, var(--ww-ink)); }
 .ww-bible-entry summary { cursor: pointer; min-height: 44px; }
 .ww-bible-entry summary span { margin-left: 12px; font-size: 11px; font-weight: 400; color: var(--reader-muted, var(--ww-muted)); }
+.ww-bible-entry details:not([open]) .ww-bible-hide-label, .ww-bible-entry details[open] .ww-bible-reveal-label { display: none; }
 .ww-bible-entry .ww-bible-linked-cast { font-size: 12px; color: var(--reader-accent, var(--ww-muted)); }
 .ww-bible-entry-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; border-top: 1px solid var(--reader-line, var(--ww-line)); padding-top: 8px; }
 .ww-bible-entry-footer small { font-size: 11px; color: var(--ww-muted); }
@@ -62,3 +63,9 @@
 .ww-story-tool-heading-actions > button { min-height: 44px; padding: 10px 14px; border-radius: 8px; font-size: 13px; }
 
 .dark :is(.ww-bible-entry button, .ww-timeline-card button, .ww-timeline-reveal a, .ww-timeline-chapter > header > button) { color: var(--reader-accent, var(--ww-blue)); }
+
+.ww-bible-reader .ww-bible-entry summary:focus-visible {
+    outline: 2px solid var(--reader-accent, #925632);
+    outline-offset: 3px;
+    border-radius: 4px;
+}

@@ -406,6 +406,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     const [retryImageFile, setRetryImageFile] = useState<File | null>(null);
     const imageUploadingRef = useRef(false);
     const imageInsertRef = useRef<number | null>(null);
+    const pendingImageInsertRef = useRef<number | null>(null);
     const externalValueRef = useRef(value);
 
     // Use a ref so the mention suggestion always sees the *latest* characters,
@@ -577,12 +578,14 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         if (imageUploadingRef.current || !editor || editor.isDestroyed) return;
         // Remember the chosen insertion point, not whichever cursor happens to
         // be active when an asynchronous upload finishes. Never replace prose.
-        imageInsertRef.current = captureImageInsertion(editor.state);
+        pendingImageInsertRef.current = captureImageInsertion(editor.state);
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/jpeg,image/png,image/webp';
-        input.oncancel = () => { imageInsertRef.current = null; };
+        input.oncancel = () => { pendingImageInsertRef.current = null; };
         input.onchange = async () => {
+            const position = pendingImageInsertRef.current;
+            pendingImageInsertRef.current = null;
             if (input.files?.length) {
                 const file = input.files[0];
                 setImageUploadError('');
@@ -594,7 +597,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     setImageUploadError('This image is over 5 MB. Choose a smaller file and try again.');
                     return;
                 }
-                // Open crop modal for inline images (free-form)
+                // Only an actual new image replaces the insertion point.
+                imageInsertRef.current = position;
                 setRteCropFile(file);
             }
         };
@@ -604,10 +608,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     useEffect(() => {
         if (!editor) return;
         const mapInsertion = ({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) => {
-            if (transaction.docChanged && imageInsertRef.current !== null) imageInsertRef.current = mapImageInsertion(imageInsertRef.current, transaction);
+            if (!transaction.docChanged) return;
+            if (imageInsertRef.current !== null) imageInsertRef.current = mapImageInsertion(imageInsertRef.current, transaction);
+            if (pendingImageInsertRef.current !== null) pendingImageInsertRef.current = mapImageInsertion(pendingImageInsertRef.current, transaction);
         };
         editor.on('transaction', mapInsertion);
-        return () => { editor.off('transaction', mapInsertion); imageInsertRef.current = null; };
+        return () => { editor.off('transaction', mapInsertion); imageInsertRef.current = null; pendingImageInsertRef.current = null; };
     }, [editor]);
 
     const handleRteCropConfirm = useCallback(async (croppedFile: File) => {

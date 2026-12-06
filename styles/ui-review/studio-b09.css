@@ -1,0 +1,23 @@
+/* Preserve the paragraph breaks and lists a reporter entered. */
+.ac-shell .ac-report blockquote {
+  white-space: pre-wrap;
+}
+
+/* Make recovery the clear primary choice, separate from discarding the copy. */
+.ww-writer-v2 .ww-editor-recovery button {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+
+.ww-writer-v2 .ww-editor-recovery button:first-of-type {
+  background: #344e83;
+  color: #fff;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+@media (max-width: 480px) {
+  .ww-writer-v2 .ww-editor-recovery > span {
+    flex-basis: 100%;
+  }
+}

@@ -1,5 +1,5 @@
 import { useDialog } from '../hooks/useDialog';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { authorShareUrl } from '../utils/shareLinks';
 import type { User, Book } from '../types';
 import { ShareIcon, XMarkIcon, DocumentDuplicateIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
@@ -357,34 +357,63 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     authorBooks,
     url,
 }) => {
-    const [isGenerating, setIsGenerating] = useState(false);
+    const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
+    const copyAttempt = useRef(0);
+    const [nativeShareError, setNativeShareError] = useState(false);
+    const nativeShareAttempt = useRef(0);
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
+    const [cardStatus, setCardStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [cardAttempt, setCardAttempt] = useState(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
-    useEffect(() => { if (isOpen) { setCopied(false); setCopyError(''); } }, [isOpen]);
+    useEffect(() => {
+        if (isOpen) { setCopied(false); setCopyError(''); }
+        return () => { copyAttempt.current += 1; };
+    }, [isOpen, publicUrl]);
+    useEffect(() => {
+        if (isOpen) setNativeShareError(false);
+        return () => { nativeShareAttempt.current += 1; };
+    }, [isOpen, publicUrl]);
 
     const shareTitle = `${author.name} on WordWeft`;
     const shareText = `Discover ${author.name}'s stories on WordWeft!`;
 
-    const drawPoster = useCallback(async () => {
-        if (!canvasRef.current || activeTab !== 'card') return;
-        await drawAuthorPoster(canvasRef.current, author, authorBooks);
-    }, [author, authorBooks, activeTab]);
-
     useEffect(() => {
-        if (isOpen && activeTab === 'card') drawPoster();
-    }, [isOpen, drawPoster, activeTab]);
+        const canvas = canvasRef.current;
+        setCardStatus('loading');
+        setCardDownloadMessage(null);
+        if (!isOpen || activeTab !== 'card' || !canvas) return;
+        let active = true;
+        const draftCanvas = document.createElement('canvas');
+        drawAuthorPoster(draftCanvas, author, authorBooks).then(() => {
+            if (!active) return;
+            canvas.width = draftCanvas.width;
+            canvas.height = draftCanvas.height;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Card preview unavailable');
+            context.drawImage(draftCanvas, 0, 0);
+            setCardStatus('ready');
+        }).catch(() => { if (active) setCardStatus('error'); });
+        return () => { active = false; };
+    }, [isOpen, activeTab, author, authorBooks, cardAttempt]);
 
     const dialogRef = useDialog(isOpen, onClose);
 
     if (!isOpen) return null;
 
     const handleCopyLink = async () => {
+        const attempt = ++copyAttempt.current;
         setCopyError('');
-        try { await navigator.clipboard.writeText(publicUrl); setCopied(true); }
-        catch { setCopyError('Your browser could not copy the link. Select the link below to copy it manually.'); }
+        try {
+            await navigator.clipboard.writeText(publicUrl);
+            if (attempt === copyAttempt.current) setCopied(true);
+        } catch {
+            if (attempt !== copyAttempt.current) return;
+            setCopied(false);
+            setCopyError('Your browser could not copy the link. Select the link to copy it manually.');
+        }
     };
 
     const shareLinks = {
@@ -399,43 +428,27 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     };
 
     const handleNativeShare = async () => {
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
-            } catch (e) {
-                console.log('Native share cancelled or failed', e);
-            }
+        if (!navigator.share) return;
+        const attempt = ++nativeShareAttempt.current;
+        setNativeShareError(false);
+        try {
+            await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
+        } catch (failure) {
+            if (attempt !== nativeShareAttempt.current || (failure instanceof Error && failure.name === 'AbortError')) return;
+            setNativeShareError(true);
         }
     };
 
-    const handleDownloadCanvas = async () => {
-        if (!canvasRef.current) return;
-        setIsGenerating(true);
+    const handleDownloadCanvas = () => {
+        if (!canvasRef.current || cardStatus !== 'ready') return;
         try {
-            const dataUrl = canvasRef.current.toDataURL('image/png');
-
-            if (navigator.canShare) {
-                try {
-                    const blob = await (await fetch(dataUrl)).blob();
-                    const file = new File([blob], `wordweft-author-${author.name.replace(/\s+/g, '-').toLowerCase()}.png`, { type: 'image/png' });
-                    if (navigator.canShare({ files: [file] })) {
-                        await navigator.share({ files: [file], title: shareTitle, text: shareText });
-                        setIsGenerating(false);
-                        return;
-                    }
-                } catch (e) {
-                    console.log('Web share not supported or cancelled', e);
-                }
-            }
-
             const link = document.createElement('a');
             link.download = `wordweft-author-${author.name.replace(/\s+/g, '-').toLowerCase()}.png`;
-            link.href = dataUrl;
+            link.href = canvasRef.current.toDataURL('image/png');
             link.click();
-        } catch (error) {
-            console.error('Error generating image:', error);
-        } finally {
-            setIsGenerating(false);
+            setCardDownloadMessage('requested');
+        } catch {
+            setCardDownloadMessage('error');
         }
     };
 
@@ -469,9 +482,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
                             <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                <img src={author.avatarUrl} className="w-16 h-16 object-cover rounded-full shadow-sm" alt="Avatar" />
+                                <img src={author.avatarUrl} className="w-16 h-16 shrink-0 object-cover rounded-full shadow-sm" alt="Avatar" />
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich truncate">{author.name}</h4>
+                                    <h4 className="font-sans font-bold leading-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{author.name}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1">WordWeft Author</p>
                                 </div>
                             </div>
@@ -481,6 +494,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     <ShareIcon className="w-5 h-5" /> Share via...
                                 </button>
                             )}
+
+                            {nativeShareError && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
 
                             <div className="ww-share-channels grid grid-cols-5 gap-3">
                                 <button onClick={() => openLink(shareLinks.twitter)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></button>
@@ -513,6 +528,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 Download a beautiful portfolio card.
                             </p>
 
+                            {cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button type="button" className="font-semibold underline" onClick={() => setCardAttempt(value => value + 1)}>Try again</button></p>}
                             {/* Canvas Preview */}
                             <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
                                 <canvas
@@ -524,11 +540,13 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
 
                             <button
                                 onClick={handleDownloadCanvas}
-                                disabled={isGenerating}
+                                disabled={cardStatus !== 'ready'}
                                 className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
                             >
-                                {isGenerating ? 'Generating...' : 'Download Card'}
+                                {cardStatus === 'loading' ? 'Preparing card…' : 'Download Card'}
                             </button>
+                            {cardDownloadMessage === 'requested' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
+                            {cardDownloadMessage === 'error' && <p className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. Try Download Card again.</p>}
                         </div>
                     )}
                 </div>

@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { getImageKitAuth, reportImageUploadDiagnostic, uploadImageToImageKit } from '../api/client';
 import imageCompression from 'browser-image-compression';
-import { Upload, X, Loader2, AlertCircle, RotateCcw } from 'lucide-react';
+import { Upload, X, Loader2, AlertCircle, RotateCcw, ImageOff } from 'lucide-react';
 import { ImageCropModal } from './ImageCropModal';
 import { newUploadReference, uploadErrorMessage } from '../utils/uploadDiagnostics';
 
@@ -11,6 +11,7 @@ interface ImageUploadProps {
     className?: string;
     fallbackUrl?: string;
     label?: string;
+    cropContextLabel?: string;
     /** Aspect ratio for crop (width/height). e.g., 2/3 for book covers, 1 for avatars. Undefined = free-form. */
     aspectRatio?: number;
     /** Shape of the crop area. 'circle' for avatars, 'rect' for everything else. */
@@ -23,8 +24,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     value,
     onChange,
     className = "",
-    fallbackUrl = "https://via.placeholder.com/150",
+    fallbackUrl,
     label = "Upload Image",
+    cropContextLabel,
     aspectRatio,
     cropShape = 'rect',
     disabled = false,
@@ -37,8 +39,10 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     const [uploadReference, setUploadReference] = useState('');
     const [retryFile, setRetryFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const chooseImageButton = useRef<HTMLButtonElement>(null);
     const uploadingRef = useRef(false);
     const [cropFile, setCropFile] = useState<File | null>(null);
+    const [failedPreviewUrls, setFailedPreviewUrls] = useState<Set<string>>(() => new Set());
     const uniqueId = useRef(`image-upload-${Math.random().toString(36).slice(2, 8)}`);
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -46,6 +50,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         if (!file) return;
 
         setError('');
+        setRetryFile(null);
+        setUploadReference('');
 
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
             setError('Choose a JPG, PNG, or WEBP image.');
@@ -136,12 +142,14 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         }
     };
 
-    const handleRemove = () => {
+    const handleRemove = (event: React.MouseEvent<HTMLButtonElement>) => {
         onChange('', null);
+        if (event.detail === 0) chooseImageButton.current?.focus({ preventScroll: true });
     };
 
     // Determine preview thumbnail shape
     const previewShape = cropShape === 'circle' ? 'rounded-full' : 'rounded-xl';
+    const previewSource = [value, fallbackUrl].find(url => !!url && !failedPreviewUrls.has(url));
 
     return (
         <>
@@ -151,17 +159,21 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                 <div className="flex items-start gap-4">
                     {/* Preview Thumbnail */}
                     <div className="relative group shrink-0">
-                        <img 
-                            src={value || fallbackUrl} 
-                            alt="Preview" 
+                        {previewSource ? <img
+                            src={previewSource}
+                            alt="Preview"
                             className={`w-24 h-24 ${previewShape} object-cover ring-2 ring-gray-100 dark:ring-dark-border bg-gray-50 flex-shrink-0`}
-                            onError={(e) => (e.currentTarget.src = fallbackUrl)}
-                        />
+                            onError={() => setFailedPreviewUrls(previous => new Set(previous).add(previewSource))}
+                        /> : <span role="img" aria-label={value ? 'Image preview unavailable' : 'No image selected'} className={`grid h-24 w-24 content-center justify-items-center gap-1 ${previewShape} bg-gray-50 text-text-muted ring-2 ring-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-muted dark:ring-dark-border`}>
+                            <ImageOff size={20} aria-hidden="true" />
+                            <span className="text-xs" aria-hidden="true">{value ? 'No preview' : 'No image'}</span>
+                        </span>}
                         {value && !uploading && !disabled && (
                             <button 
                                 type="button" 
                                 onClick={handleRemove}
-                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-600 focus:opacity-100"
+                                aria-label={cropShape === 'circle' ? 'Remove portrait' : 'Remove story cover'}
+                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-600 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:min-h-11 [@media(hover:none)]:min-w-11 [@media(hover:none)]:grid [@media(hover:none)]:place-items-center"
                             >
                                 <X className="w-3 h-3" />
                             </button>
@@ -179,14 +191,17 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             className="hidden"
                             id={uniqueId.current}
                         />
-                        <label 
-                            htmlFor={uniqueId.current}
-                            aria-disabled={uploading || disabled}
-                            className={`inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max ${(uploading || disabled) ? 'opacity-50 pointer-events-none' : ''}`}
+                        <button
+                            type="button"
+                            disabled={uploading || disabled}
+                            aria-label={cropShape === 'circle' ? (uploading ? 'Processing portrait' : 'Choose portrait image') : (uploading ? 'Processing image' : 'Choose story cover image')}
+                            onClick={() => fileInputRef.current?.click()}
+                            ref={chooseImageButton}
+                            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:opacity-50"
                         >
                             {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4" />}
                             {uploading ? 'Processing...' : 'Choose Image'}
-                        </label>
+                        </button>
                         <p className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
                         
                         {uploading && (
@@ -217,7 +232,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     file={cropFile}
                     aspectRatio={aspectRatio}
                     cropShape={cropShape}
-                    contextLabel={label}
+                    contextLabel={cropContextLabel || label || 'image'}
                     onConfirm={handleCropConfirm}
                     onCancel={handleCropCancel}
                 />

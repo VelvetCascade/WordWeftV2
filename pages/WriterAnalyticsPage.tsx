@@ -5,6 +5,8 @@ import { formatRate, normalizeDailyTrend } from '../utils/writerAnalytics';
 import { navigatePath } from '../utils/navigation';
 import '../styles/writer-experience.css';
 
+const nextChapterReachFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+
 const EMPTY_ANALYTICS: WriterAnalytics = {
     summary: {
         uniqueReaders: 0,
@@ -26,10 +28,15 @@ const EMPTY_ANALYTICS: WriterAnalytics = {
 export const WriterAnalyticsPage: React.FC = () => {
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
+    const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
     const [storyOptions, setStoryOptions] = useState<WriterStoryAnalytics[]>([]);
+    const [storyListState, setStoryListState] = useState<'idle' | 'loading' | 'failed' | 'ready'>('idle');
+    const [storyListAttempt, setStoryListAttempt] = useState(0);
+    const storyListReady = storyListState === 'ready';
     const [selectedBookId, setSelectedBookId] = useState(() => new URLSearchParams(window.location.search).get('book') || '');
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
+    const [unavailableStoryId, setUnavailableStoryId] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
 
     useEffect(() => {
@@ -40,31 +47,55 @@ export const WriterAnalyticsPage: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (!selectedBookId || storyOptions.length) return;
+        if (!selectedBookId || storyListReady) return;
         let active = true;
-        api.getWriterAnalytics().then(result => { if (active) setStoryOptions(result.stories); }).catch(() => {});
+        setStoryListState('loading');
+        api.getWriterAnalytics().then(result => {
+            if (!active) return;
+            setStoryOptions(result.stories);
+            setStoryListState('ready');
+        }).catch(() => { if (active) setStoryListState('failed'); });
         return () => { active = false; };
-    }, [selectedBookId, refreshKey]);
+    }, [selectedBookId, refreshKey, storyListAttempt, storyListReady]);
 
     useEffect(() => {
         let active = true;
         setIsLoading(true);
         setError('');
+        setUnavailableStoryId('');
         api.getWriterAnalytics(selectedBookId || undefined)
             .then(result => {
                 if (!active) return;
                 setAnalytics(result);
                 setLoadedBookId(selectedBookId);
-                setStoryOptions(previous => selectedBookId && previous.length ? previous : result.stories);
+                setLastLoadedAt(new Date().toISOString());
+                if (!selectedBookId) {
+                    setStoryOptions(result.stories);
+                    setStoryListState('ready');
+                } else {
+                    setStoryOptions(previous => previous.length ? previous : result.stories);
+                }
             })
             .catch(failure => {
-                if (active) setError(failure instanceof Error ? failure.message : 'Could not load analytics.');
+                if (!active) return;
+                if (selectedBookId && failure instanceof api.ApiError && (failure.status === 403 || failure.status === 404)) {
+                    setUnavailableStoryId(selectedBookId);
+                    return;
+                }
+                setError(failure instanceof Error ? failure.message : 'Could not load analytics.');
             })
             .finally(() => active && setIsLoading(false));
         return () => { active = false; };
     }, [selectedBookId, refreshKey]);
 
     const trend = useMemo(() => normalizeDailyTrend(analytics.dailyTrend, 14), [analytics.dailyTrend]);
+    const lastChapterNumberByBook = useMemo(() => {
+        const finalChapters = new Map<string, number>();
+        for (const row of analytics.chapterFunnel) {
+            finalChapters.set(row.bookId, Math.max(finalChapters.get(row.bookId) ?? 0, row.chapterNumber));
+        }
+        return finalChapters;
+    }, [analytics.chapterFunnel]);
     const maxTrendValue = Math.max(1, ...trend.map(point => Math.max(point.readers, point.views)));
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
     const releasesByDate = useMemo(() => {
@@ -75,6 +106,9 @@ export const WriterAnalyticsPage: React.FC = () => {
         });
         return releases;
     }, [analytics.releaseMarkers]);
+    const hasVisibleRelease = trend.some(point => releasesByDate.has(point.date));
+
+    const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
 
     return (
         <div className="ww-writer-analytics" aria-busy={isLoading}>
@@ -94,9 +128,21 @@ export const WriterAnalyticsPage: React.FC = () => {
                 </label>
                 <button className="ww-analytics-refresh" onClick={() => setRefreshKey(value => value + 1)} disabled={isLoading}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
             </header>
-            <div className="ww-analytics-feedback" aria-live="polite">{isLoading && <p role="status">Gathering your reader signals…</p>}{error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}</div>
+            <div className="ww-analytics-feedback" aria-live="polite">
+                {isLoading && <p role="status">Gathering your reader signals…</p>}
+                {selectedBookId && storyListState === 'failed' && <p role="alert">The full story list could not load. <button type="button" onClick={() => setStoryListAttempt(value => value + 1)}>Retry story list</button></p>}
+                {selectedBookId && storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
+                {error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}
+                {error && lastLoadedAt && loadedBookId === selectedBookId && storyOptions.length > 0 && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time>.</p>}
+            </div>
 
-            {!isLoading && !error && storyOptions.length === 0 ? (
+            {storyUnavailable ? (
+                <section className="ww-analytics-empty" role="status">
+                    <h2>Statistics are unavailable for this story.</h2>
+                    <p>You can still view statistics for your other stories.</p>
+                    <button type="button" onClick={() => { const params = new URLSearchParams(window.location.search); params.delete('book'); navigatePath(`/write/analytics${params.size ? `?${params}` : ''}`); }}>View all stories</button>
+                </section>
+            ) : !isLoading && !error && storyOptions.length === 0 ? (
                 <section className="ww-analytics-empty">
                     <span>01</span>
                     <h2>Publish your first story to begin.</h2>
@@ -108,7 +154,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                     <section className="ww-analytics-summary" aria-label="Analytics summary">
                         <MetricCard label="Unique readers" value={analytics.summary.uniqueReaders.toLocaleString()} note="distinct readers in the last 400 days, plus saved progress" />
                         <MetricCard label="Chapter views" value={analytics.summary.views.toLocaleString()} note="all-time chapter opens" />
-                        <MetricCard label="Completion" value={formatRate(analytics.summary.completionRate)} note={`${analytics.summary.completedReaders} distinct readers reached 90% of a story`} />
+                        <MetricCard label="Completion" value={analytics.summary.uniqueReaders > 0 ? formatRate(analytics.summary.completionRate) : '—'} note={analytics.summary.uniqueReaders > 0 ? `${analytics.summary.completedReaders} distinct readers reached 90% of a story` : 'No recorded readers to calculate a completion rate.'} />
                         <MetricCard label="Returning readers" value={analytics.summary.returningReaders.toLocaleString()} note="reached two or more chapters" />
                     </section>
 
@@ -116,12 +162,12 @@ export const WriterAnalyticsPage: React.FC = () => {
 
                     <section className="ww-analytics-panel ww-trend-panel">
                         <div className="ww-analytics-panel-head">
-                            <div><span>Last 14 days</span><h2>Reader momentum</h2></div>
-                            <div className="ww-trend-legend"><i /><span>Readers</span><i /><span>Views</span></div>
+                            <div><span>Last 14 days · UTC</span><h2>Reader momentum</h2></div>
+                            <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>
                         </div>
                         <div className="ww-trend-chart-frame">
                         <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value}>{value.toLocaleString()}</span>)}</div>
-                        <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days: ${trend.reduce((sum, point) => sum + point.views, 0).toLocaleString()} chapter views. Daily values are in the table below.`}>
+                        <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${trend.reduce((sum, point) => sum + point.views, 0).toLocaleString()} chapter views. Daily values are in the table below.`}>
                             {trend.map((point, index) => {
                                 const releases = releasesByDate.get(point.date) || [];
                                 return (
@@ -138,27 +184,27 @@ export const WriterAnalyticsPage: React.FC = () => {
                             })}
                         </div>
                         </div>
-                        <details className="ww-trend-data"><summary>View daily data · {trend.reduce((sum, point) => sum + point.views, 0).toLocaleString()} views in this period</summary><table><caption className="sr-only">Reader activity in the last fourteen days</caption><thead><tr><th scope="col">Date</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead><tbody>{trend.map(point => <tr key={point.date}><th scope="row">{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</th><td>{point.readers.toLocaleString()}</td><td>{point.views.toLocaleString()}</td><td>{(releasesByDate.get(point.date) || []).join(', ') || '—'}</td></tr>)}</tbody></table></details>
-                        {analytics.summary.uniqueReaders === 0 && (
-                            <p className="ww-analytics-honest-empty">No reader events yet. Share a published story; this chart starts filling as chapters are opened.</p>
+                        <details className="ww-trend-data"><summary>View daily data · {trend.reduce((sum, point) => sum + point.views, 0).toLocaleString()} views in this period</summary><table><caption className="sr-only">Reader activity in the last fourteen days</caption><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead><tbody>{trend.map(point => <tr key={point.date}><th scope="row">{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</th><td>{point.readers.toLocaleString()}</td><td>{point.views.toLocaleString()}</td><td>{(releasesByDate.get(point.date) || []).join(', ') || '—'}</td></tr>)}</tbody></table></details>
+                        {!trend.some(point => point.readers > 0 || point.views > 0) && (
+                            <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last 14 days.</p>
                         )}
                     </section>
 
                     <div className="ww-analytics-grid">
                         <section className="ww-analytics-panel ww-funnel-panel">
-                            <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2>Where readers continue</h2></div></div>
+                            <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2>How far readers reach</h2></div></div>
                             {analytics.chapterFunnel.length ? (
                                 <div className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" tabIndex={0}>
                                     <table className="ww-funnel-table">
-                                        <thead><tr><th scope="col">Chapter</th><th scope="col">Reached</th><th scope="col">Views</th><th scope="col">Finished</th><th scope="col">Continued</th><th scope="col">Signals</th></tr></thead>
+                                        <thead><tr><th scope="col">Chapter</th><th scope="col">Reached</th><th scope="col">Views</th><th scope="col">Finished</th><th scope="col">Next-chapter reach</th><th scope="col">Signals</th></tr></thead>
                                         <tbody>
                                             {analytics.chapterFunnel.map(row => (
                                                 <tr key={`${row.bookId}-${row.chapterId}`}>
                                                     <th scope="row"><small>{String(row.chapterNumber).padStart(2, '0')}</small><span className="ww-funnel-chapter"><strong title={row.title}>{row.title}</strong>{!selectedBookId && <small className="ww-funnel-story" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></th>
                                                     <td>{row.reachedReaders}</td>
                                                     <td>{row.views}</td>
-                                                    <td>{formatRate(row.completionRate)}</td>
-                                                    <td>{row.continuationRate > 0 ? formatRate(row.continuationRate) : '—'}</td>
+                                                    <td>{row.reachedReaders > 0 ? formatRate(row.completionRate) : '—'}</td>
+                                                    <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) && Number.isFinite(row.continuationRate) ? nextChapterReachFormat.format(row.continuationRate / 100) : '—'}</td>
                                                     <td>{row.likes} {row.likes === 1 ? 'like' : 'likes'} · {row.comments} {row.comments === 1 ? 'comment' : 'comments'}</td>
                                                 </tr>
                                             ))}
@@ -166,6 +212,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                                     </table>
                                 </div>
                             ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
+                            {analytics.chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Finished means no recorded readers reached that chapter. Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.</p>}
                         </section>
 
                         <aside className="ww-analytics-side">

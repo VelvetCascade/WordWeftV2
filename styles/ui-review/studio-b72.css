@@ -1,0 +1,11 @@
+/* Put table editing actions on visible rows rather than behind a sideways swipe. */
+@media (max-width: 560px) {
+  .ww-writer-v2 .ww-editor-paper .rte-table-toolbar {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .ww-writer-v2 .ww-editor-paper .rte-table-toolbar button {
+    min-height: 44px;
+  }
+}

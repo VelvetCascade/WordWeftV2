@@ -43,33 +43,38 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     if (!notification) return null;
     const { actor, message } = notificationCopy(notification);
 
-    const handleClick = () => {
-        onDismiss();
-        const postId = communityNotificationPostId(notification);
-        if (postId) { onNavigate({ name: 'community-post', postId }); return; }
-        // Navigate based on type
+    const postId = communityNotificationPostId(notification);
+    const destination = (): Page | null => {
+        if (postId) return { name: 'community-post', postId };
         switch (notification.type) {
             case 'NEW_FOLLOWER':
-                onNavigate({ name: 'author', authorId: notification.entityId });
-                break;
+                return notification.entityId ? { name: 'author', authorId: notification.entityId } : null;
+            case 'AUTHOR_NEW_CHAPTER': {
+                const bookId = notification.metadata?.bookId;
+                const chapterId = notification.metadata?.chapterId || notification.entityId;
+                if (!bookId) return null;
+                return chapterId
+                    ? { name: 'reader', bookId, chapterId, chapterIndex: -1 }
+                    : { name: 'book-details', bookId };
+            }
             case 'NEW_COMMENT':
             case 'COMMENT_REPLY':
-            case 'AUTHOR_NEW_CHAPTER':
-                if (notification.metadata?.bookId) {
-                    onNavigate({ name: 'book-details', bookId: notification.metadata.bookId });
-                }
-                break;
+                return notification.metadata?.bookId ? { name: 'book-details', bookId: notification.metadata.bookId } : null;
             case 'AUTHOR_NEW_STORY':
             case 'BOOK_UPDATE':
-                onNavigate({ name: 'book-details', bookId: notification.entityId });
-                break;
+                return notification.entityId ? { name: 'book-details', bookId: notification.entityId } : null;
+            default:
+                return null;
         }
     };
+    const target = destination();
+    const Body = target ? 'button' : 'div';
 
     return (
             <div className="ww-notification-toast" data-visible={isVisible}>
-            <button type="button" className="ww-notification-toast-open" aria-label={`Open notification: ${actor ? actor + ' ' : ''}${message}`}
-                onClick={handleClick}
+            <Body type={target ? 'button' : undefined} className="ww-notification-toast-open"
+                aria-label={target ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : undefined}
+                onClick={target ? () => { onDismiss(); onNavigate(target); } : undefined}
             >
                 {/* Icon / Avatar */}
                 {notification.metadata?.actorAvatar ? (
@@ -88,7 +93,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 <span className="ww-notification-toast-copy" role="status">
                     {actor && <strong>{actor} </strong>}{message}
                 </span>
-            </button>
+            </Body>
 
                 {/* Close button */}
                 <button

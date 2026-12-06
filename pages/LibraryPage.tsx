@@ -12,18 +12,53 @@ import {
     XMarkIcon,
 } from '../components/icons/Icons';
 import * as api from '../api/client';
-import { openReaderFromStory } from '../utils/navigation';
+import { navigatePath, openReaderFromStory } from '../utils/navigation';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { hasNewReleasedChapter, nextUnreadChapterIndex } from '../utils/readingTools';
 import { useDialog } from '../hooks/useDialog';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+
+// Library's local book filter should find Latin titles even without typed accents.
+const normalizeLibrarySearch = (value: string) => value.toLocaleLowerCase().normalize('NFD')
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
 
 type LibrarySort = 'recent' | 'title' | 'progress';
 type LibraryView = 'reading' | 'saved' | 'finished' | 'caughtup' | 'updates' | 'all';
+type LibraryEntryState = { userId: string; shelfId: string; view: LibraryView; query: string; sort: LibrarySort; shelfQuery: string; visibleCount: number };
+const libraryViews = new Set<LibraryView>(['reading', 'saved', 'finished', 'caughtup', 'updates', 'all']);
+const librarySorts = new Set<LibrarySort>(['recent', 'title', 'progress']);
+
+function readLibraryEntry(user: User): LibraryEntryState | null {
+    const entry = readHistoryState().wordWeftLibrary as Partial<LibraryEntryState> | undefined;
+    if (!entry || entry.userId !== user.id || !entry.view || !libraryViews.has(entry.view)) return null;
+    return {
+        userId: user.id,
+        shelfId: typeof entry.shelfId === 'string' && user.library.some(shelf => shelf.id === entry.shelfId) ? entry.shelfId : 'all',
+        view: entry.view,
+        query: typeof entry.query === 'string' ? entry.query : '',
+        sort: entry.sort && librarySorts.has(entry.sort) ? entry.sort : 'recent',
+        shelfQuery: typeof entry.shelfQuery === 'string' ? entry.shelfQuery : '',
+        visibleCount: typeof entry.visibleCount === 'number' && Number.isSafeInteger(entry.visibleCount)
+            ? Math.max(LIBRARY_BATCH_SIZE, entry.visibleCount) : LIBRARY_BATCH_SIZE,
+    };
+}
 
 const isMatureBook = (book: LibraryBook | Book) => (
     !!(book.isMature || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21')
 );
+
+function libraryStoryHref(book: LibraryBook, progress?: BookProgress) {
+    const story = `/book/${encodeURIComponent(book.id)}`;
+    const index = resumeChapterIndex(book.chapters, progress);
+    return index === null ? story : `${story}/chapter/${encodeURIComponent(book.chapters[index].id)}`;
+}
+
+function openLibraryStory(event: React.MouseEvent<HTMLAnchorElement>, open: () => void) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    open();
+}
 
 const LibraryBookCard: React.FC<{
     book: LibraryBook;
@@ -31,67 +66,150 @@ const LibraryBookCard: React.FC<{
     onOpen: (book: LibraryBook) => void;
     onRemove: (bookId: string) => void;
     onRestart: (bookId: string) => void;
-    selecting: boolean; selected: boolean; onSelect: (id: string) => void;
-}> = ({ book, progressInfo, onOpen, onRemove, onRestart, selecting, selected, onSelect }) => {
+    selecting: boolean; selected: boolean; selectionBusy: boolean; onSelect: (id: string) => void;
+}> = ({ book, progressInfo, onOpen, onRemove, onRestart, selecting, selected, selectionBusy, onSelect }) => {
     const isCompleted = isReadingFinished(book.chapters, progressInfo);
-    const hasStarted = book.progress > 0 || Object.values(progressInfo?.chapters ?? {}).some(chapter => chapter.progress > 0);
+    const publishedCount = book.chapters.filter(chapter => chapter.status === 'published').length;
+    const hasStarted = publishedCount > 0 && (book.progress > 0 || Object.values(progressInfo?.chapters ?? {}).some(chapter => chapter.progress > 0));
     const chapterIndex = resumeChapterIndex(book.chapters, progressInfo) ?? 0;
     const chapter = book.chapters[chapterIndex];
-    const actionLabel = isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
+    const href = libraryStoryHref(book, progressInfo);
+    const actionLabel = !publishedCount ? 'Story details' : isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
     return (
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
-            {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {book.title}</span></label>}
-            <button type="button" className="ww-library-book-cover" onClick={() => onOpen(book)} aria-label={`${actionLabel}: ${book.title}`}><ResilientImage src={book.coverUrl} alt={book.title} fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></button>
-            <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres[0] || 'A WordWeft story'}</span><button type="button" className="ww-library-book-title" onClick={() => onOpen(book)}><h3>{book.title}</h3></button><p className="ww-library-book-author">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary">{book.summary || book.description}</p>
-                {isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `Chapter ${chapterIndex + 1}: ${chapter.title}` : 'Reading in progress'} · {Math.round(book.progress)}% read</p></div> : <p className="ww-library-book-chapters">{book.chapters.filter(chapter => chapter.status === 'published').length} published {book.chapters.filter(chapter => chapter.status === 'published').length === 1 ? 'chapter' : 'chapters'} · Saved for later</p>}
+            {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {book.title}</span></label>}
+            <a className="ww-library-book-cover" href={href} onClick={event => openLibraryStory(event, () => onOpen(book))} aria-label={`${actionLabel}: ${book.title}`}><ResilientImage src={book.coverUrl} alt={book.title} fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></a>
+            <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres[0] || 'A WordWeft story'}</span><a className="ww-library-book-title" href={href} onClick={event => openLibraryStory(event, () => onOpen(book))}><h3>{book.title}</h3></a><p className="ww-library-book-author">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary">{book.summary || book.description}</p>
+                {isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `Chapter ${chapterIndex + 1}${chapter.title?.trim() ? `: ${chapter.title}` : ''}` : 'Reading in progress'} · {Math.round(book.progress)}% read</p></div> : <p className="ww-library-book-chapters">{publishedCount ? `${publishedCount} published ${publishedCount === 1 ? 'chapter' : 'chapters'}` : 'Chapters coming soon'} · Saved for later</p>}
             </div>
             {hasNewReleasedChapter(book.chapters, progressInfo) && <span className="ww-library-update-badge">New chapter released</span>}
             {hasStarted && !isCompleted && <p className="ww-library-next-unread">Next unread: chapter {nextUnreadChapterIndex(book.chapters, progressInfo) + 1}</p>}
-            <div className="ww-library-book-actions"><button type="button" onClick={() => onOpen(book)} className="ww-library-book-open" aria-label={`${actionLabel}: ${book.title}`}><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></button><div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${book.title} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${book.title}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
+            <div className="ww-library-book-actions"><a href={href} onClick={event => openLibraryStory(event, () => onOpen(book))} className="ww-library-book-open" aria-label={`${actionLabel}: ${book.title}`}><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></a><div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${book.title} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${book.title}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
         </article>
     );
 };
 
 
+const LIBRARY_BATCH_SIZE = 20;
+const LIBRARY_SELECTION_LIMIT = 100;
+type PendingPublicAdd = { shelfId: string; shelfName: string; bookIds: string[]; newCount: number };
+
 export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => void }> = ({ user, onUserUpdate }) => {
     const [allProgress, setAllProgress] = useState<Record<string, BookProgress>>({});
-    const [activeShelfId, setActiveShelfId] = useState('all');
-    const [activeView, setActiveView] = useState<LibraryView>('reading');
+    const [entry] = useState(() => readLibraryEntry(user));
+    const [activeShelfId, setActiveShelfId] = useState(entry?.shelfId ?? 'all');
+    const [activeView, setActiveView] = useState<LibraryView>(entry?.view ?? 'reading');
+    const viewChosen = React.useRef(!!entry);
+    const chooseView = (view: LibraryView) => { viewChosen.current = true; setActiveView(view); };
     const [isProgressLoading, setIsProgressLoading] = useState(true);
-    const [query, setQuery] = useState('');
-    const [sort, setSort] = useState<LibrarySort>('recent');
-    const [visibleBookCount, setVisibleBookCount] = useState(20);
+    const [query, setQuery] = useState(entry?.query ?? '');
+    const bookSearchInputRef = React.useRef<HTMLInputElement>(null);
+    const [sort, setSort] = useState<LibrarySort>(entry?.sort ?? 'recent');
+    const [visibleBookCount, setVisibleBookCount] = useState(entry?.visibleCount ?? LIBRARY_BATCH_SIZE);
+    const libraryBookListRef = React.useRef<HTMLDivElement>(null);
+    const nextFocusedBookIndex = React.useRef<number | null>(null);
+    React.useLayoutEffect(() => {
+        const index = nextFocusedBookIndex.current;
+        if (index === null) return;
+        nextFocusedBookIndex.current = null;
+        const newCard = libraryBookListRef.current?.children.item(index);
+        const firstControl = newCard?.querySelector<HTMLElement>('input[type="checkbox"], .ww-library-book-cover');
+        firstControl?.focus();
+    }, [visibleBookCount]);
     const [loadError, setLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
     const [isCreateShelfOpen, setIsCreateShelfOpen] = useState(false);
     const [newShelfName, setNewShelfName] = useState('');
     const [isCreatingShelf, setIsCreatingShelf] = useState(false);
     const [actionError, setActionError] = useState('');
+    const [createShelfError, setCreateShelfError] = useState('');
     const [actionStatus, setActionStatus] = useState('');
+    const [createdShelf, setCreatedShelf] = useState<{ id: string; name: string } | null>(null);
+    const shelfSelectorRef = React.useRef<HTMLSelectElement>(null);
     const [newShelfVisibility, setNewShelfVisibility] = useState<'PRIVATE'|'PUBLIC'>('PRIVATE');
-    const [shelfQuery, setShelfQuery] = useState('');
+    const [shelfQuery, setShelfQuery] = useState(entry?.shelfQuery ?? '');
+    useEffect(() => {
+        if (window.location.pathname !== '/library') return;
+        updateHistoryState({ wordWeftLibrary: { userId: user.id, shelfId: activeShelfId, view: activeView, query, sort, shelfQuery, visibleCount: visibleBookCount } });
+    }, [user.id, activeShelfId, activeView, query, sort, shelfQuery, visibleBookCount]);
+    const shelfSearchRef = React.useRef<HTMLInputElement>(null);
     const [isOrganizing, setIsOrganizing] = useState(false);
     const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
+    const selectionLimitReached = selectedBooks.size >= LIBRARY_SELECTION_LIMIT;
     const [bulkShelfId, setBulkShelfId] = useState('');
-    const [bulkBusy, setBulkBusy] = useState(false);
+    const [bulkAction, setBulkAction] = useState<{ kind: 'ADD' | 'REMOVE' | 'PUBLIC' | 'PRIVATE'; shelfId: string } | null>(null);
+    const bulkBusy = bulkAction !== null;
+    const [pendingPublicAdd, setPendingPublicAdd] = useState<PendingPublicAdd | null>(null);
+    const [publicAddError, setPublicAddError] = useState('');
+    const [pendingShelfRemoval, setPendingShelfRemoval] = useState<Pick<PendingPublicAdd, 'shelfId' | 'shelfName' | 'bookIds'> | null>(null);
+    const [shelfRemovalError, setShelfRemovalError] = useState('');
+    const [pendingPublicShelfId, setPendingPublicShelfId] = useState<string | null>(null);
+    const [publicShelfError, setPublicShelfError] = useState('');
     const customShelves = (user.library ?? []).filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List').sort((a,b) => a.name.localeCompare(b.name));
-    const toggleSelectedBook = (id: string) => setSelectedBooks(ids => { const next = new Set(ids); if (next.has(id)) next.delete(id); else if (next.size < 100) next.add(id); return next; });
-    const organizeSelected = async (operation: 'ADD'|'REMOVE') => {
-        if (!selectedBooks.size || !bulkShelfId || bulkBusy) return;
-        setBulkBusy(true); setActionError(''); setActionStatus('Saving shelf choices…');
-        try { onUserUpdate(await api.organizeLibraryBooks([...selectedBooks], bulkShelfId, operation)); setActionStatus(`${selectedBooks.size} ${selectedBooks.size === 1 ? 'story' : 'stories'} organized. Saved online.`); setSelectedBooks(new Set()); }
-        catch { setActionError('Your selected stories could not be organized. Your selection is still here; try again.'); setActionStatus(''); }
-        finally { setBulkBusy(false); }
+    const pendingPublicShelf = customShelves.find(shelf => shelf.id === pendingPublicShelfId);
+    const pendingPublicBookCount = pendingPublicShelf?.books.length ?? 0;
+    const targetShelfBooks = new Set(customShelves.find(shelf => shelf.id === bulkShelfId)?.books.map(book => book.id) ?? []);
+    const addableSelected = [...selectedBooks].filter(id => !targetShelfBooks.has(id));
+    const removableSelected = [...selectedBooks].filter(id => targetShelfBooks.has(id));
+    const toggleSelectedBook = (id: string) => { if (!bulkBusy) setSelectedBooks(ids => { const next = new Set(ids); if (next.has(id)) next.delete(id); else if (next.size < LIBRARY_SELECTION_LIMIT) next.add(id); return next; }); };
+    const organizeSelected = async (operation: 'ADD'|'REMOVE', confirmed?: Pick<PendingPublicAdd, 'shelfId' | 'bookIds'>) => {
+        const shelfId = confirmed?.shelfId ?? bulkShelfId;
+        const bookIds = confirmed?.bookIds ?? (operation === 'REMOVE' ? removableSelected : addableSelected);
+        if (!bookIds.length || !shelfId || bulkBusy) return;
+        setBulkAction({ kind: operation, shelfId }); setActionError(''); setPublicAddError(''); setShelfRemovalError(''); setActionStatus('Saving shelf choices…');
+        try {
+            onUserUpdate(await api.organizeLibraryBooks(bookIds, shelfId, operation));
+            setActionStatus(`${bookIds.length} ${bookIds.length === 1 ? 'story' : 'stories'} ${operation === 'ADD' ? 'added to shelf' : 'removed from shelf'}. Saved online.`);
+            setSelectedBooks(new Set());
+            setPendingPublicAdd(null);
+            setPendingShelfRemoval(null);
+        } catch {
+            const message = 'Your selected stories could not be organized. Your selection is still here; try again.';
+            if (confirmed && operation === 'REMOVE') setShelfRemovalError('The stories could not be removed. Your selection is still here; try again.');
+            else if (confirmed) setPublicAddError(message);
+            else setActionError(message);
+            setActionStatus('');
+        } finally { setBulkAction(null); }
     };
-    const changeShelfVisibility = async () => {
-        if (!activeShelf || bulkBusy) return;
-        setBulkBusy(true); setActionError('');
-        try { onUserUpdate(await api.toggleShelfVisibility(activeShelf.id, activeShelf.visibility === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC')); setActionStatus('Shelf visibility saved online.'); }
-        catch { setActionError('Shelf visibility could not be changed. Your existing privacy choice remains in place.'); }
-        finally { setBulkBusy(false); }
+    const removeSelectionFromShelf = () => {
+        const shelf = customShelves.find(item => item.id === bulkShelfId);
+        if (!shelf || !removableSelected.length || bulkBusy) return;
+        if (removableSelected.length === 1) { void organizeSelected('REMOVE'); return; }
+        setShelfRemovalError('');
+        setPendingShelfRemoval({ shelfId: shelf.id, shelfName: shelf.name, bookIds: removableSelected });
+    };
+    const addSelectionToShelf = () => {
+        const shelf = customShelves.find(item => item.id === bulkShelfId);
+        const newCount = addableSelected.length;
+        if (!shelf || newCount === 0 || bulkBusy) return;
+        if (shelf?.visibility === 'PUBLIC' && newCount > 0) {
+            setPublicAddError('');
+            setPendingPublicAdd({ shelfId: shelf.id, shelfName: shelf.name, bookIds: addableSelected, newCount });
+        } else {
+            void organizeSelected('ADD');
+        }
+    };
+    const changeShelfVisibility = async (shelfId: string, visibility: 'PUBLIC' | 'PRIVATE') => {
+        if (bulkBusy || !customShelves.some(shelf => shelf.id === shelfId)) return;
+        setBulkAction({ kind: visibility, shelfId }); setActionError(''); setPublicShelfError('');
+        try {
+            onUserUpdate(await api.toggleShelfVisibility(shelfId, visibility));
+            setPendingPublicShelfId(null);
+            setActionStatus('Shelf visibility saved online.');
+        } catch {
+            const message = 'Shelf visibility could not be changed. Your existing privacy choice remains in place.';
+            if (visibility === 'PUBLIC') setPublicShelfError(message);
+            else setActionError(message);
+        } finally { setBulkAction(null); }
     };
     const [libraryAction, setLibraryAction] = useState<{ kind: 'remove' | 'restart'; bookId: string } | null>(null);
     const [libraryActionBusy, setLibraryActionBusy] = useState(false);
+    const [libraryActionError, setLibraryActionError] = useState('');
+    const openLibraryAction = (kind: 'remove' | 'restart', bookId: string) => {
+        setLibraryActionError('');
+        setLibraryAction({ kind, bookId });
+    };
+    const [restartedBookId, setRestartedBookId] = useState<string | null>(null);
     const createShelfDialogRef = useDialog(isCreateShelfOpen, () => setIsCreateShelfOpen(false), !isCreatingShelf);
 
     useEffect(() => {
@@ -102,13 +220,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             .then(progress => {
                 if (!active) return;
                 setAllProgress(progress);
-                if (loadAttempt === 0) {
-                    const started = Object.entries(progress).filter(([, item]) => item.overallProgress > 0);
-                    const hasUnfinished = started.some(([bookId, item]) => {
-                        const book = user.library.flatMap(shelf => shelf.books).find(book => book.id === bookId);
-                        return book ? !isReadingFinished(book.chapters, item) : item.overallProgress < 100;
+                if (loadAttempt === 0 && !viewChosen.current) {
+                    const savedBooks = new Map(user.library.flatMap(shelf => shelf.books).map(book => [book.id, book]));
+                    const started = Object.entries(progress).flatMap(([id, item]) => {
+                        const book = savedBooks.get(id);
+                        return item.overallProgress > 0 && book?.chapters.some(chapter => chapter.status === 'published') ? [{ book, item }] : [];
                     });
-                    if (!hasUnfinished) setActiveView(started.length ? started.some(([bookId]) => user.library.flatMap(shelf => shelf.books).some(book => book.id === bookId && book.readingStatus === 'Completed')) ? 'finished' : 'caughtup' : 'saved');
+                    const hasUnfinished = started.some(({ book, item }) => !isReadingFinished(book.chapters, item));
+                    if (!hasUnfinished) setActiveView(started.length ? started.some(({ book }) => book.readingStatus === 'Completed') ? 'finished' : 'caughtup' : 'saved');
                 }
             })
             .catch(() => { if (active) setLoadError('Your reading progress could not be loaded.'); })
@@ -144,7 +263,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             ...shelf,
             books: shelf.books
                 .filter(book => matureContentAllowed || !isMatureBook(book))
-                .map(book => ({ ...book, progress: allProgress[book.id]?.overallProgress ?? 0 })),
+                .map(book => ({
+                    ...book,
+                    // Keep historical data, but don’t offer Continue for an unavailable manuscript.
+                    progress: book.chapters.some(chapter => chapter.status === 'published') ? allProgress[book.id]?.overallProgress ?? 0 : 0,
+                })),
         })), [user.library, allProgress, matureContentAllowed]);
 
     const allBooks = useMemo(() => {
@@ -161,45 +284,84 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     }, [shelves, allBooks]);
 
     const activeShelf = navigationShelves.find(shelf => shelf.id === activeShelfId) ?? navigationShelves[0];
+    const normalizedShelfQuery = shelfQuery.trim().toLocaleLowerCase();
+    const shelfNameMatches = (shelf: Shelf) => shelf.name.toLocaleLowerCase().includes(normalizedShelfQuery);
+    const hasNoShelfMatches = Boolean(normalizedShelfQuery) && !navigationShelves.some(shelf => shelf.id !== 'all' && shelfNameMatches(shelf));
+    const booksByView = useMemo(() => {
+        const groups: Record<LibraryView, LibraryBook[]> = { all: [], reading: [], saved: [], finished: [], caughtup: [], updates: [] };
+        for (const book of activeShelf.books) {
+            const progress = allProgress[book.id];
+            const finished = isReadingFinished(book.chapters, progress);
+            groups.all.push(book);
+            if (finished) groups[book.readingStatus === 'Completed' ? 'finished' : 'caughtup'].push(book);
+            else if (book.progress > 0) groups.reading.push(book);
+            if (book.progress === 0) groups.saved.push(book);
+            if (hasNewReleasedChapter(book.chapters, progress)) groups.updates.push(book);
+        }
+        return groups;
+    }, [activeShelf, allProgress]);
+    const searchWords = useMemo(() => normalizeLibrarySearch(query.trim()).split(/\s+/).filter(Boolean), [query]);
+    const matchingShelfIds = useMemo(() => searchWords.length ? new Set(booksByView.all.filter(book => {
+        const searchable = normalizeLibrarySearch([book.title, book.author.name, ...(book.genres ?? [])].join(' '));
+        return searchWords.every(word => searchable.includes(word));
+    }).map(book => book.id)) : null, [booksByView.all, searchWords]);
     const filteredBooks = useMemo(() => {
-        const normalizedQuery = query.trim().toLocaleLowerCase();
-        const selected = (activeShelf?.books ?? []).filter(book => activeView === 'all' || (activeView === 'updates' ? hasNewReleasedChapter(book.chapters, allProgress[book.id]) : activeView === 'caughtup' ? book.readingStatus !== 'Completed' && isReadingFinished(book.chapters, allProgress[book.id]) : activeView === 'finished' ? book.readingStatus === 'Completed' && isReadingFinished(book.chapters, allProgress[book.id]) : activeView === 'reading' ? book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id]) : book.progress === 0));
-        const filtered = normalizedQuery
-            ? selected.filter(book => [book.title, book.author.name, ...(book.genres ?? [])].join(' ').toLocaleLowerCase().includes(normalizedQuery))
-            : selected;
+        const selected = booksByView[activeView];
+        const filtered = matchingShelfIds ? selected.filter(book => matchingShelfIds.has(book.id)) : selected;
         return [...filtered].sort((left, right) => {
             if (sort === 'title') return left.title.localeCompare(right.title);
             if (sort === 'progress') return right.progress - left.progress;
-            return new Date(right.addedDate || 0).getTime() - new Date(left.addedDate || 0).getTime();
+            const leftAdded = new Date(left.addedDate ?? '').getTime();
+            const rightAdded = new Date(right.addedDate ?? '').getTime();
+            const leftKnown = Number.isFinite(leftAdded);
+            const rightKnown = Number.isFinite(rightAdded);
+            if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
+            return leftKnown && rightKnown ? rightAdded - leftAdded : 0;
         });
-    }, [activeShelf, activeView, query, sort, allProgress]);
+    }, [booksByView, activeView, matchingShelfIds, sort]);
 
-    useEffect(() => setVisibleBookCount(20), [activeShelfId, activeView, query, sort]);
+    const listFilters = JSON.stringify([activeShelfId, activeView, query, sort]);
+    const previousListFilters = React.useRef(listFilters);
+    useEffect(() => {
+        if (previousListFilters.current === listFilters) return;
+        previousListFilters.current = listFilters;
+        setVisibleBookCount(LIBRARY_BATCH_SIZE);
+    }, [listFilters]);
 
-    const inProgressCount = allBooks.filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).length;
-    const completedCount = allBooks.filter(book => book.readingStatus === 'Completed' && isReadingFinished(book.chapters, allProgress[book.id])).length;
-    const caughtUpCount = allBooks.filter(book => book.readingStatus !== 'Completed' && isReadingFinished(book.chapters, allProgress[book.id])).length;
-    const updatesCount = allBooks.filter(book => hasNewReleasedChapter(book.chapters, allProgress[book.id])).length;
 
     const openBook = (book: LibraryBook) => {
         const progress = allProgress[book.id];
         const chapterIndex = resumeChapterIndex(book.chapters, progress);
-        if (chapterIndex === null) return;
+        if (chapterIndex === null) {
+            navigatePath(`/book/${encodeURIComponent(book.id)}`);
+            return;
+        }
         openReaderFromStory(book.id, chapterIndex, book.chapters[chapterIndex]?.id);
+    };
+
+    const openCreateShelf = () => {
+        setCreatedShelf(null);
+        setNewShelfName('');
+        setNewShelfVisibility('PRIVATE');
+        setCreateShelfError('');
+        setIsCreateShelfOpen(true);
     };
 
     const createShelf = async () => {
         const name = newShelfName.trim();
         if (!name || isCreatingShelf) return;
         setIsCreatingShelf(true);
-        setActionError('');
+        setCreateShelfError('');
         try {
+            const previousIds = new Set(user.library.map(shelf => shelf.id));
             const updatedUser = await api.createShelf(user.id, name, newShelfVisibility);
+            const added = updatedUser.library.filter(shelf => !previousIds.has(shelf.id) && shelf.name === name);
+            setCreatedShelf(added.length === 1 ? { id: added[0].id, name: added[0].name } : null);
             onUserUpdate(updatedUser);
             setNewShelfName(''); setNewShelfVisibility('PRIVATE'); setActionStatus('Shelf created. Saved online.');
             setIsCreateShelfOpen(false);
         } catch {
-            setActionError('The shelf could not be created. Please try again.');
+            setCreateShelfError('The shelf could not be created. Please try again.');
         } finally {
             setIsCreatingShelf(false);
         }
@@ -208,12 +370,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const runLibraryAction = async () => {
         if (!libraryAction || libraryActionBusy) return;
         setLibraryActionBusy(true);
-        setActionError('');
+        setLibraryActionError('');
+        setActionStatus('');
+        setRestartedBookId(null);
         try {
             if (libraryAction.kind === 'remove') {
                 onUserUpdate(await api.removeBookFromLibrary(user.id, libraryAction.bookId));
+                setActionStatus(pendingStoryTitle ? `“${pendingStoryTitle}” was removed from your library.` : 'The story was removed from your library.');
             } else {
                 await api.clearReadingProgress(user.id, libraryAction.bookId);
+                setRestartedBookId(libraryAction.bookId);
             }
             setAllProgress(current => {
                 const next = { ...current };
@@ -222,47 +388,146 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             });
             setLibraryAction(null);
         } catch {
-            setActionError(libraryAction.kind === 'remove' ? 'The book could not be removed.' : 'Reading progress could not be restarted.');
-            setLibraryAction(null);
+            setLibraryActionError(libraryAction.kind === 'remove' ? 'The book was not removed. You can try again.' : 'Reading progress could not be restarted. You can try again.');
         } finally {
             setLibraryActionBusy(false);
         }
     };
 
-    const savedCount = allBooks.filter(book => book.progress === 0).length;
-    const resumeBook = !isOrganizing && !query && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left,right) => Date.parse(allProgress[right.id]?.lastReadTimestamp ?? right.addedDate) - Date.parse(allProgress[left.id]?.lastReadTimestamp ?? left.addedDate))[0] : undefined;
+    const hasSavedStories = allBooks.some(book => book.progress === 0);
+    const savedStoriesOnThisShelf = booksByView.saved.length > 0;
+    const savedStoriesAction = activeShelf.id === 'all' ? 'Explore your saved stories'
+        : savedStoriesOnThisShelf ? 'Explore saved stories on this shelf' : 'Browse saved stories across all shelves';
+    const hasSearchQuery = Boolean(query.trim());
+    const searchMatchesOtherStatuses = activeView !== 'all' && filteredBooks.length === 0 && !!matchingShelfIds?.size;
+    const resumeBook = !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left, right) => {
+        const leftRead = Date.parse(allProgress[left.id]?.lastReadTimestamp ?? '');
+        const rightRead = Date.parse(allProgress[right.id]?.lastReadTimestamp ?? '');
+        const leftKnown = Number.isFinite(leftRead);
+        const rightKnown = Number.isFinite(rightRead);
+        if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
+        if (leftKnown && rightKnown) return rightRead - leftRead;
+        const leftAdded = Date.parse(left.addedDate);
+        const rightAdded = Date.parse(right.addedDate);
+        const leftAddedKnown = Number.isFinite(leftAdded);
+        const rightAddedKnown = Number.isFinite(rightAdded);
+        if (leftAddedKnown !== rightAddedKnown) return rightAddedKnown ? 1 : -1;
+        return leftAddedKnown && rightAddedKnown ? rightAdded - leftAdded : 0;
+    })[0] : undefined;
     const resumeProgress = resumeBook ? allProgress[resumeBook.id] : undefined;
     const resumeIndex = resumeBook ? resumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
     const resumeChapter = resumeBook?.chapters[resumeIndex];
+    const resumeChapterProgress = resumeChapter ? resumeProgress?.chapters?.[resumeChapter.id]?.progress ?? 0 : 0;
     const shelfBooks = resumeBook ? filteredBooks.filter(book => book.id !== resumeBook.id) : filteredBooks;
+    const renderedShelfBooks = shelfBooks.slice(0, visibleBookCount);
+    const shelfStatusEmptyState = activeShelf.books.length > 0
+        ? activeView === 'updates'
+            ? { title: 'No new chapters on this shelf.', detail: 'When a story here releases a new chapter after your last visit, it will show up here.' }
+            : activeView === 'caughtup'
+                ? { title: 'No stories caught up on this shelf.', detail: 'Ongoing stories appear here once you’ve read every released chapter.' }
+                : null
+        : null;
+    const visibleBookIds = new Set(renderedShelfBooks.map(book => book.id));
+    const hiddenSelectedCount = [...selectedBooks].filter(id => !visibleBookIds.has(id)).length;
 
-    const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><ResilientImage src={resumeBook.coverUrl} alt={resumeBook.title} fallbackLabel={resumeBook.title} variant="cover" className="ww-library-resume-cover" /><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2>{resumeBook.title}</h2><p>{resumeBook.author.name}{resumeChapter && <> · Chapter {resumeIndex + 1}<br />{resumeChapter.title}</>}</p><div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{Math.round(resumeBook.progress)}%</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, resumeBook.progress)}%` }} /></div><p>{completedChapterCount(resumeBook.chapters, resumeProgress)} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished · Your next chapter{resumeChapter ? ` · ${Math.round(resumeProgress?.chapters?.[resumeChapter.id]?.progress ?? 0)}% through this chapter` : ''}{resumeProgress?.pendingSync ? ' · Saved on this device; sync pending' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><button type="button" onClick={() => openBook(resumeBook)}>Continue{resumeChapter ? ` chapter ${resumeIndex + 1}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></button><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${resumeBook.title}`} title="Restart reading progress" onClick={() => setLibraryAction({ kind: 'restart', bookId: resumeBook.id })}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${resumeBook.title} from library`} title="Remove story from library" onClick={() => setLibraryAction({ kind: 'remove', bookId: resumeBook.id })}>Remove</button></div></div></section> : null;
+    const pendingStoryTitle = libraryAction ? allBooks.find(book => book.id === libraryAction.bookId)?.title : undefined;
+    const restartedBook = restartedBookId ? allBooks.find(book => book.id === restartedBookId) : undefined;
+    const restartChapterIndex = restartedBook ? resumeChapterIndex(restartedBook.chapters) : null;
+    const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><ResilientImage src={resumeBook.coverUrl} alt={resumeBook.title} fallbackLabel={resumeBook.title} variant="cover" className="ww-library-resume-cover" /><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2>{resumeBook.title}</h2><p>{resumeBook.author.name}{resumeChapter && <> · Chapter {resumeIndex + 1}{resumeChapter.title?.trim() && <><br />{resumeChapter.title}</>}</>}</p><div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{Math.round(resumeBook.progress)}%</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, resumeBook.progress)}%` }} /></div><p>{completedChapterCount(resumeBook.chapters, resumeProgress)} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished{resumeChapter ? resumeChapterProgress > 0 ? ` · ${Math.max(1, Math.round(resumeChapterProgress))}% through your current chapter` : ' · Your next chapter' : ''}{resumeProgress?.pendingSync ? ' · Saved on this device; sync pending' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><a className="ww-library-resume-open" href={libraryStoryHref(resumeBook, resumeProgress)} onClick={event => openLibraryStory(event, () => openBook(resumeBook))}>Continue{resumeChapter ? ` chapter ${resumeIndex + 1}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></a><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${resumeBook.title}`} title="Restart reading progress" onClick={() => openLibraryAction('restart', resumeBook.id)}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${resumeBook.title} from library`} title="Remove story from library" onClick={() => openLibraryAction('remove', resumeBook.id)}>Remove</button></div></div></section> : null;
 
     return (
         <div className="ww-reading-library-page ww-library-v2">
             <div className="ww-library-page-content">
                 <header className="ww-library-heading-v2"><div><span className="ww-page-eyebrow">Your reading space</span><h1>Your library</h1><p>Your next chapter is right where you left it.</p></div><a href="/category"><BookOpenIcon className="w-4 h-4" />Discover stories</a></header>
                 {!isProgressLoading && resumeCard}
-                {(loadError || actionError) && <div role="alert" className="ww-library-error"><span>{loadError || actionError}</span>{loadError ? <button type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button> : <button type="button" onClick={() => setActionError('')}>Dismiss</button>}</div>}
-                <nav className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: inProgressCount }, { id: 'saved', label: 'Saved', count: savedCount }, { id: 'finished', label: 'Finished', count: completedCount }, { id: 'caughtup', label: 'Caught up', count: caughtUpCount }, { id: 'updates', label: 'New chapters', count: updatesCount }, { id: 'all', label: 'All stories', count: allBooks.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} className={activeView === view.id ? 'is-active' : ''} onClick={() => setActiveView(view.id)}>{view.label}<span>{isProgressLoading ? '…' : view.count}</span></button>)}</nav>
-                <div className="ww-library-tools-v2"><label className="ww-library-filter-input"><SearchIcon className="w-4 h-4" /><span className="sr-only">Search your library</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your library" /></label><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelf.name.toLocaleLowerCase().includes(shelfQuery.toLocaleLowerCase())).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} ({shelf.books.length}){customShelves.some(item => item.id === shelf.id) ? shelf.visibility === 'PUBLIC' ? ' · Public' : ' · Private' : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={sort} onChange={event => setSort(event.target.value as LibrarySort)}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress">Reading progress</option></select></label><button type="button" className="ww-library-create-shelf" onClick={() => setIsCreateShelfOpen(true)}><PlusIcon className="w-4 h-4" />New shelf</button></div>
-                {customShelves.length > 6 && <label className="ww-library-shelf-search">Find a shelf<input type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} placeholder="Search shelf names" /></label>}
+                {loadError && <div role="alert" className="ww-library-error"><span>{loadError}</span><button type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button></div>}
+                {actionError && <div role="alert" className="ww-library-error"><span>{actionError}</span><button type="button" onClick={() => setActionError('')}>Dismiss</button></div>}
+                <nav className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span aria-label={view.id !== 'all' && loadError ? "Count unavailable" : undefined}>{view.id === 'all' ? view.count : loadError ? '–' : isProgressLoading ? '…' : view.count}</span></button>)}</nav>
+                <div className="ww-library-tools-v2"><label className="ww-library-filter-input"><SearchIcon className="w-4 h-4" /><span className="sr-only">Search your library</span><input ref={bookSearchInputRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your library" /></label><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} ({shelf.books.length}){customShelves.some(item => item.id === shelf.id) ? shelf.visibility === 'PUBLIC' ? ' · Public' : ' · Private' : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={sort} onChange={event => setSort(event.target.value as LibrarySort)}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress">Reading progress</option></select></label><button type="button" className="ww-library-create-shelf" onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
+                {customShelves.length > 6 && <>
+                    <label className="ww-library-shelf-search">Find a shelf<input ref={shelfSearchRef} type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} placeholder="Search shelf names" /></label>
+                    {hasNoShelfMatches && <div className="ww-library-shelf-no-match">
+                        <p role="status">No shelves match your search. Your current shelf hasn’t changed.</p>
+                        <button type="button" onClick={() => { setShelfQuery(''); shelfSearchRef.current?.focus(); }}>Clear shelf search</button>
+                    </div>}
+                </>}
                 <details className="ww-library-section-tools"><summary>Shelf tools</summary>
-                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" disabled={bulkBusy} onClick={changeShelfVisibility}>{activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
-                <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span>{selectedBooks.size} selected · Up to 100</span><label>Shelf<select value={bulkShelfId} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label><button type="button" disabled={!selectedBooks.size || !bulkShelfId || bulkBusy} onClick={() => organizeSelected('ADD')}>{bulkBusy ? 'Saving…' : 'Add to shelf'}</button><button type="button" disabled={!selectedBooks.size || !bulkShelfId || bulkBusy} onClick={() => organizeSelected('REMOVE')}>Remove from shelf</button></>}</div>
+                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" disabled={bulkBusy} onClick={() => {
+                    if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE');
+                    else { setPublicShelfError(''); setPendingPublicShelfId(activeShelf.id); }
+                }}>{bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PRIVATE' ? 'Making private…' : bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PUBLIC' ? 'Making public…' : activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
+                <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} outside this view` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT}`}</span><label>Shelf<select value={bulkShelfId} disabled={bulkBusy} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label><button type="button" disabled={!addableSelected.length || !bulkShelfId || bulkBusy} onClick={addSelectionToShelf}>{bulkAction?.kind === 'ADD' ? 'Adding to shelf…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId || bulkBusy} onClick={removeSelectionFromShelf}>{bulkAction?.kind === 'REMOVE' ? 'Removing from shelf…' : 'Remove from shelf'}</button>{bulkShelfId && selectedBooks.size > 0 && addableSelected.length === 0 && <p className="w-full text-sm">All selected stories are already on this shelf.</p>}{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
                 </details>
-                {actionStatus && <p className="ww-library-action-status" role="status">{actionStatus}</p>}
+                {actionStatus && <div className="ww-library-action-status"><p role="status">{actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
+                    setActiveShelfId(createdShelf.id);
+                    chooseView('all');
+                    setShelfQuery('');
+                    setQuery('');
+                    setCreatedShelf(null);
+                    if (event.detail === 0) shelfSelectorRef.current?.focus();
+                }}>Open {createdShelf.name}</button>}</div>}
+                {restartedBook && <div className="ww-library-restart-notice">
+                    <p role="status">Reading progress reset for “{restartedBook.title}”.</p>
+                    {restartChapterIndex !== null
+                        ? <button type="button" onClick={() => openReaderFromStory(restartedBook.id, restartChapterIndex, restartedBook.chapters[restartChapterIndex]?.id)}>Start from beginning</button>
+                        : <a href={`/book/${encodeURIComponent(restartedBook.id)}`}>Story details</a>}
+                </div>}
                 <main>
-                    {isProgressLoading ? <div className="ww-library-progress-loading" role="status"><span />Loading your reading place…</div> : <>
+                    {isProgressLoading ? <div className="ww-library-progress-loading" role="status"><span />Loading your reading place…</div> : loadError && activeView !== 'all' ? <section className="ww-library-empty-v2">
+                        <div><span className="ww-page-eyebrow">Reading progress unavailable</span><h2>This reading view couldn’t load.</h2><p>Your library stories are still available. Try loading your progress again, or browse all stories without progress filters.</p><button type="button" onClick={() => chooseView('all')}>Show all stories</button></div>
+                    </section> : <>
 
-                        {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2>{resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeShelf?.name ?? 'All stories'}</h2><span>{shelfBooks.length} {shelfBooks.length === 1 ? 'story' : 'stories'}</span></div><div className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{shelfBooks.slice(0, visibleBookCount).map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} onOpen={openBook} onRemove={bookId => setLibraryAction({ kind: 'remove', bookId })} onRestart={bookId => setLibraryAction({ kind: 'restart', bookId })} selecting={isOrganizing} selected={selectedBooks.has(book.id)} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={() => setVisibleBookCount(count => count + 20)}>Show 20 more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{query ? 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{query ? 'Try a different title, author, or genre.' : activeView === 'reading' && savedCount > 0 ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{query ? <button type="button" onClick={() => setQuery('')}>Clear search</button> : activeView === 'reading' && savedCount > 0 ? <button type="button" onClick={() => setActiveView('saved')}>Explore your saved stories</button> : <a href="/category">Find your next story</a>}</div></section>}
+                        {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2>{resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeShelf?.name ?? 'All stories'}</h2><span>{shelfBooks.length} {shelfBooks.length === 1 ? 'story' : 'stories'}</span></div><div ref={libraryBookListRef} className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{renderedShelfBooks.map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} onOpen={openBook} onRemove={bookId => openLibraryAction('remove', bookId)} onRestart={bookId => openLibraryAction('restart', bookId)} selecting={isOrganizing} selected={selectedBooks.has(book.id)} selectionBusy={bulkBusy || (selectionLimitReached && !selectedBooks.has(book.id))} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={event => {
+                            if (event.detail === 0) nextFocusedBookIndex.current = visibleBookCount;
+                            setVisibleBookCount(count => count + LIBRARY_BATCH_SIZE);
+                        }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount)} more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${hasSearchQuery ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{hasSearchQuery ? searchMatchesOtherStatuses ? 'No matches in this reading view.' : 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : shelfStatusEmptyState ? shelfStatusEmptyState.title : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{hasSearchQuery ? searchMatchesOtherStatuses ? 'Your search matches saved stories on this shelf under another reading status.' : 'Try a different title, author, or genre.' : shelfStatusEmptyState ? shelfStatusEmptyState.detail : activeView === 'reading' && hasSavedStories ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{hasSearchQuery ? <div className="flex flex-wrap gap-2">{searchMatchesOtherStatuses && <button type="button" onClick={() => chooseView('all')}>Search all stories on this shelf</button>}<button type="button" onClick={event => {
+                            setQuery('');
+                            if (event.detail === 0) bookSearchInputRef.current?.focus();
+                        }}>Clear search</button></div> : shelfStatusEmptyState ? <button type="button" onClick={() => chooseView('all')}>Show all stories</button> : activeView === 'reading' && hasSavedStories ? <button type="button" onClick={() => { if (!savedStoriesOnThisShelf) setActiveShelfId('all'); chooseView('saved'); }}>{savedStoriesAction}</button> : <a href="/category">Find your next story</a>}</div></section>}
                     </>}
                 </main>
             </div>
 
-            {isCreateShelfOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !isCreatingShelf) setIsCreateShelfOpen(false); }}><div ref={createShelfDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-shelf-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-dark-surface"><div className="mb-6 flex items-center justify-between"><div><span className="ww-page-eyebrow">Organize your reading</span><h2 id="create-shelf-title" className="mt-1 text-xl font-bold">Create a shelf</h2></div><button type="button" aria-label="Close create shelf dialog" onClick={() => setIsCreateShelfOpen(false)} className="grid min-h-11 min-w-11 place-items-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt"><XMarkIcon className="h-6 w-6" /></button></div><label className="block text-sm font-semibold">Shelf name<input autoFocus maxLength={60} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void createShelf(); }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><fieldset className="ww-shelf-visibility-options"><legend>Who can see this shelf?</legend><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your public profile</label></fieldset>{actionError && <p role="alert">{actionError}</p>}<div className="mt-6 flex gap-3"><button type="button" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="flex-1 rounded-xl bg-gray-100 py-3 font-bold dark:bg-dark-surface-alt">Cancel</button><button type="button" disabled={!newShelfName.trim() || isCreatingShelf} onClick={() => void createShelf()} className="flex-1 rounded-xl bg-accent py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{isCreatingShelf ? 'Creating…' : 'Create shelf'}</button></div></div></div>}
+            {isCreateShelfOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !isCreatingShelf) setIsCreateShelfOpen(false); }}><div ref={createShelfDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-shelf-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-dark-surface"><div className="mb-6 flex items-center justify-between"><div><span className="ww-page-eyebrow">Organize your reading</span><h2 id="create-shelf-title" className="mt-1 text-xl font-bold">Create a shelf</h2></div><button type="button" aria-label="Close create shelf dialog" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="grid min-h-11 min-w-11 place-items-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt disabled:opacity-50"><XMarkIcon className="h-6 w-6" /></button></div><label className="block text-sm font-semibold">Shelf name<input autoFocus disabled={isCreatingShelf} maxLength={60} aria-describedby={createShelfError ? "create-shelf-error" : undefined} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) void createShelf(); }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><fieldset disabled={isCreatingShelf} className="ww-shelf-visibility-options disabled:opacity-70"><legend>Who can see this shelf?</legend><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your public profile</label></fieldset>{isCreatingShelf && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Creating this shelf as {newShelfVisibility === 'PUBLIC' ? 'Public' : 'Private'}. You can edit it again if saving fails.</p>}{createShelfError && <p id="create-shelf-error" role="alert" className="mt-3 text-sm text-danger dark:text-red-300">{createShelfError}</p>}<div className="mt-6 flex gap-3"><button type="button" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="flex-1 rounded-xl bg-gray-100 py-3 font-bold dark:bg-dark-surface-alt">Cancel</button><button type="button" disabled={!newShelfName.trim() || isCreatingShelf} onClick={() => void createShelf()} className="flex-1 rounded-xl bg-accent py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{isCreatingShelf ? 'Creating…' : 'Create shelf'}</button></div></div></div>}
 
-            <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? 'Remove this book?' : 'Restart this book?'} message={libraryAction?.kind === 'remove' ? 'This removes the story from your library. You can save it again later.' : 'Your saved reading progress will return to the beginning.'} confirmLabel={libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} tone={libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={() => void runLibraryAction()} />
+            <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? 'Remove this book?' : 'Restart this book?'} message={libraryAction?.kind === 'remove' ? (pendingStoryTitle ? `“${pendingStoryTitle}” will be removed from your library. You can save it again later.` : 'This removes the story from your library. You can save it again later.') : (pendingStoryTitle ? `Your reading progress for “${pendingStoryTitle}” will return to the beginning.` : 'Your saved reading progress will return to the beginning.')} confirmLabel={libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} error={libraryActionError} tone={libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={() => void runLibraryAction()} />
+            <ConfirmDialog
+                isOpen={!!pendingPublicShelf}
+                title="Share this shelf publicly?"
+                message={pendingPublicShelf ? `“${pendingPublicShelf.name}” will appear on your public profile. ${pendingPublicBookCount === 0
+                    ? 'It has no stories yet.'
+                    : `It contains ${pendingPublicBookCount.toLocaleString()} ${pendingPublicBookCount === 1 ? 'story' : 'stories'}.`}` : ''}
+                confirmLabel="Make shelf public"
+                processingLabel="Updating visibility…"
+                isProcessing={bulkBusy}
+                error={publicShelfError}
+                tone="warning"
+                onCancel={() => { if (!bulkBusy) setPendingPublicShelfId(null); }}
+                onConfirm={() => { if (pendingPublicShelf) void changeShelfVisibility(pendingPublicShelf.id, 'PUBLIC'); }}
+            />
+            <ConfirmDialog
+                isOpen={!!pendingShelfRemoval}
+                title="Remove stories from this shelf?"
+                message={pendingShelfRemoval ? `Remove ${pendingShelfRemoval.bookIds.length.toLocaleString()} stories from “${pendingShelfRemoval.shelfName}”? They’ll stay in your Library and on any other shelves.` : ''}
+                confirmLabel="Remove from shelf"
+                processingLabel="Removing stories…"
+                isProcessing={bulkBusy}
+                error={shelfRemovalError}
+                onCancel={() => { if (!bulkBusy) setPendingShelfRemoval(null); }}
+                onConfirm={() => { if (pendingShelfRemoval) void organizeSelected('REMOVE', pendingShelfRemoval); }}
+            />
+            <ConfirmDialog
+                isOpen={!!pendingPublicAdd}
+                title="Add stories to a public shelf?"
+                message={pendingPublicAdd ? `You’re adding ${pendingPublicAdd.newCount.toLocaleString()} more ${pendingPublicAdd.newCount === 1 ? 'story' : 'stories'} to “${pendingPublicAdd.shelfName}”, a shelf on your public profile.` : ''}
+                confirmLabel="Add to public shelf"
+                processingLabel="Adding stories…"
+                isProcessing={bulkBusy}
+                error={publicAddError}
+                tone="warning"
+                onCancel={() => { if (!bulkBusy) setPendingPublicAdd(null); }}
+                onConfirm={() => { if (pendingPublicAdd) void organizeSelected('ADD', pendingPublicAdd); }}
+            />
             <Footer />
         </div>
     );

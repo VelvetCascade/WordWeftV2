@@ -8,21 +8,43 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
     const markerRef = useRef<HTMLSpanElement>(null);
     const popupRef = useRef<HTMLSpanElement>(null);
     const popupId = useId();
+    const focusScrollableOnOpen = useRef(false);
 
     useEffect(() => {
         if (!isOpen || !markerRef.current || !popupRef.current) return;
         const marker = markerRef.current;
         const popup = popupRef.current;
+        const reader = marker.closest('.reader-experience.reader-v2');
+        const dock = reader?.querySelector<HTMLElement>('.reader-dock');
+        const header = reader?.querySelector<HTMLElement>('.reader-header');
         let disposed = false;
         const update = () => {
+            // The fixed Reader controls are not part of the browser clipping
+            // rectangle. Reserve their space when they are actually on screen.
+            const dockStyle = dock && getComputedStyle(dock);
+            const headerStyle = header && getComputedStyle(header);
+            const roomBelow = dock && dock.offsetHeight > 0 && dockStyle?.visibility === 'visible' && dock.classList.contains('reader-dock-visible')
+                ? dock.offsetHeight + (Number.parseFloat(dockStyle?.bottom || '0') || 0) + 8
+                : 0;
+            const roomAbove = header && header.offsetHeight > 0 && headerStyle?.visibility === 'visible'
+                ? header.offsetHeight + (Number.parseFloat(headerStyle?.top || '0') || 0) + 8
+                : 0;
+            const padding = { top: Math.max(12, roomAbove), right: 12, bottom: Math.max(12, roomBelow), left: 12 };
             void computePosition(marker, popup, {
                 placement: 'bottom',
-                middleware: [offset(10), flip({ padding: 12 }), shift({ padding: 12 }), size({ padding: 12, apply({ availableWidth, availableHeight, elements }) {
+                middleware: [offset(10), flip({ padding }), shift({ padding }), size({ padding, apply({ availableWidth, availableHeight, elements }) {
                     Object.assign(elements.floating.style, { maxWidth: `${Math.max(0, availableWidth)}px`, maxHeight: `${Math.max(0, availableHeight)}px` });
                 } })],
             }).then(({ x, y }) => { if (!disposed) setPosition({ left: x, top: y }); });
         };
         const stopUpdating = autoUpdate(marker, popup, update);
+        const readerChromeObserver = reader && (dock || header) ? new MutationObserver(update) : null;
+        if (reader && readerChromeObserver) {
+            const observeClass = (element: Element) => readerChromeObserver.observe(element, { attributes: true, attributeFilter: ['class'] });
+            observeClass(reader);
+            if (dock) observeClass(dock);
+            if (header) observeClass(header);
+        }
         // Dismiss without a full-screen shield: the same tap can activate the
         // control outside the note, including the preview's Close button.
         const outside = (event: PointerEvent | FocusEvent) => {
@@ -43,25 +65,40 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         return () => {
             disposed = true;
             stopUpdating();
+            readerChromeObserver?.disconnect();
             document.removeEventListener('pointerdown', outside, true);
             document.removeEventListener('focusin', outside, true);
             document.removeEventListener('keydown', escape, true);
         };
     }, [isOpen]);
 
-    const toggle = () => { setPosition(null); setIsOpen(open => !open); };
+    useEffect(() => {
+        const popup = popupRef.current;
+        if (!isOpen || !position || !popup || !focusScrollableOnOpen.current) return;
+        focusScrollableOnOpen.current = false;
+        if (popup.scrollHeight > popup.clientHeight + 1 && document.activeElement === markerRef.current?.querySelector('.footnote-marker')) {
+            popup.dataset.keyboardEntry = 'true';
+            popup.focus({ preventScroll: true });
+        }
+    }, [isOpen, position]);
+
+    const toggle = (fromKeyboard: boolean) => {
+        focusScrollableOnOpen.current = fromKeyboard && !isOpen;
+        setPosition(null);
+        setIsOpen(open => !open);
+    };
     return (
         <span className="footnote-wrapper" ref={markerRef}>
             <button
                 type="button"
                 className={`footnote-marker${isOpen ? ' active' : ''}`}
-                onClick={event => { event.stopPropagation(); toggle(); }}
+                onClick={event => { event.stopPropagation(); toggle(event.detail === 0); }}
                 aria-label={`Footnote ${index}`}
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? popupId : undefined}
             >{index}</button>
             {isOpen && (
-                <span ref={popupRef} id={popupId} role="note" aria-label={`Footnote ${index}`} className="footnote-popup"
+                <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${index}`} className="footnote-popup"
                     style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' }}
                     onClick={event => event.stopPropagation()}>
                     <span className="footnote-popup-header">

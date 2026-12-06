@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, Plus, Trash2 } from 'lucide-react';
 import * as api from '../../api/community';
 import type { AttachmentChoice, Circle, CommunityPost, PostDraft, PostType } from '../../types/community';
@@ -23,36 +23,111 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   };
   const recovery = useRecoverableForm(user?.id || 'guest', editing ? `community-edit:${editing.id}` : 'community-post', initialDraft, validDraft);
   const { value: draft, setValue: setDraft } = recovery;
+  const restoredCircleId = useRef(recovery.restored ? draft.circleId : null);
 
   const [query, setQuery] = useState('');
+  const lookupLimit = 100;
+  const lookupOverLimit = Math.max(query.length - lookupLimit, 0);
   const [choices, setChoices] = useState<AttachmentChoice[]>([]);
+  const [attachmentOption, setAttachmentOption] = useState(0);
+  const attachmentSearch = useRef<HTMLInputElement>(null);
+  const attachmentErrorId = useId();
+  const pollOptionsErrorId = useId();
+  const lookupLimitId = useId();
+  const attachmentList = useRef<HTMLDivElement>(null);
+  const attachmentOptions = () => Array.from(attachmentList.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
+  const moveAttachmentFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    const options = attachmentOptions();
+    const current = options.indexOf(document.activeElement as HTMLButtonElement);
+    if (current < 0) return;
+    event.preventDefault();
+    if (event.key === 'ArrowUp' && current === 0) { attachmentSearch.current?.focus(); return; }
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+      : Math.max(0, Math.min(options.length - 1, current + (event.key === 'ArrowUp' ? -1 : 1)));
+    options[next]?.focus();
+  };
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [lookupFailed, setLookupFailed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const pollOptionValues = new Set<string>();
+  const invalidPollOption = errors.pollOptions ? draft.pollOptions?.findIndex(option => {
+    const trimmed = option.trim();
+    const text = trimmed.toLowerCase();
+    if (!trimmed || trimmed.length > 100 || pollOptionValues.has(text)) return true;
+    pollOptionValues.add(text);
+    return false;
+  }) ?? -1 : -1;
+  const formRef = useRef<HTMLFormElement>(null);
+  const didChooseInitialAttachment = useRef(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [formatHelp, setFormatHelp] = useState<PostType | null>(null);
+  const [attachmentNotice, setAttachmentNotice] = useState('');
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
+  const contextCircle = circles.find(circle => circle.id === initialCircleId);
+  const restoredInDifferentCircle = !editing && recovery.restored && selectedCircle && contextCircle
+    && draft.circleId === restoredCircleId.current && contextCircle.id !== selectedCircle.id;
   const allowed = selectedCircle?.allowedPostTypes || [];
-  const patch = (value: Partial<PostDraft>) => setDraft(previous => ({ ...previous, ...value }));
+  const patch = (value: Partial<PostDraft>) => {
+    setDraft(previous => ({ ...previous, ...value }));
+    setErrors(previous => {
+      const remaining = { ...previous };
+      for (const key of Object.keys(value)) delete remaining[key];
+      return remaining;
+    });
+  };
+  const changeFormat = (type: PostType, circleId = draft.circleId) => {
+    const attachment = draft.attachment;
+    const incompatible = attachment && (
+      (type === 'RELEASE' && !attachment.owned) || (type === 'RECOMMENDATION' && attachment.owned)
+    );
+    setAttachmentNotice(incompatible
+      ? `“${attachment.title}” was removed. ${type === 'RELEASE' ? 'Choose one of your published stories for a Release.' : 'Choose a published story by another author for a Recommendation.'}`
+      : '');
+    patch(incompatible ? { circleId, type, attachment: null, chapterId: undefined } : { circleId, type });
+  };
+  const reviewFirstIssue = () => {
+    const form = formRef.current;
+    const control = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const target = control || form?.querySelector<HTMLElement>('.community-field-error');
+    target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    control?.focus({ preventScroll: true });
+  };
   useEffect(() => { if (!draft.circleId && circles.length) setDraft(previous => ({ ...previous, ...composerDefaults(circles, initialCircleId, previous.type) })); }, [circles, initialCircleId, draft.circleId]);
   useEffect(() => {
     if (editing) return;
+    if (lookupOverLimit) {
+      setLookupLoading(false);
+      setLookupError('');
+      setLookupFailed(false);
+      return;
+    }
     const controller = new AbortController();
-    setLookupLoading(true); setLookupError('');
+    setLookupLoading(true); setLookupError(''); setLookupFailed(false);
     const timeout = window.setTimeout(() => {
-      api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: !query && bookId ? bookId : undefined }, controller.signal).then(items => {
+      const initialBookId = !query && !didChooseInitialAttachment.current ? bookId : undefined;
+      api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: initialBookId }, controller.signal).then(items => {
+        if (controller.signal.aborted) return;
         const eligible = draft.type === 'RECOMMENDATION' ? items.filter(item => !item.owned) : items;
+        setAttachmentOption(0);
         setChoices(eligible);
-        if (!query && bookId) {
-          const initial = eligible.find(item => item.bookId === bookId);
-          if (initial) setDraft(previous => ({ ...previous, attachment: initial, chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined }));
-          else setLookupError('This story is not available for this format. Choose another published story.');
+        if (initialBookId && !didChooseInitialAttachment.current) {
+          const initial = eligible.find(item => item.bookId === initialBookId);
+          if (initial) {
+            didChooseInitialAttachment.current = true;
+            setDraft(previous => previous.attachment ? previous : {
+              ...previous, attachment: initial,
+              chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined,
+            });
+          } else setLookupError('This story is not available for this format. Choose another published story.');
         }
-      }).catch(err => { if (!controller.signal.aborted) setLookupError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
+      }).catch(err => { if (!controller.signal.aborted) { setLookupError(communityError(err)); setLookupFailed(true); } }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
     }, query ? 300 : 0);
     return () => { controller.abort(); window.clearTimeout(timeout); };
-  }, [query, draft.type, bookId, editing]);
+  }, [query, draft.type, bookId, editing, lookupAttempt, lookupOverLimit]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (pending) return;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
@@ -66,32 +141,59 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
   return <CommunityModal title={editing ? 'Edit your post' : 'Create a post'} onClose={onClose} busy={pending}>
-    <form className="community-composer" onSubmit={submit} aria-busy={pending}>
+    <form ref={formRef} className="community-composer" onSubmit={submit} aria-busy={pending}>
       <fieldset className="ww-pending-fields" disabled={pending} aria-label="Post details">
       <p className="community-form-intro">{draft.type === 'RELEASE' ? 'Share a published story or chapter with your readers.' : draft.type === 'POLL' ? 'Ask a question and give the community a few ways to answer.' : draft.type === 'WORKSHOP' ? 'Share an excerpt and explain the feedback you’re looking for.' : draft.type === 'RECOMMENDATION' ? 'Give another writer’s story a place in the conversation.' : 'Share a moment from your reading or writing life.'}</p>
-      {!editing && <><label className="community-field">Circle<select aria-label="Circle" value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; patch({ circleId: event.target.value, type }); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
-      <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" aria-pressed={draft.type === type} data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={() => { if (!allowed.includes(type)) { setFormatHelp(type); return; } setFormatHelp(null); patch({ type }); }}>{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p>{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={() => { patch({ circleId: circle.id, type: formatHelp }); setFormatHelp(null); }}>Use {circle.name}</button>)}</div></div>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
+      {restoredInDifferentCircle && <div role="status" className="community-publish-audience">
+        <p>This draft is set to {selectedCircle.name}. You opened the composer from {contextCircle.name}.</p>
+        <button type="button" className="community-button" onClick={() => {
+          const type = contextCircle.allowedPostTypes.includes(draft.type) ? draft.type : contextCircle.allowedPostTypes[0] || 'UPDATE';
+          changeFormat(type, contextCircle.id);
+          setFormatHelp(null);
+        }}>Use {contextCircle.name}</button>
+      </div>}
+      {!editing && <><label className="community-field">Circle<select aria-label="Circle" value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
+      <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" aria-pressed={draft.type === type} data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={() => { if (!allowed.includes(type)) { setFormatHelp(type); return; } setFormatHelp(null); changeFormat(type); }}>{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p>{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={() => { changeFormat(formatHelp, circle.id); setFormatHelp(null); }}>Use {circle.name}</button>)}</div></div>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
       <label className="community-field">Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}<input value={draft.title} maxLength={140} onChange={event => patch({ title: event.target.value })} aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'} />{errors.title && <small className="community-field-error">{errors.title}</small>}</label>
       <label className="community-field">{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}<textarea rows={6} maxLength={5000} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body} /><small>{draft.body.length.toLocaleString()}/5,000 · Plain text</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</label>
-      {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor"><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input maxLength={100} value={option} placeholder={`Option ${index + 1}`} onChange={event => patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) })} /></label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={() => patch({ pollOptions: draft.pollOptions?.filter((_, i) => i !== index) })}><Trash2 size={16} /></button>}</div>)}{draft.pollOptions!.length < 6 && <button type="button" className="community-text-button" onClick={() => patch({ pollOptions: [...draft.pollOptions!, ''] })}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small className="community-field-error">{errors.pollOptions}</small>}<small>One vote per person. Votes cannot be changed.</small></fieldset>}
+      {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={index === invalidPollOption ? pollOptionsErrorId : undefined} placeholder={`Option ${index + 1}`} onChange={event => patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) })} /></label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={() => patch({ pollOptions: draft.pollOptions?.filter((_, i) => i !== index) })}><Trash2 size={16} /></button>}</div>)}{draft.pollOptions!.length < 6 && <button type="button" className="community-text-button" onClick={() => patch({ pollOptions: [...draft.pollOptions!, ''] })}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small id={pollOptionsErrorId} className="community-field-error">{errors.pollOptions}</small>}<small>One vote per person. Votes cannot be changed.</small></fieldset>}
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
-        <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search stories by title…" /></label>
-        {lookupLoading && <p role="status">Looking up stories…</p>}{lookupError && <p className="community-field-error" role="alert">{lookupError}</p>}
-        {!lookupLoading && choices.length > 0 && <div className="community-attachment-results" role="listbox" aria-label="Published story results">
-          {choices.slice(0, 8).map(item => <button key={item.bookId} type="button" role="option" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => patch({ attachment: item, chapterId: undefined })}>
+        <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" ref={attachmentSearch} value={query} onChange={event => setQuery(event.target.value)} aria-keyshortcuts="ArrowDown" aria-invalid={lookupOverLimit > 0 || !!errors.attachment || undefined}
+            aria-describedby={[lookupOverLimit > 0 && lookupLimitId, errors.attachment && attachmentErrorId].filter(Boolean).join(' ') || undefined} onKeyDown={event => {
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            // Searching for an optional attachment must never submit the post.
+            if (event.key === 'Enter') { event.preventDefault(); return; }
+            if (event.key !== 'ArrowDown') return;
+            const first = attachmentOptions()[0];
+            if (first) { event.preventDefault(); first.focus(); }
+          }} placeholder="Search stories by title…" /></label>
+        {lookupOverLimit > 0 && <p id={lookupLimitId} role="status" className="community-field-error">
+          Search is {lookupOverLimit} {lookupOverLimit === 1 ? 'character' : 'characters'} over the {lookupLimit}-character limit.
+        </p>}
+        {!lookupOverLimit && lookupLoading && <p role="status">Looking up stories…</p>}{!lookupOverLimit && lookupError && <div className="community-field-error" role="alert"><p>{lookupError}</p>{lookupFailed && <button type="button" className="community-button" onClick={() => setLookupAttempt(value => value + 1)}>Retry story lookup</button>}</div>}
+        {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
+          {choices.map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => {
+            didChooseInitialAttachment.current = true;
+            setAttachmentNotice('');
+            const sameStoryChapter = draft.attachment?.bookId === item.bookId
+              && item.chapters.some(chapter => chapter.id === draft.chapterId) ? draft.chapterId : undefined;
+            patch({ attachment: item, chapterId: sameStoryChapter });
+          }}>
             <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong>{item.title}</strong><small>by {item.authorName}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>)}
         </div>}
-        {!lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => patch({ attachment: null, chapterId: undefined })}>Remove</button></div>}
-        {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></label>}{errors.attachment && <small className="community-field-error">{errors.attachment}</small>}
+        {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
+        {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => { didChooseInitialAttachment.current = true; patch({ attachment: null, chapterId: undefined }); }}>Remove</button></div>}
+        {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></label>}{errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}
       <fieldset className="community-warning-options"><legend>Content guidance</legend><p>Marked content stays hidden until a reader chooses to reveal it.</p><div>{Object.entries(WARNING_LABELS).map(([warning, label]) => <label key={warning}><input type="checkbox" checked={draft.contentWarnings?.includes(warning)} onChange={event => patch({ contentWarnings: event.target.checked ? [...draft.contentWarnings!, warning] : draft.contentWarnings?.filter(item => item !== warning) })} />{label}</label>)}</div></fieldset>
       {error && <p className="community-error" role="alert">{error}</p>}
       <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
+      {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>Not published. {Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
       <p className="community-publish-audience">{selectedCircle ? `Publishing to ${selectedCircle.name} · Visible to the community` : 'Choose where your conversation belongs before publishing.'}</p>
       <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className="community-button primary" disabled={pending}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
       </fieldset>

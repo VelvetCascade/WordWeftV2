@@ -3,14 +3,25 @@ import type { Character, Chapter, Note, Scene } from '../types';
 export function parseCharacterAliases(value: string): string[] {
     const seen = new Set<string>();
     return value.split(',').map(alias => alias.trim()).filter(alias => {
-        if (!alias || seen.has(alias.toLocaleLowerCase())) return false;
-        seen.add(alias.toLocaleLowerCase()); return true;
+        const key = alias.toLocaleLowerCase().normalize('NFC');
+        if (!alias || seen.has(key)) return false;
+        seen.add(key); return true;
     });
 }
 const matches = (query: string, values: unknown[]) => values.filter(Boolean).join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
 export function filterPlanningCharacters(characters: (Character & { aliases?: string[] })[], query: string, visibility = 'all') {
-    return characters.filter(character => matches(query, [character.name, character.role, character.description, character.goal, ...(character.aliases || [])]) &&
-        (visibility === 'all' || (visibility === 'public' ? character.descriptionVisibility !== 'PRIVATE' || character.goalVisibility === 'PUBLIC' : character.descriptionVisibility === 'PRIVATE' || character.goalVisibility !== 'PUBLIC')));
+    const castQuery = query.trim().toLocaleLowerCase().normalize('NFC');
+    return characters.filter(character => {
+        if (castQuery && ![character.name, character.role, character.description, character.goal, ...(character.aliases || [])].filter(Boolean).join(' ').toLocaleLowerCase().normalize('NFC').includes(castQuery)) return false;
+        if (visibility === 'all') return true;
+        const hasBackground = Boolean(character.description?.trim());
+        const hasGoal = Boolean(character.goal?.trim());
+        const publicBackground = character.descriptionVisibility !== 'PRIVATE';
+        const publicGoal = character.goalVisibility === 'PUBLIC';
+        return visibility === 'public'
+            ? (hasBackground && publicBackground) || (hasGoal && publicGoal)
+            : (hasBackground && !publicBackground) || (hasGoal && !publicGoal);
+    });
 }
 export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: string, characterId: string, chapters: Chapter[], characters: Character[]) {
     return scenes.filter(scene => (!chapterId || (chapterId === 'unlinked' ? !scene.chapterId : scene.chapterId === chapterId)) &&

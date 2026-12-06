@@ -339,3 +339,29 @@
 .dark .community-poll-bar{background:#3f506c}
 .dark .community-poll-result.selected svg{color:#b5c8ee}
 .dark .community-post-meta .community-format-label{color:var(--ww-brand)}
+
+
+.community-compact-rules { display: none; }
+@media (max-width: 1199px) {
+    .community-compact-rules {
+        display: block;
+        margin-bottom: 18px;
+        border: 1px solid var(--ww-line);
+        border-radius: 8px;
+        background: var(--ww-brand-soft);
+    }
+    .community-compact-rules > summary {
+        min-height: 44px;
+        padding: 12px 15px;
+        cursor: pointer;
+        color: var(--ww-ink);
+        font-size: 14px;
+        font-weight: 650;
+    }
+    .community-compact-rules > summary:focus-visible {
+        outline: 2px solid var(--ww-brand);
+        outline-offset: 2px;
+    }
+    .community-compact-rules > .community-rules { padding: 0 15px 15px; }
+    .community-compact-rules .community-rules > a { min-height: 44px; margin-top: 8px; }
+}

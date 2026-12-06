@@ -46,6 +46,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     const selection = useRef<EditorEntryTarget>({ from: 0, to: 0, notePosition: null, deleted: false });
     const formOpen = useRef(false);
     const [editingNote, setEditingNote] = useState(false);
+    const [editingLink, setEditingLink] = useState(false);
     const id = useId();
     const close = () => { formOpen.current = false; setOpen(false); };
     const dialog = useDialog(open, close);
@@ -54,7 +55,9 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         const note = kind === 'footnote' && selected instanceof NodeSelection && selected.node.type.name === 'footnote' ? selected.node : null;
         selection.current = { from: selected.from, to: selected.to, notePosition: note ? selected.from : null, deleted: false };
         setEditingNote(!!note);
-        setValue(kind === 'link' ? editor.getAttributes('link').href || '' : note?.attrs.note || '');
+        const existingLink = kind === 'link' ? editor.getAttributes('link').href || '' : '';
+        setEditingLink(Boolean(existingLink));
+        setValue(kind === 'link' ? existingLink : note?.attrs.note || '');
         setError(''); formOpen.current = true; setOpen(true);
     };
     useEffect(() => {
@@ -80,8 +83,14 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
             if (!/^(https?:\/\/[^\s/]+[^\s]*|mailto:[^\s@]+@[^\s@]+|tel:[+\d\s()-]+|\/[^\s]*|#[^\s]*)$/i.test(candidate)) {
                 setError('Enter a valid web address, email link, or page anchor.'); return;
             }
+            if (/^https?:/i.test(candidate)) {
+                try { new URL(candidate); } catch {
+                    setError('Enter a valid web address, email link, or page anchor.'); return;
+                }
+            }
             editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').setLink({ href: candidate }).run();
         } else if (kind === 'link') {
+            if (!editingLink) return;
             editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').unsetLink().run();
         } else {
             if (!input) { setError('Write a note before adding it.'); return; }
@@ -106,13 +115,13 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         {open && createPortal(<div className="rte-mood-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}>
             <div ref={dialog} className="rte-mood-dialog rte-entry-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}>
                 <header><h2 id={`${id}-title`}>{kind === 'link' ? 'Add a link' : editingNote ? 'Edit footnote' : 'Add a footnote'}</h2><button type="button" onClick={close} aria-label="Close"><X size={20} /></button></header>
-                <p>{kind === 'link' ? 'Link the selected words. Leave the address empty to remove an existing link.' : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
+                <p>{kind === 'link' ? (editingLink ? 'Link the selected words. Leave the address empty to remove the existing link.' : 'Enter an address to link the selected words.') : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
                 <form onSubmit={submit}>
                     <label htmlFor={`${id}-value`}>{kind === 'link' ? 'Web address' : 'Note text'}</label>
                     {kind === 'link' ? <input id={`${id}-value`} data-dialog-focus value={value} onChange={event => setValue(event.target.value)} placeholder="https://example.com" inputMode="url" autoComplete="url" aria-describedby={error ? `${id}-error` : undefined} aria-invalid={!!error} />
                         : <textarea id={`${id}-value`} data-dialog-focus rows={4} value={value} onChange={event => setValue(event.target.value)} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={!!error} />}
                     {error && <p id={`${id}-error`} role="alert" className="rte-tool-error">{error}</p>}
-                    <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit">{kind === 'link' ? value.trim() ? 'Save link' : 'Remove link' : editingNote ? 'Save note' : 'Add note'}</button></div>
+                    <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit" disabled={kind === 'link' && !editingLink && !value.trim()}>{kind === 'link' ? editingLink && !value.trim() ? 'Remove link' : 'Save link' : editingNote ? 'Save note' : 'Add note'}</button></div>
                 </form>
             </div>
         </div>, document.body)}
@@ -147,6 +156,15 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const highlightKey = useMemo(() => new PluginKey('manuscriptFind'), []);
     const lastHighlights = useRef('');
     const matches = useMemo(() => findEditorMatches(editor.state.doc, query, caseSensitive), [editor, query, caseSensitive, revision]);
+    const replaceableMatches = useMemo(() => {
+        if (caseSensitive && query === replacement) return [];
+        return matches.filter(({ from, to }) => {
+            // Find ranges stay inside one textblock. Avoid walking the entire
+            // chapter for each match when replacement text changes.
+            const start = editor.state.doc.resolve(from);
+            return start.parent.textBetween(start.parentOffset, start.parentOffset + to - from, '', '\uFFFC') !== replacement;
+        });
+    }, [caseSensitive, editor, matches, query, replacement]);
     const outline = useMemo(() => editorOutline(editor.state.doc), [editor, revision]);
     useEffect(() => {
         const listener = ({ transaction }: { transaction: { docChanged: boolean } }) => { if (transaction.docChanged) { setRevision(value => value + 1); setConfirmAll(false); setMessage(''); } };
@@ -181,6 +199,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     }, [editor, query, caseSensitive, panel]);
     useEffect(() => {
         if (panel === 'find') input.current?.focus();
+        else setConfirmAll(false);
         if (panel === 'outline') region.current?.querySelector<HTMLButtonElement>('button')?.focus();
     }, [panel]);
     useEffect(() => {
@@ -190,8 +209,13 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             if (!editor.view.dom.closest('.rte-wrapper')?.contains(target)) return;
             if ((event.ctrlKey || event.metaKey) && !event.altKey) {
                 const key = event.key.toLowerCase();
-                if (key === 'f' || key === 'h') { event.preventDefault(); setPanel('find'); requestAnimationFrame(() => input.current?.focus()); }
-                if (key === 'k') { event.preventDefault(); signalsFor(editor).dispatchEvent(new Event('add-link')); }
+                if (!event.shiftKey && (key === 'f' || key === 'h')) { event.preventDefault(); setPanel('find'); requestAnimationFrame(() => input.current?.focus()); }
+                if (key === 'k') {
+                    const outsideManuscriptField = target.closest('input, textarea, select, [contenteditable="true"]') && !editor.view.dom.contains(target);
+                    if (outsideManuscriptField) return;
+                    event.preventDefault();
+                    signalsFor(editor).dispatchEvent(new Event('add-link'));
+                }
             }
         };
         document.addEventListener('keydown', keydown);
@@ -206,8 +230,13 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         editor.view.dispatch(editor.state.tr.scrollIntoView());
     };
     const replace = (all: boolean) => {
-        const selected = all ? matches : matches.slice(Math.min(current, matches.length - 1), Math.min(current, matches.length - 1) + 1);
-        if (!selected.length) return;
+        const activeMatch = matches[Math.min(current, matches.length - 1)];
+        const selected = all ? replaceableMatches : activeMatch && replaceableMatches.includes(activeMatch) ? [activeMatch] : [];
+        if (!selected.length) {
+            setConfirmAll(false);
+            setMessage('No text changed. The replacement is already an exact match.');
+            return;
+        }
         editor.view.dispatch(replaceEditorMatches(editor.state, selected, replacement));
         setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced. Undo restores your words.`);
         setConfirmAll(false);
@@ -220,12 +249,12 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         {panel && <div id={`${id}-panel`} ref={region} className="rte-tool-panel" role="region" aria-label={panel === 'find' ? 'Find and replace' : 'Chapter outline'} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close(); } }}>
             <header><strong>{panel === 'find' ? 'Find and replace' : 'Chapter outline'}</strong><button type="button" onClick={close} aria-label={`Close ${panel === 'find' ? 'find and replace' : 'outline'}`}><X size={18} /></button></header>
             {panel === 'find' ? <>
-                <div className="rte-find-row"><label htmlFor={`${id}-query`}>Find</label><input ref={input} id={`${id}-query`} value={query} onChange={event => { setQuery(event.target.value); setCurrent(0); setConfirmAll(false); setMessage(''); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); navigate(event.shiftKey ? -1 : 1); } }} placeholder="Word or phrase" />
+                <div className="rte-find-row"><label htmlFor={`${id}-query`}>Find</label><input ref={input} id={`${id}-query`} value={query} onChange={event => { setQuery(event.target.value); setCurrent(0); setConfirmAll(false); setMessage(''); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); navigate(event.shiftKey ? -1 : 1); } }} placeholder="Word or phrase" />
                     <button type="button" onClick={() => navigate(-1)} disabled={!matches.length} aria-label="Previous match"><ChevronUp size={18} /></button><button type="button" onClick={() => navigate(1)} disabled={!matches.length} aria-label="Next match"><ChevronDown size={18} /></button>
                 </div>
                 <div className="rte-find-options"><span role="status" aria-live="polite">{query ? matches.length ? `${Math.min(current + 1, matches.length)} of ${matches.length} matches` : 'No matches' : 'Search this chapter'}</span><label><input type="checkbox" checked={caseSensitive} onChange={event => { setCaseSensitive(event.target.checked); setCurrent(0); setConfirmAll(false); }} /> Match case</label></div>
-                <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!matches.length} onClick={() => setConfirmAll(true)}>Replace all</button></div>
-                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace all {matches.length} matches{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" onClick={() => setConfirmAll(false)}>Cancel</button><button type="button" onClick={() => replace(true)}>Confirm replace all</button></div>}
+                <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!matches.length} onClick={() => { if (replaceableMatches.length) { setMessage(''); setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
+                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" onClick={() => setConfirmAll(false)}>Cancel</button><button type="button" onClick={() => replace(true)}>Confirm replace all</button></div>}
                 {message && <p role="status">{message}</p>}
             </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={() => {
                 const selection = TextSelection.near(editor.state.doc.resolve(item.position));

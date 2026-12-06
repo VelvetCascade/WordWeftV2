@@ -6,7 +6,7 @@ interface ReaderSignInGateProps {
     locked: boolean;
     bookTitle: string;
     onAuthenticate: (view: ReaderAuthView) => void;
-    onReadPreview?: () => void;
+    onReadPreview?: (keyboard: boolean) => void;
 }
 
 export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
@@ -37,7 +37,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                 <button type="button" className="reader-sign-in-secondary" onClick={() => onAuthenticate('signup')}>Create account</button>
             </div>
             {locked && onReadPreview ? (
-                <button type="button" className="reader-sign-in-preview-link" onClick={onReadPreview}>Read the preview</button>
+                <button type="button" className="reader-sign-in-preview-link" onClick={event => onReadPreview(event.detail === 0)}>Read the preview</button>
             ) : null}
         </section>
     );

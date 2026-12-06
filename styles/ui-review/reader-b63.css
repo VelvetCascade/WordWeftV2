@@ -1,0 +1,30 @@
+/* On small phones the live chapter dock has a progress row above the
+   controls. Match that space while the chapter opens so it doesn't jump. */
+@media (max-width: 360px) {
+  html .reader-experience.reader-v2.ww-reader-placeholder > .reader-dock {
+    grid-template-rows: 25px 44px;
+    row-gap: 0;
+    column-gap: clamp(0px, calc((100vw - 246px) / 4), 9px);
+    justify-items: center;
+  }
+
+  html .reader-experience.reader-v2.ww-reader-placeholder > .reader-dock > .ww-skeleton-block:nth-child(3) {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    width: calc(100% - 24px) !important;
+    height: 4px;
+  }
+
+  html .reader-experience.reader-v2.ww-reader-placeholder > .reader-dock > .ww-skeleton-block:not(:nth-child(3)),
+  html .reader-experience.reader-v2.ww-reader-placeholder > .reader-dock::after {
+    grid-row: 2;
+  }
+
+  html .reader-experience.reader-v2.ww-reader-placeholder > .reader-dock::after {
+    content: "";
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background: var(--reader-line);
+  }
+}

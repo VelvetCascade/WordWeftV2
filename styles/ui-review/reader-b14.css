@@ -1,0 +1,17 @@
+/* Four destinations should not leave one isolated icon beneath a row of three. */
+@media (max-width: 420px) {
+  html .ww-story-page.ww-story-v2 .ww-share-dialog .ww-share-channels {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* The chapter isn't actionable, but its title and release status still matter.
+   Keep the text readable and remove the arrow that implies navigation. */
+.reader-experience.reader-v2 .reader-toc-list .reader-toc-item:disabled {
+  opacity: 1;
+  color: var(--reader-muted);
+}
+
+.reader-experience.reader-v2 .reader-toc-list .reader-toc-item:disabled > svg {
+  visibility: hidden;
+}

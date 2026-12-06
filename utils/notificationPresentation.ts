@@ -10,9 +10,15 @@ export function notificationCopy(notification: Pick<AppNotification, 'message' |
 
 export function groupNotificationDays<T extends {createdAt: string}>(notifications: T[]): Array<{day: string; items: T[]}> {
     const groups = new Map<string, T[]>();
-    for (const notification of [...notifications].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
-        const date = new Date(notification.createdAt);
-        const day = Number.isNaN(date.getTime()) ? 'Earlier activity' : date.toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'});
+    const byDate = notifications
+        .map(notification => ({ notification, timestamp: Date.parse(notification.createdAt) }))
+        .sort((a, b) => {
+            if (Number.isNaN(a.timestamp)) return Number.isNaN(b.timestamp) ? 0 : 1;
+            if (Number.isNaN(b.timestamp)) return -1;
+            return b.timestamp - a.timestamp;
+        });
+    for (const { notification, timestamp } of byDate) {
+        const day = Number.isNaN(timestamp) ? 'Earlier activity' : new Date(timestamp).toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'});
         groups.set(day, [...(groups.get(day) || []), notification]);
     }
     return [...groups].map(([day, items]) => ({day, items}));

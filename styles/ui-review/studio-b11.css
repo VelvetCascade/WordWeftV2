@@ -1,0 +1,26 @@
+/* Keep a save failure readable and its recovery action easy to reach. */
+.ww-writer-v2 .ww-editor-save-error > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ww-writer-v2 .ww-editor-save-error > button {
+  min-height: 44px;
+}
+
+@media (max-width: 480px) {
+  .ww-writer-v2 .ww-editor-save-error {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .ww-writer-v2 .ww-editor-save-error > span {
+    flex-basis: 100%;
+  }
+}
+
+/* Keep the explanation of a failed data load readable in the dark admin view. */
+.dark .ac-shell .ac-state {
+  color: var(--ac-copy);
+}

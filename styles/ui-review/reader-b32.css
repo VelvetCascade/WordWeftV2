@@ -1,0 +1,11 @@
+/* A missing passage or failed reader action should not cover the toolbar
+   the reader needs to recover or navigate away. */
+.reader-experience.reader-v2:not(.reader-focus-mode):not(.reader-quiet-hidden) > .reader-action-error {
+  top: calc(92px + var(--ww-safe-top, 0px));
+}
+
+@media (max-width: 720px) {
+  .reader-experience.reader-v2:not(.reader-focus-mode):not(.reader-quiet-hidden) > .reader-action-error {
+    top: calc(82px + var(--ww-safe-top, 0px));
+  }
+}

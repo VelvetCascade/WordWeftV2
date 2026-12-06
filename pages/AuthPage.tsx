@@ -138,7 +138,8 @@ const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string
 };
 
 export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'login' }) => {
-    const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'otp'>(initialView);
+    const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'otp'>(() =>
+        typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'forgot' ? 'forgot' : initialView);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -146,17 +147,47 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [username, setUsername] = useState('');
     const [birthday, setBirthday] = useState('');
+    const [birthdayError, setBirthdayError] = useState('');
+    const birthdayGroup = useRef<HTMLDivElement>(null);
+    const showBirthdayError = (message: string, focusYear = false) => {
+        setBirthdayError(message);
+        requestAnimationFrame(() => {
+            birthdayGroup.current?.scrollIntoView({ block: 'center' });
+            const control = birthdayGroup.current?.querySelector<HTMLSelectElement>(focusYear ? 'select[id$="-year"]' : 'select:invalid') || birthdayGroup.current?.querySelector('select');
+            control?.focus({ preventScroll: true });
+        });
+    };
     const [otp, setOtp] = useState('');
     const [otpResendCooldown, setOtpResendCooldown] = useState(0);
+    const [resendingOtp, setResendingOtp] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [privacyAccepted, setPrivacyAccepted] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
-    const [resetRequested, setResetRequested] = useState(false);
+    const [resetRequestedEmail, setResetRequestedEmail] = useState<string | null>(null);
+    const resetRequested = resetRequestedEmail !== null && resetRequestedEmail === email;
     const [resetCooldown, setResetCooldown] = useState(0);
-    useEffect(() => { if (!resetCooldown) return; const timer = window.setTimeout(() => setResetCooldown(value => Math.max(0, value - 1)), 1000); return () => window.clearTimeout(timer); }, [resetCooldown]);
+    const resetResendAt = useRef(0);
+    useEffect(() => {
+        if (!resetCooldown) return;
+        const update = () => setResetCooldown(Math.max(0, Math.ceil((resetResendAt.current - Date.now()) / 1000)));
+        const timer = window.setTimeout(update, 1000);
+        window.addEventListener('focus', update);
+        return () => { window.clearTimeout(timer); window.removeEventListener('focus', update); };
+    }, [resetCooldown]);
     const [isLoading, setIsLoading] = useState(false);
     const [loadingMessage, setLoadingMessage] = useState('');
+    const resetConfirmationHeading = useRef<HTMLHeadingElement>(null);
+    const keyboardSubmit = useRef(false);
+    const resetFocusTrigger = useRef<Element | null>(null);
+    useEffect(() => {
+        const trigger = resetFocusTrigger.current;
+        if (isLoading || view !== 'forgot' || !resetRequested || !trigger) return;
+        resetFocusTrigger.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            resetConfirmationHeading.current?.focus();
+        }
+    }, [isLoading, resetRequested, view]);
 
     // Google Auth State
     const [showGoogleProfileModal, setShowGoogleProfileModal] = useState(false);
@@ -164,6 +195,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const googleButtonRef = useRef<HTMLDivElement>(null);
     const [googleButtonReady, setGoogleButtonReady] = useState(false);
+    const [googleButtonTimedOut, setGoogleButtonTimedOut] = useState(false);
 
     // --- Stable refs for Google GIS callback (avoids stale closure) ---
     const googleCallbackRef = useRef<(response: any) => void>(() => {});
@@ -262,7 +294,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     // This runs whenever `view` changes so the button text updates (signin_with vs signup_with)
     useEffect(() => {
         setGoogleButtonReady(false);
+        setGoogleButtonTimedOut(false);
         if (view === 'otp' || view === 'forgot') return; // No Google button on these views
+        let waitId: number | undefined;
+        let timeoutId: number | undefined;
+        const stopWaiting = () => {
+            if (waitId !== undefined) window.clearInterval(waitId);
+            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        };
 
         const renderBtn = () => {
             if (!window.google?.accounts?.id || !googleButtonRef.current) return;
@@ -288,18 +327,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 renderBtn();
             } else {
                 // If GIS hasn't initialized yet, wait briefly then try
-                const waitId = setInterval(() => {
+                waitId = window.setInterval(() => {
                     if (googleGsiInitialized) {
+                        stopWaiting();
                         renderBtn();
-                        clearInterval(waitId);
                     }
                 }, 150);
-                // Safety: stop waiting after 5s
-                setTimeout(() => clearInterval(waitId), 5000);
+                // Tell the fallback action when this view is no longer waiting.
+                timeoutId = window.setTimeout(() => {
+                    stopWaiting();
+                    setGoogleButtonTimedOut(true);
+                }, 5000);
             }
         });
 
-        return () => cancelAnimationFrame(rafId);
+        return () => { cancelAnimationFrame(rafId); stopWaiting(); };
     }, [view]);
 
     useEffect(() => {
@@ -359,6 +401,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const handleAuthAction = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isLoading) return;
+        const resetTrigger = view === 'forgot' && keyboardSubmit.current ? document.activeElement : null;
+        keyboardSubmit.current = false;
         setError(null);
         setSuccessMsg(null);
         setIsLoading(true);
@@ -382,10 +427,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     throw new Error("Password does not meet the requirements.");
                 }
                 if (password !== confirmPassword) throw new Error("Passwords do not match.");
-                if (!birthday) throw new Error("Birthday is required.");
+                if (!birthday) {
+                    showBirthdayError("Birthday is required.");
+                    return;
+                }
 
                 const age = calculateAge(birthday);
-                if (age < 13 || age > 100) throw new Error("For your safety, you must be at least 13 years old to create an account on WordWeft.");
+                if (age < 13 || age > 100) {
+                    showBirthdayError("For your safety, you must be at least 13 years old to create an account on WordWeft.", true);
+                    return;
+                }
                 if (!termsAccepted || !privacyAccepted) throw new Error("Please accept the Terms and Privacy Policy.");
 
                 const result = await api.signup(username, email, password, birthday);
@@ -405,7 +456,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             } else if (view === 'forgot') {
                 if (resetCooldown > 0) return;
                 await api.forgotPassword(email);
-                setResetRequested(true);
+                resetFocusTrigger.current = resetTrigger;
+                setResetRequestedEmail(email);
+                resetResendAt.current = Date.now() + 60_000;
                 setResetCooldown(60);
                 setSuccessMsg('If an account uses this email, a reset link is on its way. Check your inbox and spam folder.');
             }
@@ -424,7 +477,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     };
 
     const handleResendOtp = async () => {
-        if (otpResendCooldown > 0) return;
+        if (otpResendCooldown > 0 || resendingOtp || isLoading) return;
+        setResendingOtp(true);
         setError(null);
         setSuccessMsg(null);
         try {
@@ -433,6 +487,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
            setOtpResendCooldown(60); // 1 min cooldown
         } catch (err: any) {
            setError(getFriendlyError(err));
+        } finally {
+           setResendingOtp(false);
         }
     };
 
@@ -494,17 +550,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const resetForm = (newView: 'login' | 'signup' | 'forgot') => {
         setView(newView);
-        setResetRequested(false);
+        setResetRequestedEmail(null);
+        resetResendAt.current = 0;
         setResetCooldown(0);
         setError(null);
         setSuccessMsg(null);
-        setEmail('');
+        if (!(view === 'login' && newView === 'forgot')) setEmail('');
         setPassword('');
         setConfirmPassword('');
         setShowPassword(false);
         setShowConfirmPassword(false);
         setUsername('');
         setBirthday('');
+        setBirthdayError('');
         setTermsAccepted(false);
         setPrivacyAccepted(false);
     };
@@ -539,12 +597,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     </button>
 
                     {view === 'forgot' && (
-                        <button type="button" onClick={() => resetForm('login')} className="ww-auth-back absolute top-4 left-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors" aria-label="Back to sign in">
+                        <button type="button" disabled={isLoading} onClick={() => resetForm('login')} className="ww-auth-back disabled:opacity-60 absolute top-4 left-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors" aria-label="Back to sign in">
                             <ArrowLeftIcon className="w-5 h-5" /><span>Back to sign in</span>
                         </button>
                     )}
 
-                    <h1 className="text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans">
+                    <h1 ref={resetConfirmationHeading} tabIndex={view === 'forgot' && resetRequested ? -1 : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans ${view === 'forgot' && resetRequested ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
                         {view === 'login' && 'Welcome back'}
                         {view === 'signup' && 'Create an account'}
                         {view === 'forgot' && (resetRequested ? 'Check your inbox' : 'Reset your password')}
@@ -562,7 +620,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             {/* Google Sign-in Button Container */}
                             <div className={`ww-google-signin w-full flex justify-center mb-2 ${isLoading ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={isLoading}>
                                 <div ref={googleButtonRef} className={`w-full overflow-hidden rounded-xl ${googleButtonReady ? '' : 'absolute opacity-0 pointer-events-none'}`}></div>
-                                {!googleButtonReady && <button type="button" className="ww-google-fallback" disabled={isLoading} onClick={() => setError(import.meta.env.VITE_GOOGLE_CLIENT_ID ? 'Google sign-in is still loading. Please try again, or continue with email.' : 'Google sign-in is unavailable in this environment. You can continue with email.')}><img src="/design-v2/assets/google-mark.png" alt="" width={20} height={20} /> Continue with Google</button>}
+                                {!googleButtonReady && <button type="button" className="ww-google-fallback" disabled={isLoading} onClick={() => setError(!import.meta.env.VITE_GOOGLE_CLIENT_ID ? 'Google sign-in is unavailable in this environment. You can continue with email.' : googleButtonTimedOut ? 'Google sign-in didn’t load. Continue with email, or reload the page to try Google again.' : 'Google sign-in is still loading. Please try again, or continue with email.')}><img src="/design-v2/assets/google-mark.png" alt="" width={20} height={20} /> Continue with Google</button>}
                             </div>
 
                             <div className="flex items-center my-6">
@@ -573,14 +631,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </>
                     )}
 
-                    <form onSubmit={handleAuthAction} className={`space-y-4 ${isLoading ? 'pointer-events-none opacity-60' : ''}`} aria-busy={isLoading}>
+                    <form onSubmit={handleAuthAction} className={isLoading ? 'opacity-60' : ''} aria-busy={isLoading}>
+                        <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
                             <>
                                 <InputField id="username" label="Username" type="text" helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={e => setUsername(e.target.value)} />
-                                <ModernBirthdaySelector
-                                    value={birthday}
-                                    onChange={(newVal: string) => setBirthday(newVal)}
-                                />
+                                <div ref={birthdayGroup}>
+                                    <ModernBirthdaySelector
+                                        value={birthday}
+                                        onChange={(newVal: string) => { setBirthday(newVal); setBirthdayError(''); }}
+                                    />
+                                    {birthdayError && <p role="alert" className="ww-account-message error mt-2 text-sm text-danger">{birthdayError}</p>}
+                                </div>
                             </>
                         )}
 
@@ -606,11 +668,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 </div>
                                 <button
                                     type="button"
-                                    disabled={otpResendCooldown > 0 || isLoading}
+                                    disabled={otpResendCooldown > 0 || isLoading || resendingOtp}
+                                    aria-busy={resendingOtp}
                                     onClick={handleResendOtp}
-                                    className={`text-sm font-semibold transition-colors ${otpResendCooldown > 0 ? 'text-gray-400 cursor-not-allowed' : 'text-accent hover:underline'}`}
+                                    className={`text-sm font-semibold transition-colors ${otpResendCooldown > 0 || resendingOtp ? 'text-gray-500 cursor-not-allowed' : 'text-accent hover:underline'}`}
                                 >
-                                    {otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown}s` : 'Resend Code'}
+                                    {resendingOtp ? 'Sending a new code…' : otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown}s` : 'Resend Code'}
                                 </button>
                             </div>
                         )}
@@ -656,7 +719,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     isPasswordVisible={showConfirmPassword}
                                     onToggleVisibility={() => setShowConfirmPassword(!showConfirmPassword)}
                                 />
-                                <div className="space-y-3 pt-2">
+                                <div className="ww-auth-consents space-y-3 pt-2">
                                     <label className="flex items-start gap-3 cursor-pointer group">
                                         <input
                                             type="checkbox"
@@ -686,22 +749,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {error && <p role="alert" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
-                        {successMsg && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
+                        {successMsg && (view !== 'forgot' || resetRequested) && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
 
-                        <button type="submit" disabled={isLoading || (view === 'otp' && otp.length !== 6) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100">
+                        <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && otp.length !== 6) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100">
                             {isLoading ? 'Processing...' : (
                                 view === 'login' ? 'Sign In' :
                                     view === 'signup' ? 'Create an account' :
                                         view === 'otp' ? 'Verify' :
-                                        resetRequested ? (resetCooldown > 0 ? `Resend available in ${resetCooldown}s` : 'Resend reset link') : 'Send reset link'
+                                        resetCooldown > 0 ? `${resetRequested ? 'Resend available' : 'Next request'} in ${resetCooldown}s` : resetRequested ? 'Resend reset link' : 'Send reset link'
                             )}
                         </button>
+                        </fieldset>
                     </form>
-                    {view === 'forgot' && resetRequested && <button type="button" onClick={() => resetForm('login')} className="mt-4 text-accent underline">Return to sign in</button>}
+                    {view === 'forgot' && resetRequested && <button type="button" disabled={isLoading} onClick={() => resetForm('login')} className="mt-4 text-accent underline disabled:opacity-60">Return to sign in</button>}
                     {view === 'otp' && <p className="ww-account-private-note">Sent to {email}. Your email stays private.</p>}
 
                     {(view === 'login' || view === 'signup') && (
-                        <p className="text-center text-sm text-text-body dark:text-dark-text-body mt-8">
+                        <p className="ww-auth-switch text-center text-sm text-text-body dark:text-dark-text-body mt-8">
                             {view === 'login' ? "New to WordWeft?" : "Already have an account?"}
                             <button
                                 type="button"

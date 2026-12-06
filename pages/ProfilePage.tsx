@@ -19,8 +19,9 @@ import {
 import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ConnectionsModal } from '../components/ConnectionsModal';
 import { ResilientImage } from '../components/ResilientImage';
+import { navigatePath } from '../utils/navigation';
 import { readOptionalValue } from '../utils/optionalStorage';
-import { countLabel } from '../utils/profilePresentation';
+import { countLabel, profileWebsiteLink } from '../utils/profilePresentation';
 import * as api from '../api/client';
 
 const StatCard: React.FC<{
@@ -55,18 +56,26 @@ const formatReadingTime = (minutes: number) => {
     return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
 };
 
-export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
+export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: string) => void }> = ({ user, onOwnUnfollow }) => {
     const [writtenBooks, setWrittenBooks] = useState<Book[]>([]);
+    const [portfolioLoading, setPortfolioLoading] = useState(true);
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
     const [isShareOpen, setIsShareOpen] = useState(false);
     const [profileLoadError, setProfileLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
-    const [intent] = useState(() => readOptionalValue('ww_userRole'));
-    const writingProfile = writtenBooks.length > 0 || intent === 'writer' || intent === 'both';
+    const [intent] = useState(() => readOptionalValue(`ww_userRole:${user.id}`));
+    const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
+    const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
+    const website = profileWebsiteLink(user.website);
+    const joinedAt = new Date(user.joinDate);
+    const joinedDateLabel = user.joinDate && Number.isFinite(joinedAt.getTime())
+        ? joinedAt.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+        : null;
 
     useEffect(() => {
         let active = true;
+        setPortfolioLoading(true);
         setProfileLoadError('');
         api.getBooksByAuthor(user.id)
             .then(books => {
@@ -74,7 +83,7 @@ export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
             })
             .catch(() => {
                 if (active) setProfileLoadError('Your published stories could not be loaded.');
-            });
+            }).finally(() => { if (active) setPortfolioLoading(false); });
         return () => { active = false; };
     }, [user.id, loadAttempt]);
 
@@ -98,15 +107,15 @@ export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
                                     <h1 className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{user.name}</h1>
                                     <p className="max-w-2xl break-words text-lg leading-relaxed text-text-body dark:text-dark-text-body">{user.bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        <p>Joined {new Date(user.joinDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}</p>
+                                        {joinedDateLabel && <p>Joined {joinedDateLabel}</p>}
                                         {user.location && <p>Based in {user.location}</p>}
-                                        {user.website && <a href={user.website.startsWith('http') ? user.website : `https://${user.website}`} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{user.website.replace(/^https?:\/\//, '')}</a>}
+                                        {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label}</a>}
                                     </div>
                                     <div className="mt-6 flex flex-wrap items-center gap-3">
                                         {user.socials?.twitter && <a href={user.socials.twitter} target="_blank" rel="noreferrer" aria-label="Open Twitter profile" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
                                         {user.socials?.instagram && <a href={user.socials.instagram} target="_blank" rel="noreferrer" aria-label="Open Instagram profile" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
                                         {user.socials?.threads && <a href={user.socials.threads} target="_blank" rel="noreferrer" aria-label="Open Threads profile" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
-                                        {!!user.favoriteGenres?.length && <div className="ww-profile-genres flex flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{user.favoriteGenres.map(genre => <button type="button" key={genre} onClick={() => { window.location.hash = `/genre/${encodeURIComponent(genre)}`; }} className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-500 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400">{genre}</button>)}</div>}
+                                        {!!user.favoriteGenres?.length && <div className="ww-profile-genres flex flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{user.favoriteGenres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigatePath(event.currentTarget.getAttribute("href")!); }} className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-500 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400">{genre}</a>)}</div>}
                                     </div>
                                 </div>
 
@@ -128,20 +137,22 @@ export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
                 </div>
             </header>
 
-            {profileLoadError && <div role="alert" className="container mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm text-danger"><span>{profileLoadError}</span><button type="button" className="font-bold underline" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button></div>}
+            {profileLoadError && !writingProfile && <div role="alert" className="container mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm text-danger"><span>{profileLoadError}</span><button type="button" className="font-bold underline" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button></div>}
 
             <main className="container mx-auto px-4 py-10 sm:px-6">
-                <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading">Stories you choose to share</h2><p>Your reading history and progress stay private. Only shelves you mark public appear to visitors.</p></div><a href={`/author/${encodeURIComponent(user.id)}`} className="font-semibold text-accent">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><button type="button" onClick={() => { window.location.hash = '/library'; }}>Open your library</button></div>}<p className="mt-4 text-sm">Your reading statistics are {user.publicReadingStats ? 'public' : 'private'}. <a href="/edit-profile" className="text-accent underline">Manage profile visibility</a>.</p></section>
+                <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading">Stories you choose to share</h2><p>Your reading history and chapter progress stay private. Visitors can see shelves you mark public and, if you turn on public reading statistics, totals like time spent reading.</p></div><a href={`/author/${encodeURIComponent(user.id)}`} className="font-semibold text-accent">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><button type="button" onClick={() => { window.location.hash = '/library'; }}>Open your library</button></div>}<p className="mt-4 text-sm">Your reading statistics are {user.publicReadingStats ? 'public' : 'private'}. <a href="/edit-profile?section=security" className="text-accent underline">Manage profile visibility</a>.</p></section>
                 {writingProfile && <section aria-labelledby="portfolio-heading">
                     <div className="ww-profile-section-head">
                         <div><span>Written by you</span><h2 id="portfolio-heading">Your published work</h2><p>This is the work readers see when they visit your portfolio.</p></div>
                         <button type="button" onClick={() => { window.location.hash = '/write/book/create'; }}><PlusIcon className="h-4 w-4" /> New story</button>
                     </div>
-                    {writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Your portfolio is ready for its first story.</h3><p>Publish a story and it will appear here automatically.</p><button type="button" onClick={() => { window.location.hash = '/write'; }}>Open writer studio</button></div>}
+                    {portfolioLoading ? <p role="status" className="py-8 text-sm">Loading your published work…</p>
+                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p>{profileLoadError}</p><button type="button" className="min-h-11 font-bold underline" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry published work</button></div>
+                    : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><button type="button" onClick={() => { window.location.hash = '/write'; }}>{hasPrivateDrafts ? 'Return to your drafts' : 'Open writer studio'}</button></div>}
                 </section>}
             </main>
 
-            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} />
+            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} />
             <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} />
             <Footer />
         </div>

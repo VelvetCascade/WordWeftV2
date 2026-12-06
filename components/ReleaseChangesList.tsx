@@ -34,7 +34,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
         {chapter.disclaimerNote && <span>Reader-visible author note: {chapter.disclaimerNote}</span>}
         {chapter.scheduledAt && <span>{publicationStatusLabel(chapter)}. This schedule will be replaced by publication now.</span>}
         {!chapter.complete && <span role="alert">Add a title and content before publishing this chapter.</span>}
-        <button type="button" className="ww-release-comparison-button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Hide differences' : changeType === 'NEW' ? 'Review chapter content' : 'Review differences'}</button>
+        <button type="button" className="ww-release-comparison-button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(value => !value)}>{changeType === 'NEW' ? (open ? 'Hide chapter content' : 'Review chapter content') : (open ? 'Hide differences' : 'Review differences')}</button>
         {open && <div>{loading && <p role="status">Loading chapter differences…</p>}{error && <><p role="alert">{error}</p><button type="button" className="ww-release-comparison-button" disabled={disabled} onClick={() => setAttempt(value => value + 1)}>Retry comparison</button></>}
             {comparison && <ChapterDiff before={comparison.baseline} after={comparison.draft} beforeLabel={comparison.baseline ? comparison.live ? 'Published version' : 'Previous release' : 'New chapter'} afterLabel="Release draft" />}
         </div>}

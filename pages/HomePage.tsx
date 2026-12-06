@@ -9,7 +9,7 @@ import { SearchIcon, XMarkIcon, StarIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { applyMetadata } from '../utils/pageMetadata';
-import { metadataFor, parseRoute, isPublicBook } from '../seo/metadata.mjs';
+import { metadataFor, parseRoute, isPublicBook, publicChapters } from '../seo/metadata.mjs';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
@@ -30,12 +30,15 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [searchError, setSearchError] = useState('');
+  const [resultQuery, setResultQuery] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGateRef = useRef(createLatestRequestGate());
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
 
-  const totalResults = books.length + authors.length;
+  const hasCurrentResults = !isLoading && !searchError && resultQuery === query.trim();
+  const totalResults = hasCurrentResults ? books.length + authors.length : 0;
 
   // Intersection Observer for scroll-morph effect
   useEffect(() => {
@@ -82,6 +85,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
       if (!requestGateRef.current.isLatest(requestId)) return;
       setBooks(result.books || []);
       setAuthors(result.authors || []);
+      setResultQuery(q.trim());
     } catch (e) {
       if (requestGateRef.current.isLatest(requestId)) {
         console.error('Autocomplete error:', e);
@@ -92,14 +96,16 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     }
   }, []);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
+  const updateQuery = (val: string) => {
     requestGateRef.current.invalidate();
     setQuery(val);
     setSelectedIndex(-1);
-    if (val.trim().length < 2) { setBooks([]); setAuthors([]); setIsLoading(false); setSearchError(''); }
+    setSearchError('');
+    const canSearch = val.trim().length >= 2;
+    setIsLoading(canSearch);
+    if (!canSearch) { setBooks([]); setAuthors([]); }
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => fetchAutocomplete(val), 300);
+    if (canSearch) debounceRef.current = setTimeout(() => fetchAutocomplete(val), 300);
   };
 
   const navigateToBook = (bookId: string) => {
@@ -112,6 +118,12 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     window.location.hash = `/author/${authorId}`;
   };
 
+  const followSuggestion = (event: React.MouseEvent<HTMLAnchorElement>, navigate: () => void) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    navigate();
+  };
+
   const navigateToFullSearch = () => {
     if (query.trim().length >= 2) {
       setIsFocused(false);
@@ -119,16 +131,30 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     }
   };
 
+  const moveKeyboardSelection = (index: number) => {
+    setSelectedIndex(index);
+    const list = suggestionsRef.current;
+    const option = list?.querySelectorAll<HTMLElement>('.hero-search-item')[index];
+    if (!list || !option) return;
+    const viewport = list.getBoundingClientRect();
+    const row = option.getBoundingClientRect();
+    if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
+    else if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    // IME uses Enter and arrows to pick a candidate before text is committed.
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex(prev => Math.min(prev + 1, totalResults - 1));
+      if (query.trim().length >= 2) setIsFocused(true);
+      moveKeyboardSelection(Math.min(selectedIndex + 1, totalResults - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex(prev => Math.max(prev - 1, -1));
+      moveKeyboardSelection(Math.max(selectedIndex - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (selectedIndex >= 0) {
+      if (selectedIndex >= 0 && selectedIndex < totalResults) {
         if (selectedIndex < books.length) {
           navigateToBook(books[selectedIndex].id);
         } else {
@@ -137,16 +163,19 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
       } else {
         navigateToFullSearch();
       }
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && isFocused && query.trim().length >= 2) {
+      e.preventDefault();
       setIsFocused(false);
-      inputRef.current?.blur();
+      setSelectedIndex(-1);
     }
   };
 
-  const showDropdown = isFocused && (totalResults > 0 || (query.trim().length >= 2 && !isLoading));
+  const showDropdown = isFocused && query.trim().length >= 2;
 
   return (
-    <section className="hero-search-section" ref={containerRef}>
+    <section className="hero-search-section" ref={containerRef} onBlur={event => {
+      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
+    }}>
       <div className="container mx-auto px-6">
         <div className="hero-search-wrapper">
           {/* Glow ring */}
@@ -163,7 +192,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               type="text"
               aria-label="Search books, writers, or genres"
               value={query}
-              onChange={handleInputChange}
+              onChange={event => { setIsFocused(true); updateQuery(event.target.value); }}
               onFocus={() => setIsFocused(true)}
               onKeyDown={handleKeyDown}
               placeholder="Search for books, users, or genres..."
@@ -172,7 +201,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               spellCheck={false}
             />
             {query && (
-              <button className="hero-search-clear" aria-label="Clear search" onClick={() => { setQuery(''); setBooks([]); setAuthors([]); }}>
+              <button type="button" className="hero-search-clear" aria-label="Clear search" onClick={() => { updateQuery(''); inputRef.current?.focus({ preventScroll: true }); }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 6 6 18" /><path d="m6 6 12 12" />
                 </svg>
@@ -187,27 +216,28 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
           {/* Inline Autocomplete Dropdown */}
           {showDropdown && (
-            <div className="hero-search-dropdown">
+            <div className="hero-search-dropdown" ref={suggestionsRef}>
               {isLoading && (
-                <div className="hero-search-loading">
+                <div className="hero-search-loading" role="status">
                   <div className="search-overlay-spinner" />
                   <span>Searching...</span>
                 </div>
               )}
 
               {/* Books */}
-              {books.length > 0 && (
+              {hasCurrentResults && books.length > 0 && (
                 <div className="hero-search-group">
                   <div className="hero-search-group-label">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
                     Books
                   </div>
                   {books.map((book, i) => (
-                    <button
+                    <a
                       key={book.id}
+                      href={`/book/${encodeURIComponent(book.id)}`}
                       className={`hero-search-item ${selectedIndex === i ? 'hero-search-item-active' : ''}`}
-                      onClick={() => navigateToBook(book.id)}
-                      onMouseEnter={() => setSelectedIndex(i)}
+                      onClick={event => followSuggestion(event, () => navigateToBook(book.id))}
+                      onMouseMove={() => setSelectedIndex(i)}
                     >
                       <ResilientImage
                         src={book.coverUrl}
@@ -236,13 +266,13 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                         )}
                       </div>
                       <svg className="hero-search-item-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
-                    </button>
+                    </a>
                   ))}
                 </div>
               )}
 
               {/* Authors */}
-              {authors.length > 0 && (
+              {hasCurrentResults && authors.length > 0 && (
                 <div className="hero-search-group">
                   <div className="hero-search-group-label">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
@@ -251,11 +281,12 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                   {authors.map((author, i) => {
                     const idx = books.length + i;
                     return (
-                      <button
+                      <a
                         key={author.id}
+                        href={`/author/${encodeURIComponent(author.id)}`}
                         className={`hero-search-item ${selectedIndex === idx ? 'hero-search-item-active' : ''}`}
-                        onClick={() => navigateToAuthor(author.id)}
-                        onMouseEnter={() => setSelectedIndex(idx)}
+                        onClick={event => followSuggestion(event, () => navigateToAuthor(author.id))}
+                        onMouseMove={() => setSelectedIndex(idx)}
                       >
                         <ResilientImage
                           src={author.avatarUrl}
@@ -271,7 +302,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                           <div className="hero-search-item-meta">{author.followersCount} followers</div>
                         </div>
                         <svg className="hero-search-item-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
-                      </button>
+                      </a>
                     );
                   })}
                 </div>
@@ -279,10 +310,11 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
               {/* No results */}
               {searchError && <div className="search-overlay-error" role="alert"><strong>Search could not be loaded.</strong><span>{searchError}</span><button type="button" onClick={() => void fetchAutocomplete(query)}>Try again</button></div>}
-              {!isLoading && !searchError && query.trim().length >= 2 && totalResults === 0 && (
+              {hasCurrentResults && totalResults === 0 && (
                 <div className="hero-search-empty">
-                  <p>No results for "{query}"</p>
-                  <p className="hero-search-empty-hint">Try different keywords or check your spelling</p>
+                  <p>No quick suggestions for "{query.trim()}"</p>
+                  <p className="hero-search-empty-hint">Full search also matches genres, tags, story descriptions, and user bios.</p>
+                  <button type="button" className="ww-recovery-action mt-3" onClick={navigateToFullSearch}>Search all fields</button>
                 </div>
               )}
 
@@ -311,8 +343,13 @@ export const HomePage: React.FC = () => {
   const [genresAttempt, setGenresAttempt] = useState(0);
   const [genreBooks, setGenreBooks] = useState<Record<string, Book[]>>({});
   const [loadGenreShelves, setLoadGenreShelves] = useState(false);
+  const [genreShelvesLoading, setGenreShelvesLoading] = useState(false);
+  const [genreShelvesError, setGenreShelvesError] = useState('');
+  const [genreShelvesAttempt, setGenreShelvesAttempt] = useState(0);
   const genreShelfRef = useRef<HTMLDivElement>(null);
   const [sortMode, setSortMode] = useState<'most_read' | 'most_viewed' | 'recent_update' | 'new'>('most_read');
+  const [loadedSortMode, setLoadedSortMode] = useState(sortMode);
+  const [shelfSortAvailable, setShelfSortAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -329,6 +366,8 @@ export const HomePage: React.FC = () => {
     api.getBooks({ sort: sortMode, page: 0, size: 7 }).then(response => {
       if (!active) return;
       setBooks(response.content);
+      if (response.content.length > 3) setShelfSortAvailable(true);
+      setLoadedSortMode(sortMode);
       if (window.location.pathname === '/home' || window.location.pathname === '/') applyMetadata(metadataFor(parseRoute('/home'), { books: response.content.filter(isPublicBook) }));
     }).catch(error => { if (active) setLoadError(error instanceof Error ? error.message : 'Stories could not be loaded.'); })
       .finally(() => { if (active) setIsLoading(false); });
@@ -342,7 +381,7 @@ export const HomePage: React.FC = () => {
       .catch(error => { if (active) setRankedGenresError(error instanceof Error ? error.message : 'Genres could not be loaded.'); })
       .finally(() => { if (active) setRankedGenresLoading(false); });
     return () => { active = false; };
-  }, [attempt, genresAttempt]);
+  }, [genresAttempt]);
   useEffect(() => {
     if (isLoading || rankedGenresLoading || loadGenreShelves) return;
     const target = genreShelfRef.current;
@@ -357,9 +396,15 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     if (!loadGenreShelves) return;
     let active = true;
-    api.getHomeGenres().then(value => { if (active) setGenreBooks(value); }).catch(() => {});
+    setGenreShelvesLoading(true);
+    setGenreShelvesError('');
+    api.getHomeGenres().then(value => {
+      if (active) setGenreBooks(Object.fromEntries(Object.entries(value).filter(([, stories]) => stories.length > 0)));
+    })
+      .catch(() => { if (active) setGenreShelvesError('Genre shelves could not be loaded.'); })
+      .finally(() => { if (active) setGenreShelvesLoading(false); });
     return () => { active = false; };
-  }, [loadGenreShelves, attempt]);
+  }, [loadGenreShelves, genreShelvesAttempt]);
   useEffect(() => {
     let active = true;
     setHeroLoading(true); setHeroError('');
@@ -368,7 +413,11 @@ export const HomePage: React.FC = () => {
       .finally(() => { if (active) setHeroLoading(false); });
     return () => { active = false; };
   }, [heroAttempt]);
+  const availableShelves = Object.keys(genreBooks);
+  const selectedShelf = genreBooks[activeShelf]?.length ? activeShelf : availableShelves[0];
   const featuredGenres = rankedGenres.slice(0, 8);
+  const loadedOrder = SORT_OPTIONS.find(option => option.value === loadedSortMode)?.label;
+  const requestedOrder = SORT_OPTIONS.find(option => option.value === sortMode)?.label;
   const featuredArtwork = featuredGenres.map(genre => getGenreArtwork(genre.name)).filter(Boolean);
   return <div className="v2-discovery">
     <DiscoveryHero groups={heroGroups} isLoading={heroLoading} loadError={heroError} onRetry={() => setHeroAttempt(value => value + 1)} onRead={() => trackEvent('navigation', 'hero_cta_click', 'Start Reading')} onWrite={() => trackEvent('navigation', 'hero_cta_click', 'Start Writing')} />
@@ -376,10 +425,13 @@ export const HomePage: React.FC = () => {
     <nav className="ww-discovery-shortcuts" aria-label="More ways to discover"><a href="/hooks"><BookOpen size={17} />Find a story by its opening<ArrowRight size={16} /></a><a href="/events">Reading events & challenges<ArrowRight size={16} /></a></nav>
     <section className="v2-discovery-section" aria-labelledby="stories-heading">
       <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2 id="stories-heading">Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories <ArrowRight size={18} /></a></div>
-      {loadError ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p>{loadError}</p><button className="v2-button secondary" onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid">{books.slice(0,3).map((book,index) => <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
-        <a className="v2-feature-cover" href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Open ${book.title}`}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" /></a>
-        <div className="v2-feature-info"><p className="ww-page-eyebrow">{book.genres[0] || 'Original story'} · {book.readingStatus}</p><h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3><a className="v2-feature-author" href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a><p className="v2-feature-summary">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{book.chapters?.length || 0} chapters</span><span><StarIcon className="w-4 h-4" />{book.rating || 'New'}</span><a href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Read ${book.title}`}>Read <ArrowRight size={16} /></a></div></div>
-      </article>)}</div>}
+      {loadError && !shelfSortAvailable ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p>{loadError}</p><button className="v2-button secondary" onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length && shelfSortAvailable ? null : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid">{books.slice(0,3).map((book,index) => {
+        const releasedCount = publicChapters(book).length;
+        const chapterLabel = releasedCount === 0 ? 'No chapters released' : `${releasedCount} released ${releasedCount === 1 ? 'chapter' : 'chapters'}`;
+        return <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
+        <a className="v2-feature-cover" tabIndex={-1} href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Open ${book.title}`}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" /></a>
+        <div className="v2-feature-info"><p className="ww-page-eyebrow">{book.genres[0] || 'Original story'} · {book.readingStatus}</p><h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3><a className="v2-feature-author" href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a><p className="v2-feature-summary">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><span><StarIcon className="w-4 h-4" />{book.rating || 'New'}</span><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-label={`Read ${book.title}`}>Read <ArrowRight size={16} /></a></div></div>
+      </article>; })}</div>}
     </section>
     {(!!featuredGenres.length || !!rankedGenresError || rankedGenresLoading) && <section className="v2-discovery-section" aria-labelledby="genres-heading" aria-busy={rankedGenresLoading}>
       <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Explore</p><h2 id="genres-heading">Stories across genres.</h2></div><a href="/category">All genres <ArrowRight size={18} /></a></div>
@@ -394,9 +446,20 @@ export const HomePage: React.FC = () => {
       })}</div>
       {!!featuredArtwork.length && <details className="v2-artwork-credits"><summary>Artwork credits</summary><ul>{featuredArtwork.map(art => <li key={art.file}><a href={art.source} target="_blank" rel="noopener noreferrer">{art.title}</a><span>{art.artist}{art.date ? `, ${art.date}` : ''} · {art.genre}</span></li>)}</ul><p>The Metropolitan Museum of Art, Open Access. Public domain images (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0</a>).</p></details>}
     </section>}
-    {books.length > 3 && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div><div className="v2-shelf-grid" aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+    {shelfSortAvailable && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div>
+      {loadError ? <div className="ww-section-retry" role="alert"><p>Couldn’t load “{requestedOrder}”. Still showing “{loadedOrder}”.</p><button type="button" className="v2-button secondary" onClick={() => setAttempt(value => value + 1)}>Retry sort</button></div>
+        : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”. Still showing “{loadedOrder}”.</p>
+        : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `All ${books.length === 1 ? '1 story' : `${books.length} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.` : `No stories are available for “${loadedOrder}”.`} Try another sort to see more.</p>}
+      <div className="v2-shelf-grid" aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
-    {!!Object.keys(genreBooks).length && <section className="v2-discovery-section"><div className="v2-section-heading"><h2>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(activeShelf || Object.keys(genreBooks)[0])}`}>Explore genre <ArrowRight size={18} /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{Object.keys(genreBooks).map(genre => <button type="button" key={genre} aria-pressed={(activeShelf || Object.keys(genreBooks)[0]) === genre} onClick={() => setActiveShelf(genre)}>{genre}</button>)}</div><div className="v2-scroll-shelf">{(genreBooks[activeShelf || Object.keys(genreBooks)[0]] || []).map(book => <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+    {!availableShelves.length && (genreShelvesLoading || genreShelvesError) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
+      <div className="v2-section-heading"><h2 id="home-genre-shelves-heading">Choose a shelf.</h2></div>
+      {genreShelvesLoading ? <p role="status">Loading genre shelves…</p> : <div className="ww-section-retry" role="alert">
+        <p>{genreShelvesError}</p>
+        <button type="button" className="v2-button secondary" onClick={() => setGenreShelvesAttempt(value => value + 1)}>Retry shelves</button>
+      </div>}
+    </section>}
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore genre <ArrowRight size={18} /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} onClick={() => setActiveShelf(genre)}>{genre}</button>)}</div><div className="v2-scroll-shelf" key={selectedShelf}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     {books[0]?.author && <section className="v2-author-spotlight"><ResilientImage src={books[0].author.avatarUrl} alt={books[0].author.name} fallbackLabel={books[0].author.name} /><div><p className="ww-page-eyebrow">Meet a storyteller</p><h2>{books[0].author.name}</h2>{books[0].author.bio && <p>{books[0].author.bio}</p>}<a href={`/author/${encodeURIComponent(books[0].author.id)}`}>Visit their writing room <ArrowRight size={16} /></a></div></section>}
     <Footer />
   </div>;

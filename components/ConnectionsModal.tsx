@@ -1,7 +1,8 @@
 import '../styles/account-v2.css';
 import { useDialog } from '../hooks/useDialog';
+import { navigatePath } from '../utils/navigation';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { Author } from '../types';
 import { XMarkIcon, UserCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
@@ -15,20 +16,35 @@ interface ConnectionsModalProps {
     type: 'followers' | 'following';
     viewerId?: string;
     onSignIn?: () => void;
+    onOwnUnfollow?: (targetId: string) => void;
 }
 
-export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onOwnUnfollow, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
+    const [notice, setNotice] = useState('');
+    const noticeRef = useRef<HTMLParagraphElement>(null);
+    const focusNotice = useRef(false);
+    useEffect(() => {
+        if (!isOpen || !notice || !focusNotice.current) return;
+        focusNotice.current = false;
+        noticeRef.current?.focus();
+    }, [isOpen, notice]);
     const [retry, setRetry] = useState(0);
     const [pendingUsers, setPendingUsers] = useState<Set<string>>(new Set());
+    const activeList = useRef({ isOpen, userId, type, viewerId });
+    activeList.current = { isOpen, userId, type, viewerId };
 
     useEffect(() => {
         if (isOpen) {
             let active = true;
             setIsLoading(true);
             setError('');
+            setFollowErrors({});
+            setNotice('');
+            focusNotice.current = false;
             const fetchFn = type === 'followers' ? api.getUserFollowers : api.getUserFollowing;
             fetchFn(userId).then(data => {
                 if (active) setUsers(data);
@@ -42,19 +58,52 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     }, [isOpen, userId, type, retry]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    const retryFocus = useRef<{ trigger: HTMLButtonElement; userId: string; type: typeof type } | null>(null);
+    useEffect(() => {
+        const pending = retryFocus.current;
+        if (!pending) return;
+        if (!isOpen || pending.userId !== userId || pending.type !== type) {
+            retryFocus.current = null;
+            return;
+        }
+        if (isLoading) return;
+        retryFocus.current = null;
+        if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
+        dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]')?.focus();
+    }, [dialogRef, error, isLoading, isOpen, type, userId, users]);
 
-    const handleFollowToggle = async (user: Author) => {
+
+    const handleFollowToggle = async (user: Author, trigger: HTMLButtonElement, keyboard: boolean) => {
         if (!viewerId) { onClose(); onSignIn(); return; }
         if (user.id === viewerId || pendingUsers.has(user.id)) return;
         const nextFollowing = !user.isFollowing;
-        setError('');
+        setFollowErrors(previous => ({ ...previous, [user.id]: '' }));
+        setNotice('');
         setPendingUsers(previous => new Set(previous).add(user.id));
         try {
             if (user.isFollowing) await api.unfollowUser(user.id);
             else await api.followUser(user.id);
-            setUsers(prev => prev.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
+            const current = activeList.current;
+            if (current.viewerId !== viewerId) return;
+            const initiatedInOwnFollowing = type === 'following' && userId === viewerId;
+            const viewingOwnFollowing = current.type === 'following' && current.userId === viewerId;
+            if (!nextFollowing && initiatedInOwnFollowing) onOwnUnfollow?.(user.id);
+            if (!current.isOpen) return;
+            if (!nextFollowing && viewingOwnFollowing) {
+                setUsers(previous => previous.filter(item => item.id !== user.id));
+                if (initiatedInOwnFollowing) {
+                    focusNotice.current = keyboard && !!dialogRef.current?.contains(trigger)
+                        && (document.activeElement === trigger || document.activeElement === document.body);
+                    setNotice(`Unfollowed ${user.name}. They are no longer in your Following list.`);
+                }
+            } else {
+                setUsers(previous => previous.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
+            }
         } catch (failure) {
-            setError(failure instanceof Error ? failure.message : 'This follow could not be updated.');
+            const current = activeList.current;
+            if (current.isOpen && current.viewerId === viewerId && current.userId === userId && current.type === type) {
+                setFollowErrors(previous => ({ ...previous, [user.id]: failure instanceof Error ? failure.message : 'This follow could not be updated.' }));
+            }
         } finally {
             setPendingUsers(previous => {
                 const next = new Set(previous);
@@ -76,29 +125,39 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2">
+                    {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice}</p>}
                     {isLoading ? (
                         <div className="p-8 text-center text-gray-500" role="status">Loading connections…</div>
                     ) : error ? (
-                        <div className="p-8 text-center" role="alert"><p className="text-sm text-danger">{error}</p><button type="button" className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={() => setRetry(value => value + 1)}>Try again</button></div>
+                        <div className="p-8 text-center" role="alert"><p className="text-sm text-danger">{error}</p><button type="button" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
+                            retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
+                            setRetry(value => value + 1);
+                        }}>Try again</button></div>
                     ) : users.length === 0 ? (
-                        <div className="p-8 text-center text-gray-500">{type === 'followers' ? 'No followers yet. Your people will find you.' : 'No writers followed yet. Explore a profile to get started.'}</div>
+                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 focus:outline focus:outline-2 focus:outline-inset">{type === 'followers' ? 'No followers yet. Your people will find you.' : 'No writers followed yet. Explore a profile to get started.'}</div>
                     ) : (
                         <div className="space-y-1">
-                            {users.map(user => (
-                                <div key={user.id} className="ww-connection-row ww-arrive-quiet flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
-                                    <button type="button" className="ww-connection-profile" onClick={() => { onClose(); window.location.hash = `/author/${user.id}`; }}>
-                                        <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 rounded-full object-cover" />
-                                        <div>
-                                            <h4 className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich">{user.name}</h4>
+                            {users.map((user, index) => (
+                                <React.Fragment key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
+                                    <a data-connection-retry-result={index === 0 ? true : undefined} className="ww-connection-profile focus:outline focus:outline-2 focus:outline-offset-2" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
+                                        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
+                                        event.preventDefault();
+                                        onClose();
+                                        navigatePath(event.currentTarget.getAttribute('href')!);
+                                    }}>
+                                        <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />
+                                        <div className="min-w-0">
+                                            <h4 className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}</h4>
                                             {user.bio && <p className="text-xs text-gray-500 truncate max-w-[150px]">{user.bio}</p>}
                                         </div>
-                                    </button>
+                                    </a>
                                     {user.id !== viewerId && <button
                                         type="button"
-                                        onClick={() => handleFollowToggle(user)}
+                                        onClick={event => void handleFollowToggle(user, event.currentTarget, event.detail === 0)}
                                         disabled={pendingUsers.has(user.id)}
                                         aria-busy={pendingUsers.has(user.id)}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                        aria-describedby={followErrors[user.id] ? `follow-error-${user.id}` : undefined}
+                                        className={`px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors ${
                                             user.isFollowing
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
                                             : 'bg-accent text-white hover:bg-primary'
@@ -107,6 +166,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         {pendingUsers.has(user.id) ? 'Updating…' : user.isFollowing ? 'Following' : 'Follow'}
                                     </button>}
                                 </div>
+                                {followErrors[user.id] && <p id={`follow-error-${user.id}`} role="alert" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{followErrors[user.id]}</p>}
+                                </React.Fragment>
                             ))}
                         </div>
                     )}

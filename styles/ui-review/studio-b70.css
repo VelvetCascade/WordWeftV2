@@ -1,0 +1,5 @@
+/* Indicate focus on the visible switch, not the screen-reader-only checkbox. */
+.ww-writer-v2 .ww-story-details-dialog #editIsAIGenerated:focus-visible + div {
+  outline: 3px solid var(--studio-blue);
+  outline-offset: 4px;
+}

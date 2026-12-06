@@ -1,0 +1,31 @@
+/* Keep shelf visibility and the Create / Cancel actions together when
+   the screen is shallow. The dialog can still scroll at extreme heights. */
+@media (max-width: 767px) and (max-height: 480px) {
+  .ww-library-v2 [role="dialog"][aria-labelledby="create-shelf-title"] {
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .ww-library-v2 [role="dialog"][aria-labelledby="create-shelf-title"] > div:first-child {
+    flex: 0 0 auto;
+    margin-bottom: 8px;
+  }
+
+  .ww-library-v2 [role="dialog"][aria-labelledby="create-shelf-title"] > label {
+    flex: 0 0 auto;
+  }
+
+  .ww-library-v2 [role="dialog"][aria-labelledby="create-shelf-title"] > .ww-shelf-visibility-options {
+    flex: 0 0 auto;
+    min-inline-size: 0;
+    margin-block: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ww-library-v2 [role="dialog"][aria-labelledby="create-shelf-title"] > div:last-child {
+    flex: 0 0 auto;
+    margin-top: 8px;
+  }
+}

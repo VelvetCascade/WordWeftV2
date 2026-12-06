@@ -1,0 +1,23 @@
+/* Transparent controls still take keyboard focus unless they are also hidden. */
+.reader-experience.reader-v2.reader-focus-mode :is(.reader-header, .reader-dock) {
+  visibility: hidden;
+}
+
+.reader-experience.reader-v2 .reader-focus-exit:focus-visible {
+  opacity: 1;
+}
+
+/* User-created shelf names can be up to 100 characters. Give the name
+   wrapping space without sending the checkbox or book count offscreen. */
+.ww-story-page.ww-story-v2 .ww-story-shelves-panel label:has(> input[type="checkbox"]) > .flex-1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ww-story-page.ww-story-v2 .ww-story-shelves-panel label:has(> input[type="checkbox"]) > :is(input, span:last-child) {
+  flex-shrink: 0;
+}
+
+.ww-story-page.ww-story-v2 .ww-story-shelves-panel label:has(> input[type="checkbox"]) > span:last-child {
+  white-space: nowrap;
+}

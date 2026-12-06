@@ -2,7 +2,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { CalendarDays as CalendarIcon, MapPin as MapPinIcon, Link as LinkIcon, Feather as QuillIcon, Search } from 'lucide-react';
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { Author, Book, User } from '../types';
 import { CommunityFeed } from '../components/community/CommunityFeed';
 import { CommunitySession } from '../components/community/CommunityShared';
@@ -15,9 +15,11 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ShareModal } from '../components/ShareModal';
 import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ReportModal } from '../components/ReportModal';
+import { ReturnNavigation } from '../components/ReturnNavigation';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
+import { navigatePath } from '../utils/navigation';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
-import { authorRating, countLabel } from '../utils/profilePresentation';
+import { authorRating, countLabel, profileWebsiteLink } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
 
 // ── Helper Components ──
@@ -39,22 +41,26 @@ const formatReadingTime = (minutes: number) => {
 
 const formatJoinDate = (dateStr?: string) => {
     if (!dateStr) return null;
-    try {
-        return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
-    } catch {
-        return null;
-    }
+    const date = new Date(dateStr);
+    if (!Number.isFinite(date.getTime())) return null;
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' });
 };
 
 // ── Main Component ──
 
-export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onSignIn?: () => void }> = ({ authorId, currentUser = null, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onFollowingChange?: (targetId: string, following: boolean) => void; onSignIn?: () => void }> = ({ authorId, currentUser = null, onFollowingChange, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const { trackEvent } = useAnalytics();
     const [author, setAuthor] = useState<Author | null>(null);
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
+    const [booksLoading, setBooksLoading] = useState(true);
+    const [booksLoadError, setBooksLoadError] = useState(false);
+    const [booksLoadAttempt, setBooksLoadAttempt] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
+    const retryProfileFocus = useRef<{ authorId: string; trigger: HTMLButtonElement } | null>(null);
+    const retryProfileButton = useRef<HTMLButtonElement>(null);
+    const authorResultHeading = useRef<HTMLHeadingElement>(null);
     const [isFollowLoading, setIsFollowLoading] = useState(false);
     const [followError, setFollowError] = useState('');
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
@@ -78,21 +84,40 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         let active = true;
         setIsLoading(true);
         setLoadError(null);
-        Promise.all([
-            api.getAuthorById(authorId),
-            api.getBooksByAuthor(authorId)
-        ]).then(([fetchedAuthor, fetchedBooks]) => {
-            if (!active) return;
-            setAuthor(fetchedAuthor);
-            setAuthorBooks(fetchedBooks);
+        api.getAuthorById(authorId).then(fetchedAuthor => {
+            if (active) setAuthor(fetchedAuthor);
         }).catch((error) => {
             if (!active) return;
             setAuthor(null);
-            setAuthorBooks([]);
             setLoadError(error instanceof Error ? error.message : 'This author profile could not be loaded.');
         }).finally(() => { if (active) setIsLoading(false); });
         return () => { active = false; };
     }, [authorId, loadAttempt]);
+
+    useEffect(() => {
+        const retry = retryProfileFocus.current;
+        if (isLoading || !retry) return;
+        retryProfileFocus.current = null;
+        if (retry.authorId !== authorId || (document.activeElement !== retry.trigger && document.activeElement !== document.body)) return;
+        const target = loadError ? retryProfileButton.current : authorResultHeading.current;
+        if (!loadError) target?.setAttribute('data-profile-retry-focus', 'true');
+        target?.focus();
+    }, [authorId, isLoading, loadError]);
+
+    useEffect(() => {
+        let active = true;
+        setBooksLoading(true);
+        setBooksLoadError(false);
+        setAuthorBooks([]);
+        api.getBooksByAuthor(authorId).then(items => {
+            if (active) setAuthorBooks(items);
+        }).catch(() => {
+            if (active) setBooksLoadError(true);
+        }).finally(() => {
+            if (active) setBooksLoading(false);
+        });
+        return () => { active = false; };
+    }, [authorId, booksLoadAttempt]);
 
     useEffect(() => {
         if (author) applyAuthorMetadata(author, pageBooks);
@@ -128,6 +153,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             } else {
                 await api.followUser(author.id);
             }
+            onFollowingChange?.(author.id, isNowFollowing);
         } catch (error) {
             // Revert on failure
             setAuthor(prevAuthor);
@@ -137,16 +163,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         }
     };
 
-    // Aggregate stats from books
+    // Aggregate stats from the stories this portfolio actually lists
     const bookStats = useMemo(() => {
-        const totalViews = authorBooks.reduce((sum, b) => sum + (b.viewCount || 0), 0);
-        const totalLikes = authorBooks.reduce((sum, b) => sum + (b.likesCount || 0), 0);
-        const totalChapters = authorBooks.reduce((sum, b) => sum + (b.chapters?.filter(c => c.status === 'published').length || 0), 0);
-        const totalWords = authorBooks.reduce((sum, b) => sum + (b.chapters?.reduce((ws, c) => ws + (c.wordCount || 0), 0) || 0), 0);
+        const totalViews = listedBooks.reduce((sum, b) => sum + (b.viewCount || 0), 0);
+        const totalLikes = listedBooks.reduce((sum, b) => sum + (b.likesCount || 0), 0);
+        const totalChapters = listedBooks.reduce((sum, b) => sum + (b.chapters?.filter(c => c.status === 'published').length || 0), 0);
+        const totalWords = listedBooks.reduce((sum, b) => sum + (b.chapters?.reduce((ws, c) => ws + (c.wordCount || 0), 0) || 0), 0);
         const { average: avgRating, reviews: totalReviews } = authorRating(listedBooks);
-        const genres = [...new Set(authorBooks.flatMap(b => b.genres || []))];
+        const genres = [...new Set(listedBooks.flatMap(b => b.genres || []))];
         return { totalViews, totalLikes, totalChapters, totalWords, avgRating, totalReviews, genres };
-    }, [authorBooks, listedBooks]);
+    }, [listedBooks]);
 
     // --- Loading skeleton ---
     if (isLoading) {
@@ -171,9 +197,13 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     if (loadError) {
         return (
             <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
+                <ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" />
                 <h2 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich">This profile couldn’t be loaded.</h2>
                 <p className="max-w-md text-text-body dark:text-dark-text-body">{loadError}</p>
-                <button onClick={() => setLoadAttempt(value => value + 1)} className="bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">Try again</button>
+                <button ref={retryProfileButton} onClick={event => {
+                    retryProfileFocus.current = event.detail === 0 ? { authorId, trigger: event.currentTarget } : null;
+                    setLoadAttempt(value => value + 1);
+                }} className="bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">Try again</button>
             </div>
         );
     }
@@ -182,11 +212,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return (
             <div className="min-h-screen flex flex-col items-center justify-center gap-4">
                 <Search className="h-12 w-12 text-accent" aria-hidden="true" />
-                <h2 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich">Author Not Found</h2>
+                <h2 ref={authorResultHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Author Not Found</h2>
                 <p className="text-text-body dark:text-dark-text-body">This profile doesn't exist or may have been removed.</p>
-                <button onClick={() => window.location.hash = '/'} className="mt-4 bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">
-                    Go Home
-                </button>
+                <ReturnNavigation fallbackPath="/" fallbackLabel="Go Home" />
             </div>
         );
     }
@@ -194,8 +222,25 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const joinDate = formatJoinDate(author.joinDate);
     const hasSocials = author.socials?.twitter || author.socials?.instagram || author.socials?.threads;
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
-    const hasAboutContent = author.bio || joinDate || author.location || author.website || hasSocials || hasFavoriteGenres || author.stats;
-    const initial = author.name ? author.name.charAt(0).toUpperCase() : '?';
+    const website = profileWebsiteLink(author.website);
+    const publicStats = author.publicReadingStats === true ? author.stats : undefined;
+    const showReadingActivity = !!publicStats && (publicStats.booksRead > 0 || publicStats.totalWordsRead > 0);
+    const hasAboutContent = author.bio || joinDate || author.location || website || hasSocials || hasFavoriteGenres || showReadingActivity;
+    const selectedTab = activeTab === 'about' && !hasAboutContent ? 'published' : activeTab;
+    const authorTabs: Array<{ key: typeof activeTab; label: string }> = [
+        { key: 'published', label: 'Stories' }, { key: 'posts', label: 'Activity' },
+    ];
+    if (hasAboutContent) authorTabs.push({ key: 'about', label: 'About' });
+    const navigateAuthorTabs = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+        const focused = tabs.findIndex(tab => tab === document.activeElement);
+        if (focused < 0) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+            : (focused + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        tabs[next].focus({ preventScroll: true });
+    };
     const isOwnProfile = currentUser?.id === author.id;
 
     return (
@@ -211,14 +256,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <ResilientImage
                                 src={author.avatarUrl}
                                 alt={author.name}
-                                fallbackLabel={initial}
+                                fallbackLabel={author.name}
                                 className="w-36 h-36 rounded-full object-cover ring-4 ring-white dark:ring-dark-surface shadow-lifted transition-transform duration-300 group-hover:scale-105"
                             />
                             {/* Reader level badge */}
-                            {author.stats?.readerLevel && (
+                            {publicStats?.readerLevel && (
                                 <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-white dark:bg-dark-surface px-3 py-1 rounded-full shadow-md border border-gray-100 dark:border-dark-border">
                                     <span className="text-[10px] font-extrabold text-accent uppercase tracking-widest whitespace-nowrap">
-                                        {author.stats.readerLevel}
+                                        {publicStats.readerLevel}
                                     </span>
                                 </div>
                             )}
@@ -229,7 +274,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <p className="ww-author-eyebrow">{listedBooks.length ? 'Writer profile' : 'Public profile'}</p>
                             {(author.communityBadges?.length || author.communityInterests?.length) ? <div className="community-author-identity">{author.communityBadges?.map(badge => <span key={badge}>{badge === 'VERIFIED_CREATOR' ? 'Verified creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial staff' : 'Community moderator'}</span>)}{author.communityInterests?.map(interest => <span key={interest}>{({ READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' })[interest]}</span>)}</div> : null}
                             <div className="ww-author-title-row flex flex-col md:flex-row items-center md:items-start gap-4 mb-3">
-                                <h1 className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight">
+                                <h1 ref={authorResultHeading} tabIndex={-1} className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                                     {author.name}
                                 </h1>
                                 {isOwnProfile ? <a href="/edit-profile" className="ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl transition-all">Edit profile</a> : <button
@@ -280,21 +325,22 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     </span>
                                 )}
                                 {author.location && (
-                                    <span className="flex items-center gap-1.5">
-                                        <MapPinIcon className="w-4 h-4" /> {author.location}
+                                    <span className="flex min-w-0 max-w-full items-start gap-1.5">
+                                        <MapPinIcon className="w-4 h-4 shrink-0" />
+                                        <span className="min-w-0 [overflow-wrap:anywhere]">{author.location}</span>
                                     </span>
                                 )}
-                                {author.website && (
+                                {website && (
                                     <a
-                                        href={author.website.startsWith('http') ? author.website : `https://${author.website}`}
+                                        href={website.href}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex items-center gap-1.5 text-accent hover:text-primary hover:underline transition-colors"
                                     >
-                                        <LinkIcon className="w-4 h-4" /> {author.website.replace(/^https?:\/\//, '')}
+                                        <LinkIcon className="w-4 h-4" /> {website.label}
                                     </a>
                                 )}
-                                {authorBooks.length > 0 && (
+                                {listedBooks.length > 0 && (
                                     <span className="flex items-center gap-1.5">
                                         <QuillIcon className="w-4 h-4" /> {countLabel(listedBooks.length, 'story', 'stories')} published
                                     </span>
@@ -344,9 +390,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     </div>
 
                     {/* ── Stats Row ── */}
-                    {authorBooks.length > 0 && (
+                    {listedBooks.length > 0 && (
                         <div className="ww-author-stats grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mt-10">
-                            <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={authorBooks.length} label="Stories" />
+                            <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={listedBooks.length} label={listedBooks.length === 1 ? "Story" : "Stories"} />
                             <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label="Chapters" />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.toLocaleString()} label="Total Views" />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.toLocaleString()} label="Total Likes" />
@@ -359,66 +405,59 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             </div>
 
-            {/* ═══════════  Tab Navigation  ═══════════ */}
+            {/* Author portfolio tabs */}
             <div className="ww-author-tabs sticky top-[72px] z-30 bg-white/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-gray-100 dark:border-dark-border">
                 <div className="container mx-auto px-6">
-                    <div className="flex items-center gap-1">
-                        <button
-                            onClick={() => setActiveTab('published')}
-                            className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${
-                                activeTab === 'published'
-                                    ? 'text-accent'
-                                    : 'text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'
-                            }`}
-                        >
-                            Stories
-                            {activeTab === 'published' && (
-                                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />
-                            )}
-                        </button>
-                        <button onClick={() => setActiveTab('posts')} className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${activeTab === 'posts' ? 'text-accent' : 'text-gray-500 dark:text-gray-400'}`}>Activity{activeTab === 'posts' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />}</button>
-                        {hasAboutContent && (
-                            <button
-                                onClick={() => setActiveTab('about')}
-                                className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${
-                                    activeTab === 'about'
-                                        ? 'text-accent'
-                                        : 'text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'
-                                }`}
-                            >
-                                About
-                                {activeTab === 'about' && (
-                                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />
-                                )}
+                    <div className="flex items-center gap-1" role="tablist" aria-label="Author profile" onKeyDown={navigateAuthorTabs}>
+                        {authorTabs.map(({ key, label }) => (
+                            <button key={key} type="button" role="tab" id={`author-tab-${key}`} aria-controls={`author-panel-${key}`}
+                                aria-selected={selectedTab === key} tabIndex={selectedTab === key ? 0 : -1} onClick={() => setActiveTab(key)}
+                                className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${selectedTab === key ? 'text-accent' : 'text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
+                                {label}
+                                {selectedTab === key && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />}
                             </button>
-                        )}
+                        ))}
                     </div>
                 </div>
             </div>
 
-            {author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
+            {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
+            <div role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
+            {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
-                {activeTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p>Updates, releases, questions, and discussions shared by {author.name}.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
-                {activeTab === 'published' && (
+                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p>Updates, releases, questions, and discussions shared by {author.name}.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
+                {selectedTab === 'published' && (
                     <>
                         {/* Genre tags for the author's works */}
                         {bookStats.genres.length > 0 && (
                             <div className="flex flex-wrap gap-2 mb-8">
                                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider self-center mr-2">Writes in:</span>
                                 {bookStats.genres.map(g => (
-                                    <button
+                                    <a
                                         key={g}
-                                        onClick={() => window.location.hash = `/genre/${encodeURIComponent(g)}`}
+                                        href={`/genre/${encodeURIComponent(g)}`}
+                                        onClick={event => {
+                                            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                            event.preventDefault();
+                                            navigatePath(event.currentTarget.getAttribute('href')!);
+                                        }}
                                         className="text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
                                     >
                                         {g}
-                                    </button>
+                                    </a>
                                 ))}
                             </div>
                         )}
 
-                        {pageBooks.length > 0 ? (
+                        {booksLoading ? (
+                            <p role="status" className="py-8 text-center text-text-body dark:text-dark-text-body">Loading published stories…</p>
+                        ) : booksLoadError ? (
+                            <div className="ww-author-stories-error rounded-2xl border border-border px-6 py-8 text-center dark:border-dark-border">
+                                <p role="alert">Published stories could not be loaded.</p>
+                                <button type="button" onClick={() => setBooksLoadAttempt(value => value + 1)} className="mt-3 min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white">Retry stories</button>
+                            </div>
+                        ) : pageBooks.length > 0 ? (
                             <div className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
                                 {pageBooks.map(book => (
                                     <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`}/>
@@ -431,7 +470,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <p className="text-sm text-gray-400 dark:text-gray-500">{page > 1 ? <a href={authorPath(author.id)}>Return to the first page of this portfolio.</a> : "Explore this member’s public shelves or community activity."}</p>
                             </div>
                         )}
-                        {(page > 1 || hasNextPage) && <nav className="seo-pagination" aria-label="Published stories pagination">
+                        {!booksLoading && !booksLoadError && (page > 1 || hasNextPage) && <nav className="seo-pagination" aria-label="Published stories pagination">
                             {page > 1 && <a rel="prev" href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
                             <span>Page {page}</span>
                             {hasNextPage && <a rel="next" href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
@@ -439,7 +478,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     </>
                 )}
 
-                {activeTab === 'about' && (
+                {selectedTab === 'about' && (
                     <div className="max-w-3xl mx-auto space-y-8">
                         {/* Bio Section */}
                         {author.bio && (
@@ -474,26 +513,26 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
 
                         {/* Reading Stats (public) */}
-                        {author.stats && (author.stats.booksRead > 0 || author.stats.totalWordsRead > 0) && (
+                        {publicStats && showReadingActivity && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-6 flex items-center gap-2">
                                     <TrophyIcon className="w-5 h-5 text-accent" /> Reading Activity
                                 </h3>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{author.stats.readerLevel || 'Novice'}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{publicStats.readerLevel || 'Novice'}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Reader Level</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{(author.stats.totalWordsRead || 0).toLocaleString()}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{(publicStats.totalWordsRead || 0).toLocaleString()}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Words Read</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(author.stats.readingTimeMinutes || 0)}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicStats.readingTimeMinutes || 0)}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Time Reading</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{author.stats.booksRead || 0}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{publicStats.booksRead || 0}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Books Read</p>
                                     </div>
                                 </div>
@@ -501,7 +540,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
 
                         {/* Details Card */}
-                        {(joinDate || author.location || author.website) && (
+                        {(joinDate || author.location || website) && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <UserGroupIcon className="w-5 h-5 text-accent" /> Details
@@ -516,19 +555,19 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     {author.location && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <MapPinIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                                            <span>{author.location}</span>
+                                            <span className="min-w-0 [overflow-wrap:anywhere]">{author.location}</span>
                                         </div>
                                     )}
-                                    {author.website && (
+                                    {website && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <LinkIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
                                             <a
-                                                href={author.website.startsWith('http') ? author.website : `https://${author.website}`}
+                                                href={website.href}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="text-accent hover:underline hover:text-primary transition-colors"
                                             >
-                                                {author.website.replace(/^https?:\/\//, '')}
+                                                {website.label}
                                             </a>
                                         </div>
                                     )}
@@ -539,6 +578,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 )}
             </div>
             
+            </div>
+
             <ConnectionsModal 
                 isOpen={!!connectionModalType}
                 onClose={() => setConnectionModalType(null)}

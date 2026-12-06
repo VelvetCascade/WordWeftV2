@@ -8,7 +8,7 @@ import { CharacterPreview } from '../components/CharacterPreview';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { SpoilerReveal } from '../components/SpoilerReveal';
 import { FootnoteTooltip } from '../components/FootnoteTooltip';
-import parse, { attributesToProps, domToReact } from 'html-react-parser';
+import parse, { attributesToProps, domToReact, htmlToDOM, type DOMNode } from 'html-react-parser';
 import { useFeedback } from '../contexts/FeedbackContext';
 import { WritingDemoModal, type WritingTourTool } from '../components/WritingDemoModal';
 import { MoodAtmosphere } from '../components/MoodAtmosphere';
@@ -20,9 +20,11 @@ import { SparklesIcon } from '../components/icons/Icons';
 import { ShareModal } from '../components/ShareModal';
 import { ScheduleChapterDialog } from '../components/ScheduleChapterDialog';
 import { ChapterVersionHistoryDialog } from '../components/ChapterVersionHistoryDialog';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PublishedComparisonDialog } from '../components/PublishedComparisonDialog';
 import { ReleaseChangesList } from '../components/ReleaseChangesList';
 import { ChapterDiff } from '../components/ChapterDiff';
+import { warningLabel } from '../components/ChapterDisclaimerModal';
 import { goBackOrReplace, replaceHash } from '../utils/navigation';
 import { navigatePath, lockNavigation } from '../utils/navigation';
 import { AlertTriangle, ArrowRight, BookOpenText, Check, ChevronDown, Cloud, History, List, LockKeyhole, Maximize2, Minimize2, NotebookPen, Plus, Search, Settings2, UsersRound, X } from 'lucide-react';
@@ -54,7 +56,7 @@ const warningLabels: Record<ContentWarning, string> = {
 };
 const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'];
 
-const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; characters: Character[]; passageIndex?: number; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, characters, passageIndex, onCharacterClick }) => {
+const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: '18+' | '21+' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, characters, passageIndex, notice, onCharacterClick }) => {
     const previewProseRef = React.useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
     const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
@@ -160,7 +162,15 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                             <span>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</span>
                             <h1>{title || 'Untitled Chapter'}</h1>
                             <div className="reader-chapter-meta"><span>{wordCount.toLocaleString()} words</span></div>
-                            </div><div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
+                            </div>
+                            {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
+                                <p className="font-semibold">Reader notice preview</p>
+                                <p className="mt-1">This is a preview of the notice readers can see before continuing.</p>
+                                {notice.rating && <p className="mt-2 font-semibold">Age rating: {notice.rating}</p>}
+                                {notice.warnings.length > 0 && <p className="mt-2 font-semibold">{notice.warnings.map(warningLabel).join(' · ')}</p>}
+                                {notice.note && <p className="mt-2 whitespace-pre-wrap break-words">{notice.note}</p>}
+                            </section>}
+                            <div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
                                 {parse(content, options)}
                             </div>
                         </main>
@@ -200,6 +210,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const expectedRevisionRef = useRef(chapter?.editRevision ?? 0);
     const conflictRef = useRef(false);
     const [serverDraft, setServerDraft] = useState<Chapter | null>(null);
+    const [serverDraftError, setServerDraftError] = useState('');
+    const [readingServerDraft, setReadingServerDraft] = useState(false);
     const [sessionNotice, setSessionNotice] = useState('');
     const [pendingExit, setPendingExit] = useState<string | null>(null);
     const [exitError, setExitError] = useState('');
@@ -207,7 +219,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const exitDialogRef = useDialog(pendingExit !== null, () => setPendingExit(null));
     const [publicationImpact, setPublicationImpact] = useState<api.PublicationImpact | null>(null);
     const impactVersionRef = useRef(-1);
+    const publicationReviewAttempt = useRef(0);
     const [reviewLoading, setReviewLoading] = useState(false);
+    const [reviewError, setReviewError] = useState('');
     const [releaseConfirmed, setReleaseConfirmed] = useState(false);
     const isSavingRef = useRef(false);
     const queuedSaveRef = useRef<{ status: 'draft' | 'published' | 'preserve'; content: string; title: string } | null>(null);
@@ -221,13 +235,25 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [manuscriptNotice, setManuscriptNotice] = useState('');
     const [mobilePanel, setMobilePanel] = useState<'chapters' | 'details' | 'notes' | null>(null);
     const [isPublishReviewOpen, setIsPublishReviewOpen] = useState(false);
+    const [confirmScheduleCancellation, setConfirmScheduleCancellation] = useState(false);
+    const [scheduleCancellationPending, setScheduleCancellationPending] = useState(false);
+    const [scheduleCancellationError, setScheduleCancellationError] = useState('');
     const [isPublishedComparisonOpen, setIsPublishedComparisonOpen] = useState(false);
     const [artworkConfirmed, setArtworkConfirmed] = useState(false);
-    const publishDialogRef = useDialog(isPublishReviewOpen, () => setIsPublishReviewOpen(false), publishState !== 'publishing');
+    const closePublicationReview = () => {
+        publicationReviewAttempt.current++;
+        setIsPublishReviewOpen(false);
+        setReviewLoading(false);
+        setReviewError('');
+    };
+    const publishDialogRef = useDialog(isPublishReviewOpen, closePublicationReview, publishState !== 'publishing');
+    const focusChapterSearchOnOpen = useRef(false);
     const mobileDialogRef = useDialog(mobilePanel !== null, () => setMobilePanel(null));
     const [localRecovery, setLocalRecovery] = useState<{ key: string; title: string; content: string; contentWarnings: ContentWarning[]; disclaimerNote: string; baseRevision?: number } | null>(null);
     const [localDraftSaved, setLocalDraftSaved] = useState(false);
     const recoveredDraftKeyRef = useRef<string | null>(null);
+    const [discardDeviceCopyTarget, setDiscardDeviceCopyTarget] = useState<typeof localRecovery>(null);
+    const [discardDeviceCopyError, setDiscardDeviceCopyError] = useState('');
     const draftPrefix = `ww:writer-draft:${currentUser.id}:${bookId}:${initialChapterId}`;
     const [draftSessionId] = useState(() => manuscriptSessionId());
     const localDraftKey = `${draftPrefix}:${draftSessionId}`;
@@ -253,8 +279,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const shortcuts = (event: KeyboardEvent) => {
             if (event.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
             if (!(event.metaKey || event.ctrlKey)) return;
-            if (event.shiftKey && event.key.toLowerCase() === 'f') { event.preventDefault(); setIsFocusMode(value => !value); }
-            if (!event.shiftKey && event.key.toLowerCase() === 'j') { event.preventDefault(); setMobilePanel('chapters'); }
+            if (event.shiftKey && event.key.toLowerCase() === 'f') { event.preventDefault(); if (!event.repeat) setIsFocusMode(value => !value); }
+            if (!event.shiftKey && event.key.toLowerCase() === 'j') { event.preventDefault(); focusChapterSearchOnOpen.current = true; setMobilePanel('chapters'); }
         };
         window.addEventListener('keydown', shortcuts);
         return () => window.removeEventListener('keydown', shortcuts);
@@ -398,6 +424,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const saveTimeoutRef = useRef<number | null>(null);
 
     const wordCount = useMemo(() => manuscriptWordCount(content), [content]);
+    const hasExportFootnotes = useMemo(() => {
+        if (!content.includes('data-footnote')) return false;
+        const containsFootnote = (nodes: DOMNode[]): boolean => nodes.some(node =>
+            ('attribs' in node && node.name === 'span' && Boolean(node.attribs['data-footnote']?.trim()))
+            || ('children' in node && containsFootnote(node.children as DOMNode[])));
+        return containsFootnote(htmlToDOM(content));
+    }, [content]);
     const chapterNumber = isNewChapter
         ? (book?.chapters.length || 0) + 1
         : Math.max(1, (book?.chapters.findIndex(c => c.id === chapterId) ?? 0) + 1);
@@ -518,7 +551,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 const savedChapterId = chapterId;
                 setPublishedChapterTitle(finalTitle);
                 setPublishedChapterId(savedChapterId);
-                setIsPublishReviewOpen(false);
+                closePublicationReview();
                 setPublicationImpact(null);
                 setShowPublishSuccess(true);
             }
@@ -664,6 +697,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setSaveError('');
         isSavingRef.current = true;
         const scheduleVersion = editVersionRef.current;
+        let draftSaved = false;
         try {
             const savedUser = await api.saveChapter(
                 currentUser.id,
@@ -674,6 +708,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 expectedRevisionRef.current,
             );
             expectedRevisionRef.current = savedUser.savedChapterRevision ?? expectedRevisionRef.current + 1;
+            draftSaved = true;
             onUserUpdate(savedUser);
             const targetId = chapterId;
             if (!targetId) {
@@ -690,6 +725,15 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             if (saveSucceededRef.current) { releaseNavigationRef.current?.(); releaseNavigationRef.current = null; try { localStorage.removeItem(localDraftKey); } catch {} }
             if (isNewChapter) replaceHash(`/write/book/${bookId}/chapter/${targetId}/edit`);
         } catch (failure) {
+            if (draftSaved && scheduleVersion === editVersionRef.current && (failure as { status?: number }).status !== 409) {
+                saveSucceededRef.current = true;
+                setSaveState('saved');
+                releaseNavigationRef.current?.();
+                releaseNavigationRef.current = null;
+                try { localStorage.removeItem(localDraftKey); } catch {}
+                const detail = failure instanceof Error ? failure.message : '';
+                throw new Error(`Your draft was saved, but WordWeft couldn’t confirm the release time.${detail ? ` ${detail}` : ''}`);
+            }
             setSaveState('unsaved');
             if ((failure as { status?: number }).status === 409) { conflictRef.current = true; setSessionNotice('A newer server draft needs comparison. Your version is still here.'); }
             throw failure;
@@ -703,21 +747,31 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
 
     const openPublicationReview = async () => {
-        setIsPublishReviewOpen(true); setArtworkConfirmed(false); setReleaseConfirmed(false); setPublicationImpact(null); setReviewLoading(true);
+        const attempt = ++publicationReviewAttempt.current;
+        setIsPublishReviewOpen(true); setArtworkConfirmed(false); setReleaseConfirmed(false); setPublicationImpact(null); setReviewLoading(true); setReviewError('');
         try {
             if (isSavingRef.current) throw new Error('Wait for the current save to finish, then refresh the release review.');
             await handleSave('preserve', content, title.trim() || `Chapter ${chapterNumber}`);
+            if (attempt !== publicationReviewAttempt.current) return;
             if (!saveSucceededRef.current) throw new Error('Save this draft online before reviewing its release.');
             const version = editVersionRef.current;
             const impact = await api.getPublicationImpact(bookId, chapterId);
+            if (attempt !== publicationReviewAttempt.current) return;
             if (version !== editVersionRef.current) throw new Error('Your draft changed. Refresh the review before publishing.');
-            impactVersionRef.current = version; setPublicationImpact(impact); setSaveError('');
-        } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not review this release.'); }
-        finally { setReviewLoading(false); }
+            impactVersionRef.current = version; setPublicationImpact(impact);
+        } catch (error) {
+            if (attempt === publicationReviewAttempt.current) setReviewError(error instanceof Error ? error.message : 'Could not review this release.');
+        } finally {
+            if (attempt === publicationReviewAttempt.current) setReviewLoading(false);
+        }
     };
     const compareServerDraft = async () => {
+        if (readingServerDraft) return;
+        setReadingServerDraft(true);
+        setServerDraftError('');
         try { setServerDraft(await api.getChapterEditSession(bookId, chapterId)); }
-        catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not load the server draft. Your draft is still here.'); }
+        catch (error) { setServerDraftError(error instanceof Error ? error.message : 'Could not load the server draft. Your draft is still here.'); }
+        finally { setReadingServerDraft(false); }
     };
     const keepDeviceDraft = () => {
         let verified = false;
@@ -748,74 +802,123 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     };
     const cancelSchedule = async () => {
         if (isSavingRef.current) return;
-        setSaveError(''); setSaveState('saving'); isSavingRef.current = true;
+        setScheduleCancellationError('');
+        setScheduleCancellationPending(true);
+        isSavingRef.current = true;
         try {
             const updated = await api.cancelChapterSchedule(bookId, chapterId, expectedRevisionRef.current);
             expectedRevisionRef.current = updated.savedChapterRevision ?? expectedRevisionRef.current + 1;
-            onUserUpdate(updated); setSaveState(saveSucceededRef.current ? 'saved' : 'unsaved');
-        } catch (error) { setSaveState('unsaved'); setSaveError(error instanceof Error ? error.message : 'Could not cancel the schedule.'); }
-        finally { isSavingRef.current = false; const queued = queuedSaveRef.current; queuedSaveRef.current = null; if (queued && !conflictRef.current) void handleSave('preserve', queued.content, queued.title); }
+            onUserUpdate(updated);
+            setConfirmScheduleCancellation(false);
+        } catch (error) {
+            setScheduleCancellationError(error instanceof Error ? error.message : 'Could not cancel the schedule.');
+        } finally {
+            setScheduleCancellationPending(false);
+            isSavingRef.current = false;
+            const queued = queuedSaveRef.current;
+            queuedSaveRef.current = null;
+            if (queued && !conflictRef.current) void handleSave('preserve', queued.content, queued.title);
+        }
     };
 
 
     if (!book) return <div className="p-8">Book not found.</div>;
 
+    const publishNeedsText = !isLoadingContent && !contentLoadError && wordCount === 0;
     const titleBlock = <div className="ww-editor-title-block">
         <span>Chapter {chapterNumber} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : 'Private draft'}</span>
         <textarea ref={attachTitleField} rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); document.querySelector<HTMLElement>('.ProseMirror')?.focus(); } }} placeholder="Untitled chapter" aria-label="Chapter title" disabled={isLoadingContent || !!contentLoadError} />
+        {publishNeedsText && <p id="empty-chapter-publish-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Add chapter text before publishing.</p>}
     </div>;
     const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{wordCount.toLocaleString()} words · {Math.max(1, Math.ceil(wordCount / 220))} min read</span><span><LockKeyhole size={14} />{chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
-    const chapterNavigation = <><span className="ww-studio-eyebrow">{book.title}</span><h2>Manuscript</h2><label className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><nav aria-label="Chapters">{book.chapters.map((item, index) => <button type="button" key={item.id} hidden={!!chapterSearch.trim() && !(item.title || `Chapter ${index + 1}`).toLocaleLowerCase().includes(chapterSearch.trim().toLocaleLowerCase())} disabled={saveState === 'saving' || isLoadingContent} className={item.id === chapterId ? 'active' : ''} aria-current={item.id === chapterId ? 'page' : undefined} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/${item.id}/edit`); }}><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : index + 1}</span><span>{item.title || `Chapter ${index + 1}`}<small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : 'Private draft'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span></button>)}{isNewChapter && <button className="active" type="button"><span className="ww-editor-chapter-number">{chapterNumber}</span><span>{title || 'Untitled chapter'}<small>Private draft</small></span></button>}</nav>{chapterSearch.trim() && !book.chapters.some(item => (item.title || '').toLocaleLowerCase().includes(chapterSearch.trim().toLocaleLowerCase())) && <p className="ww-editor-chapter-empty" role="status">No matching chapters.</p>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
+    const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
+    const chapterNumberQuery = /^chapter\s+(\d+)$/.exec(chapterQuery);
+    const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
+        !chapterQuery || (chapterNumberQuery
+            ? Number(chapterNumberQuery[1]) === index + 1 || Boolean(item.title?.toLocaleLowerCase().includes(chapterQuery))
+            : (item.title || `Chapter ${index + 1}`).toLocaleLowerCase().includes(chapterQuery));
+    const manuscriptChapters = book.chapters.map(item =>
+        item.id === chapterId && !isNewChapter && !isLoadingContent && !contentLoadError
+            ? { ...item, title: title.trim() }
+            : item
+    );
+    const newChapterTitle = title || 'Untitled chapter';
+    const newChapterMatches = isNewChapter && matchesChapterSearch({ title: newChapterTitle }, chapterNumber - 1);
+    const chapterNavigation = <><span className="ww-studio-eyebrow">{book.title}</span><h2>Manuscript</h2><label className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" /><input type="search" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} aria-label="Search manuscript chapters" placeholder="Find a chapter" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><nav aria-label="Chapters">{manuscriptChapters.map((item, index) => <button type="button" key={item.id} hidden={!matchesChapterSearch(item, index)} disabled={saveState === 'saving' || isLoadingContent} className={item.id === chapterId ? 'active' : ''} aria-current={item.id === chapterId ? 'page' : undefined} onClick={() => { setMobilePanel(null); if (item.id !== chapterId) void leaveEditor(`/write/book/${bookId}/chapter/${item.id}/edit`); }}><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : index + 1}</span><span>{item.title || `Chapter ${index + 1}`}<small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : 'Private draft'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span></button>)}{newChapterMatches && <button className="active" type="button"><span className="ww-editor-chapter-number">{chapterNumber}</span><span>{newChapterTitle}<small>Private draft</small></span></button>}</nav>{chapterQuery && !newChapterMatches && !manuscriptChapters.some(matchesChapterSearch) && <p className="ww-editor-chapter-empty" role="status">No matching chapters.</p>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
     const hasMatureWarnings = contentWarnings.some(warning => matureWarnings.includes(warning));
+    const scheduleNeedsProfile = !currentUser.dateOfBirth && (hasMatureWarnings || book.isMature || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21');
+    const scheduleBlockingIndex = book.chapters.slice(0, chapterNumber - 1).findIndex(item => item.status !== 'published');
+    const scheduleBlockingChapter = book.chapters[scheduleBlockingIndex];
+    const scheduleBlockingNumber = scheduleBlockingIndex + 1;
+    const scheduleBlockingTitle = scheduleBlockingChapter?.title?.trim();
+    const scheduleBlockingLabel = scheduleBlockingTitle ? `Chapter ${scheduleBlockingNumber}: ${scheduleBlockingTitle}` : `Chapter ${scheduleBlockingNumber}`;
+    const scheduleBlockedReason = wordCount === 0 ? 'Add chapter content before scheduling.' : scheduleBlockingChapter ? `Publish ${scheduleBlockingLabel} before scheduling this chapter.` : scheduleNeedsProfile ? 'Add your date of birth in Profile Settings before scheduling mature (18+/21+) content.' : undefined;
+    const leaveScheduleFor = (path: string) => { setIsScheduleOpen(false); setMobilePanel(null); void leaveEditor(path); };
+    const scheduleBlockedAction = wordCount === 0 ? undefined : scheduleBlockingChapter ? { label: `Open Chapter ${scheduleBlockingNumber}`, onClick: () => leaveScheduleFor(`/write/book/${bookId}/chapter/${scheduleBlockingChapter.id}/edit`) } : scheduleNeedsProfile ? { label: 'Open Profile Settings', onClick: () => leaveScheduleFor('/edit-profile') } : undefined;
+    const chapterDetailsUnavailable = isLoadingContent || !!contentLoadError;
+    const withdrawalRoster = book.chapters.slice(chapterNumber - 1);
+    const withdrawalRosterKnown = withdrawalRoster[0]?.id === chapterId && withdrawalRoster.every(item => item.status === 'draft' || item.status === 'scheduled' || item.status === 'published');
     const detailsPanel = <div className="ww-editor-details-content">
         <h3>Chapter details</h3>
-        <label>Author note <small>Visible to readers</small><textarea rows={4} maxLength={1000} value={disclaimerNote} onChange={event => { disclaimerNoteRef.current = event.target.value; setDisclaimerNote(event.target.value); debouncedSave('preserve', content, title); }} placeholder="Add context without spoiling the chapter." /></label>
+        {chapterDetailsUnavailable && <p className="text-sm text-text-body dark:text-dark-text-body">{isLoadingContent ? 'Loading chapter details…' : 'Load the chapter before editing the author note or content warnings.'}</p>}
+        <label>Author note <small>Visible to readers</small><textarea rows={4} maxLength={1000} disabled={chapterDetailsUnavailable} value={disclaimerNote} onChange={event => { disclaimerNoteRef.current = event.target.value; setDisclaimerNote(event.target.value); debouncedSave('preserve', content, title); }} placeholder="Add context without spoiling the chapter." /></label>
         <details className={`chapter-disclosure-editor ${contentWarnings.length ? hasMatureWarnings ? 'has-warnings has-mature-warnings' : 'has-warnings' : ''}`}>
-            <summary><span className="ww-editor-warning-label">{contentWarnings.length ? <AlertTriangle size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}Content warnings</span><span className="ww-editor-warning-count">{contentWarnings.length ? `${contentWarnings.length} selected` : 'None'}<ChevronDown size={15} aria-hidden="true" /></span></summary>
+            <summary><span className="ww-editor-warning-label">{contentWarnings.length ? <AlertTriangle size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}Content warnings</span><span className="ww-editor-warning-count">{isLoadingContent ? 'Loading' : contentLoadError ? 'Unavailable' : contentWarnings.length ? `${contentWarnings.length} selected` : 'None'}<ChevronDown size={15} aria-hidden="true" /></span></summary>
             <p className="ww-editor-warning-guidance">Optional: select what applies. Readers see these before opening this chapter. Violence, strong language, substance use and discrimination require Teen (13+) or higher; gore, sexual content, abuse and self harm require Mature (18+).</p>
-            <div className="chapter-warning-options">{(Object.keys(warningLabels) as ContentWarning[]).map(warning => <button type="button" key={warning} aria-pressed={contentWarnings.includes(warning)} className={contentWarnings.includes(warning) ? 'selected' : ''} onClick={() => { const next = contentWarnings.includes(warning) ? contentWarnings.filter(item => item !== warning) : [...contentWarnings, warning]; contentWarningsRef.current = next; setContentWarnings(next); debouncedSave('preserve', content, title); }}>{contentWarnings.includes(warning) && <Check size={13} aria-hidden="true" />}{warningLabels[warning]}</button>)}</div>
+            <div className="chapter-warning-options">{(Object.keys(warningLabels) as ContentWarning[]).map(warning => <button type="button" key={warning} disabled={chapterDetailsUnavailable} aria-pressed={contentWarnings.includes(warning)} className={contentWarnings.includes(warning) ? 'selected' : ''} onClick={() => { const next = contentWarnings.includes(warning) ? contentWarnings.filter(item => item !== warning) : [...contentWarnings, warning]; contentWarningsRef.current = next; setContentWarnings(next); debouncedSave('preserve', content, title); }}>{contentWarnings.includes(warning) && <Check size={13} aria-hidden="true" />}{warningLabels[warning]}</button>)}</div>
             {hasMatureWarnings && <p className="ww-editor-mature-note"><AlertTriangle size={18} aria-hidden="true" /><span><strong>Mature rating</strong>These warnings require Mature (18+) or higher.{!currentUser.dateOfBirth && <> Add your date of birth in <a href="/edit-profile" onClick={event => { event.preventDefault(); void leaveEditor('/edit-profile'); }}>Profile Settings</a> before publishing.</>}</span></p>}
         </details>
-        <div className="ww-editor-detail-section"><h3>Publication</h3>{chapter?.status === 'published' && <small className="ww-editor-release-date">{publicationStatusLabel(chapter)}</small>}<p>{chapter?.status === 'published' ? 'The published version stays live while you work on changes.' : chapter?.status === 'scheduled' ? `${publicationStatusLabel(chapter)}. Saved changes will be included in the scheduled release. Publishing now replaces this schedule.` : 'Your chapter stays private until you publish it.'}</p>{chapter?.status === 'published' && <button type="button" className="ww-editor-schedule-button" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsPublishedComparisonOpen(true)}>Compare with published version</button>}<button className="ww-editor-save-button" disabled={saveState === 'saving' || isLoadingContent || !!contentLoadError} onClick={() => handleSave('preserve', content, title)}><Cloud size={16} />{chapter?.status === 'published' ? 'Save changes' : 'Save draft'}</button><button className="ww-editor-schedule-button" onClick={() => setIsScheduleOpen(true)} disabled={saveState === 'saving' || isLoadingContent || !!contentLoadError || book.publicationStatus !== 'published' || chapter?.status === 'published'}>{chapter?.status === 'scheduled' ? 'Reschedule chapter' : 'Schedule chapter'}</button>{chapter?.status === 'scheduled' && <button className="ww-editor-schedule-button" disabled={saveState === 'saving'} onClick={() => void cancelSchedule()}>Cancel schedule</button>}{book.publicationStatus !== 'published' && <small>Publish the story before scheduling a chapter.</small>}</div>
-        <div className="ww-editor-detail-section"><h3>Manuscript copy</h3><p>Take a copy of the current chapter, including unsaved changes.</p><div className="ww-editor-export-actions"><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft()}>Download formatted copy</button><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft('text')}>Download plain text</button><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={async () => { try { await copyManuscript(); setManuscriptNotice('Chapter copied with paragraph breaks.'); } catch { setManuscriptNotice('Copy is unavailable in this browser. Download a copy instead.'); } }}>Copy chapter</button></div><small role="status">{manuscriptNotice}</small></div><div className="ww-editor-detail-section"><h3>Revision history</h3><p>Return to a saved recovery point whenever you need to.</p><button className="ww-editor-history" onClick={() => setIsVersionHistoryOpen(true)} disabled={isNewChapter || saveState !== 'saved'}><History size={16} />View revisions</button>{isNewChapter && <small>Available after your first save.</small>}</div>
+        <div className="ww-editor-detail-section"><h3>Publication</h3>{chapter?.status === 'published' && <small className="ww-editor-release-date">{publicationStatusLabel(chapter)}</small>}<p>{chapter?.status === 'published' ? 'The published version stays live while you work on changes.' : chapter?.status === 'scheduled' ? `${publicationStatusLabel(chapter)}. Saved changes will be included in the scheduled release. Publishing now replaces this schedule.` : 'Your chapter stays private until you publish it.'}</p>{chapter?.status === 'published' && <button type="button" className="ww-editor-schedule-button" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsPublishedComparisonOpen(true)}>Compare with published version</button>}<button className="ww-editor-save-button" disabled={saveState === 'saving' || isLoadingContent || !!contentLoadError} onClick={() => handleSave('preserve', content, title)}><Cloud size={16} />{chapter?.status === 'published' ? 'Save changes' : 'Save draft'}</button><button className="ww-editor-schedule-button" onClick={() => setIsScheduleOpen(true)} disabled={saveState === 'saving' || isLoadingContent || !!contentLoadError || book.publicationStatus !== 'published' || chapter?.status === 'published'}>{chapter?.status === 'scheduled' ? 'Reschedule chapter' : 'Schedule chapter'}</button>{chapter?.status === 'scheduled' && <button className="ww-editor-schedule-button" disabled={saveState === 'saving'} onClick={() => setConfirmScheduleCancellation(true)}>Cancel schedule</button>}{book.publicationStatus !== 'published' && <small>Publish the story before scheduling a chapter.</small>}</div>
+        <div className="ww-editor-detail-section"><h3>Manuscript copy</h3><p>Take a copy of the current chapter, including unsaved changes.</p>{hasExportFootnotes && !chapterDetailsUnavailable && <p>Plain-text downloads and clipboard copies omit footnote text. Download the formatted copy to keep footnotes.</p>}<div className="ww-editor-export-actions" role="group" aria-label="Manuscript copy options"><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft()}>Download formatted copy</button><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft('text')}>Download plain text</button><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={async () => { try { await copyManuscript(); setManuscriptNotice('Chapter copied with paragraph breaks.'); } catch { setManuscriptNotice('Copy is unavailable in this browser. Download a copy instead.'); } }}>Copy chapter</button></div><small role="status">{manuscriptNotice}</small></div><div className="ww-editor-detail-section"><h3>Revision history</h3><p>Return to a saved recovery point whenever you need to.</p><button className="ww-editor-history" onClick={() => setIsVersionHistoryOpen(true)} disabled={isNewChapter || chapterDetailsUnavailable}><History size={16} />View revisions</button>{isNewChapter ? <small>Available after your first save.</small> : contentLoadError ? <small>Retry loading the chapter before opening revision history.</small> : isLoadingContent ? <small>Revision history opens after the chapter loads.</small> : saveState !== 'saved' && <small>{saveState === 'saving' ? 'You can compare versions while saving. Wait for the save to finish before making a checkpoint or restoring.' : 'You can compare versions now. Save online before making a checkpoint or restoring.'}</small>}</div>
     </div>;
-    const notesPanel = <div className="ww-editor-notes-content"><div className="ww-editor-note-privacy"><LockKeyhole size={16} /><span>Only visible to you. Private notes never appear in the reader preview.</span></div><NoteList bookId={bookId} ownerId={currentUser.id} chapterId={!isNewChapter ? chapterId : undefined} chapterTitle={title || `Chapter ${chapterNumber}`} compact /></div>;
+    const confirmDiscardDeviceCopy = () => {
+        if (!localRecovery || localRecovery !== discardDeviceCopyTarget) return;
+        try {
+            localStorage.removeItem(localRecovery.key);
+            if (localStorage.getItem(localRecovery.key) !== null) throw new Error('Device copy could not be removed.');
+            setLocalRecovery(null);
+            setDiscardDeviceCopyTarget(null);
+        } catch {
+            setDiscardDeviceCopyError('This browser could not confirm removal of the device copy. Your version saved online has not changed.');
+        }
+    };
+    const notesPanel = <div className="ww-editor-notes-content"><div className="ww-editor-note-privacy"><LockKeyhole size={16} /><span>Only visible to you. Private notes never appear in the reader preview.</span></div><NoteList bookId={bookId} ownerId={currentUser.id} chapterId={isNewChapter ? 'new' : chapterId} chapterTitle={title || `Chapter ${chapterNumber}`} compact /></div>;
 
     return (
         <>
         <div className={`ww-editor-shell ${isFocusMode ? 'is-focus-mode' : ''}`}>
             <header className="ww-editor-topbar">
                 <div className="ww-editor-context"><button onClick={() => void leaveEditor(`/write/book/${bookId}/manage`)} aria-label="Back to story studio" disabled={saveState === 'saving'}><ArrowLeftIcon className="w-5 h-5" /></button><div><strong>{book.title}</strong><span>Chapter {chapterNumber} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : 'Private draft'}</span><small className={`ww-editor-mobile-save ${saveState}`} aria-live="polite">{getSaveText()}</small></div></div>
-                <div className="ww-editor-actions"><div className={`ww-editor-save-state ${saveState}`} role="status" aria-live="polite"><Cloud size={17} />{getSaveText()}</div><button className="ww-editor-focus" onClick={() => setIsFocusMode(!isFocusMode)} title={isFocusMode ? 'Exit focus mode' : 'Focus mode'} aria-label={isFocusMode ? 'Exit focus mode' : 'Focus mode'}>{isFocusMode ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button className="ww-editor-preview" onClick={openPreview} disabled={isLoadingContent || !!contentLoadError}><EyeIcon className="w-4 h-4" /><span>Preview</span></button><button className="ww-editor-publish-button" disabled={publishState === 'publishing' || saveState === 'saving' || isLoadingContent || !!contentLoadError || wordCount === 0} onClick={() => void openPublicationReview()}>{publishState === 'publishing' ? 'Publishing…' : chapter?.status === 'published' ? 'Publish updates' : 'Publish'}<ArrowRight size={18} /></button></div>
+                <div className="ww-editor-actions"><div className={`ww-editor-save-state ${saveState}`} role="status" aria-live="polite"><Cloud size={17} />{getSaveText()}</div><button className="ww-editor-focus" onClick={() => setIsFocusMode(!isFocusMode)} title={isFocusMode ? 'Exit focus mode' : 'Focus mode'} aria-label={isFocusMode ? 'Exit focus mode' : 'Focus mode'}>{isFocusMode ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button className="ww-editor-preview" onClick={openPreview} disabled={isLoadingContent || !!contentLoadError}><EyeIcon className="w-4 h-4" /><span>Preview</span></button><button className="ww-editor-publish-button" aria-describedby={publishNeedsText ? 'empty-chapter-publish-hint' : undefined} disabled={publishState === 'publishing' || saveState === 'saving' || isLoadingContent || !!contentLoadError || wordCount === 0} onClick={() => void openPublicationReview()}>{publishState === 'publishing' ? 'Publishing…' : chapter?.status === 'published' ? 'Publish updates' : 'Publish'}<ArrowRight size={18} /></button></div>
             </header>
             {saveError && <div className="ww-editor-save-error" role="alert"><span>{saveError}</span>{saveError.includes('date of birth') ? <button onClick={() => void leaveEditor('/edit-profile')}>Open Profile Settings</button> : <button onClick={() => handleSave('preserve', content, title)} disabled={saveState === 'saving'}>Retry save</button>}</div>}
-            {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}</span><button onClick={() => void compareServerDraft()}>Compare server draft</button><button onClick={() => exportDraft()}>Export my draft</button></div>}
+            {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}{serverDraftError && <small className="block" role="alert">{serverDraftError}</small>}</span><button disabled={readingServerDraft} onClick={() => void compareServerDraft()}>{readingServerDraft ? 'Opening comparison…' : serverDraftError ? 'Retry server comparison' : 'Compare server draft'}</button><button onClick={() => exportDraft()}>Export my draft</button></div>}
             {serverDraft && <section className="ww-editor-conflict-comparison" aria-label="Compare manuscript versions"><header><h2>Compare both drafts</h2><button onClick={() => setServerDraft(null)} aria-label="Close comparison"><X size={18} /></button></header><p>Your version remains in the editor. The latest server draft is shown here; saving your version will retain the server draft in revision history.</p><strong>Server revision {serverDraft.editRevision ?? 0}: {serverDraft.title}</strong><div className="ww-server-draft-copy"><ChapterDiff before={serverDraft} after={{ title, content, contentWarnings, disclaimerNote }} beforeLabel="Server draft" afterLabel="Current draft" /></div><p>Server warnings: {serverDraft.contentWarnings?.map(w => warningLabels[w] || w).join(', ') || 'None'} · Author note: {serverDraft.disclaimerNote || 'None'}</p><div className="ww-session-actions"><button onClick={() => { if (!keepDeviceDraft()) { setSaveError('Your device draft could not be verified. Export your version before using the server draft.'); return; } expectedRevisionRef.current = serverDraft.editRevision ?? 0; conflictRef.current = false; setTitle(serverDraft.title); setContent(serverDraft.content); contentWarningsRef.current = serverDraft.contentWarnings || []; disclaimerNoteRef.current = serverDraft.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); setServerDraft(null); setSessionNotice('Your previous version is kept on this device.'); setSaveError(''); setSaveState('saved'); saveSucceededRef.current = true; if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current); }}>Use server draft; keep my device copy</button><button onClick={async () => { keepDeviceDraft(); expectedRevisionRef.current = serverDraft.editRevision ?? 0; conflictRef.current = false; await handleSave('draft', content, title); if (saveSucceededRef.current) { setServerDraft(null); setSessionNotice(''); } }}>Save my version over this server draft</button><button onClick={() => exportDraft()}>Export my draft</button></div></section>}
-            {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.</span><button disabled={isLoadingContent} onClick={() => { recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button><button onClick={() => { try { localStorage.removeItem(localRecovery.key); } catch {} setLocalRecovery(null); }}>Discard device copy</button></div>}
+            {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.</span><button disabled={isLoadingContent} onClick={() => { recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button><button onClick={() => { setDiscardDeviceCopyError(''); setDiscardDeviceCopyTarget(localRecovery); }}>Discard device copy</button></div>}
             <div className="ww-editor-workspace">
                 <aside className="ww-editor-chapter-rail">{chapterNavigation}</aside>
                 <main className="ww-editor-stage" aria-label="Chapter manuscript"><article className="ww-editor-paper">{isLoadingContent ? <div className="ww-editor-loading ww-editor-loading-manuscript" role="status" aria-label="Loading chapter content"><span className="sr-only">Loading chapter content…</span>{showChapterSkeleton && <div aria-hidden="true"><div className="ww-editor-skeleton-title" />{[0, 1, 2].map(group => <div className="ww-editor-skeleton-paragraph" key={group}>{[0, 1, 2, 3].map(line => <span key={line} />)}</div>)}</div>}</div> : contentLoadError ? <div className="ww-editor-load-error" role="alert"><strong>We couldn’t load this chapter safely.</strong><p>{contentLoadError}</p><button onClick={() => setContentLoadAttempt(attempt => attempt + 1)}>Retry loading</button></div> : <RichTextEditor value={content} onChange={handleContentChange} characters={characters} onLargePaste={handleLargePaste} bookId={bookId} manuscriptHeader={titleBlock} manuscriptFooter={manuscriptFooter} />}</article></main>
                 <aside className="ww-editor-details-rail"><div className="ww-editor-rail-tabs" role="tablist" aria-label="Chapter sidebar"><button role="tab" onKeyDown={sidebarKeyDown} data-sidebar-tab="details" id="editor-details-tab" aria-controls="editor-sidebar-panel" tabIndex={sideTab === 'details' ? 0 : -1} aria-selected={sideTab === 'details'} className={sideTab === 'details' ? 'active' : ''} onClick={() => setSideTab('details')}>Details</button><button role="tab" onKeyDown={sidebarKeyDown} data-sidebar-tab="notes" id="editor-notes-tab" aria-controls="editor-sidebar-panel" tabIndex={sideTab === 'notes' ? 0 : -1} aria-selected={sideTab === 'notes'} className={sideTab === 'notes' ? 'active' : ''} onClick={() => setSideTab('notes')}>Notes</button></div><div role="tabpanel" id="editor-sidebar-panel" aria-labelledby={`editor-${sideTab}-tab`}>{sideTab === 'details' ? detailsPanel : notesPanel}</div></aside>
             </div>
-            <nav className="ww-editor-mobile-tools" aria-label="Writing tools"><button onClick={() => setMobilePanel('chapters')}><List size={18} />Chapters</button><button onClick={() => setMobilePanel('notes')}><NotebookPen size={18} />Notes</button><button onClick={() => setMobilePanel('details')}><Settings2 size={18} />Details</button></nav>
+            <nav className="ww-editor-mobile-tools" aria-label="Writing tools"><button onClick={() => { focusChapterSearchOnOpen.current = false; setMobilePanel('chapters'); }}><List size={18} />Chapters</button><button onClick={() => setMobilePanel('notes')}><NotebookPen size={18} />Notes</button><button onClick={() => setMobilePanel('details')}><Settings2 size={18} />Details</button></nav>
             {mobilePanel && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && setMobilePanel(null)}><div className="ww-editor-mobile-sheet" ref={mobileDialogRef} role="dialog" aria-modal="true" aria-label={mobilePanel === 'chapters' ? 'Chapter navigation' : mobilePanel === 'notes' ? 'Private writing notes' : 'Chapter details'} tabIndex={-1}><header><strong>{mobilePanel === 'chapters' ? 'Your manuscript' : mobilePanel === 'notes' ? 'Private notes' : 'Chapter details'}</strong><button onClick={() => setMobilePanel(null)} aria-label="Close writing tools"><X size={20} /></button></header>{mobilePanel === 'chapters' ? chapterNavigation : mobilePanel === 'notes' ? notesPanel : detailsPanel}</div></div>}
-            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && setIsPublishReviewOpen(false)}>
+            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && closePublicationReview()}>
                 <div className="ww-editor-publish-review" ref={publishDialogRef} role="dialog" aria-modal="true" aria-labelledby="chapter-publish-review-title" tabIndex={-1}>
-                    <header><div><span className="ww-studio-eyebrow">{book.title}</span><h2 id="chapter-publish-review-title">Review the complete release</h2></div><button disabled={publishState === 'publishing'} onClick={() => setIsPublishReviewOpen(false)} aria-label="Close publishing review"><X size={21} /></button></header>
+                    <header><div><span className="ww-studio-eyebrow">{book.title}</span><h2 id="chapter-publish-review-title">Review the complete release</h2></div><button disabled={publishState === 'publishing'} onClick={closePublicationReview} aria-label="Close publishing review"><X size={21} /></button></header>
                     <div className="ww-editor-publish-review-grid"><section>
                         {reviewLoading && <p role="status">Saving your draft and checking every affected chapter…</p>}
                         {publicationImpact && <>
                             <h3>{publicationImpact.chapters.length} {publicationImpact.chapters.length === 1 ? 'chapter' : 'chapters'} in this release</h3>
                             <p>{publicationImpact.storyBecomesPublic ? 'Your private story becomes public and can appear in discovery.' : 'Your story stays public. Readers will see these released versions immediately.'}</p>
                             <p>Story age rating after release: <strong>{publicationImpact.resultingAgeRating.replaceAll('_', ' ').toLowerCase()}</strong>{publicationImpact.resultingAgeRating !== book.ageRating && ' · This raises the story’s rating.'}</p>
-                            <ReleaseChangesList bookId={bookId} releaseChapterId={chapterId} impact={publicationImpact} disabled={publishState === 'publishing'} onStale={message => { setSaveError(message); setPublicationImpact(null); setReleaseConfirmed(false); setArtworkConfirmed(false); }} />
+                            <ReleaseChangesList bookId={bookId} releaseChapterId={chapterId} impact={publicationImpact} disabled={publishState === 'publishing'} onStale={message => { setReviewError(message); setPublicationImpact(null); setReleaseConfirmed(false); setArtworkConfirmed(false); }} />
                             <label className="ww-editor-artwork-check"><input type="checkbox" checked={releaseConfirmed} onChange={event => setReleaseConfirmed(event.target.checked)} />I approve every chapter, visibility change, rating and schedule change listed above.</label>
                             <label className="ww-editor-artwork-check"><input type="checkbox" checked={artworkConfirmed} onChange={event => setArtworkConfirmed(event.target.checked)} />Artwork in this story is mine or used with permission.</label>
                             <p className="ww-editor-publication-note">A new story or chapter release notifies followers. Publishing updates to an already published chapter does not send another notification. Sharing a community release is a separate action.</p>
                         </>}
-                        {saveError && <p className="ww-studio-alert" role="alert">{saveError}</p>}
-                        <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" disabled={!artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={() => setIsPublishReviewOpen(false)}>Back to draft</button></div>
-                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button className="ww-studio-text-link" onClick={() => { setIsPublishReviewOpen(false); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
+                        {(reviewError || saveError) && <p className="ww-studio-alert" role="alert">{reviewError || saveError}</p>}
+                        <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" disabled={!artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
+                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button type="button" className="ww-studio-text-link disabled:opacity-50 disabled:cursor-not-allowed" disabled={publishState === 'publishing'} onClick={() => { closePublicationReview(); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
                 </div>
             </div>}
             {pendingExit && <div className="ww-editor-sheet-backdrop"><div className="ww-session-dialog" ref={exitDialogRef} role="dialog" aria-modal="true" aria-labelledby="manuscript-exit-title" tabIndex={-1}>
@@ -832,6 +935,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     ownerId={currentUser.id}
                     bookId={bookId}
                     chapterId={!isNewChapter ? chapterId : undefined}
+                    knownChapterRoster={{bookId:book.id,chapters:book.chapters}}
                     isOpen={isSidebarOpen}
                     onClose={() => setIsSidebarOpen(false)}
                 />
@@ -844,16 +948,33 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 content={content}
                 chapterNumber={chapterNumber}
                 wordCount={wordCount}
+                notice={{
+                    warnings: [...new Set([...(book.contentWarnings || []), ...contentWarnings])],
+                    note: disclaimerNote || book.customDisclaimer,
+                    rating: book.ageRating === 'ADULT_21' ? '21+' : book.ageRating === 'MATURE_18' ? '18+' : undefined,
+                }}
                 passageIndex={previewPassageIndex}
                 characters={characters}
                 onCharacterClick={setViewingCharacter}
             />
+            <ConfirmDialog
+                isOpen={!!localRecovery && localRecovery === discardDeviceCopyTarget}
+                title="Discard this device copy?"
+                message={localRecovery ? `The browser copy “${localRecovery.title.trim() || 'Untitled chapter'}” will be removed. Your current chapter and any version saved online will stay unchanged.` : ''}
+                confirmLabel="Discard device copy"
+                cancelLabel="Keep device copy"
+                error={discardDeviceCopyError}
+                onConfirm={confirmDiscardDeviceCopy}
+                onCancel={() => { setDiscardDeviceCopyTarget(null); setDiscardDeviceCopyError(''); }}
+            />
+            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message="This chapter returns to a private draft. Your chapter text is kept, and you can choose a new release time later." cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
             <PublishedComparisonDialog open={isPublishedComparisonOpen} bookId={bookId} chapterId={chapterId} draft={{ title, content, contentWarnings, disclaimerNote }} onClose={() => setIsPublishedComparisonOpen(false)} />
             <ScheduleChapterDialog
                 isOpen={isScheduleOpen}
                 chapterTitle={title}
                 initialScheduledAt={chapter?.scheduledAt}
-                releaseSummary={{ bookTitle: book.title, chapterNumber, wordCount, contentWarnings: contentWarnings.map(warning => warningLabels[warning]), authorNote: disclaimerNote, blockedReason: wordCount === 0 ? 'Add chapter content before scheduling.' : book.chapters.slice(0, chapterNumber - 1).some(item => item.status !== 'published') ? 'Publish the preceding chapters before scheduling this chapter.' : undefined }}
+                isRescheduling={chapter?.status === 'scheduled'}
+                releaseSummary={{ bookTitle: book.title, chapterNumber, wordCount, contentWarnings: contentWarnings.map(warning => warningLabels[warning]), authorNote: disclaimerNote, blockedReason: scheduleBlockedReason, blockedAction: scheduleBlockedAction }}
                 onConfirm={handleSchedule}
                 onClose={() => setIsScheduleOpen(false)}
             />
@@ -863,11 +984,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     bookId={bookId}
                     chapterId={chapterId}
                     expectedRevision={expectedRevisionRef.current}
+                    canModifyHistory={saveState === 'saved'}
                     currentTitle={title}
                     currentContent={content}
                     currentContentWarnings={contentWarnings}
                     currentDisclaimerNote={disclaimerNote}
-                    affectedChapters={book.chapters.slice(chapterNumber - 1).filter(item => item.status === 'published' || item.status === 'scheduled').map(item => item.title || 'Untitled chapter')}
+                    publicationRosterKnown={withdrawalRosterKnown}
+                    affectedChapters={withdrawalRoster.filter(item => item.status === 'published' || item.status === 'scheduled').map(item => item.title || 'Untitled chapter')}
                     onClose={() => setIsVersionHistoryOpen(false)}
                     onRestored={(updatedUser, revision) => {
                         expectedRevisionRef.current = updatedUser.savedChapterRevision ?? expectedRevisionRef.current + 1;
@@ -892,6 +1015,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 character={viewingCharacter}
                 isOpen={!!viewingCharacter}
                 onClose={() => setViewingCharacter(null)}
+                chapters={book.chapters}
+                previewChapterId={chapter?.status === 'published' ? chapter.id : undefined}
             />
             <WritingDemoModal 
                 isOpen={showDemoModal} 
@@ -942,6 +1067,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             {smartPasteContent && !showSmartPasteToast && (
                 <SmartPasteAssistant 
                     isOpen={true}
+                    suspended={isPreviewOpen}
                     text={smartPasteContent}
                     existingCharacters={characters}
                     onClose={() => { setSmartPasteContent(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('.rte-content[contenteditable=true]')?.focus()); }}

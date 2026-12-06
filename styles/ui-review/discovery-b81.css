@@ -1,0 +1,8 @@
+/* A long attachment credit should not cover the story-opening arrow. */
+.ww-app .community-post .community-book-attachment > span:nth-child(2) > span {
+    overflow-wrap: anywhere;
+}
+
+.ww-app .community-post .community-book-attachment > svg {
+    flex: none;
+}

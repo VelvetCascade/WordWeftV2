@@ -1,0 +1,32 @@
+.report-modal-dismiss {
+  display: contents;
+}
+
+/* Keep a predictable way out while someone scrolls the report fields. */
+@media (max-height: 640px) and (max-width: 760px) {
+  .ww-app .report-modal .report-modal-dismiss {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 0;
+    justify-content: flex-end;
+  }
+
+  .ww-app .report-modal .report-modal-dismiss > .report-modal-close {
+    position: static;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+}
+
+/* Give the reason explanations enough size to distinguish similar options. */
+.ww-app .report-modal .report-reasons strong {
+  font-size: 0.8125rem;
+}
+
+.ww-app .report-modal .report-reasons small {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

@@ -1,0 +1,26 @@
+/* Very narrow phones still need five full-size header targets. Keep the
+   explicit destination, and omit the optional truncated title at this size. */
+@media (max-width: 300px) {
+  html .reader-experience.reader-v2 .reader-header-inner {
+    padding-inline: 6px;
+  }
+
+  html .reader-experience.reader-v2 .reader-context-left .reader-back-button {
+    min-height: 44px;
+    gap: 2px;
+  }
+
+  html .reader-experience.reader-v2 .reader-back-button > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  html .reader-experience.reader-v2 .reader-back-button small {
+    line-height: 12px;
+    text-wrap: balance;
+  }
+
+  html .reader-experience.reader-v2 .reader-back-button strong {
+    display: none;
+  }
+}

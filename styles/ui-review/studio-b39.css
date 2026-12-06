@@ -1,0 +1,9 @@
+/* Keep the imported chapter title and its word count readable together. */
+.ww-import-preview-chapters li > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.ww-import-preview-chapters li > small {
+  flex-shrink: 0;
+}

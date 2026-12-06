@@ -1,0 +1,14 @@
+/* Keep the administration refresh control legible in dark mode. */
+.dark .ac-shell .ac-topbar button {
+  background: var(--ac-paper);
+  border-color: var(--ac-copy);
+}
+
+/* Long report targets must not expand the moderation queue past the viewport. */
+.ac-shell .ac-reports {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ac-shell .ac-report :is(h3, p) {
+  overflow-wrap: anywhere;
+}

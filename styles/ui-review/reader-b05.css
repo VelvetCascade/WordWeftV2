@@ -1,0 +1,36 @@
+/* The only exit from focus mode needs to look and behave like a touch target. */
+@media (pointer: coarse) {
+  html .reader-experience.reader-v2 .reader-focus-exit {
+    min-height: 44px;
+    padding-inline: 14px;
+    opacity: 1;
+    color: var(--reader-ink);
+    background: var(--reader-panel-solid);
+  }
+
+  html .reader-experience.reader-v2 .reader-focus-exit kbd {
+    display: none;
+  }
+}
+
+/* Keep the short action sheet's title and Close visible while it scrolls. */
+@media (max-height: 420px) and (orientation: landscape) {
+  html .reader-experience.reader-v2 .reader-more-panel > div:first-child {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin: -24px -24px 10px;
+    padding: 8px 24px;
+    background: var(--reader-panel-solid);
+  }
+}
+
+/* The close icon is 24px wide; give it the same target width as the other controls. */
+html .reader-experience.reader-v2 .reader-thread-panel button[aria-label="Close discussion"] {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  border: 1px solid var(--reader-line);
+  border-radius: 8px;
+}

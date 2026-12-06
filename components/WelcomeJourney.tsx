@@ -1,7 +1,7 @@
 import '../styles/account-v2.css';
 import { BookOpen, Feather, Library, Palette, EyeOff, Users, Drama, Map, CheckCircle, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { firstRoleStep, onboardingSteps } from '../utils/onboarding';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
@@ -46,7 +46,7 @@ const WelcomeScreen: React.FC<{ userName: string }> = ({ userName }) => (
 );
 
 // ─── Step 2: Role Selection ────────────────────────────────────
-const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both') => void }> = ({ onSelect }) => (
+const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both', event: React.MouseEvent<HTMLButtonElement>) => void }> = ({ onSelect }) => (
     <motion.div
         className="wj-screen wj-screen-role"
         initial={{ opacity: 0, x: 60 }}
@@ -61,7 +61,7 @@ const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both') =
                 className="wj-role-card"
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => onSelect('reader')}
+                onClick={event => onSelect('reader', event)}
             >
                 <div className="wj-role-card-icon"><BookOpen size={28} strokeWidth={1.5} /></div>
                 <h3>I'm a Reader</h3>
@@ -73,7 +73,7 @@ const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both') =
                 className="wj-role-card"
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => onSelect('writer')}
+                onClick={event => onSelect('writer', event)}
             >
                 <div className="wj-role-card-icon"><Feather size={28} strokeWidth={1.5} /></div>
                 <h3>I'm a Writer</h3>
@@ -85,7 +85,7 @@ const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both') =
                 className="wj-role-card wj-role-card-both"
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => onSelect('both')}
+                onClick={event => onSelect('both', event)}
             >
                 <div className="wj-role-card-icon"><Library size={28} strokeWidth={1.5} /></div>
                 <h3>Both!</h3>
@@ -131,7 +131,7 @@ const WriterFeatures: React.FC = () => {
             transition={{ duration: 0.5 }}
         >
             <span className="wj-features-badge">Writer Tools</span>
-            <h2 className="wj-features-title">A place for your writing</h2>
+            <h2 data-wj-role-result="2" tabIndex={-1} className="wj-features-title focus:outline focus:outline-2 focus:outline-offset-4">A place for your writing</h2>
 
             <div className="wj-features-showcase">
                 <div className="wj-features-tabs">
@@ -204,7 +204,7 @@ const ReaderFeatures: React.FC = () => {
             transition={{ duration: 0.5 }}
         >
             <span className="wj-features-badge wj-features-badge-reader">Reader Experience</span>
-            <h2 className="wj-features-title">Make the story your own</h2>
+            <h2 data-wj-role-result="3" tabIndex={-1} className="wj-features-title focus:outline focus:outline-2 focus:outline-offset-4">Make the story your own</h2>
 
             <div className="wj-features-showcase">
                 <div className="wj-features-tabs">
@@ -460,6 +460,8 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     const [step, setStep] = useState(0);
     const [role, setRole] = useState<'reader' | 'writer' | 'both'>('both');
     const [isVisible, setIsVisible] = useState(true);
+    const journeyContent = useRef<HTMLDivElement>(null);
+    const roleFocus = useRef<{ step: number; trigger: HTMLButtonElement } | null>(null);
 
     useEffect(() => {
         if (readOptionalValue(STORAGE_KEY)) {
@@ -468,9 +470,11 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     }, []);
 
 
-    const handleRoleSelect = (selectedRole: 'reader' | 'writer' | 'both') => {
+    const handleRoleSelect = (selectedRole: 'reader' | 'writer' | 'both', event: React.MouseEvent<HTMLButtonElement>) => {
+        const targetStep = firstRoleStep(selectedRole);
+        roleFocus.current = event.detail === 0 ? { step: targetStep, trigger: event.currentTarget } : null;
         setRole(selectedRole);
-        setStep(firstRoleStep(selectedRole));
+        setStep(targetStep);
     };
 
     const handleComplete = () => {
@@ -481,6 +485,24 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     };
 
     const dialogRef = useDialog(isVisible, handleComplete);
+    useEffect(() => {
+        const content = journeyContent.current;
+        const pending = roleFocus.current;
+        if (!isVisible || !content || !pending || pending.step !== step) return;
+        const focusNewHeading = () => {
+            if (roleFocus.current !== pending) return;
+            const heading = content.querySelector<HTMLElement>(`[data-wj-role-result="${step}"]`);
+            if (!heading) return;
+            roleFocus.current = null;
+            const active = document.activeElement;
+            if (active === pending.trigger || active === document.body || active === dialogRef.current) heading.focus();
+        };
+        // The previous screen animates out before the next heading enters the DOM.
+        const observer = new MutationObserver(focusNewHeading);
+        observer.observe(content, { childList: true, subtree: true });
+        focusNewHeading();
+        return () => observer.disconnect();
+    }, [dialogRef, isVisible, step]);
     if (!isVisible) return null;
 
     // Determine total steps based on role
@@ -490,6 +512,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     const isFirst = currentStepInSequence === 0;
 
     const goNext = () => {
+        roleFocus.current = null;
         if (isLast) {
             handleComplete();
         } else {
@@ -498,6 +521,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     };
 
     const goBack = () => {
+        roleFocus.current = null;
         if (!isFirst) {
             setStep(stepSequence[currentStepInSequence - 1]);
         }
@@ -507,7 +531,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
         <MotionConfig reducedMotion="user"><div className="account-v2-welcome wj-overlay">
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Welcome to WordWeft" className="wj-container">
                 {/* Content */}
-                <div className="wj-content">
+                <div ref={journeyContent} className="wj-content">
                     <AnimatePresence mode="wait">
                         {step === 0 && <WelcomeScreen key="welcome" userName={userName} />}
                         {step === 1 && <RoleSelection key="role" onSelect={handleRoleSelect} />}
@@ -534,7 +558,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
                             </button>
                         )}
                         <div className="wj-nav-arrows">
-                            {!isFirst && step !== 1 && (
+                            {!isFirst && (
                                 <button className="wj-nav-back" onClick={goBack}>
                                     <ArrowLeft size={16} /> Back
                                 </button>

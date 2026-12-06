@@ -7,9 +7,10 @@ interface ConfirmDialogProps {
     title: string;
     message: string;
     confirmLabel?: string;
+    cancelLabel?: string;
     processingLabel?: string;
     isProcessing?: boolean;
-    tone?: 'danger' | 'warning';
+    tone?: 'danger' | 'warning' | 'primary';
     error?: string;
     onCancel: () => void;
     onConfirm: () => void;
@@ -20,6 +21,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     title,
     message,
     confirmLabel = 'Confirm',
+    cancelLabel = 'Cancel',
     processingLabel = 'Working…',
     isProcessing = false,
     tone = 'danger',
@@ -58,14 +60,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                         disabled={isProcessing}
                         className="rounded-xl px-5 py-2.5 font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-200 dark:hover:bg-dark-surface-alt"
                     >
-                        Cancel
+                        {cancelLabel}
                     </button>
                     <button
                         type="button"
                         onClick={onConfirm}
                         disabled={isProcessing}
                         aria-busy={isProcessing}
-                        className={`rounded-xl px-5 py-2.5 font-semibold text-white transition-colors disabled:cursor-wait disabled:opacity-70 ${tone === 'danger' ? 'bg-danger hover:bg-danger/85' : 'bg-amber-600 hover:bg-amber-700'}`}
+                        className={`rounded-xl px-5 py-2.5 font-semibold text-white transition-colors disabled:cursor-wait disabled:opacity-70 ${tone === 'danger' ? 'bg-danger hover:bg-danger/85' : tone === 'primary' ? 'bg-[#344e83] hover:bg-[#2a416f]' : 'bg-amber-600 hover:bg-amber-700'}`}
                     >
                         {isProcessing ? processingLabel : confirmLabel}
                     </button>

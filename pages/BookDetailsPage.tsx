@@ -1,5 +1,6 @@
+import { useReleaseClock } from '../hooks/useReleaseClock';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Book, User, Shelf, LibraryBook, BookProgress, Review } from '../types';
 import { discussLink } from '../utils/community';
 import { BookCard } from '../components/BookCard';
@@ -25,21 +26,23 @@ import { ResilientImage } from '../components/ResilientImage';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { useDialog } from '../hooks/useDialog';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: () => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending }) => {
+    const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
-    const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : index === 0 ? 'Start here' : 'Unread';
+    const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? `${Math.max(1, Math.round(progress))}% read` : index === 0 ? 'Start here' : 'Unread';
     return (
         <article className={`ww-chapter-timeline-row ww-arrive-quiet ${isCompleted ? 'is-finished' : ''} ${current ? 'is-current' : ''} ${chapter.status !== 'published' ? 'is-unreleased' : ''}`}>
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : index + 1}</span>
             <div className="ww-chapter-timeline-content">
                 <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
-                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} aria-label={`${chapter.title} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(); } }}>{chapter.title}</a> : chapter.title}</h4>
+                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(); } }}>{chapterName}</a> : chapterName}</h4>
                 <div className="ww-chapter-timeline-stats">
-                    <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapter.title}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
+                    <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
                     <span><EyeIcon className="w-3.5 h-3.5" />{chapter.viewCount.toLocaleString()}</span>
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" />{chapter.commentCount.toLocaleString()}</span>
                     {!!chapter.wordCount && <span>· {Math.max(1, Math.ceil(chapter.wordCount / 230))} min</span>}
@@ -51,85 +54,150 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
     );
 };
 
-const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void; hoverRating: number; setHoverRating: (r: number) => void; }> = ({ rating, setRating, hoverRating, setHoverRating }) => {
+const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void; hoverRating: number; setHoverRating: (r: number) => void; disabled?: boolean }> = ({ rating, setRating, hoverRating, setHoverRating, disabled = false }) => {
     return (
-        <div className="flex items-center" onMouseLeave={() => setHoverRating(0)}>
+        <div role="group" aria-label="Your star rating" className="flex flex-wrap items-center gap-y-1" onMouseLeave={() => setHoverRating(0)}>
             {[...Array(5)].map((_, i) => {
                 const starValue = i + 1;
                 return (
                     <button
                         type="button"
                         key={starValue}
+                        disabled={disabled}
                         onClick={() => setRating(starValue)}
-                        onMouseEnter={() => setHoverRating(starValue)}
+                        onKeyDown={event => {
+                            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                            const next = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? Math.min(5, starValue + 1)
+                                : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? Math.max(1, starValue - 1) : null;
+                            if (next === null) return;
+                            event.preventDefault();
+                            setHoverRating(0);
+                            setRating(next);
+                            event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.ww-review-star-button')[next - 1]?.focus();
+                        }}
+                        onMouseEnter={() => { if (!disabled) setHoverRating(starValue); }}
                         className="ww-review-star-button"
                         aria-label={`Rate ${starValue} out of 5 stars`}
                         aria-pressed={rating === starValue}
                     >
-                        <StarIcon className={`w-6 h-6 transition-colors ${starValue <= (hoverRating || rating) ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
+                        <StarIcon className={`w-6 h-6 transition-colors ${starValue <= ((!disabled && hoverRating) || rating) ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
                     </button>
                 );
             })}
+            {rating > 0 && <span className="ml-2 text-sm text-text-body dark:text-dark-text-body" aria-live="polite">{rating} of 5 stars</span>}
         </div>
     );
 };
+
+const ReviewRating: React.FC<{ rating: number }> = ({ rating }) => (
+    <span className="inline-flex items-center gap-2 text-xs text-text-body dark:text-dark-text-body">
+        <span className="flex" aria-hidden="true">
+            {Array.from({ length: 5 }, (_, index) => (
+                <StarIcon key={index} className={`w-4 h-4 ${index < rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
+            ))}
+        </span>
+        <span>{rating} of 5 stars</span>
+    </span>
+);
+
+const formatReviewDate = (value: unknown, long = false): string | null => {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return null;
+    return long
+        ? date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+        : date.toLocaleDateString();
+};
+
+const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
+    <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
+        {replies.map(reply => (
+            <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
+                <div className="ww-story-review-reply-byline relative flex items-center gap-2 mb-2">
+                    <span aria-hidden="true" className="ww-review-reply-avatar inline-grid h-6 w-6 shrink-0">
+                        <ResilientImage src={reply.user.avatarUrl} fallbackLabel={reply.user.name} className="h-6 w-6 rounded-full" />
+                    </span>
+                    <a href={`/author/${encodeURIComponent(reply.user.id)}`} className="ww-review-reply-profile-link font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent focus-visible:outline-accent">
+                        {reply.user.name}
+                    </a>
+                    <span className="text-[10px] text-gray-400">{formatReviewDate(reply.timestamp) ?? 'Date unavailable'}</span>
+                </div>
+                <p className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap">{reply.content}</p>
+            </div>
+        ))}
+    </div>
+);
 
 const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void> }> = ({ review, currentUser, onReply }) => {
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(false);
+    const repliesId = React.useId();
+    const repliesCount = review.replies?.length ?? 0;
+    const postedDate = formatReviewDate(review.date, true);
+    const [isReplySending, setIsReplySending] = useState(false);
+    const [replyError, setReplyError] = useState('');
+    const replyInFlight = useRef(false);
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!replyContent.trim()) return;
-        await onReply(review.id, replyContent);
-        setReplyContent('');
-        setIsReplying(false);
-        setAreRepliesExpanded(true);
+        if (!replyContent.trim() || replyInFlight.current) return;
+        replyInFlight.current = true;
+        setIsReplySending(true);
+        setReplyError('');
+        try {
+            await onReply(review.id, replyContent);
+            setReplyContent('');
+            setIsReplying(false);
+            setAreRepliesExpanded(true);
+        } catch {
+            setReplyError('Your reply could not be posted. Please try again.');
+        } finally {
+            replyInFlight.current = false;
+            setIsReplySending(false);
+        }
     };
 
     return (
         <div className="ww-story-review-item ww-arrive-quiet bg-surface dark:bg-dark-surface p-6 rounded-2xl border border-gray-200/80 dark:border-dark-border">
-            <div className="flex items-start gap-4">
-                <img
-                    src={review.user.avatarUrl}
-                    alt={review.user.name}
-                    className="w-12 h-12 rounded-full cursor-pointer hover:opacity-80 transition-opacity"
-                    onClick={() => window.location.hash = `/author/${review.user.id}`}
-                />
+            <div className="relative flex items-start gap-4">
+                <span aria-hidden="true" className="inline-grid h-12 w-12 shrink-0">
+                    <ResilientImage src={review.user.avatarUrl} fallbackLabel={review.user.name} className="h-12 w-12 rounded-full" />
+                </span>
                 <div className="flex-1">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1">
-                        <h4
-                            className="font-sans font-semibold text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent transition-colors"
-                            onClick={() => window.location.hash = `/author/${review.user.id}`}
-                        >
-                            {review.user.name}
+                        <h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">
+                            <a className="ww-review-profile-link hover:text-accent" href={`/author/${encodeURIComponent(review.user.id)}`}>
+                                {review.user.name}
+                            </a>
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
-                            Posted on {new Date(review.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                            {postedDate ? `Posted on ${postedDate}` : 'Date unavailable'}
                         </p>
                     </div>
-                    <div className="flex items-center mb-2">
-                        {[...Array(5)].map((_, i) => <StarIcon key={i} className={`w-4 h-4 ${i < review.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}
-                    </div>
+                    <div className="mb-2"><ReviewRating rating={review.rating} /></div>
                     <p className="text-text-body dark:text-dark-text-body whitespace-pre-wrap">{review.comment}</p>
 
                     <div className="flex items-center gap-4 mt-4">
                         {currentUser && (
                             <button
-                                onClick={() => setIsReplying(!isReplying)}
+                                disabled={isReplySending}
+                                onClick={() => { setReplyError(''); setIsReplying(!isReplying); }}
                                 className="text-sm font-semibold text-gray-500 hover:text-accent dark:text-gray-400 dark:hover:text-accent flex items-center gap-1 transition-colors"
                             >
                                 <ArrowUturnLeftIcon className="w-4 h-4" /> Reply
                             </button>
                         )}
 
-                        {review.replies && review.replies.length > 0 && (
+                        {repliesCount > 0 && (
                             <button
-                                onClick={() => setAreRepliesExpanded(!areRepliesExpanded)}
+                                type="button"
+                                aria-expanded={areRepliesExpanded}
+                                aria-controls={repliesId}
+                                onClick={() => setAreRepliesExpanded(value => !value)}
                                 className="text-sm font-semibold text-accent hover:underline transition-colors"
                             >
-                                {areRepliesExpanded ? 'Hide Replies' : `View ${review.replies.length} Replies`}
+                                {areRepliesExpanded ? 'Hide' : 'Show'} {repliesCount} {repliesCount === 1 ? 'reply' : 'replies'}
                             </button>
                         )}
                     </div>
@@ -141,43 +209,26 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                 <div className="flex-1">
                                     <textarea
                                         value={replyContent}
-                                        onChange={e => setReplyContent(e.target.value)}
+                                        onChange={e => { setReplyContent(e.target.value); setReplyError(''); }}
+                                        readOnly={isReplySending}
                                         placeholder="Write a reply..."
                                         className="w-full p-3 rounded-xl border border-gray-300 dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body focus:ring-2 focus:ring-accent text-sm resize-none"
                                         rows={2}
                                         autoFocus
                                     />
+                                    {replyError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{replyError}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
-                                        <button type="button" onClick={() => setIsReplying(false)} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg">Cancel</button>
-                                        <button type="submit" disabled={!replyContent.trim()} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50">Post Reply</button>
+                                        <button type="button" disabled={isReplySending} onClick={() => { setReplyError(''); setIsReplying(false); }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">Cancel</button>
+                                        <button type="submit" disabled={isReplySending || !replyContent.trim()} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
                                     </div>
                                 </div>
                             </div>
                         </form>
                     )}
 
-                    {areRepliesExpanded && review.replies && (
-                        <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
-                            {review.replies.map(reply => (
-                                <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <img
-                                            src={reply.user.avatarUrl}
-                                            alt={reply.user.name}
-                                            className="w-6 h-6 rounded-full cursor-pointer hover:opacity-80"
-                                            onClick={() => window.location.hash = `/author/${reply.user.id}`}
-                                        />
-                                        <span
-                                            className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent"
-                                            onClick={() => window.location.hash = `/author/${reply.user.id}`}
-                                        >
-                                            {reply.user.name}
-                                        </span>
-                                        <span className="text-[10px] text-gray-400">{new Date(reply.timestamp).toLocaleDateString()}</span>
-                                    </div>
-                                    <p className="text-sm text-text-body dark:text-dark-text-body">{reply.content}</p>
-                                </div>
-                            ))}
+                    {repliesCount > 0 && review.replies && (
+                        <div id={repliesId} hidden={!areRepliesExpanded}>
+                            {areRepliesExpanded && <ReviewReplies replies={review.replies} />}
                         </div>
                     )}
                 </div>
@@ -186,16 +237,55 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     )
 }
 
+function StorySynopsis({ summary }: { summary: string }) {
+    const paragraph = useRef<HTMLParagraphElement>(null);
+    const [expanded, setExpanded] = useState(false);
+    const [hasHiddenLines, setHasHiddenLines] = useState(false);
+    // Short text remains fully visible at all sizes as before.
+    const canClamp = summary.length > 240;
+    useLayoutEffect(() => {
+        const text = paragraph.current;
+        if (!text || !canClamp) { setHasHiddenLines(false); setExpanded(false); return; }
+        const measure = () => {
+            const style = getComputedStyle(text);
+            const lines = Number(style.getPropertyValue('--ww-synopsis-lines'));
+            const lineHeight = parseFloat(style.lineHeight);
+            const clipped = lines > 0 && Number.isFinite(lineHeight) && text.scrollHeight > lines * lineHeight + 1;
+            setHasHiddenLines(clipped);
+            if (!clipped) setExpanded(false);
+        };
+        measure();
+        const size = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+        size?.observe(text);
+        window.addEventListener('resize', measure);
+        document.fonts?.addEventListener('loadingdone', measure);
+        return () => {
+            size?.disconnect();
+            window.removeEventListener('resize', measure);
+            document.fonts?.removeEventListener('loadingdone', measure);
+        };
+    }, [summary, canClamp]);
+    return <div className={`ww-story-summary ${expanded ? 'is-expanded' : ''}`} data-synopsis-clamp={canClamp || undefined}>
+        <p ref={paragraph}>{summary}</p>
+        {hasHiddenLines && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Show less' : 'Read full synopsis'}</button>}
+    </div>;
+}
+
 interface BookDetailsPageProps {
     bookId: string;
     currentUser: User | null;
     onUserUpdate: (user: User) => void;
+    onSignInToReview: () => void;
+    onSignInWithStoryReturn: (tab?: 'reviews') => void;
 }
 
-export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate }) => {
+export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate, onSignInToReview, onSignInWithStoryReturn }) => {
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
+    const nextReleaseTime = book?.nextScheduledReleaseAt ? Date.parse(book.nextScheduledReleaseAt) : NaN;
+    const releaseClock = useReleaseClock(nextReleaseTime);
+    const releaseUpcoming = nextReleaseTime > releaseClock;
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -204,20 +294,81 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const bookAccessKey = JSON.stringify([bookId, currentUser?.id ?? null, currentUser?.dateOfBirth ?? null, currentUser?.allowMatureContent ?? false]);
     const [loadedBookAccessKey, setLoadedBookAccessKey] = useState<string | null>(null);
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
+    const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+    const [authorBooksAttempt, setAuthorBooksAttempt] = useState(0);
 
-    const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
+    const chapterSearchViewer = currentUser?.id ?? null;
+    const restoreChapterSearch = (id: string, viewerId: string | null) => {
+        const saved = readHistoryState().wordWeftChapterSearch;
+        return saved?.bookId === id && saved.viewerId === viewerId && typeof saved.query === 'string'
+            ? saved.query : '';
+    };
+    const [chapterSearch, updateChapterSearch] = useState(() => restoreChapterSearch(bookId, chapterSearchViewer));
+    const chapterSearchRef = useRef<HTMLInputElement>(null);
+    useEffect(() => { updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
+    const setChapterSearch = (query: string) => {
+        updateChapterSearch(query);
+        if (window.location.pathname === `/book/${encodeURIComponent(bookId)}`) {
+            updateHistoryState({ wordWeftChapterSearch: { bookId, viewerId: chapterSearchViewer, query } });
+        }
+    };
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
     const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
+    const [readingPlaceStatus, setReadingPlaceStatus] = useState<'checking' | 'ready' | 'unavailable'>('checking');
+    const [readingPlaceAttempt, setReadingPlaceAttempt] = useState(0);
+    const readingPlaceRevision = useRef(0);
+    const readingPlaceRetry = useRef<HTMLButtonElement>(null);
+    const readingPlaceAction = useRef<HTMLButtonElement>(null);
+    const keyboardReadingPlaceRetry = useRef<{ ownerId: string | undefined; bookId: string; trigger: HTMLButtonElement } | null>(null);
+    useLayoutEffect(() => {
+        const request = keyboardReadingPlaceRetry.current;
+        if (!request || readingPlaceStatus === 'checking') return;
+        keyboardReadingPlaceRetry.current = null;
+        if (request.ownerId !== currentUser?.id || request.bookId !== bookId ||
+            (document.activeElement !== document.body && document.activeElement !== request.trigger)) return;
+        (readingPlaceStatus === 'ready' ? readingPlaceAction.current : readingPlaceRetry.current)?.focus();
+    }, [readingPlaceStatus, currentUser?.id, bookId]);
 
     const [allReviews, setAllReviews] = useState<Review[]>([]);
     const [reviewsLoading, setReviewsLoading] = useState(true);
     const [reviewsError, setReviewsError] = useState('');
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
-    const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>('Chapters');
+    const reviewsRequested = new URLSearchParams(window.location.search).get('tab') === 'reviews';
+    const storyTabs = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
+    const storyTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+    const storyViewerId = currentUser?.id ?? null;
+    const initialStoryTab = (): typeof storyTabs[number] => {
+        if (reviewsRequested) return 'Reviews';
+        const saved = readHistoryState().wordWeftStoryTab;
+        return saved?.bookId === bookId && saved.viewerId === storyViewerId && storyTabs.includes(saved.tab) ? saved.tab : 'Chapters';
+    };
+    const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(initialStoryTab);
+    const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
+    const reviewEntryScrolled = useRef<string | null>(null);
+    useEffect(() => {
+        setActiveTab(initialStoryTab());
+        reviewEntryScrolled.current = null;
+    }, [bookId, reviewsRequested, storyViewerId]);
+    useEffect(() => {
+        if (window.location.pathname !== `/book/${encodeURIComponent(bookId)}`) return;
+        updateHistoryState({ wordWeftStoryTab: { bookId, viewerId: storyViewerId, tab: activeTab } });
+    }, [bookId, activeTab, storyViewerId]);
+    useEffect(() => {
+        if (!reviewsRequested || isLoading || !book || loadedBookAccessKey !== bookAccessKey || activeTab !== 'Reviews' || reviewEntryScrolled.current === bookId) return;
+        const frame = requestAnimationFrame(() => {
+            document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'instant', block: 'start' });
+            reviewEntryScrolled.current = bookId;
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [reviewsRequested, activeTab, isLoading, book, bookId, loadedBookAccessKey, bookAccessKey]);
     const [userRating, setUserRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [userComment, setUserComment] = useState('');
+    const reviewCharacterLimit = 5000;
+    const submittedReviewText = userComment.trim();
+    const reviewCharacterCount = submittedReviewText.length;
+    const reviewOverLimit = reviewCharacterCount > reviewCharacterLimit;
     const [isEditingReview, setIsEditingReview] = useState(false);
     const [isReviewComposeOpen, setIsReviewComposeOpen] = useState(false);
     // Share nudge state
@@ -240,6 +391,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [shelfError, setShelfError] = useState('');
     const [shelfStatus, setShelfStatus] = useState('');
     const customShelves = (currentUser?.library ?? []).filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List');
+    const newlySelectedPublicShelves = customShelves.filter(shelf => shelf.visibility === 'PUBLIC'
+        && selectedShelfIds.has(shelf.id) && !shelf.books.some(book => book.id === bookId));
     const pickerShelves = customShelves.filter(shelf => shelf.name.toLocaleLowerCase().includes(shelfQuery.trim().toLocaleLowerCase())).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
     const createShelfInline = async () => {
         if (!currentUser || !newShelfName.trim() || isSavingShelves) return;
@@ -253,11 +406,25 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         } catch { setShelfError('The shelf could not be created. Your name and selections are still here.'); }
         finally { setIsSavingShelves(false); }
     };
+    const [deleteReviewError, setDeleteReviewError] = useState<string | null>(null);
+    const [libraryRemovalError, setLibraryRemovalError] = useState<string | null>(null);
     const [confirmation, setConfirmation] = useState<'library' | 'review' | null>(null);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
+    const [reviewError, setReviewError] = useState<string | null>(null);
     const [pendingChapterLikes, setPendingChapterLikes] = useState<Set<string>>(new Set());
     const reviewDialogRef = useDialog(isReviewComposeOpen, () => setIsReviewComposeOpen(false), pendingAction !== 'save-review');
+    const ownReviewHeading = useRef<HTMLHeadingElement>(null);
+    const keyboardReviewSubmission = useRef(false);
+    const confirmReviewFocus = useRef<{ bookId: string; userId: string; reviewId: string } | null>(null);
+    useEffect(() => {
+        const target = confirmReviewFocus.current;
+        if (!target || isReviewComposeOpen) return;
+        confirmReviewFocus.current = null;
+        if (target.bookId !== bookId || target.userId !== currentUser?.id || target.reviewId !== currentUserReview?.id) return;
+        const heading = ownReviewHeading.current;
+        if (document.activeElement === document.body && heading) heading.focus({ preventScroll: true });
+    }, [bookId, currentUser?.id, currentUserReview?.id, isReviewComposeOpen]);
     const shelvesDialogRef = useDialog(isManageShelvesModalOpen, () => setIsManageShelvesModalOpen(false), !isSavingShelves);
 
     const openManageShelvesModal = () => {
@@ -271,11 +438,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             }
         });
         setSelectedShelfIds(currentCustomShelfIds);
+        setNewShelfName('');
+        setNewShelfVisibility('PRIVATE');
+        setShelfError('');
         setIsManageShelvesModalOpen(true);
     };
 
     const handleSaveShelves = async () => {
-        if (!currentUser) return;
+        if (!currentUser || isSavingShelves) return;
         setIsSavingShelves(true);
         try {
             setShelfError('');
@@ -290,17 +460,22 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     };
 
+    const openLibraryRemoval = () => {
+        setLibraryRemovalError(null);
+        setConfirmation('library');
+    };
     const handleRemoveFromLibrary = async () => {
-        if (!currentUser || !book) return;
+        if (!currentUser || !book || pendingAction) return;
         setPendingAction('remove-library');
-        setActionError(null);
+        setLibraryRemovalError(null);
         try {
             const updatedUser = await api.removeBookFromLibrary(currentUser.id, book.id);
             onUserUpdate(updatedUser);
+            setShowLibraryNudge(false);
             setIsManageShelvesModalOpen(false);
             setConfirmation(null);
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : 'The story could not be removed from your library.');
+            setLibraryRemovalError(error instanceof Error ? error.message : 'The story could not be removed from your library.');
         } finally {
             setPendingAction(null);
         }
@@ -311,6 +486,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         let active = true;
         setBook(null);
         setAuthorBooks([]);
+        setAuthorBooksStatus('idle');
         setIsLoading(true);
         setLoadError(null);
         api.getBookById(bookId).then(fetchedBook => {
@@ -319,12 +495,24 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setLoadedBookAccessKey(bookAccessKey);
             if (fetchedBook) {
                 trackEvent('content', 'book_view', fetchedBook.title, undefined, { bookId, authorId: fetchedBook.author.id, genre: fetchedBook.genres[0] });
-                api.getBooksByAuthor(fetchedBook.author.id, fetchedBook.id).then(result => { if (active) setAuthorBooks(result); }).catch(() => {});
             }
             setIsLoading(false);
         }).catch((error) => { if (active) { setBook(null); setLoadedBookAccessKey(bookAccessKey); setLoadError(error instanceof Error ? error.message : 'This story could not be loaded.'); setIsLoading(false); } });
         return () => { active = false; };
     }, [bookAccessKey, loadAttempt]);
+
+    const recommendationAuthorId = book?.author.id;
+    useEffect(() => {
+        if (!recommendationAuthorId) return;
+        let active = true;
+        setAuthorBooksStatus('loading');
+        api.getBooksByAuthor(recommendationAuthorId, bookId)
+            .then(result => {
+                if (active) { setAuthorBooks(result); setAuthorBooksStatus('idle'); }
+            })
+            .catch(() => { if (active) setAuthorBooksStatus('error'); });
+        return () => { active = false; };
+    }, [recommendationAuthorId, bookId, authorBooksAttempt]);
 
     useEffect(() => {
         let active = true;
@@ -340,11 +528,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     useEffect(() => {
         let active = true;
         setReadingProgress(null);
+        const revision = readingPlaceRevision.current;
         if (currentUser) {
-            api.getReadingProgressForBook(currentUser.id, bookId).then(result => { if (active) setReadingProgress(result); }).catch(() => {});
+            setReadingPlaceStatus('checking');
+            api.getReadingProgressForBook(currentUser.id, bookId).then(result => {
+                if (!active || revision !== readingPlaceRevision.current) return;
+                setReadingProgress(result);
+                setReadingPlaceStatus('ready');
+            }).catch(() => {
+                if (active && revision === readingPlaceRevision.current) setReadingPlaceStatus('unavailable');
+            });
         }
         return () => { active = false; };
-    }, [currentUser?.id, bookId, loadAttempt]);
+    }, [currentUser?.id, bookId, loadAttempt, readingPlaceAttempt]);
 
     useEffect(() => book ? applyBookMetadata(book) : undefined, [book]);
 
@@ -354,7 +550,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const refresh = (event: Event) => {
             const detail = (event as CustomEvent).detail;
             if (detail?.userId === currentUser.id && detail?.bookId === bookId) {
-                if (active) setReadingProgress(detail.progress);
+                if (active) {
+                    readingPlaceRevision.current += 1;
+                    setReadingProgress(detail.progress);
+                    setReadingPlaceStatus('ready');
+                }
             }
         };
         window.addEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh);
@@ -390,14 +590,18 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleToggleLibrary = async () => {
-        if (!currentUser || !book) {
-            window.location.hash = '/auth';
+        if (!book) return;
+        if (!currentUser) {
+            onSignInWithStoryReturn(activeTab === 'Reviews' ? 'reviews' : undefined);
             return;
         }
 
-        if (pendingAction === 'toggle-library') return;
-        const nextState = !isBookInLibrary;
-        setOptimisticInLibrary(nextState);
+        if (pendingAction === 'toggle-library' || pendingAction === 'remove-library') return;
+        if (isBookInLibrary) {
+            openLibraryRemoval();
+            return;
+        }
+        setOptimisticInLibrary(true);
         setPendingAction('toggle-library');
         setActionError(null);
 
@@ -406,11 +610,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             onUserUpdate(updatedUser);
             setOptimisticInLibrary(null);
             triggerFeedback('FIRST_EXPERIENCE');
-            // R5: Show share nudge when adding (not removing)
-            if (nextState) {
-                setShowLibraryNudge(true);
-                setTimeout(() => setShowLibraryNudge(false), 6000);
-            }
+            setShowLibraryNudge(true);
+            setTimeout(() => setShowLibraryNudge(false), 6000);
         } catch (err) {
             setOptimisticInLibrary(null);
             setActionError(err instanceof Error ? err.message : 'Your library could not be updated.');
@@ -437,21 +638,44 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         openReaderFromStory(book.id, chapterIndex, book.chapters[chapterIndex]?.id);
     }
 
+    const openReviewComposer = (editing: boolean) => {
+        setActionError(null);
+        setReviewError(null);
+        setIsEditingReview(editing);
+        setIsReviewComposeOpen(true);
+    };
+
+    const applyConfirmedReviewList = (reviews: Review[]) => {
+        setAllReviews(reviews);
+        const reviewsCount = reviews.length;
+        const average = reviewsCount ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviewsCount : 0;
+        const rating = Math.round(average * 10) / 10;
+        setBook(previous => previous?.id === bookId ? { ...previous, rating, reviewsCount } : previous);
+    };
+
     const handleSubmitReview = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!currentUser || userRating === 0 || !userComment.trim() || pendingAction) return;
+        const keyboard = keyboardReviewSubmission.current;
+        keyboardReviewSubmission.current = false;
+        if (!currentUser || userRating === 0 || !submittedReviewText || reviewOverLimit || pendingAction) return;
+        const submitter = (e.nativeEvent as SubmitEvent).submitter;
+        const newReview = !currentUserReview;
         setPendingAction('save-review');
-        setActionError(null);
+        setReviewError(null);
         try {
-            const updatedReviews = await api.submitReview(currentUser.id, bookId, userRating, userComment.trim());
-            trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: userComment.trim().length });
-            setAllReviews(updatedReviews);
+            const updatedReviews = await api.submitReview(currentUser.id, bookId, userRating, submittedReviewText);
+            const created = updatedReviews.find(review => review.userId === currentUser.id);
+            if (keyboard && newReview && created && (document.activeElement === submitter || document.activeElement === document.body)) {
+                confirmReviewFocus.current = { bookId, userId: currentUser.id, reviewId: created.id };
+            }
+            trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: reviewCharacterCount });
+            applyConfirmedReviewList(updatedReviews);
             setIsEditingReview(false);
             setIsReviewComposeOpen(false);
             setShowReviewShareNudge(true);
             setTimeout(() => setShowReviewShareNudge(false), 10000);
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : 'Your review could not be saved.');
+            setReviewError(error instanceof Error ? error.message : 'Your review could not be saved.');
         } finally {
             setPendingAction(null);
         }
@@ -460,15 +684,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleDeleteReview = async () => {
         if (!currentUser || !currentUserReview || pendingAction) return;
         setPendingAction('delete-review');
-        setActionError(null);
+        setDeleteReviewError(null);
         try {
             const updatedReviews = await api.deleteReview(currentUser.id, bookId);
-            setAllReviews(updatedReviews);
+            applyConfirmedReviewList(updatedReviews);
             setUserRating(0);
             setUserComment('');
             setConfirmation(null);
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : 'Your review could not be deleted.');
+            setDeleteReviewError(error instanceof Error ? error.message : 'Your review could not be deleted.');
         } finally {
             setPendingAction(null);
         }
@@ -477,12 +701,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleReplyToReview = async (reviewId: string, content: string) => {
         if (!currentUser) return;
         const updatedReviews = await api.replyToReview(currentUser.id, bookId, reviewId, content);
-        setAllReviews(updatedReviews);
+        const updatedReview = updatedReviews.find(review => review.id === reviewId);
+        if (!updatedReview) throw new Error('Your reply could not be confirmed.');
+        setAllReviews(previous => previous.map(review => review.id === reviewId ? updatedReview : review));
     };
 
     const handleToggleChapterLike = async (chapterId: string) => {
-        if (!currentUser || !book) {
-            window.location.hash = '/auth';
+        if (!book) return;
+        if (!currentUser) {
+            onSignInWithStoryReturn();
             return;
         }
 
@@ -494,31 +721,30 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const prevIsLiked = chapter.isLiked;
         const prevCount = chapter.likesCount;
 
-        const newChapters = [...book.chapters];
-        newChapters[chapterIndex] = {
-            ...chapter,
-            isLiked: !prevIsLiked,
-            likesCount: prevIsLiked ? prevCount - 1 : prevCount + 1
+        const updateChapterLike = (isLiked: boolean, likesCount: number) => {
+            setBook(current => {
+                if (!current || current.id !== book.id) return current;
+                const currentChapter = current.chapters.find(item => item.id === chapterId);
+                if (!currentChapter) return current;
+                return {
+                    ...current,
+                    likesCount: Math.max(0, current.likesCount + likesCount - currentChapter.likesCount),
+                    chapters: current.chapters.map(item => item.id === chapterId ? { ...item, isLiked, likesCount } : item),
+                };
+            });
         };
-
-        // Update book level likes count locally
-        const bookLikesAdjustment = prevIsLiked ? -1 : 1;
-        const previousBook = book;
         setPendingChapterLikes(previous => new Set(previous).add(chapterId));
         setActionError(null);
-        setBook({
-            ...book,
-            chapters: newChapters,
-            likesCount: book.likesCount + bookLikesAdjustment
-        });
+        updateChapterLike(!prevIsLiked, Math.max(0, prevCount + (prevIsLiked ? -1 : 1)));
 
         try {
             const updatedBook = await api.toggleChapterLike(book.id, chapterId);
-            setBook(updatedBook);
+            const updatedChapter = updatedBook.chapters.find(item => item.id === chapterId);
+            if (updatedChapter) updateChapterLike(updatedChapter.isLiked, updatedChapter.likesCount);
         } catch (e) {
-            // Revert on error
+            // A failed reaction must not undo other chapters’ completed reactions.
             console.error("Failed to like chapter", e);
-            setBook(previousBook);
+            updateChapterLike(prevIsLiked, prevCount);
             setActionError(e instanceof Error ? e.message : 'The chapter like could not be updated.');
         } finally {
             setPendingChapterLikes(previous => {
@@ -547,8 +773,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     );
     const isFinished = isReadingFinished(book.chapters, readingProgress);
     const resumeIndex = resumeChapterIndex(book.chapters, readingProgress);
-    const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
-    const storySummary = book.description?.trim() || book.summary;
+    const checkingReadingPlace = !!currentUser && resumeIndex !== null && readingPlaceStatus === 'checking';
+    const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
+    const storySummary = book.description?.trim() || (book.summary?.trim() ? book.summary : '');
+    const showChapterFinder = book.chapters.length > 12;
+    const normalizeChapterTitle = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+    const chapterQuery = showChapterFinder ? normalizeChapterTitle(chapterSearch.trim()) : '';
+    const chapterNumber = Number(chapterQuery.match(/^(?:chapter\s+)?(\d+)$/)?.[1]);
+    const hasChapterNumber = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
+    const matchingChapters = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) =>
+        !chapterQuery || (hasChapterNumber ? index + 1 === chapterNumber : normalizeChapterTitle(chapter.title || '').includes(chapterQuery)));
 
     return (
         <div className="ww-story-page ww-story-v2">
@@ -563,11 +797,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{book.title}</h2>
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
-                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : window.location.hash = '/auth'} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
+                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : onSignInWithStoryReturn(activeTab === 'Reviews' ? 'reviews' : undefined)} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
                         <button className="ww-story-header-icon" aria-label="Share this book" onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>
-                        <button className="ww-story-header-icon disabled:cursor-wait disabled:opacity-60" disabled={pendingAction === 'toggle-library'} aria-label={isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={isBookInLibrary} onClick={handleToggleLibrary}>
+                        <button className="ww-story-header-icon disabled:cursor-wait disabled:opacity-60" disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={isBookInLibrary} onClick={handleToggleLibrary}>
                             {isBookInLibrary ? (
                                 <BookmarkIconSolid className="w-6 h-6 text-accent transition-colors" />
                             ) : (
@@ -590,30 +824,57 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1>{book.title}</h1>
                         <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(book.author.id)}`}><ResilientImage src={book.author.avatarUrl} alt="" fallbackLabel={book.author.name} className="w-11 h-11 rounded-full" /><span><strong>{book.author.name}</strong><small>Writer</small></span></a>
-                        <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        <div className="ww-story-actions-v2"><button ref={readingPlaceAction} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status">Your saved reading place could not load. <button type="button" className="font-semibold underline" ref={readingPlaceRetry} onClick={event => {
+                            keyboardReadingPlaceRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
+                                ? { ownerId: currentUser.id, bookId, trigger: event.currentTarget } : null;
+                            setReadingPlaceAttempt(value => value + 1);
+                        }}>Retry reading place</button></p>}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
-                        <div className={`ww-story-summary ${isSummaryExpanded ? 'is-expanded' : ''}`}><p>{storySummary}</p>{storySummary.length > 240 && <button type="button" aria-expanded={isSummaryExpanded} onClick={() => setIsSummaryExpanded(value => !value)}>{isSummaryExpanded ? 'Show less' : 'Read full synopsis'}</button>}</div>
+                        {storySummary && <StorySynopsis summary={storySummary} />}
                         {book.tags?.filter(tag => !book.genres.includes(tag)).length > 0 && <div className="ww-story-tag-list">{book.tags.filter(tag => !book.genres.includes(tag)).map(tag => <a key={tag} href={`/tag/${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>}
                         {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{Math.round(readingProgress.overallProgress)}%</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, readingProgress.overallProgress)}%` }} /></div><p>{completedChapterCount(book.chapters, readingProgress)} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : resumeIndex !== null ? ` · Continue with chapter ${resumeIndex + 1}` : ''}{readingProgress.pendingSync ? ' · Sync pending on this device' : ''}</p></div>}
 
                         <dl className="ww-story-stats-v2"><div><dt>Reader rating</dt><dd><StarIcon className="w-4 h-4" />{book.rating.toFixed(1)}<small>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</small></dd></div><div><dt>Reads</dt><dd>{book.viewCount.toLocaleString()}</dd></div><div><dt>Likes</dt><dd>{book.likesCount.toLocaleString()}</dd></div><div><dt>Comments</dt><dd>{book.commentCount.toLocaleString()}</dd></div></dl>
                         <p className="ww-story-publication-meta">{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'} · {book.readingStatus}</p>
-                        {book.nextScheduledReleaseAt && <div className="ww-next-release"><span>Next chapter</span><strong>{new Date(book.nextScheduledReleaseAt).toLocaleString()}</strong><small>Scheduled by {book.author.name}</small></div>}
+                        {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? new Date(nextReleaseTime).toLocaleString() : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? `Scheduled by ${book.author.name}` : 'Check the chapter list for the latest release.'}</small></div>}
                         {(book.contentWarnings?.length > 0 || book.customDisclaimer) && <div className="book-content-guidance"><strong>Content guidance</strong>{book.contentWarnings?.length > 0 && <div className="content-warning-list">{book.contentWarnings.map(warning => <span key={warning}>{warningLabel(warning)}</span>)}</div>}{book.customDisclaimer && <p>{book.customDisclaimer}</p>}</div>}
                         <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
-                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={readingProgress?.chapters?.[chapter.id]?.progress || 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => { setActiveTab('Chapters'); requestAnimationFrame(() => document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button></aside>
+                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={readingProgress?.chapters?.[chapter.id]?.progress || 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
+                        setChapterSearch(''); setActiveTab('Chapters');
+                        requestAnimationFrame(() => {
+                            const heading = chapterListHeadingRef.current;
+                            heading?.focus({ preventScroll: true });
+                            heading?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+                        });
+                    }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button></> : <p>No published chapters yet.</p>}</aside>
                 </section>
 
                 {/* Tab Navigation */}
-                <div id="story-guide-tabs" className="ww-story-tabs flex border-b border-gray-200 dark:border-dark-border mb-8 max-w-4xl mx-auto">
-                    {(['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const).map((tab) => {
+                <div id="story-guide-tabs" role="tablist" aria-label="Story details" className="ww-story-tabs flex border-b border-gray-200 dark:border-dark-border mb-8 max-w-4xl mx-auto">
+                    {storyTabs.map((tab, index) => {
                         const btn = (
                             <button
                                 key={tab}
+                                type="button"
+                                ref={node => { storyTabRefs.current[index] = node; }}
+                                id={`story-guide-tab-${index}`}
+                                role="tab"
+                                tabIndex={activeTab === tab ? 0 : -1}
+                                aria-selected={activeTab === tab}
+                                aria-controls="story-guide-panel"
                                 onClick={() => setActiveTab(tab)}
-                                aria-pressed={activeTab === tab}
+                                onKeyDown={event => {
+                                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? storyTabs.length - 1
+                                        : event.key === 'ArrowRight' ? (index + 1) % storyTabs.length
+                                        : event.key === 'ArrowLeft' ? (index + storyTabs.length - 1) % storyTabs.length : -1;
+                                    if (next < 0) return;
+                                    event.preventDefault();
+                                    setActiveTab(storyTabs[next]);
+                                    storyTabRefs.current[next]?.focus();
+                                }}
                                 className={`px-6 py-3 font-sans font-medium text-sm transition-colors border-b-2 ${activeTab === tab
                                     ? 'border-accent text-accent'
                                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'
@@ -633,12 +894,22 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     })}
                 </div>
 
-                <div className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
+                <div id="story-guide-panel" role="tabpanel" aria-labelledby={`story-guide-tab-${storyTabs.indexOf(activeTab)}`} tabIndex={0} className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
-                            <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Chapters</h3>
+                            <h3 ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-32 font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>
+                            {showChapterFinder && <div className="mb-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-border">
+                                <label className="block text-sm font-semibold" htmlFor="story-chapter-search">Find a chapter</label>
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <input ref={chapterSearchRef} id="story-chapter-search" type="search" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} placeholder="Chapter number or title" className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
+                                    {chapterSearch && <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
+                                </div>
+                                {chapterQuery && <p className="mt-2 text-sm" role="status">{matchingChapters.length} {matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}</p>}
+                            </div>}
                             <div className="ww-story-full-contents">
-                                {book.chapters.map((chapter, i) => {
+                                {book.chapters.length === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.</p>}
+                                {chapterQuery && matchingChapters.length === 0 && <p>No chapters match that title or number.</p>}
+                                {matchingChapters.map(({ chapter, index: i }) => {
                                     const chapterProgress = readingProgress?.chapters?.[chapter.id]?.progress || 0;
                                     return (
                                         <ChapterItem
@@ -671,7 +942,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" className="v2-button secondary" onClick={() => setReviewsAttempt(value => value + 1)}>Retry reviews</button></div>}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button onClick={() => window.location.hash = '/auth'}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => { setIsEditingReview(true); setIsReviewComposeOpen(true); }} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div className="flex items-center">{[...Array(5)].map((_, index) => <StarIcon key={index} className={`w-4 h-4 ${index < currentUserReview.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}</div><p>{currentUserReview.comment}</p></div> : <div><p>What stayed with you?</p><button onClick={() => { setIsEditingReview(false); setIsReviewComposeOpen(true); }}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p>{currentUserReview.comment}</p>
+                                    {currentUserReview.replies && currentUserReview.replies.length > 0 && (
+                                        <details className="ww-story-own-review-replies">
+                                            <summary>{currentUserReview.replies.length} {currentUserReview.replies.length === 1 ? 'reply' : 'replies'} to your review</summary>
+                                            <ReviewReplies replies={currentUserReview.replies} />
+                                        </details>
+                                    )}
+                                </div> : <div><p>What stayed with you?</p><button onClick={() => openReviewComposer(false)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
                             </div>}
 
                             {/* Other Reviews */}
@@ -692,9 +970,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <AdUnit format="article" />
 
                 {/* More from author */}
-                {authorBooks.length > 0 && (
-                    <section className="max-w-6xl mx-auto">
+                {(authorBooks.length > 0 || authorBooksStatus !== 'idle') && (
+                    <section className="ww-more-from-author max-w-6xl mx-auto">
                         <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">More from {book.author.name}</h3>
+                        {authorBooksStatus === 'loading' && <p role="status">Loading more stories…</p>}
+                        {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p>More stories from this author could not be loaded.</p><button type="button" className="v2-button secondary" onClick={() => setAuthorBooksAttempt(value => value + 1)}>Retry more stories</button></div>}
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
                             {authorBooks.map(b => (
                                 <BookCard key={b.id} book={b} onClick={() => window.location.hash = `/book/${b.id}`} />
@@ -704,7 +984,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 )}
             </div>
 
-            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p>{book.title} by {book.author.name}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={setUserRating} hoverRating={hoverRating} setHoverRating={setHoverRating} /><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" value={userComment} onChange={event => setUserComment(event.target.value)} placeholder="What stayed with you?" rows={6} required data-dialog-focus />{actionError && <p className="ww-review-compose-error" role="alert">{actionError}</p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>Cancel</button><button type="submit" disabled={!userRating || !userComment.trim() || pendingAction === 'save-review'}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
+            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p>{book.title} by {book.author.name}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={setUserRating} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review'} /><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" readOnly={pendingAction === 'save-review'} aria-describedby="story-review-count" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => setUserComment(event.target.value)} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ' · Shorten your review before posting.' : ''}</p>{pendingAction === 'save-review' && <p role="status">Saving this rating and review. You can edit them again if saving fails.</p>}{reviewError && <p className="ww-review-compose-error" role="alert">{reviewError}</p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>Cancel</button><button type="submit" onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!userRating || !submittedReviewText || reviewOverLimit || pendingAction === 'save-review'}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
 
             {/* Manage Shelves Modal */}
             {isManageShelvesModalOpen && (
@@ -718,13 +998,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         </div>
 
                         <p className="ww-shelf-help">Private shelves are visible only to you. Public shelves appear on your public profile.</p>
-                        <div className="ww-shelf-picker-tools"><label>Find a shelf<input type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} /></label><label>Sort shelves<select value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
+                        <div className="ww-shelf-picker-tools"><label>Find a shelf<input type="search" disabled={isSavingShelves} value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
                         <div className="space-y-3 max-h-60 overflow-y-auto mb-6 pr-2">
                             {!pickerShelves.length && <p>{shelfQuery ? 'No matching shelves.' : 'Create your first shelf below.'}</p>}
                             {pickerShelves.map(shelf => (
                                 <label key={shelf.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-dark-surface-alt cursor-pointer transition-colors border border-transparent hover:border-gray-200 dark:hover:border-dark-border">
                                     <input
                                         type="checkbox"
+                                        disabled={isSavingShelves}
                                         checked={selectedShelfIds.has(shelf.id)}
                                         onChange={(e) => {
                                             const newSet = new Set(selectedShelfIds);
@@ -740,8 +1021,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             ))}
                         </div>
 
-                        <details className="ww-shelf-inline-create"><summary>New shelf</summary><label>Shelf name<input maxLength={100} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><fieldset><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!newShelfName.trim() || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
+                        <details className="ww-shelf-inline-create"><summary>New shelf</summary><label>Shelf name<input maxLength={100} disabled={isSavingShelves} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><fieldset disabled={isSavingShelves}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!newShelfName.trim() || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
+                        {isSavingShelves && <p role="status" className="ww-shelf-help">Wait for this change to finish before editing your shelves.</p>}
                         {shelfError && <p role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
+                        {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
+                            Saving will show this story on your public profile in {newlySelectedPublicShelves.map(shelf => `“${shelf.name}”`).join(', ')}.
+                        </p>}
                         <div className="flex flex-col gap-3">
                             <button
                                 onClick={handleSaveShelves}
@@ -751,8 +1036,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 {isSavingShelves ? 'Saving...' : 'Save Changes'}
                             </button>
                             <button
-                                onClick={() => { setIsManageShelvesModalOpen(false); setConfirmation('library'); }}
-                                disabled={pendingAction === 'remove-library'}
+                                onClick={() => { setIsManageShelvesModalOpen(false); openLibraryRemoval(); }}
+                                disabled={isSavingShelves || pendingAction === 'remove-library'}
                                 className="w-full py-2.5 font-bold text-danger bg-danger/10 hover:bg-danger/20 rounded-xl transition-colors text-sm"
                             >
                                 Remove from Library
@@ -774,6 +1059,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 message={confirmation === 'review'
                     ? 'Your rating and review text will be permanently removed.'
                     : `“${book.title}” will be removed from every shelf. Your reading progress will remain available if you add it again.`}
+                error={(confirmation === 'review' ? deleteReviewError : libraryRemovalError) ?? undefined}
                 confirmLabel={confirmation === 'review' ? 'Delete review' : 'Remove story'}
                 processingLabel={confirmation === 'review' ? 'Deleting…' : 'Removing…'}
                 isProcessing={pendingAction === 'delete-review' || pendingAction === 'remove-library'}

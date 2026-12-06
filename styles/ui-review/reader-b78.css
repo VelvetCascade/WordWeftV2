@@ -1,0 +1,10 @@
+/* Show the actual cover on Story Details without cropping non-standard artwork. */
+@media (min-width: 721px) {
+  .ww-story-page.ww-story-v2 .ww-story-art-column img.ww-story-art {
+    aspect-ratio: auto;
+    height: auto;
+    max-height: 345px;
+    object-fit: contain;
+    object-position: center top;
+  }
+}

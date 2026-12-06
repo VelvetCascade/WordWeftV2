@@ -1,0 +1,21 @@
+@media (max-width: 420px) {
+    /* Keep full values inside the two-column public reading stats. */
+    .ww-app .account-v2-author .ww-author-content .grid[class~="md:grid-cols-4"] > .text-center {
+        min-width: 0;
+        padding-inline: 6px;
+    }
+
+    .ww-app .account-v2-author .ww-author-content .grid[class~="md:grid-cols-4"] > .text-center > p:first-child {
+        font-size: clamp(15px, 4.8vw, 20px);
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Report remains a quiet action, but should be as tappable as its neighbors. */
+    .ww-app .account-v2-author .ww-author-title-row > button[title="Report profile"] {
+        min-width: 44px;
+        min-height: 44px;
+        border: 1px solid var(--account-line);
+        border-radius: 8px;
+    }
+}

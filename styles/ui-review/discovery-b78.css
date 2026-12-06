@@ -1,0 +1,7 @@
+@media (max-width: 600px) {
+    /* Home has at most five genre shelves; show every choice without horizontal swiping. */
+    .ww-app .v2-discovery .v2-genre-tabs {
+        flex-wrap: wrap;
+        overflow: visible;
+    }
+}

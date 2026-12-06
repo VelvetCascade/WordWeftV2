@@ -1,0 +1,7 @@
+/* Reader action errors must be legible against Night paper, including when
+   the account/site appearance is also dark. */
+.reader-experience.reader-v2.reader-theme-dark > .reader-action-error {
+  color: #efaba5;
+  background: var(--reader-panel-solid);
+  border-color: #86514b;
+}

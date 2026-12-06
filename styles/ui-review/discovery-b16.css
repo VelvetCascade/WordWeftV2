@@ -1,0 +1,25 @@
+@media (max-width: 600px) {
+    /* Keep password guidance in the form, below the field it describes. */
+    .ww-app .account-v2-auth .ww-account-field:has(#password):has(> div > h4) {
+        display: grid;
+    }
+
+    .ww-app .account-v2-auth .ww-account-field:has(#password) > div:has(> h4) {
+        position: static;
+        order: 1;
+        margin: 8px 0 0;
+    }
+
+    .ww-app .account-v2-auth .ww-account-field:has(#password) > div:has(> h4) > div:last-child {
+        display: none;
+    }
+
+    /* The mobile form no longer has the old card padding this banner negates. */
+    .ww-app .account-v2-auth .ww-auth-card > [role="status"] {
+        margin: 0 0 14px;
+        min-height: 56px;
+        border: 1px solid var(--account-line);
+        border-radius: 8px;
+        top: 0;
+    }
+}

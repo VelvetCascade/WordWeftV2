@@ -24,18 +24,33 @@ export function hasNewReleasedChapter(chapters: {id: string; status: string; pub
 export function normalizePassage(text: string) { return text.replace(/\s+/g, ' ').trim(); }
 const passageSelector = 'p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre';
 const separatedTags = new Set('address article aside blockquote br dd div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main nav ol p pre section table tbody td tfoot th thead tr ul'.split(' '));
-export function authoredPassageTexts(html: string): string[] {
+// An internal delimiter cannot be produced by the HTML parser from author text.
+export const HIDDEN_SPOILER_MARKER = '\u0000';
+export type AuthoredPassage = { text: string; parentIndex: number };
+export function authoredPassages(html: string, hideSpoilers = false): AuthoredPassage[] {
     const document = new DOMParser().parseFromString(html, 'text/html');
     const text = (node: Node): string => {
         if (node.nodeType === 3) return node.textContent ?? '';
         if (node.nodeType !== 1) return '';
-        const tag = (node as Element).tagName.toLowerCase();
+        const element = node as Element;
+        const tag = element.tagName.toLowerCase();
+        if (hideSpoilers && tag === 'span' && (element.hasAttribute('data-spoiler') || element.classList.contains('spoiler-text'))) {
+            return ` ${HIDDEN_SPOILER_MARKER} `;
+        }
         if (tag === 'script' || tag === 'style') return '';
         const content = Array.from(node.childNodes).map(text).join('');
         // Match the server's block/br word boundaries while preserving adjacent inline text.
         return separatedTags.has(tag) ? ` ${content} ` : content;
     };
-    return Array.from(document.body.querySelectorAll(passageSelector)).map(block => normalizePassage(text(block)));
+    const blocks = Array.from(document.body.querySelectorAll(passageSelector));
+    const indexes = new Map<Element, number>(blocks.map((block, index) => [block, index]));
+    return blocks.map(block => {
+        const parent = block.parentElement?.closest(passageSelector);
+        return { text: normalizePassage(text(block)), parentIndex: parent ? indexes.get(parent) ?? -1 : -1 };
+    });
+}
+export function authoredPassageTexts(html: string, hideSpoilers = false): string[] {
+    return authoredPassages(html, hideSpoilers).map(passage => passage.text);
 }
 export function resolvePassageIndex(blocks: string[], index: number, quote: string): number | null {
     const normalized = normalizePassage(quote);

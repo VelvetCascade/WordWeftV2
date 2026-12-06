@@ -50,7 +50,7 @@ test('touch reading controls remain reachable after scrolling and open discussio
     const controls = page.getByRole('navigation', { name: 'Reader controls', exact: true });
     await expect(controls).toBeInViewport();
     await page.getByRole('button', { name: 'Open chapter discussion', exact: true }).tap();
-    const discussion = page.getByRole('dialog', { name: 'Story discussions', exact: true });
+    const discussion = page.getByRole('dialog', { name: 'Chapter discussion', exact: true });
     await expect(discussion).toBeVisible();
     await expect(discussion).toContainText(comment.content);
     await discussion.getByRole('button', { name: 'Close discussion', exact: true }).tap();

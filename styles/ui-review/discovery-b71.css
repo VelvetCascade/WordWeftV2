@@ -1,0 +1,11 @@
+@media (max-width: 767px) {
+    /* Preserve the invitation's explanation of what members can post. */
+    .ww-app .community-page .community-compose-invitation small {
+        display: block;
+        line-height: 1.5;
+    }
+
+    .ww-app .community-page .community-compose-post {
+        flex-shrink: 0;
+    }
+}

@@ -1,0 +1,22 @@
+/* Keep the account or story identity next to its far-right action as tables scroll. */
+.ac-shell .ac-table:has(.ac-person, .ac-story) :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  box-shadow: 1px 0 0 var(--ac-line);
+}
+
+.ac-shell .ac-table:has(.ac-person, .ac-story) td:first-child {
+  background: var(--ac-paper);
+}
+
+/* The guide's section labels and active marker should be readable in dark mode. */
+.dark .ww-writer-v2 .ww-editor-world-guide > nav button {
+  color: var(--studio-muted);
+}
+
+.dark .ww-writer-v2 .ww-editor-world-guide > nav button[aria-pressed="true"] {
+  color: var(--studio-ink);
+  background: var(--studio-blue-soft);
+  border-bottom-color: var(--studio-ink);
+}

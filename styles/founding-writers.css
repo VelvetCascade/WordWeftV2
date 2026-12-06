@@ -13,6 +13,7 @@
 .fw-intro-note { margin:24px 0 28px; color:#6c716d; font-size:11px; line-height:1.8; }
 .fw-founder-art { width:100%; aspect-ratio:2.5; object-fit:cover; border-radius:5px; }
 .fw-mobile-apply { display:none !important; }
+@media(max-width:800px) { .fw-mobile-apply { display:inline-flex !important; margin:8px 0 16px; } }
 .fw-program-details { padding-top:22px; border-top:1px solid #e2ded6; }
 .fw-program-details > summary { cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:44px; font-size:16px; font-weight:600; list-style:none; }
 .fw-program-details > summary::-webkit-details-marker { display:none; }

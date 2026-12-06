@@ -1,0 +1,27 @@
+/* Make the active lesson readable without a swipe on short landscape screens. */
+@media (orientation: landscape) and (min-width: 580px) and (max-width: 680px) and (max-height: 420px) {
+  .ww-writing-tour .ww-writing-tour-body {
+    display: grid;
+    grid-template-columns: 172px minmax(0, 1fr);
+  }
+
+  .ww-writing-tour .ww-writing-tour-topics {
+    flex-direction: column;
+    overflow: auto;
+    padding: 6px 8px;
+    border-right: 1px solid var(--tour-line);
+    border-bottom: 0;
+  }
+
+  .ww-writing-tour .ww-writing-tour-topics button {
+    white-space: normal;
+  }
+
+  .ww-writing-tour .ww-writing-tour-content {
+    padding-block: 12px;
+  }
+
+  .ww-writing-tour .ww-writing-tour-topic-icon {
+    display: none;
+  }
+}

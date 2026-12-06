@@ -1,0 +1,8 @@
+/* Deliberate line breaks (for example in a poem or letter) should keep
+   their authored starting position instead of wrapping around a drop cap. */
+.reader-experience.reader-v2 .reader-copy > .reader-comment-block:first-child > p:first-child:has(br)::first-letter {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}

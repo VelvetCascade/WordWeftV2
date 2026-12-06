@@ -1,0 +1,42 @@
+@media (max-width: 360px) {
+  /* Fit all four story tabs instead of clipping the last label. */
+  html .ww-story-page.ww-story-v2 .ww-story-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-story-tabs button {
+    width: 100%;
+    padding-inline: 2px !important;
+  }
+
+  /* A readable chapter counter can share its own row rather than squeezing
+     between the five mobile controls. Their 44px targets stay intact. */
+  html .reader-experience.reader-v2 .reader-dock {
+    display: grid;
+    grid-template-columns: repeat(5, 44px);
+    column-gap: clamp(0px, calc((100vw - 246px) / 4), 9px);
+  }
+
+  html .reader-experience.reader-v2 .reader-dock-divider {
+    display: none;
+  }
+
+  html .reader-experience.reader-v2 .reader-dock-progress {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 5px 12px 3px;
+  }
+
+  html .reader-experience.reader-v2 .reader-dock-progress :is(strong, small) {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  html .reader-experience.reader-v2 .reader-dock button {
+    grid-row: 2;
+  }
+}

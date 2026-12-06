@@ -15,6 +15,17 @@ import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 
 type SearchTab = 'all' | 'books' | 'authors';
+const BOOK_PREVIEW_LIMIT = 6;
+const USER_PREVIEW_LIMIT = 4;
+
+function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
+    const seen = new Set(previous.map(item => item.id));
+    return [...previous, ...incoming.filter(item => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+    })];
+}
 
 export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQuery = '' }) => {
     const { trackEvent } = useAnalytics();
@@ -25,6 +36,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const restorePageRef = React.useRef(Math.min(50, Math.max(0, Number(journey?.page) || 0)));
     const journeyPathRef = React.useRef(window.location.href);
     const [results, setResults] = useState<SearchFullResponse>({});
+    const [resultCounts, setResultCounts] = useState<{ query: string; books?: number; authors?: number }>({ query: '' });
     const [isLoading, setIsLoading] = useState(false);
     const [loadingPage, setLoadingPage] = useState(0);
     const [currentPage, setCurrentPage] = useState(0);
@@ -32,6 +44,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const [searchError, setSearchError] = useState('');
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
+    const resultsContainerRef = React.useRef<HTMLDivElement>(null);
+    const loadMoreButtonRef = React.useRef<HTMLButtonElement>(null);
+    const loadMoreFocusRef = React.useRef<{ tab: 'books' | 'authors'; nextIndex: number } | null>(null);
 
     useEffect(() => { journeyPathRef.current = window.location.href; if (query !== searchQuery) { setQuery(searchQuery); setInputValue(searchQuery); } }, [searchQuery]);
     useEffect(() => { let active = true; api.getGenresRanked().then(value => { if (active) setGenres(value); }).catch(() => {}); return () => { active = false; }; }, []);
@@ -39,6 +54,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
         if (q.trim().length < 2) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
+        if (page === 0) loadMoreFocusRef.current = null;
         const requestId = requestGateRef.current.begin();
         loadingRef.current = true;
         setLoadingPage(page);
@@ -46,18 +62,33 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         setSearchError('');
         try {
             const data = await api.searchFull(q, tab, page, 12);
+            // Only the active request can consume the saved browser Back target.
+            if (!requestGateRef.current.isLatest(requestId)) return;
             let loadedPage = page;
             if (page === 0) {
                 const restore = restorePageRef.current;
                 restorePageRef.current = 0;
                 while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
-                    const next = await api.searchFull(q, tab, loadedPage + 1, 12);
-                    if (data.books && next.books) data.books = { ...next.books, items: [...data.books.items, ...next.books.items] };
-                    if (data.authors && next.authors) data.authors = { ...next.authors, items: [...data.authors.items, ...next.authors.items] };
-                    loadedPage++;
+                    try {
+                        const next = await api.searchFull(q, tab, loadedPage + 1, 12);
+                        if (data.books && next.books) data.books = { ...next.books, items: mergeSearchPage(data.books.items, next.books.items) };
+                        if (data.authors && next.authors) data.authors = { ...next.authors, items: mergeSearchPage(data.authors.items, next.authors.items) };
+                        loadedPage++;
+                    } catch (restoreError) {
+                        if (!requestGateRef.current.isLatest(requestId)) return;
+                        setLoadingPage(loadedPage + 1);
+                        setSearchError(restoreError instanceof Error ? restoreError.message : 'More results are unavailable. Please try again.');
+                        break;
+                    }
                 }
             }
             if (!requestGateRef.current.isLatest(requestId)) return;
+            setResultCounts(previous => ({
+                ...(previous.query === q.trim() ? previous : {}),
+                query: q.trim(),
+                ...(data.books ? { books: data.books.total } : {}),
+                ...(data.authors ? { authors: data.authors.total } : {}),
+            }));
             if (page === 0) {
                 setResults(data);
             } else {
@@ -65,11 +96,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 setResults(prev => ({
                     books: data.books ? {
                         ...data.books,
-                        items: [...(prev.books?.items || []), ...data.books.items],
+                        items: mergeSearchPage(prev.books?.items || [], data.books.items),
                     } : prev.books,
                     authors: data.authors ? {
                         ...data.authors,
-                        items: [...(prev.authors?.items || []), ...data.authors.items],
+                        items: mergeSearchPage(prev.authors?.items || [], data.authors.items),
                     } : prev.authors,
                 }));
             }
@@ -101,34 +132,72 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
+        const nextQuery = inputValue.trim();
+        if (nextQuery === query.trim() && searchError && loadingPage === 0) {
+            if (!loadingRef.current) void fetchResults(nextQuery, activeTab, 0);
+            return;
+        }
         restorePageRef.current = 0;
-        setQuery(inputValue.trim());
-        navigatePath(`/search${inputValue.trim() ? `?q=${encodeURIComponent(inputValue.trim())}` : ''}`);
+        setQuery(nextQuery);
+        navigatePath(`/search${nextQuery ? `?q=${encodeURIComponent(nextQuery)}` : ''}`);
     };
 
-    const handleLoadMore = () => {
+    const handleLoadMore = (event: React.MouseEvent<HTMLButtonElement>) => {
         const nextPage = currentPage + 1;
+        if (activeTab !== 'all' && event.currentTarget.matches(':focus-visible')) {
+            loadMoreFocusRef.current = { tab: activeTab, nextIndex: activeTab === 'books' ? (results.books?.items.length ?? 0) : (results.authors?.items.length ?? 0) };
+        }
         fetchResults(query, activeTab, nextPage);
     };
 
     const bookResults = results.books?.items || [];
     const authorResults = results.authors?.items || [];
-    const totalBooks = results.books?.total || 0;
-    const totalAuthors = results.authors?.total || 0;
+    const countsForQuery = resultCounts.query === query.trim() ? resultCounts : undefined;
+    const totalBooks = countsForQuery?.books ?? 0;
+    const totalAuthors = countsForQuery?.authors ?? 0;
+    const totalResults = countsForQuery?.books !== undefined && countsForQuery?.authors !== undefined
+        ? totalBooks + totalAuthors
+        : 0;
     const hasMoreBooks = (results.books?.page ?? 0) < (results.books?.totalPages ?? 0) - 1;
     const hasMoreAuthors = (results.authors?.page ?? 0) < (results.authors?.totalPages ?? 0) - 1;
     const hasMore = activeTab === 'books' ? hasMoreBooks : activeTab === 'authors' ? hasMoreAuthors : (hasMoreBooks || hasMoreAuthors);
 
+    useEffect(() => {
+        const pending = loadMoreFocusRef.current;
+        if (isLoading || !pending) return;
+        loadMoreFocusRef.current = null;
+        if (document.activeElement !== document.body) return;
+        const button = loadMoreButtonRef.current;
+        if (button) { button.focus({ preventScroll: true }); return; }
+        const selector = pending.tab === 'books' ? '.search-book-card' : '.search-author-card';
+        const cards = resultsContainerRef.current?.querySelectorAll<HTMLElement>(selector);
+        const firstNewCard = cards?.[pending.nextIndex];
+        const activeTabButton = resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${pending.tab}"]`);
+        (firstNewCard || activeTabButton)?.focus();
+    }, [isLoading]);
+
     const recovery = searchRecovery(query, genres);
+    const emptyResults = activeTab === 'books' ? bookResults.length === 0
+        : activeTab === 'authors' ? authorResults.length === 0
+            : bookResults.length === 0 && authorResults.length === 0;
+    const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
+    const emptyLabel = activeTab === 'books' ? 'books' : activeTab === 'authors' ? 'users' : 'results';
+    const openPreviewScope = (scope: 'books' | 'authors', event: React.MouseEvent<HTMLButtonElement>) => {
+        setActiveTab(scope);
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
+        }
+    };
+    const otherLabel = activeTab === 'books' ? (otherMatches === 1 ? 'user' : 'users') : (otherMatches === 1 ? 'book' : 'books');
     const tabs: { key: SearchTab; label: string; count: number }[] = [
-        { key: 'all', label: 'All', count: totalBooks + totalAuthors },
+        { key: 'all', label: 'All', count: totalResults },
         { key: 'books', label: 'Books', count: totalBooks },
         { key: 'authors', label: 'Users', count: totalAuthors },
     ];
 
     return (
         <div className="search-results-page">
-            <div className="container mx-auto px-4 md:px-6 py-8">
+            <div ref={resultsContainerRef} className="container mx-auto px-4 md:px-6 py-8">
                 <div className="v2-search-heading"><p className="ww-page-eyebrow">Follow your curiosity</p><h1>Find your next story.</h1><p>Search story titles, genres, tags, summaries and descriptions, or people’s usernames and bios.</p></div>
                 {/* Search Bar */}
                 <form onSubmit={handleSearch} className="search-results-bar">
@@ -156,9 +225,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         <button
                             key={tab.key}
                             type="button"
+                            data-search-tab={tab.key}
                             aria-pressed={activeTab === tab.key}
                             className={`search-results-tab ${activeTab === tab.key ? 'search-results-tab-active' : ''}`}
-                            onClick={() => { setActiveTab(tab.key); setCurrentPage(0); }}
+                            onClick={() => { if (activeTab !== tab.key) { setActiveTab(tab.key); setCurrentPage(0); } }}
                         >
                             {tab.label}
                             {tab.count > 0 && <span className="search-results-tab-count">{tab.count}</span>}
@@ -167,7 +237,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 </div>
 
                 {/* Results */}
-                {searchError ? (
+                {searchError && loadingPage === 0 ? (
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
                         <p className="text-text-body dark:text-dark-text-body">{searchError}</p>
@@ -186,15 +256,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                 {activeTab === 'all' && (
                                     <div className="search-results-section-header">
                                         <h2>Books</h2>
-                                        {totalBooks > 5 && (
-                                            <button onClick={() => setActiveTab('books')} className="search-results-see-all">
+                                        {totalBooks > Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) && (
+                                            <button type="button" onClick={event => openPreviewScope('books', event)} className="search-results-see-all">
                                                 See all {totalBooks} results →
                                             </button>
                                         )}
                                     </div>
                                 )}
                                 <div className="search-results-book-grid">
-                                    {(activeTab === 'all' ? bookResults.slice(0, 6) : bookResults).map((book, i) => (
+                                    {(activeTab === 'all' ? bookResults.slice(0, BOOK_PREVIEW_LIMIT) : bookResults).map((book, i) => (
                                         <BookResultCard key={book.id} book={book} index={i} />
                                     ))}
                                 </div>
@@ -207,15 +277,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                                 {activeTab === 'all' && (
                                     <div className="search-results-section-header">
                                         <h2>Users</h2>
-                                        {totalAuthors > 3 && (
-                                            <button onClick={() => setActiveTab('authors')} className="search-results-see-all">
+                                        {totalAuthors > Math.min(authorResults.length, USER_PREVIEW_LIMIT) && (
+                                            <button type="button" onClick={event => openPreviewScope('authors', event)} className="search-results-see-all">
                                                 See all {totalAuthors} results →
                                             </button>
                                         )}
                                     </div>
                                 )}
                                 <div className="search-results-author-grid">
-                                    {(activeTab === 'all' ? authorResults.slice(0, 4) : authorResults).map((author, i) => (
+                                    {(activeTab === 'all' ? authorResults.slice(0, USER_PREVIEW_LIMIT) : authorResults).map((author, i) => (
                                         <AuthorResultCard key={author.id} author={author} index={i} />
                                     ))}
                                 </div>
@@ -223,26 +293,27 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         )}
 
                         {/* Empty State */}
-                        {!isLoading && query.trim().length >= 2 && bookResults.length === 0 && authorResults.length === 0 && (
+                        {!isLoading && query.trim().length >= 2 && emptyResults && (
                             <div className="search-results-empty">
                                 <svg className="w-20 h-20 text-gray-200 dark:text-gray-700 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
                                     <circle cx="11" cy="11" r="8" />
                                     <path d="m21 21-4.35-4.35" />
                                     <path d="M8 11h6" />
                                 </svg>
-                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">No results found</h3>
+                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">No {emptyLabel} found</h3>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
-                                    We couldn't find anything matching <strong>"{query}"</strong>. Try different keywords, check your spelling, or broaden your search.
+                                    {activeTab === 'all' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong>"{query}"</strong>. Try different keywords, check your spelling, or broaden your search.
                                 </p>
-                                <div className="ww-search-recovery">{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                <div className="ww-search-recovery">{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
-                                <button onClick={handleLoadMore} disabled={isLoading} className="search-results-load-more-btn">
-                                    {isLoading ? 'Loading...' : 'Load More Results'}
+                                {searchError && loadingPage > 0 && <p role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">More results couldn’t be loaded. Your current results are still here.</p>}
+                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} disabled={isLoading} className="search-results-load-more-btn">
+                                    {isLoading ? 'Loading...' : searchError ? 'Retry loading more results' : 'Load More Results'}
                                 </button>
                             </div>
                         )}
@@ -259,11 +330,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 // ─── Book Result Card ─────────────────────────────────────────
 
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number }> = ({ book, index }) => (
-    <button
-        type="button"
+    <a
+        href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
         style={{ animationDelay: `${Math.min(index * 60, 180)}ms` }}
-        onClick={() => { navigatePath(`/book/${book.id}`); }}
         aria-label={`Open ${book.title}${book.author ? ` by ${book.author.name}` : ''}`}
     >
         <div className="search-book-card-cover-wrapper">
@@ -311,17 +381,16 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number }> = ({ b
                 </p>
             )}
         </div>
-    </button>
+    </a>
 );
 
 // ─── Author Result Card ───────────────────────────────────────
 
 const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> = ({ author, index }) => (
-    <button
-        type="button"
+    <a
+        href={`/author/${encodeURIComponent(author.id)}`}
         className="search-author-card"
         style={{ animationDelay: `${Math.min(index * 80, 180)}ms` }}
-        onClick={() => { navigatePath(`/author/${author.id}`); }}
     >
         <ResilientImage
             src={author.avatarUrl}
@@ -349,5 +418,5 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> 
         <span className="search-author-card-btn">
             View Profile
         </span>
-    </button>
+    </a>
 );

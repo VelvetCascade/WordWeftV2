@@ -26,6 +26,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   const [pendingGroup, setPendingGroup] = useState<DiscoveryHeroGroup | null>(null);
   const [entering, setEntering] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [rotationPaused, setRotationPaused] = useState(false);
   const [focused, setFocused] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -34,7 +35,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   const section = useRef<HTMLElement>(null);
   const currentBooks = catalog[activeGroup];
   const canRotate = available.length > 1 && !isLoading && !reducedMotion;
-  const autoRotate = canRotate && !hovered && !focused && !pressed && inView && visible;
+  const autoRotate = canRotate && !rotationPaused && !hovered && !focused && !pressed && inView && visible;
   const phase = pendingGroup ? 'exit' : entering ? 'enter' : 'idle';
 
   useEffect(() => {
@@ -48,6 +49,25 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
     if (section.current) observer?.observe(section.current);
     return () => { media.removeEventListener('change', updateMotion); document.removeEventListener('visibilitychange', updateVisibility); observer?.disconnect(); };
   }, []);
+
+  useEffect(() => {
+    if (!pressed) return;
+    let frame = 0;
+    const releasePress = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => setPressed(false));
+    };
+    // Pointerup can occur outside the covers if the reader drags away.
+    window.addEventListener('pointerup', releasePress);
+    window.addEventListener('pointercancel', releasePress);
+    window.addEventListener('blur', releasePress);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('pointerup', releasePress);
+      window.removeEventListener('pointercancel', releasePress);
+      window.removeEventListener('blur', releasePress);
+    };
+  }, [pressed]);
 
   useEffect(() => {
     if (available.length && !catalog[activeGroup].length) {
@@ -91,6 +111,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
           <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong>{book.title}</strong><span>{book.author?.name}</span></span></div>
         </a>) : isLoading ? <div className="v2-hero-cover-skeletons" aria-label="Loading featured books">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} aria-hidden="true" />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{loadError && onRetry && <button type="button" onClick={onRetry} aria-label="Reload featured books"><RefreshCw size={14} />Try again</button>}</div>}
       </div>
+      {canRotate && <div className="flex justify-end"><button type="button" className="min-h-11 px-2 text-xs font-semibold text-[var(--ww-muted)] underline underline-offset-4" onClick={() => setRotationPaused(previous => !previous)}>{rotationPaused ? 'Resume featured books' : 'Pause featured books'}</button></div>}
     </div>
   </section>;
 }

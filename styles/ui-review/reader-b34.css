@@ -1,0 +1,31 @@
+.ww-story-page.ww-story-v2 .ww-review-reply-profile-link::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 50%;
+}
+
+/* A nested review reply has less width than the review itself. Put its
+   date below the author so neither fights the avatar for the same row. */
+@media (max-width: 420px) {
+  .ww-story-page.ww-story-v2 .ww-story-review-reply-byline {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 2px 8px;
+    align-items: start;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-review-reply-byline > .ww-review-reply-avatar {
+    grid-row: span 2;
+    width: 24px;
+    height: 24px;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-review-reply-byline > :not(.ww-review-reply-avatar) {
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+}

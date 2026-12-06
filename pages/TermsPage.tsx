@@ -6,7 +6,10 @@ import { LegalTermsContent, TERMS_EFFECTIVE_DATE, TERMS_SECTIONS } from '../comp
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import '../styles/support-v2.css';
 
-const TermsLinks = () => <ol>{TERMS_SECTIONS.map(([id, title], index) => <li key={id}><a href={`#terms-${id}`}>{index + 1}. {title}</a></li>)}</ol>;
+const TermsLinks = () => <ol>{TERMS_SECTIONS.map(([id, title], index) => <li key={id}><a href={`#terms-${id}`} onClick={event => {
+    if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    requestAnimationFrame(() => document.getElementById(`terms-${id}-heading`)?.focus({ preventScroll: true }));
+}}>{index + 1}. {title}</a></li>)}</ol>;
 
 export const TermsPage: React.FC = () => {
     const { trackEvent } = useAnalytics();
@@ -23,12 +26,12 @@ export const TermsPage: React.FC = () => {
                 </div>
             </header>
             <main className="wv-support-shell wv-legal-layout">
-                <aside className="wv-policy-nav">
+                <aside id="terms-contents" className="wv-policy-nav scroll-mt-32">
                     <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks /></nav>
                     <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="Terms sections"><TermsLinks /></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
-                    <LegalTermsContent />
+                    <LegalTermsContent contentsId="terms-contents" />
                     <nav className="wv-policy-related" aria-label="Related policies"><a href="/privacy" className="wv-button">Privacy Policy <ArrowRight size={18} /></a><a href="/safety" className="wv-button wv-button-plain">Safety & Content Rules <ArrowRight size={18} /></a></nav>
                 </article>
             </main>

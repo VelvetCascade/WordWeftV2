@@ -1057,9 +1057,9 @@ export async function undoManuscriptImport(bookId: string, importId: string): Pr
     return mapBackendUserToFrontend(result.user);
 }
 
-export async function duplicateChapter(bookId: string, chapterId: string): Promise<User> {
+export async function duplicateChapter(bookId: string, chapterId: string): Promise<{ user: User; chapterId: string | null }> {
     const result = await handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/duplicate`, { method: 'POST', headers: getHeaders() }));
-    return mapBackendUserToFrontend(result.user);
+    return { user: mapBackendUserToFrontend(result.user), chapterId: typeof result.chapterId === 'string' ? result.chapterId : null };
 }
 
 export async function reorderChapters(bookId: string, chapterIds: string[]): Promise<User> {

@@ -1,5 +1,6 @@
 import { useDialog } from '../hooks/useDialog';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { ResilientImage } from './ResilientImage';
 import type { Book } from '../types';
 import { ShareIcon, LinkIcon, DocumentDuplicateIcon, XMarkIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
@@ -622,9 +623,15 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const { theme } = useTheme();
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
+    const copyAttempt = useRef(0);
+    const pageLinkInput = useRef<HTMLInputElement>(null);
+    const [nativeShareError, setNativeShareError] = useState('');
     const [activeTab, setActiveTab] = useState<'quick' | 'story' | 'quote'>(initialTab);
     const [posterTheme, setPosterTheme] = useState<PosterTheme>('midnight');
     const [isGenerating, setIsGenerating] = useState(false);
+    const [imageExportError, setImageExportError] = useState('');
+    const [imageExportNotice, setImageExportNotice] = useState('');
+    const imageExportAttempt = useRef(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || storyShareUrl(book.id);
@@ -656,10 +663,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         if (isOpen) {
             setCopied(false);
             setCopyError('');
+            setImageExportError('');
+            setImageExportNotice('');
+            setNativeShareError('');
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
-    }, [isOpen, initialTab, quickShareOnly]);
+        return () => { copyAttempt.current += 1; imageExportAttempt.current += 1; };
+    }, [isOpen, initialTab, quickShareOnly, publicUrl]);
 
     // Draw poster/quote card whenever relevant state changes
     const drawPoster = useCallback(async () => {
@@ -684,12 +695,28 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
     if (!isOpen) return null;
 
-    const handleCopyLink = async () => {
+    const handleCopyLink = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        const trigger = event.currentTarget;
+        const attempt = ++copyAttempt.current;
         setCopyError('');
+        setNativeShareError('');
         try {
             await navigator.clipboard.writeText(publicUrl);
-            setCopied(true);
+            if (attempt === copyAttempt.current) setCopied(true);
         } catch {
+            if (attempt !== copyAttempt.current) return;
+            setCopied(false);
+            const input = pageLinkInput.current;
+            const focused = document.activeElement;
+            if (input?.isConnected && input.value === publicUrl &&
+                (focused === trigger || focused === input || focused === document.body)) {
+                input.focus({ preventScroll: true });
+                input.select();
+                if (input.selectionStart === 0 && input.selectionEnd === publicUrl.length) {
+                    setCopyError('Link selected. Use your keyboard or copy menu to copy it.');
+                    return;
+                }
+            }
             setCopyError('Your browser could not copy the link. Select the link below to copy it manually.');
         }
     };
@@ -707,19 +734,29 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
     const handleNativeShare = async () => {
         if (navigator.share) {
+            setNativeShareError('');
             try {
                 await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
-            } catch (e) {
-                console.log('Native share cancelled or failed', e);
+            } catch (error) {
+                if ((error as { name?: string } | null)?.name !== 'AbortError') {
+                    setNativeShareError('Couldn’t open your device’s share menu. You can still copy the page link below.');
+                }
             }
         }
     };
 
     const handleDownloadCanvas = async (canvas: HTMLCanvasElement | null, filenamePrefix: string) => {
-        if (!canvas) return;
+        setImageExportError('');
+        setImageExportNotice('');
+        const attempt = ++imageExportAttempt.current;
+        if (!canvas) {
+            setImageExportError('The image isn’t ready to download. Try again.');
+            return;
+        }
         setIsGenerating(true);
         try {
             const dataUrl = canvas.toDataURL('image/png');
+            if (!dataUrl.startsWith('data:image/png')) throw new Error('No image was exported');
 
             // Try Web Share API with files first
             if (navigator.canShare) {
@@ -732,7 +769,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         return;
                     }
                 } catch (e) {
-                    console.log('Web share not supported or cancelled', e);
+                    if ((e as { name?: string } | null)?.name === 'AbortError') {
+                        if (attempt === imageExportAttempt.current) setImageExportNotice('Sharing canceled. No card was downloaded.');
+                        return;
+                    }
+                    console.log('Web share not supported', e);
                 }
             }
 
@@ -743,6 +784,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             link.click();
         } catch (error) {
             console.error('Error generating image:', error);
+            setImageExportError('The quote card couldn’t be downloaded. Try again.');
         } finally {
             setIsGenerating(false);
         }
@@ -803,7 +845,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         <div className="animate-fade-in flex flex-col gap-6">
 
                             <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                <img src={book.coverUrl} className="w-16 h-24 object-cover rounded-lg shadow-sm" alt="Cover" />
+                                <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm" alt="Cover" variant="cover" fallbackLabel={book.title} />
                                 <div className="flex-1 min-w-0">
                                     <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich truncate">{shareTitle}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">By {book.author?.name || 'Unknown Author'}</p>
@@ -820,6 +862,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                     Share via...
                                 </button>
                             )}
+                            {nativeShareError && <p role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
 
                             <div className="ww-share-channels grid grid-cols-4 gap-3">
                                 <button onClick={() => openLink(shareLinks.twitter)} className="flex flex-col items-center gap-2 group">
@@ -853,7 +896,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             <div className="flex flex-col gap-2">
                                 <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Page Link</label>
                                 <div className="flex gap-2">
-                                    <input aria-label="Story link" readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                    <input ref={pageLinkInput} aria-label="Story link" readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
                                     <button
                                         onClick={handleCopyLink}
                                         aria-label={copied ? 'Story link copied' : 'Copy story link'}
@@ -945,6 +988,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 />
                             </div>
 
+                            {imageExportNotice && <p role="status" className="mt-3 w-full rounded-lg border border-gray-200 dark:border-dark-border p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportNotice}</p>}
+                            {imageExportError && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
                             <button
                                 onClick={() => handleDownloadCanvas(quoteCanvasRef.current, 'quote')}
                                 disabled={isGenerating}

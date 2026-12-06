@@ -1,0 +1,8 @@
+@media (pointer: coarse) {
+    /* Keep the icon-only dismissal wide enough for a finger. */
+    .ww-app .account-v2-dialog button[aria-label="Close connections"] {
+        min-inline-size: 44px;
+        display: grid;
+        place-items: center;
+    }
+}

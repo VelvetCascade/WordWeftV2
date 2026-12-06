@@ -1,0 +1,10 @@
+/* Keep the full-search fallback inside the quick-search dialog. */
+.ww-app .search-overlay-footer > svg {
+    flex: none;
+}
+
+.ww-app .search-overlay-footer > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
+}

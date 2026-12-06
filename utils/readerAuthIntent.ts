@@ -8,6 +8,7 @@ export interface ReaderAuthIntent {
     chapterIndex: number;
     source: ReaderGateSource;
     authView: ReaderAuthView;
+    discussionCommentId?: string;
     scrollY: number;
     createdAt: number;
     completed: boolean;
@@ -20,6 +21,7 @@ export interface ReaderAuthIntentInput {
     chapterIndex?: number;
     source?: ReaderGateSource;
     authView?: ReaderAuthView;
+    discussionCommentId?: string;
     scrollY?: number;
     now?: number;
 }
@@ -48,6 +50,8 @@ export function createReaderAuthIntent(input: ReaderAuthIntentInput): ReaderAuth
         chapterIndex: finiteNonNegativeInteger(input.chapterIndex),
         source: input.source === 'locked_chapter' ? 'locked_chapter' : 'preview',
         authView: input.authView === 'signup' ? 'signup' : 'login',
+        ...(typeof input.discussionCommentId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(input.discussionCommentId)
+            ? { discussionCommentId: input.discussionCommentId } : {}),
         scrollY: finiteNonNegativeInteger(input.scrollY),
         createdAt: Number.isFinite(input.now) ? Number(input.now) : Date.now(),
         completed: false,
@@ -91,6 +95,7 @@ export function readReaderAuthIntent(
             chapterIndex: value.chapterIndex,
             source: value.source,
             authView: value.authView,
+            discussionCommentId: value.discussionCommentId,
             scrollY: value.scrollY,
             now: value.createdAt,
         });

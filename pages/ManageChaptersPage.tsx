@@ -19,6 +19,7 @@ import { ArrowRight, ExternalLink, Plus, Search, Upload } from 'lucide-react';
 import '../styles/writer-experience.css';
 import { movePrivateChapter, parseImportUndo } from '../utils/writerExperience';
 import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 interface ManageChaptersPageProps {
     currentUser: User;
     bookId: string;
@@ -26,6 +27,14 @@ interface ManageChaptersPageProps {
 }
 
 type Tab = 'chapters' | 'characters' | 'scenes' | 'notes' | 'bible';
+const chapterFilters = ['all', 'draft', 'published', 'scheduled'] as const;
+type ChapterFilter = typeof chapterFilters[number];
+const isManageChapterRoute = (bookId: string) => window.location.pathname === `/write/book/${bookId}/manage` && !['characters', 'scenes', 'notes', 'bible'].includes(new URLSearchParams(window.location.search).get('tab') || '');
+function readChapterControls(bookId: string, ownerId: string): { search: string; filter: ChapterFilter } {
+    const saved = readHistoryState().wordWeftStudioChapterControls;
+    if (!isManageChapterRoute(bookId) || saved?.bookId !== bookId || saved?.ownerId !== ownerId) return { search: '', filter: 'all' };
+    return { search: typeof saved.search === 'string' ? saved.search : '', filter: chapterFilters.includes(saved.filter) ? saved.filter : 'all' };
+}
 
 const RATING_SEVERITY: Record<AgeRating, number> = {
     'ALL_AGES': 0,
@@ -54,34 +63,54 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [genres, setGenres] = useState<string[]>(book.genres || []);
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [genreSearch, setGenreSearch] = useState('');
+    const [genreAttempt, setGenreAttempt] = useState(0);
+    const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
     const [ageRating, setAgeRating] = useState<AgeRating>(book.ageRating || 'ALL_AGES');
     const [contentWarnings, setContentWarnings] = useState<ContentWarning[]>(book.contentWarnings || []);
     const [customDisclaimer, setCustomDisclaimer] = useState(book.customDisclaimer || '');
     const [isSaving, setIsSaving] = useState(false);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [saveError, setSaveError] = useState('');
-    const [showDiscard, setShowDiscard] = useState(false);
+    const [discardDestination, setDiscardDestination] = useState<'close' | 'profile' | null>(null);
+    const unlockDetails = useRef<(() => void) | null>(null);
     const parsedTags = tags === (book.tags || []).join(', ') ? book.tags || [] : tags.split(',').map(tag => tag.trim()).filter(Boolean);
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
     const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: book.tags || [], coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
     const isDirty = JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
-    const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setShowDiscard(true); else onClose(); };
+    const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setDiscardDestination('close'); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
-    useEffect(() => { if (!isOpen || !isDirty) return; return lockNavigation('Save or discard your story detail changes before leaving.'); }, [isOpen, isDirty]);
+    useEffect(() => {
+        if (!isOpen || !isDirty) return;
+        const unlock = lockNavigation('Save or discard your story detail changes before leaving.');
+        unlockDetails.current = unlock;
+        return () => {
+            if (unlockDetails.current === unlock) {
+                unlockDetails.current = null;
+                unlock();
+            }
+        };
+    }, [isOpen, isDirty]);
+    const openProfileSettings = () => {
+        const unlock = unlockDetails.current;
+        unlockDetails.current = null;
+        unlock?.();
+        onClose();
+        navigatePath('/edit-profile');
+    };
 
     useEffect(() => {
         if (isOpen) {
-            api.getGenres().then(setAllGenres).catch(() => setAllGenres(book.genres || []));
             setTitle(book.title);
             setDescription(book.description || '');
             setSummary(book.summary || '');
             setTags((book.tags || []).join(', '));
-            setShowDiscard(false);
+            setDiscardDestination(null);
             setCoverUrl(book.coverUrl);
             setCoverFileId(book.coverFileId || null);
             setCategory(book.category || '');
             setReadingStatus(book.readingStatus || 'Ongoing');
             setGenres(book.genres || []);
+            setGenreSearch('');
             setAgeRating(book.ageRating || 'ALL_AGES');
             setContentWarnings(book.contentWarnings || []);
             setCustomDisclaimer(book.customDisclaimer || '');
@@ -90,6 +119,17 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setIsSaving(false);
         }
     }, [isOpen, book.id]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        let active = true;
+        setGenreStatus('loading');
+        setAllGenres([]);
+        api.getGenres().then(items => {
+            if (active) { setAllGenres(items); setGenreStatus('ready'); }
+        }).catch(() => { if (active) setGenreStatus('failed'); });
+        return () => { active = false; };
+    }, [isOpen, book.id, genreAttempt]);
 
     const minRequiredRating: AgeRating = useMemo(() => {
         let min = 0;
@@ -205,6 +245,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich appearance-none bg-[url('data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%236b7280%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5.293%207.293a1%201%200%20011.414%200L10%2010.586l3.293-3.293a1%201%200%20111.414%201.414l-4%204a1%201%200%2001-1.414%200l-4-4a1%201%200%20010-1.414z%22%20clip-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E')] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat"
                             >
                                 <option value="">Select a category...</option>
+                                {book.category && !BOOK_CATEGORIES.includes(book.category) && (
+                                    <option value={book.category}>{book.category} (custom)</option>
+                                )}
                                 {BOOK_CATEGORIES.map(cat => (
                                     <option key={cat} value={cat}>{cat}</option>
                                 ))}
@@ -236,6 +279,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 placeholder="Search genres..."
                                 value={genreSearch}
                                 onChange={e => setGenreSearch(e.target.value)}
+                                onKeyDown={event => {
+                                    if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                                        event.preventDefault();
+                                    }
+                                }}
                                 className="w-full p-2 mb-2 rounded-lg border text-sm dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich focus:ring-1 focus:ring-accent focus:border-accent"
                             />
                             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
@@ -244,7 +292,12 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                         {g}
                                     </button>
                                 ))}
-                                {filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
+                                {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
+                                {genreStatus === 'failed' && <div className="text-sm text-text-body dark:text-dark-text-body">
+                                    <p role="alert">Genre choices could not load. Your selected genres are kept.</p>
+                                    <button type="button" className="min-h-11 font-semibold underline" onClick={() => setGenreAttempt(value => value + 1)}>Retry loading genres</button>
+                                </div>}
+                                {genreStatus === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
                             </div>
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
@@ -262,7 +315,13 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             )}
                             {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth && (
                                 <p className="text-xs text-red-600 dark:text-red-400 mt-1 font-semibold">
-                                    Date of birth is required before setting this rating. Add it in <a href="#/edit-profile" className="underline">Profile Settings</a>.
+                                    Date of birth is required before setting this rating. Add it in <a href="/edit-profile" className="underline" onClick={event => {
+                                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                        event.preventDefault();
+                                        if (isSaving || isCoverUploading) return;
+                                        if (isDirty) setDiscardDestination('profile');
+                                        else openProfileSettings();
+                                    }}>Profile Settings</a>.
                                 </p>
                             )}
                             <label className="block text-sm font-bold mt-4 mb-2 dark:text-dark-text-body">Content warnings</label>
@@ -295,7 +354,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     </button>
                 </div>
             </div>
-            <ConfirmDialog isOpen={showDiscard} title="Discard story detail changes?" message="Your changes have not been saved. Keep editing to save them, or discard them to close story details." confirmLabel="Discard changes" processingLabel="Discarding…" onConfirm={onClose} onCancel={() => setShowDiscard(false)} />
+            <ConfirmDialog isOpen={!!discardDestination} title="Discard story detail changes?" message={discardDestination === 'profile' ? 'Your story details have not been saved. Keep editing to retain them, or discard them and open Profile Settings.' : 'Your changes have not been saved. Keep editing to save them, or discard them to close story details.'} confirmLabel={discardDestination === 'profile' ? 'Discard and open Profile Settings' : 'Discard changes'} processingLabel="Discarding…" onConfirm={discardDestination === 'profile' ? openProfileSettings : onClose} onCancel={() => setDiscardDestination(null)} />
         </div>
     );
 };
@@ -306,12 +365,14 @@ const ConfirmDialog: React.FC<{
     title: string;
     message: string;
     confirmLabel?: string;
+    cancelLabel?: string;
     processingLabel?: string;
     isProcessing?: boolean;
     tone?: 'danger' | 'warning' | 'primary';
+    error?: string;
     onConfirm: () => void;
     onCancel: () => void;
-}> = ({ isOpen, title, message, confirmLabel = 'Delete', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', onConfirm, onCancel }) => {
+}> = ({ isOpen, title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', error, onConfirm, onCancel }) => {
     const dialogRef = useDialog(isOpen, onCancel, !isProcessing);
     if (!isOpen) return null;
     return (
@@ -319,8 +380,9 @@ const ConfirmDialog: React.FC<{
             <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-modal="true" aria-busy={isProcessing}>
                 <h3 className="text-lg font-bold text-text-rich dark:text-dark-text-rich mb-2">{title}</h3>
                 <p className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
+                {error && <p role="alert" className="ww-studio-alert">{error}</p>}
                 <div className="flex justify-end gap-3">
-                    <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">Cancel</button>
+                    <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">{cancelLabel}</button>
                     <button
                         onClick={onConfirm}
                         disabled={isProcessing}
@@ -367,6 +429,7 @@ const PublishStoryDialog: React.FC<{
 
     if (!isOpen) return null;
 
+    const firstIncompleteIndex = chapters.findIndex(chapter => !isComplete(chapter));
     const toggleThrough = (index: number, checked: boolean) => {
         if (checked) {
             setSelectedIds(chapters.slice(0, index + 1).map(chapter => chapter.id));
@@ -386,7 +449,7 @@ const PublishStoryDialog: React.FC<{
                     {chapters.length === 0 && <p className="text-sm text-gray-500">Create a chapter before publishing this story.</p>}
                     {chapters.map((chapter, index) => {
                         const complete = isComplete(chapter);
-                        const prefixComplete = chapters.slice(0, index + 1).every(isComplete);
+                        const prefixComplete = firstIncompleteIndex < 0 || index < firstIncompleteIndex;
                         const checked = selectedIds.includes(chapter.id);
                         return (
                             <label key={chapter.id} className={`flex items-start gap-3 rounded-xl border p-3 ${prefixComplete ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'} dark:border-dark-border`}>
@@ -400,6 +463,7 @@ const PublishStoryDialog: React.FC<{
                                 <span className="min-w-0">
                                     <strong className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{index + 1}. {chapter.title || 'Untitled chapter'}</strong>
                                     <small className="text-gray-500">{complete ? `${chapter.wordCount.toLocaleString()} words · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : 'Add a title and content before publishing'}</small>
+                                    {complete && !prefixComplete && <small className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">Finish Chapter {firstIncompleteIndex + 1} before including this one.</small>}
                                 </span>
                             </label>
                         );
@@ -416,29 +480,37 @@ const PublishStoryDialog: React.FC<{
     );
 };
 
+function importedImageSummary(embeddedImages: number, uploadedImages: number): string {
+    if (!embeddedImages) return '';
+    const placed = `${uploadedImages} of ${embeddedImages} embedded ${embeddedImages === 1 ? 'image' : 'images'} added.`;
+    return uploadedImages < embeddedImages ? `${placed} You can add missing images in the chapter editor.` : placed;
+}
+
 const ImportCharacterReviewDialog: React.FC<{
     candidates: string[];
     embeddedImages: number;
     uploadedImages: number;
+    retryNotice?: string;
     isSaving: boolean;
     onClose: () => void;
     onCreate: (names: string[]) => void;
-}> = ({ candidates, embeddedImages, uploadedImages, isSaving, onClose, onCreate }) => {
+}> = ({ candidates, embeddedImages, uploadedImages, retryNotice, isSaving, onClose, onCreate }) => {
     const [selected, setSelected] = useState<string[]>([]);
     const dialogRef = useDialog(true, onClose, !isSaving);
-    useEffect(() => setSelected([]), [candidates]);
+    useEffect(() => setSelected(previous => retryNotice ? previous.filter(name => candidates.includes(name)) : []), [candidates, retryNotice]);
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving) onClose(); }}>
             <section ref={dialogRef} tabIndex={-1} className="ww-studio-dialog w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-dark-surface sm:rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="import-review-title">
                 <h3 id="import-review-title" className="text-xl font-bold text-text-rich dark:text-dark-text-rich">Import complete</h3>
                 <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">
-                    {uploadedImages > 0 ? `${uploadedImages} of ${embeddedImages} embedded images were placed in the imported chapters. ` : ''}
-                    We also found names that may be characters. Choose any you want to add to the story bible.
+                    {retryNotice ? 'Choose which remaining names to retry. Your imported chapters are already saved.' : 'We also found names that may be characters. Choose any you want to add to the story bible.'}
                 </p>
-                <div className="my-5 max-h-64 space-y-2 overflow-y-auto">
+                {embeddedImages > 0 && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{importedImageSummary(embeddedImages, uploadedImages)}</p>}
+                {retryNotice && <p role="alert" className="ww-studio-alert mt-3">{retryNotice}</p>}
+                <div className="ww-import-review-candidates my-5 max-h-64 space-y-2 overflow-y-auto">
                     {candidates.map(name => (
                         <label key={name} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 dark:border-dark-border">
-                            <input type="checkbox" checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
+                            <input type="checkbox" disabled={isSaving} checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
                             <span className="font-semibold text-text-rich dark:text-dark-text-rich">{name}</span>
                         </label>
                     ))}
@@ -452,7 +524,7 @@ const ImportCharacterReviewDialog: React.FC<{
     );
 };
 
-const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptPreflight | null; error: string; onClose: () => void; onConfirm: () => void; onRetry: () => void }> = ({ file, preview, error, onClose, onConfirm, onRetry }) => {
+const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean; onClose: () => void; onConfirm: () => void; onRetry: () => void; onChooseFile: () => void }> = ({ file, preview, error, needsAnotherFile, onClose, onConfirm, onRetry, onChooseFile }) => {
     const dialogRef = useDialog(true, onClose);
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
@@ -460,7 +532,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 <h2 id="import-preview-title" className="text-xl font-bold">Review manuscript import</h2>
                 <p>{file.name} · {(file.size / 1024).toFixed(1)} KB</p>
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
-                {error && <p role="alert">{error} <button className="ww-studio-text-link" onClick={onRetry}>Check manuscript again</button></p>}
+                {error && <p role="alert">{error} <button type="button" className="ww-studio-text-link" onClick={needsAnotherFile ? onChooseFile : onRetry}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
                     <p>{preview.chapters.length} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {preview.chapters.reduce((sum, chapter) => sum + chapter.wordCount, 0).toLocaleString()} words{preview.embeddedImages ? ` · ${preview.embeddedImages} embedded images` : ''}</p>
                     <p>These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p>
@@ -477,26 +549,28 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
     );
 };
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: () => void, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean }> = ({ chapter, bookId, index, isBusy = false, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown }) => (
+const chapterRowTitle = (chapter: Chapter, index: number) => chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
+
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: () => void, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{index + 1}</span>
             <div className="ww-manage-chapter-copy">
-                <a href={`/write/book/${bookId}/chapter/${chapter.id}/edit`}><h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapter.title || `Chapter ${index + 1}`}</h4></a>
+                <a href={`/write/book/${bookId}/chapter/${chapter.id}/edit`}><h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status}
                     </span>
                     <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapter.wordCount.toLocaleString()} words</p>
                     {chapter.status === 'scheduled' && chapter.scheduledAt && (
-                        <p className="ww-manage-scheduled-time">{new Date(chapter.scheduledAt).toLocaleString()}</p>
+                        <time className="ww-manage-scheduled-time" dateTime={chapter.scheduledAt}>{new Date(chapter.scheduledAt).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>
                     )}
                     {chapter.hasUnpublishedChanges && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>
             </div>
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? `${chapter.viewCount.toLocaleString()} reads` : 'Private'}</span>
-        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapter.title || `Chapter ${index + 1}`}`}>
+        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index)}`}>
             <button
                 onClick={() => window.location.hash = `/write/book/${bookId}/chapter/${chapter.id}/edit`}
                 className="flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-body dark:text-dark-text-body"
@@ -520,7 +594,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 </button>
             )}
             <button onClick={onDuplicate} disabled={isBusy}>Duplicate as private draft</button>
-            {chapter.status === 'draft' && !chapter.publishedAt && <><button onClick={() => onMove(-1)} disabled={isBusy || !canMoveUp}>Move up</button><button onClick={() => onMove(1)} disabled={isBusy || !canMoveDown}>Move down</button></>}
+            {chapter.status === 'draft' && !chapter.publishedAt && <>{((index > 0 && !canMoveUp) || (index + 1 < chapterCount && !canMoveDown)) && <p className="px-3 py-2 text-xs text-text-muted dark:text-dark-text-muted whitespace-normal">Only neighboring drafts that have never been published can trade places.</p>}<button onClick={() => onMove(-1)} disabled={isBusy || !canMoveUp}>Move up</button><button onClick={() => onMove(1)} disabled={isBusy || !canMoveDown}>Move down</button></>}
             <button
                 onClick={onDelete}
                 disabled={isBusy}
@@ -542,13 +616,18 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [activeTab, setActiveTab] = useState<Tab>(readTab);
     useEffect(() => { const sync = () => setActiveTab(readTab()); window.addEventListener('wordweft:navigate', sync); window.addEventListener('popstate', sync); return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); }; }, [bookId]);
     const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string } | null>(null);
+    const [deleteChapterError, setDeleteChapterError] = useState('');
     const [showDeleteBookConfirm, setShowDeleteBookConfirm] = useState(false);
+    const [deleteBookError, setDeleteBookError] = useState('');
     // W4: Chapter share state
     const [shareChapter, setShareChapter] = useState<Chapter | null>(null);
     // W2: Book publish celebration state
     const [showPublishCelebration, setShowPublishCelebration] = useState(false);
     const [bookShareOpen, setBookShareOpen] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
+    const importProgressDialog = useDialog(isImporting, () => {}, false);
+    const importReturnHeading = useRef<HTMLHeadingElement>(null);
+    const importHadProgress = useRef(false);
     const isImportingRef = useRef(false);
     const releaseImportNavigationLockRef = useRef<null | (() => void)>(null);
     const [importFileName, setImportFileName] = useState('');
@@ -556,24 +635,55 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [importPercent, setImportPercent] = useState(0);
     const [importElapsedSeconds, setImportElapsedSeconds] = useState(0);
     const [importNotice, setImportNotice] = useState('');
-    const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number } | null>(null);
+    const [importImageNotice, setImportImageNotice] = useState('');
+    const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number; retryNotice?: string; addedSoFar?: number } | null>(null);
+    useEffect(() => {
+        if (isImporting) {
+            importHadProgress.current = true;
+            return;
+        }
+        if (!importHadProgress.current) return;
+        importHadProgress.current = false;
+        if (!importReview) importReturnHeading.current?.focus({ preventScroll: true });
+    }, [isImporting, importReview]);
     const [isCreatingImportedCharacters, setIsCreatingImportedCharacters] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
-    const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string } | null>(null);
+    const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean } | null>(null);
     const preflightSequence = useRef(0);
     const importUndoKey = `ww:import-undo:${currentUser.id}:${bookId}`;
     const [undoImport, setUndoImport] = useState<{ importId: string; count: number } | null>(() => { try { return parseImportUndo(JSON.parse(readOptionalSessionValue(importUndoKey) || 'null')); } catch { return null; } });
     const [showUndoImport, setShowUndoImport] = useState(false);
-    useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); }, [importUndoKey]);
+    const [undoImportError, setUndoImportError] = useState('');
+    useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); setImportImageNotice(''); }, [importUndoKey]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
-    const [chapterSearch, setChapterSearch] = useState('');
-    const [chapterFilter, setChapterFilter] = useState<'all' | 'draft' | 'published' | 'scheduled'>('all');
+    const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; text: string } | null>(null);
+    const [copiedChapter, setCopiedChapter] = useState<{ bookId: string; chapterId: string | null; title?: string } | null>(null);
+    const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
+    useEffect(() => {
+        const restore = () => {
+            if (isManageChapterRoute(bookId)) setChapterControls(readChapterControls(bookId, currentUser.id));
+        };
+        restore();
+        window.addEventListener('wordweft:navigate', restore);
+        window.addEventListener('popstate', restore);
+        return () => {
+            window.removeEventListener('wordweft:navigate', restore);
+            window.removeEventListener('popstate', restore);
+        };
+    }, [bookId, currentUser.id]);
+    const changeChapterControls = (search: string, filter: ChapterFilter) => {
+        setChapterControls({ search, filter });
+        if (isManageChapterRoute(bookId)) updateHistoryState({ wordWeftStudioChapterControls: { bookId, ownerId: currentUser.id, search, filter } });
+    };
     const [showPublishStoryDialog, setShowPublishStoryDialog] = useState(false);
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
-    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-cascade'; laterCount: number } | null>(null);
+    const [scheduleCancelTarget, setScheduleCancelTarget] = useState<{ id: string; title: string } | null>(null);
+    const [scheduleCancelError, setScheduleCancelError] = useState('');
+    const [chapterStatusError, setChapterStatusError] = useState('');
+    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number } | null>(null);
 
     useEffect(() => {
         if (!isImporting) return;
@@ -606,12 +716,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const action = `chapter-status:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setChapterStatusError('');
         try {
             const updatedUser = await api.toggleChapterPublication(currentUser.id, bookId, chapterId);
             onUserUpdate(updatedUser);
             setErrorMsg(null);
+            setChapterStatusTarget(null);
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'The chapter status could not be changed.');
+            setChapterStatusError(error instanceof Error && error.message ? error.message : 'The chapter status could not be changed.');
         } finally {
             setPendingAction(null);
         }
@@ -624,28 +736,31 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!chapter) return;
         if (chapter.status === 'published') {
             const laterCount = book.chapters.slice(index + 1).filter(item => item.status === 'published' || item.status === 'scheduled').length;
-            if (laterCount > 0) {
-                setChapterStatusTarget({ id: chapter.id, title: chapter.title, mode: 'unpublish-cascade', laterCount });
-                return;
-            }
+            setChapterStatusError('');
+            setChapterStatusTarget({
+                id: chapter.id,
+                title: chapter.title,
+                mode: laterCount > 0 ? 'unpublish-cascade' : 'unpublish-single',
+                laterCount,
+            });
         } else {
             setReviewStoryUpdates(false);
             setReleaseTarget(chapterId);
-            return;
         }
-        void performChapterPublishToggle(chapterId);
     };
 
     const handleCancelSchedule = async (chapterId: string) => {
         const action = `chapter-status:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setScheduleCancelError('');
         try {
             const updatedUser = await api.cancelChapterSchedule(bookId, chapterId);
             onUserUpdate(updatedUser);
+            setScheduleCancelTarget(null);
             setErrorMsg(null);
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'Could not cancel this schedule.');
+            setScheduleCancelError(error instanceof Error ? error.message : 'Could not cancel this schedule.');
         } finally {
             setPendingAction(null);
         }
@@ -655,14 +770,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const action = `delete-chapter:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setDeleteChapterError('');
         try {
             const updatedUser = await api.deleteChapter(bookId, chapterId);
             onUserUpdate(updatedUser);
+            setCopiedChapter(current => current?.bookId === bookId && current?.chapterId === chapterId ? null : current);
             setDeleteChapterTarget(null);
             setErrorMsg(null);
         } catch (e: any) {
-            setErrorMsg(e.message || 'The chapter could not be deleted. Please try again.');
-            setTimeout(() => setErrorMsg(null), 5000);
+            setDeleteChapterError(e.message || 'The chapter could not be deleted. Please try again.');
         } finally {
             setPendingAction(null);
         }
@@ -671,13 +787,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const handleDeleteBook = async () => {
         if (pendingAction) return;
         setPendingAction('delete-book');
+        setDeleteBookError('');
         try {
             const updatedUser = await api.deleteBook(bookId);
+            setShowDeleteBookConfirm(false);
             onUserUpdate(updatedUser);
             window.location.hash = '/write';
-        } catch (e: any) {
-            setErrorMsg(e.message || 'The story could not be deleted. Please try again.');
-            setTimeout(() => setErrorMsg(null), 5000);
+        } catch (failure) {
+            setDeleteBookError(failure instanceof Error && failure.message ? failure.message : 'The story could not be deleted. Please try again.');
         } finally {
             setPendingAction(null);
         }
@@ -726,11 +843,18 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!file || isImportingRef.current) return;
         setErrorMsg(null);
         if (importInputRef.current) importInputRef.current.value = '';
-        try { validateManuscriptFile(file.name, file.size); } catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'Choose a supported manuscript.'); return; }
         const sequence = ++preflightSequence.current;
-        setStagedImport({ file, preview: null, error: '' });
-        try { const preview = await api.preflightManuscript(bookId, file); if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '' }); }
-        catch (failure) { if (sequence === preflightSequence.current) setStagedImport({ file, preview: null, error: failure instanceof Error ? failure.message : 'Could not check this manuscript.' }); }
+        try {
+            validateManuscriptFile(file.name, file.size);
+        } catch (failure) {
+            const error = failure instanceof Error ? failure.message : 'Choose a supported manuscript.';
+            if (stagedImport) setStagedImport({ file, preview: null, error, needsAnotherFile: true });
+            else setErrorMsg(error);
+            return;
+        }
+        setStagedImport({ file, preview: null, error: '', needsAnotherFile: false });
+        try { const preview = await api.preflightManuscript(bookId, file); if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '', needsAnotherFile: false }); }
+        catch (failure) { if (sequence === preflightSequence.current) setStagedImport({ file, preview: null, error: failure instanceof Error ? failure.message : 'Could not check this manuscript.', needsAnotherFile: failure instanceof Error && 'status' in failure && failure.status === 400 }); }
     };
     const cancelPreflight = () => { preflightSequence.current++; setStagedImport(null); };
     useEffect(() => () => { preflightSequence.current++; }, [bookId]);
@@ -740,15 +864,33 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (direction && !chapterIds) return;
         setPendingAction(direction ? 'reorder-chapters' : `duplicate-chapter:${chapterId}`);
         setErrorMsg(null);
-        try { onUserUpdate(direction ? await api.reorderChapters(bookId, chapterIds!) : await api.duplicateChapter(bookId, chapterId)); }
+        setChapterOrderNotice(null);
+        setCopiedChapter(null);
+        try {
+            const duplicate = direction ? null : await api.duplicateChapter(bookId, chapterId);
+            const updatedUser = duplicate ? duplicate.user : await api.reorderChapters(bookId, chapterIds!);
+            if (direction) {
+                const chapterIndex = book.chapters.findIndex(chapter => chapter.id === chapterId);
+                const newIndex = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.findIndex(chapter => chapter.id === chapterId) ?? -1;
+                if (newIndex >= 0 && newIndex !== chapterIndex) {
+                    const title = book.chapters[chapterIndex]?.title || `Chapter ${chapterIndex + 1}`;
+                    setChapterOrderNotice({ bookId, text: `“${title}” moved to chapter ${newIndex + 1}.` });
+                }
+            } else if (duplicate) {
+                const copy = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.find(chapter => chapter.id === duplicate.chapterId && chapter.status === 'draft');
+                setCopiedChapter({ bookId, chapterId: copy?.id ?? null, title: copy?.title || '' });
+            }
+            onUserUpdate(updatedUser);
+        }
         catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The chapter could not be changed.'); }
         finally { setPendingAction(null); }
     };
     const undoManuscript = async () => {
         if (!undoImport || pendingAction) return;
         setPendingAction('undo-import');
-        try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
-        catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The import could not be undone.'); setShowUndoImport(false); }
+        setUndoImportError('');
+        try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportImageNotice(''); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
+        catch (failure) { setUndoImportError(failure instanceof Error ? failure.message : 'The import could not be undone.'); }
         finally { setPendingAction(null); }
     };
     const handleManuscriptImport = async (file?: File) => {
@@ -756,6 +898,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         isImportingRef.current = true;
         setErrorMsg(null);
         setImportNotice('');
+        setImportImageNotice('');
         try {
             validateManuscriptFile(file.name, file.size);
             setImportFileName(file.name);
@@ -770,8 +913,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             });
             onUserUpdate(result.user);
             if (result.importId) { const undo = { importId: result.importId, count: result.importedChapters }; setUndoImport(undo); writeOptionalSessionValue(importUndoKey, JSON.stringify(undo)); }
-            const imageSummary = result.embeddedImages > 0 ? ` ${result.uploadedImages} embedded ${result.uploadedImages === 1 ? 'image was' : 'images were'} placed in the imported chapters.` : '';
-            setImportNotice(`${result.importedChapters} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.${imageSummary}`);
+            setImportImageNotice(importedImageSummary(result.embeddedImages, result.uploadedImages));
+            setImportNotice(`${result.importedChapters} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.`);
             if (result.characterCandidates.length > 0) {
                 try {
                     const existing = await api.getCharactersByBookId(bookId);
@@ -794,13 +937,21 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     };
 
     const createImportedCharacters = async (names: string[]) => {
-        if (isCreatingImportedCharacters || names.length === 0) return;
+        if (isCreatingImportedCharacters || !importReview) return;
+        const requested = names.filter(name => importReview.candidates.includes(name));
+        if (requested.length === 0) return;
         setIsCreatingImportedCharacters(true);
-        const results = await Promise.allSettled(names.map(name => api.createCharacter({ bookId, name, role: 'Secondary' })));
-        const created = results.filter(result => result.status === 'fulfilled').length;
-        const failed = results.length - created;
-        setImportReview(null);
-        setImportNotice(`${created} ${created === 1 ? 'character' : 'characters'} added to the story bible.${failed ? ` ${failed} could not be added; you can add them manually from Characters.` : ''}`);
+        const results = await Promise.allSettled(requested.map(name => api.createCharacter({ bookId, name, role: 'Secondary' })));
+        const failedNames = requested.filter((_, index) => results[index].status === 'rejected');
+        const addedSoFar = (importReview.addedSoFar ?? 0) + requested.length - failedNames.length;
+        const addedCopy = `${addedSoFar} ${addedSoFar === 1 ? 'character' : 'characters'} added to the story bible.`;
+        if (failedNames.length) {
+            setImportReview({ ...importReview, candidates: failedNames, addedSoFar, retryNotice: `${addedCopy} ${failedNames.length} could not be added.` });
+            setImportNotice(`${addedCopy} ${failedNames.length} could not be added; you can also add them from Characters.`);
+        } else {
+            setImportReview(null);
+            setImportNotice(addedCopy);
+        }
         setIsCreatingImportedCharacters(false);
     };
 
@@ -809,10 +960,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     }
 
     const progressCopy = importProgressCopy({ phase: importPhase, percent: importPercent, elapsedSeconds: importElapsedSeconds });
-    const privateChapterCount = book.chapters.filter(chapter => chapter.status !== 'published').length;
+    const privateChapterCount = book.chapters.filter(chapter => chapter.status === 'draft').length;
+    const scheduledChapterCount = book.chapters.filter(chapter => chapter.status === 'scheduled').length;
     const workspaceTitle = { chapters: book.title, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
     const workspaceDescription = {
-        chapters: `${publishedChapterCount} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount} private ${privateChapterCount === 1 ? 'draft' : 'drafts'} · ${totalWords.toLocaleString()} words`,
+        chapters: `${publishedChapterCount} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount} scheduled` : ''} · ${totalWords.toLocaleString()} words`,
         characters: 'Build your cast and link character details to your manuscript.',
         scenes: 'Connect your chapters, scenes, and story chronology.',
         bible: 'Build a living world, with chapter-aware reveals for your readers.',
@@ -823,11 +975,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         <div className="ww-manage-book-page">
             <header className="ww-studio-pagehead ww-manage-heading">
                 <span className="ww-studio-eyebrow">{activeTab === 'chapters' ? 'Your story' : book.title}</span>
-                <div><div><h1>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
+                <div><div><h1 ref={importReturnHeading} tabIndex={-1}>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
-            {importNotice && <div className="ww-manage-import-notice" role="status">{importNotice}</div>}
-            {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => setShowUndoImport(true)} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
+            {(importNotice || importImageNotice) && <div className="ww-manage-import-notice" role="status">{importNotice}{importNotice && importImageNotice ? ' ' : ''}{importImageNotice}</div>}
+            {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
 
             <div className="ww-manage-workspace">
                 <nav className="ww-manage-tabs" aria-label="Story workspace">
@@ -848,7 +1000,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount} of {book.chapters.length} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => setChapterFilter(event.target.value as typeof chapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => changeChapterControls(event.target.value, chapterFilter)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                        {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
+                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? `Private draft created: “${copiedChapter.title}”.` : 'Private draft created.'}</p>{copiedChapter.chapterId && <a className="ww-studio-text-link" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
                                 <ChapterListItem
@@ -858,11 +1012,12 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     index={book.chapters.indexOf(chapter)}
                                     isBusy={pendingAction !== null}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
-                                    onCancelSchedule={() => handleCancelSchedule(chapter.id)}
-                                    onDelete={() => setDeleteChapterTarget({ id: chapter.id, title: chapter.title })}
+                                    onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapter.title }); }}
+                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)) }); }}
                                     onShare={() => setShareChapter(chapter)}
                                     onDuplicate={() => performChapterAction(chapter.id)}
                                     onMove={direction => performChapterAction(chapter.id, direction)}
+                                    chapterCount={book.chapters.length}
                                     canMoveUp={!!movePrivateChapter(book.chapters, chapter.id, -1)}
                                     canMoveDown={!!movePrivateChapter(book.chapters, chapter.id, 1)}
                                 />
@@ -877,7 +1032,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => { setChapterSearch(''); setChapterFilter('all'); }}>Show all chapters</button></div>}
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => changeChapterControls('', 'all')}>Show all chapters</button></div>}
                     </section>
                 )}
 
@@ -904,13 +1059,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 onPublish={confirmStoryPublication}
             />
 
-            {stagedImport && <ManuscriptPreflightDialog file={stagedImport.file} preview={stagedImport.preview} error={stagedImport.error} onClose={cancelPreflight} onRetry={() => prepareManuscriptImport(stagedImport.file)} onConfirm={() => { const file = stagedImport.file; cancelPreflight(); void handleManuscriptImport(file); }} />}
-            <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove all ${undoImport?.count || 0} chapters from this import? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} onConfirm={undoManuscript} onCancel={() => setShowUndoImport(false)} />
+            {stagedImport && <ManuscriptPreflightDialog file={stagedImport.file} preview={stagedImport.preview} error={stagedImport.error} needsAnotherFile={stagedImport.needsAnotherFile} onChooseFile={() => importInputRef.current?.click()} onClose={cancelPreflight} onRetry={() => prepareManuscriptImport(stagedImport.file)} onConfirm={() => { const file = stagedImport.file; cancelPreflight(); void handleManuscriptImport(file); }} />}
+            <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove all ${undoImport?.count || 0} chapters from this import? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} error={undoImportError} onConfirm={undoManuscript} onCancel={() => { setUndoImportError(''); setShowUndoImport(false); }} />
             {importReview && (
                 <ImportCharacterReviewDialog
                     candidates={importReview.candidates}
                     embeddedImages={importReview.embeddedImages}
                     uploadedImages={importReview.uploadedImages}
+                    retryNotice={importReview.retryNotice}
                     isSaving={isCreatingImportedCharacters}
                     onClose={() => setImportReview(null)}
                     onCreate={createImportedCharacters}
@@ -918,8 +1074,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             )}
 
             {isImporting && (
-                <div className="ww-import-progress-overlay" role="dialog" aria-modal="true" aria-labelledby="import-progress-title" aria-describedby="import-progress-detail">
-                    <div className="ww-import-progress-card" aria-busy="true">
+                <div className="ww-import-progress-overlay">
+                    <div ref={importProgressDialog} tabIndex={-1} className="ww-import-progress-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white" role="dialog" aria-modal="true" aria-labelledby="import-progress-title" aria-describedby="import-progress-detail" aria-busy="true">
                         <div className="ww-import-progress-mark" aria-hidden="true">
                             <span /><span /><span />
                         </div>
@@ -948,21 +1104,21 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
             <ConfirmDialog
                 isOpen={!!chapterStatusTarget}
-                title={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story with this chapter?' : 'Unpublish this chapter and later chapters?'}
+                title={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story with this chapter?' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish this chapter?' : 'Unpublish this chapter and later chapters?'}
                 message={chapterStatusTarget?.mode === 'publish-story'
                     ? `“${chapterStatusTarget?.title}” belongs to a private story. Publishing it will also publish the story and ${chapterStatusTarget?.laterCount ? `${chapterStatusTarget.laterCount} preceding ${chapterStatusTarget.laterCount === 1 ? 'chapter' : 'chapters'}` : 'make this its first public chapter'}.`
-                    : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.`}
-                confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : 'Unpublish chapters'}
+                    : chapterStatusTarget?.mode === 'unpublish-single'
+                        ? `Readers will no longer be able to open “${chapterStatusTarget.title}”. Your writing stays saved as a private draft.`
+                        : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.`}
+                confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish chapter' : 'Unpublish chapters'}
                 processingLabel="Updating chapters…"
-                tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : 'warning'}
+                tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}
                 isProcessing={!!chapterStatusTarget && pendingAction === `chapter-status:${chapterStatusTarget.id}`}
+                error={chapterStatusError}
                 onConfirm={() => {
-                    if (!chapterStatusTarget) return;
-                    const id = chapterStatusTarget.id;
-                    setChapterStatusTarget(null);
-                    void performChapterPublishToggle(id);
+                    if (chapterStatusTarget) void performChapterPublishToggle(chapterStatusTarget.id);
                 }}
-                onCancel={() => setChapterStatusTarget(null)}
+                onCancel={() => { setChapterStatusError(''); setChapterStatusTarget(null); }}
             />
 
             {/* Delete Chapter Confirmation */}
@@ -971,9 +1127,23 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 title="Delete Chapter"
                 message={`Are you sure you want to delete "${deleteChapterTarget?.title}"? This action cannot be undone.`}
                 onConfirm={() => deleteChapterTarget && handleDeleteChapter(deleteChapterTarget.id)}
-                onCancel={() => setDeleteChapterTarget(null)}
+                onCancel={() => { setDeleteChapterTarget(null); setDeleteChapterError(''); }}
+                error={deleteChapterError}
                 isProcessing={!!deleteChapterTarget && pendingAction === `delete-chapter:${deleteChapterTarget.id}`}
                 processingLabel="Deleting chapter…"
+            />
+
+            <ConfirmDialog
+                isOpen={!!scheduleCancelTarget}
+                title="Cancel this chapter’s release?"
+                message={`“${scheduleCancelTarget?.title || 'This chapter'}” returns to a private draft. Its text stays saved and you can choose a new release time later.`}
+                cancelLabel="Keep schedule"
+                confirmLabel="Cancel scheduled release"
+                processingLabel="Cancelling release…"
+                isProcessing={!!scheduleCancelTarget && pendingAction === `chapter-status:${scheduleCancelTarget.id}`}
+                error={scheduleCancelError}
+                onConfirm={() => { if (scheduleCancelTarget) void handleCancelSchedule(scheduleCancelTarget.id); }}
+                onCancel={() => { setScheduleCancelTarget(null); setScheduleCancelError(''); }}
             />
 
             {/* Delete Book Confirmation */}
@@ -984,8 +1154,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 confirmLabel="Delete Book"
                 processingLabel="Deleting story…"
                 isProcessing={pendingAction === 'delete-book'}
+                error={deleteBookError}
                 onConfirm={handleDeleteBook}
-                onCancel={() => setShowDeleteBookConfirm(false)}
+                onCancel={() => { setShowDeleteBookConfirm(false); setDeleteBookError(''); }}
             />
 
             {/* W4: Chapter-level share modal */}

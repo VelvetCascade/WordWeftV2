@@ -1,0 +1,8 @@
+/* Expanded answers use the same plus/minus convention as the closed controls. */
+.ww-app .wv-discovery .wv-discovery-faq details[open] > summary > svg {
+    transform: none;
+}
+
+.ww-app .wv-discovery .wv-discovery-faq details[open] > summary > svg > path:last-child {
+    display: none;
+}

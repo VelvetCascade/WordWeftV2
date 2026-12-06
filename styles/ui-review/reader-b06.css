@@ -1,0 +1,27 @@
+/* Desktop rails are distractions too: focus mode leaves only the manuscript. */
+html .reader-experience.reader-v2.reader-focus-mode > :is(.reader-outline-rail, .reader-conversation-rail) {
+  display: none;
+}
+
+/* Add a shape and a weight change so the current chapter does not depend on color. */
+@media (min-width: 1500px) {
+  html .reader-experience.reader-v2 .reader-outline-rail nav button {
+    border-inline-start: 3px solid transparent;
+  }
+
+  html .reader-experience.reader-v2 .reader-outline-rail nav button[aria-current="page"] {
+    border-inline-start-color: var(--reader-accent);
+  }
+
+  html .reader-experience.reader-v2 .reader-outline-rail nav button[aria-current="page"] strong {
+    font-weight: 700;
+  }
+}
+
+/* Match the text column when the midsize desktop cover uses its compact width. */
+@media (min-width: 1200px) and (max-width: 1300px) {
+  html .ww-app .ww-story-v2 :is(.ww-story-tabs, .ww-story-tab-content) {
+    margin-inline-start: 238px !important;
+    width: calc(100% - 238px);
+  }
+}

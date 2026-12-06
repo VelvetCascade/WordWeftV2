@@ -51,13 +51,18 @@ const readCatalogJourney = (genre: string | null): CatalogJourney => {
 };
 
 const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onClick }) => (
-  <div className="v2-story-list-item ww-arrive flex flex-col sm:flex-row gap-6 p-4 bg-white dark:bg-dark-surface rounded-2xl shadow-soft hover:shadow-lifted cursor-pointer transition-all duration-300 hover:-translate-y-1">
-    <ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" className="w-full sm:w-32 h-48 sm:h-auto object-cover rounded-xl" />
+  <div className="v2-story-list-item ww-arrive flex flex-col sm:flex-row gap-6 p-4 bg-white dark:bg-dark-surface rounded-2xl shadow-soft hover:shadow-lifted cursor-pointer transition-all duration-300 hover:-translate-y-1" onClick={event => {
+    if (event.target instanceof Element && event.target.closest('a,button')) return;
+    if (!window.getSelection()?.toString()) onClick();
+  }}>
+    <a className="ww-list-cover-link rounded-xl" href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">
+      <ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="size-full object-cover rounded-xl" />
+    </a>
     <div className="flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
         {book.genres.map(g => <button type="button" key={g} onClick={event => { event.stopPropagation(); navigatePath(`/genre/${encodeURIComponent(g)}`); }} className="text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20">{g}</button>)}
       </div>
-      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich">{book.title}</h3>
+      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2">by {book.author.name}</p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
         <StarIcon className="w-4 h-4 text-amber-600 mr-1" />
@@ -66,7 +71,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
         <span>{book.reviewsCount.toLocaleString()} reviews</span>
       </div>
       <p className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4">{book.summary}</p>
-      <button onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
+      <button type="button" tabIndex={-1} onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
     </div>
   </div>
 );
@@ -91,14 +96,46 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [allGenres, setAllGenres] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [genresError, setGenresError] = useState(false);
+  const [genresStatus, setGenresStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [genreAttempt, setGenreAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(journey.genreSearch);
+  const [draftGenreSearch, setDraftGenreSearch] = useState('');
   const [libraryQuery, setLibraryQuery] = useState(journey.libraryQuery);
   const [librarySearchError, setLibrarySearchError] = useState('');
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
+  const sortButtonRef = useRef<HTMLButtonElement>(null);
+  const allGenresRadioRef = useRef<HTMLInputElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const catalogResults = useRef<HTMLDivElement>(null);
+  const retryCatalogButton = useRef<HTMLButtonElement>(null);
+  const emptyCatalogHeading = useRef<HTMLHeadingElement>(null);
+  const keyboardCatalogRetry = useRef<{ filter: string | undefined; sort: SortOption; trigger: HTMLButtonElement } | null>(null);
+  useEffect(() => {
+    if (isLoading) return;
+    const requested = keyboardCatalogRetry.current;
+    if (!requested) return;
+    keyboardCatalogRetry.current = null;
+    if (requested.filter !== selectedGenres[0] || requested.sort !== sortOption) return;
+    if (document.activeElement !== requested.trigger && document.activeElement !== document.body) return;
+    const destination = loadError ? retryCatalogButton.current
+      : catalogResults.current?.querySelector<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') ?? emptyCatalogHeading.current;
+    destination?.focus();
+  }, [books, isLoading, loadError, selectedGenres, sortOption]);
+  const keyboardAppend = useRef<{ bookId: string; trigger: HTMLButtonElement } | null>(null);
+  useEffect(() => {
+    if (isLoadingMore || hasMore) return;
+    const requested = keyboardAppend.current;
+    if (!requested) return;
+    keyboardAppend.current = null;
+    if (document.activeElement !== requested.trigger && document.activeElement !== document.body) return;
+    const href = '/book/' + encodeURIComponent(requested.bookId);
+    const destination = Array.from(catalogResults.current?.querySelectorAll<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') || [])
+      .find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
+    destination?.focus();
+  }, [books, hasMore, isLoadingMore]);
   const requestSequenceRef = useRef(0);
   const journeyPathRef = useRef(window.location.pathname);
   const initialFiltersRef = useRef({ genre: selectedGenres[0], sort: sortOption });
@@ -136,12 +173,21 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [isFilterOpen]);
 
   useEffect(() => {
-    setGenresError(false);
+    setGenresStatus('loading');
     let active = true;
-    api.getGenres().then(value => { if (active) setAllGenres(value); }).catch(() => { if (active) setGenresError(true); });
+    api.getGenres().then(value => {
+      if (!active) return;
+      setAllGenres(value);
+      setGenresStatus('ready');
+    }).catch(() => { if (active) setGenresStatus('error'); });
+    return () => { active = false; };
+  }, [genreAttempt]);
+
+  useEffect(() => {
+    let active = true;
     api.getGenresRanked().then(value => { if (active) setRankedGenres(value); }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -151,16 +197,23 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     setIsLoading(true);
     setIsLoadingMore(false);
     setLoadError(null);
+    setLoadMoreFailed(false);
     setPage(0);
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
       let content = res.content;
       let loadedPage = 0;
       while (loadedPage < restorePage && res.hasMore && active && requestSequence === requestSequenceRef.current) {
-        res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
-        const seen = new Set(content.map(book => book.id));
-        content = [...content, ...res.content.filter(book => !seen.has(book.id))];
-        loadedPage++;
+        try {
+          res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
+          const seen = new Set(content.map(book => book.id));
+          content = [...content, ...res.content.filter(book => !seen.has(book.id))];
+          loadedPage++;
+        } catch {
+          if (!active || requestSequence !== requestSequenceRef.current) return;
+          setLoadMoreFailed(true);
+          break;
+        }
       }
       if (!active || requestSequence !== requestSequenceRef.current) return;
       restoringPageRef.current = 0;
@@ -185,14 +238,20 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     } });
   }, [viewMode, sortOption, selectedGenres, genreSearch, libraryQuery, page, isLoading]);
 
-  const loadNextPage = async () => {
+  const loadNextPage = async (keyboardTrigger?: HTMLButtonElement) => {
     if (!hasMore || isLoading || isLoadingMore) return;
     const nextPage = page + 1;
     const requestSequence = requestSequenceRef.current;
     setIsLoadingMore(true);
+    setLoadMoreFailed(false);
     try {
       const response = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: nextPage, size: 20 });
       if (requestSequence !== requestSequenceRef.current) return;
+      if (keyboardTrigger && !response.hasMore) {
+        const currentIds = new Set(books.map(book => book.id));
+        const appended = response.content.find(book => !currentIds.has(book.id));
+        if (appended) keyboardAppend.current = { bookId: appended.id, trigger: keyboardTrigger };
+      }
       setBooks(current => {
         const seen = new Set(current.map(book => book.id));
         return [...current, ...response.content.filter(book => !seen.has(book.id))];
@@ -200,8 +259,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       setPage(nextPage);
       setHasMore(response.hasMore);
       setTotalBooks(response.totalElements);
-    } catch (error) {
-      if (requestSequence === requestSequenceRef.current) setLoadError(error instanceof Error ? error.message : 'More stories could not be loaded.');
+    } catch {
+      if (requestSequence === requestSequenceRef.current) setLoadMoreFailed(true);
     } finally {
       if (requestSequence === requestSequenceRef.current) setIsLoadingMore(false);
     }
@@ -209,20 +268,51 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   useEffect(() => {
     const target = loadMoreRef.current;
-    if (!target || !hasMore || isLoading) return;
+    if (!target || !hasMore || isLoading || loadMoreFailed) return;
     const observer = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting) void loadNextPage();
     }, { rootMargin: '500px 0px' });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, isLoadingMore, page, selectedGenres, sortOption]);
+  }, [hasMore, isLoading, isLoadingMore, loadMoreFailed, page, selectedGenres, sortOption]);
 
   const handleSortToggle = () => setIsSortOpen(prev => !prev);
+  const closeSortMenu = () => {
+    setIsSortOpen(false);
+    sortButtonRef.current?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    if (isSortOpen) sortDropdownRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus({ preventScroll: true });
+  }, [isSortOpen]);
+
+  const handleSortMenuKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSortMenu();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+    if (!choices.length) return;
+    event.preventDefault();
+    const index = choices.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length;
+    choices[next].focus({ preventScroll: true });
+  };
 
   const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch);
+  const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch);
+  const genreFeedback = (matchingCount: number) => genresStatus === 'error'
+    ? <div className="my-2" role="status"><p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Genre filters couldn’t be loaded.</p><button className="ww-recovery-action" type="button" onClick={() => setGenreAttempt(value => value + 1)}>Retry genres</button></div>
+    : genresStatus === 'loading'
+      ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Loading genres…</p>
+      : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body">No genres match.</p> : null;
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
+  const storyCountLabel = `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
-  const openFilters = () => { setDraftGenre(selectedGenres); setDraftSort(sortOption); setIsFilterOpen(true); };
+  const openFilters = () => { setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); };
 
   const handleLibrarySearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -248,19 +338,22 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             placeholder="Search genres..."
             aria-label="Search genres"
             data-dialog-focus
-            value={genreSearch}
-            onChange={e => setGenreSearch(e.target.value)}
+            value={draftGenreSearch}
+            onChange={e => setDraftGenreSearch(e.target.value)}
             className="w-full h-10 px-4 mb-3 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
           />
           <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-            {filteredGenres.map(g => (
+            {filteredDraftGenres.map(g => (
               <button type="button" key={g} aria-pressed={draftGenre.includes(g)} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${draftGenre.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
                 {g}
               </button>
             ))}
-            {filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match.</p>}
           </div>
-          {draftGenre.length > 0 && <button type="button" className="text-sm text-accent mt-3 hover:underline" onClick={() => setDraftGenre([])}>Clear genre filter</button>}
+          {genreFeedback(filteredDraftGenres.length)}
+          {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong>{draftGenre[0]}</strong></p>
+            <button type="button" className="text-sm text-accent hover:underline" onClick={() => setDraftGenre([])}>Clear genre filter</button>
+          </div>}
         </div>
         <div className="mt-5">
           <h4 className="font-sans font-semibold mb-3 dark:text-dark-text-rich">Sort stories</h4>
@@ -298,9 +391,12 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <div className="v2-browse-layout">
           <aside className="v2-browse-filters" aria-label="Story filters">
-            <fieldset><legend>Genre</legend><input type="search" aria-label="Search genres" onKeyDown={event => { if (event.key === 'Escape') event.preventDefault(); }} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search" /><label><input type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{genreCount(item) !== undefined && <small>{genreCount(item)}</small>}</label>)}{filteredGenres.length === 0 && <p className="text-sm">No genres match.</p>}</fieldset>
+            <fieldset><legend>Genre</legend><input type="search" aria-label="Search genres" onKeyDown={event => { if (event.key === 'Escape') event.preventDefault(); }} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search" /><label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{genreCount(item) !== undefined && <small>{genreCount(item)}</small>}</label>)}{genreFeedback(filteredGenres.length)}</fieldset>
             <fieldset><legend>Sort stories</legend>{SORT_OPTIONS.map(([value,label]) => <label key={value}><input type="radio" name="browse-sort" checked={sortOption === value} onChange={() => setSortOption(value)} />{label}</label>)}</fieldset>
-            {selectedGenres.length > 0 && <button type="button" onClick={() => setSelectedGenres([])}>Clear filters</button>}
+            {selectedGenres.length > 0 && <button type="button" onClick={event => {
+              setSelectedGenres([]);
+              if (event.detail === 0 && document.activeElement === event.currentTarget) allGenresRadioRef.current?.focus();
+            }}>Clear filters</button>}
           </aside>
           <div className="v2-browse-results">
         {/* Sticky Filter Bar */}
@@ -308,13 +404,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="flex justify-between items-center">
             {/* Desktop Filters */}
             <div className="hidden md:flex items-center gap-4">
-              <div ref={sortDropdownRef} className="relative">
-                <button type="button" onClick={handleSortToggle} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+              <div ref={sortDropdownRef} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setIsSortOpen(false); }}>
+                <button ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                   Sort by: {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]} <ChevronDownIcon className={`w-4 h-4 transition-transform duration-200 ${isSortOpen ? 'rotate-180' : ''}`} />
                 </button>
-                {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu">
+                {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu" onKeyDown={handleSortMenuKeys}>
                   {SORT_OPTIONS.map(([val, label]) => (
-                    <button type="button" role="menuitemradio" aria-checked={sortOption === val} key={val} onClick={() => { setSortOption(val); setIsSortOpen(false); }} className="block w-full px-4 py-2 text-left text-sm text-text-body dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt">{label}</button>
+                    <button type="button" role="menuitemradio" tabIndex={-1} aria-checked={sortOption === val} key={val} onClick={() => { setSortOption(val); closeSortMenu(); }} className="block w-full px-4 py-2 text-left text-sm text-text-body dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt">{label}</button>
                   ))}
                 </div>}
               </div>
@@ -328,7 +424,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             </div>
 
             <div className="flex items-center gap-2 bg-gray-100 dark:bg-dark-surface-alt p-1 rounded-lg">
-              {!isLoading && <span className="hidden sm:inline px-2 text-xs text-gray-500">{totalBooks.toLocaleString()} stories</span>}
+              {!isLoading && !loadError && <span className="hidden sm:inline px-2 text-xs text-gray-500">{storyCountLabel}</span>}
               <button type="button" aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')} className={`p-2 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface shadow-sm' : 'text-gray-500'}`}>
                 <Squares2X2Icon className="w-5 h-5" />
               </button>
@@ -349,7 +445,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           )}
         </div>
 
-        <p className="ww-catalog-summary" role="status">{isLoading ? 'Updating stories…' : `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        <p className="ww-catalog-summary" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
         {/* Books Display */}
         {isLoading ? (
           <CatalogPlaceholder view={viewMode} />
@@ -357,33 +453,37 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="mx-auto max-w-xl rounded-2xl border border-danger/20 bg-white p-8 text-center shadow-soft dark:bg-dark-surface" role="alert">
             <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich">The library couldn’t be loaded.</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{loadError}</p>
-            <button onClick={() => setLoadAttempt(value => value + 1)} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Try again</button>
+            <button ref={retryCatalogButton} onClick={event => {
+              keyboardCatalogRetry.current = event.detail === 0 ? { filter: selectedGenres[0], sort: sortOption, trigger: event.currentTarget } : null;
+              setLoadAttempt(value => value + 1);
+            }} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Try again</button>
           </div>
         ) : books.length === 0 ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft dark:border-dark-border dark:bg-dark-surface">
-            <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich">No stories match these filters yet.</h2>
-            <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Try another genre or clear the current filter.</p>
+            <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres.length > 0 ? 'No stories match these filters yet.' : 'No stories are available to browse yet.'}</h2>
+            <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{selectedGenres.length > 0 ? 'Try another genre or clear the current filter.' : 'Check back for new stories.'}</p>
             {selectedGenres.length > 0 && <button onClick={() => setSelectedGenres([])} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Show all stories</button>}
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="ww-catalog-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-10">
+          <div ref={catalogResults} className="ww-catalog-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-10">
             {books.map(book => (
-              <BookCard key={book.id} book={book} onClick={() => navigatePath(`/book/${book.id}`)} />
+              <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => navigatePath(`/book/${book.id}`)} />
             ))}
           </div>
         ) : (
-          <div className="flex flex-col gap-6">
+          <div ref={catalogResults} className="flex flex-col gap-6">
             {books.map(book => (
               <BookListItem key={book.id} book={book} onClick={() => navigatePath(`/book/${book.id}`)} />
             ))}
           </div>
         )}
 
-        {!isLoading && books.length > 0 && (
-          <div ref={loadMoreRef} className="flex min-h-28 items-center justify-center py-8" aria-live="polite">
+        {!isLoading && !loadError && books.length > 0 && (
+          <div ref={loadMoreRef} className="flex min-h-28 flex-col items-center justify-center gap-3 py-8" aria-live={loadMoreFailed ? undefined : "polite"}>
+            {loadMoreFailed && <p role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">More stories couldn’t be loaded. Your current results are still here.</p>}
             {hasMore ? (
-              <button type="button" onClick={() => void loadNextPage()} disabled={isLoadingMore} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 disabled:opacity-60 dark:bg-dark-surface">
-                {isLoadingMore ? 'Loading more stories…' : 'Load more stories'}
+              <button type="button" onClick={event => void loadNextPage(event.detail === 0 ? event.currentTarget : undefined)} disabled={isLoadingMore} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 disabled:opacity-60 dark:bg-dark-surface">
+                {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : 'Load more stories'}
               </button>
             ) : (
               <p className="text-sm text-gray-500">You’ve reached the end of this collection.</p>
@@ -394,7 +494,6 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
         </div>
       </div>
-      {genresError && !loadError && <div className="sr-only" role="status">Genre filters are temporarily unavailable.</div>}
       {isFilterOpen && filterDrawer}
       <Footer />
     </div>

@@ -1,0 +1,14 @@
+/* Keep an author's follower count together when the genre list needs more room. */
+.ww-app .search-results-page .search-author-card-stats {
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
+
+.ww-app .search-results-page .search-author-card-stats > span:first-child {
+    white-space: nowrap;
+}
+
+.ww-app .search-results-page .search-author-card-genres {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

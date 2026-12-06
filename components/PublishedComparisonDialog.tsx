@@ -25,9 +25,12 @@ export function PublishedComparisonDialog({ open, bookId, chapterId, draft, onCl
     return <div className="ww-presence ww-version-backdrop" data-state={open ? 'open' : 'closed'} inert={!open} aria-hidden={!open || undefined} onMouseDown={event => event.target === event.currentTarget && onClose()}>
         <div ref={dialog} className="ww-version-dialog" role="dialog" aria-modal="true" aria-labelledby="published-comparison-title" tabIndex={-1}>
             <header><div><span>Publication</span><h2 id="published-comparison-title">Changes since publication</h2></div><button aria-label="Close published comparison" onClick={onClose}><X size={20} /></button></header>
-            <p>Compare the reader-visible version with your draft, including unsaved changes. Reviewing does not save or publish.</p>
+            <p>{comparison?.baseline && (comparison.live
+                ? 'Compare the reader-visible version with your draft, including unsaved changes. '
+                : 'Compare the previous release with your draft, including unsaved changes. This release is no longer live. ')}Reviewing does not save or publish.</p>
             {loading && <p role="status">Loading the published version…</p>}{error && <><p role="alert">{error}</p><button className="ww-release-comparison-button" onClick={() => setAttempt(value => value + 1)}>Retry comparison</button></>}
-            {comparison && <div className="ww-version-comparison"><ChapterDiff before={comparison.baseline} after={draft} beforeLabel={comparison.baseline ? comparison.live ? 'Published version' : 'Previous release' : 'New chapter'} afterLabel="Current draft" /></div>}
+            {comparison && !comparison.baseline && <p role="status">There’s no saved release snapshot for this chapter to compare.</p>}
+            {comparison?.baseline && <div className="ww-version-comparison"><ChapterDiff before={comparison.baseline} after={draft} beforeLabel={comparison.live ? 'Published version' : 'Previous release'} afterLabel="Current draft" /></div>}
         </div>
     </div>;
 }

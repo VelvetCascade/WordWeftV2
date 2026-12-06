@@ -1,0 +1,6 @@
+/* Read a complete audit note line without panning back and forth on a phone. */
+@media (max-width: 480px) {
+  .ac-shell .ac-table .ac-audit-reason {
+    max-width: calc(100vw - 96px);
+  }
+}

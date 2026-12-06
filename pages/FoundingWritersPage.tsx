@@ -64,6 +64,12 @@ const initialForm: FormState = {
   earningsDisclaimerConfirmed: false, termsConfirmed: false, organizationName: '', website_ref_hp: '', chaptersConfirmed: false,
 };
 
+const chapterFileSizeLabel = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = bytes < 1024 * 1024 ? {name: 'KB', size: 1024} : {name: 'MB', size: 1024 * 1024};
+  return `${(bytes / units.size).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units.name}`;
+};
+
 export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ currentUser }) => {
   const formSection = useRef<HTMLElement>(null);
   const defaults = { ...initialForm, fullName: currentUser?.name || '', email: currentUser?.email || '' };
@@ -73,25 +79,53 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const setForm = recovery.setValue;
   const [reviewing, setReviewing] = useState(false);
   const reviewSection = useRef<HTMLDivElement>(null);
+  const receiptHeading = useRef<HTMLHeadingElement>(null);
+  const keyboardConfirmation = useRef<HTMLButtonElement | null>(null);
   const [chapterFile, setChapterFile] = useState<File | null>(null);
+  const [chapterFileError, setChapterFileError] = useState('');
+  const chapterFileInput = useRef<HTMLInputElement>(null);
+  const draftedChapters = Number(form.draftedChapterCount);
+  const plannedChapters = Number(form.plannedChapterCount);
+  const validChapterCount = (value: number) => Number.isInteger(value) && value >= 3 && value <= 10000;
+  const countsEntered = validChapterCount(draftedChapters) && validChapterCount(plannedChapters);
+  const chapterPlanTooShort = countsEntered && plannedChapters < draftedChapters;
   const completedSections = [
     !!(form.fullName && form.email && form.country),
     !!(form.genre && form.storyTitle && form.storyDescription),
-    !!(chapterFile && form.chaptersConfirmed && Number(form.draftedChapterCount) >= 3 && Number(form.plannedChapterCount) >= 3 && form.expectedCompletionPeriod),
+    !!(chapterFile && form.chaptersConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
   ];
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+  const submissionError = useRef<HTMLParagraphElement>(null);
+  const failedKeyboardConfirmation = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const trigger = failedKeyboardConfirmation.current;
+    if (submitting || !error || !trigger) return;
+    failedKeyboardConfirmation.current = null;
+    if (document.activeElement === document.body || document.activeElement === trigger) {
+      submissionError.current?.focus();
+    }
+  }, [error, submitting]);
+  const [plannedChapterCountError, setPlannedChapterCountError] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
 
   const setField = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm(previous => ({ ...previous, [field]: value }));
     setReviewing(false);
     if (error) setError('');
+    if (field === 'draftedChapterCount' || field === 'plannedChapterCount') setPlannedChapterCountError(false);
   };
 
+  const applicantNameRef = useRef<HTMLInputElement>(null);
+  const formHeading = useRef<HTMLHeadingElement>(null);
+
   const scrollToForm = () => formSection.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  const jumpToApplication = () => {
+    formHeading.current?.focus({ preventScroll: true });
+    scrollToForm();
+  };
 
   useEffect(() => {
     analytics.trackEvent('founding_writers', 'page_view', 'Founding Writers Application Page');
@@ -99,6 +133,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const confirmationTrigger = keyboardConfirmation.current;
+    keyboardConfirmation.current = null;
     if (!chapterFile || chapterFile.size === 0 || chapterFile.size > 5 * 1024 * 1024 || !/\.(pdf|docx|txt)$/i.test(chapterFile.name)) {
       setError('Upload a non-empty PDF, DOCX or TXT file, up to 5 MB, containing at least three chapters.');
       document.getElementById('fw-chapter-file')?.focus();
@@ -106,7 +142,13 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     }
 
     if (Number(form.plannedChapterCount) < Number(form.draftedChapterCount)) {
-      setError('Estimated total chapters must include the chapters you have already drafted.');
+      setError('');
+      setPlannedChapterCountError(true);
+      requestAnimationFrame(() => {
+        const field = document.getElementById('fw-planned-count');
+        field?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        field?.focus({ preventScroll: true });
+      });
       return;
     }
     if (!reviewing) {
@@ -130,9 +172,14 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
       analytics.trackEvent('founding_writers', 'submit_success', 'Application');
       recovery.clear();
       setSubmitted(true);
-      requestAnimationFrame(scrollToForm);
+      requestAnimationFrame(() => {
+        if (confirmationTrigger && document.activeElement !== confirmationTrigger && document.activeElement !== document.body) return;
+        scrollToForm();
+        if (confirmationTrigger) receiptHeading.current?.focus({ preventScroll: true });
+      });
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : 'We couldn\'t submit your application right now. Please try again shortly.';
+      failedKeyboardConfirmation.current = confirmationTrigger;
       setError(message);
       analytics.trackEvent('founding_writers', 'submit_error', 'Application submission failed');
     } finally {
@@ -152,8 +199,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             <div className="fw-intro-point"><h2>Your story stays yours.</h2><p>Publishing is non-exclusive. You keep ownership of your work and can publish elsewhere.</p></div>
             <div className="fw-intro-point"><h2>Start with three chapters.</h2><p>Send us a sample, tell us what you are writing, and share honest feedback as the platform grows.</p></div>
             <p className="fw-intro-note">Stories are free to read at this stage. Paid publishing has not launched and readers or earnings are not guaranteed.</p>
+            <button className="fw-secondary-button fw-mobile-apply" type="button" onClick={jumpToApplication}>Go to application <ArrowRight size={17} /></button>
             <img className="fw-founder-art" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
-            <button className="fw-secondary-button fw-mobile-apply" type="button" onClick={scrollToForm}>Go to application <ArrowRight size={17} /></button>
           </div>
         </header>
 
@@ -196,7 +243,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
               <p>Paid publishing is not live. If it launches, the founding commission benefit will be based on the order in which writers are accepted:</p>
               <div className="fw-table-wrap">
                 <table className="fw-commission-table">
-                  <thead><tr><th scope="col">Accepted group</th><th scope="col">WordWeft platform commission</th><th scope="col">Benefit period</th></tr></thead>
+                  <thead><tr><th scope="col">Accepted group</th><th scope="col">Commission</th><th scope="col">Benefit period</th></tr></thead>
                   <tbody>
                     <tr><td>First 10 Founding Writers</td><td>0%</td><td rowSpan={3}>On the first ₹50,000 (or $500) of eligible net earnings, or for 12 months after paid publishing launches—whichever comes first</td></tr>
                     <tr><td>Next 15 Founding Writers</td><td>5%</td></tr>
@@ -218,14 +265,14 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
         <section className="fw-application-section" ref={formSection} aria-labelledby="founding-application-heading">
           <div className="fw-content-shell">
             <div className="fw-section-heading fw-form-heading">
-              <h2 id="founding-application-heading">Share your story with us.</h2>
+              <h2 id="founding-application-heading" ref={formHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Share your story with us.</h2>
               <p>Complete the form below. Fields marked <span aria-hidden="true">*</span><span className="sr-only">with an asterisk</span> are required.</p>
             </div>
 
             {submitted ? (
               <div className="fw-success" role="status" aria-live="polite">
                 <span className="fw-success-icon"><Check size={26} /></span>
-                <h3>Application received</h3>
+                <h3 ref={receiptHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Application received</h3>
                 <p>We’ll review it and normally respond within 3–4 business days using the email address you provided.</p>
                 <div className="fw-success-actions">
                   <a className="fw-primary-button" href="/auth?view=signup">Create a WordWeft account</a>
@@ -235,11 +282,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             ) : (
               <form className="fw-form" onSubmit={handleSubmit} aria-busy={submitting}>
                 <fieldset className="ww-pending-fields" disabled={submitting} aria-label="Application details">
-                <p className="ww-form-progress" role="status">{completedSections.filter(Boolean).length} of 4 sections complete · Review everything before sending</p>
+                <p className="ww-form-progress" role="status">{completedSections.filter(Boolean).length} of 4 sections complete · {chapterPlanTooShort ? "Estimated total is below the chapters already drafted." : "Review everything before sending"}</p>
                 <fieldset>
                   <legend>Personal information</legend>
                   <div className="fw-field-grid">
-                    <label className="fw-field">Full name <b>*</b><input required maxLength={120} autoComplete="name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} /></label>
+                    <label className="fw-field">Full name <b>*</b><input ref={applicantNameRef} required maxLength={120} autoComplete="name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} /></label>
                     <label className="fw-field">Pen name <small>Optional</small><input maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
                     <label className="fw-field">Email address <b>*</b><input required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
                     <label className="fw-field">Country <b>*</b><input required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} /></label>
@@ -255,13 +302,32 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea required rows={5} maxLength={1000} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em>{form.storyDescription.length}/1,000</em></label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
-                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" required type="file" accept=".pdf,.docx,.txt" aria-describedby="fw-upload-help" onChange={event => { setChapterFile(event.target.files?.[0] || null); setReviewing(false); setError(''); }} /></label>
-                      <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${(chapterFile.size / 1024 / 1024).toFixed(2)} MB selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
+                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" ref={chapterFileInput} required type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
+                        const file = event.currentTarget.files?.[0] ?? null;
+                        const error = !file ? '' : file.size === 0 ? 'This chapter file is empty. Choose a file with your chapters.'
+                          : file.size > 5 * 1024 * 1024 ? 'This chapter file is over 5 MB. Choose a smaller file.'
+                            : !/\.(pdf|docx|txt)$/i.test(file.name) ? 'Choose a PDF, DOCX or TXT file.' : '';
+                        setChapterFileError(error);
+                        if (error) event.currentTarget.value = '';
+                        setChapterFile(error ? null : file);
+                        setField('chaptersConfirmed', false);
+                      }} /></label>
+                      {chapterFileError && <p id="fw-upload-error" className="fw-form-error fw-field-error" role="alert">{chapterFileError}</p>}
+                      <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${chapterFileSizeLabel(chapterFile.size)} selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
+                      {chapterFile && <button type="button" className="fw-secondary-button w-fit" onClick={event => {
+                        setChapterFile(null);
+                        setChapterFileError('');
+                        setField('chaptersConfirmed', false);
+                        if (chapterFileInput.current) {
+                          chapterFileInput.current.value = '';
+                          if (event.detail === 0) chapterFileInput.current.focus({ preventScroll: true });
+                        }
+                      }}>Remove selected chapter file</button>}
                       <div className="fw-confirmations"><label><input required type="checkbox" checked={form.chaptersConfirmed} onChange={event => setField('chaptersConfirmed', event.target.checked)} /><span>I confirm that this file contains at least three chapters.</span></label></div>
                     </div>
                     <label className="fw-field fw-field-wide">Where do you currently publish? <small>Optional</small><input maxLength={300} placeholder="Platform, publication or website" value={form.existingPublishingPlatform} onChange={event => setField('existingPublishingPlatform', event.target.value)} /></label>
                     <label className="fw-field">Chapters already drafted <b>*</b><input required type="number" min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => setField('draftedChapterCount', event.target.value)} /></label>
-                    <label className="fw-field">Estimated total chapters <b>*</b><input required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} onChange={event => setField('plannedChapterCount', event.target.value)} /></label>
+                    <label className="fw-field">Estimated total chapters <b>*</b><input id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={plannedChapterCountError || undefined} aria-describedby={plannedChapterCountError ? 'fw-planned-count-error' : undefined} onChange={event => setField('plannedChapterCount', event.target.value)} />{plannedChapterCountError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role="alert">Estimated total chapters must include the chapters you have already drafted.</span>}</label>
                     <label className="fw-field fw-field-wide">Expected time to complete the story <b>*</b><select required value={form.expectedCompletionPeriod} onChange={event => setField('expectedCompletionPeriod', event.target.value as FoundingWriterCompletionPeriod)}><option value="">Choose a timeframe</option>{completionPeriods.map(period => <option value={period.value} key={period.value}>{period.label}</option>)}</select></label>
                   </div>
                 </fieldset>
@@ -280,14 +346,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <label>Leave this field empty<input type="text" name="website_ref_hp" tabIndex={-1} autoComplete="new-password" value={form.website_ref_hp || ''} onChange={event => setField('website_ref_hp', event.target.value)} /></label>
                 </div>
 
-                <FormDraftNotice {...recovery} onDiscard={() => { recovery.discard(); setChapterFile(null); setReviewing(false); }} guest={!currentUser} />
+                <FormDraftNotice {...recovery} onDiscard={() => { recovery.discard(); setChapterFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
                   <h3 id="fw-review-heading">Review your application</h3>
                   <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd><dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>
                   <p>Your manuscript is private. Sending this application does not publish your story.</p>
-                  <button type="button" className="fw-secondary-button" onClick={() => { setReviewing(false); scrollToForm(); }}>Edit application</button>
+                  <button type="button" className="fw-secondary-button" onClick={() => { setReviewing(false); requestAnimationFrame(() => {
+                    applicantNameRef.current?.focus({ preventScroll: true });
+                    applicantNameRef.current?.scrollIntoView({ block: 'center' });
+                  }); }}>Edit application</button>
                 </div>}
-                {error && <p className="fw-form-error" role="alert">{error}</p>}
+                {error && <p ref={submissionError} tabIndex={-1} className="fw-form-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
 
                 {submitting ? (
                   <div className="fw-upload-progress-card" role="status" aria-live="polite">
@@ -296,12 +365,14 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                       <span className="fw-upload-progress-percent">{uploadPercent}%</span>
                     </div>
                     <div className="fw-upload-track"><div className="fw-upload-fill" style={{ width: `${Math.max(6, uploadPercent)}%` }} /></div>
-                    <div className="fw-upload-progress-footer"><span className="fw-upload-filename">{chapterFile?.name} {chapterFile?.size ? `(${(chapterFile.size / (1024 * 1024)).toFixed(1)} MB)` : ''}</span><span>Please keep this page open until complete.</span></div>
+                    <div className="fw-upload-progress-footer"><span className="fw-upload-filename">{chapterFile?.name} {chapterFile?.size ? `(${chapterFileSizeLabel(chapterFile.size)})` : ''}</span><span>Please keep this page open until complete.</span></div>
                   </div>
                 ) : (
                   <div className="fw-submit-row">
                     <p>We use this information only to review and respond to your application.</p>
-                    <button className="fw-primary-button" type="submit">{reviewing ? 'Confirm and send application' : 'Review application'} <ArrowRight size={17} /></button>
+                    <button className="fw-primary-button" type="submit" onClick={event => {
+                      keyboardConfirmation.current = reviewing && event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+                    }}>{reviewing ? 'Confirm and send application' : 'Review application'} <ArrowRight size={17} /></button>
                   </div>
                 )}
                 </fieldset>

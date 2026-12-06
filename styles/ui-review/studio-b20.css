@@ -1,0 +1,4 @@
+/* Make a failed story creation readable without leaving dark mode. */
+.dark .ww-writer-v2 .ww-create-actions > .ww-create-submit-error {
+  color: var(--studio-warning);
+}

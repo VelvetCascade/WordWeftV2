@@ -8,6 +8,7 @@ import { useDialog } from '../hooks/useDialog';
 
 interface SmartPasteAssistantProps {
     isOpen: boolean;
+    suspended?: boolean;
     text: string;
     onClose: () => void;
     onAddCharacters: (names: CharacterNameDraft[]) => Promise<void>;
@@ -16,27 +17,30 @@ interface SmartPasteAssistantProps {
 }
 
 export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
-    isOpen, text, onClose, onAddCharacters, onShowDemo, existingCharacters
+    isOpen, suspended = false, text, onClose, onAddCharacters, onShowDemo, existingCharacters
 }) => {
     const { candidates, selected, selectedNames, toggle, status, retry } = useCharacterSuggestions(isOpen, text, existingCharacters);
     const submissionRef = useRef(false);
     const [isProcessing, setIsProcessing] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [error, setError] = useState('');
-    const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const dialogRef = useDialog(isOpen, onClose, !isProcessing);
-    useEffect(() => () => { if (closeTimerRef.current) clearTimeout(closeTimerRef.current); }, []);
+    const done = useRef<HTMLButtonElement>(null);
+    const dialogRef = useDialog(isOpen && !suspended, onClose, !isProcessing);
+    useEffect(() => {
+        if (!isOpen || suspended || !successMessage) return;
+        const focus = document.activeElement;
+        if (focus === document.body || focus === dialogRef.current) done.current?.focus({ preventScroll: true });
+    }, [isOpen, suspended, successMessage, dialogRef]);
 
     useEffect(() => {
         if (!isOpen) return;
-        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
 
         setSuccessMessage(null);
         setError('');
 
     }, [isOpen, text]);
 
-    if (!isOpen) return null;
+    if (!isOpen || suspended) return null;
 
     const handleApplyAll = async () => {
         if (submissionRef.current || status !== 'ready' || !selected.length) return;
@@ -46,10 +50,6 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
         try {
             await onAddCharacters(selected.map(({ name, aliases }) => ({ name, aliases })));
             setSuccessMessage("Characters added to your story guide.");
-            closeTimerRef.current = setTimeout(() => {
-                onClose();
-                setSuccessMessage(null);
-            }, 2000);
         } catch (e) {
             console.error("Failed to apply elements", e);
             setError(e instanceof Error ? e.message : 'The characters could not be added. Please try again.');
@@ -83,7 +83,7 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                              <div className="w-16 h-16 rounded-full bg-accent/20 flex items-center justify-center">
                                 <CheckIcon className="w-8 h-8 text-accent" />
                              </div>
-                             <p className="font-semibold">{successMessage}</p>
+                             <p className="font-semibold" role="status">{successMessage}</p>
                          </div>
                     ) : (
                         <>
@@ -126,6 +126,9 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                 </div>
 
                 {/* Footer */}
+                {successMessage && <div className="p-4 border-t border-gray-100 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt flex justify-end">
+                    <button type="button" ref={done} className="ww-studio-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current" onClick={onClose}>Done</button>
+                </div>}
                 {!successMessage && candidates.length > 0 && (
                     <div className="p-4 border-t border-gray-100 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt flex justify-end gap-3">
                         <button 

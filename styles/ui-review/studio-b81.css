@@ -1,0 +1,4 @@
+/* Keep the actual file name readable before confirming a manuscript import. */
+.ww-writer-v2 .ww-import-preview > p:first-of-type {
+  overflow-wrap: anywhere;
+}

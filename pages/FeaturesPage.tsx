@@ -17,14 +17,24 @@ const atmospheres = [
 const MoodDemo = () => {
     const [active, setActive] = useState(0);
     const [playing, setPlaying] = useState(false);
+    const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const preset = atmospheres[active];
     useEffect(() => {
-        if (!playing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const update = () => {
+            setReducedMotion(preference.matches);
+            if (preference.matches) setPlaying(false);
+        };
+        preference.addEventListener('change', update);
+        return () => preference.removeEventListener('change', update);
+    }, []);
+    useEffect(() => {
+        if (!playing || reducedMotion) return;
         const timer = window.setInterval(() => setActive(value => (value + 1) % atmospheres.length), 5200);
         return () => window.clearInterval(timer);
-    }, [playing]);
+    }, [playing, reducedMotion]);
     return <div className="wv-feature-demo wv-atmosphere-demo" data-atmosphere={preset.id}>
-        <div className="wv-demo-topline"><span>Reading demonstration</span><button type="button" className="wv-demo-control" aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15} /> : <Play size={15} />}{playing ? 'Pause' : 'Play'}</button></div>
+        <div className="wv-demo-topline"><span>Reading demonstration</span>{reducedMotion ? <span>Autoplay off for reduced motion</span> : <button type="button" className="wv-demo-control" aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15} /> : <Play size={15} />}{playing ? 'Pause' : 'Play'}</button>}</div>
         <article className="wv-demo-prose"><h4>{preset.title}</h4><p>{preset.excerpt}</p></article>
         <p className="wv-demo-hint">Atmosphere: {preset.name}</p>
         <div className="wv-demo-choices" role="group" aria-label="Choose an atmosphere">{atmospheres.map((mood, index) => <button type="button" key={mood.id} aria-pressed={index === active} onClick={() => { setActive(index); setPlaying(false); }}>{mood.name}</button>)}</div>
@@ -33,7 +43,11 @@ const MoodDemo = () => {
 
 const SpoilerDemo = () => {
     const [revealed, setRevealed] = useState(false);
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Spoiler demonstration</div><article className="wv-demo-prose"><p>The hero walked to the edge of the cliff. <button type="button" className={`wv-spoiler ${revealed ? 'is-revealed' : ''}`} aria-label={revealed ? 'Hide spoiler' : 'Reveal spoiler'} aria-pressed={revealed} onClick={() => setRevealed(value => !value)}><span aria-hidden={!revealed}>He was the villain all along.</span>{!revealed && <span className="wv-spoiler-label">Reveal spoiler</span>}</button></p></article><button type="button" className="wv-demo-control" onClick={() => setRevealed(value => !value)}>{revealed ? 'Hide spoiler' : 'Reveal spoiler'}</button><p className="wv-demo-hint">Sensitive text stays hidden until a reader chooses to reveal it.</p></div>;
+    const spoiler = 'He was the villain all along.';
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Spoiler demonstration</div><article className="wv-demo-prose"><p>The hero walked to the edge of the cliff. <span id="feature-spoiler-line" aria-live="polite">{revealed && <span className="wv-spoiler is-revealed">{spoiler}</span>}</span>{' '}
+        <button type="button" className={revealed ? 'wv-demo-control' : 'wv-spoiler'} aria-label={revealed ? 'Hide spoiler' : 'Reveal spoiler'} aria-expanded={revealed} aria-controls="feature-spoiler-line" onClick={() => setRevealed(value => !value)}>
+            {revealed ? 'Hide spoiler' : <><span aria-hidden="true">Hidden story passage.</span><span className="wv-spoiler-label">Reveal spoiler</span></>}
+        </button></p></article><p className="wv-demo-hint">Sensitive text stays hidden until a reader chooses to reveal it.</p></div>;
 };
 
 const ReaderDemo = () => {
@@ -58,9 +72,17 @@ const WorldBuildingDemo = () => {
 
 const SearchDemo = () => {
     const [query, setQuery] = useState('midnight');
-    const examples = [['Midnight Garden', 'Story · Luna Evergreen'], ['The Midnight Express', 'Story · Jack Thorne'], ['Midnight Quill', 'Writer']];
-    const matches = query.trim() ? examples.filter(item => item[0].toLowerCase().includes(query.toLowerCase().trim())) : [];
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><label className="wv-demo-search"><Search size={18} /><span className="sr-only">Search demonstration stories and writers</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Try midnight" /></label><div className="wv-world-list" aria-live="polite">{matches.map(([title, detail]) => <div key={title}><h4>{title}</h4><p>{detail}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No demonstration results. Try “midnight”.' : 'Type a title or writer name.'}</p>}</div><a className="wv-demo-link" href="/search">Open WordWeft search <ArrowRight size={15} /></a></div>;
+    const liveQuery = query.trim();
+    const liveSearchUrl = liveQuery.length >= 2 ? `/search?${new URLSearchParams({ q: liveQuery })}` : '/search';
+    const examples: [title: string, type: string, author?: string][] = [
+        ['Midnight Garden', 'Story', 'Luna Evergreen'],
+        ['The Midnight Express', 'Story', 'Jack Thorne'],
+        ['Midnight Quill', 'Writer'],
+    ];
+    const needle = liveQuery.toLowerCase();
+    const matches = needle ? examples.filter(([title, , author]) =>
+        title.toLowerCase().includes(needle) || author?.toLowerCase().includes(needle)) : [];
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><label className="wv-demo-search"><Search size={18} /><span className="sr-only">Search demonstration stories and writers</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Try midnight" /></label><div className="wv-world-list" aria-live="polite">{matches.map(([title, type, author]) => <div key={title}><h4>{title}</h4><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No demonstration results. Try “midnight”.' : 'Type a title or writer name.'}</p>}</div><a className="wv-demo-link" href={liveSearchUrl}>{liveQuery.length >= 2 ? 'Search WordWeft for this term' : 'Open WordWeft search'} <ArrowRight size={15} /></a></div>;
 };
 
 const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2>{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
@@ -70,7 +92,7 @@ export const FeaturesPage: React.FC = () => {
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'features_view'); }, []);
     return <div className="wv-support wv-features">
-        <WritingDemoModal isOpen={demoOpen} onClose={() => setDemoOpen(false)} onStartWriting={() => { setDemoOpen(false); window.location.hash = '/auth'; }} />
+        <WritingDemoModal isOpen={demoOpen} onClose={() => setDemoOpen(false)} onStartWriting={() => { setDemoOpen(false); window.location.hash = '/write'; }} />
         <main className="wv-support-shell">
             <header className="wv-feature-hero"><div className="wv-pagehead"><p className="wv-eyebrow">Read. Write. Return.</p><h1>Stories worth reading.<br />Tools for making yours.</h1><p className="wv-lead">Discover original fiction, follow writers, and draft your own work with chapters, characters and notes in one place.</p><div className="wv-actions"><button type="button" onClick={() => setDemoOpen(true)} className="wv-button wv-button-primary"><PenLine size={17} /> See the writing workspace</button><a href="/category" className="wv-button"><BookOpen size={17} /> Browse stories</a></div><p className="wv-feature-note">Free to begin. You keep ownership of your work.</p></div><img src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-feature-art" /></header>
             <nav className="wv-feature-nav" aria-label="Explore features">{[['reader', 'Reading'], ['worldbuilding', 'Writing'], ['characters', 'Characters'], ['spoiler', 'Spoilers'], ['mood', 'Atmosphere'], ['search', 'Search']].map(([id, label]) => <a href={`#${id}`} key={id}>{label}<ChevronDown size={14} /></a>)}</nav>

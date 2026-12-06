@@ -1,0 +1,6 @@
+/* A story byline also links to its author's portfolio; show that affordance without hover. */
+.ww-app .v2-feature-story .v2-feature-author {
+    color: var(--ww-brand);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}

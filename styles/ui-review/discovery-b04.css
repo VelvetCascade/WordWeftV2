@@ -1,0 +1,20 @@
+/* Follow the mobile Filters button breakpoint instead of showing both filter UIs. */
+@media (760px < width < 768px) {
+    .ww-app .ww-library-page .v2-browse-layout {
+        display: block;
+    }
+
+    .ww-app .ww-library-page .v2-browse-filters {
+        display: none;
+    }
+}
+
+.ww-app .ww-library-page .ww-catalog-filter-sheet > div:first-child > button {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 7px;
+    border: 1px solid var(--ww-line);
+    color: var(--ww-copy);
+}

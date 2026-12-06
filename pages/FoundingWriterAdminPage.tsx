@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
 import { downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
 import type { FoundingWriterApplication, FoundingWriterApplicationStatus } from '../types';
@@ -44,6 +44,7 @@ const ReviewCard: React.FC<{
   };
 
   const save = async () => {
+    if (saving) return;
     setSaving(true);
     setMessage('');
     try {
@@ -87,10 +88,11 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Pasted writing sample</dt><dd>{application.pastedWritingSample || 'Not provided'}</dd></div>
         </dl>
         <div className="fw-admin-review">
-          <label className="fw-field">Application status<select value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-          <label className="fw-field">Admin notes <small>Private</small><textarea maxLength={3000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
+          <label className="fw-field">Application status<select disabled={saving} value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label className="fw-field">Admin notes <small>Private</small><textarea readOnly={saving} maxLength={3000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
           <button className="fw-primary-button" type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
+        {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
         {message && <p className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error'} role="status">{message}</p>}
       </div>
     </details>
@@ -103,6 +105,18 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [movedReview, setMovedReview] = useState<Pick<FoundingWriterApplication, 'storyTitle' | 'status'> | null>(null);
+  const currentFilter = useRef(filter);
+  currentFilter.current = filter;
+  const movedReviewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (movedReview && document.activeElement === document.body) movedReviewRef.current?.focus();
+  }, [movedReview]);
+  const onUpdated = (updated: FoundingWriterApplication) => {
+    if (currentFilter.current !== filter) return;
+    setApplications(current => current.map(item => item.id === updated.id ? updated : item).filter(item => filter === 'ALL' || item.status === filter));
+    if (filter !== 'ALL' && filter !== updated.status) setMovedReview({ storyTitle: updated.storyTitle, status: updated.status });
+  };
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -128,12 +142,16 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
           <button className="fw-secondary-button" type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Refresh</button>
         </header>
         <nav className="fw-admin-filters" aria-label="Filter applications by status">
-          {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
+          {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => { setFilter(value); setMovedReview(null); }} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
         </nav>
+        {movedReview && <div ref={movedReviewRef} tabIndex={-1} className="fw-admin-message mb-4 rounded-lg">
+          <p role="status">Review saved. “{movedReview.storyTitle}” is now {statusLabels[movedReview.status].toLowerCase()}.</p>
+          <button type="button" className="fw-secondary-button" onClick={() => { setFilter(movedReview.status); setMovedReview(null); }}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
+        </div>}
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
         {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button className="fw-secondary-button" type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
         {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2>No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
-        {!loading && !error && <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={updated => setApplications(current => current.map(item => item.id === updated.id ? updated : item).filter(item => filter === 'ALL' || item.status === filter))} />)}</div>}
+        {!loading && !error && <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} />)}</div>}
       </div>
     </section>
   );

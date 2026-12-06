@@ -1,0 +1,4 @@
+/* When help search returns focus, make that state visible on the field itself. */
+.ww-app .wv-help-search:focus-within {
+  border-color: var(--ww-teal);
+}

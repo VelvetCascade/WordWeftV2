@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, Check, LockKeyhole, Mail, Plus, Search } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -22,68 +22,138 @@ const helpTopics = [
     ['How do I mark a story as mature?', 'Choose the appropriate age rating and content warnings in your story details before publishing. Mature 18+ and Adult 21+ stories require an eligible writer account. See the Safety & Content Rules for the complete requirements.'],
     ['Can I unpublish a chapter?', 'Use your story’s chapter management controls to change its publication status. Keep your own copy of your manuscript and check the chapter’s status before sharing a link.'],
 ] as const;
+const MESSAGE_LIMIT = 5000;
+
 const categories = [
     ['general', 'General support'], ['safety', 'Safety & abuse report'], ['copyright', 'Copyright / IP complaint'], ['privacy', 'Privacy request'], ['appeal', 'Appeal'], ['business', 'Business & partnerships'], ['legal', 'Legal request'], ['feedback', 'Feedback & suggestions'], ['other', 'Other'],
 ] as const;
 
 export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void }> = ({ currentUser, onSignIn }) => {
     const { trackEvent } = useAnalytics();
+    const noteHeading = useRef<HTMLHeadingElement>(null);
+    const helpSearch = useRef<HTMLInputElement>(null);
+    const jumpToNote = () => {
+        noteHeading.current?.focus({ preventScroll: true });
+        noteHeading.current?.scrollIntoView({ block: 'start' });
+    };
     useEffect(() => { trackEvent('support', 'contact_form_view'); }, []);
     const [initialDraft] = useState(() => {
         const saved = typeof window !== 'undefined' ? readHistoryState()?.wordWeftContact : undefined;
         return saved?.userId === (currentUser?.id || 'guest') ? saved : undefined;
     });
     const [query, setQuery] = useState(initialDraft?.query || '');
+    const [openHelpQuestions, setOpenHelpQuestions] = useState<Set<string>>(() => new Set());
+    const rememberHelpQuestion = (question: string, isOpen: boolean) => setOpenHelpQuestions(previous => {
+        if (previous.has(question) === isOpen) return previous;
+        const next = new Set(previous);
+        if (isOpen) next.add(question);
+        else next.delete(question);
+        return next;
+    });
     const [formData, setFormData] = useState({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '', ...initialDraft?.formData });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
+    const confirmationHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (!submitted) return;
+        confirmationHeading.current?.focus({ preventScroll: true });
+        confirmationHeading.current?.scrollIntoView({ block: 'center' });
+    }, [submitted]);
     const [incidentId] = useState(latestSupportIncident);
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const sendErrorRef = useRef<HTMLParagraphElement>(null);
+    const keyboardSubmit = useRef(false);
+    const restoreErrorFocus = useRef<Element | null>(null);
+    useEffect(() => {
+        const trigger = restoreErrorFocus.current;
+        if (isSubmitting || !error || !trigger) return;
+        restoreErrorFocus.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            sendErrorRef.current?.focus();
+        }
+    }, [error, isSubmitting]);
+    const [subjectError, setSubjectError] = useState('');
+    const [messageError, setMessageError] = useState('');
+    const messageToSend = `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}`;
+    const messageTooLong = messageToSend.length > MESSAGE_LIMIT;
     useEffect(() => {
         if (window.location.pathname !== '/contact' || submitted) return;
         updateHistoryState({ wordWeftContact: { userId: currentUser?.id || 'guest', query, formData } });
     }, [currentUser?.id, query, formData, submitted]);
     const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         setFormData(previous => ({ ...previous, [event.target.name]: event.target.value }));
+        if (event.target.name === 'subject') setSubjectError('');
+        if (event.target.name === 'message') setMessageError('');
         setError(null);
     };
     const handleSubmit = async (event: React.FormEvent) => {
-        event.preventDefault(); setIsSubmitting(true); setError(null);
+        event.preventDefault();
+        if (messageTooLong || isSubmitting) return;
+        if (!formData.subject.trim()) {
+            setSubjectError('Enter a subject, not just spaces.');
+            const subject = document.getElementById('contact-subject');
+            subject?.focus({ preventScroll: true });
+            subject?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        if (!formData.message.trim()) {
+            setMessageError('Write a message so support knows what happened.');
+            const message = document.getElementById('contact-message');
+            message?.focus({ preventScroll: true });
+            message?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        const trigger = keyboardSubmit.current ? document.activeElement : null;
+        keyboardSubmit.current = false;
+        setIsSubmitting(true); setError(null);
         try {
-            await api.submitGrievance({ ...formData, message: `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}` });
+            await api.submitGrievance({ ...formData, message: messageToSend });
             updateHistoryState({ wordWeftContact: undefined });
             setSubmitted(true);
+            setIncludeIncident(false);
             setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' });
-        } catch (failure) { setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.'); }
+        } catch (failure) {
+            restoreErrorFocus.current = trigger;
+            setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.');
+        }
         finally { setIsSubmitting(false); }
     };
-    const topics = helpTopics.filter(topic => topic.join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+    const normalizeHelpSearch = (value: string) => value.toLowerCase().replace(/[-‐‑‒–—]/g, ' ');
+    const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
+    const topics = helpTopics.filter(topic => {
+        const text = normalizeHelpSearch(topic.join(' '));
+        return keywords.every(keyword => text.includes(keyword));
+    });
     return (
         <div className="wv-support">
             <main className="wv-support-shell">
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
-                <label className="wv-help-search"><Search size={21} aria-hidden="true" /><span className="sr-only">Search help topics</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search help topics" /></label>
+                <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
+                <label className="wv-help-search"><Search size={21} aria-hidden="true" /><span className="sr-only">Search help topics</span><input ref={helpSearch} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search help topics" /></label>
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
-                        <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty" role="status"><h3>No matching help topics</h3><p>Try another word, or send us a note.</p><button type="button" className="wv-button" onClick={() => setQuery('')}>Clear search</button></div>}</div>
+                        <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question} open={openHelpQuestions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty" role="status"><h3>No matching help topics</h3><p>Try another word, or send us a note.</p><button type="button" className="wv-button" onClick={() => { setQuery(''); helpSearch.current?.focus(); }}>Clear search</button></div>}</div>
                         <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</a><p>Include your username and a story or chapter link where relevant.</p></div></aside>
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>
                     <section className="wv-contact-form" aria-labelledby="help-note">
-                        <h2 id="help-note">Send us a note</h2>
-                        {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>The grievance submission form is available to signed-in users. You can also contact us directly by email.</p><a href="/auth" onClick={event => { if (onSignIn) { event.preventDefault(); onSignIn(); } }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => setSubmitted(false)} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
-                            {error && <p className="wv-error" role="alert">{error}</p>}
+                        <h2 id="help-note" ref={noteHeading} tabIndex={-1}>Send us a note</h2>
+                        {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>The grievance submission form is available to signed-in users. You can also contact us directly by email.</p><a href="/auth" onClick={event => { if (onSignIn) { event.preventDefault(); onSignIn(); } }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1}>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => { setSubmitted(false); jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                            <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
                                 <label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" /></label>
-                                <label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={formData.email} onChange={handleChange} required readOnly={!!currentUser.email} /></label>
+                                <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={formData.email} onChange={handleChange} required readOnly={!!currentUser.email} aria-describedby={currentUser.email ? "contact-email-note" : undefined} /></label>{currentUser.email && <span className="wv-contact-email-note" id="contact-email-note">Uses the email on your account.</span>}</div>
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                            <label className="wv-field" htmlFor="contact-subject">Subject <span aria-hidden="true">*</span><input id="contact-subject" name="subject" value={formData.subject} onChange={handleChange} required placeholder="A short description" /></label>
-                            <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." /></label>
-                            <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} /><button type="submit" disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">All fields are required. Your message is sent to the WordWeft support team.</p>
+                            <label className="wv-field" htmlFor="contact-subject">Subject <span aria-hidden="true">*</span><input id="contact-subject" name="subject" aria-invalid={!!subjectError || undefined} aria-describedby={subjectError ? "contact-subject-error" : undefined} value={formData.subject} onChange={handleChange} required placeholder="A short description" />{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block" role="alert">{subjectError}</span>}</label>
+                            <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" aria-describedby={messageError ? "contact-message-length contact-message-error" : "contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." />{messageError && <span id="contact-message-error" className="wv-error mt-2 block" role="alert">{messageError}</span>}</label><p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">Shorten your message before sending.</span>}</p>
+                            <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
+                            </fieldset>
+                            {error && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
+                            <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isSubmitting || messageTooLong} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
                         </form>}
                     </section>
                 </div>

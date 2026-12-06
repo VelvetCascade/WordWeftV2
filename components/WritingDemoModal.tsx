@@ -24,10 +24,17 @@ const topics = [
 export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onClose, onStartWriting, onOpenTool }) => {
     const [step, setStep] = useState(0);
     const contentRef = useRef<HTMLDivElement>(null);
+    const firstStepKeyboardBack = useRef(false);
     const dialogRef = useDialog(isOpen, onClose);
 
     useEffect(() => { if (isOpen) setStep(0); }, [isOpen]);
-    useEffect(() => { contentRef.current?.scrollTo({ top: 0 }); }, [step]);
+    useEffect(() => {
+        contentRef.current?.scrollTo({ top: 0 });
+        if (step === 0 && firstStepKeyboardBack.current) {
+            firstStepKeyboardBack.current = false;
+            contentRef.current?.focus({ preventScroll: true });
+        }
+    }, [step]);
 
     if (!isOpen) return null;
     const current = topics[step];
@@ -45,7 +52,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                     <nav className="ww-writing-tour-topics" aria-label="Tour topics">
                         {topics.map((topic, index) => <button type="button" key={topic.label} aria-current={step === index ? 'step' : undefined} onClick={() => setStep(index)}><topic.icon size={18} aria-hidden="true" /><span>{topic.label}</span></button>)}
                     </nav>
-                    <div className="ww-writing-tour-content" ref={contentRef} tabIndex={0} role="region" aria-label={`${current.label} guidance`}>
+                    <div className="ww-writing-tour-content focus:outline focus:outline-2 focus:outline-inset" ref={contentRef} tabIndex={0} role="region" aria-label={`${current.label} guidance`}>
                         <span className="ww-writing-tour-topic-icon"><TopicIcon size={24} aria-hidden="true" /></span>
                         <h3 aria-live="polite">{current.title}</h3>
                         {step === 0 && <>
@@ -84,7 +91,10 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                 </div>
                 <footer className="ww-writing-tour-footer">
                     <span>{step + 1} of {topics.length}</span>
-                    <div><button type="button" className="ww-writing-tour-back" disabled={step === 0} onClick={() => setStep(value => Math.max(0, value - 1))}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-writing-tour-next" onClick={() => step < topics.length - 1 ? setStep(step + 1) : (onStartWriting || onClose)()}>{step === topics.length - 1 ? 'Start writing' : 'Next'}<ArrowRight size={17} aria-hidden="true" /></button></div>
+                    <div><button type="button" className="ww-writing-tour-back" disabled={step === 0} onClick={event => {
+                        firstStepKeyboardBack.current = step === 1 && event.detail === 0;
+                        setStep(value => Math.max(0, value - 1));
+                    }}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-writing-tour-next" onClick={() => step < topics.length - 1 ? setStep(step + 1) : (onStartWriting || onClose)()}>{step === topics.length - 1 ? 'Start writing' : 'Next'}<ArrowRight size={17} aria-hidden="true" /></button></div>
                 </footer>
             </div>
         </div>

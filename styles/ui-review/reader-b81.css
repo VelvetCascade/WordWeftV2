@@ -1,0 +1,8 @@
+/* Make Reader error dismissal usable without aiming precisely at the small ×. */
+@media (pointer: coarse) {
+  .reader-experience.reader-v2 > .reader-action-error > button {
+    width: 44px;
+    height: 44px;
+    background: color-mix(in srgb, currentColor 7%, transparent);
+  }
+}

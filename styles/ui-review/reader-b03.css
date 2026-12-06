@@ -1,0 +1,22 @@
+@media (max-width: 420px) {
+  /* Keep the close action reachable while scrolling reading preferences. */
+  html .reader-experience.reader-v2 .reader-settings-heading {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin: -22px -24px 0;
+    padding: 14px 24px 12px;
+    background: var(--reader-panel-solid);
+  }
+
+  /* Three theme choices need the full row to retain comfortable tap targets. */
+  html .reader-experience.reader-v2 .reader-setting-group:has(.reader-theme-options) {
+    grid-column: 1 / -1;
+  }
+
+  /* Leave enough room for the secondary story action and its icon. */
+  html .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-save-action {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}
