@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Heart, Bookmark, MessageCircle, MoreHorizontal, Pin, LockKeyhole, BookOpen, ArrowUpRight, ShieldAlert, Share2, Check } from 'lucide-react';
 import * as api from '../../api/community';
 import type { CommunityPost, PostModerationAction } from '../../types/community';
@@ -36,7 +36,18 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const hidden = post.contentWarnings.length > 0 && !revealed;
   const active = post.status === 'ACTIVE';
   const showContent = canShowCommunityContent(post.status, post.canModerate);
-  const setWarningRevealed = (next: boolean) => { setRevealed(next); onWarningRevealChange?.(next); };
+  const warningToggle = useRef<HTMLButtonElement>(null);
+  const restoreWarningToggle = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreWarningToggle.current) return;
+    restoreWarningToggle.current = false;
+    warningToggle.current?.focus({ preventScroll: true });
+  }, [revealed]);
+  const setWarningRevealed = (next: boolean, event: React.MouseEvent<HTMLButtonElement>) => {
+    restoreWarningToggle.current = event.detail === 0 && document.activeElement === event.currentTarget;
+    setRevealed(next);
+    onWarningRevealChange?.(next);
+  };
   const react = async (kind: 'like' | 'save') => {
     if (!requireAuth() || pending) return;
     const active = kind === 'like' ? !post.liked : !post.saved;
@@ -101,8 +112,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     <div className="community-post-meta"><a href={`/community/circle/${encodeURIComponent(post.circle.slug)}`}>{post.circle.name}</a><span className="community-format-label">{POST_LABELS[post.type]}</span>{post.pinned && <span><Pin size={12} /> Pinned</span>}{post.locked && <span><LockKeyhole size={12} /> Locked</span>}</div>
     {!showContent ? <p className="community-tombstone">This post has been {post.status === 'DELETED' ? 'deleted by its author' : 'removed by moderation'}.</p> : <>
       {!active && <p className="community-moderation-preview">Removed post · visible to moderators only</p>}
-      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><p>{post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(' · ')}</p><button className="community-button" onClick={() => setWarningRevealed(true)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
-        {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle" onClick={() => setWarningRevealed(false)} aria-expanded={true}>Hide content · {post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(', ')}</button>}
+      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><p>{post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(' · ')}</p><button className="community-button" ref={warningToggle} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
+        {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle" ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content · {post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(', ')}</button>}
         {post.title && (detail ? <h1 className="community-post-title">{post.title}</h1> : <h2 className="community-post-title"><a href={href}>{post.title}</a></h2>)}
         <p className="community-post-body">{post.body}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}

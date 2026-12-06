@@ -138,7 +138,8 @@ const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string
 };
 
 export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'login' }) => {
-    const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'otp'>(initialView);
+    const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'otp'>(() =>
+        typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'forgot' ? 'forgot' : initialView);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');

@@ -501,6 +501,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     // Quote sharing state
     const [selectedQuote, setSelectedQuote] = useState('');
     const quoteSelectionAnchorRef = useRef<HTMLElement | null>(null);
+    const quoteCardReturnRef = useRef<HTMLElement | null>(null);
     const [quoteLimitChapter, setQuoteLimitChapter] = useState<string | null>(null);
     const [quoteSpoilerChapter, setQuoteSpoilerChapter] = useState<string | null>(null);
     useEffect(() => {
@@ -1018,6 +1019,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const openChapterShare = () => {
+        quoteCardReturnRef.current = null;
         setSelectedQuote('');
         quoteSelectionAnchorRef.current = null;
         setQuoteLimitChapter(null);
@@ -1739,7 +1741,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             <ShareModal 
                 isOpen={isShareModalOpen} 
-                onClose={() => setIsShareModalOpen(false)} 
+                onClose={() => {
+                    setIsShareModalOpen(false);
+                    const target = quoteCardReturnRef.current;
+                    quoteCardReturnRef.current = null;
+                    if (target) requestAnimationFrame(() => {
+                        if (!target.isConnected) return;
+                        target.tabIndex = -1;
+                        target.dataset.quoteReturnFocus = 'true';
+                        target.addEventListener('blur', () => { delete target.dataset.quoteReturnFocus; }, { once: true });
+                        target.focus({ preventScroll: true });
+                    });
+                }}
                 book={book} 
                 chapter={chapter}
                 initialTab={shareInitialTab}
@@ -1769,7 +1782,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     style={{ position: 'absolute', left: quoteTooltipPos.x, top: quoteTooltipPos.y, transform: 'translateX(-50%)' }}
                     className="ww-reader-quote-action z-50 bg-accent text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg hover:bg-primary transition-colors whitespace-nowrap"
                     onMouseDown={e => e.preventDefault()}
-                    onClick={() => {
+                    onClick={event => {
+                        quoteCardReturnRef.current = event.detail === 0 ? quoteSelectionAnchorRef.current : null;
                         setShareInitialTab('quote');
                         setIsShareModalOpen(true);
                         quoteSelectionAnchorRef.current = null;

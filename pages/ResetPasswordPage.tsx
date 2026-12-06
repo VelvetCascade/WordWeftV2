@@ -8,6 +8,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 
 const PASSWORD_REQUIREMENTS = 'Password does not meet the requirements.';
 const PASSWORD_MISMATCH = 'Passwords do not match.';
+const EXPIRED_RESET_LINK = 'Invalid or expired reset link. Please request a new one.';
 
 interface ResetPasswordPageProps {
     token: string;
@@ -95,8 +96,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                     {!token.trim() ? (
                         <div className="text-center py-8">
                             <h1 className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3">Request a password reset link</h1>
-                            <p className="text-text-body dark:text-dark-text-body mb-6">This page needs the reset link from your email. Open that link, or request a new one from the sign-in page.</p>
-                            <a href="/auth" className="v2-button">Go to sign in</a>
+                            <p className="text-text-body dark:text-dark-text-body mb-6">This page needs the reset link from your email. Open that link, or request a new one below.</p>
+                            <a href="/auth?view=forgot" className="v2-button">Request a new reset link</a>
                         </div>
                     ) : success ? (
                         <div className="text-center py-8">
@@ -202,6 +203,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 </div>
 
                                 {visibleError && <p id="ww-reset-error" role="alert" className="text-center text-xs text-danger font-sans pt-2 leading-tight">{visibleError}</p>}
+                                {visibleError === EXPIRED_RESET_LINK && <a href="/auth?view=forgot" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline">Request a new reset link</a>}
 
                                 <button
                                     type="submit"

@@ -730,3 +730,5 @@
 }
 
 .footnote-popup[data-keyboard-entry]:focus { outline: 2px solid var(--reader-accent, currentColor); outline-offset: 3px; }
+
+.reader-experience.reader-v2 .reader-comment-block[data-quote-return-focus]:focus { outline: 2px solid var(--reader-accent); outline-offset: 4px; }
