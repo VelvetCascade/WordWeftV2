@@ -53,6 +53,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const { trackEvent } = useAnalytics();
     const [author, setAuthor] = useState<Author | null>(null);
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
+    const [booksLoading, setBooksLoading] = useState(true);
+    const [booksLoadError, setBooksLoadError] = useState(false);
+    const [booksLoadAttempt, setBooksLoadAttempt] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -79,21 +82,30 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         let active = true;
         setIsLoading(true);
         setLoadError(null);
-        Promise.all([
-            api.getAuthorById(authorId),
-            api.getBooksByAuthor(authorId)
-        ]).then(([fetchedAuthor, fetchedBooks]) => {
-            if (!active) return;
-            setAuthor(fetchedAuthor);
-            setAuthorBooks(fetchedBooks);
+        api.getAuthorById(authorId).then(fetchedAuthor => {
+            if (active) setAuthor(fetchedAuthor);
         }).catch((error) => {
             if (!active) return;
             setAuthor(null);
-            setAuthorBooks([]);
             setLoadError(error instanceof Error ? error.message : 'This author profile could not be loaded.');
         }).finally(() => { if (active) setIsLoading(false); });
         return () => { active = false; };
     }, [authorId, loadAttempt]);
+
+    useEffect(() => {
+        let active = true;
+        setBooksLoading(true);
+        setBooksLoadError(false);
+        setAuthorBooks([]);
+        api.getBooksByAuthor(authorId).then(items => {
+            if (active) setAuthorBooks(items);
+        }).catch(() => {
+            if (active) setBooksLoadError(true);
+        }).finally(() => {
+            if (active) setBooksLoading(false);
+        });
+        return () => { active = false; };
+    }, [authorId, booksLoadAttempt]);
 
     useEffect(() => {
         if (author) applyAuthorMetadata(author, pageBooks);
@@ -416,7 +428,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             </div>
                         )}
 
-                        {pageBooks.length > 0 ? (
+                        {booksLoading ? (
+                            <p role="status" className="py-8 text-center text-text-body dark:text-dark-text-body">Loading published stories…</p>
+                        ) : booksLoadError ? (
+                            <div className="ww-author-stories-error rounded-2xl border border-border px-6 py-8 text-center dark:border-dark-border">
+                                <p role="alert">Published stories could not be loaded.</p>
+                                <button type="button" onClick={() => setBooksLoadAttempt(value => value + 1)} className="mt-3 min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white">Retry stories</button>
+                            </div>
+                        ) : pageBooks.length > 0 ? (
                             <div className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
                                 {pageBooks.map(book => (
                                     <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`}/>
@@ -429,7 +448,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <p className="text-sm text-gray-400 dark:text-gray-500">{page > 1 ? <a href={authorPath(author.id)}>Return to the first page of this portfolio.</a> : "Explore this member’s public shelves or community activity."}</p>
                             </div>
                         )}
-                        {(page > 1 || hasNextPage) && <nav className="seo-pagination" aria-label="Published stories pagination">
+                        {!booksLoading && !booksLoadError && (page > 1 || hasNextPage) && <nav className="seo-pagination" aria-label="Published stories pagination">
                             {page > 1 && <a rel="prev" href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
                             <span>Page {page}</span>
                             {hasNextPage && <a rel="next" href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
