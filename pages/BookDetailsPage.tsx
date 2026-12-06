@@ -286,6 +286,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [shelfError, setShelfError] = useState('');
     const [shelfStatus, setShelfStatus] = useState('');
     const customShelves = (currentUser?.library ?? []).filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List');
+    const newlySelectedPublicShelves = customShelves.filter(shelf => shelf.visibility === 'PUBLIC'
+        && selectedShelfIds.has(shelf.id) && !shelf.books.some(book => book.id === bookId));
     const pickerShelves = customShelves.filter(shelf => shelf.name.toLocaleLowerCase().includes(shelfQuery.trim().toLocaleLowerCase())).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
     const createShelfInline = async () => {
         if (!currentUser || !newShelfName.trim() || isSavingShelves) return;
@@ -824,6 +826,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                         <details className="ww-shelf-inline-create"><summary>New shelf</summary><label>Shelf name<input maxLength={100} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><fieldset><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!newShelfName.trim() || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
                         {shelfError && <p role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
+                        {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
+                            Saving will show this story on your public profile in {newlySelectedPublicShelves.map(shelf => `“${shelf.name}”`).join(', ')}.
+                        </p>}
                         <div className="flex flex-col gap-3">
                             <button
                                 onClick={handleSaveShelves}
