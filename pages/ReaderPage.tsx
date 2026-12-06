@@ -265,6 +265,10 @@ const CommentDrawer: React.FC<{
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [failedSubmit, setFailedSubmit] = useState<{ draftKey: string; message: string } | null>(null);
     const submitError = failedSubmit?.draftKey === draftKey ? failedSubmit.message : '';
+    const [postedComment, setPostedComment] = useState<{ draftKey: string } | null>(null);
+    const postingNotice = postedComment?.draftKey === draftKey
+        ? newComment ? 'An earlier comment was posted. Your new draft is still here.' : 'Comment posted.'
+        : '';
     const dialogRef = useDialog(isOpen, onClose);
     const chapterScopeButtonRef = useRef<HTMLButtonElement>(null);
     const discussionResultsRef = useRef<HTMLDivElement>(null);
@@ -333,9 +337,11 @@ const CommentDrawer: React.FC<{
         submittingRef.current = true;
         setIsSubmitting(true);
         setFailedSubmit(null);
+        setPostedComment(previous => previous?.draftKey === draftKey ? null : previous);
         try {
             await onAddComment(newComment, null);
             setNewComment('', newComment);
+            setPostedComment({ draftKey });
         } catch (error) {
             setFailedSubmit({ draftKey, message: error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.' });
         } finally { submittingRef.current = false; setIsSubmitting(false); }
@@ -409,12 +415,13 @@ const CommentDrawer: React.FC<{
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
                     {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={() => onSignInToComment()}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>{topLevelComments.length > 0 ? 'Select a passage thread above to reply, or open a passage in the chapter.' : 'Open a passage in the chapter to start a discussion.'}</p> : <form onSubmit={handleSubmit}>
                         {submitError && <p role="alert" className="reader-thread-error">{submitError}</p>}
+                        {postingNotice && <p role="status" className="mb-2 text-xs font-semibold text-text-body dark:text-dark-text-body">{postingNotice}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <textarea
                             id="reader-new-comment"
                             aria-describedby="reader-new-comment-length"
                             value={newComment}
-                            onChange={e => setNewComment(e.target.value)}
+                            onChange={e => { setNewComment(e.target.value); setPostedComment(previous => previous?.draftKey === draftKey ? null : previous); }}
                             placeholder="Start a new discussion..."
                             className="w-full p-3 rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body text-sm focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={3}

@@ -3,8 +3,9 @@ import type { Character, Chapter, Note, Scene } from '../types';
 export function parseCharacterAliases(value: string): string[] {
     const seen = new Set<string>();
     return value.split(',').map(alias => alias.trim()).filter(alias => {
-        if (!alias || seen.has(alias.toLocaleLowerCase())) return false;
-        seen.add(alias.toLocaleLowerCase()); return true;
+        const key = alias.toLocaleLowerCase().normalize('NFC');
+        if (!alias || seen.has(key)) return false;
+        seen.add(key); return true;
     });
 }
 const matches = (query: string, values: unknown[]) => values.filter(Boolean).join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());

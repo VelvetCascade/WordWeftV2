@@ -101,6 +101,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [genresStatus, setGenresStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [genreAttempt, setGenreAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(journey.genreSearch);
+  const [draftGenreSearch, setDraftGenreSearch] = useState('');
   const [libraryQuery, setLibraryQuery] = useState(journey.libraryQuery);
   const [librarySearchError, setLibrarySearchError] = useState('');
 
@@ -302,15 +303,16 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   };
 
   const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch);
-  const genreFeedback = genresStatus === 'error'
+  const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch);
+  const genreFeedback = (matchingCount: number) => genresStatus === 'error'
     ? <div className="my-2" role="status"><p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Genre filters couldn’t be loaded.</p><button className="ww-recovery-action" type="button" onClick={() => setGenreAttempt(value => value + 1)}>Retry genres</button></div>
     : genresStatus === 'loading'
       ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Loading genres…</p>
-      : filteredGenres.length === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body">No genres match.</p> : null;
+      : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body">No genres match.</p> : null;
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
   const storyCountLabel = `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
-  const openFilters = () => { setDraftGenre(selectedGenres); setDraftSort(sortOption); setIsFilterOpen(true); };
+  const openFilters = () => { setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); };
 
   const handleLibrarySearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -336,18 +338,18 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             placeholder="Search genres..."
             aria-label="Search genres"
             data-dialog-focus
-            value={genreSearch}
-            onChange={e => setGenreSearch(e.target.value)}
+            value={draftGenreSearch}
+            onChange={e => setDraftGenreSearch(e.target.value)}
             className="w-full h-10 px-4 mb-3 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
           />
           <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-            {filteredGenres.map(g => (
+            {filteredDraftGenres.map(g => (
               <button type="button" key={g} aria-pressed={draftGenre.includes(g)} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${draftGenre.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
                 {g}
               </button>
             ))}
           </div>
-          {genreFeedback}
+          {genreFeedback(filteredDraftGenres.length)}
           {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong>{draftGenre[0]}</strong></p>
             <button type="button" className="text-sm text-accent hover:underline" onClick={() => setDraftGenre([])}>Clear genre filter</button>
@@ -389,7 +391,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <div className="v2-browse-layout">
           <aside className="v2-browse-filters" aria-label="Story filters">
-            <fieldset><legend>Genre</legend><input type="search" aria-label="Search genres" onKeyDown={event => { if (event.key === 'Escape') event.preventDefault(); }} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search" /><label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{genreCount(item) !== undefined && <small>{genreCount(item)}</small>}</label>)}{genreFeedback}</fieldset>
+            <fieldset><legend>Genre</legend><input type="search" aria-label="Search genres" onKeyDown={event => { if (event.key === 'Escape') event.preventDefault(); }} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search" /><label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{genreCount(item) !== undefined && <small>{genreCount(item)}</small>}</label>)}{genreFeedback(filteredGenres.length)}</fieldset>
             <fieldset><legend>Sort stories</legend>{SORT_OPTIONS.map(([value,label]) => <label key={value}><input type="radio" name="browse-sort" checked={sortOption === value} onChange={() => setSortOption(value)} />{label}</label>)}</fieldset>
             {selectedGenres.length > 0 && <button type="button" onClick={event => {
               setSelectedGenres([]);
