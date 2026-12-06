@@ -216,6 +216,7 @@ const CommentDrawer: React.FC<{
     comments: Comment[];
     commentsLoading: boolean;
     commentsConfirmed: boolean;
+    commentsSettled: number;
     commentsError: string;
     onRetryComments: () => void;
     chapterKey: string;
@@ -230,7 +231,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onReportComment, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [missingPassage, setMissingPassage] = useState<number | null>(null);
     useEffect(() => { setMissingPassage(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -266,6 +267,31 @@ const CommentDrawer: React.FC<{
     const dialogRef = useDialog(isOpen, onClose);
     const chapterScopeButtonRef = useRef<HTMLButtonElement>(null);
     const discussionResultsRef = useRef<HTMLDivElement>(null);
+    const keyboardDiscussionRetry = useRef<number | null>(null);
+    const retryComments = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (event.detail === 0 && !initialCommentId) {
+            keyboardDiscussionRetry.current = commentsSettled;
+            discussionResultsRef.current?.focus({ preventScroll: true });
+        } else keyboardDiscussionRetry.current = null;
+        onRetryComments();
+    };
+    useLayoutEffect(() => {
+        if (!isOpen) { keyboardDiscussionRetry.current = null; return; }
+        const startedBefore = keyboardDiscussionRetry.current;
+        if (startedBefore === null || commentsLoading || commentsSettled <= startedBefore) return;
+        keyboardDiscussionRetry.current = null;
+        const results = discussionResultsRef.current;
+        if (initialCommentId || !results || document.activeElement !== results) return;
+        const target = results.querySelector<HTMLElement>(commentsError
+            ? '[data-discussion-retry]' : '[data-comment-id], [data-discussion-empty]');
+        if (!target) return;
+        const viewport = results.getBoundingClientRect();
+        const row = target.getBoundingClientRect();
+        if (row.top < viewport.top) results.scrollTop += row.top - viewport.top;
+        else if (row.bottom > viewport.bottom) results.scrollTop += row.top - viewport.top;
+        target.tabIndex = target.matches('button') ? 0 : -1;
+        target.focus({ preventScroll: true });
+    }, [isOpen, initialCommentId, commentsLoading, commentsSettled, commentsError]);
     useLayoutEffect(() => {
         if (discussionResultsRef.current) discussionResultsRef.current.scrollTop = 0;
     }, [scope]);
@@ -333,18 +359,18 @@ const CommentDrawer: React.FC<{
                 </div>
 
                 <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length})</button>)}</nav>
-                <div ref={discussionResultsRef} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                <div ref={discussionResultsRef} tabIndex={-1} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                     {paragraphText && (
                         <div className="reader-passage-context p-3 rounded-lg border-l-4 text-sm italic mb-6">
                             "{paragraphText.substring(0, 150)}{paragraphText.length > 150 ? '...' : ''}"
                         </div>
                     )}
 
-                    {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" onClick={onRetryComments}>Retry comments</button></div>}
+                    {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" data-discussion-retry onClick={retryComments}>Retry comments</button></div>}
                     {missingLinkedComment && <p ref={missingLinkedCommentRef} tabIndex={-1} role="status" className="reader-thread-error">This linked comment isn’t available. You can still read the chapter discussion.</p>}
                     {commentsLoading && <p role="status">Loading comments…</p>}
                     {topLevelComments.length === 0 && !commentsError && !commentsLoading ? (
-                        <div className="text-center py-8 text-gray-500">
+                        <div data-discussion-empty className="text-center py-8 text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             {scope === 'passage' && paragraphIndex === null ? <>
                                 <p>No passage comments yet.</p>
                                 {comments.some(comment => !comment.parentId && comment.paragraphIndex === null) && (
@@ -544,6 +570,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
+    const [commentsSettled, setCommentsSettled] = useState(0);
     const [activeParagraphIndex, setActiveParagraphIndex] = useState<number | null>(null);
     const [discussionOriginPassage, setDiscussionOriginPassage] = useState<number | null>(null);
     const [revealedCommentIndex, setRevealedCommentIndex] = useState<number | null>(null);
@@ -830,7 +857,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             })
             .catch(error => { if (active) setCommentsError(error instanceof Error ? error.message : 'Comments could not load. Please try again.'); })
             .finally(() => {
-                if (active) setCommentsLoading(false);
+                if (active) { setCommentsLoading(false); setCommentsSettled(value => value + 1); }
                 if (commentsRequestRef.current === request) commentsRequestRef.current = null;
             });
         return () => {
@@ -1851,6 +1878,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }}
                 commentsLoading={discussionLoading}
                 commentsConfirmed={confirmedCommentsScope === commentsScope}
+                commentsSettled={commentsSettled}
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}
                 chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}

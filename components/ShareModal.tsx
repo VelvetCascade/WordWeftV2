@@ -624,6 +624,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
     const copyAttempt = useRef(0);
+    const pageLinkInput = useRef<HTMLInputElement>(null);
     const [nativeShareError, setNativeShareError] = useState('');
     const [activeTab, setActiveTab] = useState<'quick' | 'story' | 'quote'>(initialTab);
     const [posterTheme, setPosterTheme] = useState<PosterTheme>('midnight');
@@ -691,7 +692,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
     if (!isOpen) return null;
 
-    const handleCopyLink = async () => {
+    const handleCopyLink = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        const trigger = event.currentTarget;
         const attempt = ++copyAttempt.current;
         setCopyError('');
         setNativeShareError('');
@@ -701,6 +703,17 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         } catch {
             if (attempt !== copyAttempt.current) return;
             setCopied(false);
+            const input = pageLinkInput.current;
+            const focused = document.activeElement;
+            if (input?.isConnected && input.value === publicUrl &&
+                (focused === trigger || focused === input || focused === document.body)) {
+                input.focus({ preventScroll: true });
+                input.select();
+                if (input.selectionStart === 0 && input.selectionEnd === publicUrl.length) {
+                    setCopyError('Link selected. Use your keyboard or copy menu to copy it.');
+                    return;
+                }
+            }
             setCopyError('Your browser could not copy the link. Select the link below to copy it manually.');
         }
     };
@@ -874,7 +887,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             <div className="flex flex-col gap-2">
                                 <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Page Link</label>
                                 <div className="flex gap-2">
-                                    <input aria-label="Story link" readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                    <input ref={pageLinkInput} aria-label="Story link" readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
                                     <button
                                         onClick={handleCopyLink}
                                         aria-label={copied ? 'Story link copied' : 'Copy story link'}

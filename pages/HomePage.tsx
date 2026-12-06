@@ -118,6 +118,12 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
     window.location.hash = `/author/${authorId}`;
   };
 
+  const followSuggestion = (event: React.MouseEvent<HTMLAnchorElement>, navigate: () => void) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    navigate();
+  };
+
   const navigateToFullSearch = () => {
     if (query.trim().length >= 2) {
       setIsFocused(false);
@@ -226,10 +232,11 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                     Books
                   </div>
                   {books.map((book, i) => (
-                    <button
+                    <a
                       key={book.id}
+                      href={`/book/${encodeURIComponent(book.id)}`}
                       className={`hero-search-item ${selectedIndex === i ? 'hero-search-item-active' : ''}`}
-                      onClick={() => navigateToBook(book.id)}
+                      onClick={event => followSuggestion(event, () => navigateToBook(book.id))}
                       onMouseMove={() => setSelectedIndex(i)}
                     >
                       <ResilientImage
@@ -259,7 +266,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                         )}
                       </div>
                       <svg className="hero-search-item-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
-                    </button>
+                    </a>
                   ))}
                 </div>
               )}
@@ -274,10 +281,11 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                   {authors.map((author, i) => {
                     const idx = books.length + i;
                     return (
-                      <button
+                      <a
                         key={author.id}
+                        href={`/author/${encodeURIComponent(author.id)}`}
                         className={`hero-search-item ${selectedIndex === idx ? 'hero-search-item-active' : ''}`}
-                        onClick={() => navigateToAuthor(author.id)}
+                        onClick={event => followSuggestion(event, () => navigateToAuthor(author.id))}
                         onMouseMove={() => setSelectedIndex(idx)}
                       >
                         <ResilientImage
@@ -294,7 +302,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                           <div className="hero-search-item-meta">{author.followersCount} followers</div>
                         </div>
                         <svg className="hero-search-item-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
-                      </button>
+                      </a>
                     );
                   })}
                 </div>
