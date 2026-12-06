@@ -83,6 +83,11 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
             if (!/^(https?:\/\/[^\s/]+[^\s]*|mailto:[^\s@]+@[^\s@]+|tel:[+\d\s()-]+|\/[^\s]*|#[^\s]*)$/i.test(candidate)) {
                 setError('Enter a valid web address, email link, or page anchor.'); return;
             }
+            if (/^https?:/i.test(candidate)) {
+                try { new URL(candidate); } catch {
+                    setError('Enter a valid web address, email link, or page anchor.'); return;
+                }
+            }
             editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').setLink({ href: candidate }).run();
         } else if (kind === 'link') {
             if (!editingLink) return;

@@ -64,6 +64,12 @@ const initialForm: FormState = {
   earningsDisclaimerConfirmed: false, termsConfirmed: false, organizationName: '', website_ref_hp: '', chaptersConfirmed: false,
 };
 
+const chapterFileSizeLabel = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = bytes < 1024 * 1024 ? {name: 'KB', size: 1024} : {name: 'MB', size: 1024 * 1024};
+  return `${(bytes / units.size).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units.name}`;
+};
+
 export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ currentUser }) => {
   const formSection = useRef<HTMLElement>(null);
   const defaults = { ...initialForm, fullName: currentUser?.name || '', email: currentUser?.email || '' };
@@ -296,7 +302,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                         setField('chaptersConfirmed', false);
                       }} /></label>
                       {chapterFileError && <p id="fw-upload-error" className="fw-form-error fw-field-error" role="alert">{chapterFileError}</p>}
-                      <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${(chapterFile.size / 1024 / 1024).toFixed(2)} MB selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
+                      <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${chapterFileSizeLabel(chapterFile.size)} selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
                       {chapterFile && <button type="button" className="fw-secondary-button w-fit" onClick={event => {
                         setChapterFile(null);
                         setChapterFileError('');
@@ -348,7 +354,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                       <span className="fw-upload-progress-percent">{uploadPercent}%</span>
                     </div>
                     <div className="fw-upload-track"><div className="fw-upload-fill" style={{ width: `${Math.max(6, uploadPercent)}%` }} /></div>
-                    <div className="fw-upload-progress-footer"><span className="fw-upload-filename">{chapterFile?.name} {chapterFile?.size ? `(${(chapterFile.size / (1024 * 1024)).toFixed(1)} MB)` : ''}</span><span>Please keep this page open until complete.</span></div>
+                    <div className="fw-upload-progress-footer"><span className="fw-upload-filename">{chapterFile?.name} {chapterFile?.size ? `(${chapterFileSizeLabel(chapterFile.size)})` : ''}</span><span>Please keep this page open until complete.</span></div>
                   </div>
                 ) : (
                   <div className="fw-submit-row">
