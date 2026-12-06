@@ -219,6 +219,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const exitDialogRef = useDialog(pendingExit !== null, () => setPendingExit(null));
     const [publicationImpact, setPublicationImpact] = useState<api.PublicationImpact | null>(null);
     const impactVersionRef = useRef(-1);
+    const publicationReviewAttempt = useRef(0);
     const [reviewLoading, setReviewLoading] = useState(false);
     const [releaseConfirmed, setReleaseConfirmed] = useState(false);
     const isSavingRef = useRef(false);
@@ -238,7 +239,12 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [scheduleCancellationError, setScheduleCancellationError] = useState('');
     const [isPublishedComparisonOpen, setIsPublishedComparisonOpen] = useState(false);
     const [artworkConfirmed, setArtworkConfirmed] = useState(false);
-    const publishDialogRef = useDialog(isPublishReviewOpen, () => setIsPublishReviewOpen(false), publishState !== 'publishing');
+    const closePublicationReview = () => {
+        publicationReviewAttempt.current++;
+        setIsPublishReviewOpen(false);
+        setReviewLoading(false);
+    };
+    const publishDialogRef = useDialog(isPublishReviewOpen, closePublicationReview, publishState !== 'publishing');
     const focusChapterSearchOnOpen = useRef(false);
     const mobileDialogRef = useDialog(mobilePanel !== null, () => setMobilePanel(null));
     const [localRecovery, setLocalRecovery] = useState<{ key: string; title: string; content: string; contentWarnings: ContentWarning[]; disclaimerNote: string; baseRevision?: number } | null>(null);
@@ -543,7 +549,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 const savedChapterId = chapterId;
                 setPublishedChapterTitle(finalTitle);
                 setPublishedChapterId(savedChapterId);
-                setIsPublishReviewOpen(false);
+                closePublicationReview();
                 setPublicationImpact(null);
                 setShowPublishSuccess(true);
             }
@@ -739,17 +745,23 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
 
     const openPublicationReview = async () => {
+        const attempt = ++publicationReviewAttempt.current;
         setIsPublishReviewOpen(true); setArtworkConfirmed(false); setReleaseConfirmed(false); setPublicationImpact(null); setReviewLoading(true);
         try {
             if (isSavingRef.current) throw new Error('Wait for the current save to finish, then refresh the release review.');
             await handleSave('preserve', content, title.trim() || `Chapter ${chapterNumber}`);
+            if (attempt !== publicationReviewAttempt.current) return;
             if (!saveSucceededRef.current) throw new Error('Save this draft online before reviewing its release.');
             const version = editVersionRef.current;
             const impact = await api.getPublicationImpact(bookId, chapterId);
+            if (attempt !== publicationReviewAttempt.current) return;
             if (version !== editVersionRef.current) throw new Error('Your draft changed. Refresh the review before publishing.');
             impactVersionRef.current = version; setPublicationImpact(impact); setSaveError('');
-        } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not review this release.'); }
-        finally { setReviewLoading(false); }
+        } catch (error) {
+            if (attempt === publicationReviewAttempt.current) setSaveError(error instanceof Error ? error.message : 'Could not review this release.');
+        } finally {
+            if (attempt === publicationReviewAttempt.current) setReviewLoading(false);
+        }
     };
     const compareServerDraft = async () => {
         if (readingServerDraft) return;
@@ -883,9 +895,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             </div>
             <nav className="ww-editor-mobile-tools" aria-label="Writing tools"><button onClick={() => { focusChapterSearchOnOpen.current = false; setMobilePanel('chapters'); }}><List size={18} />Chapters</button><button onClick={() => setMobilePanel('notes')}><NotebookPen size={18} />Notes</button><button onClick={() => setMobilePanel('details')}><Settings2 size={18} />Details</button></nav>
             {mobilePanel && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && setMobilePanel(null)}><div className="ww-editor-mobile-sheet" ref={mobileDialogRef} role="dialog" aria-modal="true" aria-label={mobilePanel === 'chapters' ? 'Chapter navigation' : mobilePanel === 'notes' ? 'Private writing notes' : 'Chapter details'} tabIndex={-1}><header><strong>{mobilePanel === 'chapters' ? 'Your manuscript' : mobilePanel === 'notes' ? 'Private notes' : 'Chapter details'}</strong><button onClick={() => setMobilePanel(null)} aria-label="Close writing tools"><X size={20} /></button></header>{mobilePanel === 'chapters' ? chapterNavigation : mobilePanel === 'notes' ? notesPanel : detailsPanel}</div></div>}
-            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && setIsPublishReviewOpen(false)}>
+            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && closePublicationReview()}>
                 <div className="ww-editor-publish-review" ref={publishDialogRef} role="dialog" aria-modal="true" aria-labelledby="chapter-publish-review-title" tabIndex={-1}>
-                    <header><div><span className="ww-studio-eyebrow">{book.title}</span><h2 id="chapter-publish-review-title">Review the complete release</h2></div><button disabled={publishState === 'publishing'} onClick={() => setIsPublishReviewOpen(false)} aria-label="Close publishing review"><X size={21} /></button></header>
+                    <header><div><span className="ww-studio-eyebrow">{book.title}</span><h2 id="chapter-publish-review-title">Review the complete release</h2></div><button disabled={publishState === 'publishing'} onClick={closePublicationReview} aria-label="Close publishing review"><X size={21} /></button></header>
                     <div className="ww-editor-publish-review-grid"><section>
                         {reviewLoading && <p role="status">Saving your draft and checking every affected chapter…</p>}
                         {publicationImpact && <>
@@ -898,8 +910,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                             <p className="ww-editor-publication-note">A new story or chapter release notifies followers. Publishing updates to an already published chapter does not send another notification. Sharing a community release is a separate action.</p>
                         </>}
                         {saveError && <p className="ww-studio-alert" role="alert">{saveError}</p>}
-                        <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" disabled={!artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={() => setIsPublishReviewOpen(false)}>Back to draft</button></div>
-                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button className="ww-studio-text-link" onClick={() => { setIsPublishReviewOpen(false); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
+                        <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" disabled={!artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
+                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button className="ww-studio-text-link" onClick={() => { closePublicationReview(); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
                 </div>
             </div>}
             {pendingExit && <div className="ww-editor-sheet-backdrop"><div className="ww-session-dialog" ref={exitDialogRef} role="dialog" aria-modal="true" aria-labelledby="manuscript-exit-title" tabIndex={-1}>
