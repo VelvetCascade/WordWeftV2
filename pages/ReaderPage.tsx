@@ -411,6 +411,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setConfirmedBibleChapters(Object.entries(readingProgress?.chapters ?? {}).filter(([, value]) => value.progress >= 90).map(([id]) => id).sort().join(','));
     }, [readingProgress]);
     const [progressSaveState, setProgressSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+    const [progressLoadState, setProgressLoadState] = useState<'idle' | 'retrying' | 'error'>('idle');
+    const retryLoadProgress = useRef<(() => Promise<void>) | null>(null);
+    const pauseProgressWrites = useRef(new Set<string>());
     const [isFocusMode, setIsFocusMode] = useState(false);
     const focusModeReturnRef = useRef<HTMLButtonElement | null>(null);
     const exitFocusModeRef = useRef<HTMLButtonElement>(null);
@@ -707,6 +710,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const saveProgress = useCallback((observe = true) => {
         if (!currentUser || !book || !chapter || chapterContent?.access !== 'FULL') return;
         if (observe && activeChapterRef.current === chapter.id) observeProgress();
+        if (pauseProgressWrites.current.has(chapter.id)) return;
         const observation = observedProgressRef.current.get(chapter.id);
         if (!observation?.dirty) return;
         const { progress, scrollPosition, revision } = observation;
@@ -757,13 +761,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const id = chapter.id;
         if (!observedProgressRef.current.has(id)) observedProgressRef.current.set(id, { progress: 0, scrollPosition: 0, revision: 0, dirty: false });
         setProgressSaveState('idle');
+        setProgressLoadState('idle');
         setScrollProgress(0);
         if (!currentUser) return;
+        pauseProgressWrites.current.add(id);
         let cancelled = false;
         const restorePosition = async () => {
             try {
                 const saved = await api.getReadingProgressForBook(currentUser.id, bookId);
                 if (cancelled) return;
+                pauseProgressWrites.current.delete(id);
+                setProgressLoadState('idle');
                 setReadingProgress(saved);
                 const observation = observedProgressRef.current.get(id)!;
                 const savedChapter = saved?.chapters?.[id];
@@ -775,12 +783,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }
                 setScrollProgress(calculateProgress());
             } catch {
-                // Reading remains usable while sync is unavailable; observations are kept on this device.
-                if (!cancelled) setProgressSaveState('error');
+                if (!cancelled) setProgressLoadState('error');
             }
         };
+        retryLoadProgress.current = restorePosition;
         const timer = window.setTimeout(() => { void restorePosition(); }, 100);
-        return () => { cancelled = true; window.clearTimeout(timer); };
+        return () => {
+            cancelled = true;
+            if (retryLoadProgress.current === restorePosition) retryLoadProgress.current = null;
+            window.clearTimeout(timer);
+        };
     }, [bookId, chapter?.id, currentUser?.id, chapterContent?.access, isChapterLoading, resumedChapterId, calculateProgress]);
 
     useEffect(() => {
@@ -1380,7 +1392,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <p className="reader-copyright">&copy; {new Date().getFullYear()} {book.author.name}. All rights reserved. Protected from unauthorized distribution and model training.</p>
                     <a href={discussLink(book.id, chapter.id, currentUser?.id === book.author.id)} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                 </section> : null}
-                {chapterContent.access === 'FULL' && <div className="reader-save-status" role="status"><span>{!currentUser ? 'Sign in to save your reading place' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Kept on this device. Sync could not finish.' : 'Your reading place syncs as you read'}</span>{progressSaveState === 'error' && <button type="button" onClick={() => { const observation = observedProgressRef.current.get(chapter.id); if (observation) observation.dirty = true; saveProgress(); }}>Retry saving your place</button>}<span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100)))} min left in this chapter</span></div>}
+                {chapterContent.access === 'FULL' && <div className="reader-save-status" role="status"><span>{!currentUser ? 'Sign in to save your reading place' : progressLoadState !== 'idle' ? 'Your saved place couldn’t load. Reading stays available here.' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Kept on this device. Sync could not finish.' : 'Your reading place syncs as you read'}</span>{progressLoadState !== 'idle' ? <button type="button" disabled={progressLoadState === 'retrying'} onClick={() => {
+                    if (!retryLoadProgress.current || progressLoadState === 'retrying') return;
+                    setProgressLoadState('retrying');
+                    void retryLoadProgress.current();
+                }}>{progressLoadState === 'retrying' ? 'Loading saved place…' : 'Retry loading saved place'}</button> : progressSaveState === 'error' && <button type="button" onClick={() => { const observation = observedProgressRef.current.get(chapter.id); if (observation) observation.dirty = true; saveProgress(); }}>Retry saving your place</button>}<span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100)))} min left in this chapter</span></div>}
             </main>
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} disabled={chapterLikeSaving} aria-pressed={chapter.isLiked}>{chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{comments.length} {comments.length === 1 ? 'comment' : 'comments'} · All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">

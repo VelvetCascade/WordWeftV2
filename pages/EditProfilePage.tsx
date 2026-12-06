@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { User } from '../types';
 import { ArrowLeftIcon, CheckCircleIcon, TwitterIcon, InstagramIcon, ThreadsIcon, XMarkIcon, PlusIcon, EyeIcon, EyeSlashIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
@@ -118,6 +118,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordFieldError, setPasswordFieldError] = useState<{ field: 'currentPassword' | 'newPassword' | 'confirmPassword'; message: string } | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [isPasswordSaving, setIsPasswordSaving] = useState(false);
   const [isNewPasswordFocused, setIsNewPasswordFocused] = useState(false);
@@ -130,6 +131,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
+    setPasswordFieldError(null);
     setShowCurrentPassword(false);
     setShowNewPassword(false);
     setShowConfirmPassword(false);
@@ -264,24 +266,39 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     return hasLength && hasUpper && hasLower && hasNumber && hasSpecial;
   };
 
+  const passwordFormRef = useRef<HTMLFormElement>(null);
+  function showPasswordFieldError(field: 'currentPassword' | 'newPassword' | 'confirmPassword', message: string) {
+    setPasswordFieldError({ field, message });
+    passwordFormRef.current?.querySelector<HTMLInputElement>(`#${field}`)?.focus();
+  }
+  function clearPasswordFieldError(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
+    setPasswordFieldError(error => error && (error.field === field || (field === 'newPassword' && error.field === 'confirmPassword')) ? null : error);
+  }
+  function passwordFieldMessage(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
+    return passwordFieldError?.field === field && <p id={`${field}-error`} role="alert" className="mt-2 text-sm text-danger">{passwordFieldError.message}</p>;
+  }
+
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isPasswordSaving) return;
     setPasswordError(null);
     setPasswordSuccess(null);
+    setPasswordFieldError(null);
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordError("Please fill in all password fields.");
+      if (!currentPassword) showPasswordFieldError('currentPassword', 'Enter your current password.');
+      else if (!newPassword) showPasswordFieldError('newPassword', 'Enter a new password.');
+      else showPasswordFieldError('confirmPassword', 'Enter your new password again.');
       return;
     }
 
     if (!validatePassword(newPassword)) {
-      setPasswordError("Password does not meet the requirements.");
+      showPasswordFieldError('newPassword', 'Your new password does not meet the requirements.');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError("New passwords do not match.");
+      showPasswordFieldError('confirmPassword', 'This does not match your new password.');
       return;
     }
 
@@ -575,7 +592,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </form>}
 
           {activeSection === 'security' && <form onSubmit={handleSave} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2>Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header><label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} onChange={event => setPublicReadingStats(event.target.checked)} className="mt-1" /><span><strong>Show reading statistics on my public profile</strong><span className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="text-accent underline">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} className="block text-accent underline">Preview saved public profile →</a><p className="text-sm">Saves your profile, visibility and story preferences together.</p>{saveError && <p role="alert" className="text-danger">{saveError}</p>}{saveSuccess && <p role="status">{saveSuccess}</p>}<button type="submit" className="bg-accent text-white px-5 py-3 rounded-xl" disabled={!isDirty || isSaving || isAvatarUploading}>{isSaving ? 'Saving…' : 'Save profile changes'}</button></form>}
-          {activeSection === 'security' && <form onSubmit={handlePasswordChange} className="space-y-6">
+          {activeSection === 'security' && <form ref={passwordFormRef} onSubmit={handlePasswordChange} className="space-y-6">
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
               <label htmlFor="email" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Email</label>
@@ -592,7 +609,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type={showCurrentPassword ? "text" : "password"}
                   id="currentPassword"
                   value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  onChange={e => { setCurrentPassword(e.target.value); clearPasswordFieldError('currentPassword'); }}
+                  aria-invalid={passwordFieldError?.field === 'currentPassword' || undefined}
+                  aria-describedby={passwordFieldError?.field === 'currentPassword' ? 'currentPassword-error' : undefined}
                   placeholder="Enter current password"
                   className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                 />
@@ -606,6 +625,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   {showCurrentPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
                 </button>
               </div>
+              {passwordFieldMessage('currentPassword')}
             </div>
             <div className="relative">
               <label htmlFor="newPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
@@ -617,7 +637,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type={showNewPassword ? "text" : "password"}
                   id="newPassword"
                   value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
+                  onChange={e => { setNewPassword(e.target.value); clearPasswordFieldError('newPassword'); }}
+                  aria-invalid={passwordFieldError?.field === 'newPassword' || undefined}
+                  aria-describedby={passwordFieldError?.field === 'newPassword' ? 'newPassword-error' : undefined}
                   onFocus={() => setIsNewPasswordFocused(true)}
                   onBlur={() => setIsNewPasswordFocused(false)}
                   placeholder="Enter new password"
@@ -633,6 +655,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   {showNewPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
                 </button>
               </div>
+              {passwordFieldMessage('newPassword')}
             </div>
             <div>
               <label htmlFor="confirmPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
@@ -643,7 +666,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type={showConfirmPassword ? "text" : "password"}
                   id="confirmPassword"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
+                  aria-invalid={passwordFieldError?.field === 'confirmPassword' || undefined}
+                  aria-describedby={passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : undefined}
                   placeholder="Confirm new password"
                   className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                 />
@@ -657,6 +682,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   {showConfirmPassword ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
                 </button>
               </div>
+              {passwordFieldMessage('confirmPassword')}
             </div>
 
             {passwordError && <p role="alert" className="text-sm text-danger font-sans">{passwordError}</p>}

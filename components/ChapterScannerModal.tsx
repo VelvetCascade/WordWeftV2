@@ -21,6 +21,13 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState('');
     const submissionRef = useRef(false);
+    const stepHeading = useRef<HTMLHeadingElement>(null);
+    const stepContent = useRef<HTMLDivElement>(null);
+    const stepFocusRequested = useRef(false);
+    const changeStep = (next: 1 | 2) => {
+        stepFocusRequested.current = true;
+        setStep(next);
+    };
     const scanText = useMemo(() => isOpen ? characterScanText(htmlContent) : '', [isOpen, htmlContent]);
     const { candidates, selected, selectedNames, toggle, status, retry } = useCharacterSuggestions(isOpen, scanText, existingCharacters);
     const dialogRef = useDialog(isOpen, onClose, !isProcessing);
@@ -29,9 +36,17 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     // Starting a scan resets its review; refreshing the cast must keep the current step.
     useEffect(() => {
         if (!isOpen) return;
+        stepFocusRequested.current = false;
         setStep(1);
         setError('');
     }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen || !stepFocusRequested.current) return;
+        stepFocusRequested.current = false;
+        stepContent.current?.scrollTo(0, 0);
+        stepHeading.current?.focus({ preventScroll: true });
+    }, [isOpen, step]);
 
     if (!isOpen) return null;
     const addCharacters = async () => {
@@ -41,7 +56,7 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
         setError('');
         try {
             if (selected.length) await onAddCharacters(selected.map(({ name, aliases }) => ({ name, aliases })));
-            setStep(2);
+            changeStep(2);
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'The selected characters could not be added. Please try again.');
         } finally { submissionRef.current = false; setIsProcessing(false); }
@@ -51,9 +66,9 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
         <div className="ww-editor-scanner-backdrop" onMouseDown={event => event.target === event.currentTarget && !isProcessing && onClose()}>
             <div className="ww-editor-scanner" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="character-scan-title" tabIndex={-1}>
                 <header><div><span className="ww-studio-eyebrow">YOUR CHAPTER’S CAST</span><h2 id="character-scan-title"><Search size={22} aria-hidden="true" />Scan for characters</h2></div><button type="button" onClick={onClose} disabled={isProcessing} aria-label="Close character scan"><X size={21} aria-hidden="true" /></button></header>
-                <div className="ww-editor-scanner-content">
+                <div ref={stepContent} className="ww-editor-scanner-content">
                     <span className="ww-editor-scanner-step">Step {step} of 2</span>
-                    <h3 aria-live="polite">{step === 1 ? 'Review suggested characters' : 'Link character names'}</h3>
+                    <h3 ref={stepHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{step === 1 ? 'Review suggested characters' : 'Link character names'}</h3>
                     {error && <p className="ww-editor-scanner-error" role="alert"><AlertTriangle size={18} aria-hidden="true" />{error}</p>}
                     {step === 1 ? <>
                         <p>Review names found in dialogue and character actions. Only likely matches start selected; check the passage and identity before adding them.</p>
@@ -65,7 +80,7 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
                         <div className="ww-editor-scanner-result"><Link2 size={27} aria-hidden="true" /><strong>{linkResult.count} {linkResult.count === 1 ? 'mention' : 'mentions'} ready to link</strong><p>{linkResult.count ? 'Existing mentions and code stay as they are. Linking changes this draft and saves automatically.' : 'There are no plain names matching your cast. Add characters in the story guide or type @ to insert a mention yourself.'}</p></div>
                     </>}
                 </div>
-                <footer>{step === 1 ? <><button type="button" disabled={isProcessing} onClick={() => { setStep(2); setError(''); }}>Skip to linking</button><button type="button" className="ww-editor-scanner-primary" disabled={isProcessing || status !== 'ready' || (candidates.length > 0 && selected.length === 0)} onClick={addCharacters}>{isProcessing ? 'Adding…' : selected.length ? `Add ${selected.length} ${selected.length === 1 ? 'character' : 'characters'}` : 'Continue'}<ArrowRight size={17} aria-hidden="true" /></button></> : <><button type="button" onClick={() => setStep(1)}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-editor-scanner-primary" onClick={() => { if (linkResult.count) onApplyReplacedHtml(linkResult.newHtml); onClose(); }}>{linkResult.count ? `Link ${linkResult.count} ${linkResult.count === 1 ? 'mention' : 'mentions'}` : 'Done'}{linkResult.count > 0 && <Link2 size={17} aria-hidden="true" />}</button></>}</footer>
+                <footer>{step === 1 ? <><button type="button" disabled={isProcessing} onClick={() => { changeStep(2); setError(''); }}>Skip to linking</button><button type="button" className="ww-editor-scanner-primary" disabled={isProcessing || status !== 'ready' || (candidates.length > 0 && selected.length === 0)} onClick={addCharacters}>{isProcessing ? 'Adding…' : selected.length ? `Add ${selected.length} ${selected.length === 1 ? 'character' : 'characters'}` : 'Continue'}<ArrowRight size={17} aria-hidden="true" /></button></> : <><button type="button" onClick={() => changeStep(1)}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-editor-scanner-primary" onClick={() => { if (linkResult.count) onApplyReplacedHtml(linkResult.newHtml); onClose(); }}>{linkResult.count ? `Link ${linkResult.count} ${linkResult.count === 1 ? 'mention' : 'mentions'}` : 'Done'}{linkResult.count > 0 && <Link2 size={17} aria-hidden="true" />}</button></>}</footer>
             </div>
         </div>
     );
