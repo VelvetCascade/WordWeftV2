@@ -83,8 +83,12 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
             return { name: 'author', authorId: n.entityId };
         case 'NEW_COMMENT':
         case 'COMMENT_REPLY':
-        case 'AUTHOR_NEW_CHAPTER':
-            return n.metadata?.bookId ? { name: 'reader', bookId: n.metadata.bookId, chapterId: n.metadata.chapterId || n.entityId, chapterIndex: -1 } : null;
+        case 'AUTHOR_NEW_CHAPTER': {
+            const bookId = n.metadata?.bookId;
+            if (!bookId) return null;
+            const chapterId = n.metadata?.chapterId || (n.entityType === 'CHAPTER' || n.type === 'AUTHOR_NEW_CHAPTER' ? n.entityId : '');
+            return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
+        }
         case 'AUTHOR_NEW_STORY':
         case 'BOOK_UPDATE':
             return { name: 'book-details', bookId: n.entityId };

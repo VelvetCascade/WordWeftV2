@@ -1,11 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { chapterDiff, chapterMetadataChanges, changedWords, diffGroups, manuscriptLines, type ChapterSnapshot, type DiffRow } from '../utils/chapterComparison';
 import '../styles/chapter-comparison.css';
 
-function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: DiffRow[]) => React.ReactNode }) {
+function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: DiffRow[], focusRow?: number) => React.ReactNode }) {
     const [open, setOpen] = useState(false), [limit, setLimit] = useState(100);
-    return <details className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)}><summary>Show {rows.length} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
-        {open && <>{render(rows.slice(0, limit))}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={() => setLimit(value => value + 100)}>Show next {Math.min(100, rows.length - limit)} unchanged lines</button>}</>}
+    const [focusRow, setFocusRow] = useState<number>();
+    const details = useRef<HTMLDetailsElement>(null);
+    useLayoutEffect(() => {
+        if (focusRow === undefined || !open) return;
+        details.current?.querySelector<HTMLElement>('.ww-diff-row[tabindex="-1"]')?.focus();
+    }, [focusRow]);
+    return <details ref={details} className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)}><summary>Show {rows.length} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
+        {open && <>{render(rows.slice(0, limit), focusRow)}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={event => { if (event.detail === 0) setFocusRow(limit); setLimit(value => value + 100); }}>Show next {Math.min(100, rows.length - limit)} unchanged lines</button>}</>}
     </details>;
 }
 
@@ -33,7 +39,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel }: {
         }
         return result;
     }, [diff.rows]);
-    const renderRows = (rows: DiffRow[]) => rows.map((row, index) => <div className={`ww-diff-row ww-diff-${row.kind}`} key={`${row.before || '-'}:${row.after || '-'}:${index}`}>
+    const renderRows = (rows: DiffRow[], focusRow?: number) => rows.map((row, index) => <div tabIndex={index === focusRow ? -1 : undefined} className={`ww-diff-row ww-diff-${row.kind}`} key={`${row.before || '-'}:${row.after || '-'}:${index}`}>
         <span className="ww-diff-number" aria-label={row.before ? `${beforeLabel} line ${row.before}` : undefined}>{row.before || ''}</span>
         <span className="ww-diff-number" aria-label={row.after ? `${afterLabel} line ${row.after}` : undefined}>{row.after || ''}</span>
         <span className="ww-diff-sign"><span className="sr-only">{row.kind === 'add' ? 'Added: ' : row.kind === 'delete' ? 'Deleted: ' : 'Unchanged: '}</span><span aria-hidden="true">{row.kind === 'add' ? '+' : row.kind === 'delete' ? '−' : ' '}</span></span>

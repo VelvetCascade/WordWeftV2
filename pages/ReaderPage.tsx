@@ -268,18 +268,26 @@ const CommentDrawer: React.FC<{
     }, [scope]);
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
+    const openedCommentFocus = useRef<string | null>(null);
     useEffect(() => {
-        if (!isOpen || !initialCommentId || commentsLoading) return;
+        if (!isOpen || !initialCommentId) {
+            openedCommentFocus.current = null;
+            return;
+        }
+        const focusScope = JSON.stringify([chapterKey, initialCommentId]);
+        if (openedCommentFocus.current === focusScope || commentsLoading) return;
         const target = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []).find(element => element.dataset.commentId === initialCommentId);
         if (!target) return;
         // Run after the drawer's default focus on Close.
         const frame = requestAnimationFrame(() => {
+            if (!target.isConnected) return;
+            openedCommentFocus.current = focusScope;
             target.tabIndex = -1;
             target.scrollIntoView({ block: 'center' });
             target.focus({ preventScroll: true });
         });
         return () => cancelAnimationFrame(frame);
-    }, [isOpen, initialCommentId, commentsLoading, comments.length]);
+    }, [isOpen, chapterKey, initialCommentId, commentsLoading, comments]);
     if (!present) return null;
 
     const scopedComments = discussionComments(comments, scope, paragraphIndex);

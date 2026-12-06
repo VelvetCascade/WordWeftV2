@@ -399,6 +399,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         try {
             const updatedUser = await api.removeBookFromLibrary(currentUser.id, book.id);
             onUserUpdate(updatedUser);
+            setShowLibraryNudge(false);
             setIsManageShelvesModalOpen(false);
             setConfirmation(null);
         } catch (error) {
