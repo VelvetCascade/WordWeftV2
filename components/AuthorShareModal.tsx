@@ -360,6 +360,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
+    const copyAttempt = useRef(0);
     const [nativeShareError, setNativeShareError] = useState(false);
     const nativeShareAttempt = useRef(0);
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
@@ -367,7 +368,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const [cardAttempt, setCardAttempt] = useState(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
-    useEffect(() => { if (isOpen) { setCopied(false); setCopyError(''); } }, [isOpen]);
+    useEffect(() => {
+        if (isOpen) { setCopied(false); setCopyError(''); }
+        return () => { copyAttempt.current += 1; };
+    }, [isOpen, publicUrl]);
     useEffect(() => {
         if (isOpen) setNativeShareError(false);
         return () => { nativeShareAttempt.current += 1; };
@@ -400,9 +404,16 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     if (!isOpen) return null;
 
     const handleCopyLink = async () => {
+        const attempt = ++copyAttempt.current;
         setCopyError('');
-        try { await navigator.clipboard.writeText(publicUrl); setCopied(true); }
-        catch { setCopied(false); setCopyError('Your browser could not copy the link. Select the link to copy it manually.'); }
+        try {
+            await navigator.clipboard.writeText(publicUrl);
+            if (attempt === copyAttempt.current) setCopied(true);
+        } catch {
+            if (attempt !== copyAttempt.current) return;
+            setCopied(false);
+            setCopyError('Your browser could not copy the link. Select the link to copy it manually.');
+        }
     };
 
     const shareLinks = {

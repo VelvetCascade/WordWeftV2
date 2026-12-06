@@ -326,8 +326,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     </span>
                                 )}
                                 {author.location && (
-                                    <span className="flex items-center gap-1.5">
-                                        <MapPinIcon className="w-4 h-4" /> {author.location}
+                                    <span className="flex min-w-0 max-w-full items-start gap-1.5">
+                                        <MapPinIcon className="w-4 h-4 shrink-0" />
+                                        <span className="min-w-0 [overflow-wrap:anywhere]">{author.location}</span>
                                     </span>
                                 )}
                                 {website && (
@@ -555,7 +556,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     {author.location && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <MapPinIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                                            <span>{author.location}</span>
+                                            <span className="min-w-0 [overflow-wrap:anywhere]">{author.location}</span>
                                         </div>
                                     )}
                                     {website && (

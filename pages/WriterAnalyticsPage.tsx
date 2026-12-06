@@ -188,7 +188,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                                                     <th scope="row"><small>{String(row.chapterNumber).padStart(2, '0')}</small><span className="ww-funnel-chapter"><strong title={row.title}>{row.title}</strong>{!selectedBookId && <small className="ww-funnel-story" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></th>
                                                     <td>{row.reachedReaders}</td>
                                                     <td>{row.views}</td>
-                                                    <td>{formatRate(row.completionRate)}</td>
+                                                    <td>{row.reachedReaders > 0 ? formatRate(row.completionRate) : '—'}</td>
                                                     <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) && Number.isFinite(row.continuationRate) ? nextChapterReachFormat.format(row.continuationRate / 100) : '—'}</td>
                                                     <td>{row.likes} {row.likes === 1 ? 'like' : 'likes'} · {row.comments} {row.comments === 1 ? 'comment' : 'comments'}</td>
                                                 </tr>
@@ -197,7 +197,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                                     </table>
                                 </div>
                             ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
-                            {analytics.chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.</p>}
+                            {analytics.chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Finished means no recorded readers reached that chapter. Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.</p>}
                         </section>
 
                         <aside className="ww-analytics-side">

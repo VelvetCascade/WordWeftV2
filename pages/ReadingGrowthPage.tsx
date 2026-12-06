@@ -198,6 +198,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
+                        const earlierSubmitted = open && currentUser && eligible.length > 0
+                            ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{timing === 'ended' ? 'Ended' : eventTimingLabel(event.startAt, event.endAt, new Date(eventClock))}</span></div><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
                             {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
@@ -208,7 +210,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 {alreadySubmitted.length === 1 ? <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a> : <ul className="mt-2 space-y-1" aria-label="Your submitted stories">
                                     {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="break-words">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>}
-                            </> : <p>{`Publish a ${event.genre} story to submit it here.`}</p>}{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</footer>
+                            </> : <p>{`Publish a ${event.genre} story to submit it here.`}</p>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
+                                <p>Already submitted to this event</p>
+                                <ul className="mt-2 space-y-1">
+                                    {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="break-words">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
+                                </ul>
+                            </section>}{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</footer>
                         </article>;
                     })}</div>}
                 </section>
