@@ -40,7 +40,7 @@ import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderTable } from '../components/ReaderTable';
 import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
-import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
+import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 type ContentTheme = 'light' | 'dark' | 'sepia';
 type ReaderFont = 'literary' | 'modern';
@@ -561,6 +561,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [isFocusMode]);
     const [isToolbarVisible, setIsToolbarVisible] = useState(true);
     const [quietControls, setQuietControls] = useState(() => readOptionalValue('ww_reader_quiet_controls') === 'true');
+    const [canSaveQuietControls, setCanSaveQuietControls] = useState(true);
     const [discussionCommentId, setDiscussionCommentId] = useState<string | null>(null);
     const [discussionScope, setDiscussionScope] = useState<DiscussionScope>('all');
     const [isPassageToolsOpen, setIsPassageToolsOpen] = useState(false);
@@ -571,7 +572,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const pendingDiscussionResume = useRef<{ chapterId: string; commentId: string } | null>(null);
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
     const getParagraphs = useCallback(() => passageTexts, [passageTexts]);
-    useEffect(() => { writeOptionalValue('ww_reader_quiet_controls', String(quietControls)); setIsToolbarVisible(true); }, [quietControls]);
+    useEffect(() => {
+        try {
+            localStorage.setItem('ww_reader_quiet_controls', String(quietControls));
+            setCanSaveQuietControls(true);
+        } catch { setCanSaveQuietControls(false); }
+        setIsToolbarVisible(true);
+    }, [quietControls]);
 
     const [readerAccountAction, setReaderAccountAction] = useState<'bookmark' | 'follow' | null>(null);
     const readerAccountActionPending = readerAccountAction !== null;
@@ -1891,12 +1898,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <div ref={preferencesDialogRef} tabIndex={-1} className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
                 <div className="reader-settings-heading">
                     <div><span>Reading preferences</span><p role="status">{canSaveAppearance
-                        ? canSaveAtmosphere ? 'Saved automatically on this device' : 'Reading preferences apply right away.'
+                        ? canSaveAtmosphere && canSaveQuietControls ? 'Saved automatically on this device' : 'Reading preferences apply right away.'
                         : 'Appearance changes apply here, but this browser couldn’t save them.'}</p></div>
                     <button onClick={() => setIsSettingsPanelVisible(false)} aria-label="Close preferences"><XMarkIcon className="w-5 h-5" /></button>
                 </div>
                 <div className="reader-setting-grid">
-                    <div className="reader-setting-group reader-setting-group-wide"><label><input type="checkbox" checked={quietControls} onChange={event => setQuietControls(event.target.checked)} /> Quiet controls</label><p>Hide controls as you scroll down. Show reading controls or press any key to bring them back.</p></div>
+                    <div className="reader-setting-group reader-setting-group-wide"><label><input type="checkbox" checked={quietControls} onChange={event => setQuietControls(event.target.checked)} /> Quiet controls</label><p>Hide controls as you scroll down. Show reading controls or press any key to bring them back.</p>{!canSaveQuietControls && <p role="status">Quiet controls work while you read, but this browser couldn’t save that setting.</p>}</div>
                     <div className="reader-setting-group">
                         <label>Theme</label>
                         <div className="reader-theme-options">

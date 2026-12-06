@@ -88,15 +88,20 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         : totalComments ? `${commentsError ? 'At least ' : ''}${conversationStats.unanswered.toLocaleString()} unanswered ${conversationStats.unanswered === 1 ? 'conversation' : 'conversations'}`
         : 'Stories start conversations.';
     const publishedChapterCount = published.reduce((total, book) => total + book.chapters.filter(chapter => chapter.status === 'published').length, 0);
-    const recentDraft = useMemo(() => {
-        const available = allBooks.flatMap(book => book.chapters.filter(chapter => chapter.status === 'draft' || chapter.hasUnpublishedChanges).map(chapter => ({ book, chapter })));
+    const recentWriting = useMemo(() => {
         try {
             const recent = JSON.parse(localStorage.getItem(`ww:last-writing:${currentUser.id}`) || 'null');
-            const matched = available.find(item => item.book.id === recent?.bookId && item.chapter.id === recent?.chapterId);
-            if (matched) return matched;
+            if (typeof recent?.bookId === 'string' && typeof recent?.chapterId === 'string') {
+                return { bookId: recent.bookId, chapterId: recent.chapterId };
+            }
         } catch { /* The studio can still resume a server draft when browser storage is unavailable. */ }
-        return available[available.length - 1] || (drafts.length ? { book: drafts[drafts.length - 1], chapter: undefined } : undefined);
-    }, [allBooks, currentUser.id]);
+        return null;
+    }, [allBooks, currentUser.id, view]);
+    const recentDraft = useMemo(() => {
+        const available = allBooks.flatMap(book => book.chapters.filter(chapter => chapter.status === 'draft' || chapter.hasUnpublishedChanges).map(chapter => ({ book, chapter })));
+        const matched = available.find(item => item.book.id === recentWriting?.bookId && item.chapter.id === recentWriting?.chapterId);
+        return matched || available[available.length - 1] || (drafts.length ? { book: drafts[drafts.length - 1], chapter: undefined } : undefined);
+    }, [allBooks, recentWriting]);
     const storySearchQuery = normalizeStorySearch(search);
     const visibleBooks = allBooks.filter(book => (filter === 'all' || book.publicationStatus === filter) && normalizeStorySearch(book.title).includes(storySearchQuery));
     const emptyStatusFilter = !storySearchQuery && filter !== 'all' && allBooks.length > 0;
@@ -180,7 +185,10 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     };
     const renderStory = (book: Book) => {
         const latestFirst = [...book.chapters].reverse();
-        const draft = latestFirst.find(chapter => chapter.status === 'draft');
+        const lastEditedDraft = recentWriting?.bookId === book.id
+            ? book.chapters.find(chapter => chapter.id === recentWriting.chapterId && chapter.status === 'draft')
+            : undefined;
+        const draft = lastEditedDraft || latestFirst.find(chapter => chapter.status === 'draft');
         const unpublishedEdits = latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges);
         return <article key={book.id} className="ww-studio-story-row ww-arrive">
         <a className="ww-studio-story-cover" href={studioPath(book)} tabIndex={-1} aria-hidden="true"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="ww-studio-row-cover" /></a>
