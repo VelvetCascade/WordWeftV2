@@ -345,7 +345,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             ))}
           </div>
           {genreFeedback}
-          {draftGenre.length > 0 && <button type="button" className="text-sm text-accent mt-3 hover:underline" onClick={() => setDraftGenre([])}>Clear genre filter</button>}
+          {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong>{draftGenre[0]}</strong></p>
+            <button type="button" className="text-sm text-accent hover:underline" onClick={() => setDraftGenre([])}>Clear genre filter</button>
+          </div>}
         </div>
         <div className="mt-5">
           <h4 className="font-sans font-semibold mb-3 dark:text-dark-text-rich">Sort stories</h4>

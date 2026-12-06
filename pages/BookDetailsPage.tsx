@@ -690,11 +690,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
     const storySummary = book.description?.trim() || (book.summary?.trim() ? book.summary : '');
     const showChapterFinder = book.chapters.length > 12;
-    const chapterQuery = showChapterFinder ? chapterSearch.trim().toLocaleLowerCase() : '';
+    const normalizeChapterTitle = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+    const chapterQuery = showChapterFinder ? normalizeChapterTitle(chapterSearch.trim()) : '';
     const chapterNumber = Number(chapterQuery.match(/^(?:chapter\s+)?(\d+)$/)?.[1]);
     const hasChapterNumber = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
     const matchingChapters = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) =>
-        !chapterQuery || (hasChapterNumber ? index + 1 === chapterNumber : (chapter.title || '').toLocaleLowerCase().includes(chapterQuery)));
+        !chapterQuery || (hasChapterNumber ? index + 1 === chapterNumber : normalizeChapterTitle(chapter.title || '').includes(chapterQuery)));
 
     return (
         <div className="ww-story-page ww-story-v2">
