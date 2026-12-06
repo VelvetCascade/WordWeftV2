@@ -392,7 +392,20 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const hasSavedStories = allBooks.some(book => book.progress === 0);
     const hasSearchQuery = Boolean(query.trim());
     const searchMatchesOtherStatuses = activeView !== 'all' && filteredBooks.length === 0 && !!matchingShelfIds?.size;
-    const resumeBook = !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left,right) => Date.parse(allProgress[right.id]?.lastReadTimestamp ?? right.addedDate) - Date.parse(allProgress[left.id]?.lastReadTimestamp ?? left.addedDate))[0] : undefined;
+    const resumeBook = !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => book.progress > 0 && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left, right) => {
+        const leftRead = Date.parse(allProgress[left.id]?.lastReadTimestamp ?? '');
+        const rightRead = Date.parse(allProgress[right.id]?.lastReadTimestamp ?? '');
+        const leftKnown = Number.isFinite(leftRead);
+        const rightKnown = Number.isFinite(rightRead);
+        if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
+        if (leftKnown && rightKnown) return rightRead - leftRead;
+        const leftAdded = Date.parse(left.addedDate);
+        const rightAdded = Date.parse(right.addedDate);
+        const leftAddedKnown = Number.isFinite(leftAdded);
+        const rightAddedKnown = Number.isFinite(rightAdded);
+        if (leftAddedKnown !== rightAddedKnown) return rightAddedKnown ? 1 : -1;
+        return leftAddedKnown && rightAddedKnown ? rightAdded - leftAdded : 0;
+    })[0] : undefined;
     const resumeProgress = resumeBook ? allProgress[resumeBook.id] : undefined;
     const resumeIndex = resumeBook ? resumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
     const resumeChapter = resumeBook?.chapters[resumeIndex];

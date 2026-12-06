@@ -670,6 +670,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
     const [scheduleCancelTarget, setScheduleCancelTarget] = useState<{ id: string; title: string } | null>(null);
     const [scheduleCancelError, setScheduleCancelError] = useState('');
+    const [chapterStatusError, setChapterStatusError] = useState('');
     const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number } | null>(null);
 
     useEffect(() => {
@@ -703,12 +704,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const action = `chapter-status:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setChapterStatusError('');
         try {
             const updatedUser = await api.toggleChapterPublication(currentUser.id, bookId, chapterId);
             onUserUpdate(updatedUser);
             setErrorMsg(null);
+            setChapterStatusTarget(null);
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'The chapter status could not be changed.');
+            setChapterStatusError(error instanceof Error && error.message ? error.message : 'The chapter status could not be changed.');
         } finally {
             setPendingAction(null);
         }
@@ -721,6 +724,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!chapter) return;
         if (chapter.status === 'published') {
             const laterCount = book.chapters.slice(index + 1).filter(item => item.status === 'published' || item.status === 'scheduled').length;
+            setChapterStatusError('');
             setChapterStatusTarget({
                 id: chapter.id,
                 title: chapter.title,
@@ -1090,13 +1094,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 processingLabel="Updating chapters…"
                 tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}
                 isProcessing={!!chapterStatusTarget && pendingAction === `chapter-status:${chapterStatusTarget.id}`}
+                error={chapterStatusError}
                 onConfirm={() => {
-                    if (!chapterStatusTarget) return;
-                    const id = chapterStatusTarget.id;
-                    setChapterStatusTarget(null);
-                    void performChapterPublishToggle(id);
+                    if (chapterStatusTarget) void performChapterPublishToggle(chapterStatusTarget.id);
                 }}
-                onCancel={() => setChapterStatusTarget(null)}
+                onCancel={() => { setChapterStatusError(''); setChapterStatusTarget(null); }}
             />
 
             {/* Delete Chapter Confirmation */}
