@@ -134,17 +134,18 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         }
     };
 
-    // Filter notifications
+    // Search the same actor and message sentence shown in the notification.
+    const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
     const filtered = notifications.filter(n => {
         const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? !n.read : getTypeCategory(n.type) === activeFilter);
-        const matchesSearch = !searchQuery ||
-            n.message.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (n.metadata?.actorName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (n.metadata?.bookTitle || '').toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesFilter && matchesSearch;
+        if (!matchesFilter || !normalizedSearch) return matchesFilter;
+        const { actor, message } = notificationCopy(n);
+        const visibleText = [actor, message].filter(Boolean).join(' ');
+        return visibleText.toLocaleLowerCase().includes(normalizedSearch)
+            || (n.metadata?.bookTitle || '').toLocaleLowerCase().includes(normalizedSearch);
     });
 
-    const allLoadedAndRead = activeFilter === 'UNREAD' && !hasMore && !searchQuery && notifications.length > 0;
+    const allLoadedAndRead = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0;
 
     return (
         <div className="account-v2-notifications min-h-screen flex flex-col bg-gray-50 dark:bg-dark-background transition-colors duration-300 pb-20 xl:pb-0">
@@ -280,10 +281,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {hasMore ? 'No matches in the latest notifications' : searchQuery ? 'No matching notifications' : allLoadedAndRead ? 'No unread notifications' : 'No notifications yet'}
+                                {hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : allLoadedAndRead ? 'No unread notifications' : 'No notifications yet'}
                             </p>
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {hasMore ? 'Load older notifications to keep looking.' : searchQuery ? 'Try a different search term' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : "You're all caught up!"}
+                                {hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : "You're all caught up!"}
                             </p>
                             {allLoadedAndRead && <button type="button" className="ww-notification-clear-search" onClick={() => {
                                 setActiveFilter('ALL');

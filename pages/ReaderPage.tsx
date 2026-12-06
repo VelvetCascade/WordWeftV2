@@ -45,6 +45,7 @@ type ReaderFont = 'literary' | 'modern';
 type ReaderWidth = 'narrow' | 'standard' | 'wide';
 const MIN_READER_TEXT_SIZE = 12;
 const MAX_READER_TEXT_SIZE = 32;
+const MAX_READER_QUOTE_LENGTH = 280;
 const lampPointerLimit = (fine: boolean, reducedMotion: boolean) => !fine ? 'mouse' : reducedMotion ? 'motion' : null;
 
 interface ReaderPageProps {
@@ -454,6 +455,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     // Quote sharing state
     const [selectedQuote, setSelectedQuote] = useState('');
+    const [quoteLimitChapter, setQuoteLimitChapter] = useState<string | null>(null);
+    useEffect(() => {
+        if (!quoteLimitChapter) return;
+        const clearResolvedWarning = () => {
+            if ((window.getSelection()?.toString().trim().length ?? 0) <= MAX_READER_QUOTE_LENGTH) setQuoteLimitChapter(null);
+        };
+        document.addEventListener('selectionchange', clearResolvedWarning);
+        return () => document.removeEventListener('selectionchange', clearResolvedWarning);
+    }, [quoteLimitChapter]);
     const [quoteTooltipPos, setQuoteTooltipPos] = useState<{ x: number; y: number } | null>(null);
     const [shareInitialTab, setShareInitialTab] = useState<'quick' | 'story' | 'quote'>('quick');
 
@@ -874,6 +884,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const openChapterShare = () => {
         setSelectedQuote('');
+        setQuoteLimitChapter(null);
         setQuoteTooltipPos(null);
         setShareInitialTab('quick');
         setIsShareModalOpen(true);
@@ -1251,7 +1262,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onMouseUp={() => {
                     const selection = window.getSelection();
                     const text = selection?.toString().trim() || '';
-                    if (text.length >= 10 && text.length <= 280) {
+                    setQuoteLimitChapter(text.length > MAX_READER_QUOTE_LENGTH ? chapter.id : null);
+                    if (text.length >= 10 && text.length <= MAX_READER_QUOTE_LENGTH) {
                         const range = selection!.getRangeAt(0);
                         const rect = range.getBoundingClientRect();
                         setSelectedQuote(text);
@@ -1550,6 +1562,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {reportTarget && <ReportModal isOpen onClose={() => setReportTarget(null)} targetType={reportTarget.type} targetId={reportTarget.id} targetTitle={reportTarget.title} />}
 
             {/* Floating Quote Share Tooltip */}
+            {quoteLimitChapter === chapter.id && (
+                <p className="reader-quote-limit-notice" role="status">Select {MAX_READER_QUOTE_LENGTH} characters or fewer to share a quote.</p>
+            )}
             {quoteTooltipPos && selectedQuote && (
                 <button
                     style={{ position: 'absolute', left: quoteTooltipPos.x, top: quoteTooltipPos.y, transform: 'translateX(-50%)' }}

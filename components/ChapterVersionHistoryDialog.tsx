@@ -31,6 +31,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [destination, setDestination] = useState<ChapterSnapshot | null>(null);
     const [destinationLoading, setDestinationLoading] = useState(false);
     const [destinationError, setDestinationError] = useState('');
+    const [publishedUnavailable, setPublishedUnavailable] = useState(false);
     const [destinationAttempt, setDestinationAttempt] = useState(0);
     const [comparison, setComparison] = useState<ChapterRevision | null>(null);
     const [restoreTarget, setRestoreTarget] = useState<{ revision: ChapterRevision; mode: 'working-draft' | 'withdraw' } | null>(null);
@@ -60,16 +61,17 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     };
 
     useEffect(() => {
-        if (!isOpen || !comparison || compareTo === 'draft') { setDestinationLoading(false); setDestinationError(''); return; }
+        if (!isOpen || !comparison || compareTo === 'draft') { setDestinationLoading(false); setDestinationError(''); setPublishedUnavailable(false); return; }
         let active = true;
-        setDestination(null); setDestinationLoading(true); setDestinationError('');
+        setDestination(null); setDestinationLoading(true); setDestinationError(''); setPublishedUnavailable(false);
         const request = compareTo === 'published'
-            ? api.getChapterComparison(bookId, chapterId).then(result => {
-                if (!result.baseline) throw new Error('This chapter has not been published yet. Choose a saved version or the current draft.');
-                return result.baseline;
-            })
+            ? api.getChapterComparison(bookId, chapterId).then(result => result.baseline)
             : api.getChapterRevision(bookId, chapterId, compareTo);
-        request.then(value => { if (active) setDestination(value); })
+        request.then(value => {
+            if (!active) return;
+            if (compareTo === 'published' && !value) setPublishedUnavailable(true);
+            else setDestination(value);
+        })
             .catch(failure => { if (active) setDestinationError(failure instanceof Error ? failure.message : 'Could not open the comparison version.'); })
             .finally(() => { if (active) setDestinationLoading(false); });
         return () => { active = false; };
@@ -127,6 +129,10 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 </div>
                 {destinationLoading && <p role="status">Opening comparison version…</p>}
                 {destinationError && <><p role="alert">{destinationError}</p><button onClick={() => setDestinationAttempt(value => value + 1)}>Retry comparison</button></>}
+                {compareTo === 'published' && publishedUnavailable && <div>
+                    <p role="status">There’s no published version of this chapter to compare.</p>
+                    <button type="button" className="min-h-11 font-semibold underline" onClick={() => setCompareTo('draft')}>Compare with current draft</button>
+                </div>}
                 {!destinationLoading && !destinationError && (compareTo === 'draft' || destination) && <ChapterDiff before={{ ...comparison, contentWarnings: comparison.contentWarnings ?? currentContentWarnings, disclaimerNote: comparison.contentWarnings ? comparison.disclaimerNote : currentDisclaimerNote }} after={compareTo === 'draft' ? { title: currentTitle, content: currentContent, contentWarnings: currentContentWarnings, disclaimerNote: currentDisclaimerNote } : destination!} beforeLabel="Selected version" afterLabel={compareTo === 'draft' ? 'Current draft' : compareTo === 'published' ? 'Published version' : 'Comparison version'} />}
                 <div className="ww-version-restore-actions"><p>Restore replaces your working draft with the selected “Compare from” version.</p><button type="button" disabled={!!busy} onClick={() => setRestoreTarget({ revision: comparison, mode: 'working-draft' })}>Restore working draft</button><details><summary>Publication changes</summary><p>Withdrawing also makes later released chapters private and cancels their schedules.</p><button type="button" disabled={!!busy} onClick={() => setRestoreTarget({ revision: comparison, mode: 'withdraw' })}>Restore and withdraw release</button></details></div></section> : isLoading ? <div className="ww-version-empty" role="status">Loading recovery points…</div> : revisions.length ? <div className="ww-version-list">{revisions.map(revision => <article key={revision.id}><div><strong>{revision.label || revisionReasonLabel(revision.reason)}</strong><time dateTime={revision.createdAt}>{new Date(revision.createdAt).toLocaleString()}</time></div><h3>{revision.title || 'Untitled chapter'}</h3><p>{revision.plainTextPreview || 'No text in this version.'}</p><footer><span>{revision.wordCount.toLocaleString()} words</span><button type="button" onClick={() => void inspect(revision)} disabled={!!busy}>{busy === revision.id ? 'Opening…' : 'Compare and restore'}</button></footer></article>)}</div> : listError ? null : <div className="ww-version-empty">Recovery points appear as you continue editing and publishing.</div>}
             </div>

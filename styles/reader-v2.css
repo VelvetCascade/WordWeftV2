@@ -735,3 +735,11 @@
   outline: 2px solid var(--reader-accent);
   outline-offset: 3px;
 }
+
+.reader-experience.reader-v2 .reader-quote-limit-notice {
+  position: fixed; z-index: 40; inset-inline: 16px; bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
+  width: max-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 10px 14px;
+  border: 1px solid var(--reader-line); border-radius: 10px; background: var(--reader-panel-solid);
+  color: var(--reader-ink); box-shadow: var(--reader-shadow); font: 500 13px/1.5 Rubik, sans-serif;
+  text-align: center; pointer-events: none;
+}
