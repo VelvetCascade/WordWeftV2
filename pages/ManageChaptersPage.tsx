@@ -19,6 +19,7 @@ import { ArrowRight, ExternalLink, Plus, Search, Upload } from 'lucide-react';
 import '../styles/writer-experience.css';
 import { movePrivateChapter, parseImportUndo } from '../utils/writerExperience';
 import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 interface ManageChaptersPageProps {
     currentUser: User;
     bookId: string;
@@ -26,6 +27,14 @@ interface ManageChaptersPageProps {
 }
 
 type Tab = 'chapters' | 'characters' | 'scenes' | 'notes' | 'bible';
+const chapterFilters = ['all', 'draft', 'published', 'scheduled'] as const;
+type ChapterFilter = typeof chapterFilters[number];
+const isManageChapterRoute = (bookId: string) => window.location.pathname === `/write/book/${bookId}/manage` && !['characters', 'scenes', 'notes', 'bible'].includes(new URLSearchParams(window.location.search).get('tab') || '');
+function readChapterControls(bookId: string, ownerId: string): { search: string; filter: ChapterFilter } {
+    const saved = readHistoryState().wordWeftStudioChapterControls;
+    if (!isManageChapterRoute(bookId) || saved?.bookId !== bookId || saved?.ownerId !== ownerId) return { search: '', filter: 'all' };
+    return { search: typeof saved.search === 'string' ? saved.search : '', filter: chapterFilters.includes(saved.filter) ? saved.filter : 'all' };
+}
 
 const RATING_SEVERITY: Record<AgeRating, number> = {
     'ALL_AGES': 0,
@@ -609,8 +618,23 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); }, [importUndoKey]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
-    const [chapterSearch, setChapterSearch] = useState('');
-    const [chapterFilter, setChapterFilter] = useState<'all' | 'draft' | 'published' | 'scheduled'>('all');
+    const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
+    useEffect(() => {
+        const restore = () => {
+            if (isManageChapterRoute(bookId)) setChapterControls(readChapterControls(bookId, currentUser.id));
+        };
+        restore();
+        window.addEventListener('wordweft:navigate', restore);
+        window.addEventListener('popstate', restore);
+        return () => {
+            window.removeEventListener('wordweft:navigate', restore);
+            window.removeEventListener('popstate', restore);
+        };
+    }, [bookId, currentUser.id]);
+    const changeChapterControls = (search: string, filter: ChapterFilter) => {
+        setChapterControls({ search, filter });
+        if (isManageChapterRoute(bookId)) updateHistoryState({ wordWeftStudioChapterControls: { bookId, ownerId: currentUser.id, search, filter } });
+    };
     const [showPublishStoryDialog, setShowPublishStoryDialog] = useState(false);
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
@@ -901,7 +925,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount} of {book.chapters.length} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => setChapterFilter(event.target.value as typeof chapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => changeChapterControls(event.target.value, chapterFilter)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
                         <div className="ww-manage-chapter-list">
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
                                 <ChapterListItem
@@ -931,7 +955,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => { setChapterSearch(''); setChapterFilter('all'); }}>Show all chapters</button></div>}
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => changeChapterControls('', 'all')}>Show all chapters</button></div>}
                     </section>
                 )}
 
