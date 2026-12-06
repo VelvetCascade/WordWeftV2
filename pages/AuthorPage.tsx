@@ -17,6 +17,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ReportModal } from '../components/ReportModal';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
+import { navigatePath } from '../utils/navigation';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
 import { authorRating, countLabel } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
@@ -416,13 +417,18 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <div className="flex flex-wrap gap-2 mb-8">
                                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider self-center mr-2">Writes in:</span>
                                 {bookStats.genres.map(g => (
-                                    <button
+                                    <a
                                         key={g}
-                                        onClick={() => window.location.hash = `/genre/${encodeURIComponent(g)}`}
+                                        href={`/genre/${encodeURIComponent(g)}`}
+                                        onClick={event => {
+                                            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                            event.preventDefault();
+                                            navigatePath(event.currentTarget.getAttribute('href')!);
+                                        }}
                                         className="text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
                                     >
                                         {g}
-                                    </button>
+                                    </a>
                                 ))}
                             </div>
                         )}

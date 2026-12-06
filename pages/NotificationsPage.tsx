@@ -219,10 +219,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     </div>
                     <div className="flex flex-wrap gap-2">
                         <button
-                                disabled={isMarkingAllRead || unreadCount === 0}
+                                aria-disabled={isMarkingAllRead || unreadCount === 0}
                                 aria-busy={isMarkingAllRead}
-                                onClick={onMarkAllRead}
-                                className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md"
+                                tabIndex={isMarkingAllRead || unreadCount === 0 ? -1 : 0}
+                                onClick={() => {
+                                    if (!isMarkingAllRead && unreadCount > 0) onMarkAllRead();
+                                }}
+                                className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:hover:bg-accent aria-disabled:hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 <CheckCheck size={17} aria-hidden="true" /> {isMarkingAllRead ? 'Marking as read…' : unreadCount ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
                             </button>

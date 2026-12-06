@@ -36,6 +36,7 @@ import { usePresence } from '../hooks/usePresence';
 import { ReaderPlaceholder } from '../components/ContentPlaceholder';
 import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderTable } from '../components/ReaderTable';
 import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
@@ -504,6 +505,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const [readerAccountAction, setReaderAccountAction] = useState<'bookmark' | 'follow' | null>(null);
     const readerAccountActionPending = readerAccountAction !== null;
+    const [readerLibraryRemoval, setReaderLibraryRemoval] = useState<{ bookId: string; userId: string } | null>(null);
+    const [readerLibraryRemovalError, setReaderLibraryRemovalError] = useState('');
+    const readerLibraryRemovalTrigger = useRef<HTMLButtonElement | null>(null);
+    const readerLibraryRemovalDialog = useRef<HTMLDivElement>(null);
+    const dismissReaderLibraryRemoval = () => {
+        setReaderLibraryRemoval(null);
+        setReaderLibraryRemovalError('');
+        requestAnimationFrame(() => readerLibraryRemovalTrigger.current?.focus({ preventScroll: true }));
+    };
     const [chapterLikeSaving, setChapterLikeSaving] = useState(false);
     const [readerActionError, setReaderActionError] = useState('');
     const [chapterLikeError, setChapterLikeError] = useState('');
@@ -1150,25 +1160,40 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     };
 
-    const handleToggleBookmark = async () => {
+    const handleToggleBookmark = async (opener?: HTMLButtonElement | null, removalConfirmed = false) => {
         if (!book) return;
         if (!currentUser) {
             handleAuthenticate('login');
             return;
         }
         if (readerAccountActionPending) return;
-        const nextState = !isBookmarked;
+        if (isBookmarked && !removalConfirmed) {
+            readerLibraryRemovalTrigger.current = opener ?? null;
+            setReaderLibraryRemovalError('');
+            setReaderLibraryRemoval({ bookId: book.id, userId: currentUser.id });
+            return;
+        }
+        if (removalConfirmed && (readerLibraryRemoval?.bookId !== book.id || readerLibraryRemoval.userId !== currentUser.id)) return;
+        const nextState = !removalConfirmed;
         setReaderActionError('');
+        setReaderLibraryRemovalError('');
         setOptimisticBookmarked(nextState);
         setReaderAccountAction('bookmark');
         try {
-            const updatedUser = await api.toggleBookInLibrary(currentUser.id, book);
+            const updatedUser = removalConfirmed
+                ? await api.removeBookFromLibrary(currentUser.id, book.id)
+                : await api.toggleBookInLibrary(currentUser.id, book);
             onUserUpdate(updatedUser);
             setOptimisticBookmarked(null);
+            if (removalConfirmed) dismissReaderLibraryRemoval();
         } catch (error) {
             console.error('Unable to update bookmark', error);
             setOptimisticBookmarked(null);
-            setReaderActionError(error instanceof Error ? error.message : 'Your library could not be updated.');
+            const message = error instanceof Error ? error.message : 'Your library could not be updated.';
+            if (removalConfirmed) {
+                setReaderLibraryRemovalError(message);
+                requestAnimationFrame(() => readerLibraryRemovalDialog.current?.querySelector<HTMLButtonElement>('[data-dialog-focus]')?.focus({ preventScroll: true }));
+            } else setReaderActionError(message);
         } finally {
             setReaderAccountAction(null);
         }
@@ -1482,7 +1507,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <strong>{chapter.title}</strong>
                     </div>
                     <div className="reader-header-actions">
-                        <button onClick={handleToggleBookmark} disabled={readerAccountActionPending} className={isBookmarked ? 'reader-action-active' : ''} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
+                        <button onClick={event => void handleToggleBookmark(event.currentTarget)} disabled={readerAccountActionPending} className={isBookmarked ? 'reader-action-active' : ''} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
                             {isBookmarked ? <BookmarkIconSolid className="w-5 h-5 text-accent" /> : <BookmarkIcon className="w-5 h-5" />}
                         </button>
                         <button onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes"><span className="reader-aa">Aa</span></button>
@@ -1495,7 +1520,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 </div>
             </header>
 
-            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(); }} disabled={readerAccountActionPending} aria-busy={!!bookmarkPendingLabel}><BookmarkIcon className="w-5 h-5" />{bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save to library' : isBookmarked ? 'Remove from library' : 'Save to library')}</button><button onClick={() => { setIsReaderMoreOpen(false); setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button><button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button></div></div>}
+            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(moreActionsTriggerRef.current); }} disabled={readerAccountActionPending} aria-busy={!!bookmarkPendingLabel}><BookmarkIcon className="w-5 h-5" />{bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save to library' : isBookmarked ? 'Remove from library' : 'Save to library')}</button><button onClick={() => { setIsReaderMoreOpen(false); setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button><button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button></div></div>}
 
             {isFocusMode && (
                 <button ref={exitFocusModeRef} className="reader-focus-exit" onClick={() => setIsFocusMode(false)}>
@@ -1832,6 +1857,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 characters={characters}
                 knownRevision={knownBibleRevision}
             />
+
+            <div ref={readerLibraryRemovalDialog}>
+                <ConfirmDialog isOpen={readerLibraryRemoval?.bookId === book.id && readerLibraryRemoval.userId === currentUser?.id}
+                    title="Remove this story from your Library?"
+                    message={`“${book.title}” will be removed from your Library and every shelf where you saved it.`}
+                    confirmLabel="Remove from Library" processingLabel="Removing…"
+                    isProcessing={readerAccountAction === 'bookmark'} error={readerLibraryRemovalError}
+                    onCancel={dismissReaderLibraryRemoval} onConfirm={() => void handleToggleBookmark(null, true)}
+                />
+            </div>
 
             <ShareModal 
                 isOpen={isShareModalOpen} 
