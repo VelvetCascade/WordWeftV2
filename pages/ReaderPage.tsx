@@ -309,6 +309,7 @@ const CommentDrawer: React.FC<{
     const missingLinkedComment = !!initialCommentId && commentsConfirmed && !commentsLoading && !commentsError
         && !comments.some(comment => comment.id === initialCommentId);
     const missingLinkedCommentRef = useRef<HTMLParagraphElement>(null);
+    const discussionCloseButton = useRef<HTMLButtonElement>(null);
     useEffect(() => {
         if (!isOpen || !initialCommentId) {
             openedCommentFocus.current = null;
@@ -323,6 +324,11 @@ const CommentDrawer: React.FC<{
         const frame = requestAnimationFrame(() => {
             if (!target.isConnected) return;
             openedCommentFocus.current = focusScope;
+            const active = document.activeElement;
+            const dialog = dialogRef.current;
+            // Default Close focus means the reader is still waiting. Leave a
+            // deliberately focused scope, composer, or existing thread alone.
+            if (active && dialog?.contains(active) && active !== dialog && active !== discussionCloseButton.current && active !== target) return;
             target.tabIndex = -1;
             target.scrollIntoView({ block: 'center' });
             target.focus({ preventScroll: true });
@@ -365,7 +371,7 @@ const CommentDrawer: React.FC<{
                         </h3>
                         <p id="reader-thread-chapter" className="break-words text-xs">{chapterTitle}</p>
                     </div>
-                    <button className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
+                    <button ref={discussionCloseButton} className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
                 <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length})</button>)}</nav>

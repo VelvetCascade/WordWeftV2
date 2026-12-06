@@ -311,7 +311,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return [...filtered].sort((left, right) => {
             if (sort === 'title') return left.title.localeCompare(right.title);
             if (sort === 'progress') return right.progress - left.progress;
-            return new Date(right.addedDate || 0).getTime() - new Date(left.addedDate || 0).getTime();
+            const leftAdded = new Date(left.addedDate ?? '').getTime();
+            const rightAdded = new Date(right.addedDate ?? '').getTime();
+            const leftKnown = Number.isFinite(leftAdded);
+            const rightKnown = Number.isFinite(rightAdded);
+            if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
+            return leftKnown && rightKnown ? rightAdded - leftAdded : 0;
         });
     }, [booksByView, activeView, matchingShelfIds, sort]);
 
