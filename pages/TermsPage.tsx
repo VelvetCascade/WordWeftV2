@@ -23,12 +23,12 @@ export const TermsPage: React.FC = () => {
                 </div>
             </header>
             <main className="wv-support-shell wv-legal-layout">
-                <aside className="wv-policy-nav">
+                <aside id="terms-contents" className="wv-policy-nav scroll-mt-32">
                     <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks /></nav>
                     <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="Terms sections"><TermsLinks /></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
-                    <LegalTermsContent />
+                    <LegalTermsContent contentsId="terms-contents" />
                     <nav className="wv-policy-related" aria-label="Related policies"><a href="/privacy" className="wv-button">Privacy Policy <ArrowRight size={18} /></a><a href="/safety" className="wv-button wv-button-plain">Safety & Content Rules <ArrowRight size={18} /></a></nav>
                 </article>
             </main>

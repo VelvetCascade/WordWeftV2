@@ -826,7 +826,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
 
             if (event.key.toLowerCase() === 'f') {
-                setIsFocusMode(mode => !mode);
+                if (!event.repeat) setIsFocusMode(mode => !mode);
             } else if (event.key === 'Escape') {
                 const quoteAnchor = quoteSelectionAnchorRef.current;
                 if (quoteAnchor) {

@@ -198,6 +198,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             setIndex(value => value + 1);
         } else {
             const nextSeen = appendSeenStory(seen, current.bookId);
+            // The reader explicitly dismissed this opening. Don't reveal it again
+            // or persist it as a resume target if fetching the next batch fails.
+            setCards([]);
+            setIndex(0);
             void loadFeed(nextSeen);
         }
     }, [current, loadFeed, rememberSeen, remaining, seen]);

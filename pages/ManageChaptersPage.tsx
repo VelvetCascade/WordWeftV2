@@ -445,25 +445,27 @@ const ImportCharacterReviewDialog: React.FC<{
     candidates: string[];
     embeddedImages: number;
     uploadedImages: number;
+    retryNotice?: string;
     isSaving: boolean;
     onClose: () => void;
     onCreate: (names: string[]) => void;
-}> = ({ candidates, embeddedImages, uploadedImages, isSaving, onClose, onCreate }) => {
+}> = ({ candidates, embeddedImages, uploadedImages, retryNotice, isSaving, onClose, onCreate }) => {
     const [selected, setSelected] = useState<string[]>([]);
     const dialogRef = useDialog(true, onClose, !isSaving);
-    useEffect(() => setSelected([]), [candidates]);
+    useEffect(() => setSelected(previous => retryNotice ? previous.filter(name => candidates.includes(name)) : []), [candidates, retryNotice]);
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving) onClose(); }}>
             <section ref={dialogRef} tabIndex={-1} className="ww-studio-dialog w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-dark-surface sm:rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="import-review-title">
                 <h3 id="import-review-title" className="text-xl font-bold text-text-rich dark:text-dark-text-rich">Import complete</h3>
                 <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">
                     {uploadedImages > 0 ? `${uploadedImages} of ${embeddedImages} embedded images were placed in the imported chapters. ` : ''}
-                    We also found names that may be characters. Choose any you want to add to the story bible.
+                    {retryNotice ? 'Choose which remaining names to retry. Your imported chapters are already saved.' : 'We also found names that may be characters. Choose any you want to add to the story bible.'}
                 </p>
+                {retryNotice && <p role="alert" className="ww-studio-alert mt-3">{retryNotice}</p>}
                 <div className="ww-import-review-candidates my-5 max-h-64 space-y-2 overflow-y-auto">
                     {candidates.map(name => (
                         <label key={name} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 dark:border-dark-border">
-                            <input type="checkbox" checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
+                            <input type="checkbox" disabled={isSaving} checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
                             <span className="font-semibold text-text-rich dark:text-dark-text-rich">{name}</span>
                         </label>
                     ))}
@@ -582,7 +584,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [importPercent, setImportPercent] = useState(0);
     const [importElapsedSeconds, setImportElapsedSeconds] = useState(0);
     const [importNotice, setImportNotice] = useState('');
-    const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number } | null>(null);
+    const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number; retryNotice?: string; addedSoFar?: number } | null>(null);
     const [isCreatingImportedCharacters, setIsCreatingImportedCharacters] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
     const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string } | null>(null);
@@ -822,13 +824,21 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     };
 
     const createImportedCharacters = async (names: string[]) => {
-        if (isCreatingImportedCharacters || names.length === 0) return;
+        if (isCreatingImportedCharacters || !importReview) return;
+        const requested = names.filter(name => importReview.candidates.includes(name));
+        if (requested.length === 0) return;
         setIsCreatingImportedCharacters(true);
-        const results = await Promise.allSettled(names.map(name => api.createCharacter({ bookId, name, role: 'Secondary' })));
-        const created = results.filter(result => result.status === 'fulfilled').length;
-        const failed = results.length - created;
-        setImportReview(null);
-        setImportNotice(`${created} ${created === 1 ? 'character' : 'characters'} added to the story bible.${failed ? ` ${failed} could not be added; you can add them manually from Characters.` : ''}`);
+        const results = await Promise.allSettled(requested.map(name => api.createCharacter({ bookId, name, role: 'Secondary' })));
+        const failedNames = requested.filter((_, index) => results[index].status === 'rejected');
+        const addedSoFar = (importReview.addedSoFar ?? 0) + requested.length - failedNames.length;
+        const addedCopy = `${addedSoFar} ${addedSoFar === 1 ? 'character' : 'characters'} added to the story bible.`;
+        if (failedNames.length) {
+            setImportReview({ ...importReview, candidates: failedNames, addedSoFar, retryNotice: `${addedCopy} ${failedNames.length} could not be added.` });
+            setImportNotice(`${addedCopy} ${failedNames.length} could not be added; you can also add them from Characters.`);
+        } else {
+            setImportReview(null);
+            setImportNotice(addedCopy);
+        }
         setIsCreatingImportedCharacters(false);
     };
 
@@ -941,6 +951,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     candidates={importReview.candidates}
                     embeddedImages={importReview.embeddedImages}
                     uploadedImages={importReview.uploadedImages}
+                    retryNotice={importReview.retryNotice}
                     isSaving={isCreatingImportedCharacters}
                     onClose={() => setImportReview(null)}
                     onCreate={createImportedCharacters}
