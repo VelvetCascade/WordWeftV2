@@ -732,3 +732,21 @@
 .footnote-popup[data-keyboard-entry]:focus { outline: 2px solid var(--reader-accent, currentColor); outline-offset: 3px; }
 
 .reader-experience.reader-v2 .reader-comment-block[data-quote-return-focus]:focus { outline: 2px solid var(--reader-accent); outline-offset: 4px; }
+
+/* A keyboard-focused reveal has an explicit affordance without shifting prose. */
+.reader-experience.reader-v2 .spoiler-text[data-revealed='true']:focus-visible::after {
+  content: 'Hide spoiler';
+  position: absolute;
+  z-index: 5;
+  inset-inline-start: 0;
+  bottom: calc(100% + 4px);
+  display: block;
+  white-space: nowrap;
+  pointer-events: none;
+  border-radius: 5px;
+  padding: 4px 7px;
+  background: var(--reader-panel-solid);
+  color: var(--reader-ink);
+  border: 1px solid var(--reader-line);
+  font: 600 11px/1.3 Rubik, sans-serif;
+}

@@ -355,7 +355,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleSaveShelves = async () => {
-        if (!currentUser) return;
+        if (!currentUser || isSavingShelves) return;
         setIsSavingShelves(true);
         try {
             setShelfError('');
@@ -888,13 +888,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         </div>
 
                         <p className="ww-shelf-help">Private shelves are visible only to you. Public shelves appear on your public profile.</p>
-                        <div className="ww-shelf-picker-tools"><label>Find a shelf<input type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} /></label><label>Sort shelves<select value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
+                        <div className="ww-shelf-picker-tools"><label>Find a shelf<input type="search" disabled={isSavingShelves} value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
                         <div className="space-y-3 max-h-60 overflow-y-auto mb-6 pr-2">
                             {!pickerShelves.length && <p>{shelfQuery ? 'No matching shelves.' : 'Create your first shelf below.'}</p>}
                             {pickerShelves.map(shelf => (
                                 <label key={shelf.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-dark-surface-alt cursor-pointer transition-colors border border-transparent hover:border-gray-200 dark:hover:border-dark-border">
                                     <input
                                         type="checkbox"
+                                        disabled={isSavingShelves}
                                         checked={selectedShelfIds.has(shelf.id)}
                                         onChange={(e) => {
                                             const newSet = new Set(selectedShelfIds);
@@ -910,7 +911,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             ))}
                         </div>
 
-                        <details className="ww-shelf-inline-create"><summary>New shelf</summary><label>Shelf name<input maxLength={100} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><fieldset><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!newShelfName.trim() || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
+                        <details className="ww-shelf-inline-create"><summary>New shelf</summary><label>Shelf name<input maxLength={100} disabled={isSavingShelves} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><fieldset disabled={isSavingShelves}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!newShelfName.trim() || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
+                        {isSavingShelves && <p role="status" className="ww-shelf-help">Wait for this change to finish before editing your shelves.</p>}
                         {shelfError && <p role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
                         {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
                             Saving will show this story on your public profile in {newlySelectedPublicShelves.map(shelf => `“${shelf.name}”`).join(', ')}.
@@ -925,7 +927,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             </button>
                             <button
                                 onClick={() => { setIsManageShelvesModalOpen(false); setConfirmation('library'); }}
-                                disabled={pendingAction === 'remove-library'}
+                                disabled={isSavingShelves || pendingAction === 'remove-library'}
                                 className="w-full py-2.5 font-bold text-danger bg-danger/10 hover:bg-danger/20 rounded-xl transition-colors text-sm"
                             >
                                 Remove from Library

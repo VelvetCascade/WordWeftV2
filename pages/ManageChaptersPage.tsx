@@ -336,13 +336,14 @@ const ConfirmDialog: React.FC<{
     title: string;
     message: string;
     confirmLabel?: string;
+    cancelLabel?: string;
     processingLabel?: string;
     isProcessing?: boolean;
     tone?: 'danger' | 'warning' | 'primary';
     error?: string;
     onConfirm: () => void;
     onCancel: () => void;
-}> = ({ isOpen, title, message, confirmLabel = 'Delete', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', error, onConfirm, onCancel }) => {
+}> = ({ isOpen, title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', error, onConfirm, onCancel }) => {
     const dialogRef = useDialog(isOpen, onCancel, !isProcessing);
     if (!isOpen) return null;
     return (
@@ -352,7 +353,7 @@ const ConfirmDialog: React.FC<{
                 <p className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
                 {error && <p role="alert" className="ww-studio-alert">{error}</p>}
                 <div className="flex justify-end gap-3">
-                    <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">Cancel</button>
+                    <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">{cancelLabel}</button>
                     <button
                         onClick={onConfirm}
                         disabled={isProcessing}
@@ -640,6 +641,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
+    const [scheduleCancelTarget, setScheduleCancelTarget] = useState<{ id: string; title: string } | null>(null);
+    const [scheduleCancelError, setScheduleCancelError] = useState('');
     const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number } | null>(null);
 
     useEffect(() => {
@@ -707,12 +710,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const action = `chapter-status:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setScheduleCancelError('');
         try {
             const updatedUser = await api.cancelChapterSchedule(bookId, chapterId);
             onUserUpdate(updatedUser);
+            setScheduleCancelTarget(null);
             setErrorMsg(null);
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'Could not cancel this schedule.');
+            setScheduleCancelError(error instanceof Error ? error.message : 'Could not cancel this schedule.');
         } finally {
             setPendingAction(null);
         }
@@ -949,7 +954,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     index={book.chapters.indexOf(chapter)}
                                     isBusy={pendingAction !== null}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
-                                    onCancelSchedule={() => handleCancelSchedule(chapter.id)}
+                                    onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapter.title }); }}
                                     onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapter.title }); }}
                                     onShare={() => setShareChapter(chapter)}
                                     onDuplicate={() => performChapterAction(chapter.id)}
@@ -1070,6 +1075,19 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 error={deleteChapterError}
                 isProcessing={!!deleteChapterTarget && pendingAction === `delete-chapter:${deleteChapterTarget.id}`}
                 processingLabel="Deleting chapter…"
+            />
+
+            <ConfirmDialog
+                isOpen={!!scheduleCancelTarget}
+                title="Cancel this chapter’s release?"
+                message={`“${scheduleCancelTarget?.title || 'This chapter'}” returns to a private draft. Its text stays saved and you can choose a new release time later.`}
+                cancelLabel="Keep schedule"
+                confirmLabel="Cancel scheduled release"
+                processingLabel="Cancelling release…"
+                isProcessing={!!scheduleCancelTarget && pendingAction === `chapter-status:${scheduleCancelTarget.id}`}
+                error={scheduleCancelError}
+                onConfirm={() => { if (scheduleCancelTarget) void handleCancelSchedule(scheduleCancelTarget.id); }}
+                onCancel={() => { setScheduleCancelTarget(null); setScheduleCancelError(''); }}
             />
 
             {/* Delete Book Confirmation */}
