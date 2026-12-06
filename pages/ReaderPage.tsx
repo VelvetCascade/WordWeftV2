@@ -204,6 +204,10 @@ const CommentDrawer: React.FC<{
     const submitError = failedSubmit?.draftKey === draftKey ? failedSubmit.message : '';
     const dialogRef = useDialog(isOpen, onClose);
     const chapterScopeButtonRef = useRef<HTMLButtonElement>(null);
+    const discussionResultsRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        if (discussionResultsRef.current) discussionResultsRef.current.scrollTop = 0;
+    }, [scope]);
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
     useEffect(() => {
@@ -249,7 +253,7 @@ const CommentDrawer: React.FC<{
                 </div>
 
                 <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? paragraphIndex : null).length})</button>)}</nav>
-                <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                <div ref={discussionResultsRef} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                     {paragraphText && (
                         <div className="reader-passage-context p-3 rounded-lg border-l-4 text-sm italic mb-6">
                             "{paragraphText.substring(0, 150)}{paragraphText.length > 150 ? '...' : ''}"

@@ -58,7 +58,7 @@ export function useDialog(open: boolean, onClose: () => void, dismissible = true
       (preferred || controls()[0] || ref.current)?.focus({ preventScroll: true });
     });
     const keydown = (event: KeyboardEvent) => {
-      if (dialogStack[dialogStack.length - 1] !== identity) return;
+      if (dialogStack[dialogStack.length - 1] !== identity || event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape' && dismissibleRef.current) { event.preventDefault(); closeRef.current(); }
       if (event.key !== 'Tab') return;
       const items = controls();

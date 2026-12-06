@@ -570,6 +570,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const importUndoKey = `ww:import-undo:${currentUser.id}:${bookId}`;
     const [undoImport, setUndoImport] = useState<{ importId: string; count: number } | null>(() => { try { return parseImportUndo(JSON.parse(readOptionalSessionValue(importUndoKey) || 'null')); } catch { return null; } });
     const [showUndoImport, setShowUndoImport] = useState(false);
+    const [undoImportError, setUndoImportError] = useState('');
     useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); }, [importUndoKey]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -753,8 +754,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const undoManuscript = async () => {
         if (!undoImport || pendingAction) return;
         setPendingAction('undo-import');
+        setUndoImportError('');
         try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
-        catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The import could not be undone.'); setShowUndoImport(false); }
+        catch (failure) { setUndoImportError(failure instanceof Error ? failure.message : 'The import could not be undone.'); }
         finally { setPendingAction(null); }
     };
     const handleManuscriptImport = async (file?: File) => {
@@ -834,7 +836,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {importNotice && <div className="ww-manage-import-notice" role="status">{importNotice}</div>}
-            {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => setShowUndoImport(true)} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
+            {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
 
             <div className="ww-manage-workspace">
                 <nav className="ww-manage-tabs" aria-label="Story workspace">
@@ -913,7 +915,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             />
 
             {stagedImport && <ManuscriptPreflightDialog file={stagedImport.file} preview={stagedImport.preview} error={stagedImport.error} onClose={cancelPreflight} onRetry={() => prepareManuscriptImport(stagedImport.file)} onConfirm={() => { const file = stagedImport.file; cancelPreflight(); void handleManuscriptImport(file); }} />}
-            <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove all ${undoImport?.count || 0} chapters from this import? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} onConfirm={undoManuscript} onCancel={() => setShowUndoImport(false)} />
+            <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove all ${undoImport?.count || 0} chapters from this import? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} error={undoImportError} onConfirm={undoManuscript} onCancel={() => { setUndoImportError(''); setShowUndoImport(false); }} />
             {importReview && (
                 <ImportCharacterReviewDialog
                     candidates={importReview.candidates}

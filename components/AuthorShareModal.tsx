@@ -1,5 +1,5 @@
 import { useDialog } from '../hooks/useDialog';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { authorShareUrl } from '../utils/shareLinks';
 import type { User, Book } from '../types';
 import { ShareIcon, XMarkIcon, DocumentDuplicateIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
@@ -361,6 +361,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
+    const [cardStatus, setCardStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [cardAttempt, setCardAttempt] = useState(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
     useEffect(() => { if (isOpen) { setCopied(false); setCopyError(''); } }, [isOpen]);
@@ -368,14 +370,23 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const shareTitle = `${author.name} on WordWeft`;
     const shareText = `Discover ${author.name}'s stories on WordWeft!`;
 
-    const drawPoster = useCallback(async () => {
-        if (!canvasRef.current || activeTab !== 'card') return;
-        await drawAuthorPoster(canvasRef.current, author, authorBooks);
-    }, [author, authorBooks, activeTab]);
-
     useEffect(() => {
-        if (isOpen && activeTab === 'card') drawPoster();
-    }, [isOpen, drawPoster, activeTab]);
+        const canvas = canvasRef.current;
+        setCardStatus('loading');
+        if (!isOpen || activeTab !== 'card' || !canvas) return;
+        let active = true;
+        const draftCanvas = document.createElement('canvas');
+        drawAuthorPoster(draftCanvas, author, authorBooks).then(() => {
+            if (!active) return;
+            canvas.width = draftCanvas.width;
+            canvas.height = draftCanvas.height;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Card preview unavailable');
+            context.drawImage(draftCanvas, 0, 0);
+            setCardStatus('ready');
+        }).catch(() => { if (active) setCardStatus('error'); });
+        return () => { active = false; };
+    }, [isOpen, activeTab, author, authorBooks, cardAttempt]);
 
     const dialogRef = useDialog(isOpen, onClose);
 
@@ -409,7 +420,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     };
 
     const handleDownloadCanvas = async () => {
-        if (!canvasRef.current) return;
+        if (!canvasRef.current || cardStatus !== 'ready') return;
         setIsGenerating(true);
         try {
             const dataUrl = canvasRef.current.toDataURL('image/png');
@@ -513,6 +524,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 Download a beautiful portfolio card.
                             </p>
 
+                            {cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button type="button" className="font-semibold underline" onClick={() => setCardAttempt(value => value + 1)}>Try again</button></p>}
                             {/* Canvas Preview */}
                             <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
                                 <canvas
@@ -524,10 +536,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
 
                             <button
                                 onClick={handleDownloadCanvas}
-                                disabled={isGenerating}
+                                disabled={isGenerating || cardStatus !== 'ready'}
                                 className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
                             >
-                                {isGenerating ? 'Generating...' : 'Download Card'}
+                                {isGenerating ? 'Generating...' : cardStatus === 'loading' ? 'Preparing card…' : 'Download Card'}
                             </button>
                         </div>
                     )}
