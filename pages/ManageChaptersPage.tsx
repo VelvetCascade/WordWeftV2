@@ -578,6 +578,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [showPublishCelebration, setShowPublishCelebration] = useState(false);
     const [bookShareOpen, setBookShareOpen] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
+    const importProgressDialog = useDialog(isImporting, () => {}, false);
+    const importReturnHeading = useRef<HTMLHeadingElement>(null);
+    const importHadProgress = useRef(false);
     const isImportingRef = useRef(false);
     const releaseImportNavigationLockRef = useRef<null | (() => void)>(null);
     const [importFileName, setImportFileName] = useState('');
@@ -586,6 +589,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [importElapsedSeconds, setImportElapsedSeconds] = useState(0);
     const [importNotice, setImportNotice] = useState('');
     const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number; retryNotice?: string; addedSoFar?: number } | null>(null);
+    useEffect(() => {
+        if (isImporting) {
+            importHadProgress.current = true;
+            return;
+        }
+        if (!importHadProgress.current) return;
+        importHadProgress.current = false;
+        if (!importReview) importReturnHeading.current?.focus({ preventScroll: true });
+    }, [isImporting, importReview]);
     const [isCreatingImportedCharacters, setIsCreatingImportedCharacters] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
     const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string } | null>(null);
@@ -864,7 +876,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         <div className="ww-manage-book-page">
             <header className="ww-studio-pagehead ww-manage-heading">
                 <span className="ww-studio-eyebrow">{activeTab === 'chapters' ? 'Your story' : book.title}</span>
-                <div><div><h1>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
+                <div><div><h1 ref={importReturnHeading} tabIndex={-1}>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {importNotice && <div className="ww-manage-import-notice" role="status">{importNotice}</div>}
@@ -961,8 +973,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             )}
 
             {isImporting && (
-                <div className="ww-import-progress-overlay" role="dialog" aria-modal="true" aria-labelledby="import-progress-title" aria-describedby="import-progress-detail">
-                    <div className="ww-import-progress-card" aria-busy="true">
+                <div className="ww-import-progress-overlay">
+                    <div ref={importProgressDialog} tabIndex={-1} className="ww-import-progress-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white" role="dialog" aria-modal="true" aria-labelledby="import-progress-title" aria-describedby="import-progress-detail" aria-busy="true">
                         <div className="ww-import-progress-mark" aria-hidden="true">
                             <span /><span /><span />
                         </div>

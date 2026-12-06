@@ -37,7 +37,7 @@ import { ReaderPlaceholder } from '../components/ContentPlaceholder';
 import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ReaderTable } from '../components/ReaderTable';
-import { authoredPassageTexts, discussionComments, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
+import { authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 type ContentTheme = 'light' | 'dark' | 'sepia';
@@ -461,10 +461,6 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerEntryQueryRef = useRef<URLSearchParams | null>(null);
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
     const getParagraphs = useCallback(() => passageTexts, [passageTexts]);
-    const findPassageTexts = useMemo(
-        () => isPassageToolsOpen ? authoredPassageTexts(chapterContent?.content ?? '', true) : [],
-        [chapterContent?.content, isPassageToolsOpen],
-    );
     useEffect(() => { writeOptionalValue('ww_reader_quiet_controls', String(quietControls)); setIsToolbarVisible(true); }, [quietControls]);
 
     const [readerAccountAction, setReaderAccountAction] = useState<'bookmark' | 'follow' | null>(null);
@@ -486,6 +482,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [activeParagraphIndex, setActiveParagraphIndex] = useState<number | null>(null);
     const [revealedCommentIndex, setRevealedCommentIndex] = useState<number | null>(null);
     const [isCommentDrawerOpen, setIsCommentDrawerOpen] = useState(false);
+    const needsMaskedPassages = isPassageToolsOpen || (isCommentDrawerOpen && activeParagraphIndex !== null);
+    const findPassageTexts = useMemo(
+        () => needsMaskedPassages ? authoredPassageTexts(chapterContent?.content ?? '', true) : [],
+        [chapterContent?.content, needsMaskedPassages],
+    );
 
     // Quote sharing state
     const [selectedQuote, setSelectedQuote] = useState('');
@@ -1615,7 +1616,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}
                 chapterTitle={chapter.title}
                 paragraphIndex={activeParagraphIndex}
-                paragraphText={activeParagraphIndex !== null ? document.getElementById(`paragraph-${activeParagraphIndex}`)?.querySelector('p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre')?.textContent ?? undefined : undefined}
+                paragraphText={activeParagraphIndex !== null ? findPassageTexts[activeParagraphIndex]?.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
                 onSignInToComment={currentUser ? undefined : () => handleAuthenticate('login')}
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : window.location.hash = '/auth'}
