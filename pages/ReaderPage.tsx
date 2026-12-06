@@ -383,6 +383,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerEntryQueryRef = useRef<URLSearchParams | null>(null);
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
     const getParagraphs = useCallback(() => passageTexts, [passageTexts]);
+    const findPassageTexts = useMemo(
+        () => isPassageToolsOpen ? authoredPassageTexts(chapterContent?.content ?? '', true) : [],
+        [chapterContent?.content, isPassageToolsOpen],
+    );
     useEffect(() => { writeOptionalValue('ww_reader_quiet_controls', String(quietControls)); setIsToolbarVisible(true); }, [quietControls]);
 
     const [readerAccountAction, setReaderAccountAction] = useState<'bookmark' | 'follow' | null>(null);
@@ -1453,7 +1457,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : window.location.hash = '/auth'}
             /> : null}
 
-            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} getParagraphs={getParagraphs} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
+            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} getParagraphs={getParagraphs} findPassageTexts={findPassageTexts} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
                 const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published');
                 if (index < 0) { finish('This saved chapter is no longer released. Your saved excerpt stays here.'); return; }
                 if (index === currentChapterIndex) {

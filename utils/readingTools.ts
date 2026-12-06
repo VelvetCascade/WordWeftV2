@@ -24,12 +24,18 @@ export function hasNewReleasedChapter(chapters: {id: string; status: string; pub
 export function normalizePassage(text: string) { return text.replace(/\s+/g, ' ').trim(); }
 const passageSelector = 'p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre';
 const separatedTags = new Set('address article aside blockquote br dd div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main nav ol p pre section table tbody td tfoot th thead tr ul'.split(' '));
-export function authoredPassageTexts(html: string): string[] {
+// An internal delimiter cannot be produced by the HTML parser from author text.
+export const HIDDEN_SPOILER_MARKER = '\u0000';
+export function authoredPassageTexts(html: string, hideSpoilers = false): string[] {
     const document = new DOMParser().parseFromString(html, 'text/html');
     const text = (node: Node): string => {
         if (node.nodeType === 3) return node.textContent ?? '';
         if (node.nodeType !== 1) return '';
-        const tag = (node as Element).tagName.toLowerCase();
+        const element = node as Element;
+        const tag = element.tagName.toLowerCase();
+        if (hideSpoilers && tag === 'span' && (element.hasAttribute('data-spoiler') || element.classList.contains('spoiler-text'))) {
+            return ` ${HIDDEN_SPOILER_MARKER} `;
+        }
         if (tag === 'script' || tag === 'style') return '';
         const content = Array.from(node.childNodes).map(text).join('');
         // Match the server's block/br word boundaries while preserving adjacent inline text.

@@ -288,8 +288,9 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               {searchError && <div className="search-overlay-error" role="alert"><strong>Search could not be loaded.</strong><span>{searchError}</span><button type="button" onClick={() => void fetchAutocomplete(query)}>Try again</button></div>}
               {hasCurrentResults && totalResults === 0 && (
                 <div className="hero-search-empty">
-                  <p>No results for "{query}"</p>
-                  <p className="hero-search-empty-hint">Try different keywords or check your spelling</p>
+                  <p>No quick suggestions for "{query.trim()}"</p>
+                  <p className="hero-search-empty-hint">Full search also matches genres, tags, story descriptions, and user bios.</p>
+                  <button type="button" className="ww-recovery-action mt-3" onClick={navigateToFullSearch}>Search all fields</button>
                 </div>
               )}
 
