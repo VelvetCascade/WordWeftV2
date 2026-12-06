@@ -141,6 +141,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [reload, setReload] = useState(0);
   const [reviewId, setReviewId] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState('');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
@@ -177,13 +178,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const review = async (id: string, status: 'RESOLVED' | 'DISMISSED') => {
     if (reason.trim().length < 10 || saving) return;
     if (!window.confirm(`Mark this report as ${status.toLowerCase()}? This action will be recorded.`)) return;
-    setSaving(true); setActionMessage('');
+    setSaving(true); setActionMessage(''); setReviewError('');
     try {
       await resolveAdminReport(id, status, reason.trim());
       setReason(''); setReviewId(null); setActionMessage('The report has been reviewed and recorded.');
       setReload(value => value + 1);
     } catch (cause) {
-      setActionMessage(cause instanceof Error ? cause.message : 'Could not update report.');
+      setReviewError(cause instanceof Error ? cause.message : 'Could not update report.');
     } finally { setSaving(false); }
   };
 
@@ -276,12 +277,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
-                  <textarea id="ac-reason" disabled={saving} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Write a specific reason for this decision." />
+                  <textarea id="ac-reason" disabled={saving} maxLength={1000} value={reason} aria-describedby={reviewError ? 'ac-review-error' : undefined} onChange={event => { setReason(event.target.value); setReviewError(''); }} placeholder="Write a specific reason for this decision." />
                   <div><button type="button" className="ac-primary" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'RESOLVED')}><CheckCircle2 size={16} /> Resolve</button>
                   <button type="button" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'DISMISSED')}><XCircle size={16} /> Dismiss</button>
                   <button type="button" disabled={saving} onClick={() => { setReviewId(null); setReason(''); }}>Cancel</button></div>
+                  {reviewError && <p id="ac-review-error" className="ac-decision-error mt-3" role="alert">{reviewError}</p>}
                   {saving && <p role="status">Recording this decision…</p>}</div>
-                : <button className="ac-outline" type="button" disabled={saving} onClick={() => { setReviewId(report.id); setReason(''); }}>Review report <ArrowRight size={16} /></button>}
+                : <button className="ac-outline" type="button" disabled={saving} onClick={() => { setReviewId(report.id); setReason(''); setReviewError(''); }}>Review report <ArrowRight size={16} /></button>}
               </> : <div className="ac-resolution"><CheckCircle2 size={16} /> {report.resolutionReason || 'Decision recorded.'}</div>}
             </article>)}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}

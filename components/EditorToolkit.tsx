@@ -185,6 +185,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     }, [editor, query, caseSensitive, panel]);
     useEffect(() => {
         if (panel === 'find') input.current?.focus();
+        else setConfirmAll(false);
         if (panel === 'outline') region.current?.querySelector<HTMLButtonElement>('button')?.focus();
     }, [panel]);
     useEffect(() => {

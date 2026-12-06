@@ -331,6 +331,9 @@ export const HomePage: React.FC = () => {
   const [genresAttempt, setGenresAttempt] = useState(0);
   const [genreBooks, setGenreBooks] = useState<Record<string, Book[]>>({});
   const [loadGenreShelves, setLoadGenreShelves] = useState(false);
+  const [genreShelvesLoading, setGenreShelvesLoading] = useState(false);
+  const [genreShelvesError, setGenreShelvesError] = useState('');
+  const [genreShelvesAttempt, setGenreShelvesAttempt] = useState(0);
   const genreShelfRef = useRef<HTMLDivElement>(null);
   const [sortMode, setSortMode] = useState<'most_read' | 'most_viewed' | 'recent_update' | 'new'>('most_read');
   const [isLoading, setIsLoading] = useState(true);
@@ -377,9 +380,13 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     if (!loadGenreShelves) return;
     let active = true;
-    api.getHomeGenres().then(value => { if (active) setGenreBooks(value); }).catch(() => {});
+    setGenreShelvesLoading(true);
+    setGenreShelvesError('');
+    api.getHomeGenres().then(value => { if (active) setGenreBooks(value); })
+      .catch(() => { if (active) setGenreShelvesError('Genre shelves could not be loaded.'); })
+      .finally(() => { if (active) setGenreShelvesLoading(false); });
     return () => { active = false; };
-  }, [loadGenreShelves, attempt]);
+  }, [loadGenreShelves, genreShelvesAttempt]);
   useEffect(() => {
     let active = true;
     setHeroLoading(true); setHeroError('');
@@ -416,6 +423,13 @@ export const HomePage: React.FC = () => {
     </section>}
     {books.length > 3 && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div><div className="v2-shelf-grid" aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
+    {!Object.keys(genreBooks).length && (genreShelvesLoading || genreShelvesError) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
+      <div className="v2-section-heading"><h2 id="home-genre-shelves-heading">Choose a shelf.</h2></div>
+      {genreShelvesLoading ? <p role="status">Loading genre shelves…</p> : <div className="ww-section-retry" role="alert">
+        <p>{genreShelvesError}</p>
+        <button type="button" className="v2-button secondary" onClick={() => setGenreShelvesAttempt(value => value + 1)}>Retry shelves</button>
+      </div>}
+    </section>}
     {!!Object.keys(genreBooks).length && <section className="v2-discovery-section"><div className="v2-section-heading"><h2>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(activeShelf || Object.keys(genreBooks)[0])}`}>Explore genre <ArrowRight size={18} /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{Object.keys(genreBooks).map(genre => <button type="button" key={genre} aria-pressed={(activeShelf || Object.keys(genreBooks)[0]) === genre} onClick={() => setActiveShelf(genre)}>{genre}</button>)}</div><div className="v2-scroll-shelf" key={activeShelf || Object.keys(genreBooks)[0]}>{(genreBooks[activeShelf || Object.keys(genreBooks)[0]] || []).map(book => <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     {books[0]?.author && <section className="v2-author-spotlight"><ResilientImage src={books[0].author.avatarUrl} alt={books[0].author.name} fallbackLabel={books[0].author.name} /><div><p className="ww-page-eyebrow">Meet a storyteller</p><h2>{books[0].author.name}</h2>{books[0].author.bio && <p>{books[0].author.bio}</p>}<a href={`/author/${encodeURIComponent(books[0].author.id)}`}>Visit their writing room <ArrowRight size={16} /></a></div></section>}
     <Footer />
