@@ -49,7 +49,7 @@ const formatJoinDate = (dateStr?: string) => {
 
 // ── Main Component ──
 
-export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onSignIn?: () => void }> = ({ authorId, currentUser = null, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onFollowingChange?: (targetId: string, following: boolean) => void; onSignIn?: () => void }> = ({ authorId, currentUser = null, onFollowingChange, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const { trackEvent } = useAnalytics();
     const [author, setAuthor] = useState<Author | null>(null);
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
@@ -141,6 +141,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             } else {
                 await api.followUser(author.id);
             }
+            onFollowingChange?.(author.id, isNowFollowing);
         } catch (error) {
             // Revert on failure
             setAuthor(prevAuthor);

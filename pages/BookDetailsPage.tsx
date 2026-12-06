@@ -100,19 +100,13 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
     <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
         {replies.map(reply => (
             <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
-                <div className="ww-story-review-reply-byline flex items-center gap-2 mb-2">
-                    <img
-                        src={reply.user.avatarUrl}
-                        alt={reply.user.name}
-                        className="w-6 h-6 rounded-full cursor-pointer hover:opacity-80"
-                        onClick={() => window.location.hash = `/author/${reply.user.id}`}
-                    />
-                    <span
-                        className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich cursor-pointer hover:text-accent"
-                        onClick={() => window.location.hash = `/author/${reply.user.id}`}
-                    >
-                        {reply.user.name}
+                <div className="ww-story-review-reply-byline relative flex items-center gap-2 mb-2">
+                    <span aria-hidden="true" className="ww-review-reply-avatar inline-grid h-6 w-6 shrink-0">
+                        <ResilientImage src={reply.user.avatarUrl} fallbackLabel={reply.user.name} className="h-6 w-6 rounded-full" />
                     </span>
+                    <a href={`/author/${encodeURIComponent(reply.user.id)}`} className="ww-review-reply-profile-link font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent focus-visible:outline-accent">
+                        {reply.user.name}
+                    </a>
                     <span className="text-[10px] text-gray-400">{new Date(reply.timestamp).toLocaleDateString()}</span>
                 </div>
                 <p className="text-sm text-text-body dark:text-dark-text-body">{reply.content}</p>
@@ -153,11 +147,9 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     return (
         <div className="ww-story-review-item ww-arrive-quiet bg-surface dark:bg-dark-surface p-6 rounded-2xl border border-gray-200/80 dark:border-dark-border">
             <div className="relative flex items-start gap-4">
-                <img
-                    src={review.user.avatarUrl}
-                    alt=""
-                    className="w-12 h-12 shrink-0 rounded-full"
-                />
+                <span aria-hidden="true" className="inline-grid h-12 w-12 shrink-0">
+                    <ResilientImage src={review.user.avatarUrl} fallbackLabel={review.user.name} className="h-12 w-12 rounded-full" />
+                </span>
                 <div className="flex-1">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1">
                         <h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">

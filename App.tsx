@@ -559,7 +559,16 @@ const App: React.FC = () => {
       case 'feedback':
         return <FeedbackPage />;
       case 'author':
-        return <AuthorPage authorId={page.authorId} currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
+        return <AuthorPage authorId={page.authorId} currentUser={currentUser} onFollowingChange={(targetId, following) => {
+          setCurrentUser(current => {
+            if (accountUpdateEpoch !== sessionEpoch.current || !current || current.id !== currentUser?.id || current.following.includes(targetId) === following) return current;
+            return {
+              ...current,
+              following: following ? [...current.following, targetId] : current.following.filter(id => id !== targetId),
+              followingCount: Math.max(0, (current.followingCount ?? current.following.length) + (following ? 1 : -1))
+            };
+          });
+        }} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'community':
         return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'community-post':

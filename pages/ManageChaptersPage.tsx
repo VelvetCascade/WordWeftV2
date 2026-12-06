@@ -600,7 +600,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
-    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-cascade'; laterCount: number } | null>(null);
+    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number } | null>(null);
 
     useEffect(() => {
         if (!isImporting) return;
@@ -651,16 +651,16 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!chapter) return;
         if (chapter.status === 'published') {
             const laterCount = book.chapters.slice(index + 1).filter(item => item.status === 'published' || item.status === 'scheduled').length;
-            if (laterCount > 0) {
-                setChapterStatusTarget({ id: chapter.id, title: chapter.title, mode: 'unpublish-cascade', laterCount });
-                return;
-            }
+            setChapterStatusTarget({
+                id: chapter.id,
+                title: chapter.title,
+                mode: laterCount > 0 ? 'unpublish-cascade' : 'unpublish-single',
+                laterCount,
+            });
         } else {
             setReviewStoryUpdates(false);
             setReleaseTarget(chapterId);
-            return;
         }
-        void performChapterPublishToggle(chapterId);
     };
 
     const handleCancelSchedule = async (chapterId: string) => {
@@ -978,13 +978,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
             <ConfirmDialog
                 isOpen={!!chapterStatusTarget}
-                title={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story with this chapter?' : 'Unpublish this chapter and later chapters?'}
+                title={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story with this chapter?' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish this chapter?' : 'Unpublish this chapter and later chapters?'}
                 message={chapterStatusTarget?.mode === 'publish-story'
                     ? `“${chapterStatusTarget?.title}” belongs to a private story. Publishing it will also publish the story and ${chapterStatusTarget?.laterCount ? `${chapterStatusTarget.laterCount} preceding ${chapterStatusTarget.laterCount === 1 ? 'chapter' : 'chapters'}` : 'make this its first public chapter'}.`
-                    : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.`}
-                confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : 'Unpublish chapters'}
+                    : chapterStatusTarget?.mode === 'unpublish-single'
+                        ? `Readers will no longer be able to open “${chapterStatusTarget.title}”. Your writing stays saved as a private draft.`
+                        : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.`}
+                confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish chapter' : 'Unpublish chapters'}
                 processingLabel="Updating chapters…"
-                tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : 'warning'}
+                tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}
                 isProcessing={!!chapterStatusTarget && pendingAction === `chapter-status:${chapterStatusTarget.id}`}
                 onConfirm={() => {
                     if (!chapterStatusTarget) return;

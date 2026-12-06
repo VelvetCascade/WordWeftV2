@@ -265,7 +265,14 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             if (!chapter) throw new Error('The server could not confirm your reaction. Please retry.');
             setCards(previous => previous.map(card => card.chapterId === current.chapterId ? { ...card, likesCount: chapter.likesCount, liked: chapter.isLiked } : card));
             setLiked(previous => { const next = new Set(previous); chapter.isLiked ? next.add(current.chapterId) : next.delete(current.chapterId); return next; });
-            journeyRef.current = writeHookFeedJourney({ card: { ...current, likesCount: chapter.likesCount, liked: chapter.isLiked }, taste: appliedTaste, pendingLike: false });
+            const currentJourney = readHookFeedJourney();
+            if (currentJourney?.card.bookId === current.bookId && currentJourney.card.chapterId === current.chapterId) {
+                journeyRef.current = writeHookFeedJourney({
+                    card: { ...currentJourney.card, likesCount: chapter.likesCount, liked: chapter.isLiked },
+                    taste: currentJourney.taste,
+                    pendingLike: false,
+                });
+            }
         } catch (likeError) {
             setLiked(previous => {
                 const next = new Set(previous);
