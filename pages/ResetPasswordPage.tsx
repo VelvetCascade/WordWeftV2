@@ -24,6 +24,10 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const newPasswordInput = useRef<HTMLInputElement>(null);
+    const resetConfirmationRef = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (success) resetConfirmationRef.current?.focus();
+    }, [success]);
     const requirementsError = error === PASSWORD_REQUIREMENTS;
     const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
     const visibleError = requirementsError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
@@ -97,7 +101,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                             <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
                                 <CheckCircleIcon className="w-8 h-8 text-success" />
                             </div>
-                            <h1 className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2 font-sans">
+                            <h1 ref={resetConfirmationRef} tabIndex={-1} className="ww-reset-confirmation mx-auto w-fit text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2 font-sans">
                                 Password updated
                             </h1>
                             <p className="text-text-body dark:text-dark-text-body mb-6">

@@ -54,6 +54,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [genres, setGenres] = useState<string[]>(book.genres || []);
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [genreSearch, setGenreSearch] = useState('');
+    const [genreAttempt, setGenreAttempt] = useState(0);
+    const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
     const [ageRating, setAgeRating] = useState<AgeRating>(book.ageRating || 'ALL_AGES');
     const [contentWarnings, setContentWarnings] = useState<ContentWarning[]>(book.contentWarnings || []);
     const [customDisclaimer, setCustomDisclaimer] = useState(book.customDisclaimer || '');
@@ -71,7 +73,6 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     useEffect(() => {
         if (isOpen) {
-            api.getGenres().then(setAllGenres).catch(() => setAllGenres(book.genres || []));
             setTitle(book.title);
             setDescription(book.description || '');
             setSummary(book.summary || '');
@@ -91,6 +92,17 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setIsSaving(false);
         }
     }, [isOpen, book.id]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        let active = true;
+        setGenreStatus('loading');
+        setAllGenres([]);
+        api.getGenres().then(items => {
+            if (active) { setAllGenres(items); setGenreStatus('ready'); }
+        }).catch(() => { if (active) setGenreStatus('failed'); });
+        return () => { active = false; };
+    }, [isOpen, book.id, genreAttempt]);
 
     const minRequiredRating: AgeRating = useMemo(() => {
         let min = 0;
@@ -245,7 +257,12 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                         {g}
                                     </button>
                                 ))}
-                                {filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
+                                {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
+                                {genreStatus === 'failed' && <div className="text-sm text-text-body dark:text-dark-text-body">
+                                    <p role="alert">Genre choices could not load. Your selected genres are kept.</p>
+                                    <button type="button" className="min-h-11 font-semibold underline" onClick={() => setGenreAttempt(value => value + 1)}>Retry loading genres</button>
+                                </div>}
+                                {genreStatus === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
                             </div>
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">

@@ -24,6 +24,7 @@
 .account-v2-auth input:not([type='checkbox']):not([type='hidden']),.account-v2-auth select,.account-v2-settings input:not([type='checkbox']),.account-v2-settings textarea,.account-v2-dialog input:not([type='checkbox']),.account-v2-dialog select,.account-v2-dialog textarea{min-height:50px;border:1px solid var(--account-line)!important;border-radius:5px!important;background:#fff!important;color:var(--account-ink)!important;box-shadow:none!important;font-size:15px;line-height:1.5}
 .account-v2-auth input:not([type='checkbox']):not([type='hidden']){background:transparent!important}
 .account-v2-auth input::placeholder,.account-v2-settings input::placeholder,.account-v2-dialog input::placeholder,.account-v2-dialog textarea::placeholder{color:#9e9c96;opacity:1}
+.account-v2-auth .ww-auth-card h1.ww-reset-confirmation:focus{outline:2px solid var(--account-teal);outline-offset:5px;border-radius:3px}
 .account-v2-auth input:focus,.account-v2-settings input:focus,.account-v2-settings textarea:focus{border-color:var(--account-teal)!important;outline:2px solid #28675e18;outline-offset:1px}
 .account-v2-auth input[type='checkbox'],.account-v2-settings input[type='checkbox']{color:var(--account-teal);accent-color:var(--account-teal)}
 .account-v2-auth .ww-auth-card button[type='submit']{min-height:52px;border-radius:10px!important;color:#fff!important;background:var(--account-umber)!important;transform:none!important;box-shadow:0 2px 4px #191c1c12!important;font-size:15px}

@@ -94,22 +94,22 @@ const CommentItem: React.FC<{
             )}
 
             <div className={`bg-gray-50 dark:bg-dark-surface-alt p-3 rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
-                <div className="flex items-start gap-2 mb-1">
-                    <ResilientImage
-                        src={comment.user.avatarUrl}
-                        alt={comment.user.name}
-                        fallbackLabel={comment.user.name}
-                        className="w-6 h-6 rounded-full flex-shrink-0 cursor-pointer"
-                        onClick={() => window.location.hash = `/author/${comment.user.id}`}
-                    />
+                <div className="relative flex items-start gap-2 mb-1">
+                    <div className="reader-comment-avatar w-6 h-6 flex-shrink-0" aria-hidden="true">
+                        <ResilientImage
+                            src={comment.user.avatarUrl}
+                            fallbackLabel={comment.user.name}
+                            className="w-6 h-6 rounded-full"
+                        />
+                    </div>
                     <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                            <span
-                                className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich truncate cursor-pointer hover:text-accent"
-                                onClick={() => window.location.hash = `/author/${comment.user.id}`}
+                            <a
+                                className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent"
+                                href={`/author/${encodeURIComponent(comment.user.id)}`}
                             >
-                                {comment.user.name}
-                            </span>
+                                <span className="block truncate">{comment.user.name}</span>
+                            </a>
                             <span className="text-[10px] text-gray-400">{new Date(comment.createdAt).toLocaleDateString()}</span>
                         </div>
                         {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
