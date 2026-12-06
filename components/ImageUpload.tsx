@@ -49,6 +49,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         if (!file) return;
 
         setError('');
+        setRetryFile(null);
+        setUploadReference('');
 
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
             setError('Choose a JPG, PNG, or WEBP image.');

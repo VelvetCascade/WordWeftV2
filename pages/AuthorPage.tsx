@@ -151,16 +151,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         }
     };
 
-    // Aggregate stats from books
+    // Aggregate stats from the stories this portfolio actually lists
     const bookStats = useMemo(() => {
-        const totalViews = authorBooks.reduce((sum, b) => sum + (b.viewCount || 0), 0);
-        const totalLikes = authorBooks.reduce((sum, b) => sum + (b.likesCount || 0), 0);
-        const totalChapters = authorBooks.reduce((sum, b) => sum + (b.chapters?.filter(c => c.status === 'published').length || 0), 0);
-        const totalWords = authorBooks.reduce((sum, b) => sum + (b.chapters?.reduce((ws, c) => ws + (c.wordCount || 0), 0) || 0), 0);
+        const totalViews = listedBooks.reduce((sum, b) => sum + (b.viewCount || 0), 0);
+        const totalLikes = listedBooks.reduce((sum, b) => sum + (b.likesCount || 0), 0);
+        const totalChapters = listedBooks.reduce((sum, b) => sum + (b.chapters?.filter(c => c.status === 'published').length || 0), 0);
+        const totalWords = listedBooks.reduce((sum, b) => sum + (b.chapters?.reduce((ws, c) => ws + (c.wordCount || 0), 0) || 0), 0);
         const { average: avgRating, reviews: totalReviews } = authorRating(listedBooks);
-        const genres = [...new Set(authorBooks.flatMap(b => b.genres || []))];
+        const genres = [...new Set(listedBooks.flatMap(b => b.genres || []))];
         return { totalViews, totalLikes, totalChapters, totalWords, avgRating, totalReviews, genres };
-    }, [authorBooks, listedBooks]);
+    }, [listedBooks]);
 
     // --- Loading skeleton ---
     if (isLoading) {
@@ -324,7 +324,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         <LinkIcon className="w-4 h-4" /> {author.website.replace(/^https?:\/\//, '')}
                                     </a>
                                 )}
-                                {authorBooks.length > 0 && (
+                                {listedBooks.length > 0 && (
                                     <span className="flex items-center gap-1.5">
                                         <QuillIcon className="w-4 h-4" /> {countLabel(listedBooks.length, 'story', 'stories')} published
                                     </span>
@@ -374,9 +374,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     </div>
 
                     {/* ── Stats Row ── */}
-                    {authorBooks.length > 0 && (
+                    {listedBooks.length > 0 && (
                         <div className="ww-author-stats grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mt-10">
-                            <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={authorBooks.length} label="Stories" />
+                            <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={listedBooks.length} label={listedBooks.length === 1 ? "Story" : "Stories"} />
                             <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label="Chapters" />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.toLocaleString()} label="Total Views" />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.toLocaleString()} label="Total Likes" />

@@ -12,6 +12,20 @@ const FIND_PAGE_SIZE = 50;
 const PRIVATE_NOTE_LIMIT = 4000;
 const FIND_EXCERPT_LENGTH = 180;
 const renderHiddenSpoilers = (text: string) => text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]');
+// Fold Latin accents for matching while retaining UTF-16 positions in the manuscript.
+const indexFindText = (value: string) => {
+    if (!/[^\x00-\x7f]/.test(value)) return { text: value.toLocaleLowerCase(), offsets: null };
+    const offsets: number[] = [];
+    let folded = '';
+    for (const part of value.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+        const slice = part[0];
+        const normalized = /^\p{Script=Latin}/u.test(slice) ? slice.normalize('NFD').replace(/\p{M}/gu, '') : slice;
+        folded += normalized;
+        const length = normalized.toLocaleLowerCase().length;
+        for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);
+    }
+    return { text: folded.toLocaleLowerCase(), offsets };
+};
 const findExcerpt = (text: string, matchOffset: number) => {
     const start = Math.max(0, matchOffset - 40);
     const end = Math.min(text.length, start + FIND_EXCERPT_LENGTH);
@@ -56,10 +70,15 @@ export const ReaderPassageTools: React.FC<{
     const existing = bookmarks.find(item => item.chapterId === chapterId && item.paragraphIndex === paragraphIndex);
     useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
-    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const normalizedQuery = indexFindText(query.trim()).text;
+    const indexedPassages = useMemo(() => findPassageTexts.map(indexFindText), [findPassageTexts]);
     const matches = useMemo(() => normalizedQuery ? findPassageTexts
-        .map((text, index) => ({ text, index, offset: text.toLocaleLowerCase().indexOf(normalizedQuery) }))
-        .filter(block => block.offset >= 0) : [], [normalizedQuery, findPassageTexts]);
+        .map((text, index) => {
+            const passage = indexedPassages[index];
+            const match = passage.text.indexOf(normalizedQuery);
+            return { text, index, offset: match < 0 ? -1 : passage.offsets?.[match] ?? match };
+        })
+        .filter(block => block.offset >= 0) : [], [normalizedQuery, findPassageTexts, indexedPassages]);
     const maxFindPage = Math.max(0, Math.ceil(matches.length / FIND_PAGE_SIZE) - 1);
     const activeFindPage = Math.min(findPage, maxFindPage);
     const firstMatch = activeFindPage * FIND_PAGE_SIZE;
