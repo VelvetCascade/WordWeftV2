@@ -819,6 +819,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const leaveScheduleFor = (path: string) => { setIsScheduleOpen(false); setMobilePanel(null); void leaveEditor(path); };
     const scheduleBlockedAction = wordCount === 0 ? undefined : scheduleBlockingChapter ? { label: `Open Chapter ${scheduleBlockingNumber}`, onClick: () => leaveScheduleFor(`/write/book/${bookId}/chapter/${scheduleBlockingChapter.id}/edit`) } : scheduleNeedsProfile ? { label: 'Open Profile Settings', onClick: () => leaveScheduleFor('/edit-profile') } : undefined;
     const chapterDetailsUnavailable = isLoadingContent || !!contentLoadError;
+    const withdrawalRoster = book.chapters.slice(chapterNumber - 1);
+    const withdrawalRosterKnown = withdrawalRoster[0]?.id === chapterId && withdrawalRoster.every(item => item.status === 'draft' || item.status === 'scheduled' || item.status === 'published');
     const detailsPanel = <div className="ww-editor-details-content">
         <h3>Chapter details</h3>
         {chapterDetailsUnavailable && <p className="text-sm text-text-body dark:text-dark-text-body">{isLoadingContent ? 'Loading chapter details…' : 'Load the chapter before editing the author note or content warnings.'}</p>}
@@ -928,7 +930,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     currentContent={content}
                     currentContentWarnings={contentWarnings}
                     currentDisclaimerNote={disclaimerNote}
-                    affectedChapters={book.chapters.slice(chapterNumber - 1).filter(item => item.status === 'published' || item.status === 'scheduled').map(item => item.title || 'Untitled chapter')}
+                    publicationRosterKnown={withdrawalRosterKnown}
+                    affectedChapters={withdrawalRoster.filter(item => item.status === 'published' || item.status === 'scheduled').map(item => item.title || 'Untitled chapter')}
                     onClose={() => setIsVersionHistoryOpen(false)}
                     onRestored={(updatedUser, revision) => {
                         expectedRevisionRef.current = updatedUser.savedChapterRevision ?? expectedRevisionRef.current + 1;

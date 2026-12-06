@@ -47,6 +47,15 @@ const MIN_READER_TEXT_SIZE = 12;
 const MAX_READER_TEXT_SIZE = 32;
 const READER_WIDTH_FITS_VIEWPORT_QUERY = '(max-width: 620px)';
 const MAX_READER_QUOTE_LENGTH = 280;
+// The chapter-comment endpoint validates UTF-16 length for comments and replies.
+const MAX_READER_COMMENT_LENGTH = 2000;
+function ReaderCommentCount({ id, value }: { id: string; value: string }) {
+    const excess = value.length - MAX_READER_COMMENT_LENGTH;
+    return <p id={id} className="mb-2 text-xs">
+        {value.length.toLocaleString()} / {MAX_READER_COMMENT_LENGTH.toLocaleString()} characters
+        {excess > 0 && <span role="status" className="block font-semibold">{excess.toLocaleString()} {excess === 1 ? 'character' : 'characters'} over the limit. Shorten your draft to post.</span>}
+    </p>;
+}
 const EMPTY_READER_CHARACTERS: Character[] = [];
 const rangeIncludesHiddenSpoiler = (range: Range | undefined, manuscript: HTMLElement | null) => !!range && !range.collapsed && !!manuscript &&
     Array.from(manuscript.querySelectorAll('[data-revealed="false"].spoiler-text')).some(node => range.intersectsNode(node));
@@ -93,7 +102,7 @@ const CommentItem: React.FC<{
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!replyContent.trim() || isSubmitting) return;
+        if (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH || isSubmitting) return;
         setIsSubmitting(true);
         setReplyError('');
         try {
@@ -155,6 +164,7 @@ const CommentItem: React.FC<{
                         <label className="sr-only" htmlFor={`reply-${comment.id}`}>Reply to {comment.user.name}</label>
                         <textarea
                             id={`reply-${comment.id}`}
+                            aria-describedby={`reply-length-${comment.id}`}
                             value={replyContent}
                             onChange={e => onReplyDraftChange(comment.id, e.target.value)}
                             placeholder={`Replying to ${comment.user.name}...`}
@@ -162,13 +172,14 @@ const CommentItem: React.FC<{
                             rows={2}
                             autoFocus
                         />
+                        <ReaderCommentCount id={`reply-length-${comment.id}`} value={replyContent} />
                         <div className="flex justify-end gap-2">
                             <button type="button" onClick={() => setIsReplying(false)} className="text-xs px-3 py-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border rounded">Cancel</button>
                             <button
                                 type="submit"
                                 ref={submitReplyRef}
                                 onClick={event => { keyboardReplySubmit.current = event.detail === 0; }}
-                                disabled={isSubmitting || !replyContent.trim()}
+                                disabled={isSubmitting || !replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH}
                                 className="text-xs bg-accent text-white px-3 py-1 rounded font-semibold hover:bg-primary transition-colors disabled:opacity-50"
                             >
                                 Reply
@@ -276,7 +287,7 @@ const CommentDrawer: React.FC<{
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newComment.trim() || submittingRef.current) return;
+        if (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH || submittingRef.current) return;
         submittingRef.current = true;
         setIsSubmitting(true);
         setFailedSubmit(null);
@@ -358,15 +369,17 @@ const CommentDrawer: React.FC<{
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <textarea
                             id="reader-new-comment"
+                            aria-describedby="reader-new-comment-length"
                             value={newComment}
                             onChange={e => setNewComment(e.target.value)}
                             placeholder="Start a new discussion..."
                             className="w-full p-3 rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body text-sm focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={3}
                         />
+                        <ReaderCommentCount id="reader-new-comment-length" value={newComment} />
                         <button
                             type="submit"
-                            disabled={isSubmitting || !newComment.trim()}
+                            disabled={isSubmitting || !newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH}
                             aria-busy={isSubmitting}
                             className="w-full bg-accent text-white font-sans font-semibold py-2 rounded-lg hover:bg-primary transition-colors disabled:opacity-50"
                         >

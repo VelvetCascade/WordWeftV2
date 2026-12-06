@@ -249,9 +249,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [authorBooksAttempt, setAuthorBooksAttempt] = useState(0);
 
     const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
-    const [chapterSearch, setChapterSearch] = useState('');
+    const chapterSearchViewer = currentUser?.id ?? null;
+    const restoreChapterSearch = (id: string, viewerId: string | null) => {
+        const saved = readHistoryState().wordWeftChapterSearch;
+        return saved?.bookId === id && saved.viewerId === viewerId && typeof saved.query === 'string'
+            ? saved.query : '';
+    };
+    const [chapterSearch, updateChapterSearch] = useState(() => restoreChapterSearch(bookId, chapterSearchViewer));
     const chapterSearchRef = useRef<HTMLInputElement>(null);
-    useEffect(() => { setChapterSearch(''); }, [bookId]);
+    useEffect(() => { updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
+    const setChapterSearch = (query: string) => {
+        updateChapterSearch(query);
+        if (window.location.pathname === `/book/${encodeURIComponent(bookId)}`) {
+            updateHistoryState({ wordWeftChapterSearch: { bookId, viewerId: chapterSearchViewer, query } });
+        }
+    };
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
     const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
