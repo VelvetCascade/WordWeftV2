@@ -106,6 +106,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   // Genres
   const [selectedGenres, setSelectedGenres] = useState<string[]>(draft?.selectedGenres ?? user.favoriteGenres ?? []);
   const [allGenres, setAllGenres] = useState<string[]>([]);
+  const [genreLoad, setGenreLoad] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [genreLoadAttempt, setGenreLoadAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(savedSettings?.genreSearch ?? '');
   const [genreError, setGenreError] = useState<string | null>(null);
 
@@ -161,9 +163,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   useEffect(() => {
     let active = true;
-    api.getGenres().then(genres => { if (active) setAllGenres(genres); }).catch(() => { if (active) setGenreError('Genres could not be loaded. Please try again later.'); });
+    setGenreLoad('loading');
+    api.getGenres().then(genres => {
+      if (!active) return;
+      setAllGenres(genres);
+      setGenreLoad('ready');
+    }).catch(() => { if (active) setGenreLoad('error'); });
     return () => { active = false; };
-  }, []);
+  }, [genreLoadAttempt]);
 
   const validateUrl = (url: string, type: 'twitter' | 'instagram' | 'threads') => {
     if (!url) return '';
@@ -297,7 +304,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     goBackOrReplace('/profile');
   };
 
-  const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.toLowerCase()));
+  const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.trim().toLowerCase()));
   const invalidSocialKey = (['twitter', 'instagram', 'threads'] as const).find(key => !!validateUrl({ twitter, instagram, threads }[key], key));
   const goToInvalidSocial = () => {
     if (!invalidSocialKey) return;
@@ -500,6 +507,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 aria-label="Search favorite genres"
                 placeholder="Search genres..."
                 value={genreSearch}
+                disabled={genreLoad !== 'ready'}
                 onChange={e => setGenreSearch(e.target.value)}
                 className="w-full h-10 px-4 mb-2 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
               />
@@ -518,7 +526,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     {genre}
                   </button>
                 ))}
-                {filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
+                {genreLoad === 'loading' && <p role="status" className="text-sm py-2">Loading genres…</p>}
+                {genreLoad === 'error' && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p role="alert" className="text-danger">Genres could not be loaded.</p><button type="button" className="font-semibold text-accent underline" onClick={() => setGenreLoadAttempt(attempt => attempt + 1)}>Retry genres</button></div>}
+                {genreLoad === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>}
               </div>
             </div>
 

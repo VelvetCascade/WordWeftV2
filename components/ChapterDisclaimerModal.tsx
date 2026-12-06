@@ -1,6 +1,7 @@
 import React from 'react';
 import type { AgeRating, ContentWarning } from '../types';
 import { AgeRatingBadge } from './AgeRatingBadge';
+import { useDialog } from '../hooks/useDialog';
 
 const WARNING_LABELS: Record<ContentWarning, string> = {
     VIOLENCE: 'Violence', GORE: 'Graphic injury or gore', STRONG_LANGUAGE: 'Strong language',
@@ -21,10 +22,12 @@ export const ChapterDisclaimerModal: React.FC<{
     onContinue: () => void;
     onLeave: () => void;
 }> = ({ isOpen, storyTitle, chapterTitle, rating, warnings, note, onContinue, onLeave }) => {
+    // The warning can only be left or acknowledged using its explicit actions.
+    const dialogRef = useDialog(isOpen, onLeave, false);
     if (!isOpen) return null;
     return (
         <div className="content-disclaimer-backdrop" role="presentation">
-            <section className="content-disclaimer-card" role="dialog" aria-modal="true" aria-labelledby="content-disclaimer-title">
+            <section className="content-disclaimer-card" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="content-disclaimer-title">
                 <div className="content-disclaimer-body">
                     <div className="content-disclaimer-icon" aria-hidden="true">!</div>
                     <AgeRatingBadge rating={rating} />

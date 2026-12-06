@@ -33,10 +33,11 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
   const isEditor = /\/write\/book\/[^/]+\/chapter\/[^/]+\/edit/.test(route);
   if (isEditor) return <main id="main-content" tabIndex={-1} className="ww-writer-v2 ww-writer-editor-layout">{children}</main>;
 
-  const view = new URLSearchParams(route.split('?')[1] || '').get('view');
+  const routeParams = new URLSearchParams(route.split('?')[1] || '');
+  const view = routeParams.get('view');
   const bookId = route.match(/\/write\/book\/([^/]+)\/manage/)?.[1];
   const guideBookId = bookId || currentUser?.writtenBooks?.[0]?.id;
-  const isGuide = route.includes('tab=characters') || route.includes('tab=scenes') || route.includes('tab=notes');
+  const isGuide = Boolean(bookId) && ['characters', 'bible', 'scenes', 'notes'].includes(routeParams.get('tab') || '');
   const active = route.startsWith('/write/analytics') ? 'analytics' : view === 'comments' ? 'comments' : isGuide ? 'guide' : view === 'stories' || route.includes('/book/') ? 'stories' : 'overview';
   const destinations = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, path: '/write' },
