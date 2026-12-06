@@ -1391,6 +1391,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         setIsPassageToolsOpen(false); setPassageIndex(null); setFailedCrossChapterPassage(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
         setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null);
+        setRevealedCommentIndex(null);
     }, [book?.id, selectedChapterId, currentUser?.id]);
     useEffect(() => {
         if (!book || !selectedChapterId) return;

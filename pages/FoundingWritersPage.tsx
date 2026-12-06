@@ -98,6 +98,16 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+  const submissionError = useRef<HTMLParagraphElement>(null);
+  const failedKeyboardConfirmation = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const trigger = failedKeyboardConfirmation.current;
+    if (submitting || !error || !trigger) return;
+    failedKeyboardConfirmation.current = null;
+    if (document.activeElement === document.body || document.activeElement === trigger) {
+      submissionError.current?.focus();
+    }
+  }, [error, submitting]);
   const [plannedChapterCountError, setPlannedChapterCountError] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
 
@@ -169,6 +179,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
       });
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : 'We couldn\'t submit your application right now. Please try again shortly.';
+      failedKeyboardConfirmation.current = confirmationTrigger;
       setError(message);
       analytics.trackEvent('founding_writers', 'submit_error', 'Application submission failed');
     } finally {
@@ -345,7 +356,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     applicantNameRef.current?.scrollIntoView({ block: 'center' });
                   }); }}>Edit application</button>
                 </div>}
-                {error && <p className="fw-form-error" role="alert">{error}</p>}
+                {error && <p ref={submissionError} tabIndex={-1} className="fw-form-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
 
                 {submitting ? (
                   <div className="fw-upload-progress-card" role="status" aria-live="polite">
