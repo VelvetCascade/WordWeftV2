@@ -9,8 +9,9 @@ export function parseCharacterAliases(value: string): string[] {
 }
 const matches = (query: string, values: unknown[]) => values.filter(Boolean).join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
 export function filterPlanningCharacters(characters: (Character & { aliases?: string[] })[], query: string, visibility = 'all') {
+    const castQuery = query.trim().toLocaleLowerCase().normalize('NFC');
     return characters.filter(character => {
-        if (!matches(query, [character.name, character.role, character.description, character.goal, ...(character.aliases || [])])) return false;
+        if (castQuery && ![character.name, character.role, character.description, character.goal, ...(character.aliases || [])].filter(Boolean).join(' ').toLocaleLowerCase().normalize('NFC').includes(castQuery)) return false;
         if (visibility === 'all') return true;
         const hasBackground = Boolean(character.description?.trim());
         const hasGoal = Boolean(character.goal?.trim());

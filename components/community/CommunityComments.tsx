@@ -144,11 +144,11 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       {cursor ? 'The linked comment may be further down. Choose More comments to keep looking.' : 'The linked comment is not available in this discussion.'}
     </p>}
     {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} linked={group.root === linkedComment} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} linked={comment === linkedComment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
-    {!loading && !comments.length && !error && (
+    {!loading && !comments.length && !cursor && !error && (
       post.status !== 'ACTIVE' || post.locked
         ? <p className="community-muted">No comments have been posted.</p>
         : <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>
     )}
-    {error && <CommunityError message={error} onRetry={comments.length ? loadMore : () => setRetry(value => value + 1)} />}{cursor && <button className="community-button community-load-more" disabled={more} onClick={loadMore}>{more ? 'Loading…' : 'More comments'}</button>}
+    {error && <CommunityError message={error} onRetry={cursor ? loadMore : () => setRetry(value => value + 1)} />}{cursor && !error && <button className="community-button community-load-more" disabled={more} onClick={loadMore}>{more ? 'Loading…' : 'More comments'}</button>}
   </section>;
 };

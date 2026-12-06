@@ -637,6 +637,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerMountedRef = useRef(true);
     const commentsRequestRef = useRef<{ chapterId: string; additions: Comment[] } | null>(null);
     const refreshedReadingAccountRef = useRef(new Set<string>());
+    const latestLibraryRevision = useRef(0);
+    const readingProfileScope = JSON.stringify([currentUser?.id, bookId]);
+    const readingProfileScopeRef = useRef(readingProfileScope);
+    readingProfileScopeRef.current = readingProfileScope;
     const trackedAccessEventsRef = useRef(new Set<string>());
     const appearanceAnchorRef = useRef<{ element: HTMLElement; top: number } | null>(null);
     const changeAppearance = useCallback((update: () => void) => {
@@ -930,17 +934,27 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 // This observation must not mark the whole book saved or hide its Retry action.
                 if (latest?.revision !== revision) setProgressSaveState(previous => previous === 'error' ? 'error' : 'saving');
             }
+            if (!readerMountedRef.current || readingProfileScopeRef.current !== readingProfileScope) return;
             const refreshKey = progress >= 90 ? `${currentUser.id}:completed:${chapter.id}` : `${currentUser.id}:library:${book.id}`;
             if (!refreshedReadingAccountRef.current.has(refreshKey)) {
                 refreshedReadingAccountRef.current.add(refreshKey);
-                void api.getMe().then(updated => { if (updated?.id === currentUser.id) onUserUpdate(updated); }).catch(() => { refreshedReadingAccountRef.current.delete(refreshKey); });
+                const libraryRevision = latestLibraryRevision.current;
+                void api.getMe().then(updated => {
+                    if (!readerMountedRef.current || readingProfileScopeRef.current !== readingProfileScope || updated?.id !== currentUser.id) return;
+                    if (libraryRevision !== latestLibraryRevision.current) {
+                        // Retry a full-profile refresh later rather than reuse a pre-bookmark snapshot.
+                        refreshedReadingAccountRef.current.delete(refreshKey);
+                        return;
+                    }
+                    onUserUpdate(updated);
+                }).catch(() => { refreshedReadingAccountRef.current.delete(refreshKey); });
             }
         }).catch(() => {
             const latest = observedProgressRef.current.get(chapter.id);
             if (latest) latest.dirty = true;
             if (stillHere()) setProgressSaveState('error');
         });
-    }, [currentUser?.id, book, chapter?.id, currentChapterIndex, chapterContent?.access, observeProgress, onUserUpdate]);
+    }, [currentUser?.id, book, chapter?.id, currentChapterIndex, chapterContent?.access, observeProgress, onUserUpdate, readingProfileScope]);
 
     useEffect(() => {
         const updated = (event: Event) => {
@@ -1239,6 +1253,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const updatedUser = removalConfirmed
                 ? await api.removeBookFromLibrary(currentUser.id, book.id)
                 : await api.toggleBookInLibrary(currentUser.id, book);
+            latestLibraryRevision.current += 1;
             onUserUpdate(updatedUser);
             setOptimisticBookmarked(null);
             if (removalConfirmed) dismissReaderLibraryRemoval();

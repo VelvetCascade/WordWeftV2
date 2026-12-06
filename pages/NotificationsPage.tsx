@@ -196,6 +196,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         (row ?? selectedFilter)?.focus();
     }, [activeFilter, filtered, hasMore, isLoading, searchQuery]);
 
+    const shownUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
+    const hasConfirmedUnread = shownUnreadCount > 0 || notifications.some(notification => !notification.read);
     const allLoadedAndRead = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0;
     const categoryIsEmpty = !hasMore && !normalizedSearch && notifications.length > 0 && activeFilter !== 'ALL' && activeFilter !== 'UNREAD';
 
@@ -211,23 +213,23 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             Notifications
                         </h1>
                         <p className="mt-2 text-sm text-gray-500">New chapters, replies, and the people around your stories.</p>
-                        {unreadCount > 0 && (
-                            <p className="font-sans mt-1 text-[13px] font-medium text-gray-500 dark:text-gray-400">
-                                {unreadCount} unread
+                        {(shownUnreadCount > 0 || (hasConfirmedUnread && unreadCountStatus !== 'known')) && (
+                            <p role={unreadCountStatus === 'known' ? undefined : 'status'} className="font-sans mt-1 text-[13px] font-medium text-gray-500 dark:text-gray-400">
+                                {unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : `${shownUnreadCount} unread`}
                             </p>
                         )}
                     </div>
                     <div className="flex flex-wrap gap-2">
                         <button
-                                aria-disabled={isMarkingAllRead || unreadCount === 0}
+                                aria-disabled={isMarkingAllRead || !hasConfirmedUnread}
                                 aria-busy={isMarkingAllRead}
-                                tabIndex={isMarkingAllRead || unreadCount === 0 ? -1 : 0}
+                                tabIndex={isMarkingAllRead || !hasConfirmedUnread ? -1 : 0}
                                 onClick={() => {
-                                    if (!isMarkingAllRead && unreadCount > 0) onMarkAllRead();
+                                    if (!isMarkingAllRead && hasConfirmedUnread) onMarkAllRead();
                                 }}
                                 className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:hover:bg-accent aria-disabled:hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                <CheckCheck size={17} aria-hidden="true" /> {isMarkingAllRead ? 'Marking as read…' : unreadCount ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
+                                <CheckCheck size={17} aria-hidden="true" /> {isMarkingAllRead ? 'Marking as read…' : hasConfirmedUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
                             </button>
                         <button
                             onClick={() => setShowSettings(!showSettings)}
