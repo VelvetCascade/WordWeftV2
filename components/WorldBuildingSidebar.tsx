@@ -11,14 +11,16 @@ import { StoryBible } from './StoryBible';
 import '../styles/planning.css';
 import { filterPlanningCharacters, filterPlanningScenes, filterPlanningNotes } from '../utils/planningSearch';
 
-interface WorldBuildingSidebarProps { bookId:string; ownerId?:string; chapterId?:string; isOpen:boolean; onClose:()=>void; }
+interface WorldBuildingSidebarProps { bookId:string; ownerId?:string; chapterId?:string; knownChapters?:Chapter[]; isOpen:boolean; onClose:()=>void; }
 type Tab='characters'|'scenes'|'notes'|'bible';
-export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,ownerId,chapterId,isOpen,onClose})=>{
+export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,ownerId,chapterId,knownChapters,isOpen,onClose})=>{
     const [activeTab,setActiveTab]=useState<Tab>('characters');
     const [characters,setCharacters]=useState<Character[]>([]);
     const [scenes,setScenes]=useState<Scene[]>([]);
     const [notes,setNotes]=useState<Note[]>([]);
-    const [chapters,setChapters]=useState<Chapter[]>([]);
+    const [chapterRoster,setChapterRoster]=useState<{bookId:string;chapters:Chapter[]}|null>(null);
+    const chapters=chapterRoster?.bookId===bookId?chapterRoster.chapters:[];
+    const sceneChapters=chapterRoster?.bookId===bookId?chapterRoster.chapters:(knownChapters ?? []);
     const [loading,setLoading]=useState(false);
     const [error,setError]=useState('');
     const [managing,setManaging]=useState(false);
@@ -37,16 +39,16 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     useEffect(()=>{
         if(!isOpen)return;
         let active=true;setLoading(true);setError('');
-        if(activeTab==='bible'){api.getBookById(bookId).then(book=>{if(active)setChapters(book?.chapters||[]);}).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'Chapter choices could not load.');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};}
+        if(activeTab==='bible'){api.getBookById(bookId).then(book=>{if(active&&Array.isArray(book?.chapters))setChapterRoster({bookId,chapters:book.chapters});}).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'Chapter choices could not load.');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};}
         const read=activeTab==='characters'?api.getCharactersByBookId(bookId):activeTab==='scenes'?api.getScenesByBookId(bookId):chapterNotes&&chapterId&&chapterId!=='new'?api.getNotesByChapterId(chapterId):api.getNotesByBookId(bookId);
         read.then(data=>{if(!active)return;if(activeTab==='characters')setCharacters(data as Character[]);else if(activeTab==='scenes')setScenes(data as Scene[]);else setNotes(data as Note[]);}).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'The story guide could not load.');}).finally(()=>{if(active)setLoading(false);});
         if(activeTab==='scenes')api.getCharactersByBookId(bookId).then(data=>{if(active)setCharacters(data);}).catch(()=>{});
-        api.getBookById(bookId).then(book=>{if(active)setChapters(book?.chapters||[]);}).catch(()=>{});
+        api.getBookById(bookId).then(book=>{if(active&&Array.isArray(book?.chapters))setChapterRoster({bookId,chapters:book.chapters});}).catch(()=>{});
         return()=>{active=false;};
     },[isOpen,activeTab,bookId,chapterId,chapterNotes,refresh]);
     useEffect(()=>{setManaging(false);setChapterNotes(!!chapterId&&chapterId!=='new');setCharacters([]);setScenes([]);setNotes([]);setQuery('');setSceneChapter('');setSceneCharacter('');},[bookId,chapterId]);
     const visibleCharacters=filterPlanningCharacters(characters,query);
-    const visibleScenes=filterPlanningScenes(scenes,query,sceneChapter,sceneCharacter,chapters,characters);
+    const visibleScenes=filterPlanningScenes(scenes,query,sceneChapter,sceneCharacter,sceneChapters,characters);
     const visibleNotes=filterPlanningNotes(notes,query,chapterNotes?chapterId:undefined);
     const chapterTitle=chapters.find(ch=>ch.id===chapterId)?.title;
     if(!isOpen)return null;
@@ -58,15 +60,15 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
             {activeTab==='notes'&&<p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private notes · only visible to you</p>}
             {activeTab==='bible'&&ownerId?<><p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private entries and reader reveals · you control visibility</p>{loading?<p role="status">Loading chapter choices…</p>:error?<div role="alert" className="ww-studio-alert">{error}<button onClick={()=>setRefresh(value=>value+1)}>Try again</button></div>:<StoryBible key={bookId} bookId={bookId} ownerId={ownerId} chapters={chapters}/>}</>:managing&&ownerId?<>
                 {activeTab==='characters'&&<CharacterList key={`characters:${bookId}`} bookId={bookId} ownerId={ownerId} compact/>}
-                {activeTab==='scenes'&&<SceneList key={`scenes:${bookId}`} bookId={bookId} ownerId={ownerId} chapters={chapters} compact/>}
+                {activeTab==='scenes'&&<SceneList key={`scenes:${bookId}`} bookId={bookId} ownerId={ownerId} chapters={sceneChapters} compact/>}
                 {activeTab==='notes'&&<NoteList key={`notes:${bookId}`} bookId={bookId} ownerId={ownerId} chapterId={chapterId} chapterTitle={chapterTitle} initialScope={chapterNotes?'chapter':'story'} onScopeChange={scope=>setChapterNotes(scope==='chapter')} compact/>}
 
             </>:<>
                 {activeTab==='notes'&&<div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={!chapterNotes} onClick={()=>{setChapterNotes(false);setQuery('');}}>Story-wide notes</button>{chapterId&&chapterId!=='new'&&<button aria-pressed={chapterNotes} onClick={()=>{setChapterNotes(true);setQuery('');}}>This chapter</button>}</div>}
-                <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search {activeTab}<input id={`${prefix}-search`} type="search" value={query} placeholder={activeTab==='characters'?'Name, alias, or detail':activeTab==='scenes'?'Scene, chapter, or character':'Title or content'} onChange={event=>setQuery(event.target.value)}/></label>{activeTab==='scenes'&&<><label htmlFor={`${prefix}-chapter`}>Chapter<select id={`${prefix}-chapter`} value={sceneChapter} onChange={event=>setSceneChapter(event.target.value)}><option value="">All chapters</option><option value="unlinked">Unlinked scenes</option>{chapters.map(ch=><option key={ch.id} value={ch.id}>{ch.title}</option>)}</select></label><label htmlFor={`${prefix}-character`}>Character<select id={`${prefix}-character`} value={sceneCharacter} onChange={event=>setSceneCharacter(event.target.value)}><option value="">All characters</option>{characters.map(char=><option key={char.id} value={char.id}>{char.name}</option>)}</select></label></>}</div>
+                <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search {activeTab}<input id={`${prefix}-search`} type="search" value={query} placeholder={activeTab==='characters'?'Name, alias, or detail':activeTab==='scenes'?'Scene, chapter, or character':'Title or content'} onChange={event=>setQuery(event.target.value)}/></label>{activeTab==='scenes'&&<><label htmlFor={`${prefix}-chapter`}>Chapter<select id={`${prefix}-chapter`} value={sceneChapter} onChange={event=>setSceneChapter(event.target.value)}><option value="">All chapters</option><option value="unlinked">Unlinked scenes</option>{sceneChapters.map(ch=><option key={ch.id} value={ch.id}>{ch.title}</option>)}</select></label><label htmlFor={`${prefix}-character`}>Character<select id={`${prefix}-character`} value={sceneCharacter} onChange={event=>setSceneCharacter(event.target.value)}><option value="">All characters</option>{characters.map(char=><option key={char.id} value={char.id}>{char.name}</option>)}</select></label></>}</div>
                 {loading?<p role="status" className="text-center py-8 text-sm">Loading…</p>:error?null:<div className="space-y-4">
                 {activeTab==='characters'&&(visibleCharacters.length?visibleCharacters.map(char=><article key={char.id} className="p-3 bg-card-bg dark:bg-dark-card-bg rounded-xl border border-border dark:border-dark-border"><div className="flex items-center gap-3 mb-2"><CharacterAvatar name={char.name} imageUrl={char.imageUrl} size="sm"/><div><h4 className="font-bold text-sm">{char.name}</h4><p className="text-xs text-primary">{char.role}</p></div></div>{('aliases' in char)&&Array.isArray(char.aliases)&&char.aliases.length>0&&<p className="ww-planning-aliases">Also known as {char.aliases.join(', ')}</p>}<div className="ww-planning-badges"><span>Background · {char.descriptionVisibility==='PRIVATE'?'Private':'Public'}</span><span>Goal · {char.goalVisibility==='PUBLIC'?'Public':'Private'}</span></div><p className="text-sm whitespace-pre-wrap">{char.description}</p>{char.goal&&<p className="text-sm mt-2"><strong>Goal:</strong> {char.goal}</p>}</article>):<p className="text-sm text-center">{query?'No characters match your search.':'No characters yet.'}</p>)}
-                {activeTab==='scenes'&&(visibleScenes.length?visibleScenes.map(scene=><article key={scene.id} className="p-3 bg-card-bg dark:bg-dark-card-bg rounded-xl border border-border dark:border-dark-border"><h4 className="font-bold text-sm mb-1">{scene.title}</h4><div className="ww-planning-badges"><span>Private plan</span><span>{chapters.find(ch=>ch.id===scene.chapterId)?.title||'No chapter linked'}</span></div><p className="text-xs mb-2">{[scene.setting,scene.time].filter(Boolean).join(' · ')}</p><p className="text-sm whitespace-pre-wrap">{scene.description}</p>{scene.characterIds?.length>0&&<p className="ww-planning-help">{scene.characterIds.map(id=>characters.find(char=>char.id===id)?.name).filter(Boolean).join(', ')}</p>}</article>):<p className="text-sm text-center">{query||sceneChapter||sceneCharacter?'No scenes match these filters.':'No scenes yet.'}</p>)}
+                {activeTab==='scenes'&&(visibleScenes.length?visibleScenes.map(scene=><article key={scene.id} className="p-3 bg-card-bg dark:bg-dark-card-bg rounded-xl border border-border dark:border-dark-border"><h4 className="font-bold text-sm mb-1">{scene.title}</h4><div className="ww-planning-badges"><span>Private plan</span><span>{scene.chapterId ? (sceneChapters.find(ch=>ch.id===scene.chapterId)?.title ?? 'Chapter unavailable') : 'No chapter linked'}</span></div><p className="text-xs mb-2">{[scene.setting,scene.time].filter(Boolean).join(' · ')}</p><p className="text-sm whitespace-pre-wrap">{scene.description}</p>{scene.characterIds?.length>0&&<p className="ww-planning-help">{scene.characterIds.map(id=>characters.find(char=>char.id===id)?.name).filter(Boolean).join(', ')}</p>}</article>):<p className="text-sm text-center">{query||sceneChapter||sceneCharacter?'No scenes match these filters.':'No scenes yet.'}</p>)}
                 {activeTab==='notes'&&(visibleNotes.length?visibleNotes.map(note=><article key={note.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/10 rounded-xl border border-yellow-200 dark:border-yellow-900/30"><h4 className="font-bold text-sm mb-1">{note.title||'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span>{chapterNotes?chapterTitle||'This chapter':'Story-wide'}</span></div><p className="text-sm whitespace-pre-wrap">{note.content}</p></article>):<p className="text-sm text-center">{query?'No notes match your search.':chapterNotes?'No notes for this chapter yet.':'No story-wide notes yet.'}</p>)}
             </div>}</>}
         </div>

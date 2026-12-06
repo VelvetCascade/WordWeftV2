@@ -125,6 +125,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     }, []);
     const { trackEvent } = useAnalytics();
     const notificationSearch = useRef<HTMLInputElement>(null);
+    const notificationsMain = useRef<HTMLElement>(null);
+    const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string } | null>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
     const unreadFilter = useRef<HTMLButtonElement>(null);
     const [showSettings, setShowSettings] = useState(false);
@@ -174,12 +176,28 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             || (n.metadata?.bookTitle || '').toLocaleLowerCase().includes(normalizedSearch);
     });
 
+    useEffect(() => {
+        const previous = keyboardLoad.current;
+        if (!previous || isLoading) return;
+        keyboardLoad.current = null;
+        if (previous.filter !== activeFilter || previous.query !== searchQuery) return;
+        if (document.activeElement !== document.body && document.activeElement !== previous.trigger) return;
+        if (hasMore && previous.trigger.isConnected) {
+            previous.trigger.focus({ preventScroll: true });
+            return;
+        }
+        const firstNew = filtered.find(notice => !previous.previousIds.has(notice.id));
+        const row = firstNew ? document.getElementById(`notification-${firstNew.id}`) : null;
+        const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
+        (row ?? selectedFilter)?.focus();
+    }, [activeFilter, filtered, hasMore, isLoading, searchQuery]);
+
     const allLoadedAndRead = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0;
     const categoryIsEmpty = !hasMore && !normalizedSearch && notifications.length > 0 && activeFilter !== 'ALL' && activeFilter !== 'UNREAD';
 
     return (
         <div className="account-v2-notifications min-h-screen flex flex-col bg-gray-50 dark:bg-dark-background transition-colors duration-300 pb-20 xl:pb-0">
-            <main className="flex-1 w-full max-w-3xl mx-auto px-4 py-6 md:py-8">
+            <main ref={notificationsMain} className="flex-1 w-full max-w-3xl mx-auto px-4 py-6 md:py-8">
                 <ReturnNavigation fallbackPath="/edit-profile" fallbackLabel="Back to settings" />
                 {/* Header */}
                 <div className="ww-notifications-header flex flex-wrap items-center justify-between mb-6 gap-3">
@@ -391,7 +409,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     {/* Load More */}
                     {hasMore && (
                         <button
-                            onClick={onLoadMore}
+                            onClick={event => {
+                                if (event.detail === 0) keyboardLoad.current = {
+                                    previousIds: new Set(notifications.map(notice => notice.id)),
+                                    trigger: event.currentTarget,
+                                    filter: activeFilter,
+                                    query: searchQuery,
+                                };
+                                onLoadMore();
+                            }}
                             disabled={isLoading}
                             className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                         >

@@ -770,12 +770,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     }, [bookId, chapter, chapterContent?.access, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
 
+    const [canSaveAppearance, setCanSaveAppearance] = useState(true);
     useEffect(() => {
         try {
             localStorage.setItem('ww_reader_preferences', JSON.stringify({ fontSize, contentTheme, readerFont, readerWidth, lineHeight, lampMode }));
-        } catch {
-            // Reader preferences are optional when storage is unavailable.
-        }
+            setCanSaveAppearance(true);
+        } catch { setCanSaveAppearance(false); }
     }, [fontSize, contentTheme, readerFont, readerWidth, lineHeight, lampMode]);
 
     const calculateProgress = useCallback(() => {
@@ -1632,7 +1632,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {preferencesPresent && <div className="ww-presence fixed inset-0 z-[36]" data-state={isSettingsPanelVisible ? 'open' : 'closed'} inert={!isSettingsPanelVisible} aria-hidden={!isSettingsPanelVisible || undefined}><div className="reader-settings-backdrop reader-settings-backdrop-open" onClick={() => setIsSettingsPanelVisible(false)} />
             <div ref={preferencesDialogRef} tabIndex={-1} className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
                 <div className="reader-settings-heading">
-                    <div><span>Reading preferences</span><p>Saved automatically on this device</p></div>
+                    <div><span>Reading preferences</span><p role="status">{canSaveAppearance
+                        ? 'Saved automatically on this device'
+                        : 'Appearance changes apply here, but this browser couldn’t save them.'}</p></div>
                     <button onClick={() => setIsSettingsPanelVisible(false)} aria-label="Close preferences"><XMarkIcon className="w-5 h-5" /></button>
                 </div>
                 <div className="reader-setting-grid">

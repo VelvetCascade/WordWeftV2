@@ -878,6 +878,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     ownerId={currentUser.id}
                     bookId={bookId}
                     chapterId={!isNewChapter ? chapterId : undefined}
+                    knownChapters={book.chapters}
                     isOpen={isSidebarOpen}
                     onClose={() => setIsSidebarOpen(false)}
                 />

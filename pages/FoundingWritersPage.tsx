@@ -76,10 +76,15 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const [chapterFile, setChapterFile] = useState<File | null>(null);
   const [chapterFileError, setChapterFileError] = useState('');
   const chapterFileInput = useRef<HTMLInputElement>(null);
+  const draftedChapters = Number(form.draftedChapterCount);
+  const plannedChapters = Number(form.plannedChapterCount);
+  const validChapterCount = (value: number) => Number.isInteger(value) && value >= 3 && value <= 10000;
+  const countsEntered = validChapterCount(draftedChapters) && validChapterCount(plannedChapters);
+  const chapterPlanTooShort = countsEntered && plannedChapters < draftedChapters;
   const completedSections = [
     !!(form.fullName && form.email && form.country),
     !!(form.genre && form.storyTitle && form.storyDescription),
-    !!(chapterFile && form.chaptersConfirmed && Number(form.draftedChapterCount) >= 3 && Number(form.plannedChapterCount) >= 3 && form.expectedCompletionPeriod),
+    !!(chapterFile && form.chaptersConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
   ];
   const [submitting, setSubmitting] = useState(false);
@@ -252,7 +257,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             ) : (
               <form className="fw-form" onSubmit={handleSubmit} aria-busy={submitting}>
                 <fieldset className="ww-pending-fields" disabled={submitting} aria-label="Application details">
-                <p className="ww-form-progress" role="status">{completedSections.filter(Boolean).length} of 4 sections complete · Review everything before sending</p>
+                <p className="ww-form-progress" role="status">{completedSections.filter(Boolean).length} of 4 sections complete · {chapterPlanTooShort ? "Estimated total is below the chapters already drafted." : "Review everything before sending"}</p>
                 <fieldset>
                   <legend>Personal information</legend>
                   <div className="fw-field-grid">
