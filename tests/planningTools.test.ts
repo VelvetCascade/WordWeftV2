@@ -20,7 +20,7 @@ test('New includes threads with reader activity after last inbox visit, and stor
  const comments=[thread('old'), thread('new',{bookId:'other',createdAt:'2026-10-03T00:00:00Z'}),thread('reply',{parentId:'old',createdAt:'2026-10-03T00:00:00Z'})];
  assert.deepEqual(filterWriterComments(comments,'writer','new','book','2026-10-02T00:00:00Z').map(x=>x.id),['old']);
 });
-test('paragraph zero produces an exact passage link and chapter threads retain chapter context',()=>{
- assert.equal(writerCommentPath(thread('one',{paragraphIndex:0})), '/book/book/chapter/chapter?paragraph=0');
- assert.equal(writerCommentPath(thread('two')), '/book/book/chapter/chapter');
+test('writer threads deep-link to the comment and preserve passage zero',()=>{
+ assert.equal(writerCommentPath(thread('one',{paragraphIndex:0})), '/book/book/chapter/chapter?paragraph=0&discussion=all&comment=one');
+ assert.equal(writerCommentPath(thread('two&three')), '/book/book/chapter/chapter?discussion=all&comment=two%26three');
 });

@@ -54,6 +54,10 @@ export function filterWriterComments(comments: readonly ReaderComment[], writerI
         return true;
     });
 }
-export function writerCommentPath(comment: Pick<ReaderComment, 'bookId' | 'chapterId' | 'paragraphIndex'>): string {
-    return `/book/${encodeURIComponent(comment.bookId)}/chapter/${encodeURIComponent(comment.chapterId)}` + (comment.paragraphIndex != null ? `?paragraph=${comment.paragraphIndex}` : '');
+export function writerCommentPath(comment: Pick<ReaderComment, 'id' | 'bookId' | 'chapterId' | 'paragraphIndex'>): string {
+    const query = new URLSearchParams();
+    if (comment.paragraphIndex != null) query.set('paragraph', String(comment.paragraphIndex));
+    query.set('discussion', 'all');
+    query.set('comment', comment.id);
+    return `/book/${encodeURIComponent(comment.bookId)}/chapter/${encodeURIComponent(comment.chapterId)}?${query}`;
 }

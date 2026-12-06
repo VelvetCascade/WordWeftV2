@@ -54,6 +54,17 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [incidentId] = useState(latestSupportIncident);
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const sendErrorRef = useRef<HTMLParagraphElement>(null);
+    const keyboardSubmit = useRef(false);
+    const restoreErrorFocus = useRef<Element | null>(null);
+    useEffect(() => {
+        const trigger = restoreErrorFocus.current;
+        if (isSubmitting || !error || !trigger) return;
+        restoreErrorFocus.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            sendErrorRef.current?.focus();
+        }
+    }, [error, isSubmitting]);
     const [subjectError, setSubjectError] = useState('');
     const [messageError, setMessageError] = useState('');
     const messageToSend = `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}`;
@@ -85,6 +96,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             message?.scrollIntoView({ block: 'center' });
             return;
         }
+        const trigger = keyboardSubmit.current ? document.activeElement : null;
+        keyboardSubmit.current = false;
         setIsSubmitting(true); setError(null);
         try {
             await api.submitGrievance({ ...formData, message: messageToSend });
@@ -92,7 +105,10 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             setSubmitted(true);
             setIncludeIncident(false);
             setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' });
-        } catch (failure) { setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.'); }
+        } catch (failure) {
+            restoreErrorFocus.current = trigger;
+            setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.');
+        }
         finally { setIsSubmitting(false); }
     };
     const keywords = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -127,8 +143,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" aria-describedby={messageError ? "contact-message-length contact-message-error" : "contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." />{messageError && <span id="contact-message-error" className="wv-error mt-2 block" role="alert">{messageError}</span>}</label><p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">Shorten your message before sending.</span>}</p>
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
-                            {error && <p className="wv-error" role="alert">{error}</p>}
-                            <button type="submit" disabled={isSubmitting || messageTooLong} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
+                            {error && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
+                            <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isSubmitting || messageTooLong} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
                         </form>}
                     </section>
                 </div>

@@ -25,7 +25,14 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comme
     {bodyLength.toLocaleString()}/2,000{overflow > 0 && <span className="community-field-error"> · Remove {overflow.toLocaleString()} {overflow === 1 ? 'character' : 'characters'} to post.</span>}
   </small></label>{error && <p role="alert" className="community-error">{error}</p>}<div className="community-dialog-actions">{onCancel && <button type="button" className="community-button" disabled={pending} onClick={onCancel}>Cancel</button>}<button className="community-button primary" disabled={pending || overflow > 0}>{pending ? 'Posting…' : parentId ? 'Post reply' : 'Post comment'}</button></div></form>;
 };
-const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean }> = ({ comment, post, onUpdate, onAdded, orphan, parentLoaded, hasMore }) => {
+const readLinkedComment = () => {
+  const prefix = '#comment-';
+  if (typeof window === 'undefined' || !window.location.hash.startsWith(prefix)) return null;
+  try { return decodeURIComponent(window.location.hash.slice(prefix.length)) || null; }
+  catch { return null; }
+};
+
+const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean; linked?: boolean }> = ({ comment, post, onUpdate, onAdded, orphan, parentLoaded, hasMore, linked }) => {
   const { user, requireAuth } = useCommunitySession();
   const [reply, setReply] = useState(false);
   const replyButton = useRef<HTMLButtonElement>(null);
@@ -58,7 +65,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       setAction(null); setReason('');
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
-  return <article className="community-comment" id={`comment-${comment.id}`} tabIndex={-1}>
+  return <article className={`community-comment${linked ? " outline outline-2 outline-offset-2 outline-accent" : ""}`} id={`comment-${comment.id}`} tabIndex={-1} aria-label={linked ? 'Linked comment' : undefined}>
     {orphan && <p className="community-muted">Reply to an earlier comment{parentLoaded ? <> · <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
       const parent = document.getElementById(`comment-${comment.parentCommentId}`);
       parent?.focus({ preventScroll: true });
@@ -103,9 +110,37 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     setComments(previous => previous.map(item => item.id === comment.id ? comment : item));
     if (delta) onCountChange(delta);
   };
+  const [linkedId, setLinkedId] = useState(readLinkedComment);
+  const commentSection = useRef<HTMLElement>(null);
+  const lastFocusedLink = useRef<string | null>(null);
+  useEffect(() => {
+    const update = () => setLinkedId(readLinkedComment());
+    window.addEventListener('hashchange', update);
+    window.addEventListener('wordweft:navigate', update);
+    window.addEventListener('popstate', update);
+    return () => {
+      window.removeEventListener('hashchange', update);
+      window.removeEventListener('wordweft:navigate', update);
+      window.removeEventListener('popstate', update);
+    };
+  }, []);
+  const linkedComment = comments.find(comment => comment.id === linkedId && comment.postId === post.id);
+  useEffect(() => { lastFocusedLink.current = null; }, [linkedId, post.id]);
+  useEffect(() => {
+    if (!linkedId) return;
+    if (loading || more || !linkedComment || lastFocusedLink.current === linkedId) return;
+    const target = document.getElementById(`comment-${linkedComment.id}`);
+    if (!target || !commentSection.current?.contains(target)) return;
+    lastFocusedLink.current = linkedId;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+  }, [linkedId, linkedComment, loading, more]);
   const loadedCommentIds = new Set(comments.map(item => item.id));
-  return <section className="community-comments"><header><h2>The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
-    {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
+  return <section ref={commentSection} className="community-comments"><header><h2>The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
+    {linkedId && !loading && !more && !error && !linkedComment && <p className="community-locked-note" role="status">
+      {cursor ? 'The linked comment may be further down. Choose More comments to keep looking.' : 'The linked comment is not available in this discussion.'}
+    </p>}
+    {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} linked={group.root === linkedComment} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} linked={comment === linkedComment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
     {!loading && !comments.length && !error && (
       post.status !== 'ACTIVE' || post.locked
         ? <p className="community-muted">No comments have been posted.</p>

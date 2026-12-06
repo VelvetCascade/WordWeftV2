@@ -1195,7 +1195,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (chapterContent?.access !== 'FULL') return;
         const query = readerEntryQueryRef.current;
         if (!query) return;
-        if (query.get('discussion') === 'all') { setDiscussionCommentId(query.get('comment')); setDiscussionScope('all'); setActiveParagraphIndex(null); setIsCommentDrawerOpen(true); }
+        if (query.get('discussion') === 'all') {
+            const comment = query.get('comment');
+            setDiscussionCommentId(comment);
+            setDiscussionScope('all');
+            setActiveParagraphIndex(null);
+            setIsCommentDrawerOpen(true);
+            // The targeted thread owns focus; don't redirect it behind the drawer to the passage.
+            if (comment) { readerEntryQueryRef.current = null; return; }
+        }
         const requested = query.get('paragraph');
         if (requested !== null && /^\d+$/.test(requested)) {
             const timer = window.setTimeout(() => { const index = Number(requested); if (index < getParagraphs().length) scrollToParagraph(index); else setReaderActionError('This passage is no longer available.'); }, 180);
