@@ -1272,6 +1272,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const renderTableOfContents = () => {
         if (!book) return null;
+        const savedProgressUnavailable = !!currentUser && progressLoadState !== 'idle' && !readingProgress;
         return (
             <div
                 className="reader-toc-overlay reader-toc-overlay-open ww-presence fixed inset-0 z-40"
@@ -1291,7 +1292,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div>
                             <span>{book.title}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p>{Object.values(readingProgress?.chapters ?? {}).filter(chapter => chapter.progress >= 90).length} finished · Chapter {currentChapterIndex + 1} now</p>
+                            <p>{savedProgressUnavailable ? 'Saved progress unavailable' : `${Object.values(readingProgress?.chapters ?? {}).filter(chapter => chapter.progress >= 90).length} finished`} · Chapter {currentChapterIndex + 1} now</p>
                         </div>
                         <button onClick={closeContents} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>
@@ -1312,7 +1313,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     data-dialog-focus={!contentsReturnedFromBible && index === currentChapterIndex && chap.status === 'published' ? true : undefined}
                                 >
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : 'Unread'} · {chap.likesCount} likes{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'} · {chap.likesCount} likes{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                                 </button>
                             </li>;

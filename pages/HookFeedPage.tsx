@@ -87,6 +87,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteTrigger = useRef<HTMLButtonElement>(null);
     const cardRef = useRef<HTMLElement>(null);
     const restoreOpeningFocus = useRef(false);
+    const retryOpeningTrigger = useRef<HTMLButtonElement | null>(null);
+    const retryOpeningButton = useRef<HTMLButtonElement>(null);
+    const emptyOpeningsHeading = useRef<HTMLHeadingElement>(null);
     const previousChapter = useRef<string | undefined>(undefined);
     const journeyRef = useRef<HookFeedJourney | null>(initialJourney);
     const feedGenerationRef = useRef(0);
@@ -110,6 +113,14 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         restoreOpeningFocus.current = false;
         if (current && document.activeElement === document.body) cardRef.current?.focus({ preventScroll: true });
     }, [loading, current]);
+
+    useEffect(() => {
+        const trigger = retryOpeningTrigger.current;
+        if (loading || !trigger) return;
+        retryOpeningTrigger.current = null;
+        if (document.activeElement !== trigger && document.activeElement !== document.body) return;
+        (error ? retryOpeningButton.current : current ? cardRef.current : emptyOpeningsHeading.current)?.focus();
+    }, [loading, current, error]);
 
     const loadFeed = useCallback(async (excluded = seen, requestedTaste = selectedTaste, resume = journeyRef.current) => {
         const generation = ++feedGenerationRef.current;
@@ -372,7 +383,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         {tasteError && <p className="wv-error" role="alert">{tasteError}</p>}
                     </section>
                 </dialog>}
-                {error && <div role="alert" className="wv-error wv-hook-error">{error}<button type="button" className="wv-button" onClick={() => void loadFeed()}>Try again</button></div>}
+                {error && <div role="alert" className="wv-error wv-hook-error">{error}<button ref={retryOpeningButton} type="button" className="wv-button" onClick={event => {
+                    retryOpeningTrigger.current = event.detail === 0 ? event.currentTarget : null;
+                    void loadFeed();
+                }}>Try again</button></div>}
                 {loading ? <section className="wv-hook-loading" role="status"><p>{likingChapterId ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${current.title}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${current.title}`} fallbackLabel={current.title} variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
@@ -387,7 +401,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             }} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></a></div><p id="hook-keys" className="wv-hook-keyboard">When the opening is focused: ← skip · → open</p>
                         </div>
                     </div>
-                </article> : !error ? <section className="wv-empty wv-hook-empty"><RotateCcw size={30} aria-hidden="true" /><h2>No more openings for now.</h2><p>Reset your recent history to reshuffle the feed, or choose different genres.</p><div className="wv-actions"><button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button><a href="/category" className="wv-button">Browse stories</a></div></section> : null}
+                </article> : !error ? <section className="wv-empty wv-hook-empty"><RotateCcw size={30} aria-hidden="true" /><h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">No more openings for now.</h2><p>Reset your recent history to reshuffle the feed, or choose different genres.</p><div className="wv-actions"><button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button><a href="/category" className="wv-button">Browse stories</a></div></section> : null}
             </main><Footer />
         </div>
     );

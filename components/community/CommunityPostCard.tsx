@@ -9,9 +9,14 @@ import { CommunityComposer } from './CommunityComposer';
 import { ResilientImage } from '../ResilientImage';
 import { bookPath, chapterPath } from '../../seo/metadata.mjs';
 
+export const communityWarningKey = (warnings: readonly string[]) => JSON.stringify([...new Set(warnings)].sort());
+
 export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
   const { user, requireAuth } = useCommunitySession();
-  const [revealed, setRevealed] = useState(false);
+  const warningKey = communityWarningKey(post.contentWarnings);
+  const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
+  const revealed = revealedWarningKey === warningKey;
+  useEffect(() => { setRevealedWarningKey(saved => saved === warningKey ? saved : null); }, [warningKey]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -47,7 +52,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   }, [revealed]);
   const setWarningRevealed = (next: boolean, event: React.MouseEvent<HTMLButtonElement>) => {
     restoreWarningToggle.current = event.detail === 0 && document.activeElement === event.currentTarget;
-    setRevealed(next);
+    setRevealedWarningKey(next ? warningKey : null);
     onWarningRevealChange?.(next);
   };
   const react = async (kind: 'like' | 'save', keyboardTrigger?: HTMLButtonElement) => {
