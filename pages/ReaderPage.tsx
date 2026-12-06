@@ -87,6 +87,8 @@ const CommentItem: React.FC<{
 }> = ({ comment, allComments, onReply, getReplyDraft, onReplyDraftChange, onReport, viewerId, onSignInToReply, depth, parentName }) => {
     const [isReplying, setIsReplying] = useState(false);
     const replyContent = getReplyDraft(comment.id);
+    const currentReply = useRef({ open: isReplying, text: replyContent });
+    currentReply.current = { open: isReplying, text: replyContent };
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [replyError, setReplyError] = useState('');
     const [replyPosted, setReplyPosted] = useState(false);
@@ -108,12 +110,16 @@ const CommentItem: React.FC<{
         if (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH || isSubmitting) return;
         setIsSubmitting(true);
         setReplyError('');
+        setReplyPosted(false);
         try {
             await onReply(comment.id, replyContent);
             onReplyDraftChange(comment.id, '', replyContent);
-            restoreReplyFocus.current = keyboardReplySubmit.current && (document.activeElement === document.body || document.activeElement === submitReplyRef.current);
+            const { open, text } = currentReply.current;
             setReplyPosted(true);
-            setIsReplying(false);
+            if (open && (!text || text === replyContent)) {
+                restoreReplyFocus.current = keyboardReplySubmit.current && (document.activeElement === document.body || document.activeElement === submitReplyRef.current);
+                setIsReplying(false);
+            }
         } catch (error) {
             setReplyError(error instanceof Error ? error.message : 'Your reply could not be posted. Please try again.');
         } finally { setIsSubmitting(false); }
@@ -160,7 +166,7 @@ const CommentItem: React.FC<{
                     </button>
                 </div>
 
-                {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">Reply posted.</p>}
+                {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">{isReplying && replyContent ? 'An earlier reply was posted. Your new draft is still here.' : 'Reply posted.'}</p>}
                 {isReplying && !onSignInToReply && (
                     <form onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
                         {replyError && <p role="alert" className="reader-thread-error">{replyError}</p>}

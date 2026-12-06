@@ -66,6 +66,7 @@ interface WriterQuickStartProps {
 export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser }) => {
     const [isHidden, setIsHidden] = useState(() => !!readOptionalValue(hiddenKey(currentUser.id)));
     const visibilityButton = useRef<HTMLButtonElement>(null);
+    const guideHeading = useRef<HTMLHeadingElement>(null);
     const restoreVisibilityFocus = useRef(false);
     useEffect(() => {
         if (!restoreVisibilityFocus.current) return;
@@ -119,7 +120,7 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
             <div className="writer-qs-header">
                 <div className="writer-qs-header-left">
                     <span className="writer-qs-eyebrow">Studio guide</span>
-                    <h3 className="writer-qs-title">Your first story, one step at a time.</h3>
+                    <h3 ref={guideHeading} tabIndex={-1} className="writer-qs-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your first story, one step at a time.</h3>
                     <p className="writer-qs-subtitle">
                         {allComplete
                             ? 'The essentials are in place. Keep shaping the work in your own way.'
@@ -142,7 +143,10 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
             </div>
 
             {guideLoading && <p className="writer-qs-subtitle" role="status">Checking your saved story guide progress…</p>}
-            {guideError && <p className="writer-qs-subtitle" role="status">Saved tool progress could not be checked. <button className="ww-studio-text-link" onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}
+            {guideError && <p className="writer-qs-subtitle" role="status">Saved tool progress could not be checked. <button type="button" className="ww-studio-text-link" onClick={event => {
+                if (event.detail === 0) guideHeading.current?.focus();
+                setRefreshKey(value => value + 1);
+            }}>Try again</button></p>}
             <div className="writer-qs-body">
                 <div className="writer-qs-progress-area">
                     <div className="writer-qs-progress-meta"><span>Setup progress</span><strong>{hasUncheckedProgress ? 'Not checked' : `${completedCount}/${totalSteps}`}</strong></div>

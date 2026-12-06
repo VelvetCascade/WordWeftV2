@@ -100,6 +100,15 @@ const ReviewRating: React.FC<{ rating: number }> = ({ rating }) => (
     </span>
 );
 
+const formatReviewDate = (value: unknown, long = false): string | null => {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return null;
+    return long
+        ? date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+        : date.toLocaleDateString();
+};
+
 const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
     <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
         {replies.map(reply => (
@@ -111,7 +120,7 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
                     <a href={`/author/${encodeURIComponent(reply.user.id)}`} className="ww-review-reply-profile-link font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent focus-visible:outline-accent">
                         {reply.user.name}
                     </a>
-                    <span className="text-[10px] text-gray-400">{new Date(reply.timestamp).toLocaleDateString()}</span>
+                    <span className="text-[10px] text-gray-400">{formatReviewDate(reply.timestamp) ?? 'Date unavailable'}</span>
                 </div>
                 <p className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap">{reply.content}</p>
             </div>
@@ -125,6 +134,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(false);
     const repliesId = React.useId();
     const repliesCount = review.replies?.length ?? 0;
+    const postedDate = formatReviewDate(review.date, true);
     const [isReplySending, setIsReplySending] = useState(false);
     const [replyError, setReplyError] = useState('');
     const replyInFlight = useRef(false);
@@ -162,7 +172,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             </a>
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
-                            Posted on {new Date(review.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                            {postedDate ? `Posted on ${postedDate}` : 'Date unavailable'}
                         </p>
                     </div>
                     <div className="mb-2"><ReviewRating rating={review.rating} /></div>
