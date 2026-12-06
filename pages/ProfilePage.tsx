@@ -20,7 +20,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ConnectionsModal } from '../components/ConnectionsModal';
 import { ResilientImage } from '../components/ResilientImage';
 import { readOptionalValue } from '../utils/optionalStorage';
-import { countLabel } from '../utils/profilePresentation';
+import { countLabel, profileWebsiteLink } from '../utils/profilePresentation';
 import * as api from '../api/client';
 
 const StatCard: React.FC<{
@@ -66,6 +66,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
     const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
+    const website = profileWebsiteLink(user.website);
     const joinedAt = new Date(user.joinDate);
     const joinedDateLabel = user.joinDate && Number.isFinite(joinedAt.getTime())
         ? joinedAt.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
@@ -107,7 +108,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
                                         {joinedDateLabel && <p>Joined {joinedDateLabel}</p>}
                                         {user.location && <p>Based in {user.location}</p>}
-                                        {user.website && <a href={user.website.startsWith('http') ? user.website : `https://${user.website}`} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{user.website.replace(/^https?:\/\//, '')}</a>}
+                                        {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label}</a>}
                                     </div>
                                     <div className="mt-6 flex flex-wrap items-center gap-3">
                                         {user.socials?.twitter && <a href={user.socials.twitter} target="_blank" rel="noreferrer" aria-label="Open Twitter profile" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}

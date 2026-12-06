@@ -204,7 +204,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             if (!editor.view.dom.closest('.rte-wrapper')?.contains(target)) return;
             if ((event.ctrlKey || event.metaKey) && !event.altKey) {
                 const key = event.key.toLowerCase();
-                if (key === 'f' || key === 'h') { event.preventDefault(); setPanel('find'); requestAnimationFrame(() => input.current?.focus()); }
+                if (!event.shiftKey && (key === 'f' || key === 'h')) { event.preventDefault(); setPanel('find'); requestAnimationFrame(() => input.current?.focus()); }
                 if (key === 'k') {
                     const outsideManuscriptField = target.closest('input, textarea, select, [contenteditable="true"]') && !editor.view.dom.contains(target);
                     if (outsideManuscriptField) return;

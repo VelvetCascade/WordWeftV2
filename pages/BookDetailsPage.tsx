@@ -1,3 +1,4 @@
+import { useReleaseClock } from '../hooks/useReleaseClock';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import type { Book, User, Shelf, LibraryBook, BookProgress, Review } from '../types';
@@ -238,6 +239,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
+    const nextReleaseTime = book?.nextScheduledReleaseAt ? Date.parse(book.nextScheduledReleaseAt) : NaN;
+    const releaseClock = useReleaseClock(nextReleaseTime);
+    const releaseUpcoming = nextReleaseTime > releaseClock;
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -753,7 +757,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                         <dl className="ww-story-stats-v2"><div><dt>Reader rating</dt><dd><StarIcon className="w-4 h-4" />{book.rating.toFixed(1)}<small>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</small></dd></div><div><dt>Reads</dt><dd>{book.viewCount.toLocaleString()}</dd></div><div><dt>Likes</dt><dd>{book.likesCount.toLocaleString()}</dd></div><div><dt>Comments</dt><dd>{book.commentCount.toLocaleString()}</dd></div></dl>
                         <p className="ww-story-publication-meta">{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'} · {book.readingStatus}</p>
-                        {book.nextScheduledReleaseAt && <div className="ww-next-release"><span>Next chapter</span><strong>{new Date(book.nextScheduledReleaseAt).toLocaleString()}</strong><small>Scheduled by {book.author.name}</small></div>}
+                        {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? new Date(nextReleaseTime).toLocaleString() : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? `Scheduled by ${book.author.name}` : 'Check the chapter list for the latest release.'}</small></div>}
                         {(book.contentWarnings?.length > 0 || book.customDisclaimer) && <div className="book-content-guidance"><strong>Content guidance</strong>{book.contentWarnings?.length > 0 && <div className="content-warning-list">{book.contentWarnings.map(warning => <span key={warning}>{warningLabel(warning)}</span>)}</div>}{book.customDisclaimer && <p>{book.customDisclaimer}</p>}</div>}
                         <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}

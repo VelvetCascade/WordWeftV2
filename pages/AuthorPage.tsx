@@ -19,7 +19,7 @@ import { ReturnNavigation } from '../components/ReturnNavigation';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { navigatePath } from '../utils/navigation';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
-import { authorRating, countLabel } from '../utils/profilePresentation';
+import { authorRating, countLabel, profileWebsiteLink } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
 
 // ── Helper Components ──
@@ -224,7 +224,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const joinDate = formatJoinDate(author.joinDate);
     const hasSocials = author.socials?.twitter || author.socials?.instagram || author.socials?.threads;
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
-    const hasAboutContent = author.bio || joinDate || author.location || author.website || hasSocials || hasFavoriteGenres || author.stats;
+    const website = profileWebsiteLink(author.website);
+    const hasAboutContent = author.bio || joinDate || author.location || website || hasSocials || hasFavoriteGenres || author.stats;
     const selectedTab = activeTab === 'about' && !hasAboutContent ? 'published' : activeTab;
     const authorTabs: Array<{ key: typeof activeTab; label: string }> = [
         { key: 'published', label: 'Stories' }, { key: 'posts', label: 'Activity' },
@@ -329,14 +330,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         <MapPinIcon className="w-4 h-4" /> {author.location}
                                     </span>
                                 )}
-                                {author.website && (
+                                {website && (
                                     <a
-                                        href={author.website.startsWith('http') ? author.website : `https://${author.website}`}
+                                        href={website.href}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex items-center gap-1.5 text-accent hover:text-primary hover:underline transition-colors"
                                     >
-                                        <LinkIcon className="w-4 h-4" /> {author.website.replace(/^https?:\/\//, '')}
+                                        <LinkIcon className="w-4 h-4" /> {website.label}
                                     </a>
                                 )}
                                 {listedBooks.length > 0 && (
@@ -539,7 +540,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
 
                         {/* Details Card */}
-                        {(joinDate || author.location || author.website) && (
+                        {(joinDate || author.location || website) && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <UserGroupIcon className="w-5 h-5 text-accent" /> Details
@@ -557,16 +558,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                             <span>{author.location}</span>
                                         </div>
                                     )}
-                                    {author.website && (
+                                    {website && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <LinkIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
                                             <a
-                                                href={author.website.startsWith('http') ? author.website : `https://${author.website}`}
+                                                href={website.href}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="text-accent hover:underline hover:text-primary transition-colors"
                                             >
-                                                {author.website.replace(/^https?:\/\//, '')}
+                                                {website.label}
                                             </a>
                                         </div>
                                     )}

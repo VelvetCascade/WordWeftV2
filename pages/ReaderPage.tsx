@@ -1,3 +1,4 @@
+import { useReleaseClock } from '../hooks/useReleaseClock';
 import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, chapterPath } from '../seo/metadata.mjs';
 import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
@@ -448,19 +449,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     });
     const [book, setBook] = useState<Book | null>(null);
     const nextReleaseTime = book?.nextScheduledReleaseAt ? Date.parse(book.nextScheduledReleaseAt) : NaN;
-    const [releaseClock, setReleaseClock] = useState(Date.now);
-    useEffect(() => {
-        if (!Number.isFinite(nextReleaseTime)) return;
-        let timer: number | undefined;
-        const refresh = () => {
-            const now = Date.now();
-            setReleaseClock(now);
-            const remaining = nextReleaseTime - now;
-            if (remaining > 0) timer = window.setTimeout(refresh, Math.min(remaining, 2_147_483_647));
-        };
-        refresh();
-        return () => window.clearTimeout(timer);
-    }, [nextReleaseTime]);
+    const releaseClock = useReleaseClock(nextReleaseTime);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
     const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
@@ -1398,6 +1387,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [chapterContent?.chapterId, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
 
     if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapter?.title} />;
+    if (book && !chapter && chapterId) return (
+        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading">
+                <p className="reader-sign-in-gate-kicker">{book.title}</p>
+                <h1 id="missing-chapter-heading">This chapter isn’t available</h1>
+                <p>This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold">Back to {book.title}</a>
+                </div>
+            </section>
+        </main>
+    );
     if (!book || !chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
     if (!chapterContent && restrictedChapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
