@@ -48,6 +48,16 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [challengeReload, setChallengeReload] = useState(0);
     const [eventReload, setEventReload] = useState(0);
     const pendingJoins = useRef(new Set<string>());
+    const joinStatusTargets = useRef(new Map<string, HTMLSpanElement>());
+    const keyboardJoin = useRef<{ id: string; trigger: HTMLButtonElement } | null>(null);
+    useEffect(() => {
+        const requested = keyboardJoin.current;
+        if (!requested || !challenges.some(challenge => challenge.id === requested.id && challenge.joined)) return;
+        keyboardJoin.current = null;
+        if (document.activeElement === requested.trigger || document.activeElement === document.body) {
+            joinStatusTargets.current.get(requested.id)?.focus();
+        }
+    }, [challenges]);
     const [joining, setJoining] = useState<Set<string>>(() => new Set());
     const pendingSubmissions = useRef(new Set<string>());
     const [submitting, setSubmitting] = useState<Set<string>>(() => new Set());
@@ -84,16 +94,19 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const eligibleBooks = (event: GenreEvent): Book[] => matchingPublishedBooks(event)
         .filter(book => !event.stories.some(story => story.bookId === book.id));
 
-    const join = async (challengeId: string) => {
+    const join = async (challengeId: string, keyboardTrigger: HTMLButtonElement | null) => {
         if (!currentUser) { onSignIn(); return; }
         if (pendingJoins.current.has(challengeId)) return;
+        if (keyboardTrigger) keyboardJoin.current = { id: challengeId, trigger: keyboardTrigger };
         pendingJoins.current.add(challengeId);
         setJoining(new Set(pendingJoins.current));
         setJoinErrors(previous => ({ ...previous, [challengeId]: '' }));
         try {
             const updated = await api.joinReadingChallenge(challengeId);
+            if (!updated.joined && keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
             setChallenges(previous => previous.map(item => item.id === updated.id ? updated : item));
         } catch {
+            if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
             setJoinErrors(previous => ({ ...previous, [challengeId]: 'Could not join this challenge. Please try again.' }));
         } finally {
             pendingJoins.current.delete(challengeId);
@@ -130,10 +143,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 <section className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 id="challenges-title">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p>Reading challenges could not be loaded.</p><button type="button" className="wv-button" onClick={() => setChallengeReload(value => value + 1)}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => <article key={challenge.id} className="wv-challenge-card">
-                        <div className="wv-challenge-meta"><span>{challenge.metric}</span>{challenge.completed ? <span><Check size={14} /> Completed</span> : challenge.joined && <span><Check size={14} /> Joined</span>}</div><h3>{challenge.title}</h3><p>{challenge.description}</p>
+                        <div className="wv-challenge-meta"><span>{challenge.metric}</span>{(challenge.completed || challenge.joined) && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
+                            if (node) joinStatusTargets.current.set(challenge.id, node);
+                            else joinStatusTargets.current.delete(challenge.id);
+                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3>{challenge.title}</h3><p>{challenge.description}</p>
                         <div className="wv-challenge-progress"><div><span>{challengeProgressLabel(challenge)}</span><span>{challenge.progressPercent}%</span></div><progress max={100} value={Math.min(100, Math.max(0, challenge.progressPercent))} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} /></div>
                         {joinErrors[challenge.id] && <p className="wv-error mt-3" role="alert">{joinErrors[challenge.id]}</p>}
-                        {!challenge.joined && <button type="button" disabled={joining.has(challenge.id)} onClick={() => void join(challenge.id)} className="wv-button wv-button-primary">{joining.has(challenge.id) ? 'Joining…' : joinErrors[challenge.id] ? 'Retry joining' : 'Join challenge'}</button>}
+                        {!challenge.joined && <button type="button" disabled={joining.has(challenge.id)} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary">{joining.has(challenge.id) ? 'Joining…' : joinErrors[challenge.id] ? 'Retry joining' : 'Join challenge'}</button>}
                     </article>)}</div> : <div className="wv-empty"><h3>No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div>}
                 </section>
                 <section className="wv-growth-section" aria-labelledby="events-title">

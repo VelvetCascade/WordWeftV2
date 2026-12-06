@@ -125,6 +125,8 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(false);
+    const repliesId = React.useId();
+    const repliesCount = review.replies?.length ?? 0;
     const [isReplySending, setIsReplySending] = useState(false);
     const [replyError, setReplyError] = useState('');
     const replyInFlight = useRef(false);
@@ -181,12 +183,15 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             </button>
                         )}
 
-                        {review.replies && review.replies.length > 0 && (
+                        {repliesCount > 0 && (
                             <button
-                                onClick={() => setAreRepliesExpanded(!areRepliesExpanded)}
+                                type="button"
+                                aria-expanded={areRepliesExpanded}
+                                aria-controls={repliesId}
+                                onClick={() => setAreRepliesExpanded(value => !value)}
                                 className="text-sm font-semibold text-accent hover:underline transition-colors"
                             >
-                                {areRepliesExpanded ? 'Hide Replies' : `View ${review.replies.length} Replies`}
+                                {areRepliesExpanded ? 'Hide' : 'Show'} {repliesCount} {repliesCount === 1 ? 'reply' : 'replies'}
                             </button>
                         )}
                     </div>
@@ -215,7 +220,11 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         </form>
                     )}
 
-                    {areRepliesExpanded && review.replies && <ReviewReplies replies={review.replies} />}
+                    {repliesCount > 0 && review.replies && (
+                        <div id={repliesId} hidden={!areRepliesExpanded}>
+                            {areRepliesExpanded && <ReviewReplies replies={review.replies} />}
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

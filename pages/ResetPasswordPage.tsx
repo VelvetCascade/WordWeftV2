@@ -24,6 +24,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const newPasswordInput = useRef<HTMLInputElement>(null);
+    const confirmPasswordInput = useRef<HTMLInputElement>(null);
     const resetConfirmationRef = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
         if (success) resetConfirmationRef.current?.focus();
@@ -60,6 +61,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         }
         if (newPassword !== confirmPassword) {
             setError(PASSWORD_MISMATCH);
+            confirmPasswordInput.current?.focus();
             return;
         }
 
@@ -179,6 +181,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             type={showConfirmPassword ? "text" : "password"}
                                             autoComplete="new-password"
                                             id="confirmPassword"
+                                            ref={confirmPasswordInput}
                                             placeholder="Re-enter your new password"
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
