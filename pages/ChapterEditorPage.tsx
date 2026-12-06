@@ -24,6 +24,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PublishedComparisonDialog } from '../components/PublishedComparisonDialog';
 import { ReleaseChangesList } from '../components/ReleaseChangesList';
 import { ChapterDiff } from '../components/ChapterDiff';
+import { warningLabel } from '../components/ChapterDisclaimerModal';
 import { goBackOrReplace, replaceHash } from '../utils/navigation';
 import { navigatePath, lockNavigation } from '../utils/navigation';
 import { AlertTriangle, ArrowRight, BookOpenText, Check, ChevronDown, Cloud, History, List, LockKeyhole, Maximize2, Minimize2, NotebookPen, Plus, Search, Settings2, UsersRound, X } from 'lucide-react';
@@ -55,7 +56,7 @@ const warningLabels: Record<ContentWarning, string> = {
 };
 const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'];
 
-const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; characters: Character[]; passageIndex?: number; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, characters, passageIndex, onCharacterClick }) => {
+const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: '18+' | '21+' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, characters, passageIndex, notice, onCharacterClick }) => {
     const previewProseRef = React.useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
     const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
@@ -161,7 +162,15 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                             <span>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</span>
                             <h1>{title || 'Untitled Chapter'}</h1>
                             <div className="reader-chapter-meta"><span>{wordCount.toLocaleString()} words</span></div>
-                            </div><div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
+                            </div>
+                            {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
+                                <p className="font-semibold">Reader notice preview</p>
+                                <p className="mt-1">This is a preview of the notice readers can see before continuing.</p>
+                                {notice.rating && <p className="mt-2 font-semibold">Age rating: {notice.rating}</p>}
+                                {notice.warnings.length > 0 && <p className="mt-2 font-semibold">{notice.warnings.map(warningLabel).join(' · ')}</p>}
+                                {notice.note && <p className="mt-2 whitespace-pre-wrap break-words">{notice.note}</p>}
+                            </section>}
+                            <div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
                                 {parse(content, options)}
                             </div>
                         </main>
@@ -854,6 +863,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 content={content}
                 chapterNumber={chapterNumber}
                 wordCount={wordCount}
+                notice={{
+                    warnings: [...new Set([...(book.contentWarnings || []), ...contentWarnings])],
+                    note: disclaimerNote || book.customDisclaimer,
+                    rating: book.ageRating === 'ADULT_21' ? '21+' : book.ageRating === 'MATURE_18' ? '18+' : undefined,
+                }}
                 passageIndex={previewPassageIndex}
                 characters={characters}
                 onCharacterClick={setViewingCharacter}

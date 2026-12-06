@@ -197,6 +197,21 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const hasSocials = author.socials?.twitter || author.socials?.instagram || author.socials?.threads;
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
     const hasAboutContent = author.bio || joinDate || author.location || author.website || hasSocials || hasFavoriteGenres || author.stats;
+    const selectedTab = activeTab === 'about' && !hasAboutContent ? 'published' : activeTab;
+    const authorTabs: Array<{ key: typeof activeTab; label: string }> = [
+        { key: 'published', label: 'Stories' }, { key: 'posts', label: 'Activity' },
+    ];
+    if (hasAboutContent) authorTabs.push({ key: 'about', label: 'About' });
+    const navigateAuthorTabs = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+        const focused = tabs.findIndex(tab => tab === document.activeElement);
+        if (focused < 0) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+            : (focused + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        tabs[next].focus({ preventScroll: true });
+    };
     const initial = author.name ? author.name.charAt(0).toUpperCase() : '?';
     const isOwnProfile = currentUser?.id === author.id;
 
@@ -361,48 +376,29 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             </div>
 
-            {/* ═══════════  Tab Navigation  ═══════════ */}
+            {/* Author portfolio tabs */}
             <div className="ww-author-tabs sticky top-[72px] z-30 bg-white/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-gray-100 dark:border-dark-border">
                 <div className="container mx-auto px-6">
-                    <div className="flex items-center gap-1">
-                        <button
-                            onClick={() => setActiveTab('published')}
-                            className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${
-                                activeTab === 'published'
-                                    ? 'text-accent'
-                                    : 'text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'
-                            }`}
-                        >
-                            Stories
-                            {activeTab === 'published' && (
-                                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />
-                            )}
-                        </button>
-                        <button onClick={() => setActiveTab('posts')} className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${activeTab === 'posts' ? 'text-accent' : 'text-gray-500 dark:text-gray-400'}`}>Activity{activeTab === 'posts' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />}</button>
-                        {hasAboutContent && (
-                            <button
-                                onClick={() => setActiveTab('about')}
-                                className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${
-                                    activeTab === 'about'
-                                        ? 'text-accent'
-                                        : 'text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'
-                                }`}
-                            >
-                                About
-                                {activeTab === 'about' && (
-                                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />
-                                )}
+                    <div className="flex items-center gap-1" role="tablist" aria-label="Author profile" onKeyDown={navigateAuthorTabs}>
+                        {authorTabs.map(({ key, label }) => (
+                            <button key={key} type="button" role="tab" id={`author-tab-${key}`} aria-controls={`author-panel-${key}`}
+                                aria-selected={selectedTab === key} tabIndex={selectedTab === key ? 0 : -1} onClick={() => setActiveTab(key)}
+                                className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${selectedTab === key ? 'text-accent' : 'text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
+                                {label}
+                                {selectedTab === key && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />}
                             </button>
-                        )}
+                        ))}
                     </div>
                 </div>
             </div>
 
-            {activeTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
+            {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
+            <div role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
+            {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
-                {activeTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p>Updates, releases, questions, and discussions shared by {author.name}.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
-                {activeTab === 'published' && (
+                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p>Updates, releases, questions, and discussions shared by {author.name}.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
+                {selectedTab === 'published' && (
                     <>
                         {/* Genre tags for the author's works */}
                         {bookStats.genres.length > 0 && (
@@ -441,7 +437,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     </>
                 )}
 
-                {activeTab === 'about' && (
+                {selectedTab === 'about' && (
                     <div className="max-w-3xl mx-auto space-y-8">
                         {/* Bio Section */}
                         {author.bio && (
@@ -541,6 +537,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 )}
             </div>
             
+            </div>
+
             <ConnectionsModal 
                 isOpen={!!connectionModalType}
                 onClose={() => setConnectionModalType(null)}
