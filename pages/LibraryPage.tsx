@@ -38,8 +38,8 @@ const LibraryBookCard: React.FC<{
     selecting: boolean; selected: boolean; selectionBusy: boolean; onSelect: (id: string) => void;
 }> = ({ book, progressInfo, onOpen, onRemove, onRestart, selecting, selected, selectionBusy, onSelect }) => {
     const isCompleted = isReadingFinished(book.chapters, progressInfo);
-    const hasStarted = book.progress > 0 || Object.values(progressInfo?.chapters ?? {}).some(chapter => chapter.progress > 0);
     const publishedCount = book.chapters.filter(chapter => chapter.status === 'published').length;
+    const hasStarted = publishedCount > 0 && (book.progress > 0 || Object.values(progressInfo?.chapters ?? {}).some(chapter => chapter.progress > 0));
     const chapterIndex = resumeChapterIndex(book.chapters, progressInfo) ?? 0;
     const chapter = book.chapters[chapterIndex];
     const actionLabel = !publishedCount ? 'Story details' : isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
@@ -144,7 +144,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 if (!active) return;
                 setAllProgress(progress);
                 if (loadAttempt === 0) {
-                    const started = Object.entries(progress).filter(([, item]) => item.overallProgress > 0);
+                    const savedBooks = new Map(user.library.flatMap(shelf => shelf.books).map(book => [book.id, book]));
+                    const started = Object.entries(progress).filter(([id, item]) => {
+                        const saved = savedBooks.get(id);
+                        return item.overallProgress > 0 && (!saved || saved.chapters.some(chapter => chapter.status === 'published'));
+                    });
                     const hasUnfinished = started.some(([bookId, item]) => {
                         const book = user.library.flatMap(shelf => shelf.books).find(book => book.id === bookId);
                         return book ? !isReadingFinished(book.chapters, item) : item.overallProgress < 100;
@@ -185,7 +189,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             ...shelf,
             books: shelf.books
                 .filter(book => matureContentAllowed || !isMatureBook(book))
-                .map(book => ({ ...book, progress: allProgress[book.id]?.overallProgress ?? 0 })),
+                .map(book => ({
+                    ...book,
+                    // Keep historical data, but don’t offer Continue for an unavailable manuscript.
+                    progress: book.chapters.some(chapter => chapter.status === 'published') ? allProgress[book.id]?.overallProgress ?? 0 : 0,
+                })),
         })), [user.library, allProgress, matureContentAllowed]);
 
     const allBooks = useMemo(() => {

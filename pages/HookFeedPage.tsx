@@ -205,10 +205,17 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         if (event.key === 'ArrowRight' || event.key === 'Enter') { event.preventDefault(); openStory(); }
     };
 
+    const clearPreviewsForTaste = (nextTaste: string[]) => {
+        if (nextTaste.length === appliedTaste.length && nextTaste.every(genre => appliedTaste.includes(genre))) return;
+        setCards([]);
+        setIndex(0);
+    };
+
     const saveTaste = async () => {
         if (savingTaste || (!taste.length && !clearingTaste)) return;
         if (!currentUser) {
             setEditingTaste(false);
+            clearPreviewsForTaste(taste);
             setAppliedTaste(taste);
             journeyRef.current = null;
             clearHookFeedJourney();
@@ -220,6 +227,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         try {
             const saved = await api.saveReaderTaste(taste);
             onUserUpdate({ ...currentUser, favoriteGenres: saved });
+            clearPreviewsForTaste(saved);
             setAppliedTaste(saved);
             setEditingTaste(false);
             journeyRef.current = null;

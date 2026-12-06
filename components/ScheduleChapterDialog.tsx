@@ -57,7 +57,11 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         setError('');
         setIsSubmitting(true);
         try {
-            await onConfirm(toUtcSchedule(localValue));
+            const scheduledAt = toUtcSchedule(localValue);
+            if (localScheduleInputValue(new Date(scheduledAt)) !== localValue.slice(0, 16)) {
+                throw new Error('This local time does not exist because the clocks change. Choose a different release time.');
+            }
+            await onConfirm(scheduledAt);
             onClose();
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Could not schedule this chapter.');

@@ -466,6 +466,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     // Quote sharing state
     const [selectedQuote, setSelectedQuote] = useState('');
+    const quoteSelectionAnchorRef = useRef<HTMLElement | null>(null);
     const [quoteLimitChapter, setQuoteLimitChapter] = useState<string | null>(null);
     useEffect(() => {
         if (!quoteLimitChapter) return;
@@ -826,6 +827,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (event.key.toLowerCase() === 'f') {
                 setIsFocusMode(mode => !mode);
             } else if (event.key === 'Escape') {
+                const quoteAnchor = quoteSelectionAnchorRef.current;
+                if (quoteAnchor) {
+                    const focusedQuoteButton = document.activeElement?.classList.contains('ww-reader-quote-action');
+                    quoteSelectionAnchorRef.current = null;
+                    setQuoteTooltipPos(null);
+                    setSelectedQuote('');
+                    window.getSelection()?.removeAllRanges();
+                    if (focusedQuoteButton && quoteAnchor.isConnected) {
+                        quoteAnchor.tabIndex = -1;
+                        quoteAnchor.focus({ preventScroll: true });
+                    }
+                }
                 setIsFocusMode(false);
                 setIsSettingsPanelVisible(false);
                 setIsTocVisible(false);
@@ -895,6 +908,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const openChapterShare = () => {
         setSelectedQuote('');
+        quoteSelectionAnchorRef.current = null;
         setQuoteLimitChapter(null);
         setQuoteTooltipPos(null);
         setShareInitialTab('quick');
@@ -1276,10 +1290,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setQuoteLimitChapter(text.length > MAX_READER_QUOTE_LENGTH ? chapter.id : null);
                     if (text.length >= 10 && text.length <= MAX_READER_QUOTE_LENGTH) {
                         const range = selection!.getRangeAt(0);
+                        const start = range.startContainer;
+                        const element = start instanceof Element ? start : start.parentElement;
+                        quoteSelectionAnchorRef.current = element?.closest<HTMLElement>('.reader-comment-block') ?? contentRef.current;
                         const rect = range.getBoundingClientRect();
                         setSelectedQuote(text);
                         setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 44 });
                     } else {
+                        quoteSelectionAnchorRef.current = null;
                         setQuoteTooltipPos(null);
                     }
                 }}
@@ -1592,6 +1610,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     onClick={() => {
                         setShareInitialTab('quote');
                         setIsShareModalOpen(true);
+                        quoteSelectionAnchorRef.current = null;
                         setQuoteTooltipPos(null);
                     }}
                 >
