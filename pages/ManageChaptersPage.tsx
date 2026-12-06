@@ -571,6 +571,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string } | null>(null);
     const [deleteChapterError, setDeleteChapterError] = useState('');
     const [showDeleteBookConfirm, setShowDeleteBookConfirm] = useState(false);
+    const [deleteBookError, setDeleteBookError] = useState('');
     // W4: Chapter share state
     const [shareChapter, setShareChapter] = useState<Chapter | null>(null);
     // W2: Book publish celebration state
@@ -700,13 +701,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const handleDeleteBook = async () => {
         if (pendingAction) return;
         setPendingAction('delete-book');
+        setDeleteBookError('');
         try {
             const updatedUser = await api.deleteBook(bookId);
+            setShowDeleteBookConfirm(false);
             onUserUpdate(updatedUser);
             window.location.hash = '/write';
-        } catch (e: any) {
-            setErrorMsg(e.message || 'The story could not be deleted. Please try again.');
-            setTimeout(() => setErrorMsg(null), 5000);
+        } catch (failure) {
+            setDeleteBookError(failure instanceof Error && failure.message ? failure.message : 'The story could not be deleted. Please try again.');
         } finally {
             setPendingAction(null);
         }
@@ -1028,8 +1030,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 confirmLabel="Delete Book"
                 processingLabel="Deleting story…"
                 isProcessing={pendingAction === 'delete-book'}
+                error={deleteBookError}
                 onConfirm={handleDeleteBook}
-                onCancel={() => setShowDeleteBookConfirm(false)}
+                onCancel={() => { setShowDeleteBookConfirm(false); setDeleteBookError(''); }}
             />
 
             {/* W4: Chapter-level share modal */}

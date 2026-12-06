@@ -228,10 +228,10 @@ interface BookDetailsPageProps {
     currentUser: User | null;
     onUserUpdate: (user: User) => void;
     onSignInToReview: () => void;
-    onSignInToSave: (tab?: 'reviews') => void;
+    onSignInWithStoryReturn: (tab?: 'reviews') => void;
 }
 
-export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate, onSignInToReview, onSignInToSave }) => {
+export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate, onSignInToReview, onSignInWithStoryReturn }) => {
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
@@ -485,7 +485,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleToggleLibrary = async () => {
         if (!book) return;
         if (!currentUser) {
-            onSignInToSave(activeTab === 'Reviews' ? 'reviews' : undefined);
+            onSignInWithStoryReturn(activeTab === 'Reviews' ? 'reviews' : undefined);
             return;
         }
 
@@ -669,7 +669,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{book.title}</h2>
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
-                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : window.location.hash = '/auth'} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
+                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : onSignInWithStoryReturn(activeTab === 'Reviews' ? 'reviews' : undefined)} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
                         <button className="ww-story-header-icon" aria-label="Share this book" onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>

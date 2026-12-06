@@ -516,7 +516,7 @@ const App: React.FC = () => {
       case 'category':
         return <CategoryPage genre={page.genre} favoriteGenres={currentUser?.favoriteGenres} />;
       case 'book-details':
-        return <BookDetailsPage bookId={page.bookId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignInToSave={tab => { setIntendedPage({ ...page, tab }); window.location.hash = '/auth'; }} onSignInToReview={() => { setIntendedPage({ name: 'book-details', bookId: page.bookId, tab: 'reviews' }); window.location.hash = '/auth'; }} />;
+        return <BookDetailsPage bookId={page.bookId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignInWithStoryReturn={tab => { setIntendedPage({ ...page, tab }); window.location.hash = '/auth'; }} onSignInToReview={() => { setIntendedPage({ name: 'book-details', bookId: page.bookId, tab: 'reviews' }); window.location.hash = '/auth'; }} />;
       case 'reader':
         return <ReaderPage bookId={page.bookId} chapterIndex={page.chapterIndex} chapterId={page.chapterId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} />;
       case 'writer-dashboard':

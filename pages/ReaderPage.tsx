@@ -74,17 +74,30 @@ const CommentItem: React.FC<{
     const replyContent = getReplyDraft(comment.id);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [replyError, setReplyError] = useState('');
+    const [replyPosted, setReplyPosted] = useState(false);
+    const replyTriggerRef = useRef<HTMLButtonElement>(null);
+    const submitReplyRef = useRef<HTMLButtonElement>(null);
+    const keyboardReplySubmit = useRef(false);
+    const restoreReplyFocus = useRef(false);
+    useEffect(() => {
+        if (!isReplying && restoreReplyFocus.current) {
+            restoreReplyFocus.current = false;
+            replyTriggerRef.current?.focus({ preventScroll: true });
+        }
+    }, [isReplying]);
 
     const replies = allComments.filter(c => c.parentId === comment.id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!replyContent.trim()) return;
+        if (!replyContent.trim() || isSubmitting) return;
         setIsSubmitting(true);
         setReplyError('');
         try {
             await onReply(comment.id, replyContent);
             onReplyDraftChange(comment.id, '', replyContent);
+            restoreReplyFocus.current = keyboardReplySubmit.current && (document.activeElement === document.body || document.activeElement === submitReplyRef.current);
+            setReplyPosted(true);
             setIsReplying(false);
         } catch (error) {
             setReplyError(error instanceof Error ? error.message : 'Your reply could not be posted. Please try again.');
@@ -124,13 +137,15 @@ const CommentItem: React.FC<{
                 <div className="flex justify-end gap-3 mt-2">
                     <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">Report</button>
                     <button
-                        onClick={onSignInToReply ?? (() => setIsReplying(!isReplying))}
+                        ref={replyTriggerRef}
+                        onClick={onSignInToReply ?? (() => { setReplyPosted(false); setIsReplying(!isReplying); })}
                         className="text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-accent dark:hover:text-accent flex items-center gap-1"
                     >
                         <ArrowUturnLeftIcon className="w-3 h-3" /> {onSignInToReply ? 'Sign in to reply' : 'Reply'}
                     </button>
                 </div>
 
+                {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">Reply posted.</p>}
                 {isReplying && !onSignInToReply && (
                     <form onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
                         {replyError && <p role="alert" className="reader-thread-error">{replyError}</p>}
@@ -148,6 +163,8 @@ const CommentItem: React.FC<{
                             <button type="button" onClick={() => setIsReplying(false)} className="text-xs px-3 py-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border rounded">Cancel</button>
                             <button
                                 type="submit"
+                                ref={submitReplyRef}
+                                onClick={event => { keyboardReplySubmit.current = event.detail === 0; }}
                                 disabled={isSubmitting || !replyContent.trim()}
                                 className="text-xs bg-accent text-white px-3 py-1 rounded font-semibold hover:bg-primary transition-colors disabled:opacity-50"
                             >
