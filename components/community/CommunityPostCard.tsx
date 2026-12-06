@@ -9,7 +9,7 @@ import { CommunityComposer } from './CommunityComposer';
 import { ResilientImage } from '../ResilientImage';
 import { bookPath, chapterPath } from '../../seo/metadata.mjs';
 
-export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
+export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
   const { user, requireAuth } = useCommunitySession();
   const [revealed, setRevealed] = useState(false);
   const [pending, setPending] = useState(false);
@@ -40,14 +40,15 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const react = async (kind: 'like' | 'save') => {
     if (!requireAuth() || pending) return;
     const active = kind === 'like' ? !post.liked : !post.saved;
+    const reactionCommentCount = post.commentCount;
     const removeFromSaved = kind === 'save' && !active ? onConfirmedUnsave : undefined;
     setPending(true); setError('');
     if (!removeFromSaved) onUpdate(optimisticReaction(post, kind, active));
     try {
       const updated = await api.setReaction(post.id, kind, active);
       if (removeFromSaved && !updated.saved) removeFromSaved(post.id);
-      else onUpdate(updated);
-    } catch (err) { onUpdate(post); setError(communityError(err)); } finally { setPending(false); }
+      else onUpdate(updated, reactionCommentCount);
+    } catch (err) { onUpdate(post, reactionCommentCount); setError(communityError(err)); } finally { setPending(false); }
   };
   const voteSummary = useRef<HTMLElement>(null);
   const keyboardVoteTrigger = useRef<HTMLButtonElement | null>(null);

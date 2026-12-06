@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Cloud, Heart, MessageCircle, NotebookPen, Plus, Search, Share2, Users } from 'lucide-react';
 import type { User, Book, Chapter } from '../types';
 import * as api from '../api/client';
@@ -56,6 +56,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [inboxFilter, setInboxFilter] = useState<WriterInboxFilter>('all');
     const [inboxBookId, setInboxBookId] = useState('');
     const [replyMoved, setReplyMoved] = useState(false);
+    const successfulInboxRead = useRef<string | null>(null);
     const [lastInboxVisit, setLastInboxVisit] = useState<string|null>(()=>readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
     const { trackEvent } = useAnalytics();
     const allBooks = currentUser.writtenBooks || [];
@@ -117,11 +118,13 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     useEffect(() => {
         if (view === 'stories') return;
         let active = true;
+        const requestedAt = new Date().toISOString();
         setCommentsLoading(true);
         setCommentsError('');
         loadWriterComments(commentTargets, api.getChapterComments, () => active).then(result => {
             if (!active) return;
             setComments(result.comments);
+            if (view === 'comments' && !result.partialFailure) successfulInboxRead.current = requestedAt;
             if (result.partialFailure) setCommentsError('Some chapter comments could not load. Try again to fetch the rest.');
             setCommentsLoading(false);
         });
@@ -134,8 +137,13 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     },[currentUser.id]);
     useEffect(()=>{
         if(view!=='comments')return;
-        setLastInboxVisit(readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
-        return()=>writeOptionalValue(`ww:writer-inbox:${currentUser.id}`,new Date().toISOString());
+        const key = `ww:writer-inbox:${currentUser.id}`;
+        successfulInboxRead.current = null;
+        setLastInboxVisit(readOptionalValue(key));
+        return () => {
+            if (successfulInboxRead.current) writeOptionalValue(key, successfulInboxRead.current);
+            successfulInboxRead.current = null;
+        };
     },[view,currentUser.id]);
     const inboxComments = filterWriterComments(comments,currentUser.id,inboxFilter,inboxBookId,lastInboxVisit);
     useEffect(() => { setReplyMoved(false); }, [view, inboxFilter, inboxBookId]);

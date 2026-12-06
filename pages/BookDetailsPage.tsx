@@ -85,6 +85,17 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
     );
 };
 
+const ReviewRating: React.FC<{ rating: number }> = ({ rating }) => (
+    <span className="inline-flex items-center gap-2 text-xs text-text-body dark:text-dark-text-body">
+        <span className="flex" aria-hidden="true">
+            {Array.from({ length: 5 }, (_, index) => (
+                <StarIcon key={index} className={`w-4 h-4 ${index < rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
+            ))}
+        </span>
+        <span>{rating} of 5 stars</span>
+    </span>
+);
+
 const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
     <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
         {replies.map(reply => (
@@ -156,9 +167,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             Posted on {new Date(review.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
                         </p>
                     </div>
-                    <div className="flex items-center mb-2">
-                        {[...Array(5)].map((_, i) => <StarIcon key={i} className={`w-4 h-4 ${i < review.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}
-                    </div>
+                    <div className="mb-2"><ReviewRating rating={review.rating} /></div>
                     <p className="text-text-body dark:text-dark-text-body whitespace-pre-wrap">{review.comment}</p>
 
                     <div className="flex items-center gap-4 mt-4">
@@ -765,7 +774,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" className="v2-button secondary" onClick={() => setReviewsAttempt(value => value + 1)}>Retry reviews</button></div>}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div className="flex items-center">{[...Array(5)].map((_, index) => <StarIcon key={index} className={`w-4 h-4 ${index < currentUserReview.rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />)}</div><p>{currentUserReview.comment}</p>
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4>Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => setConfirmation('review')} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p>{currentUserReview.comment}</p>
                                     {currentUserReview.replies && currentUserReview.replies.length > 0 && (
                                         <details className="ww-story-own-review-replies">
                                             <summary>{currentUserReview.replies.length} {currentUserReview.replies.length === 1 ? 'reply' : 'replies'} to your review</summary>

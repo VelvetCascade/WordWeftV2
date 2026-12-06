@@ -21,7 +21,13 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
     <div className="community-post-page">
       <button type="button" className="community-back" onClick={back.onClick}><ArrowLeft size={17} />{back.label}</button>
       {loading ? <CommunityLoading /> : error ? <CommunityError message={error} onRetry={() => setRetry(value => value + 1)} /> : post ? <div className="community-detail-layout">
-        <main><CommunityPostCard key={post.id} post={post} detail onUpdate={setPost} onDelete={() => setPost(null)} onWarningRevealChange={setWarningRevealed} />
+        <main><CommunityPostCard key={post.id} post={post} detail onUpdate={(updated, reactionCommentCount) => setPost(previous => {
+          if (!previous || previous.id !== updated.id) return previous;
+          // A slow reaction may carry a count from before a comment was posted or removed here.
+          return reactionCommentCount !== undefined && previous.commentCount !== reactionCommentCount
+            ? { ...updated, commentCount: previous.commentCount }
+            : updated;
+        })} onDelete={() => setPost(null)} onWarningRevealChange={setWarningRevealed} />
           {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, warningRevealed) && <CommunityComments key={post.id} post={post} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
         </main>
         <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2>{post.circle.name}</h2><p>{post.circle.description}</p><a className="community-button" href={`#/community/circle/${encodeURIComponent(post.circle.slug)}`}>Explore circle</a>
