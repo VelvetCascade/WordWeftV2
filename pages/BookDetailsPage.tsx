@@ -1,6 +1,6 @@
 import { useReleaseClock } from '../hooks/useReleaseClock';
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Book, User, Shelf, LibraryBook, BookProgress, Review } from '../types';
 import { discussLink } from '../utils/community';
 import { BookCard } from '../components/BookCard';
@@ -227,6 +227,40 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     )
 }
 
+function StorySynopsis({ summary }: { summary: string }) {
+    const paragraph = useRef<HTMLParagraphElement>(null);
+    const [expanded, setExpanded] = useState(false);
+    const [hasHiddenLines, setHasHiddenLines] = useState(false);
+    // Short text remains fully visible at all sizes as before.
+    const canClamp = summary.length > 240;
+    useLayoutEffect(() => {
+        const text = paragraph.current;
+        if (!text || !canClamp) { setHasHiddenLines(false); setExpanded(false); return; }
+        const measure = () => {
+            const style = getComputedStyle(text);
+            const lines = Number(style.getPropertyValue('--ww-synopsis-lines'));
+            const lineHeight = parseFloat(style.lineHeight);
+            const clipped = lines > 0 && Number.isFinite(lineHeight) && text.scrollHeight > lines * lineHeight + 1;
+            setHasHiddenLines(clipped);
+            if (!clipped) setExpanded(false);
+        };
+        measure();
+        const size = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+        size?.observe(text);
+        window.addEventListener('resize', measure);
+        document.fonts?.addEventListener('loadingdone', measure);
+        return () => {
+            size?.disconnect();
+            window.removeEventListener('resize', measure);
+            document.fonts?.removeEventListener('loadingdone', measure);
+        };
+    }, [summary, canClamp]);
+    return <div className={`ww-story-summary ${expanded ? 'is-expanded' : ''}`} data-synopsis-clamp={canClamp || undefined}>
+        <p ref={paragraph}>{summary}</p>
+        {hasHiddenLines && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Show less' : 'Read full synopsis'}</button>}
+    </div>;
+}
+
 interface BookDetailsPageProps {
     bookId: string;
     currentUser: User | null;
@@ -253,7 +287,6 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'error'>('idle');
     const [authorBooksAttempt, setAuthorBooksAttempt] = useState(0);
 
-    const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
     const chapterSearchViewer = currentUser?.id ?? null;
     const restoreChapterSearch = (id: string, viewerId: string | null) => {
         const saved = readHistoryState().wordWeftChapterSearch;
@@ -751,7 +784,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <div className="ww-story-actions-v2"><button className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
                         {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status">Your saved reading place could not load. <button type="button" className="font-semibold underline" onClick={() => setReadingPlaceAttempt(value => value + 1)}>Retry reading place</button></p>}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
-                        {storySummary && <div className={`ww-story-summary ${isSummaryExpanded ? 'is-expanded' : ''}`}><p>{storySummary}</p>{storySummary.length > 240 && <button type="button" aria-expanded={isSummaryExpanded} onClick={() => setIsSummaryExpanded(value => !value)}>{isSummaryExpanded ? 'Show less' : 'Read full synopsis'}</button>}</div>}
+                        {storySummary && <StorySynopsis summary={storySummary} />}
                         {book.tags?.filter(tag => !book.genres.includes(tag)).length > 0 && <div className="ww-story-tag-list">{book.tags.filter(tag => !book.genres.includes(tag)).map(tag => <a key={tag} href={`/tag/${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>}
                         {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{Math.round(readingProgress.overallProgress)}%</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, readingProgress.overallProgress)}%` }} /></div><p>{completedChapterCount(book.chapters, readingProgress)} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : resumeIndex !== null ? ` · Continue with chapter ${resumeIndex + 1}` : ''}{readingProgress.pendingSync ? ' · Sync pending on this device' : ''}</p></div>}
 

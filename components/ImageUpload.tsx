@@ -39,6 +39,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     const [uploadReference, setUploadReference] = useState('');
     const [retryFile, setRetryFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const chooseImageButton = useRef<HTMLButtonElement>(null);
     const uploadingRef = useRef(false);
     const [cropFile, setCropFile] = useState<File | null>(null);
     const [failedPreviewUrls, setFailedPreviewUrls] = useState<Set<string>>(() => new Set());
@@ -141,8 +142,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         }
     };
 
-    const handleRemove = () => {
+    const handleRemove = (event: React.MouseEvent<HTMLButtonElement>) => {
         onChange('', null);
+        if (event.detail === 0) chooseImageButton.current?.focus({ preventScroll: true });
     };
 
     // Determine preview thumbnail shape
@@ -194,6 +196,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             disabled={uploading || disabled}
                             aria-label={cropShape === 'circle' ? (uploading ? 'Processing portrait' : 'Choose portrait image') : (uploading ? 'Processing image' : 'Choose story cover image')}
                             onClick={() => fileInputRef.current?.click()}
+                            ref={chooseImageButton}
                             className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:opacity-50"
                         >
                             {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4" />}

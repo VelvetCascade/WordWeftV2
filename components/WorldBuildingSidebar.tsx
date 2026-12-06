@@ -11,16 +11,21 @@ import { StoryBible } from './StoryBible';
 import '../styles/planning.css';
 import { filterPlanningCharacters, filterPlanningScenes, filterPlanningNotes } from '../utils/planningSearch';
 
-interface WorldBuildingSidebarProps { bookId:string; ownerId?:string; chapterId?:string; knownChapters?:Chapter[]; isOpen:boolean; onClose:()=>void; }
+interface WorldBuildingSidebarProps { bookId:string; ownerId?:string; chapterId?:string; knownChapterRoster?:{bookId:string; chapters:Chapter[]}; isOpen:boolean; onClose:()=>void; }
 type Tab='characters'|'scenes'|'notes'|'bible';
-export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,ownerId,chapterId,knownChapters,isOpen,onClose})=>{
+export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,ownerId,chapterId,knownChapterRoster,isOpen,onClose})=>{
     const [activeTab,setActiveTab]=useState<Tab>('characters');
+    const refreshBibleAttempt=React.useRef(0);
     const [characters,setCharacters]=useState<Character[]>([]);
     const [scenes,setScenes]=useState<Scene[]>([]);
     const [notes,setNotes]=useState<Note[]>([]);
     const [chapterRoster,setChapterRoster]=useState<{bookId:string;chapters:Chapter[]}|null>(null);
     const chapters=chapterRoster?.bookId===bookId?chapterRoster.chapters:[];
+    const knownChapters=knownChapterRoster?.bookId===bookId?knownChapterRoster.chapters:undefined;
     const sceneChapters=chapterRoster?.bookId===bookId?chapterRoster.chapters:(knownChapters ?? []);
+    const [bibleRoster,setBibleRoster]=useState<{bookId:string;chapters:Chapter[];attempt:number}|null>(null);
+    const freshBibleChapters=bibleRoster?.bookId===bookId&&bibleRoster.attempt===refreshBibleAttempt.current?bibleRoster.chapters:undefined;
+    const bibleChapters=freshBibleChapters ?? knownChapters;
     const [loading,setLoading]=useState(false);
     const [error,setError]=useState('');
     const [managing,setManaging]=useState(false);
@@ -33,6 +38,8 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     const [sceneCharacter,setSceneCharacter]=useState('');
     const prefix=useId();
     const dialogRef=useDialog(isOpen,onClose);
+    // Invalidate a previous Bible open before painting the next chapter/tab scope.
+    React.useLayoutEffect(()=>{setBibleRoster(null);},[isOpen,activeTab,bookId,chapterId]);
     useEffect(()=>{
         const updated=(event:Event)=>{if((event as CustomEvent<{bookId:string}>).detail?.bookId===bookId&&activeTab!=='bible')setRefresh(value=>value+1);};
         window.addEventListener('wordweft:planning-updated',updated);
@@ -41,7 +48,17 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     useEffect(()=>{
         if(!isOpen)return;
         let active=true;setLoading(true);setError('');
-        if(activeTab==='bible'){api.getBookById(bookId).then(book=>{if(active&&Array.isArray(book?.chapters))setChapterRoster({bookId,chapters:book.chapters});}).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'Chapter choices could not load.');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};}
+        if(activeTab==='bible'){
+            const attempt=refreshBibleAttempt.current;
+            api.getBookById(bookId).then(book=>{
+                if(book?.id!==bookId||!Array.isArray(book.chapters))throw new Error('Chapter choices could not load.');
+                if(active){
+                    setChapterRoster({bookId,chapters:book.chapters});
+                    setBibleRoster({bookId,chapters:book.chapters,attempt});
+                }
+            }).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'Chapter choices could not load.');}).finally(()=>{if(active)setLoading(false);});
+            return()=>{active=false;};
+        }
         const read=activeTab==='characters'?api.getCharactersByBookId(bookId):activeTab==='scenes'?api.getScenesByBookId(bookId):chapterNotes&&chapterId&&chapterId!=='new'?api.getNotesByChapterId(chapterId):api.getNotesByBookId(bookId);
         read.then(data=>{if(!active)return;if(activeTab==='characters')setCharacters(data as Character[]);else if(activeTab==='scenes')setScenes(data as Scene[]);else setNotes(data as Note[]);}).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'The story guide could not load.');}).finally(()=>{if(active)setLoading(false);});
         api.getBookById(bookId).then(book=>{if(active&&Array.isArray(book?.chapters))setChapterRoster({bookId,chapters:book.chapters});}).catch(()=>{});
@@ -66,11 +83,11 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     if(!isOpen)return null;
     return <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Story guide" tabIndex={-1} className={`ww-editor-world-guide fixed inset-y-0 right-0 w-full max-w-[560px] bg-white dark:bg-dark-surface border-l dark:border-dark-border shadow-2xl z-40 flex flex-col ${managing?'ww-guide-manage':''}`}>
         <div className="p-4 border-b dark:border-dark-border flex justify-between items-center bg-gray-50 dark:bg-dark-surface-alt"><h3 className="font-bold">Story guide</h3><button onClick={onClose} aria-label="Close story guide" className="p-3"><X size={20}/></button></div>
-        <nav aria-label="Story guide sections" className="flex border-b dark:border-dark-border">{(['characters','bible','scenes','notes'] as Tab[]).map(tab=><button key={tab} aria-pressed={activeTab===tab} onClick={()=>{setActiveTab(tab);setQuery('');}} className={`flex-1 py-3 text-sm font-medium capitalize ${activeTab===tab?'text-primary border-b-2 border-primary bg-primary/5':'text-text-muted'}`}>{tab==='bible'?'Story Bible':tab}</button>)}</nav>
+        <nav aria-label="Story guide sections" className="flex border-b dark:border-dark-border">{(['characters','bible','scenes','notes'] as Tab[]).map(tab=><button key={tab} aria-pressed={activeTab===tab} onClick={()=>{if(tab==='bible'&&activeTab!=='bible')refreshBibleAttempt.current++;setActiveTab(tab);setQuery('');}} className={`flex-1 py-3 text-sm font-medium capitalize ${activeTab===tab?'text-primary border-b-2 border-primary bg-primary/5':'text-text-muted'}`}>{tab==='bible'?'Story Bible':tab}</button>)}</nav>
         <div className="flex-1 overflow-y-auto p-4">
             {activeTab!=='bible'&&!managing&&error&&<div className="ww-studio-alert" role="alert">{error}<button onClick={()=>setRefresh(value=>value+1)}>Try again</button></div>}
             {activeTab==='notes'&&<p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private notes · only visible to you</p>}
-            {activeTab==='bible'&&ownerId?<><p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private entries and reader reveals · you control visibility</p>{loading?<p role="status">Loading chapter choices…</p>:error?<div role="alert" className="ww-studio-alert">{error}<button onClick={()=>setRefresh(value=>value+1)}>Try again</button></div>:<StoryBible key={bookId} bookId={bookId} ownerId={ownerId} chapters={chapters}/>}</>:managing&&ownerId?<>
+            {activeTab==='bible'&&ownerId?<><p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private entries and reader reveals · you control visibility</p>{loading&&<p role="status">{bibleChapters?'Checking for chapter updates…':'Loading chapter choices…'}</p>}{error&&<div role="alert" className="ww-studio-alert"><p>{error}</p>{bibleChapters&&<p>Using the chapter choices already loaded in this editor. Retry to enable saving or deleting entries.</p>}<button type="button" onClick={()=>{refreshBibleAttempt.current++;setRefresh(value=>value+1);}}>{bibleChapters?'Retry chapter choices':'Try again'}</button></div>}{bibleChapters&&<StoryBible key={bookId} bookId={bookId} ownerId={ownerId} chapters={bibleChapters} canPersist={!!freshBibleChapters&&!loading&&!error}/>}</>:managing&&ownerId?<>
                 {activeTab==='characters'&&<CharacterList key={`characters:${bookId}`} bookId={bookId} ownerId={ownerId} compact/>}
                 {activeTab==='scenes'&&<SceneList key={`scenes:${bookId}`} bookId={bookId} ownerId={ownerId} chapters={sceneChapters} compact/>}
                 {activeTab==='notes'&&<NoteList key={`notes:${bookId}`} bookId={bookId} ownerId={ownerId} chapterId={chapterId} chapterTitle={chapterTitle} initialScope={chapterNotes?'chapter':'story'} onScopeChange={scope=>setChapterNotes(scope==='chapter')} compact/>}

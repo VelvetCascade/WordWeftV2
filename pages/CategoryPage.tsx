@@ -460,8 +460,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
         ) : books.length === 0 ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft dark:border-dark-border dark:bg-dark-surface">
-            <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">No stories match these filters yet.</h2>
-            <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Try another genre or clear the current filter.</p>
+            <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres.length > 0 ? 'No stories match these filters yet.' : 'No stories are available to browse yet.'}</h2>
+            <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{selectedGenres.length > 0 ? 'Try another genre or clear the current filter.' : 'Check back for new stories.'}</p>
             {selectedGenres.length > 0 && <button onClick={() => setSelectedGenres([])} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Show all stories</button>}
           </div>
         ) : viewMode === 'grid' ? (
