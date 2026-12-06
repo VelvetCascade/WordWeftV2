@@ -534,7 +534,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const retryLoadProgress = useRef<(() => Promise<void>) | null>(null);
     const pauseProgressWrites = useRef(new Set<string>());
     const [isFocusMode, setIsFocusMode] = useState(false);
-    const focusModeReturnRef = useRef<HTMLButtonElement | null>(null);
+    const focusModeReturnRef = useRef<HTMLElement | null>(null);
     const exitFocusModeRef = useRef<HTMLButtonElement>(null);
     const moreActionsTriggerRef = useRef<HTMLButtonElement>(null);
     const enterFocusMode = (event: React.MouseEvent<HTMLButtonElement>, returnTarget = event.currentTarget) => {
@@ -548,7 +548,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             exitFocusModeRef.current?.focus({ preventScroll: true });
         } else {
             focusModeReturnRef.current = null;
-            returnTarget.focus({ preventScroll: true });
+            if (returnTarget.isConnected) returnTarget.focus({ preventScroll: true });
         }
     }, [isFocusMode]);
     const [isToolbarVisible, setIsToolbarVisible] = useState(true);
@@ -1091,7 +1091,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (dialog && !isAppearanceSizeShortcut) return;
 
             if (event.key.toLowerCase() === 'f') {
-                if (!event.repeat) setIsFocusMode(mode => !mode);
+                if (event.repeat) return;
+                if (!isFocusMode && target instanceof HTMLElement &&
+                    target.closest('.reader-experience.reader-v2 :is(.reader-header, .reader-dock)')) {
+                    focusModeReturnRef.current = target;
+                }
+                setIsFocusMode(!isFocusMode);
             } else if (event.key === 'Escape') {
                 const quoteAnchor = quoteSelectionAnchorRef.current;
                 if (quoteAnchor) {
@@ -1118,7 +1123,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
         window.addEventListener('keydown', handleReaderShortcuts);
         return () => window.removeEventListener('keydown', handleReaderShortcuts);
-    }, [changeAppearance]);
+    }, [changeAppearance, isFocusMode]);
 
     useEffect(() => {
         if (!isTocVisible || !currentUser) return;

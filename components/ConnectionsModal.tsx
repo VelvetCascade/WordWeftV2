@@ -138,16 +138,16 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     ) : (
                         <div className="space-y-1">
                             {users.map((user, index) => (
-                                <React.Fragment key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
+                                <React.Fragment key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
                                     <a data-connection-retry-result={index === 0 ? true : undefined} className="ww-connection-profile focus:outline focus:outline-2 focus:outline-offset-2" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
                                         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
                                         event.preventDefault();
                                         onClose();
                                         navigatePath(event.currentTarget.getAttribute('href')!);
                                     }}>
-                                        <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 rounded-full object-cover" />
-                                        <div>
-                                            <h4 className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich">{user.name}</h4>
+                                        <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />
+                                        <div className="min-w-0">
+                                            <h4 className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}</h4>
                                             {user.bio && <p className="text-xs text-gray-500 truncate max-w-[150px]">{user.bio}</p>}
                                         </div>
                                     </a>
@@ -157,7 +157,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         disabled={pendingUsers.has(user.id)}
                                         aria-busy={pendingUsers.has(user.id)}
                                         aria-describedby={followErrors[user.id] ? `follow-error-${user.id}` : undefined}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                        className={`px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors ${
                                             user.isFollowing
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
                                             : 'bg-accent text-white hover:bg-primary'

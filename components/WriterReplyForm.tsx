@@ -8,7 +8,7 @@ import { ArrowRight } from 'lucide-react';
 const initialReply = { text: '' };
 const REPLY_LIMIT = 2000;
 const validReply = (value:unknown):value is typeof initialReply => !!value && typeof value==='object' && typeof (value as typeof initialReply).text==='string';
-export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCancel:()=>void;onSent:(reply:Comment)=>void}>=({ownerId,thread,onCancel,onSent})=>{
+export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCancel:React.MouseEventHandler<HTMLButtonElement>;onSent:(reply:Comment)=>void}>=({ownerId,thread,onCancel,onSent})=>{
     const recovery=useRecoverableForm(ownerId,`writer-reply:${thread.bookId}:${thread.chapterId}:${thread.id}`,initialReply,validReply);
     const [sending,setSending]=useState(false);
     const [error,setError]=useState('');
