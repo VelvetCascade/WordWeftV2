@@ -553,7 +553,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         appearanceAnchorRef.current = null;
     }, [fontSize, readerFont, readerWidth, lineHeight, contentTheme]);
     const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
-    const contentsDialogRef = useDialog(isTocVisible, () => setIsTocVisible(false));
+    const contentsTriggerRef = useRef<HTMLElement | null>(null);
+    const contentsListPlace = useRef(0);
+    const [contentsReturnedFromBible, setContentsReturnedFromBible] = useState(false);
+    const openContents = (event: React.MouseEvent<HTMLButtonElement>) => {
+        contentsTriggerRef.current = event.currentTarget;
+        setContentsReturnedFromBible(false);
+        setIsTocVisible(true);
+    };
+    const closeContents = () => {
+        setIsTocVisible(false);
+        if (contentsReturnedFromBible) {
+            setContentsReturnedFromBible(false);
+            requestAnimationFrame(() => contentsTriggerRef.current?.focus({ preventScroll: true }));
+        }
+    };
+    const contentsDialogRef = useDialog(isTocVisible, closeContents);
     const preferencesDialogRef = useDialog(isSettingsPanelVisible, () => setIsSettingsPanelVisible(false));
     const contentsPresent = usePresence(isTocVisible);
     useLayoutEffect(() => {
@@ -561,10 +576,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
         const current = list?.querySelector<HTMLElement>('.reader-toc-item-active');
         if (!list || !current) return;
+        if (contentsReturnedFromBible) {
+            list.scrollTop = contentsListPlace.current;
+            return;
+        }
         const listBounds = list.getBoundingClientRect();
         const currentBounds = current.getBoundingClientRect();
         list.scrollTop += currentBounds.top - listBounds.top - (list.clientHeight - currentBounds.height) / 2;
-    }, [isTocVisible, currentChapterIndex, contentsDialogRef]);
+    }, [isTocVisible, currentChapterIndex, contentsDialogRef, contentsReturnedFromBible]);
     const preferencesPresent = usePresence(isSettingsPanelVisible);
     const morePresent = usePresence(isReaderMoreOpen);
 
@@ -1076,7 +1095,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <div
                 className="reader-toc-overlay reader-toc-overlay-open ww-presence fixed inset-0 z-40"
                 data-state={isTocVisible ? 'open' : 'closed'} inert={!isTocVisible} aria-hidden={!isTocVisible || undefined}
-                onClick={() => setIsTocVisible(false)}
+                onClick={closeContents}
             >
                 <div
                     className="reader-toc-panel"
@@ -1093,7 +1112,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <h3 id="reader-toc-title">Chapters</h3>
                             <p>{Object.values(readingProgress?.chapters ?? {}).filter(chapter => chapter.progress >= 90).length} finished · Chapter {currentChapterIndex + 1} now</p>
                         </div>
-                        <button onClick={() => setIsTocVisible(false)} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
+                        <button onClick={closeContents} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>
                     <div className="reader-toc-overall"><span style={{ width: `${readingProgress?.overallProgress ?? 0}%` }} /></div>
                     <ul className="reader-toc-list">
@@ -1109,7 +1128,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     className={`reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${chap.status !== 'published' || chap.accessLabel === 'SIGN_IN' ? 'reader-toc-item-locked' : ''}`}
                                     disabled={chap.status !== 'published'}
                                     aria-current={index === currentChapterIndex ? 'page' : undefined}
-                                    data-dialog-focus={index === currentChapterIndex && chap.status === 'published' ? true : undefined}
+                                    data-dialog-focus={!contentsReturnedFromBible && index === currentChapterIndex && chap.status === 'published' ? true : undefined}
                                 >
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
                                     <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : 'Unread'} · {chap.likesCount} likes{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
@@ -1118,8 +1137,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             </li>;
                         })}
                     </ul>
-                    <button className="ww-bible-guide-action" onClick={() => { setIsTocVisible(false); requestAnimationFrame(() => setIsStoryBibleOpen(true)); }}>Open Story Bible</button>
-                    <button className="reader-toc-return" onClick={() => setIsTocVisible(false)}>Return to chapter {currentChapterIndex + 1}</button>
+                    <button className="ww-bible-guide-action" data-dialog-focus={contentsReturnedFromBible || undefined} onClick={() => {
+                        contentsListPlace.current = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list')?.scrollTop ?? 0;
+                        setIsTocVisible(false);
+                        requestAnimationFrame(() => setIsStoryBibleOpen(true));
+                    }}>Open Story Bible</button>
+                    <button className="reader-toc-return" onClick={closeContents}>Return to chapter {currentChapterIndex + 1}</button>
                 </div>
             </div>
         );
@@ -1343,7 +1366,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <button onClick={enterFocusMode} aria-label="Enter focus mode"><EyeIcon className="w-5 h-5" /></button>
                         <button onClick={openChapterShare} aria-label="Share chapter"><ShareIcon className="w-5 h-5" /></button>
                         <button onClick={handleReportChapter} aria-label={currentUser ? 'Report chapter' : 'Sign in to report chapter'} className="reader-report-button"><Flag className="w-4 h-4" /></button>
-                        <button onClick={() => setIsTocVisible(true)} aria-label="Open table of contents"><Bars3Icon className="w-5 h-5" /></button>
+                        <button onClick={openContents} aria-label="Open table of contents"><Bars3Icon className="w-5 h-5" /></button>
                         <button aria-label="Open saved passages and find in chapter" onClick={() => { setPassageIndex(null); setIsPassageToolsOpen(true); }}><Search className="w-5 h-5" aria-hidden="true" /></button><button ref={moreActionsTriggerRef} className="reader-more-button" onClick={() => setIsReaderMoreOpen(true)} aria-label="More reader actions"><MoreHorizontal className="w-5 h-5" /></button>
                     </div>
                 </div>
@@ -1607,7 +1630,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {/* Keep the primary authentication actions unobstructed on a locked chapter. */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? <nav className={`reader-dock ${isToolbarVisible ? 'reader-dock-visible' : 'reader-dock-hidden'}`} aria-label="Reader controls">
-                <button aria-label="Open contents" onClick={() => setIsTocVisible(true)} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
+                <button aria-label="Open contents" onClick={openContents} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
                 <button aria-label="Previous chapter" onClick={() => goToChapter(previousReleasedIndex)} disabled={previousReleasedIndex < 0} data-label="Previous"><ChevronLeftIcon className="w-5 h-5" /></button>
                 <span className="reader-dock-progress"><strong>{currentChapterIndex + 1}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{book.chapters.length}</small></span>
@@ -1659,7 +1682,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setResumedChapterId(bookmark.chapterId);
                 }
             }} />}
-            <ReaderStoryBibleDialog isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} refreshKey={knownBibleRevision} onClose={() => setIsStoryBibleOpen(false)} />
+            <ReaderStoryBibleDialog isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} refreshKey={knownBibleRevision} onClose={() => {
+                setIsStoryBibleOpen(false);
+                setContentsReturnedFromBible(true);
+                requestAnimationFrame(() => setIsTocVisible(true));
+            }} />
             <CharacterPreview
                 character={activeViewingCharacter}
                 isOpen={!!activeViewingCharacter}

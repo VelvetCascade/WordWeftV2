@@ -5,6 +5,7 @@ import { XMarkIcon } from './icons/Icons';
 import { ResilientImage } from './ResilientImage';
 import { useDialog } from '../hooks/useDialog';
 import { ReaderStoryBible } from './ReaderStoryBible';
+import '../styles/character-preview.css';
 
 interface CharacterPreviewProps {
     character: Character | null;

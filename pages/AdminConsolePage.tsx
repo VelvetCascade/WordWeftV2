@@ -92,11 +92,11 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
 }
 
 function Directory<T>({ heading, description, placeholder, filterOptions, filter, onFilter, query, onQuery,
-  pageData, page, onPage, loading, error, onRetry, children }: {
+  pageData, page, onPage, loading, searchChanging, error, onRetry, children }: {
     heading: string; description: string; placeholder: string;
     filterOptions: { value: string; label: string }[]; filter: string; onFilter: (value: string) => void;
     query: string; onQuery: (value: string) => void; pageData: AdminPage<T> | null;
-    page: number; onPage: (page: number) => void; loading: boolean; error: string; onRetry: () => void;
+    page: number; onPage: (page: number) => void; loading: boolean; searchChanging: boolean; error: string; onRetry: () => void;
     children: React.ReactNode;
   }) {
   const searchRef = useRef<HTMLInputElement>(null);
@@ -108,12 +108,12 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
     searchRef.current?.focus();
   };
   return <section className="ac-panel ac-directory">
-    <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div><span className="ac-count">{number(pageData?.total)}</span></div>
+    <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div>{!searchChanging && !loading && !error && <span className="ac-count">{number(pageData?.total)}</span>}</div>
     <div className="ac-filters">
       <label className="ac-search"><Search size={18} /><input ref={searchRef} value={query} onChange={event => onQuery(event.target.value)} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
       <label className="ac-select"><span>Filter</span><select value={filter} onChange={event => onFilter(event.target.value)}>{filterOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
-    {loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : filteredEmpty ? (
+    {searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : filteredEmpty ? (
       <div className="ac-directory-empty">
         <p>No results match this search or filter.</p>
         <button type="button" className="ac-outline" onClick={clearFilters}>Clear search and filters</button>
@@ -139,6 +139,9 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [filter, setFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [directoryResultKey, setDirectoryResultKey] = useState<string | null>(null);
+  const directoryKey = JSON.stringify([section, page, filter, debouncedQuery]);
+  const searchChanging = query !== debouncedQuery || (!error && directoryResultKey !== directoryKey);
   const [reload, setReload] = useState(0);
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState('');
@@ -168,12 +171,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       if (section === 'overview') setOverview(result as AdminOverview);
       if (section === 'members') setUsers(result as AdminPage<AdminUser>);
       if (section === 'stories') setStories(result as AdminPage<AdminStory>);
+      if (section === 'members' || section === 'stories') setDirectoryResultKey(directoryKey);
       if (section === 'reports') setReports(result as AdminPage<AdminReport>);
       if (section === 'audit') setAudit(result as AdminAuditPage);
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load the data.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [isAdmin, section, page, filter, debouncedQuery, reload]);
+  }, [isAdmin, section, page, filter, debouncedQuery, directoryKey, reload]);
 
   const review = async (id: string, status: 'RESOLVED' | 'DISMISSED') => {
     if (reason.trim().length < 10 || saving) return;
@@ -229,7 +233,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         {section === 'members' && <Directory heading="Member directory" description="Results show only operational account fields. Passwords and private profile data are never returned."
           placeholder="Search name or email" query={query} onQuery={setQuery} filter={filter} onFilter={value => { setFilter(value); setPage(0); }}
           filterOptions={[{ value: 'ALL', label: 'All members' }, { value: 'ROLE_ADMIN', label: 'Admins' }, { value: 'ROLE_MODERATOR', label: 'Moderators' }, { value: 'ROLE_USER', label: 'Regular members' }]}
-          page={page} onPage={setPage} pageData={users} loading={loading} error={error} onRetry={() => setReload(v => v + 1)}>
+          page={page} onPage={setPage} pageData={users} loading={loading} searchChanging={searchChanging} error={error} onRetry={() => setReload(v => v + 1)}>
           <table className="ac-table"><thead><tr><th>Member</th><th>Access</th><th>Joined</th><th>Verification</th><th>Published</th><th>Account</th><th>Action</th></tr></thead><tbody>
             {users?.items.map(user => <tr key={user.id}><td><div className="ac-person"><span className="ac-initial">{user.username?.slice(0, 1).toUpperCase() || '?'}</span><div><strong>{user.username}</strong><small>{user.email}</small></div></div></td>
               <td><Badge text={user.roles?.includes('ROLE_ADMIN') ? 'Admin' : user.roles?.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
@@ -245,7 +249,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         {section === 'stories' && <Directory heading="Story directory" description="Find titles, publishing state, chapters and readership. Private chapter text is not loaded."
           placeholder="Search story title" query={query} onQuery={setQuery} filter={filter} onFilter={value => { setFilter(value); setPage(0); }}
           filterOptions={[{ value: 'ALL', label: 'All stories' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Drafts' }, { value: 'removed', label: 'Removed by staff' }]}
-          page={page} onPage={setPage} pageData={stories} loading={loading} error={error} onRetry={() => setReload(v => v + 1)}>
+          page={page} onPage={setPage} pageData={stories} loading={loading} searchChanging={searchChanging} error={error} onRetry={() => setReload(v => v + 1)}>
           <table className="ac-table"><thead><tr><th>Story</th><th>Status</th><th>Chapters</th><th>Reads</th><th>Views</th><th>Created</th><th>Details</th><th>Action</th></tr></thead><tbody>
             {stories?.items.map(story => <tr key={story.id}>
               <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{story.title || 'Untitled story'}</strong><small>by {story.authorName} · {story.category || 'Uncategorized'}</small></div></div></td>
