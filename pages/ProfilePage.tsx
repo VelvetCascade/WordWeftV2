@@ -63,7 +63,8 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const [profileLoadError, setProfileLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
     const [intent] = useState(() => readOptionalValue('ww_userRole'));
-    const writingProfile = writtenBooks.length > 0 || intent === 'writer' || intent === 'both';
+    const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
+    const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
 
     useEffect(() => {
@@ -141,7 +142,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     </div>
                     {portfolioLoading ? <p role="status" className="py-8 text-sm">Loading your published work…</p>
                     : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p>{profileLoadError}</p><button type="button" className="min-h-11 font-bold underline" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry published work</button></div>
-                    : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Your portfolio is ready for its first story.</h3><p>Publish a story and it will appear here automatically.</p><button type="button" onClick={() => { window.location.hash = '/write'; }}>Open writer studio</button></div>}
+                    : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><button type="button" onClick={() => { window.location.hash = '/write'; }}>{hasPrivateDrafts ? 'Return to your drafts' : 'Open writer studio'}</button></div>}
                 </section>}
             </main>
 

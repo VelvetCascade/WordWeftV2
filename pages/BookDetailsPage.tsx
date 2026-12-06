@@ -260,7 +260,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [reviewsError, setReviewsError] = useState('');
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
     const reviewsRequested = new URLSearchParams(window.location.search).get('tab') === 'reviews';
-    const [activeTab, setActiveTab] = useState<'Chapters' | 'Characters' | 'Story Bible' | 'Reviews'>(() => reviewsRequested ? 'Reviews' : 'Chapters');
+    const storyTabs = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
+    const storyTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+    const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(() => reviewsRequested ? 'Reviews' : 'Chapters');
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
     const reviewEntryScrolled = useRef<string | null>(null);
     useEffect(() => {
@@ -704,13 +706,28 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 </section>
 
                 {/* Tab Navigation */}
-                <div id="story-guide-tabs" className="ww-story-tabs flex border-b border-gray-200 dark:border-dark-border mb-8 max-w-4xl mx-auto">
-                    {(['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const).map((tab) => {
+                <div id="story-guide-tabs" role="tablist" aria-label="Story details" className="ww-story-tabs flex border-b border-gray-200 dark:border-dark-border mb-8 max-w-4xl mx-auto">
+                    {storyTabs.map((tab, index) => {
                         const btn = (
                             <button
                                 key={tab}
+                                type="button"
+                                ref={node => { storyTabRefs.current[index] = node; }}
+                                id={`story-guide-tab-${index}`}
+                                role="tab"
+                                tabIndex={activeTab === tab ? 0 : -1}
+                                aria-selected={activeTab === tab}
+                                aria-controls="story-guide-panel"
                                 onClick={() => setActiveTab(tab)}
-                                aria-pressed={activeTab === tab}
+                                onKeyDown={event => {
+                                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? storyTabs.length - 1
+                                        : event.key === 'ArrowRight' ? (index + 1) % storyTabs.length
+                                        : event.key === 'ArrowLeft' ? (index + storyTabs.length - 1) % storyTabs.length : -1;
+                                    if (next < 0) return;
+                                    event.preventDefault();
+                                    setActiveTab(storyTabs[next]);
+                                    storyTabRefs.current[next]?.focus();
+                                }}
                                 className={`px-6 py-3 font-sans font-medium text-sm transition-colors border-b-2 ${activeTab === tab
                                     ? 'border-accent text-accent'
                                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'
@@ -730,7 +747,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     })}
                 </div>
 
-                <div className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
+                <div id="story-guide-panel" role="tabpanel" aria-labelledby={`story-guide-tab-${storyTabs.indexOf(activeTab)}`} tabIndex={0} className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
                             <h3 ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-32 font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>

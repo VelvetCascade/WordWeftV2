@@ -552,7 +552,7 @@
 .ww-story-page.ww-story-v2 .ww-story-tab-content > section { padding: 0 !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
 .ww-story-page.ww-story-v2 .ww-story-tabs { width: min(850px, 100%); padding: 0 !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--reading-line) !important; border-radius: 0 !important; box-shadow: none !important; gap: 10px; }
 .ww-story-page.ww-story-v2 .ww-story-tabs button { border-radius: 0 !important; border-bottom: 2px solid transparent !important; min-height: 44px; padding: 0 10px !important; }
-.ww-story-page.ww-story-v2 .ww-story-tabs button[aria-pressed='true'] { background: transparent !important; color: var(--reading-ink) !important; border-color: var(--reading-ink) !important; }
+.ww-story-page.ww-story-v2 .ww-story-tabs button[aria-selected='true'] { background: transparent !important; color: var(--reading-ink) !important; border-color: var(--reading-ink) !important; }
 .ww-story-page.ww-story-v2 .ww-story-header { position: static !important; background: transparent !important; }
 .reader-experience.reader-v2 .reader-thread-panel,
 .reader-experience.reader-v2 .reader-conversation-rail h2 { font-family: Rubik, sans-serif !important; }

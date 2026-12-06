@@ -27,14 +27,17 @@ export function StoryBible({ bookId, ownerId, chapters }: { bookId: string; owne
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
     const prefix = useId();
+    const [entryLinkUnavailable, setEntryLinkUnavailable] = useState(false);
     const entryFromLink = useRef(new URLSearchParams(location.search).get('entry'));
     React.useEffect(() => {
         const id = entryFromLink.current;
-        if (id && !collection.loading) {
+        if (id && !collection.loading && !collection.loadError) {
             const entry = collection.data.find(item => item.id === id);
-            if (entry) { setEditing(entry); entryFromLink.current = null; }
+            entryFromLink.current = null;
+            if (entry) setEditing(entry);
+            else setEntryLinkUnavailable(true);
         }
-    }, [collection.loading, collection.data]);
+    }, [collection.loading, collection.loadError, collection.data]);
     const initial = editing && editing !== 'new' ? { kind: editing.kind, title: editing.title, detail: editing.detail, visibility: editing.visibility, revealChapterId: editing.revealChapterId || '', characterIds: editing.characterIds } : emptyEntry;
     const save = async (draft: typeof emptyEntry, clear: () => void) => {
         if (lock.current || !editing || draft.characterIds.length > MAX_LINKED_CHARACTERS || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)) return;
@@ -57,6 +60,7 @@ export function StoryBible({ bookId, ownerId, chapters }: { bookId: string; owne
     return <div className="ww-story-tool ww-bible-tool">
         <div className="ww-story-tool-heading"><div><p>Let your world grow with the story. Record changing motivations, relationships, secrets, and lore; choose exactly when readers learn them.</p></div><button className="ww-story-tool-add" disabled={!!editing || busy} onClick={() => { setEditing('new'); setSuccess(''); }}><span aria-hidden="true">+</span>Add entry</button></div>
         <PlanningLoadState loading={collection.loading} error={collection.loadError} retry={collection.retry} label="Story Bible" />
+        {entryLinkUnavailable && !editing && <p className="ww-bible-help font-semibold" role="status">This Story Bible entry is no longer available. You can still browse the rest of your Story Bible.</p>}
         {error && !editing && !deleting && <p className="ww-studio-alert" role="alert">{error}</p>}{success && <p role="status">{success}</p>}
         {editing && <PlanningDraftForm ownerId={ownerId} journey={`bible:${bookId}:${editing === 'new' ? 'new' : editing.id}`} initial={initial} key={editing === 'new' ? 'new' : editing.id} disabled={busy}>{(draft, update, clear) => {
             const relationshipCount = draft.kind === 'RELATIONSHIP' ? new Set(draft.characterIds).size : null;
