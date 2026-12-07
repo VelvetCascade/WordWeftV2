@@ -11,6 +11,7 @@ import { PlanningLoadState } from './PlanningLoadState';
 
 interface NoteListProps { bookId: string; ownerId: string; chapterId?: string; chapterTitle?: string; compact?: boolean; initialScope?: 'story' | 'chapter'; onScopeChange?: (scope: 'story' | 'chapter') => void; }
 const emptyNote = { title: '', content: '' };
+const NOTE_LIMIT = 10_000;
 export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, chapterTitle, compact = false, initialScope, onScopeChange }) => {
     const availableChapterId = chapterId && chapterId !== 'new' ? chapterId : undefined;
     const [scope, setScope] = useState<'story' | 'chapter'>(initialScope || (availableChapterId ? 'chapter' : 'story'));
@@ -22,6 +23,8 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const [busyAction, setBusyAction] = useState<string | null>(null);
     const [error, setError] = useState('');
     const [deleteError, setDeleteError] = useState('');
+    const [pasteWarning, setPasteWarning] = useState(false);
+    useEffect(() => { setPasteWarning(false); }, [editing]);
     const [success, setSuccess] = useState('');
     const [query, setQuery] = useState('');
     const [expanded, setExpanded] = useState(false);
@@ -63,7 +66,14 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                 <div className="ww-note-editor-heading"><h4>{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
                 <div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>
                 {expanded && error && <p role="alert" className="ww-studio-alert">{error}</p>}
-                <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} autoFocus maxLength={100} value={draft.title} onChange={event => update({ ...draft, title: event.target.value })} /></div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small aria-hidden="true">{draft.content.length}/10000</small></label><textarea id={`${prefix}-content`} aria-label="Private note content" className="ww-note-content" maxLength={10000} value={draft.content} onChange={event => update({ ...draft, content: event.target.value })} /></div></div>
+                <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} autoFocus maxLength={100} value={draft.title} onChange={event => update({ ...draft, title: event.target.value })} /></div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small aria-hidden="true">{draft.content.length}/{NOTE_LIMIT}</small></label><textarea id={`${prefix}-content`} aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={pasteWarning ? `${prefix}-paste-warning` : undefined} onPaste={event => {
+                    const field = event.currentTarget;
+                    const inserted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                    if (field.value.length - (field.selectionEnd - field.selectionStart) + inserted.length > NOTE_LIMIT) {
+                        event.preventDefault();
+                        setPasteWarning(true);
+                    } else setPasteWarning(false);
+                }} onChange={event => { setPasteWarning(false); update({ ...draft, content: event.target.value }); }} />{pasteWarning && <p id={`${prefix}-paste-warning`} role="status">Nothing was added. Paste a shorter selection or free up space in this note first.</p>}</div></div>
                 <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={closeEditor}>Cancel</button><button className="primary" disabled={!draft.content.trim() || !!busyAction} onClick={() => save(draft, clear)}>{busyAction === 'save' ? 'Saving…' : 'Save note'}</button></div>
             </>}</PlanningDraftForm>
         </div>}

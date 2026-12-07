@@ -4,7 +4,7 @@
     row-gap: 4px;
 }
 
-.ww-app .search-results-page .search-author-card-stats > span:first-child {
+.ww-app .search-results-page .search-author-card-stats > .search-author-card-followers {
     white-space: nowrap;
 }
 

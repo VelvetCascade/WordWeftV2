@@ -1,4 +1,4 @@
-import { HIDDEN_SPOILER_MARKER, type AuthoredPassage } from '../utils/readingTools';
+import { HIDDEN_SPOILER_MARKER, normalizePassage, type AuthoredPassage } from '../utils/readingTools';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Chapter, PassageBookmark } from '../types';
@@ -116,7 +116,7 @@ export const ReaderPassageTools: React.FC<{
     // An open, unsaved local draft still takes precedence over that snapshot.
     useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id, existing?.note]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
-    const normalizedQuery = indexFindText(query.trim()).text;
+    const normalizedQuery = indexFindText(normalizePassage(query)).text;
     const indexedPassages = useMemo(() => findPassages.map(passage => indexFindText(passage.text)), [findPassages]);
     const matches = useMemo(() => {
         if (!normalizedQuery) return [];

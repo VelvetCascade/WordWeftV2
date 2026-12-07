@@ -13,6 +13,7 @@ import { Footer } from '../components/Footer';
 import { Search, ArrowRight } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
+import { countLabel } from '../utils/profilePresentation';
 
 type SearchTab = 'all' | 'books' | 'authors';
 const BOOK_PREVIEW_LIMIT = 6;
@@ -407,7 +408,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> 
                 </p>
             )}
             <div className="search-author-card-stats">
-                <span>{author.followersCount} followers</span>
+                {Number.isInteger(author.followersCount) && author.followersCount >= 0 && <span className="search-author-card-followers">{countLabel(author.followersCount, 'follower')}</span>}
                 {author.favoriteGenres && author.favoriteGenres.length > 0 && (
                     <span className="search-author-card-genres">
                         {author.favoriteGenres.slice(0, 2).join(', ')}
