@@ -235,11 +235,27 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return () => cancelAnimationFrame(frame);
     }, [actionStatus, libraryAction]);
     const [libraryActionError, setLibraryActionError] = useState('');
+    const libraryActionOrigin = React.useRef<HTMLElement | null>(null);
     const openLibraryAction = (kind: 'remove' | 'restart', bookId: string) => {
+        libraryActionOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setLibraryActionError('');
         setLibraryAction({ kind, bookId });
     };
     const [restartedBookId, setRestartedBookId] = useState<string | null>(null);
+    const focusRestartReceipt = React.useRef(false);
+    const restartReceiptRef = React.useRef<HTMLParagraphElement>(null);
+    useEffect(() => {
+        if (libraryAction || !restartedBookId || !focusRestartReceipt.current) return;
+        focusRestartReceipt.current = false;
+        const origin = libraryActionOrigin.current;
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement === document.body || document.activeElement === origin ||
+                document.activeElement?.closest('[data-state="closed"][inert]')) {
+                restartReceiptRef.current?.focus();
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [libraryAction, restartedBookId]);
     const createShelfDialogRef = useDialog(isCreateShelfOpen, () => setIsCreateShelfOpen(false), !isCreatingShelf);
 
     useEffect(() => {
@@ -415,6 +431,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 setActionStatus(pendingStoryTitle ? `“${pendingStoryTitle}” was removed from your library.` : 'The story was removed from your library.');
             } else {
                 await api.clearReadingProgress(user.id, libraryAction.bookId);
+                focusRestartReceipt.current = keyboard;
                 setRestartedBookId(libraryAction.bookId);
             }
             setAllProgress(current => {
@@ -513,7 +530,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     if (event.detail === 0) shelfSelectorRef.current?.focus();
                 }}>Open {createdShelf.name}</button>}</div>}
                 {restartedBook && <div className="ww-library-restart-notice">
-                    <p role="status">Reading progress reset for “{restartedBook.title}”.</p>
+                    <p ref={restartReceiptRef} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Reading progress reset for “{restartedBook.title}”.</p>
                     {restartChapterIndex !== null
                         ? <button type="button" onClick={() => openReaderFromStory(restartedBook.id, restartChapterIndex, restartedBook.chapters[restartChapterIndex]?.id)}>Start from beginning</button>
                         : <a href={`/book/${encodeURIComponent(restartedBook.id)}`}>Story details</a>}

@@ -711,11 +711,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
     const contentsTriggerRef = useRef<HTMLElement | null>(null);
     const contentsListPlace = useRef(0);
+    const unfilteredContentsPlace = useRef<{ chapterId?: string; offset: number; scrollTop: number } | null>(null);
+    const restoringUnfilteredContents = useRef(false);
     const contentsSearchInput = useRef<HTMLInputElement>(null);
     const [contentsQuery, setContentsQuery] = useState('');
     const [contentsReturnedFromBible, setContentsReturnedFromBible] = useState(false);
     const openContents = (event: React.MouseEvent<HTMLButtonElement>) => {
         contentsTriggerRef.current = event.currentTarget;
+        unfilteredContentsPlace.current = null;
+        restoringUnfilteredContents.current = false;
         setContentsQuery('');
         setContentsReturnedFromBible(false);
         setIsTocVisible(true);
@@ -744,6 +748,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const currentBounds = current.getBoundingClientRect();
         list.scrollTop += currentBounds.top - listBounds.top - (list.clientHeight - currentBounds.height) / 2;
     }, [isTocVisible, currentChapterIndex, contentsDialogRef, contentsReturnedFromBible]);
+    useLayoutEffect(() => {
+        if (!isTocVisible || contentsQuery.trim() || !restoringUnfilteredContents.current) return;
+        restoringUnfilteredContents.current = false;
+        const place = unfilteredContentsPlace.current;
+        unfilteredContentsPlace.current = null;
+        const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+        if (!list || !place) return;
+        const anchor = Array.from(list.querySelectorAll<HTMLElement>('[data-contents-chapter-id]'))
+            .find(row => row.dataset.contentsChapterId === place.chapterId);
+        list.scrollTop = anchor
+            ? list.scrollTop + anchor.getBoundingClientRect().top - list.getBoundingClientRect().top - place.offset
+            : place.scrollTop;
+    }, [contentsDialogRef, contentsQuery, isTocVisible]);
     const preferencesPresent = usePresence(isSettingsPanelVisible);
     const morePresent = usePresence(isReaderMoreOpen);
 
@@ -1399,8 +1416,20 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const entries = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) =>
             !query || (exactOrdinal ? chapterNumber === index + 1 : normalize(chapter.title ?? '').includes(query)));
         const updateContentsQuery = (next: string) => {
+            const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+            if (list && !query && next.trim()) {
+                const bounds = list.getBoundingClientRect();
+                const firstVisible = Array.from(list.querySelectorAll<HTMLElement>('[data-contents-chapter-id]'))
+                    .find(row => row.getBoundingClientRect().bottom > bounds.top);
+                unfilteredContentsPlace.current = {
+                    chapterId: firstVisible?.dataset.contentsChapterId,
+                    offset: firstVisible ? firstVisible.getBoundingClientRect().top - bounds.top : 0,
+                    scrollTop: list.scrollTop,
+                };
+            }
+            restoringUnfilteredContents.current = Boolean(query && !next.trim() && unfilteredContentsPlace.current);
             setContentsQuery(next);
-            contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list')?.scrollTo({ top: 0, behavior: 'instant' });
+            if (next.trim()) list?.scrollTo({ top: 0, behavior: 'instant' });
         };
         const jumpToCurrentContents = (event: React.MouseEvent<HTMLButtonElement>) => {
             const keyboard = event.detail === 0;
@@ -1413,6 +1442,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 list.scrollTo({ top, behavior: 'instant' });
                 if (keyboard && !current.disabled) current.focus({ preventScroll: true });
             };
+            unfilteredContentsPlace.current = null;
+            restoringUnfilteredContents.current = false;
             if (contentsQuery) { setContentsQuery(''); requestAnimationFrame(jump); }
             else jump();
         };
@@ -1461,6 +1492,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     }}
                                     className={`reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${chap.status !== 'published' || chap.accessLabel === 'SIGN_IN' ? 'reader-toc-item-locked' : ''}`}
                                     disabled={chap.status !== 'published'}
+                                    data-contents-chapter-id={chap.id}
                                     aria-current={index === currentChapterIndex ? 'page' : undefined}
                                     data-dialog-focus={!contentsReturnedFromBible && index === currentChapterIndex && chap.status === 'published' ? true : undefined}
                                 >

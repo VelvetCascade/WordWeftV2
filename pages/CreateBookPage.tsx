@@ -1,12 +1,12 @@
 
 import '../styles/planning.css';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import type { User, AgeRating, ContentWarning } from '../types';
 import { ArrowLeftIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ImageUpload } from '../components/ImageUpload';
-import { goBackOrReplace, replaceHash } from '../utils/navigation';
+import { goBackOrReplace, replaceHash, routePath } from '../utils/navigation';
 import { ArrowRight, Check, LockKeyhole } from 'lucide-react';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { isCompatibleForm } from '../utils/formDrafts';
@@ -90,6 +90,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const isSubmittingRef = useRef(false);
+    const activeCreateView = useRef<symbol | null>(null);
+    useLayoutEffect(() => {
+        const view = Symbol();
+        activeCreateView.current = view;
+        return () => { if (activeCreateView.current === view) activeCreateView.current = null; };
+    }, [currentUser.id]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -116,6 +122,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             }
         }
 
+        const createView = activeCreateView.current;
+        const createUrl = routePath() + window.location.hash;
         isSubmittingRef.current = true;
         setIsSubmitting(true);
 
@@ -142,6 +150,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             recovery.clear();
             onUserUpdate(updatedUser);
 
+            // The story was created, but a different current view is no longer
+            // part of this operation. Do not interrupt deliberate navigation.
+            if (createView === null || activeCreateView.current !== createView ||
+                routePath() + window.location.hash !== createUrl) return;
             const newBookId = updatedUser.writtenBooks?.find(book => !existingBookIds.has(book.id))?.id;
             if (newBookId) {
                 replaceHash(`/write/book/${newBookId}/manage`);
