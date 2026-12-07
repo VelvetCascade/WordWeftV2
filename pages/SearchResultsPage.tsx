@@ -148,8 +148,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page: isLoading ? restorePageRef.current : currentPage, input: inputValue } });
     }, [activeTab, currentPage, inputValue, isLoading, viewerId]);
 
+    const composingSearch = React.useRef(false);
+    const composingSearchEnter = React.useRef(false);
+    const composingSearchTimer = React.useRef<number | undefined>(undefined);
+    useEffect(() => () => window.clearTimeout(composingSearchTimer.current), []);
+
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
+        if (composingSearch.current || composingSearchEnter.current) return;
         const nextQuery = inputValue.trim();
         if (nextQuery === query.trim() && searchError && loadingPage === 0) {
             if (!loadingRef.current) void fetchResults(nextQuery, activeTab, 0);
@@ -246,6 +252,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         enterKeyHint="search"
                         maxLength={200}
                         aria-label="Search books and users"
+                        onCompositionStart={() => { composingSearch.current = true; }}
+                        onCompositionEnd={() => { composingSearch.current = false; }}
+                        onKeyDown={event => {
+                            if (event.key !== 'Enter') return;
+                            window.clearTimeout(composingSearchTimer.current);
+                            // Ignore the implicit form submit without canceling the IME's own Enter.
+                            composingSearchEnter.current = composingSearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+                            if (composingSearchEnter.current) composingSearchTimer.current = window.setTimeout(() => { composingSearchEnter.current = false; }, 0);
+                        }}
                         value={inputValue}
                         onChange={(e) => setInputValue(e.target.value)}
                         placeholder="Search titles, genres, tags or people…"

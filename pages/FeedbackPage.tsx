@@ -168,7 +168,17 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                     </fieldset>
                     {showMinimumResponse && !hasFeedback && <p ref={minimumResponseNotice} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">Answer at least one question about WordWeft before sending.</p>}
                     {error && <p ref={errorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
-                    <div className="wv-feedback-submit"><p className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Submitting…' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
+                    <div className="wv-feedback-submit"><p className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" onClick={event => {
+                        // Enter in a single-line answer can implicitly click this button,
+                        // even while an input method is still selecting a word.
+                        const active = document.activeElement;
+                        if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form
+                            && (active.type === 'text' || active.type === 'email')) {
+                            event.preventDefault();
+                            return;
+                        }
+                        keyboardSubmit.current = event.detail === 0;
+                    }} disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Submitting…' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
                 </form>
             </div>
         </main>}
