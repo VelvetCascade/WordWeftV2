@@ -192,7 +192,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         }
         finally { if (!receiptKey) setLocalSending(false); }
     };
-    const normalizeHelpSearch = (value: string) => value.toLowerCase().replace(/[-‐‑‒–—]/g, ' ');
+    const normalizeHelpSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase()
+        .replace(/['’]/g, '').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ');
     const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
     const topics = helpTopics.filter(topic => {
         const text = normalizeHelpSearch(topic.join(' '));

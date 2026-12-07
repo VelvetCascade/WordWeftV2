@@ -5,7 +5,7 @@ import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { PlanningLoadState } from './PlanningLoadState';
 import { PlanningDraftForm } from './PlanningDraftForm';
 import { ConfirmDialog } from './ConfirmDialog';
-import { StoryBibleEntries } from './StoryBibleEntries';
+import { StoryBibleEntries, storyBibleChapterLabel } from './StoryBibleEntries';
 import { bibleKinds, bibleLinksValid, previewBibleEntries } from '../utils/storyBible';
 import { notifyPlanningUpdated } from '../utils/planningTools';
 import '../styles/story-planning.css';
@@ -61,11 +61,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
         catch (failure) { setError(failure instanceof Error ? failure.message : 'The entry could not be deleted.'); }
         finally { lock.current = false; setBusy(false); }
     };
-    const chapterChoices = chapters.map((chapter, index) => {
-        const fallback = `Chapter ${index + 1}`;
-        const title = chapter.title?.trim();
-        return { id: chapter.id, status: chapter.status, label: title && title !== fallback ? `${fallback}: ${title}` : fallback };
-    });
+    const chapterChoices = chapters.map((chapter, index) => ({ id: chapter.id, status: chapter.status, label: storyBibleChapterLabel(chapter, index) }));
     const releasedChapterChoices = chapterChoices.filter(chapter => chapter.status === 'published');
     const entries = collection.data.filter(entry => (!kind || entry.kind === kind) && (!chapterFilter || entry.revealChapterId === chapterFilter) && `${entry.title} ${entry.detail} ${entry.characterIds.map(id => cast.data.find(character => character.id === id)?.name || '').join(' ')}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
     return <div className="ww-story-tool ww-bible-tool">

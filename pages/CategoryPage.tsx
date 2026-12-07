@@ -236,9 +236,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     if (window.location.pathname !== journeyPathRef.current) return;
     updateHistoryState({ wordWeftCatalog: {
       path: journeyPathRef.current, viewMode, sortOption, selectedGenres, genreSearch, libraryQuery,
-      page: isLoading ? restoringPageRef.current : page,
+      // A first-page failure can interrupt Back restoration before any results
+      // load. Keep the pending depth on this entry for the next navigation.
+      page: isLoading || loadError ? restoringPageRef.current : page,
     } });
-  }, [viewMode, sortOption, selectedGenres, genreSearch, libraryQuery, page, isLoading]);
+  }, [viewMode, sortOption, selectedGenres, genreSearch, libraryQuery, page, isLoading, loadError]);
 
   const loadNextPage = async (keyboardTrigger?: HTMLButtonElement) => {
     if (!hasMore || isLoading || isLoadingMore) return;
