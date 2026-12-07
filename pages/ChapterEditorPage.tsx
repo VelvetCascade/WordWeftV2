@@ -467,6 +467,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [publishedChapterId, setPublishedChapterId] = useState<string | null>(null);
     const [isChapterShareOpen, setIsChapterShareOpen] = useState(false);
     const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+    const scheduleDraftReceipt = useRef<{ owner: string; bookId: string; chapterId: string; version: number; revision: number; snapshot: string } | null>(null);
+    const closeSchedule = () => { scheduleDraftReceipt.current = null; setIsScheduleOpen(false); };
     const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
     const titleInputRef = useRef<HTMLTextAreaElement>(null);
     const attachTitleField = useCallback((element: HTMLTextAreaElement | null) => {
@@ -806,19 +808,25 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setSaveError('');
         isSavingRef.current = true;
         const scheduleVersion = editVersionRef.current;
-        let draftSaved = false;
+        const snapshot = JSON.stringify([finalTitle, content, contentWarningsRef.current, disclaimerNoteRef.current]);
+        const receipt = scheduleDraftReceipt.current;
+        let draftSaved = !!receipt && receipt.owner === currentUser.id && receipt.bookId === bookId && receipt.chapterId === chapterId
+            && receipt.version === scheduleVersion && receipt.revision === expectedRevisionRef.current && receipt.snapshot === snapshot;
+        scheduleDraftReceipt.current = null;
         try {
-            const savedUser = await api.saveChapter(
-                currentUser.id,
-                bookId,
-                chapterId,
-                { title: finalTitle, content, contentWarnings: contentWarningsRef.current, disclaimerNote: disclaimerNoteRef.current },
-                'preserve',
-                expectedRevisionRef.current,
-            );
-            expectedRevisionRef.current = savedUser.savedChapterRevision ?? expectedRevisionRef.current + 1;
-            draftSaved = true;
-            onUserUpdate(savedUser);
+            if (!draftSaved) {
+                const savedUser = await api.saveChapter(
+                    currentUser.id,
+                    bookId,
+                    chapterId,
+                    { title: finalTitle, content, contentWarnings: contentWarningsRef.current, disclaimerNote: disclaimerNoteRef.current },
+                    'preserve',
+                    expectedRevisionRef.current,
+                );
+                expectedRevisionRef.current = savedUser.savedChapterRevision ?? expectedRevisionRef.current + 1;
+                draftSaved = true;
+                onUserUpdate(savedUser);
+            }
             const targetId = chapterId;
             if (!targetId) {
                 throw new Error('The chapter was saved, but WordWeft could not identify it for scheduling.');
@@ -835,6 +843,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             if (isNewChapter) replaceHash(`/write/book/${bookId}/chapter/${targetId}/edit`);
         } catch (failure) {
             if (draftSaved && scheduleVersion === editVersionRef.current && (failure as { status?: number }).status !== 409) {
+                scheduleDraftReceipt.current = { owner: currentUser.id, bookId, chapterId, version: scheduleVersion, revision: expectedRevisionRef.current, snapshot };
                 saveSucceededRef.current = true;
                 setSaveState('saved');
                 releaseNavigationRef.current?.();
@@ -989,7 +998,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const scheduleBlockingTitle = scheduleBlockingChapter?.title?.trim();
     const scheduleBlockingLabel = scheduleBlockingTitle ? `Chapter ${scheduleBlockingNumber}: ${scheduleBlockingTitle}` : `Chapter ${scheduleBlockingNumber}`;
     const scheduleBlockedReason = wordCount === 0 ? 'Add chapter content before scheduling.' : scheduleBlockingChapter ? `Publish ${scheduleBlockingLabel} before scheduling this chapter.` : scheduleNeedsProfile ? 'Add your date of birth in Profile Settings before scheduling mature (18+/21+) content.' : undefined;
-    const leaveScheduleFor = (path: string) => { setIsScheduleOpen(false); setMobilePanel(null); void leaveEditor(path); };
+    const leaveScheduleFor = (path: string) => { closeSchedule(); setMobilePanel(null); void leaveEditor(path); };
     const scheduleBlockedAction = wordCount === 0 ? undefined : scheduleBlockingChapter ? { label: `Open Chapter ${scheduleBlockingNumber}`, onClick: () => leaveScheduleFor(`/write/book/${bookId}/chapter/${scheduleBlockingChapter.id}/edit`) } : scheduleNeedsProfile ? { label: 'Open Profile Settings', onClick: () => leaveScheduleFor('/edit-profile') } : undefined;
     const chapterDetailsUnavailable = isLoadingContent || !!contentLoadError;
     const withdrawalRoster = book.chapters.slice(chapterNumber - 1);
@@ -1130,7 +1139,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 isRescheduling={chapter?.status === 'scheduled'}
                 releaseSummary={{ bookTitle: book.title, chapterNumber, wordCount, contentWarnings: contentWarnings.map(warning => warningLabels[warning]), authorNote: disclaimerNote, blockedReason: scheduleBlockedReason, blockedAction: scheduleBlockedAction }}
                 onConfirm={handleSchedule}
-                onClose={() => setIsScheduleOpen(false)}
+                onClose={closeSchedule}
             />
             {!isNewChapter && (
                 <ChapterVersionHistoryDialog

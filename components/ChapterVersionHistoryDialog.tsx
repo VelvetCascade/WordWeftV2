@@ -54,7 +54,17 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [comparison, setComparison] = useState<ChapterRevision | null>(null);
     const [restoreTarget, setRestoreTarget] = useState<{ revision: ChapterRevision; mode: 'working-draft' | 'withdraw' } | null>(null);
     const canWithdrawRelease = !publicationRosterKnown || affectedChapters.length > 0;
-    const dialogRef = useDialog(isOpen, onClose, !busy && !restoreTarget && !checkpointReview);
+    const activeInspection = useRef<symbol | null>(null);
+    const canDismiss = (!busy || activeInspection.current !== null) && !restoreTarget && !checkpointReview;
+    const dismissHistory = () => {
+        if (!canDismiss) return;
+        if (activeInspection.current) {
+            activeInspection.current = null;
+            setBusy('');
+        }
+        onClose();
+    };
+    const dialogRef = useDialog(isOpen, dismissHistory, canDismiss);
     const present = usePresence(isOpen);
 
     useEffect(() => {
@@ -104,7 +114,6 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
             .finally(() => { if (active) setDestinationLoading(false); });
         return () => { active = false; };
     }, [isOpen, comparison?.id, compareTo, bookId, chapterId, destinationAttempt]);
-    const activeInspection = useRef<symbol | null>(null);
     const returnToVersions = () => {
         if (activeInspection.current) {
             activeInspection.current = null;
@@ -179,9 +188,9 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         : undefined;
     const withdrawing = restoreTarget?.mode === 'withdraw';
     return (
-        <div className="ww-presence ww-version-backdrop" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => event.target === event.currentTarget && !busy && !restoreTarget && !checkpointReview && onClose()}>
+        <div className="ww-presence ww-version-backdrop" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => event.target === event.currentTarget && dismissHistory()}>
             <div ref={dialogRef} tabIndex={-1} className="ww-version-dialog" role="dialog" aria-modal="true" aria-labelledby="version-history-title">
-                <header><div><span>Recovery</span><h2 id="version-history-title">Version history</h2></div><button onClick={onClose} disabled={Boolean(busy)} aria-label="Close version history"><X size={20} /></button></header>
+                <header><div><span>Recovery</span><h2 id="version-history-title">Version history</h2></div><button onClick={dismissHistory} disabled={!canDismiss} aria-label="Close version history"><X size={20} /></button></header>
                 <p>Up to 50 recent recovery points. Restoring only changes your working draft, not any published release.</p>
                 {error && <div className="ww-version-error" role="alert">{error}</div>}
                 {listError && <div className="ww-version-error">

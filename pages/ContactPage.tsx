@@ -230,7 +230,16 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
                             {sendErrorText && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
-                            <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isSubmitting || messageTooLong} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
+                            <button type="submit" onClick={event => {
+                                const active = document.activeElement;
+                                // Do not send a support message from Enter in another form field.
+                                if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form
+                                    && (active.type === 'text' || active.type === 'email')) {
+                                    event.preventDefault();
+                                    return;
+                                }
+                                keyboardSubmit.current = event.detail === 0;
+                            }} disabled={isSubmitting || messageTooLong} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
                         </form>}
                     </section>
                 </div>
