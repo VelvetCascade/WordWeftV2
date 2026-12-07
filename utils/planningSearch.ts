@@ -23,10 +23,24 @@ export function filterPlanningCharacters(characters: (Character & { aliases?: st
             : (hasBackground && !publicBackground) || (hasGoal && !publicGoal);
     });
 }
+export function planningSceneChapterLabel(chapter: Chapter, index: number) {
+    const fallback = `Chapter ${index + 1}`;
+    const title = chapter.title?.trim();
+    return title && title !== fallback ? `${fallback}: ${title}` : fallback;
+}
 export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: string, characterId: string, chapters: Chapter[], characters: Character[]) {
-    return scenes.filter(scene => (!chapterId || (chapterId === 'unlinked' ? !scene.chapterId : scene.chapterId === chapterId)) &&
-        (!characterId || scene.characterIds?.includes(characterId)) && matches(query, [scene.title, scene.description, scene.setting, scene.time,
-            chapters.find(chapter => chapter.id === scene.chapterId)?.title, ...(scene.characterIds || []).map(id => characters.find(character => character.id === id)?.name)]));
+    const chapterIndex = new Map(chapters.map((chapter, index) => [chapter.id, { chapter, index }]));
+    const ordinalOnly = /^chapter\s+(\d+)$/i.exec(query.trim());
+    return scenes.filter(scene => {
+        if ((chapterId && (chapterId === 'unlinked' ? !!scene.chapterId : scene.chapterId !== chapterId))
+            || (characterId && !scene.characterIds?.includes(characterId))) return false;
+        const linked = scene.chapterId ? chapterIndex.get(scene.chapterId) : undefined;
+        if (matches(query, [scene.title, scene.description, scene.setting, scene.time,
+            linked?.chapter.title, ...(scene.characterIds || []).map(id => characters.find(character => character.id === id)?.name)])) return true;
+        if (!linked) return false;
+        // A bare chapter-number search should not match a longer ordinal.
+        return ordinalOnly ? linked.index + 1 === Number(ordinalOnly[1]) : matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
+    });
 }
 export function filterPlanningNotes(notes: Note[], query: string, chapterId?: string) {
     return notes.filter(note => (chapterId ? note.chapterId === chapterId : !note.chapterId) && matches(query, [note.title, note.content]));

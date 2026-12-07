@@ -5,15 +5,15 @@ html .reader-experience.reader-v2.reader-focus-mode > :is(.reader-outline-rail, 
 
 /* Add a shape and a weight change so the current chapter does not depend on color. */
 @media (min-width: 1500px) {
-  html .reader-experience.reader-v2 .reader-outline-rail nav button {
+  html .reader-experience.reader-v2 .reader-outline-rail nav :is(a, button) {
     border-inline-start: 3px solid transparent;
   }
 
-  html .reader-experience.reader-v2 .reader-outline-rail nav button[aria-current="page"] {
+  html .reader-experience.reader-v2 .reader-outline-rail nav :is(a, button)[aria-current="page"] {
     border-inline-start-color: var(--reader-accent);
   }
 
-  html .reader-experience.reader-v2 .reader-outline-rail nav button[aria-current="page"] strong {
+  html .reader-experience.reader-v2 .reader-outline-rail nav :is(a, button)[aria-current="page"] strong {
     font-weight: 700;
   }
 }

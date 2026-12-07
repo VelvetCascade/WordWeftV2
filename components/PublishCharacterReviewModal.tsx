@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Character } from '../types';
 import { XMarkIcon, ChevronLeftIcon, ChevronRightIcon, CheckCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
@@ -20,6 +20,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
     const [isSaving, setIsSaving] = useState(false);
     const [portraitUploading, setPortraitUploading] = useState(false);
     const [error, setError] = useState('');
+    const confirmedDrafts = useRef(new Map<string, Partial<Character>>());
     const busy = isSaving || portraitUploading;
     const dialogRef = useDialog(isOpen && characters.length > 0, onClose, !busy);
 
@@ -27,6 +28,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
     useEffect(() => {
         if (isOpen && characters.length > 0) {
             setError('');
+            confirmedDrafts.current.clear();
             setCurrentIndex(0);
             const initialDrafts: Record<string, Partial<Character>> = {};
             characters.forEach(char => {
@@ -79,21 +81,25 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
         if (busy) return;
         setIsSaving(true);
         setError('');
+        let updating: Character | undefined;
         try {
-            // Update all characters that have draft changes
             for (const char of characters) {
                 const draft = drafts[char.id];
-                if (draft) {
-                    await api.updateCharacter(char.id, {
-                        ...char, // keep existing fields just in case
-                        ...draft
-                    });
-                }
+                const previous = confirmedDrafts.current.get(char.id);
+                if (!draft || (previous && draft.role === previous.role && draft.description === previous.description
+                    && draft.goal === previous.goal && draft.imageUrl === previous.imageUrl && draft.imageFileId === previous.imageFileId)) continue;
+                updating = char;
+                await api.updateCharacter(char.id, { ...char, ...draft });
+                confirmedDrafts.current.set(char.id, draft);
             }
+            updating = undefined;
             onPublish();
         } catch (error) {
             console.error("Failed to update characters before publish:", error);
-            setError(error instanceof Error ? error.message : 'The character details could not be saved. Please retry.');
+            const detail = error instanceof Error ? error.message : 'Please retry.';
+            setError(updating
+                ? `Could not confirm changes for ${updating.name}. ${detail}${confirmedDrafts.current.size > 0 ? ' Already saved character details won’t be sent again unless you edit them.' : ''}`
+                : detail);
         } finally {
             setIsSaving(false);
         }
@@ -128,7 +134,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
 
                 {/* Body - Carousel Item */}
                 <div className="p-6 md:p-8 flex-1 overflow-y-auto max-h-[60vh]">
-                    {error && <p className="ww-editor-review-error" role="alert">{error} These changes have not been published. Retry when you’re ready.</p>}
+                    {error && <p className="ww-editor-review-error" role="alert">{error} The chapter hasn’t been published. Retry when you’re ready.</p>}
                     <div className="flex flex-col md:flex-row gap-8">
                         {/* Avatar Column */}
                         <div className="flex flex-col items-center gap-2">

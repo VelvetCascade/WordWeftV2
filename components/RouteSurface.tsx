@@ -35,6 +35,19 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
         if (document.documentElement.scrollHeight - window.innerHeight < position.y) return;
         window.scrollTo(position.x, position.y); settled = true; observer?.disconnect();
       } else {
+        const safetySection = window.location.pathname === '/safety'
+          && !window.history.state?.wordWeftScroll
+          && /^#safety-(?:[1-9]|1[0-6])$/.test(window.location.hash)
+          ? ref.current?.querySelector<HTMLElement>(window.location.hash) : null;
+        const targetHeading = safetySection?.querySelector<HTMLElement>('h2');
+        if (safetySection && targetHeading) {
+          // A fresh tab can process the fragment before the lazy policy mounts.
+          settled = true;
+          observer?.disconnect();
+          safetySection.scrollIntoView({ block: 'start', behavior: 'instant' });
+          targetHeading.focus({ preventScroll: true });
+          return;
+        }
         window.scrollTo(0, 0);
         const heading = ref.current?.querySelector<HTMLElement>('h1');
         if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); settled = true; observer?.disconnect(); }

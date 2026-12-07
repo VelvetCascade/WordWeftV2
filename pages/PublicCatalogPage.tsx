@@ -3,8 +3,13 @@ import { ArrowLeft, ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
-import { parseRoute, metadataFor, bookPath, authorPath, safeImage } from '../seo/metadata.mjs';
+import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt } from '../seo/metadata.mjs';
 import '../styles/support-v2.css';
+
+function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
+    if (typeof book.summary === 'string' && book.summary.trim()) return book.summary;
+    return typeof book.description === 'string' ? excerpt(book.description) : '';
+}
 
 function CatalogByline({ author }: { author?: { id?: unknown; name?: unknown } | null }) {
     const id = typeof author?.id === 'string' ? author.id.trim() : '';
@@ -51,7 +56,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 <p>Open the first page to browse this collection.</p>
                 <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
             </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>{error}</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 ? path : null; setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
-                <div className="wv-catalog-grid">{data.books.map(book => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={book.title} variant="cover" width={200} height={300} loading="lazy" /></span><h2>{book.title}</h2></a><CatalogByline author={book.author} /><p>{book.summary}</p></article>)}</div>
+                <div className="wv-catalog-grid">{data.books.map(book => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={book.title} variant="cover" width={200} height={300} loading="lazy" /></span><h2>{book.title}</h2></a><CatalogByline author={book.author} /><p>{catalogSynopsis(book)}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>

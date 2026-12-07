@@ -6,7 +6,7 @@ import { PlanningDraftForm } from './PlanningDraftForm';
 import { notifyPlanningUpdated } from '../utils/planningTools';
 import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { PlanningLoadState } from './PlanningLoadState';
-import { filterPlanningScenes } from '../utils/planningSearch';
+import { filterPlanningScenes, planningSceneChapterLabel } from '../utils/planningSearch';
 import { StoryTimeline } from './StoryTimeline';
 import { navigatePath } from '../utils/navigation';
 
@@ -88,11 +88,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const revealQuery = query.trim().toLocaleLowerCase();
     const visibleReveals = bible.loadError?[]:bible.data.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&`${entry.title} ${entry.detail}`.toLocaleLowerCase().includes(revealQuery));
     const revealOnlyFilters = view === 'timeline' && !scenes.length && !bible.loadError && bible.data.length > 0;
-    const chapterChoices = chapters.map((chapter, index) => {
-        const fallback = `Chapter ${index + 1}`;
-        const title = chapter.title?.trim();
-        return { id: chapter.id, label: title && title !== fallback ? `${fallback}: ${title}` : fallback };
-    });
+    const chapterChoices = chapters.map((chapter, index) => ({ id: chapter.id, label: planningSceneChapterLabel(chapter, index) }));
     const chapterLabels = new Map(chapterChoices.map(({ id, label }) => [id, label]));
     const planningFilters = <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>{revealOnlyFilters ? 'Search reveals' : 'Search scenes'}<input ref={sceneSearchInput} id={`${prefix}-search`} type="search" value={query} placeholder={revealOnlyFilters ? "Reveal title or detail" : "Title, setting, chapter, or character"} onChange={event=>setQuery(event.target.value)}/></label><label htmlFor={`${prefix}-chapter-filter`}>Chapter<select id={`${prefix}-chapter-filter`} value={chapterFilter} onChange={event=>setChapterFilter(event.target.value)}><option value="">All chapters</option>{!revealOnlyFilters && <option value="unlinked">Unlinked scenes</option>}{chapterChoices.map(chapter=><option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></label><label htmlFor={`${prefix}-character-filter`}>Character<select id={`${prefix}-character-filter`} value={characterFilter} onChange={event=>setCharacterFilter(event.target.value)}><option value="">All characters</option>{characters.map(character=><option key={character.id} value={character.id}>{character.name}</option>)}</select></label></div>;
     return <div className="ww-story-tool ww-scenes-tool">
