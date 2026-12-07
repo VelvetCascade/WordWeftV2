@@ -2038,7 +2038,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 goToChapter(nextReleasedIndex, event.detail === 0);
                             }}>Read next chapter <ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
                         ) : (
-                            <button onClick={handleReturnToStory}>Return to story <ChevronRightIcon className="w-5 h-5" /></button>
+                            <a className="reader-next-chapter-link reader-return-story-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
+                                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                                event.preventDefault();
+                                handleReturnToStory();
+                            }}>Return to story <ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
                         )}
                     </div>
                     {nextReleasedIndex < 0 && <div className="reader-ending-context">{book.readingStatus === 'Completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{Number.isFinite(nextReleaseTime)

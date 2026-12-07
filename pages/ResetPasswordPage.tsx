@@ -98,12 +98,12 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                     <WordWeftLogo /><span>WordWeft</span>
                 </a>
                 <div className="ww-auth-card">
-                    <button
-                        onClick={() => window.location.hash = '/auth'}
-                        aria-label="Back to sign in" className="ww-reset-back p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors mb-4"
+                    <a
+                        href="/auth"
+                        className="ww-reset-back p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors mb-4"
                     >
-                        <ArrowLeftIcon className="w-5 h-5" /><span>Back to sign in</span>
-                    </button>
+                        <ArrowLeftIcon className="w-5 h-5" aria-hidden="true" /><span>Back to sign in</span>
+                    </a>
 
                     {!token.trim() ? (
                         <div className="text-center py-8">
