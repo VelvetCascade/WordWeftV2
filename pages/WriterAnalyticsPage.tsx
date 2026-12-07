@@ -40,6 +40,18 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const [error, setError] = useState('');
     const [unavailableStoryId, setUnavailableStoryId] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
+    const storyPicker = React.useRef<HTMLSelectElement>(null);
+    const storyListRetryButton = React.useRef<HTMLButtonElement>(null);
+    const storyListFocusRecovery = React.useRef<string | null>(null);
+    React.useLayoutEffect(() => {
+        const requestedBook = storyListFocusRecovery.current;
+        if (requestedBook === null) return;
+        if (requestedBook !== selectedBookId) { storyListFocusRecovery.current = null; return; }
+        if (storyListState === 'loading') return;
+        storyListFocusRecovery.current = null;
+        if (document.activeElement !== storyPicker.current) return;
+        if (storyListState === 'failed') storyListRetryButton.current?.focus();
+    }, [selectedBookId, storyListState]);
 
     useEffect(() => {
         const sync = () => setSelectedBookId(new URLSearchParams(window.location.search).get('book') || '');
@@ -158,7 +170,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 </div>
                 <label>
                     Story
-                    <select aria-label="Story" value={selectedBookId} onChange={event => { const params = new URLSearchParams(window.location.search); if (event.target.value) params.set('book', event.target.value); else params.delete('book'); navigatePath(`/write/analytics${params.size ? `?${params}` : ''}`); }}>
+                    <select ref={storyPicker} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Story" value={selectedBookId} onChange={event => { const params = new URLSearchParams(window.location.search); if (event.target.value) params.set('book', event.target.value); else params.delete('book'); navigatePath(`/write/analytics${params.size ? `?${params}` : ''}`); }}>
                         <option value="">All stories</option>
                         {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option value={selectedBookId}>Selected story</option>}
                         {storyOptions.map(story => <option key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
@@ -172,7 +184,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             </header>
             <div className="ww-analytics-feedback" aria-live="polite">
                 {isLoading && <p role="status">Gathering your reader signals…</p>}
-                {selectedBookId && storyListState === 'failed' && <p role="alert">The full story list could not load. <button type="button" onClick={() => setStoryListAttempt(value => value + 1)}>Retry story list</button></p>}
+                {selectedBookId && storyListState === 'failed' && <p role="alert">The full story list could not load. <button type="button" ref={storyListRetryButton} onClick={event => {
+                    storyListFocusRecovery.current = event.detail === 0 && document.activeElement === event.currentTarget ? selectedBookId : null;
+                    if (storyListFocusRecovery.current !== null) storyPicker.current?.focus({ preventScroll: true });
+                    setStoryListAttempt(value => value + 1);
+                }}>Retry story list</button></p>}
                 {selectedBookId && storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
                 {error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}
                 {error && lastLoadedAt && loadedBookId === selectedBookId && storyOptions.length > 0 && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time>.</p>}
