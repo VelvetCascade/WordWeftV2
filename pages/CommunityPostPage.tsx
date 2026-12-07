@@ -17,6 +17,23 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const [retry, setRetry] = useState(0);
   const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
   const detail = useRef<HTMLDivElement>(null);
+  const retryFocus = useRef<{ postId: string; viewerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
+  useEffect(() => {
+    const pending = retryFocus.current;
+    if (!pending) return;
+    if (postId !== pending.postId || currentUser?.id !== pending.viewerId) {
+      retryFocus.current = null;
+      return;
+    }
+    if (loading) return;
+    retryFocus.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
+    const target = error
+      ? detail.current?.querySelector<HTMLElement>('[role="alert"] button')
+      : detail.current?.querySelector<HTMLElement>('main article h1') ?? detail.current?.querySelector<HTMLElement>('.community-back');
+    if (target?.tagName === 'H1') target.tabIndex = -1;
+    target?.focus();
+  }, [postId, currentUser?.id, loading, error, post]);
   // The browser can resolve a native fragment before the asynchronous post mounts.
   const initialConversation = useRef(typeof window !== 'undefined' && window.location.hash === '#community-conversation' ? window.location.href : null);
   useEffect(() => {
@@ -35,7 +52,10 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   return <CommunitySession user={currentUser} onSignIn={onSignIn}>
     <div ref={detail} className="community-post-page">
       <button type="button" className="community-back" onClick={back.onClick}><ArrowLeft size={17} />{back.label}</button>
-      {loading ? <CommunityLoading /> : error ? <CommunityError message={error} onRetry={() => setRetry(value => value + 1)} /> : post ? <div className="community-detail-layout">
+      {loading ? <CommunityLoading /> : error ? <CommunityError message={error} onRetry={event => {
+        if (event.detail === 0) retryFocus.current = { postId, viewerId: currentUser?.id, trigger: event.currentTarget };
+        setRetry(value => value + 1);
+      }} /> : post ? <div className="community-detail-layout">
         <main><CommunityPostCard key={post.id} post={post} detail onUpdate={(updated, reactionCommentCount) => setPost(previous => {
           if (!previous || previous.id !== updated.id) return previous;
           // A slow reaction may carry a count from before a comment was posted or removed here.

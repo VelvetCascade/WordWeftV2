@@ -928,7 +928,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
     const storySummary = book.description?.trim() || (book.summary?.trim() ? book.summary : '');
     const showChapterFinder = book.chapters.length > 12;
-    const normalizeChapterTitle = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+    // Fold Latin accents without merging distinct letters in other scripts.
+    const normalizeChapterTitle = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
     const chapterQuery = showChapterFinder ? normalizeChapterTitle(chapterSearch.trim()) : '';
     const chapterNumber = Number(chapterQuery.match(/^(?:chapter\s+)?(\d+)$/)?.[1]);
     const hasChapterNumber = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
