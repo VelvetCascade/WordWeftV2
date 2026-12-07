@@ -411,7 +411,8 @@ const PublishStoryDialog: React.FC<{
     isPublishing: boolean;
     onClose: () => void;
     onPublish: (chapterIds: string[]) => void;
-}> = ({ isOpen, chapters, isPublishing, onClose, onPublish }) => {
+    resumeSelection?: string[];
+}> = ({ isOpen, chapters, isPublishing, onClose, onPublish, resumeSelection }) => {
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const dialogRef = useDialog(isOpen, onClose, !isPublishing);
 
@@ -427,8 +428,10 @@ const PublishStoryDialog: React.FC<{
             if (!isComplete(chapter)) break;
             contiguous.push(chapter.id);
         }
-        setSelectedIds(contiguous);
-    }, [isOpen, chapters]);
+        // An unavailable cutoff must never silently widen the reviewed release.
+        const exactPrefix = resumeSelection?.every((id, index) => contiguous[index] === id);
+        setSelectedIds(resumeSelection ? (exactPrefix ? resumeSelection : []) : contiguous);
+    }, [isOpen, chapters, resumeSelection]);
 
     if (!isOpen) return null;
 
@@ -687,6 +690,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (isManageChapterRoute(bookId)) updateHistoryState({ wordWeftStudioChapterControls: { bookId, ownerId: currentUser.id, search, filter } });
     };
     const [showPublishStoryDialog, setShowPublishStoryDialog] = useState(false);
+    const [resumeReleaseSelection, setResumeReleaseSelection] = useState<string[]>();
+    const reviewedChapterIds = useRef<string[]>([]);
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
@@ -828,6 +833,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const handleBookPublishToggle = async () => {
         if (!book || pendingAction) return;
         if (!isBookPublished) {
+            setResumeReleaseSelection(undefined);
             setShowPublishStoryDialog(true);
             return;
         }
@@ -855,6 +861,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!book || pendingAction || chapterIds.length === 0) return;
         const target = book.chapters.filter(chapter => chapterIds.includes(chapter.id)).at(-1);
         if (!target) return;
+        reviewedChapterIds.current = chapterIds;
         setShowPublishStoryDialog(false);
         setReviewStoryUpdates(true);
         setReleaseTarget(target.id);
@@ -1032,7 +1039,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     <button onClick={() => setIsEditModalOpen(true)}>Story details</button>
                     <button onClick={() => navigatePath(`/write/analytics?book=${bookId}`)}>Statistics</button>
                 </nav>
-                <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${book.publicationStatus}`}>{isBookPublished ? 'Published' : 'Private story'}</span><a className="ww-studio-text-link" href={`/book/${book.id}`}>{isBookPublished ? 'Preview story' : 'Preview private story'} <ExternalLink size={16} /></a><DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => setShowPublishStoryDialog(true)} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button><button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button><button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => setShowDeleteBookConfirm(true)} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
+                <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${book.publicationStatus}`}>{isBookPublished ? 'Published' : 'Private story'}</span><a className="ww-studio-text-link" href={`/book/${book.id}`}>{isBookPublished ? 'Preview story' : 'Preview private story'} <ExternalLink size={16} /></a><DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => { setResumeReleaseSelection(undefined); setShowPublishStoryDialog(true); }} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button><button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button><button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => setShowDeleteBookConfirm(true)} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
                 {activeTab !== 'chapters' && <div className="ww-manage-guide-note">Private notes stay visible only to you. Public character fields linked in your manuscript appear in the reader’s story guide. Private fields stay hidden; spoiler details follow their reveal rules.</div>}
                 {activeTab === 'chapters' && (
                     <section className="ww-manage-chapters">
@@ -1094,10 +1101,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 onUpdate={handleBookUpdate}
             />
 
-            {releaseTarget && <ReleaseImpactDialog includePublishedUpdates={reviewStoryUpdates} bookId={bookId} chapterId={releaseTarget} bookTitle={book.title} onClose={() => setReleaseTarget(null)} onPublished={(updatedUser, storyBecomesPublic) => { onUserUpdate(updatedUser); setErrorMsg(null); if (storyBecomesPublic) setShowPublishCelebration(true); }} />}
+            {releaseTarget && <ReleaseImpactDialog includePublishedUpdates={reviewStoryUpdates} bookId={bookId} chapterId={releaseTarget} bookTitle={book.title} onBack={reviewStoryUpdates ? () => {
+                setResumeReleaseSelection(reviewedChapterIds.current);
+                setReleaseTarget(null);
+                setShowPublishStoryDialog(true);
+            } : undefined} onClose={() => setReleaseTarget(null)} onPublished={(updatedUser, storyBecomesPublic) => { onUserUpdate(updatedUser); setErrorMsg(null); if (storyBecomesPublic) setShowPublishCelebration(true); }} />}
             <PublishStoryDialog
                 isOpen={showPublishStoryDialog}
                 chapters={book.chapters}
+                resumeSelection={resumeReleaseSelection}
                 isPublishing={pendingAction === 'book-status'}
                 onClose={() => setShowPublishStoryDialog(false)}
                 onPublish={confirmStoryPublication}

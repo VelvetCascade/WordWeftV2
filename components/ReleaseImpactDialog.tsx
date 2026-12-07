@@ -6,9 +6,10 @@ import { ReleaseChangesList } from './ReleaseChangesList';
 import { X } from 'lucide-react';
 import '../styles/publishing-editor.css';
 
-export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePublishedUpdates = false, onClose, onPublished }: {
+export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePublishedUpdates = false, onClose, onBack, onPublished }: {
     bookId: string; chapterId: string; bookTitle: string; onClose: () => void;
     includePublishedUpdates?: boolean;
+    onBack?: () => void;
     onPublished: (user: User, storyBecomesPublic: boolean) => void;
 }) {
     const [impact, setImpact] = useState<api.PublicationImpact | null>(null);
@@ -63,7 +64,7 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
                 <p>A new story or chapter release notifies followers. Updates to an already published chapter do not send another notification.</p>
                 <label className="ww-editor-artwork-check"><input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} disabled={publishing} />I approve every chapter, visibility change, rating and schedule change listed above.</label>
                 <label className="ww-editor-artwork-check"><input type="checkbox" checked={artworkApproved} onChange={event => setArtworkApproved(event.target.checked)} disabled={publishing} />Artwork in this story is mine or used with permission.</label></>}
-            <div className="ww-session-actions">{!impact && !loading && <button ref={refreshButton} onClick={refreshReview}>Refresh release review</button>}<button disabled={!impact || !approved || !artworkApproved || impact.chapters.some(chapter => !chapter.complete) || (!impact.storyBecomesPublic && impact.chapters.every(chapter => chapter.changeType === 'UNCHANGED')) || publishing} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish this release'}</button><button disabled={publishing} onClick={onClose}>Keep drafts private</button></div>
+            <div className="ww-session-actions">{!impact && !loading && <button ref={refreshButton} onClick={refreshReview}>Refresh release review</button>}<button disabled={!impact || !approved || !artworkApproved || impact.chapters.some(chapter => !chapter.complete) || (!impact.storyBecomesPublic && impact.chapters.every(chapter => chapter.changeType === 'UNCHANGED')) || publishing} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish this release'}</button>{onBack && <button type="button" disabled={publishing} onClick={onBack}>Back to chapter selection</button>}<button disabled={publishing} onClick={onClose}>Keep drafts private</button></div>
         </div>
     </div>;
 }
