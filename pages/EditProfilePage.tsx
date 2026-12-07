@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import type { User } from '../types';
 import { ArrowLeftIcon, CheckCircleIcon, TwitterIcon, InstagramIcon, ThreadsIcon, XMarkIcon, PlusIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
@@ -124,6 +124,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [genreLoadAttempt, setGenreLoadAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(savedSettings?.genreSearch ?? '');
   const [genreError, setGenreError] = useState<string | null>(null);
+  const genreHeading = useRef<HTMLHeadingElement>(null);
+  const genreSearchInput = useRef<HTMLInputElement>(null);
+  const genreRetryButton = useRef<HTMLButtonElement>(null);
+  const pendingGenreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!pendingGenreFocus.current || genreLoad === 'loading') return;
+    pendingGenreFocus.current = false;
+    if (!genreHeading.current || document.activeElement !== genreHeading.current) return;
+    (genreLoad === 'ready' ? genreSearchInput.current : genreRetryButton.current)?.focus();
+  }, [genreLoad]);
+
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -553,7 +564,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             {/* Favorite Genres */}
             {activeSection === 'preferences' && <><p className="ww-account-security-note">For font, theme and spacing, open a chapter and choose <strong>Reading appearance</strong>. Your appearance choices stay in the reader. <a href="/library">Choose a story from your library →</a></p><div>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4">Favorite genres · {selectedGenres.length}/{MAX_FAVORITE_GENRES}</h3>
+              <h3 ref={genreHeading} tabIndex={-1} className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Favorite genres · {selectedGenres.length}/{MAX_FAVORITE_GENRES}</h3>
               {genreError && <p role="alert" className="mb-3 text-sm text-danger">{genreError}</p>}
               {selectedGenres.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mb-3">
@@ -566,6 +577,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               )}
               <input
                 type="search"
+                ref={genreSearchInput}
                 aria-label="Search favorite genres"
                 placeholder="Search genres..."
                 value={genreSearch}
@@ -589,7 +601,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   </button>
                 ))}
                 {genreLoad === 'loading' && <p role="status" className="text-sm py-2">Loading genres…</p>}
-                {genreLoad === 'error' && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p role="alert" className="text-danger">Genres could not be loaded.</p><button type="button" className="font-semibold text-accent underline" onClick={() => setGenreLoadAttempt(attempt => attempt + 1)}>Retry genres</button></div>}
+                {genreLoad === 'error' && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p role="alert" className="text-danger">Genres could not be loaded.</p><button type="button" className="font-semibold text-accent underline" ref={genreRetryButton} onClick={event => {
+                  if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                    pendingGenreFocus.current = true;
+                    genreHeading.current?.focus({ preventScroll: true });
+                  }
+                  setGenreLoadAttempt(attempt => attempt + 1);
+                }}>Retry genres</button></div>}
                 {genreLoad === 'ready' && filteredGenres.length === 0 && <p role="status" className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>}
               </div>
             </div>
