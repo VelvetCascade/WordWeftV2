@@ -395,7 +395,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             <p>Only the short genre list is available. Some genres may be missing.</p>
                             <button type="button" className="wv-button" disabled={savingTaste} onClick={() => setGenresAttempt(value => value + 1)}>Retry full genre list</button>
                         </div>}
-                        {!genresPending && !genresFailed && catalog.length === 0 && <p role="status">No genres match. Try another name.</p>}
+                        {!genresPending && !genresFailed && catalog.length === 0 && <>
+                            <p role="status">No genres match. Try another name.</p>
+                            {genreQuery.trim() && <button type="button" disabled={savingTaste} className="wv-button" onClick={event => {
+                                setGenreQuery('');
+                                if (event.detail === 0) tasteSearch.current?.focus({ preventScroll: true });
+                            }}>Clear genre search</button>}
+                        </>}
                         <div className="wv-taste-footer"><span role="status">{savingTaste && <span className="mb-1 block">Wait for your genres to save before making more changes.</span>}{taste.length}/{MAX_FAVORITE_GENRES} selected{tasteLimitReached && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}</span><button type="button" disabled={(!taste.length && !clearingTaste) || savingTaste} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
                         {tasteError && <p className="wv-error" role="alert">{tasteError}</p>}
                     </section>

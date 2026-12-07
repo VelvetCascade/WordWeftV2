@@ -1509,6 +1509,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     );
     if (!chapterContent) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
 
+    const releasedChapters = book.chapters.filter(item => item.status === 'published');
+    const releasedPosition = releasedChapters.findIndex(item => item.id === chapter.id);
+    const dockChapterPosition = releasedPosition < 0 ? currentChapterIndex + 1 : releasedPosition + 1;
+    const dockChapterTotal = releasedPosition < 0 ? book.chapters.length : releasedChapters.length;
+    const dockChapterLabel = releasedPosition < 0 ? 'Manuscript chapter' : 'Released chapter';
     let previousReleasedIndex = currentChapterIndex - 1;
     while (previousReleasedIndex >= 0 && book.chapters[previousReleasedIndex].status !== 'published') previousReleasedIndex--;
     const nextReleasedIndex = book.chapters.findIndex((item, index) => index > currentChapterIndex && item.status === 'published');
@@ -1684,7 +1689,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <span><small>Back to story</small><strong>{book.title}</strong></span>
                     </a></div>
                     <div className="reader-header-chapter">
-                        <span>Chapter {currentChapterIndex + 1}{book.chapters.every(item => item.status === 'published') ? ` of ${book.chapters.length}` : ` · ${book.chapters.filter(item => item.status === 'published').length} released`}</span>
+                        <span>Chapter {currentChapterIndex + 1}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length}` : ` · ${releasedChapters.length} released`}</span>
                         <strong>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
@@ -1982,7 +1987,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <button ref={dockContentsRef} aria-label="Open contents" onClick={openContents} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
                 <button aria-label="Previous chapter" onClick={event => goToChapter(previousReleasedIndex, event.detail === 0)} disabled={previousReleasedIndex < 0} data-label="Previous"><ChevronLeftIcon className="w-5 h-5" /></button>
-                <span className="reader-dock-progress"><strong>{currentChapterIndex + 1}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{book.chapters.length}</small></span>
+                <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPosition} of ${dockChapterTotal}; ${Math.round(scrollProgress)}% read in this chapter`}><strong>{dockChapterPosition}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotal}</small></span>
                 <button aria-label="Next chapter" onClick={event => goToChapter(nextReleasedIndex, event.detail === 0)} disabled={nextReleasedIndex < 0} data-label="Next"><ChevronRightIcon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
                 <button aria-label="Open reading appearance settings" onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
