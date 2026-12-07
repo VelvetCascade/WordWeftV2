@@ -39,13 +39,13 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [selectedCharacter,setSelectedCharacter]=useState<PlanningCharacter|null>(null);
     const [deleteTarget,setDeleteTarget]=useState<PlanningCharacter|null>(null);
     const [busyAction,setBusyAction]=useState<string|null>(null);
-    const [error,setError]=useState('');
+    const [deleteError,setDeleteError]=useState('');
     const [saveError,setSaveError]=useState('');
     const [success,setSuccess]=useState('');
     const [isImageUploading,setIsImageUploading]=useState(false);
     const [previewChapterId,setPreviewChapterId]=useState('');
     const prefix=useId();
-    useEffect(()=>{setEditing(null);setSelectedCharacter(null);setDeleteTarget(null);setError('');setSuccess('');setQuery('');setVisibility('all');setPreviewChapterId('');},[bookId,ownerId]);
+    useEffect(()=>{setEditing(null);setSelectedCharacter(null);setDeleteTarget(null);setDeleteError('');setSuccess('');setQuery('');setVisibility('all');setPreviewChapterId('');},[bookId,ownerId]);
     useEffect(()=>{
         let active=true;setChapters([]);setChapterError('');
         api.getBookById(bookId).then(book=>{if(active)setChapters(book?.chapters||[]);}).catch(()=>{if(active)setChapterError('Chapter choices could not load. Your selected reveal is kept.');});
@@ -55,7 +55,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const save=async(draft:typeof emptyCharacter,clear:()=>void)=>{
         const aliases = parseCharacterAliases(draft.aliases);
         if(!draft.name.trim()||aliasValidation(aliases)||busyAction||isImageUploading||!editing)return;
-        setBusyAction('save');setError('');setSaveError('');setSuccess('');
+        setBusyAction('save');setSaveError('');setSuccess('');
         try{
             const payload={...draft,aliases,name:draft.name.trim(),bookId,spoilerChapterId:draft.spoilerChapterId||null,imageFileId:draft.imageFileId||undefined};
             const saved=editing==='new'?await api.createCharacter(payload):await api.updateCharacter(editing.id,payload);
@@ -64,15 +64,15 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         }catch(failure){setSaveError(failure instanceof Error?failure.message:'The character could not be saved. Your draft is kept here.');}finally{setBusyAction(null);}
     };
     const remove=async()=>{
-        if(!deleteTarget||busyAction)return;setBusyAction('delete');setError('');
-        try{await api.deleteCharacter(deleteTarget.id);setCharacters(current=>current.filter(char=>char.id!==deleteTarget.id));setDeleteTarget(null);notifyPlanningUpdated(bookId);}catch(failure){setError(failure instanceof Error?failure.message:'The character could not be deleted.');}finally{setBusyAction(null);}
+        if(!deleteTarget||busyAction)return;setBusyAction('delete');setDeleteError('');
+        try{await api.deleteCharacter(deleteTarget.id);setCharacters(current=>current.filter(char=>char.id!==deleteTarget.id));setDeleteTarget(null);notifyPlanningUpdated(bookId);}catch(failure){setDeleteError(failure instanceof Error&&failure.message?failure.message:'The character could not be deleted.');}finally{setBusyAction(null);}
     };
     const initial=editing&&editing!=='new'?{name:editing.name||'',role:editing.role||'',aliases:(editing.aliases||[]).join(', '),description:editing.description||'',goal:editing.goal||'',imageUrl:editing.imageUrl||'',imageFileId:editing.imageFileId||'',descriptionVisibility:editing.descriptionVisibility||'PUBLIC',goalVisibility:editing.goalVisibility||'PRIVATE',spoilerDetails:editing.spoilerDetails||'',spoilerChapterId:editing.spoilerChapterId||''}:emptyCharacter;
     const publicCharacter=(char:PlanningCharacter):PlanningCharacter=>({...char,description:char.descriptionVisibility==='PRIVATE'?'':char.description,goal:char.goalVisibility==='PUBLIC'?char.goal:'',spoilerDetails:char.spoilerDetails,aliases:[]});
     const visibleCharacters=filterPlanningCharacters(readOnly?characters.map(publicCharacter):characters,query,visibility);
     return <div className="ww-story-tool ww-characters-tool"><div className="ww-story-tool-heading"><div>{!compact&&<><span>Story guide</span><h3>Characters</h3></>}<p>{readOnly ? 'Meet the characters and explore the details the writer has chosen to share.' : 'Keep motivations and relationships close to the manuscript. Choose which details readers can see.'}</p></div>{!readOnly&&ownerId&&<button className="ww-story-tool-add" disabled={!!editing} onClick={()=>{setEditing('new');setSuccess('');}}><span>+</span>Add character</button>}</div>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="characters"/>
-        {error&&<p role="alert" className="ww-studio-alert">{error}</p>}{success&&<p role="status">{success}</p>}
+        {success&&<p role="status">{success}</p>}
         {editing&&ownerId&&<PlanningDraftForm disabled={busyAction==='save'||isImageUploading} key={editing==='new'?'new':editing.id} ownerId={ownerId} journey={`character:${bookId}:${editing==='new'?'new':editing.id}`} initial={initial}>{(draft,update,clear)=>{
             const aliasError=aliasValidation(parseCharacterAliases(draft.aliases));
             const revealIndex=chapters.findIndex(ch=>ch.id===draft.spoilerChapterId&&ch.status==='published');
@@ -91,8 +91,8 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         {!editing&&!loading&&!loadError&&!characters.length&&<div className="ww-tool-empty"><span>Cast</span><h4>{readOnly ? 'No character profiles have been shared yet.' : 'Who carries this story?'}</h4><p>{readOnly ? 'You can still read the story without a character guide.' : 'Start with the person whose choices move the plot. Their details can evolve as you write.'}</p>{!readOnly&&ownerId&&<button onClick={()=>setEditing('new')}>Create the first character →</button>}</div>}
         {!!characters.length&&<div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search characters<input id={`${prefix}-search`} type="search" value={query} placeholder={readOnly ? 'Name, role, or public detail' : 'Name, alias, role, or detail'} onChange={event=>setQuery(event.target.value)}/></label>{!readOnly&&<label htmlFor={`${prefix}-filter`}>Field visibility<select id={`${prefix}-filter`} value={visibility} onChange={event=>setVisibility(event.target.value)}><option value="all">All characters</option><option value="public">Has public details</option><option value="private">Has private details</option></select></label>}</div>}
         {!loading&&!loadError&&!!characters.length&&!visibleCharacters.length&&<p className="ww-planning-no-results" role="status">No characters match your search. <button onClick={()=>{setQuery('');setVisibility('all');}}>Clear filters</button></p>}
-        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{visibleCharacters.map(char=><article key={char.id} className="ww-arrive-quiet p-4 bg-card-bg dark:bg-dark-card-bg border border-border dark:border-dark-border rounded-2xl shadow-sm"><div className="flex items-start gap-4"><CharacterAvatar name={char.name} imageUrl={char.imageUrl} size="md"/><div><h4 className="font-bold text-lg">{char.name}</h4><p className="text-sm text-primary font-medium">{char.role}</p></div></div>{char.aliases?.length>0&&<p className="ww-planning-aliases">Also known as {char.aliases.join(', ')}</p>}{!readOnly&&<div className="ww-planning-badges"><span>Background · {char.descriptionVisibility==='PRIVATE'?'Private':'Public'}</span><span>Goal · {char.goalVisibility==='PUBLIC'?'Public':'Private'}</span>{char.spoilerDetails&&<span>Spoiler · {chapters.find(ch=>ch.id===char.spoilerChapterId)?.title||'Reader reveal'}</span>}</div>}<p className="mt-3 text-sm whitespace-pre-wrap line-clamp-3">{char.description}</p>{!readOnly&&char.goal&&<p className="mt-2 text-xs"><strong>Goal:</strong> {char.goal}</p>}<div className="ww-planning-card-actions"><button onClick={()=>setSelectedCharacter(publicCharacter(char))}>{readOnly?'View character':'Public preview'}</button>{!readOnly&&ownerId&&<><button disabled={!!editing||!!busyAction} onClick={()=>{setEditing(char);setSuccess('');}}>Edit</button><button disabled={!!busyAction} onClick={()=>setDeleteTarget(char)}>Delete</button></>}</div></article>)}</div>
+        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{visibleCharacters.map(char=><article key={char.id} className="ww-arrive-quiet p-4 bg-card-bg dark:bg-dark-card-bg border border-border dark:border-dark-border rounded-2xl shadow-sm"><div className="flex items-start gap-4"><CharacterAvatar name={char.name} imageUrl={char.imageUrl} size="md"/><div><h4 className="font-bold text-lg">{char.name}</h4><p className="text-sm text-primary font-medium">{char.role}</p></div></div>{char.aliases?.length>0&&<p className="ww-planning-aliases">Also known as {char.aliases.join(', ')}</p>}{!readOnly&&<div className="ww-planning-badges"><span>Background · {char.descriptionVisibility==='PRIVATE'?'Private':'Public'}</span><span>Goal · {char.goalVisibility==='PUBLIC'?'Public':'Private'}</span>{char.spoilerDetails&&<span>Spoiler · {chapters.find(ch=>ch.id===char.spoilerChapterId)?.title||'Reader reveal'}</span>}</div>}<p className="mt-3 text-sm whitespace-pre-wrap line-clamp-3">{char.description}</p>{!readOnly&&char.goal&&<p className="mt-2 text-xs"><strong>Goal:</strong> {char.goal}</p>}<div className="ww-planning-card-actions"><button onClick={()=>setSelectedCharacter(publicCharacter(char))}>{readOnly?'View character':'Public preview'}</button>{!readOnly&&ownerId&&<><button disabled={!!editing||!!busyAction} onClick={()=>{setEditing(char);setSuccess('');}}>Edit</button><button disabled={!!busyAction} onClick={()=>{setDeleteError('');setDeleteTarget(char);}}>Delete</button></>}</div></article>)}</div>
         <Preview character={selectedCharacter} isOpen={!!selectedCharacter} onClose={()=>setSelectedCharacter(null)} chapters={chapters} characters={characters}/>
-        <ConfirmDialog isOpen={!!deleteTarget} title="Delete character?" message={`“${deleteTarget?.name||'This character'}” will be permanently removed from this story.`} confirmLabel="Delete character" processingLabel="Deleting…" isProcessing={busyAction==='delete'} onCancel={()=>setDeleteTarget(null)} onConfirm={remove}/>
+        <ConfirmDialog isOpen={!!deleteTarget} title="Delete character?" message={`“${deleteTarget?.name||'This character'}” will be permanently removed from this story.`} confirmLabel="Delete character" processingLabel="Deleting…" isProcessing={busyAction==='delete'} error={deleteError} onCancel={()=>{setDeleteTarget(null);setDeleteError('');}} onConfirm={remove}/>
     </div>;
 };

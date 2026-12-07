@@ -19,6 +19,19 @@ type SearchTab = 'all' | 'books' | 'authors';
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 
+async function loadSearchPage(query: string, scope: SearchTab, page: number): Promise<SearchFullResponse> {
+    const data = await api.searchFull(query, scope, page, 12);
+    const usable = (section: unknown): section is { items: unknown[] } =>
+        !!section && typeof section === 'object' && 'items' in section && Array.isArray(section.items);
+    const books = usable(data?.books) ? data.books : undefined;
+    const authors = usable(data?.authors) ? data.authors : undefined;
+    if (scope === 'books' ? !books : scope === 'authors' ? !authors :
+        (!books && !authors) || (data?.books !== undefined && !books) || (data?.authors !== undefined && !authors)) {
+        throw new Error('The search response couldn’t be read. Please try again.');
+    }
+    return { books, authors };
+}
+
 function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
     const seen = new Set(previous.map(item => item.id));
     return [...previous, ...incoming.filter(item => {
@@ -62,7 +75,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
         setIsLoading(true);
         setSearchError('');
         try {
-            const data = await api.searchFull(q, tab, page, 12);
+            const data = await loadSearchPage(q, tab, page);
             // Only the active request can consume the saved browser Back target.
             if (!requestGateRef.current.isLatest(requestId)) return;
             let loadedPage = page;
@@ -71,7 +84,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 restorePageRef.current = 0;
                 while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
                     try {
-                        const next = await api.searchFull(q, tab, loadedPage + 1, 12);
+                        const next = await loadSearchPage(q, tab, loadedPage + 1);
                         if (data.books && next.books) data.books = { ...next.books, items: mergeSearchPage(data.books.items, next.books.items) };
                         if (data.authors && next.authors) data.authors = { ...next.authors, items: mergeSearchPage(data.authors.items, next.authors.items) };
                         loadedPage++;

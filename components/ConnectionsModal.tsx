@@ -87,7 +87,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             if (current.viewerId !== viewerId) return;
             const initiatedInOwnFollowing = type === 'following' && userId === viewerId;
             const viewingOwnFollowing = current.type === 'following' && current.userId === viewerId;
-            if (!nextFollowing && initiatedInOwnFollowing) onOwnUnfollow?.(user.id);
+            if (!nextFollowing && userId === viewerId) onOwnUnfollow?.(user.id);
             if (!current.isOpen) return;
             if (!nextFollowing && viewingOwnFollowing) {
                 setUsers(previous => previous.filter(item => item.id !== user.id));
