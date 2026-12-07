@@ -45,7 +45,6 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     onConfirm,
     onCancel,
 }) => {
-    const dialogRef = useDialog(true, onCancel);
     // Image loading
     const [imgSrc, setImgSrc] = useState('');
     const [natW, setNatW] = useState(0);
@@ -84,6 +83,12 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     onCancelRef.current = onCancel;
     const onConfirmRef = useRef(onConfirm);
     onConfirmRef.current = onConfirm;
+    const activeExport = useRef<symbol | null>(null);
+    const cancelCrop = useCallback(() => {
+        activeExport.current = null;
+        onCancelRef.current();
+    }, []);
+    const dialogRef = useDialog(true, cancelCrop);
     const cropRef = useRef(crop);
     cropRef.current = crop;
     const aspectRatioRef = useRef(aspectRatio);
@@ -100,7 +105,12 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         setLoaded(false);
         setLoadError(false);
         setImgSrc(url);
-        return () => URL.revokeObjectURL(url);
+        setIsExporting(false);
+        setExportError('');
+        return () => {
+            activeExport.current = null;
+            URL.revokeObjectURL(url);
+        };
     }, [file]);
 
     // ── Compute display size ─────────────────────────────────────────────────
@@ -472,7 +482,9 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     // ── Export ────────────────────────────────────────────────────────────────
 
     const handleConfirm = useCallback(async () => {
-        if (!loaderImgRef.current || isExporting || !loaded) return;
+        if (!loaderImgRef.current || activeExport.current || isExporting || !loaded) return;
+        const attempt = Symbol();
+        activeExport.current = attempt;
         setExportError('');
         setIsExporting(true);
 
@@ -514,13 +526,19 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 outC.toBlob(b => b ? resolve(b) : reject(new Error('Canvas export failed')), 'image/jpeg', 0.92)
             );
 
+            // The former canvas callback can finish after Cancel, Escape,
+            // or a replacement file. Do not start that canceled upload.
+            if (activeExport.current !== attempt) return;
             const originalBase = (file.name || 'cropped').replace(/\.[^.]+$/, '');
             const croppedFile = new File([blob], `${originalBase}.jpg`, {
                 type: 'image/jpeg',
                 lastModified: Date.now(),
             });
             onConfirmRef.current(croppedFile);
+            activeExport.current = null;
         } catch (err) {
+            if (activeExport.current !== attempt) return;
+            activeExport.current = null;
             console.error('Crop export failed:', err);
             setExportError('Could not create the cropped image. Your crop is kept. Select Done to try again.');
             setIsExporting(false);
@@ -592,7 +610,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     return (
         <div
             className="crop-modal-backdrop"
-            onClick={(e) => { if (e.target === e.currentTarget) onCancelRef.current(); }}
+            onClick={(e) => { if (e.target === e.currentTarget) cancelCrop(); }}
         >
             <div ref={dialogRef} className="crop-modal-container" role="dialog" aria-modal="true" aria-label={`Crop ${contextLabel}`} tabIndex={-1}>
 
@@ -600,7 +618,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 <div className="crop-modal-header">
                     <button
                         type="button"
-                        onClick={() => onCancelRef.current()}
+                        onClick={cancelCrop}
                         className="crop-modal-close-btn"
                         aria-label="Cancel cropping"
                         title="Cancel (Esc)"
@@ -648,7 +666,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         {!loaded && (loadError ? (
                             <div className="crop-loading px-4 text-center">
                                 <p role="alert">This image couldn’t be opened. Choose another JPG, PNG, or WEBP file.</p>
-                                <button type="button" className="crop-toolbar-btn min-h-11" onClick={() => onCancelRef.current()}>Back to image chooser</button>
+                                <button type="button" className="crop-toolbar-btn min-h-11" onClick={cancelCrop}>Back to image chooser</button>
                             </div>
                         ) : (
                             <div className="crop-loading" role="status">

@@ -270,7 +270,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [pendingExit, setPendingExit] = useState<string | null>(null);
     const [exitError, setExitError] = useState('');
     const [discardConfirmed, setDiscardConfirmed] = useState(false);
-    const exitDialogRef = useDialog(pendingExit !== null, () => setPendingExit(null));
+    const requestExit = React.useCallback((destination: string) => {
+        // Discard consent belongs to one prompt, not the whole editor session.
+        setDiscardConfirmed(false);
+        setPendingExit(destination);
+    }, []);
+    const keepEditing = React.useCallback(() => {
+        setDiscardConfirmed(false);
+        setPendingExit(null);
+    }, []);
+    const exitDialogRef = useDialog(pendingExit !== null, keepEditing);
     const [publicationImpact, setPublicationImpact] = useState<api.PublicationImpact | null>(null);
     const impactVersionRef = useRef(-1);
     const publicationReviewAttempt = useRef(0);
@@ -337,10 +346,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         return () => { channel.close(); broadcastRef.current = null; };
     }, [currentUser.id, bookId, chapterId, draftSessionId]);
     useEffect(() => {
-        const blocked = () => { setExitError('Save online, keep a verified device draft, or explicitly discard your changes before leaving.'); setPendingExit(`/write/book/${bookId}/manage`); };
+        const blocked = () => { setExitError('Save online, keep a verified device draft, or explicitly discard your changes before leaving.'); requestExit(`/write/book/${bookId}/manage`); };
         window.addEventListener('wordweft:navigation-blocked', blocked);
         return () => window.removeEventListener('wordweft:navigation-blocked', blocked);
-    }, [bookId]);
+    }, [bookId, requestExit]);
 
     useEffect(() => {
         const shortcuts = (event: KeyboardEvent) => {
@@ -692,7 +701,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         if (isSavingRef.current || isLoadingContent) return;
         if (saveState !== 'saved') {
             await handleSave('preserve', content, title);
-            if (!saveSucceededRef.current) { setPendingExit(path); setExitError('The chapter was not saved online. Choose how to keep your changes before leaving.'); return; }
+            if (!saveSucceededRef.current) { requestExit(path); setExitError('The chapter was not saved online. Choose how to keep your changes before leaving.'); return; }
         }
         navigatePath(path);
     };
@@ -852,7 +861,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         return verified;
     };
     const finishExit = (discard = false) => {
-        if (!pendingExit) return;
+        if (!pendingExit || (discard && !discardConfirmed)) return;
         if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
         queuedSaveRef.current = null;
         if (discard) { try { localStorage.removeItem(localDraftKey); } catch {} }
@@ -1001,10 +1010,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 </div>
             </div>}
             {pendingExit && <div className="ww-editor-sheet-backdrop"><div className="ww-session-dialog" ref={exitDialogRef} role="dialog" aria-modal="true" aria-labelledby="manuscript-exit-title" tabIndex={-1}>
-                <header><h2 id="manuscript-exit-title">Keep your draft before leaving</h2><button onClick={() => setPendingExit(null)} aria-label="Keep editing"><X size={20} /></button></header>
+                <header><h2 id="manuscript-exit-title">Keep your draft before leaving</h2><button onClick={keepEditing} aria-label="Keep editing"><X size={20} /></button></header>
                 <p role="alert">{exitError}</p><p>Your changes are not saved online. A device draft is private to this browser and may be lost if its storage is cleared.</p>
                 <div className="ww-session-actions"><button disabled={saveState === 'saving'} onClick={async () => { await handleSave('preserve', content, title); if (saveSucceededRef.current) finishExit(); else setExitError('Saving online failed. Keep a verified device draft or export your manuscript.'); }}>Retry save and leave</button><button onClick={() => { if (keepDeviceDraft()) finishExit(); else setExitError('Device storage could not be verified. Export or copy your manuscript before leaving.'); }}>Keep device draft and leave</button><button onClick={() => exportDraft()}>Export manuscript</button><button onClick={async () => { try { await copyManuscript(); setExitError('Your manuscript was copied. It is still not saved online.'); } catch { setExitError('Copy is unavailable. Export your manuscript instead.'); } }}>Copy manuscript</button></div>
-                <label className="ww-editor-artwork-check"><input type="checkbox" checked={discardConfirmed} onChange={event => setDiscardConfirmed(event.target.checked)} />Discard my unsaved changes in this session.</label><div className="ww-session-actions"><button disabled={!discardConfirmed} onClick={() => finishExit(true)}>Discard changes and leave</button><button onClick={() => setPendingExit(null)}>Keep editing</button></div>
+                <label className="ww-editor-artwork-check"><input type="checkbox" checked={discardConfirmed} onChange={event => setDiscardConfirmed(event.target.checked)} />Discard my unsaved changes in this session.</label><div className="ww-session-actions"><button disabled={!discardConfirmed} onClick={() => finishExit(true)}>Discard changes and leave</button><button onClick={keepEditing}>Keep editing</button></div>
             </div></div>}
 
 

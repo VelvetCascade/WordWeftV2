@@ -15,7 +15,7 @@ import * as api from '../api/client';
 import { navigatePath, openReaderFromStory } from '../utils/navigation';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
-import { hasNewReleasedChapter, nextUnreadChapterIndex } from '../utils/readingTools';
+import { hasNewReleasedChapter, nextUnreadChapterIndex, readingTimestamp } from '../utils/readingTools';
 import { useDialog } from '../hooks/useDialog';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
@@ -435,8 +435,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const hasSearchQuery = Boolean(query.trim());
     const searchMatchesOtherStatuses = activeView !== 'all' && filteredBooks.length === 0 && !!matchingShelfIds?.size;
     const resumeBook = !loadError && !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, allProgress[book.id]) && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left, right) => {
-        const leftRead = Date.parse(allProgress[left.id]?.lastReadTimestamp ?? '');
-        const rightRead = Date.parse(allProgress[right.id]?.lastReadTimestamp ?? '');
+        const leftRead = readingTimestamp(allProgress[left.id]?.lastReadTimestamp ?? '');
+        const rightRead = readingTimestamp(allProgress[right.id]?.lastReadTimestamp ?? '');
         const leftKnown = Number.isFinite(leftRead);
         const rightKnown = Number.isFinite(rightRead);
         if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;

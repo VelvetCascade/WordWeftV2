@@ -294,6 +294,41 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // the viewer's access should reload the story's account-specific data.
     const bookAccessKey = JSON.stringify([bookId, currentUser?.id ?? null, currentUser?.dateOfBirth ?? null, currentUser?.allowMatureContent ?? false]);
     const [loadedBookAccessKey, setLoadedBookAccessKey] = useState<string | null>(null);
+    const [releaseCheck, setReleaseCheck] = useState<{ scope: string; status: 'pending' | 'failed' | 'checked' | 'new' } | null>(null);
+    const releaseRequest = useRef<symbol | null>(null);
+    const releaseScope = JSON.stringify([bookAccessKey, loadAttempt]);
+    const currentReleaseCheck = releaseCheck?.scope === releaseScope ? releaseCheck.status : null;
+    useLayoutEffect(() => () => { releaseRequest.current = null; }, [releaseScope]);
+    const checkLatestChapters = async () => {
+        if (releaseRequest.current || !book || loadedBookAccessKey !== bookAccessKey) return;
+        const request = Symbol();
+        releaseRequest.current = request;
+        const previouslyPublished = new Set(book.chapters.filter(chapter => chapter.status === 'published').map(chapter => chapter.id));
+        setReleaseCheck({ scope: releaseScope, status: 'pending' });
+        try {
+            const fresh = await api.getBookById(bookId);
+            if (releaseRequest.current !== request) return;
+            if (!fresh || fresh.id !== bookId || !Array.isArray(fresh.chapters)) throw new Error('Chapter list unavailable');
+            const newRelease = fresh.chapters.some(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
+            setBook(previous => {
+                if (previous?.id !== bookId) return previous;
+                const known = new Map(previous.chapters.map(chapter => [chapter.id, chapter]));
+                return {
+                    ...previous,
+                    nextScheduledReleaseAt: fresh.nextScheduledReleaseAt,
+                    chapters: fresh.chapters.map(chapter => {
+                        const same = known.get(chapter.id);
+                        return same && same.status === chapter.status ? { ...chapter, likesCount: same.likesCount, isLiked: same.isLiked } : chapter;
+                    }),
+                };
+            });
+            setReleaseCheck({ scope: releaseScope, status: newRelease ? 'new' : 'checked' });
+        } catch {
+            if (releaseRequest.current === request) setReleaseCheck({ scope: releaseScope, status: 'failed' });
+        } finally {
+            if (releaseRequest.current === request) releaseRequest.current = null;
+        }
+    };
     const pendingKeyboardStoryRetry = useRef<string | null>(null);
     const storyLoadRetry = useRef<HTMLButtonElement>(null);
     const storyLoadHeading = useRef<HTMLHeadingElement>(null);
@@ -926,7 +961,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                         <dl className="ww-story-stats-v2"><div><dt>Reader rating</dt><dd>{book.reviewsCount === 0 ? <small>No ratings yet</small> : <><StarIcon className="w-4 h-4" aria-hidden="true" />{book.rating.toFixed(1)}<small>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</small></>}</dd></div><div><dt>Reads</dt><dd>{book.viewCount.toLocaleString()}</dd></div><div><dt>Likes</dt><dd>{book.likesCount.toLocaleString()}</dd></div><div><dt>Comments</dt><dd>{book.commentCount.toLocaleString()}</dd></div></dl>
                         <p className="ww-story-publication-meta">{releasedChapterLabel} · {book.readingStatus}</p>
-                        {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? new Date(nextReleaseTime).toLocaleString() : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? `Scheduled by ${book.author.name}` : 'Check the chapter list for the latest release.'}</small></div>}
+                        {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? new Date(nextReleaseTime).toLocaleString() : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? `Scheduled by ${book.author.name}` : 'You can check whether a new chapter has been released.'}</small></div>}
+                        {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || currentReleaseCheck) && <div className="mb-4">
+                            <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
+                            <p className="mt-2 text-sm" role="status">{currentReleaseCheck === 'pending' ? 'Checking the latest chapter list.' : currentReleaseCheck === 'failed' ? 'Couldn’t check for new chapters. Your previous chapter list is still shown.' : currentReleaseCheck === 'new' ? 'The chapter list now includes a new release.' : currentReleaseCheck === 'checked' ? 'Chapter list checked. No new release was found.' : ''}</p>
+                        </div>}
                         {(book.contentWarnings?.length > 0 || book.customDisclaimer) && <div className="book-content-guidance"><strong>Content guidance</strong>{book.contentWarnings?.length > 0 && <div className="content-warning-list">{book.contentWarnings.map(warning => <span key={warning}>{warningLabel(warning)}</span>)}</div>}{book.customDisclaimer && <p>{book.customDisclaimer}</p>}</div>}
                         <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
