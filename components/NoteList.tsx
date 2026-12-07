@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useId, useCallback } from 'react';
+import React, { useState, useEffect, useId, useCallback, useLayoutEffect, useRef } from 'react';
 import type { Note } from '../types';
 import * as api from '../api/client';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -75,13 +75,24 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const [query, setQuery] = useState('');
     const [expanded, setExpanded] = useState(false);
     const expandedRef = useDialog(expanded, () => setExpanded(false), !busyAction);
+    const expandedHeading = useRef<HTMLHeadingElement>(null);
+    const expandedSaveError = useRef<HTMLParagraphElement>(null);
+    const keepKeyboardSaveFocus = useRef(false);
+    useLayoutEffect(() => {
+        if (busyAction || !keepKeyboardSaveFocus.current) return;
+        keepKeyboardSaveFocus.current = false;
+        if (expanded && error && document.activeElement === expandedHeading.current) expandedSaveError.current?.focus();
+    }, [busyAction, error, expanded]);
     const prefix = useId();
     useEffect(() => { setEditing(null); setDeleteTarget(null); setDeleteError(''); setExpanded(false); setError(''); setSuccess(''); setQuery(''); }, [bookId, chapterId, ownerId]);
     useEffect(() => { if (!availableChapterId) setScope('story'); }, [availableChapterId]);
     const changeScope = (next: 'story' | 'chapter') => { setScope(next); setQuery(''); setSuccess(''); onScopeChange?.(next); };
     const closeEditor = () => { setEditing(null); setExpanded(false); setError(''); };
-    const save = async (draft: typeof emptyNote, clear: () => void) => {
+    const save = async (draft: typeof emptyNote, clear: () => void, event: React.MouseEvent<HTMLButtonElement>) => {
         if (!draft.content.trim() || busyAction || !editing) return;
+        keepKeyboardSaveFocus.current = expanded && event.detail === 0 && document.activeElement === event.currentTarget;
+        // The fieldset is disabled during a save; retain a reachable position in the expanded dialog.
+        if (keepKeyboardSaveFocus.current) expandedHeading.current?.focus({ preventScroll: true });
         setBusyAction('save'); setError(''); setSuccess('');
         try {
             const payload = { ...draft, title: draft.title.trim(), bookId, chapterId: scopedChapterId || null };
@@ -106,12 +117,12 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         <div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={scope === 'story'} disabled={!!editing} onClick={() => changeScope('story')}>Story-wide notes</button>{availableChapterId && <button aria-pressed={scope === 'chapter'} disabled={!!editing} onClick={() => changeScope('chapter')}>This chapter</button>}</div>
         <p className="ww-planning-help">{scopedChapterId ? `Notes linked to ${scopeLabel}.` : 'Notes for the whole story, without a chapter link.'}{chapterId === 'new' && ' Save this chapter first to add chapter notes.'}{editing && ' Finish or cancel this note to change scope.'}</p>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="notes" />
-        {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p role="status">{success}</p>}
+        {!expanded && error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p role="status">{success}</p>}
         {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined}>
             <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: editing.title || '', content: editing.content || '' }}>{(draft, update, clear) => <>
-                <div className="ww-note-editor-heading"><h4>{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
+                <div className="ww-note-editor-heading"><h4 ref={expandedHeading} tabIndex={expanded ? -1 : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
                 <div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>
-                {expanded && error && <p role="alert" className="ww-studio-alert">{error}</p>}
+                {expanded && error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
                 <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} autoFocus maxLength={100} value={draft.title} onChange={event => update({ ...draft, title: event.target.value })} /></div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small aria-hidden="true">{draft.content.length}/{NOTE_LIMIT}</small></label><textarea id={`${prefix}-content`} aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={pasteWarning ? `${prefix}-paste-warning` : undefined} onPaste={event => {
                     const field = event.currentTarget;
                     const inserted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
@@ -120,7 +131,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                         setPasteWarning(true);
                     } else setPasteWarning(false);
                 }} onChange={event => { setPasteWarning(false); update({ ...draft, content: event.target.value }); }} />{pasteWarning && <p id={`${prefix}-paste-warning`} role="status">Nothing was added. Paste a shorter selection or free up space in this note first.</p>}</div></div>
-                <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={closeEditor}>Cancel</button><button className="primary" disabled={!draft.content.trim() || !!busyAction} onClick={() => save(draft, clear)}>{busyAction === 'save' ? 'Saving…' : 'Save note'}</button></div>
+                <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={closeEditor}>Cancel</button><button className="primary" disabled={!draft.content.trim() || !!busyAction} onClick={event => save(draft, clear, event)}>{busyAction === 'save' ? 'Saving…' : 'Save note'}</button></div>
             </>}</PlanningDraftForm>
         </div>}
         {!editing && !loading && !loadError && !scopedNotes.length && <div className="ww-tool-empty"><span>{scopedChapterId ? 'Chapter notebook' : 'Story notebook'}</span><h4>Save the thought before it disappears.</h4><p>Keep a fragment, research link, or future plot turn beside the story.</p><button onClick={() => setEditing('new')}>Write the first note →</button></div>}

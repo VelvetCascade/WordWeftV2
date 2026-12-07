@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, LockKeyhole, Mail, Plus, Search } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -24,6 +24,34 @@ const helpTopics = [
 ] as const;
 const MESSAGE_LIMIT = 5000;
 const SUBJECT_LIMIT = 200;
+
+type ContactReceipt = 'pending' | 'sent' | 'failed';
+// Keep only the short-lived result, never the message or contact information.
+const contactReceipts = new Map<string, ContactReceipt>();
+const contactReceiptListeners = new Set<() => void>();
+const maxContactReceipts = 32;
+const subscribeContactReceipt = (listener: () => void) => {
+    contactReceiptListeners.add(listener);
+    return () => { contactReceiptListeners.delete(listener); };
+};
+const updateContactReceipt = (key: string, receipt?: ContactReceipt) => {
+    if (receipt && !contactReceipts.has(key) && contactReceipts.size >= maxContactReceipts) {
+        const oldestSettled = [...contactReceipts].find(([, value]) => value !== 'pending')?.[0];
+        if (!oldestSettled) return false;
+        contactReceipts.delete(oldestSettled);
+    }
+    if (receipt) {
+        contactReceipts.delete(key);
+        contactReceipts.set(key, receipt);
+    } else contactReceipts.delete(key);
+    contactReceiptListeners.forEach(listener => listener());
+    return true;
+};
+const contactReceiptKey = (viewerId?: string) => {
+    if (!viewerId || typeof window === 'undefined' || window.location.pathname !== '/contact') return null;
+    const entry = readHistoryState().wordWeftEntryId;
+    return typeof entry === 'string' && entry ? JSON.stringify([entry, window.location.search, viewerId]) : null;
+};
 
 const categories = [
     ['general', 'General support'], ['safety', 'Safety & abuse report'], ['copyright', 'Copyright / IP complaint'], ['privacy', 'Privacy request'], ['appeal', 'Appeal'], ['business', 'Business & partnerships'], ['legal', 'Legal request'], ['feedback', 'Feedback & suggestions'], ['other', 'Other'],
@@ -70,17 +98,27 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         return { path: helpPath, viewer: helpViewer, questions };
     });
     const [formData, setFormData] = useState({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '', ...initialDraft?.formData });
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitted, setSubmitted] = useState(false);
+    const receiptViewer = currentUser?.id;
+    const receiptKey = contactReceiptKey(receiptViewer);
+    const receipt = useSyncExternalStore(subscribeContactReceipt, () => receiptKey ? contactReceipts.get(receiptKey) : undefined, () => undefined);
+    const [localSending, setLocalSending] = useState(false);
+    const [localSent, setLocalSent] = useState(false);
+    const isSubmitting = receiptKey ? receipt === 'pending' : localSending;
+    const submitted = receiptKey ? receipt === 'sent' : localSent;
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
         if (!submitted) return;
+        if (receiptKey && contactReceiptKey(receiptViewer) === receiptKey
+            && readHistoryState().wordWeftContact?.userId === receiptViewer) {
+            updateHistoryState({ wordWeftContact: undefined });
+        }
         confirmationHeading.current?.focus({ preventScroll: true });
         confirmationHeading.current?.scrollIntoView({ block: 'center' });
-    }, [submitted]);
+    }, [submitted, receiptKey, receiptViewer]);
     const [incidentId] = useState(latestSupportIncident);
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const sendErrorText = error || (receipt === 'failed' ? 'Your message wasn’t sent. Your draft is still here. Try again.' : null);
     const sendErrorRef = useRef<HTMLParagraphElement>(null);
     const keyboardSubmit = useRef(false);
     const restoreErrorFocus = useRef<Element | null>(null);
@@ -106,11 +144,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         if (event.target.name === 'name') setNameError('');
         if (event.target.name === 'subject') setSubjectError('');
         if (event.target.name === 'message') setMessageError('');
+        if (receiptKey && receipt === 'failed') updateContactReceipt(receiptKey);
         setError(null);
     };
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (messageTooLong || isSubmitting) return;
+        if (messageTooLong || isSubmitting || (receiptKey && contactReceipts.get(receiptKey) === 'pending')) return;
         if (!formData.name.trim() || formData.name.length > 100) {
             setNameError(!formData.name.trim() ? 'Enter your name, not just spaces.' : 'Use 100 characters or fewer for your name.');
             const name = document.getElementById('contact-name');
@@ -134,18 +173,24 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         }
         const trigger = keyboardSubmit.current ? document.activeElement : null;
         keyboardSubmit.current = false;
-        setIsSubmitting(true); setError(null);
+        if (receiptKey && !updateContactReceipt(receiptKey, 'pending')) {
+            setError('Other support messages are still sending. Please wait before trying again.');
+            return;
+        }
+        if (!receiptKey) setLocalSending(true);
+        setError(null);
         try {
             await api.submitGrievance({ ...formData, message: messageToSend });
-            updateHistoryState({ wordWeftContact: undefined });
-            setSubmitted(true);
+            if (receiptKey) updateContactReceipt(receiptKey, 'sent');
+            else setLocalSent(true);
             setIncludeIncident(false);
             setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' });
         } catch (failure) {
             restoreErrorFocus.current = trigger;
+            if (receiptKey) updateContactReceipt(receiptKey, 'failed');
             setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.');
         }
-        finally { setIsSubmitting(false); }
+        finally { if (!receiptKey) setLocalSending(false); }
     };
     const normalizeHelpSearch = (value: string) => value.toLowerCase().replace(/[-‐‑‒–—]/g, ' ');
     const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
@@ -173,7 +218,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         if (!onSignIn || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
                         onSignIn();
-                    }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1}>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => { setSubmitted(false); jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                    }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1}>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' }); setIncludeIncident(false); if (receiptKey) updateContactReceipt(receiptKey); else setLocalSent(false); jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
                                 <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || undefined} aria-describedby={nameError ? 'contact-name-error' : undefined} /></label>{nameError && <p id="contact-name-error" className="wv-error mt-2" role="alert">{nameError}</p>}</div>
@@ -184,7 +229,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" aria-describedby={messageError ? "contact-message-length contact-message-error" : "contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." />{messageError && <span id="contact-message-error" className="wv-error mt-2 block" role="alert">{messageError}</span>}</label><p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">Shorten your message before sending.</span>}</p>
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
-                            {error && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
+                            {sendErrorText && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
                             <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isSubmitting || messageTooLong} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
                         </form>}
                     </section>

@@ -670,6 +670,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             setCopyError('');
             setImageExportError('');
             setImageExportNotice('');
+            setIsGenerating(false);
             setNativeShareError('');
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
@@ -767,13 +768,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             if (navigator.canShare) {
                 try {
                     const blob = await (await fetch(dataUrl)).blob();
+                    if (attempt !== imageExportAttempt.current) return;
                     const file = new File([blob], `${filenamePrefix}.png`, { type: 'image/png' });
                     if (navigator.canShare({ files: [file] })) {
                         await navigator.share({ files: [file], title: shareTitle, text: shareText });
-                        setIsGenerating(false);
                         return;
                     }
                 } catch (e) {
+                    if (attempt !== imageExportAttempt.current) return;
                     if ((e as { name?: string } | null)?.name === 'AbortError') {
                         if (attempt === imageExportAttempt.current) setImageExportNotice('Sharing canceled. No card was downloaded.');
                         return;
@@ -782,16 +784,17 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 }
             }
 
-            // Fallback: download
+            // A closed share dialog must not download a file on a late response.
+            if (attempt !== imageExportAttempt.current) return;
             const link = document.createElement('a');
             link.download = `wordweft-${book.title.replace(/\s+/g, '-').toLowerCase()}-${filenamePrefix}.png`;
             link.href = dataUrl;
             link.click();
         } catch (error) {
             console.error('Error generating image:', error);
-            setImageExportError('The quote card couldn’t be downloaded. Try again.');
+            if (attempt === imageExportAttempt.current) setImageExportError('The quote card couldn’t be downloaded. Try again.');
         } finally {
-            setIsGenerating(false);
+            if (attempt === imageExportAttempt.current) setIsGenerating(false);
         }
     };
 

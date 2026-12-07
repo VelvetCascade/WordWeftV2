@@ -16,13 +16,15 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
             className={`spoiler-text${revealed ? ' revealed' : ''}`}
             data-revealed={revealed ? 'true' : 'false'}
             onClick={(e) => {
+                const action = e.target instanceof Element ? e.target.closest('a[href], button, input, select, textarea, [role="button"], [tabindex]') : null;
+                if (action && action !== e.currentTarget) return;
                 e.stopPropagation();
                 toggle();
             }}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                     e.preventDefault();
                     e.stopPropagation();
                     toggle();
@@ -33,7 +35,7 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
             aria-describedby={revealed ? spoilerTextId : undefined}
             title={revealed ? 'Hide spoiler' : 'Reveal spoiler'}
         >
-            <span id={spoilerTextId} aria-hidden={!revealed || undefined}>{children}</span>
+            <span id={spoilerTextId} inert={!revealed || undefined} aria-hidden={!revealed || undefined}>{children}</span>
 
         </span>
     );
