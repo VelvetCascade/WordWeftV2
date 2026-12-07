@@ -49,6 +49,15 @@ const confirmations = [
   ['earningsDisclaimerConfirmed', 'I understand that paid publishing is not live and WordWeft does not guarantee readers or earnings.'],
 ] as const;
 
+const textFieldLabels = {
+  fullName: 'full name',
+  country: 'country',
+  storyTitle: 'story title',
+  storyDescription: 'synopsis',
+} as const;
+type RequiredTextField = keyof typeof textFieldLabels;
+const requiredTextFields = Object.keys(textFieldLabels) as RequiredTextField[];
+
 type FormState = Omit<FoundingWriterApplicationSubmission, 'draftedChapterCount' | 'plannedChapterCount' | 'expectedCompletionPeriod'> & {
   draftedChapterCount: string;
   plannedChapterCount: string;
@@ -90,8 +99,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const countsEntered = validChapterCount(draftedChapters) && validChapterCount(plannedChapters);
   const chapterPlanTooShort = countsEntered && plannedChapters < draftedChapters;
   const completedSections = [
-    !!(form.fullName && form.email && form.country),
-    !!(form.genre && form.storyTitle && form.storyDescription),
+    !!(form.fullName.trim() && form.email && form.country.trim()),
+    !!(form.genre && form.storyTitle.trim() && form.storyDescription.trim()),
     !!(chapterFile && form.chaptersConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
   ];
@@ -109,12 +118,20 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     }
   }, [error, submitting]);
   const [plannedChapterCountError, setPlannedChapterCountError] = useState(false);
+  const [blankField, setBlankField] = useState<RequiredTextField | null>(null);
+  const blankText = (field: RequiredTextField) => blankField === field && <span id={`fw-${field}-blank`} className="fw-form-error fw-field-error" role="alert">Enter a {textFieldLabels[field]}, not just spaces.</span>;
+  const blankProps = (field: RequiredTextField) => ({
+    id: `fw-${field}`,
+    'aria-invalid': blankField === field || undefined,
+    'aria-describedby': blankField === field ? `fw-${field}-blank` : undefined,
+  });
   const [uploadPercent, setUploadPercent] = useState(0);
 
   const setField = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm(previous => ({ ...previous, [field]: value }));
     setReviewing(false);
     if (error) setError('');
+    if (blankField === field) setBlankField(null);
     if (field === 'draftedChapterCount' || field === 'plannedChapterCount') setPlannedChapterCountError(false);
   };
 
@@ -137,6 +154,16 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     if (submitting || (reviewing && !explicitConfirmation.current)) return;
     const confirmationTrigger = keyboardConfirmation.current;
     keyboardConfirmation.current = null;
+    const missingText = requiredTextFields.find(field => !form[field].trim());
+    if (missingText) {
+      setError('');
+      setBlankField(missingText);
+      const input = document.getElementById(`fw-${missingText}`);
+      input?.focus({ preventScroll: true });
+      input?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return;
+    }
+    setBlankField(null);
     if (!chapterFile || chapterFile.size === 0 || chapterFile.size > 5 * 1024 * 1024 || !/\.(pdf|docx|txt)$/i.test(chapterFile.name)) {
       setError('Upload a non-empty PDF, DOCX or TXT file, up to 5 MB, containing at least three chapters.');
       document.getElementById('fw-chapter-file')?.focus();
@@ -288,10 +315,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                 <fieldset>
                   <legend>Personal information</legend>
                   <div className="fw-field-grid">
-                    <label className="fw-field">Full name <b>*</b><input ref={applicantNameRef} required maxLength={120} autoComplete="name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} /></label>
+                    <label className="fw-field">Full name <b>*</b><input {...blankProps('fullName')} ref={applicantNameRef} required maxLength={120} autoComplete="name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} />{blankText('fullName')}</label>
                     <label className="fw-field">Pen name <small>Optional</small><input maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
                     <label className="fw-field">Email address <b>*</b><input required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
-                    <label className="fw-field">Country <b>*</b><input required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} /></label>
+                    <label className="fw-field">Country <b>*</b><input {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
                     <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input type="url" maxLength={500} placeholder="https://" value={form.instagramProfileUrl} onChange={event => setField('instagramProfileUrl', event.target.value)} /></label>
                   </div>
                 </fieldset>
@@ -300,8 +327,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <legend>Story information</legend>
                   <div className="fw-field-grid">
                     <label className="fw-field">Primary genre <b>*</b><select required value={form.genre} onChange={event => setField('genre', event.target.value)}><option value="">Choose a genre</option>{genres.map(genre => <option key={genre}>{genre}</option>)}</select></label>
-                    <label className="fw-field">Story title <b>*</b><input required maxLength={200} value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)} /></label>
-                    <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea required rows={5} maxLength={1000} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em>{form.storyDescription.length}/1,000</em></label>
+                    <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} required maxLength={200} value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)} />{blankText('storyTitle')}</label>
+                    <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} required rows={5} maxLength={1000} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em>{form.storyDescription.length}/1,000</em>{blankText('storyDescription')}</label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
                       <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" ref={chapterFileInput} required type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
@@ -348,7 +375,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <label>Leave this field empty<input type="text" name="website_ref_hp" tabIndex={-1} autoComplete="new-password" value={form.website_ref_hp || ''} onChange={event => setField('website_ref_hp', event.target.value)} /></label>
                 </div>
 
-                <FormDraftNotice {...recovery} onDiscard={() => { recovery.discard(); setChapterFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); }} guest={!currentUser} />
+                <FormDraftNotice {...recovery} onDiscard={() => { recovery.discard(); setChapterFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setBlankField(null); }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
                   <h3 id="fw-review-heading">Review your application</h3>
                   <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd><dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Synopsis</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.storyDescription}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>

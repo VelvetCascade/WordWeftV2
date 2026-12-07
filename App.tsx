@@ -597,11 +597,14 @@ const App: React.FC = () => {
           const prefix = '#comment-';
           const { pathname, hash } = window.location;
           let commentFragment: string | undefined;
-          if (pathname === `/community/post/${encodeURIComponent(page.postId)}` && hash.startsWith(prefix)) {
-            try {
-              const id = decodeURIComponent(hash.slice(prefix.length));
-              if (id.trim()) commentFragment = prefix + encodeURIComponent(id);
-            } catch { /* Ignore a malformed comment fragment. */ }
+          if (pathname === `/community/post/${encodeURIComponent(page.postId)}`) {
+            if (hash === '#community-conversation') commentFragment = hash;
+            else if (hash.startsWith(prefix)) {
+              try {
+                const id = decodeURIComponent(hash.slice(prefix.length));
+                if (id.trim()) commentFragment = prefix + encodeURIComponent(id);
+              } catch { /* Ignore a malformed comment fragment. */ }
+            }
           }
           setIntendedPage({ ...page, commentFragment });
           window.location.hash = '/auth';

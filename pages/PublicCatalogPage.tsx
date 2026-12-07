@@ -27,6 +27,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     }, [path, data, error]);
     const route = parseRoute(path);
     useEffect(() => {
+        if (route.page === 0) return;
         const controller = new AbortController();
         setData(null); setError('');
         const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
@@ -45,7 +46,11 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     return <div className="wv-support">
         <main ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1>{route.value ? `${route.value} stories` : 'Stories and novels'}</h1><p className="wv-lead">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
-            {error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>{error}</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 ? path : null; setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
+            {route.page === 0 ? <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
+                <h2>This catalogue page number is invalid.</h2>
+                <p>Open the first page to browse this collection.</p>
+                <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
+            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>{error}</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 ? path : null; setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 <div className="wv-catalog-grid">{data.books.map(book => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={book.title} variant="cover" width={200} height={300} loading="lazy" /></span><h2>{book.title}</h2></a><CatalogByline author={book.author} /><p>{book.summary}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
