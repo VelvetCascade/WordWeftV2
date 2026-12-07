@@ -4,6 +4,8 @@ import { XMarkIcon, CheckCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
 import { useDialog } from '../hooks/useDialog';
 
+const REPORT_NOTE_LIMIT = 1500;
+
 const CATEGORIES: { value: ReportCategory; label: string; help: string }[] = [
     { value: 'SPAM', label: 'Spam or scam', help: 'Repeated promotion, fraud, or deceptive links.' },
     { value: 'HARASSMENT', label: 'Harassment', help: 'Targeted abuse, threats, or unwanted contact.' },
@@ -19,6 +21,8 @@ const CATEGORIES: { value: ReportCategory; label: string; help: string }[] = [
 export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targetType: ReportTargetType; targetId: string; targetTitle: string }> = ({ isOpen, onClose, targetType, targetId, targetTitle }) => {
     const [category, setCategory] = useState<ReportCategory | ''>('');
     const [description, setDescription] = useState('');
+    const [pasteWarning, setPasteWarning] = useState('');
+    const pasteWarningId = React.useId();
     const [error, setError] = useState('');
     const [ticket, setTicket] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
@@ -71,7 +75,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
         successHeadingRef.current?.focus({ preventScroll: true });
     }, [dialogRef, isOpen, ticket]);
 
-    useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setError(''); setTicket(''); setCopyStatus(''); setConfirmDiscard(false); returnToDraft.current = false; } }, [isOpen, targetId]);
+    useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setPasteWarning(''); setError(''); setTicket(''); setCopyStatus(''); setConfirmDiscard(false); returnToDraft.current = false; } }, [isOpen, targetId]);
     if (!isOpen) return null;
 
     const copyTicket = async (source: HTMLButtonElement) => {
@@ -140,7 +144,15 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                             <span><strong>{item.label}</strong><small>{item.help}</small></span>
                         </label>)}
                     </div></fieldset>
-                    <label className="report-notes"><span>Additional context <small>Optional</small></span><textarea ref={noteRef} disabled={submitting} maxLength={1500} rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small>{description.length}/1500</small></label>
+                    <label className="report-notes"><span>Additional context <small>Optional</small></span><textarea ref={noteRef} disabled={submitting} maxLength={REPORT_NOTE_LIMIT} rows={4} value={description} aria-describedby={pasteWarning ? pasteWarningId : undefined} onChange={e => { setDescription(e.target.value); setPasteWarning(''); }} onPaste={event => {
+                        const field = event.currentTarget;
+                        const incoming = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                        const selected = field.selectionEnd - field.selectionStart;
+                        if (incoming && field.value.length - selected + incoming.length > REPORT_NOTE_LIMIT) {
+                            event.preventDefault();
+                            setPasteWarning('The pasted text would exceed 1,500 characters. Nothing was added. Shorten the text or replace some of your note.');
+                        }
+                    }} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small>{description.length}/{REPORT_NOTE_LIMIT}</small>{pasteWarning && <small id={pasteWarningId} role="status" className="report-error">{pasteWarning}</small>}</label>
                     <p className="report-privacy">Your identity is not shared with the reported user. Deliberately false or abusive reports may lead to account action.</p>
                     {error && <p ref={errorRef} className="report-error" role="alert" tabIndex={-1}>{error}</p>}
                     {!category && <button type="button" className="min-h-11 text-left text-sm font-semibold text-accent underline" onClick={() => {

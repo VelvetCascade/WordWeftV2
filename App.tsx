@@ -627,7 +627,7 @@ const App: React.FC = () => {
       case 'genre-page':
         return <GenrePage genre={page.genre} />;
       case 'search':
-        return <SearchResultsPage searchQuery={page.query} />;
+        return <SearchResultsPage searchQuery={page.query} viewerId={currentUser?.id ?? null} />;
       case 'features':
         return <FeaturesPage />;
       case 'about':

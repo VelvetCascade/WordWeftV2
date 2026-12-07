@@ -12,6 +12,25 @@ import { PlanningLoadState } from './PlanningLoadState';
 interface NoteListProps { bookId: string; ownerId: string; chapterId?: string; chapterTitle?: string; compact?: boolean; initialScope?: 'story' | 'chapter'; onScopeChange?: (scope: 'story' | 'chapter') => void; }
 const emptyNote = { title: '', content: '' };
 const NOTE_LIMIT = 10_000;
+
+function NoteCardBody({ content }: { content: string }) {
+    const [open, setOpen] = useState(false);
+    const previewSource = content.trim();
+    const lines = previewSource.split(/\r\n?|\n/);
+    const prefix = lines.slice(0, 4).join('\n');
+    const points = Array.from(prefix);
+    if (lines.length <= 4 && points.length <= 320) {
+        return <p className="text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>;
+    }
+    const excerpt = points.slice(0, 320).join('').trimEnd();
+    return <>
+        <details onToggle={event => setOpen(event.currentTarget.open)}>
+            <summary className="ww-studio-text-link min-h-11 cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{open ? 'Show less' : 'Read full note'}</summary>
+            <p className="text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>
+        </details>
+        {!open && <p className="text-sm whitespace-pre-wrap ww-note-card-content">{excerpt}…</p>}
+    </>;
+}
 export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, chapterTitle, compact = false, initialScope, onScopeChange }) => {
     const availableChapterId = chapterId && chapterId !== 'new' ? chapterId : undefined;
     const [scope, setScope] = useState<'story' | 'chapter'>(initialScope || (availableChapterId ? 'chapter' : 'story'));
@@ -80,7 +99,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         {!editing && !loading && !loadError && !scopedNotes.length && <div className="ww-tool-empty"><span>{scopedChapterId ? 'Chapter notebook' : 'Story notebook'}</span><h4>Save the thought before it disappears.</h4><p>Keep a fragment, research link, or future plot turn beside the story.</p><button onClick={() => setEditing('new')}>Write the first note →</button></div>}
         {!!scopedNotes.length && <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search notes<input id={`${prefix}-search`} type="search" value={query} placeholder="Title or content" onChange={event => setQuery(event.target.value)} /></label></div>}
         {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p className="ww-planning-no-results" role="status">No notes match your search. <button onClick={() => setQuery('')}>Clear search</button></p>}
-        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 className="font-bold text-lg mb-2">{note.title || 'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div><p className="text-sm whitespace-pre-wrap ww-note-card-content">{note.content}</p><div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={() => { setEditing(note); setSuccess(''); }}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
+        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 className="font-bold text-lg mb-2">{note.title || 'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div><NoteCardBody content={note.content} /><div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={() => { setEditing(note); setSuccess(''); }}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
         <ConfirmDialog isOpen={!!deleteTarget} title="Delete note?" message={`“${deleteTarget?.title || 'Untitled note'}” will be permanently removed.`} confirmLabel="Delete note" processingLabel="Deleting…" isProcessing={busyAction === 'delete'} error={deleteError} onCancel={() => { setDeleteTarget(null); setDeleteError(''); }} onConfirm={remove} />
     </div>;
 };

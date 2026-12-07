@@ -41,14 +41,15 @@ function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[])
     })];
 }
 
-export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQuery = '' }) => {
+export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: string | null }> = ({ searchQuery = '', viewerId = null }) => {
     const { trackEvent } = useAnalytics();
     const [query, setQuery] = useState(searchQuery);
-    const [journey] = useState(() => readHistoryState()?.wordWeftSearch?.path === window.location.href ? readHistoryState().wordWeftSearch : null);
+    const [journey] = useState(() => readHistoryState()?.wordWeftSearch?.path === window.location.href && readHistoryState().wordWeftSearch?.viewerId === viewerId ? readHistoryState().wordWeftSearch : null);
     const [activeTab, setActiveTab] = useState<SearchTab>(['all', 'books', 'authors'].includes(journey?.tab) ? journey.tab : 'all');
     const [genres, setGenres] = useState<AvailableGenre[]>([]);
     const restorePageRef = React.useRef(Math.min(50, Math.max(0, Number(journey?.page) || 0)));
     const journeyPathRef = React.useRef(window.location.href);
+    const loadedScopes = React.useRef<{ viewerId: string | null; query: string; pages: Partial<Record<'books' | 'authors', number>> }>({ viewerId, query: searchQuery.trim(), pages: {} });
     const [results, setResults] = useState<SearchFullResponse>({});
     const [resultCounts, setResultCounts] = useState<{ query: string; books?: number; authors?: number }>({ query: '' });
     const [isLoading, setIsLoading] = useState(false);
@@ -118,6 +119,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                     } : prev.authors,
                 }));
             }
+            if (loadedScopes.current.viewerId !== viewerId || loadedScopes.current.query !== q.trim()) loadedScopes.current = { viewerId, query: q.trim(), pages: {} };
+            if (tab !== 'all') loadedScopes.current.pages[tab] = loadedPage;
             setCurrentPage(loadedPage);
         } catch (e) {
             if (requestGateRef.current.isLatest(requestId)) {
@@ -130,9 +133,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 setIsLoading(false);
             }
         }
-    }, []);
+    }, [viewerId]);
 
-    useEffect(() => () => requestGateRef.current.invalidate(), []);
+    useEffect(() => () => requestGateRef.current.invalidate(), [viewerId]);
 
     useEffect(() => {
         setCurrentPage(0);
@@ -141,8 +144,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 
     useEffect(() => {
         if (window.location.href !== journeyPathRef.current) return;
-        updateHistoryState({ wordWeftSearch: { path: window.location.href, tab: activeTab, page: isLoading ? restorePageRef.current : currentPage, input: inputValue } });
-    }, [activeTab, currentPage, inputValue, isLoading]);
+        updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page: isLoading ? restorePageRef.current : currentPage, input: inputValue } });
+    }, [activeTab, currentPage, inputValue, isLoading, viewerId]);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -196,8 +199,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
             : bookResults.length === 0 && authorResults.length === 0;
     const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
     const emptyLabel = activeTab === 'books' ? 'books' : activeTab === 'authors' ? 'users' : 'results';
-    const openPreviewScope = (scope: 'books' | 'authors', event: React.MouseEvent<HTMLButtonElement>) => {
+    const activateScope = (scope: SearchTab) => {
+        if (activeTab === scope) return;
+        restorePageRef.current = scope !== 'all' && loadedScopes.current.viewerId === viewerId && loadedScopes.current.query === query.trim()
+            ? Math.min(50, loadedScopes.current.pages[scope] ?? 0) : 0;
         setActiveTab(scope);
+        setCurrentPage(0);
+    };
+    const openPreviewScope = (scope: 'books' | 'authors', event: React.MouseEvent<HTMLButtonElement>) => {
+        activateScope(scope);
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
             resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
         }
@@ -242,7 +252,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                             data-search-tab={tab.key}
                             aria-pressed={activeTab === tab.key}
                             className={`search-results-tab ${activeTab === tab.key ? 'search-results-tab-active' : ''}`}
-                            onClick={() => { if (activeTab !== tab.key) { setActiveTab(tab.key); setCurrentPage(0); } }}
+                            onClick={() => activateScope(tab.key)}
                         >
                             {tab.label}
                             {tab.count > 0 && <span className="search-results-tab-count">{tab.count}</span>}
