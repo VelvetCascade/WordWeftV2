@@ -811,6 +811,8 @@
 .rte-image-resize-handle { position: absolute; z-index: 3; display: none; width: 18px; height: 18px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #8b5e4b; box-shadow: 0 2px 8px rgba(48, 32, 25, .3); }
 .rte-resizable-image .rte-image-resize-handle { touch-action: none; }
 .rte-resizable-image.is-selected .rte-image-resize-handle { display: block; }
+.rte-resizable-image .rte-image-resize-handle:focus-visible { outline: 2px solid #244c78; outline-offset: 4px; }
+.dark .rte-resizable-image .rte-image-resize-handle:focus-visible { outline-color: #a8d4ff; }
 .rte-image-resize-nw { top: -9px; left: -9px; cursor: nwse-resize; }
 .rte-image-resize-n { top: -9px; left: 50%; cursor: ns-resize; transform: translateX(-50%); }
 .rte-image-resize-ne { top: -9px; right: -9px; cursor: nesw-resize; }

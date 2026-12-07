@@ -6,7 +6,7 @@ import type { HookCard, User } from '../types';
 import * as api from '../api/client';
 import { appendSeenStory, toggleTasteGenre } from '../utils/hookFeed';
 import { MAX_FAVORITE_GENRES } from '../utils/onboarding';
-import { clearHookFeedJourney, readHookFeedJourney, writeHookFeedJourney, type HookFeedJourney } from '../utils/hookFeedJourney';
+import { clearHookFeedJourney, readHookFeedJourney, writeHookFeedJourney as persistHookFeedJourney, type HookFeedJourney } from '../utils/hookFeedJourney';
 import { Footer } from '../components/Footer';
 import { ResilientImage } from '../components/ResilientImage';
 import '../styles/support-v2.css';
@@ -55,7 +55,10 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
 };
 
 export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserUpdate, onSignIn }) => {
-    const [initialJourney] = useState(readHookFeedJourney);
+    const viewerId = currentUser?.id ?? null;
+    const [initialJourney] = useState(() => readHookFeedJourney(viewerId));
+    const writeHookFeedJourney = useCallback((journey: Omit<HookFeedJourney, 'updatedAt' | 'viewerId'>) =>
+        persistHookFeedJourney({ ...journey, viewerId }), [viewerId]);
     const [initialExpansion] = useState<OpeningExpansion | null>(() =>
         isCurrentHistoryTraversal() ? readHistoryState().wordWeftOpeningExpansion ?? null : null);
     const entryExpansion = useRef(initialExpansion);
@@ -106,7 +109,6 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const current = cards[index];
     const currentLikeKey = current ? JSON.stringify([current.bookId, current.chapterId]) : '';
     const currentLikePending = !!current && (likingChapterId === current.chapterId || pendingOpeningLikes.has(currentLikeKey));
-    const viewerId = currentUser?.id ?? null;
     const restoreExpanded = !!current && !!entryExpansion.current
         && entryExpansion.current.entryId === readHistoryState().wordWeftEntryId
         && entryExpansion.current.viewerId === viewerId
@@ -210,7 +212,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         } finally {
             if (generation === feedGenerationRef.current) setLoading(false);
         }
-    }, [seen, selectedTaste, currentUser?.id]);
+    }, [seen, selectedTaste, currentUser?.id, writeHookFeedJourney]);
 
     useEffect(() => {
         let active = true;
@@ -235,7 +237,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         if (!current || loading) return;
         const pendingLike = journeyRef.current?.pendingLike === true && journeyRef.current.card.chapterId === current.chapterId;
         journeyRef.current = writeHookFeedJourney({ card: { ...current, liked: liked.has(current.chapterId) }, taste: appliedTaste, pendingLike });
-    }, [current, loading, liked, appliedTaste]);
+    }, [current, loading, liked, appliedTaste, writeHookFeedJourney]);
 
     const rememberSeen = useCallback((bookId: string) => {
         setSeen(previous => {
@@ -342,7 +344,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             if (!chapter) throw new Error('The server could not confirm your reaction. Please retry.');
             setCards(previous => previous.map(card => card.chapterId === current.chapterId ? { ...card, likesCount: chapter.likesCount, liked: chapter.isLiked } : card));
             setLiked(previous => { const next = new Set(previous); chapter.isLiked ? next.add(current.chapterId) : next.delete(current.chapterId); return next; });
-            const currentJourney = readHookFeedJourney();
+            const currentJourney = readHookFeedJourney(viewerId);
             if (currentJourney?.card.bookId === current.bookId && currentJourney.card.chapterId === current.chapterId) {
                 journeyRef.current = writeHookFeedJourney({
                     card: { ...currentJourney.card, likesCount: chapter.likesCount, liked: chapter.isLiked },

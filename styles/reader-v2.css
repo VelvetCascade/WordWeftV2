@@ -213,7 +213,7 @@
 /* A quiet manuscript, independent of the site theme. */
 .reader-experience.reader-v2 { --reader-bg: #FBFAF7; --reader-panel: #FFFEFC; --reader-panel-solid: #FFFEFC; --reader-ink: #191C1C; --reader-copy: #30322F; --reader-muted: #696b60; --reader-line: #E6E0D7; --reader-accent: #6B432F; --reader-accent-soft: #F2EEE7; --reader-shadow: 0 8px 24px #191C1C0A; font-family: Rubik, sans-serif; }
 .reader-experience.reader-v2.reader-theme-dark { --reader-bg: #202721; --reader-panel: #283129; --reader-panel-solid: #29332B; --reader-ink: #E6E9DF; --reader-copy: #D7DDCD; --reader-muted: #A1AC96; --reader-line: #3F4B3D; --reader-accent: #D8C394; --reader-accent-soft: #364132; --reader-shadow: 0 8px 24px #00000016; }
-.reader-experience.reader-v2.reader-theme-sepia { --reader-bg: #F3E9D5; --reader-panel: #F7EEDC; --reader-panel-solid: #F7EEDC; --reader-ink: #3A3023; --reader-copy: #483D2F; --reader-muted: #71634f; --reader-line: #DDD0B8; --reader-accent: #715032; --reader-accent-soft: #EDE0C9; }
+.reader-experience.reader-v2.reader-theme-sepia { --reader-bg: #F3E9D5; --reader-panel: #F7EEDC; --reader-panel-solid: #F7EEDC; --reader-ink: #3A3023; --reader-copy: #483D2F; --reader-muted: #62533f; --reader-line: #DDD0B8; --reader-accent: #715032; --reader-accent-soft: #EDE0C9; }
 .reader-experience.reader-v2::before { display: none; }
 .reader-experience.reader-v2 .reader-progress-track { top: 89px; height: 2px; left: max(42px, calc((100vw - 1292px) / 2)); right: max(42px, calc((100vw - 1292px) / 2)); background: transparent; }
 .reader-experience.reader-v2 .reader-progress-track span { background: #B88A43; }
