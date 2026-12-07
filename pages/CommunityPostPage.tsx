@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { User } from '../types';
 import type { CommunityPost } from '../types/community';
@@ -16,12 +16,24 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  // The browser can resolve a native fragment before the asynchronous post mounts.
+  const initialConversation = useRef(typeof window !== 'undefined' && window.location.hash === '#community-conversation' ? window.location.href : null);
+  useEffect(() => {
+    if (!post || loading || !initialConversation.current) return;
+    const url = initialConversation.current;
+    initialConversation.current = null;
+    const focused = document.activeElement;
+    const postHeading = detail.current?.querySelector('article h1');
+    if (window.location.href !== url || window.scrollY > 0 || (focused !== document.body && focused !== postHeading)) return;
+    detail.current?.querySelector<HTMLElement>('#community-conversation')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [post, loading]);
   const warningKey = post ? communityWarningKey(post.contentWarnings) : null;
   useEffect(() => { setRevealedWarningKey(saved => saved === warningKey ? saved : null); }, [warningKey]);
   useEffect(() => { const controller = new AbortController(); setLoading(true); setPost(null); setPostDeleted(false); setError(''); setRevealedWarningKey(null); api.getPost(postId, controller.signal).then(setPost).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [postId, currentUser?.id, retry]);
   const back = getReturnNavigation('/community', 'Back to community');
   return <CommunitySession user={currentUser} onSignIn={onSignIn}>
-    <div className="community-post-page">
+    <div ref={detail} className="community-post-page">
       <button type="button" className="community-back" onClick={back.onClick}><ArrowLeft size={17} />{back.label}</button>
       {loading ? <CommunityLoading /> : error ? <CommunityError message={error} onRetry={() => setRetry(value => value + 1)} /> : post ? <div className="community-detail-layout">
         <main><CommunityPostCard key={post.id} post={post} detail onUpdate={(updated, reactionCommentCount) => setPost(previous => {

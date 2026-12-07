@@ -263,6 +263,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [manuscriptNotice, setManuscriptNotice] = useState('');
     const [mobilePanel, setMobilePanel] = useState<'chapters' | 'details' | 'notes' | null>(null);
     const [isPublishReviewOpen, setIsPublishReviewOpen] = useState(false);
+    const reviewPreviewTrigger = useRef<HTMLButtonElement>(null);
     const [confirmScheduleCancellation, setConfirmScheduleCancellation] = useState(false);
     const [scheduleCancellationPending, setScheduleCancellationPending] = useState(false);
     const [scheduleCancellationError, setScheduleCancellationError] = useState('');
@@ -395,6 +396,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     };
     const closePreview = () => {
         setIsPreviewOpen(false);
+        if (isPublishReviewOpen) {
+            requestAnimationFrame(() => reviewPreviewTrigger.current?.focus({ preventScroll: true }));
+            return;
+        }
         requestAnimationFrame(() => {
             const place = previewPlaceRef.current; if (!place) return;
             window.scrollTo(place.x, place.y); const stage = document.querySelector('.ww-editor-stage'); if (stage) stage.scrollTop = place.stageTop;
@@ -943,7 +948,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             </div>
             <nav className="ww-editor-mobile-tools" aria-label="Writing tools"><button onClick={() => { focusChapterSearchOnOpen.current = false; showActiveChapterOnOpen.current = !chapterSearch.trim(); setMobilePanel('chapters'); }}><List size={18} />Chapters</button><button onClick={() => setMobilePanel('notes')}><NotebookPen size={18} />Notes</button><button onClick={() => setMobilePanel('details')}><Settings2 size={18} />Details</button></nav>
             {mobilePanel && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && setMobilePanel(null)}><div className="ww-editor-mobile-sheet" ref={mobileDialogRef} role="dialog" aria-modal="true" aria-label={mobilePanel === 'chapters' ? 'Chapter navigation' : mobilePanel === 'notes' ? 'Private writing notes' : 'Chapter details'} tabIndex={-1}><header><strong>{mobilePanel === 'chapters' ? 'Your manuscript' : mobilePanel === 'notes' ? 'Private notes' : 'Chapter details'}</strong><button onClick={() => setMobilePanel(null)} aria-label="Close writing tools"><X size={20} /></button></header>{mobilePanel === 'chapters' ? chapterNavigation : mobilePanel === 'notes' ? notesPanel : detailsPanel}</div></div>}
-            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && closePublicationReview()}>
+            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" inert={isPreviewOpen} aria-hidden={isPreviewOpen || undefined} style={isPreviewOpen ? { visibility: 'hidden' } : undefined} onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && closePublicationReview()}>
                 <div className="ww-editor-publish-review" ref={publishDialogRef} role="dialog" aria-modal="true" aria-labelledby="chapter-publish-review-title" tabIndex={-1}>
                     <header><div><span className="ww-studio-eyebrow">{book.title}</span><h2 id="chapter-publish-review-title">Review the complete release</h2></div><button disabled={publishState === 'publishing'} onClick={closePublicationReview} aria-label="Close publishing review"><X size={21} /></button></header>
                     <div className="ww-editor-publish-review-grid"><section>
@@ -959,7 +964,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                         </>}
                         {(reviewError || saveError) && <p className="ww-studio-alert" role="alert">{reviewError || saveError}</p>}
                         <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" disabled={!artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
-                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button type="button" className="ww-studio-text-link disabled:opacity-50 disabled:cursor-not-allowed" disabled={publishState === 'publishing'} onClick={() => { closePublicationReview(); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
+                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button ref={reviewPreviewTrigger} type="button" className="ww-studio-text-link disabled:opacity-50 disabled:cursor-not-allowed" disabled={publishState === 'publishing'} onClick={() => { if (!publicationImpact || impactVersionRef.current !== editVersionRef.current) closePublicationReview(); setArtworkConfirmed(false); setReleaseConfirmed(false); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
                 </div>
             </div>}
             {pendingExit && <div className="ww-editor-sheet-backdrop"><div className="ww-session-dialog" ref={exitDialogRef} role="dialog" aria-modal="true" aria-labelledby="manuscript-exit-title" tabIndex={-1}>

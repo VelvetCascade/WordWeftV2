@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export type ModalMode = 'detail' | 'exit' | 'power_user';
 
@@ -12,7 +12,7 @@ export interface ModalConfig {
 
 interface Props {
     config: ModalConfig | null;
-    onSubmit: (feedbackType: string, data: { shortResponse?: string; longResponse?: string }) => void;
+    onSubmit: (feedbackType: string, data: { shortResponse?: string; longResponse?: string }) => Promise<void>;
     onDismiss: () => void;
     onOpenFullForm: () => void;
 }
@@ -21,25 +21,41 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
     const [text, setText] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
+    const [sendError, setSendError] = useState('');
+    const activeConfig = useRef(config);
+    const pendingConfig = useRef<ModalConfig | null>(null);
+    const doneTimer = useRef<number | undefined>(undefined);
+    activeConfig.current = config;
+
+    useEffect(() => {
+        setText('');
+        setSendError('');
+        setSubmitted(false);
+        setIsSubmitting(false);
+        return () => window.clearTimeout(doneTimer.current);
+    }, [config]);
 
     if (!config) return null;
 
     const handleSubmit = async () => {
-        if (!text.trim() && config.mode !== 'power_user') return;
+        if (pendingConfig.current === config || (!text.trim() && config.mode !== 'power_user')) return;
+        pendingConfig.current = config;
+        setSendError('');
         setIsSubmitting(true);
-
-        const data = config.mode === 'exit'
-            ? { shortResponse: text }
-            : { longResponse: text };
-
-        onSubmit(config.feedbackType, data);
-        setIsSubmitting(false);
-        setSubmitted(true);
-        setTimeout(() => {
-            setSubmitted(false);
-            setText('');
-            onDismiss();
-        }, 1500);
+        const data = config.mode === 'exit' ? { shortResponse: text } : { longResponse: text };
+        try {
+            await onSubmit(config.feedbackType, data);
+            if (activeConfig.current !== config) return;
+            setSubmitted(true);
+            doneTimer.current = window.setTimeout(() => {
+                if (activeConfig.current === config) onDismiss();
+            }, 1500);
+        } catch {
+            if (activeConfig.current === config) setSendError('Your feedback wasn’t sent. Your text is still here. Try again when you’re ready.');
+        } finally {
+            if (pendingConfig.current === config) pendingConfig.current = null;
+            if (activeConfig.current === config) setIsSubmitting(false);
+        }
     };
 
     const handleOpenFull = () => {
@@ -108,6 +124,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                         <div className="space-y-4 pt-2">
                             <textarea
                                 value={text}
+                                readOnly={isSubmitting}
                                 onChange={e => setText(e.target.value)}
                                 rows={config.mode === 'exit' ? 3 : 5}
                                 placeholder={
@@ -118,6 +135,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                 className="w-full px-4 py-3 rounded-xl text-sm border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface-alt text-text-rich dark:text-dark-text-rich focus:ring-2 focus:ring-accent focus:border-accent transition-all resize-none leading-relaxed"
                                 autoFocus
                             />
+                            {sendError && <p role="alert" className="text-sm text-danger">{sendError}</p>}
                             <div className="flex gap-3">
                                 <button
                                     onClick={onDismiss}
