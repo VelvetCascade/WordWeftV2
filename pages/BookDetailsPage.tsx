@@ -294,6 +294,22 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // the viewer's access should reload the story's account-specific data.
     const bookAccessKey = JSON.stringify([bookId, currentUser?.id ?? null, currentUser?.dateOfBirth ?? null, currentUser?.allowMatureContent ?? false]);
     const [loadedBookAccessKey, setLoadedBookAccessKey] = useState<string | null>(null);
+    const pendingKeyboardStoryRetry = useRef<string | null>(null);
+    const storyLoadRetry = useRef<HTMLButtonElement>(null);
+    const storyLoadHeading = useRef<HTMLHeadingElement>(null);
+    const retryStory = (event: React.MouseEvent<HTMLButtonElement>) => {
+        pendingKeyboardStoryRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? bookAccessKey : null;
+        setIsLoading(true);
+        setLoadAttempt(value => value + 1);
+    };
+    useEffect(() => {
+        if (!pendingKeyboardStoryRetry.current) return;
+        if (pendingKeyboardStoryRetry.current !== bookAccessKey) { pendingKeyboardStoryRetry.current = null; return; }
+        if (isLoading || loadedBookAccessKey !== bookAccessKey) return;
+        pendingKeyboardStoryRetry.current = null;
+        if (document.activeElement !== document.body) return;
+        (loadError ? storyLoadRetry.current : storyLoadHeading.current)?.focus({ preventScroll: true });
+    }, [bookAccessKey, isLoading, loadError, loadedBookAccessKey]);
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
     const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'error'>('idle');
     const [authorBooksAttempt, setAuthorBooksAttempt] = useState(0);
@@ -403,6 +419,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [selectedShelfIds, setSelectedShelfIds] = useState<Set<string>>(new Set());
     const [isSavingShelves, setIsSavingShelves] = useState(false);
     const [shelfQuery, setShelfQuery] = useState('');
+    const [revealedCreatedShelfId, setRevealedCreatedShelfId] = useState<string | null>(null);
     const [shelfSort, setShelfSort] = useState<'name'|'recent'>('name');
     const [newShelfName, setNewShelfName] = useState('');
     const [newShelfVisibility, setNewShelfVisibility] = useState<'PRIVATE'|'PUBLIC'>('PRIVATE');
@@ -411,7 +428,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const customShelves = (currentUser?.library ?? []).filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List');
     const newlySelectedPublicShelves = customShelves.filter(shelf => shelf.visibility === 'PUBLIC'
         && selectedShelfIds.has(shelf.id) && !shelf.books.some(book => book.id === bookId));
-    const pickerShelves = customShelves.filter(shelf => shelf.name.toLocaleLowerCase().includes(shelfQuery.trim().toLocaleLowerCase())).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
+    const matchesShelfQuery = (name: string) => name.toLocaleLowerCase().includes(shelfQuery.trim().toLocaleLowerCase());
+    const pickerShelves = customShelves.filter(shelf => matchesShelfQuery(shelf.name) || shelf.id === revealedCreatedShelfId).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
     const createShelfInline = async () => {
         if (!currentUser || !newShelfName.trim() || isSavingShelves) return;
         setIsSavingShelves(true); setShelfError('');
@@ -419,7 +437,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             const updated = await api.createShelf(currentUser.id, newShelfName.trim(), newShelfVisibility);
             const created = updated.library.find(shelf => !currentUser.library.some(existing => existing.id === shelf.id));
             onUserUpdate(updated);
-            if (created) setSelectedShelfIds(ids => new Set(ids).add(created.id));
+            if (created) {
+                setSelectedShelfIds(ids => new Set(ids).add(created.id));
+                setRevealedCreatedShelfId(matchesShelfQuery(created.name) ? null : created.id);
+            }
             setNewShelfName(''); setNewShelfVisibility('PRIVATE'); setShelfStatus('Shelf created and selected. Save changes to organize this story.');
         } catch { setShelfError('The shelf could not be created. Your name and selections are still here.'); }
         finally { setIsSavingShelves(false); }
@@ -456,6 +477,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             }
         });
         setSelectedShelfIds(currentCustomShelfIds);
+        setRevealedCreatedShelfId(null);
         setNewShelfName('');
         setNewShelfVisibility('PRIVATE');
         setShelfError('');
@@ -776,11 +798,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }
 
     if (loadError) {
-        return <section className="v2-load-state ww-error-recovery" role="alert"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1>This story couldn’t be loaded.</h1><p>{loadError}</p><div className="v2-hero-actions"><button onClick={() => setLoadAttempt(value => value + 1)} className="v2-button">Try again</button><a href="/category" className="v2-button secondary">Browse stories</a></div></section>;
+        return <section className="v2-load-state ww-error-recovery" role="alert"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1>This story couldn’t be loaded.</h1><p>{loadError}</p><div className="v2-hero-actions"><button ref={storyLoadRetry} onClick={retryStory} className="v2-button">Try again</button><a href="/category" className="v2-button secondary">Browse stories</a></div></section>;
     }
 
     if (!book) {
-        return <section className="v2-load-state ww-error-recovery"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1>This story is unavailable</h1><p>It may have been removed or made private. Your other stories are still waiting for you.</p><div className="v2-hero-actions"><a href="/category" className="v2-button">Browse stories</a><button className="v2-button secondary" onClick={() => setLoadAttempt(value => value + 1)}>Check again</button></div></section>;
+        return <section className="v2-load-state ww-error-recovery"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This story is unavailable</h1><p>It may have been removed or made private. Your other stories are still waiting for you.</p><div className="v2-hero-actions"><a href="/category" className="v2-button">Browse stories</a><button className="v2-button secondary" onClick={retryStory}>Check again</button></div></section>;
     }
 
     const hasStartedReading = Boolean(
@@ -844,7 +866,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     </div>
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
-                        <h1>{book.title}</h1>
+                        <h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</h1>
                         <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(book.author.id)}`}><ResilientImage src={book.author.avatarUrl} alt="" fallbackLabel={book.author.name} className="w-11 h-11 rounded-full" /><span><strong>{book.author.name}</strong><small>Writer</small></span></a>
                         <div className="ww-story-actions-v2">{guestPreviewHref ? <a className="ww-story-read-action" href={guestPreviewHref} onClick={event => {
                             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -1032,7 +1054,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         </div>
 
                         <p className="ww-shelf-help">Private shelves are visible only to you. Public shelves appear on your public profile.</p>
-                        <div className="ww-shelf-picker-tools"><label>Find a shelf<input type="search" disabled={isSavingShelves} value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
+                        <div className="ww-shelf-picker-tools"><label>Find a shelf<input type="search" disabled={isSavingShelves} value={shelfQuery} onChange={event => { setShelfQuery(event.target.value); setRevealedCreatedShelfId(null); }} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
                         <div className="space-y-3 max-h-60 overflow-y-auto mb-6 pr-2">
                             {!pickerShelves.length && <p>{shelfQuery ? 'No matching shelves.' : 'Create your first shelf below.'}</p>}
                             {pickerShelves.map(shelf => (
@@ -1049,7 +1071,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         }}
                                         className="w-5 h-5 text-accent rounded border-gray-300 focus:ring-accent"
                                     />
-                                    <span className="font-sans font-medium text-text-rich dark:text-dark-text-rich flex-1">{shelf.name}<small className="block text-xs">{shelf.visibility === 'PUBLIC' ? 'Public · On your profile' : 'Private · Only you'}</small></span>
+                                    <span className="font-sans font-medium text-text-rich dark:text-dark-text-rich flex-1">{shelf.name}<small className="block text-xs">{shelf.visibility === 'PUBLIC' ? 'Public · On your profile' : 'Private · Only you'}</small>{shelf.id === revealedCreatedShelfId && <small className="block text-xs text-accent">New shelf · Shown outside your search</small>}</span>
                                     <span className="text-xs text-gray-400 bg-gray-100 dark:bg-dark-border px-2 py-0.5 rounded-full">{shelf.books.length} {shelf.books.length === 1 ? 'book' : 'books'}</span>
                                 </label>
                             ))}

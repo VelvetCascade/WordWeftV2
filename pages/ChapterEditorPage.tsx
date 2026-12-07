@@ -224,7 +224,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
     const [title, setTitle] = useState(chapter?.title || '');
     const [content, setContent] = useState(chapter?.content || '');
-    const [isLoadingContent, setIsLoadingContent] = useState(false);
+    const [isLoadingContent, setIsLoadingContent] = useState(!isNewChapter && !!chapterId && chapterId !== 'new');
     const showChapterSkeleton = useDelayedFlag(isLoadingContent);
     const [contentLoadError, setContentLoadError] = useState('');
     const [contentLoadAttempt, setContentLoadAttempt] = useState(0);
@@ -358,15 +358,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             api.getChapterEditSession(bookId, chapterId)
                 .then(result => {
                     if (!isMounted) return;
-                    if (result && typeof result.content === 'string') {
-                        setContent(result.content);
-                        setTitle(result.title || '');
-                        expectedRevisionRef.current = result.editRevision ?? 0;
-                        contentWarningsRef.current = result.contentWarnings || [];
-                        disclaimerNoteRef.current = result.disclaimerNote || '';
-                        setContentWarnings(contentWarningsRef.current);
-                        setDisclaimerNote(disclaimerNoteRef.current);
+                    if (!result || result.id !== chapterId || typeof result.content !== 'string') {
+                        throw new Error('WordWeft could not verify the saved manuscript for this chapter. Retry before editing.');
                     }
+                    setContent(result.content);
+                    setTitle(result.title || '');
+                    expectedRevisionRef.current = result.editRevision ?? 0;
+                    contentWarningsRef.current = result.contentWarnings || [];
+                    disclaimerNoteRef.current = result.disclaimerNote || '';
+                    setContentWarnings(contentWarningsRef.current);
+                    setDisclaimerNote(disclaimerNoteRef.current);
                 })
                 .catch(err => {
                     console.error("Failed to load chapter content:", err);
