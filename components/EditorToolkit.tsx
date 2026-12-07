@@ -79,6 +79,10 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         if (selection.current.deleted) { setError('The selected content changed while this form was open. Close it and select the content again.'); return; }
         const input = value.trim();
         if (kind === 'link' && input) {
+            if (!editingLink && selection.current.from === selection.current.to) {
+                setError('No link was added. Close this form and select the words you want to link.');
+                return;
+            }
             const candidate = /^(https?:|mailto:|tel:|\/|#)/i.test(input) ? input : `https://${input}`;
             if (!/^(https?:\/\/[^\s/]+[^\s]*|mailto:[^\s@]+@[^\s@]+|tel:[+\d\s()-]+|\/[^\s]*|#[^\s]*)$/i.test(candidate)) {
                 setError('Enter a valid web address, email link, or page anchor.'); return;

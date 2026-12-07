@@ -479,6 +479,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
     const [chapterContentAttempt, setChapterContentAttempt] = useState(0);
+    const [bookEntryAttempt, setBookEntryAttempt] = useState(0);
+    const [bookEntryFailure, setBookEntryFailure] = useState<{ bookId: string; retryable: boolean } | null>(null);
+    const bookRetryFocus = useRef<string | null>(null);
+    const bookRetryButton = useRef<HTMLButtonElement>(null);
     const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const chapterRetryButton = useRef<HTMLButtonElement>(null);
     const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
@@ -793,6 +797,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         let active = true;
         setIsLoading(true);
+        setBookEntryFailure(null);
         startReadingTimer();
         readerEntryQueryRef.current = new URLSearchParams(window.location.hash.includes('?') ? window.location.hash.split('?')[1] : window.location.search);
         if (readerEntryQueryRef.current.has('paragraph')) setResumedChapterId(chapterId ?? null);
@@ -802,11 +807,25 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const resolvedIndex = chapterId ? fetchedBook?.chapters.findIndex(ch => ch.id === chapterId) ?? -1 : chapterIndex;
             setCurrentChapterIndex(resolvedIndex);
             const selected = fetchedBook?.chapters[resolvedIndex];
-            if (selected) replaceReaderChapter(bookId, resolvedIndex, selected.id);
+            if (selected) {
+                if (bookRetryFocus.current === bookId) {
+                    keyboardChapterTarget.current = selected.id;
+                    bookRetryFocus.current = null;
+                }
+                replaceReaderChapter(bookId, resolvedIndex, selected.id);
+            } else {
+                bookRetryFocus.current = null;
+            }
             setIsLoading(false);
-        }).catch(() => { if (active) { setBook(null); setIsLoading(false); } });
+        }).catch(error => {
+            if (!active) return;
+            setBook(null);
+            const retryable = !(error instanceof api.ApiError) || error.status >= 500 || error.status === 408 || error.status === 429;
+            setBookEntryFailure({ bookId, retryable });
+            setIsLoading(false);
+        });
         return () => { active = false; checkReadingDuration(); };
-    }, [bookId, chapterId, chapterIndex]);
+    }, [bookId, chapterId, chapterIndex, bookEntryAttempt]);
 
     const selectedChapterId = book?.chapters[currentChapterIndex]?.id;
     const characterContext = JSON.stringify([book?.id, selectedChapterId, currentUser?.id]);
@@ -1534,6 +1553,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     }, [book?.id, isLoading, isChapterLoading, retryableChapter]);
 
+    useLayoutEffect(() => {
+        if (!isLoading && !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable
+            && bookRetryFocus.current === bookId && document.activeElement === document.body) {
+            bookRetryButton.current?.focus();
+        }
+    }, [book, bookId, bookEntryFailure, isLoading]);
+
     if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
@@ -1547,7 +1573,23 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             </section>
         </main>
     );
-    if (!book || !chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
+    if (!book) {
+        const canRetry = bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
+        return <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-book-entry-status">
+                <h1 id="reader-book-entry-status">{canRetry ? 'This story couldn’t load' : 'This story isn’t available'}</h1>
+                <p>{canRetry ? 'Try loading the story again without losing this chapter’s address.' : 'Check the link, or browse for another story.'}</p>
+                <div className="reader-sign-in-gate-actions">
+                    {canRetry && <button type="button" ref={bookRetryButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        bookRetryFocus.current = event.detail === 0 ? bookId : null;
+                        setBookEntryAttempt(value => value + 1);
+                    }}>Retry story</button>}
+                    <a href="/category">Browse stories</a>
+                </div>
+            </section>
+        </main>;
+    }
+    if (!chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
     if (!chapterContent && restrictedChapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title">
