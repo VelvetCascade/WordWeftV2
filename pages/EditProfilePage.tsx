@@ -137,6 +137,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [isPasswordSaving, setIsPasswordSaving] = useState(false);
   const [isNewPasswordFocused, setIsNewPasswordFocused] = useState(false);
   const canChooseMatureStories = matureStoryAgeEligibility(dateOfBirth);
+  const today = new Date();
+  const localDateMaximum = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const futureBirthday = dateOfBirth > localDateMaximum;
   const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
     const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
     return section === 'security' ? 'security' : savedSettings?.activeSection ?? 'profile';
@@ -595,7 +598,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <h3 className="font-sans font-bold text-text-rich dark:text-dark-text-rich">Content preferences</h3>
               <p className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
-              <input type="date" max={new Date().toISOString().slice(0, 10)} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || undefined} aria-describedby={birthDateError ? 'saved-birthday-error' : undefined} onChange={e => { setDateOfBirth(e.target.value); setBirthDateError(false); setAllowMatureContent(false); }} className="w-full h-11 px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
+              <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'future-birthday-error' : birthDateError ? 'saved-birthday-error' : undefined} onChange={e => { setDateOfBirth(e.target.value); setBirthDateError(false); setAllowMatureContent(false); }} className="w-full h-11 px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
+              {futureBirthday && <p id="future-birthday-error" role="alert" className="mt-2 text-sm text-danger">Date of birth can’t be in the future.</p>}
               {birthDateError && <div className="mt-2 text-sm"><p id="saved-birthday-error" role="alert" className="text-danger">You can correct your saved date of birth, but this form can’t remove it. Enter a date or use the saved one.</p><button type="button" className="min-h-11 font-semibold text-accent underline" onClick={() => {
                 setDateOfBirth(savedDraft.dateOfBirth);
                 setBirthDateError(false);
