@@ -210,7 +210,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     <span>01</span>
                     <h2>Publish your first story to begin.</h2>
                     <p>Analytics will appear here as readers open chapters and save their progress.</p>
-                    <button onClick={() => { window.location.hash = '/write/book/create'; }}>Create a story</button>
+                    <a href="/write/book/create" className="mt-4 inline-flex min-h-11 items-center rounded-[11px] bg-[var(--ww-brand-strong)] px-[18px] font-bold text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Create a story</a>
                 </section>
             ) : loadedBookId === selectedBookId && storyOptions.length > 0 ? (
                 <>
