@@ -696,6 +696,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
+    const [returnDraftError, setReturnDraftError] = useState('');
     const [scheduleCancelTarget, setScheduleCancelTarget] = useState<{ id: string; title: string } | null>(null);
     const [scheduleCancelError, setScheduleCancelError] = useState('');
     const [chapterStatusError, setChapterStatusError] = useState('');
@@ -827,6 +828,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             setShowPublishStoryDialog(true);
             return;
         }
+        setReturnDraftError('');
         setShowReturnDraftConfirm(true);
     };
 
@@ -834,13 +836,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!book || pendingAction) return;
         try {
             setPendingAction('book-status');
+            setReturnDraftError('');
             const updatedUser = await api.setBookStatus(currentUser.id, bookId, 'draft');
             onUserUpdate(updatedUser);
             setShowReturnDraftConfirm(false);
             setErrorMsg(null);
-        } catch (e: any) {
-            setErrorMsg(e.message);
-            setTimeout(() => setErrorMsg(null), 5000);
+        } catch (error) {
+            setReturnDraftError(error instanceof Error && error.message ? error.message : 'Could not return this story to draft.');
         } finally {
             setPendingAction(null);
         }
@@ -1137,8 +1139,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 processingLabel="Updating story…"
                 tone="warning"
                 isProcessing={pendingAction === 'book-status'}
+                error={returnDraftError}
                 onConfirm={confirmReturnStoryToDraft}
-                onCancel={() => setShowReturnDraftConfirm(false)}
+                onCancel={() => { setReturnDraftError(''); setShowReturnDraftConfirm(false); }}
             />
 
             <ConfirmDialog

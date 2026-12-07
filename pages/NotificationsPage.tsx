@@ -358,17 +358,24 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => {
                             const target = getNotificationTarget(n);
+                            const storyHref = n.read && (n.type === 'AUTHOR_NEW_STORY' || n.type === 'BOOK_UPDATE')
+                                && target?.name === 'book-details' && target.bookId
+                                ? `/book/${encodeURIComponent(target.bookId)}` : undefined;
                             const actionable = !n.read || !!target;
-                            const Row = actionable ? 'button' : 'div';
+                            const Row = storyHref ? 'a' : actionable ? 'button' : 'div';
                             const rowId = `notification-${n.id}`;
                             return <Row
-                                key={n.id} id={rowId} tabIndex={actionable ? undefined : -1}
-                                onClick={actionable ? event => {
+                                key={n.id} id={rowId} href={storyHref} tabIndex={actionable ? undefined : -1}
+                                onClick={actionable ? (event: React.MouseEvent<HTMLElement>) => {
+                                    if (storyHref) {
+                                        if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                        event.preventDefault();
+                                    }
                                     if (!n.read) {
                                         const moveWithinUnread = !target && activeFilter === 'UNREAD' && event.detail === 0;
-                                        const clickedRow = event.currentTarget as HTMLButtonElement;
+                                        const clickedRow = event.currentTarget;
                                         const rows = moveWithinUnread
-                                            ? Array.from(clickedRow.closest('.ww-notification-list')?.querySelectorAll<HTMLButtonElement>('button.ww-notification-row') ?? [])
+                                            ? Array.from(clickedRow.closest('.ww-notification-list')?.querySelectorAll<HTMLElement>('.ww-notification-row:is(button, a[href])') ?? [])
                                             : [];
                                         const rowIndex = rows.indexOf(clickedRow);
                                         const nextRowId = (rows[rowIndex + 1] ?? rows[rowIndex - 1])?.id;

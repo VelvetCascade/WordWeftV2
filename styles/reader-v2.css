@@ -588,6 +588,16 @@
   .reader-experience.reader-v2 .reader-dock button::after { display: none; }
   .reader-experience.reader-v2 .reader-dock button:active:not(:disabled) { color: var(--reader-accent); background: var(--reader-accent-soft); }
 }
+@media (min-width: 721px) {
+  .reader-experience.reader-v2 .ww-character-preview-panel > header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-inline: -28px;
+    padding-inline: 28px;
+    background: var(--reader-panel-solid, #FFFEFC);
+  }
+}
 @media (max-width: 720px) {
   .reader-experience.reader-v2 .ww-character-preview-panel > header {
     position: sticky;

@@ -154,10 +154,10 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                     {user.id !== viewerId && <button
                                         type="button"
                                         onClick={event => void handleFollowToggle(user, event.currentTarget, event.detail === 0)}
-                                        disabled={pendingUsers.has(user.id)}
+                                        aria-disabled={pendingUsers.has(user.id) || undefined}
                                         aria-busy={pendingUsers.has(user.id)}
                                         aria-describedby={followErrors[user.id] ? `follow-error-${user.id}` : undefined}
-                                        className={`px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors ${
+                                        className={`px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait ${
                                             user.isFollowing
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
                                             : 'bg-accent text-white hover:bg-primary'

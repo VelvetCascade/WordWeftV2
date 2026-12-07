@@ -19,7 +19,7 @@ import { FeatureSparkle } from '../components/FeatureSparkle';
 import { AgeRatingBadge } from '../components/AgeRatingBadge';
 import { warningLabel } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
-import { goBackOrReplace, openReaderFromStory } from '../utils/navigation';
+import { goBackOrReplace, isCurrentHistoryTraversal, openReaderFromStory } from '../utils/navigation';
 import { applyBookMetadata } from '../utils/entityMetadata';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
@@ -129,10 +129,10 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
     </div>
 );
 
-const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void> }> = ({ review, currentUser, onReply }) => {
+const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void>; restoreExpanded: boolean; rememberExpanded: (id: string, open: boolean) => void }> = ({ review, currentUser, onReply, restoreExpanded, rememberExpanded }) => {
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
-    const [areRepliesExpanded, setAreRepliesExpanded] = useState(false);
+    const [areRepliesExpanded, setAreRepliesExpanded] = useState(restoreExpanded);
     const repliesId = React.useId();
     const repliesCount = review.replies?.length ?? 0;
     const postedDate = formatReviewDate(review.date, true);
@@ -195,7 +195,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                 type="button"
                                 aria-expanded={areRepliesExpanded}
                                 aria-controls={repliesId}
-                                onClick={() => setAreRepliesExpanded(value => !value)}
+                                onClick={() => { setAreRepliesExpanded(!areRepliesExpanded); rememberExpanded(review.id, !areRepliesExpanded); }}
                                 className="text-sm font-semibold text-accent hover:underline transition-colors"
                             >
                                 {areRepliesExpanded ? 'Hide' : 'Show'} {repliesCount} {repliesCount === 1 ? 'reply' : 'replies'}
@@ -365,6 +365,31 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         return saved?.bookId === bookId && saved.viewerId === storyViewerId && storyTabs.includes(saved.tab) ? saved.tab : 'Chapters';
     };
     const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(initialStoryTab);
+    const [initialReviewReplies] = useState(() => {
+        if (!isCurrentHistoryTraversal() || initialStoryTab() !== 'Reviews') return null;
+        const state = readHistoryState();
+        const saved = state.wordWeftReviewReplies;
+        if (!saved || !state.wordWeftEntryId || saved.entryId !== state.wordWeftEntryId ||
+            saved.bookId !== bookId || saved.viewerId !== storyViewerId || !Array.isArray(saved.ids)) return null;
+        return saved.ids.filter((id: unknown): id is string => typeof id === 'string').slice(-20);
+    });
+    const reviewRepliesToRestore = useRef(initialReviewReplies);
+    useEffect(() => {
+        if (activeTab !== 'Reviews' || (!reviewsLoading && !reviewsError && allReviews.length > 0)) {
+            reviewRepliesToRestore.current = null;
+        }
+    }, [activeTab, allReviews, reviewsLoading, reviewsError]);
+    const rememberReviewReplies = (id: string, open: boolean) => {
+        if (window.location.pathname !== `/book/${encodeURIComponent(bookId)}` || activeTab !== 'Reviews') return;
+        const state = readHistoryState();
+        const entryId = state.wordWeftEntryId;
+        if (!entryId) return;
+        const saved = state.wordWeftReviewReplies;
+        const ids: string[] = saved?.entryId === entryId && saved.bookId === bookId && saved.viewerId === storyViewerId &&
+            Array.isArray(saved.ids) ? saved.ids.filter((value: unknown): value is string => typeof value === 'string' && value !== id) : [];
+        if (open) ids.push(id);
+        updateHistoryState({ wordWeftReviewReplies: ids.length ? { entryId, bookId, viewerId: storyViewerId, ids: ids.slice(-20) } : undefined });
+    };
     useEffect(() => {
         const pending = keyboardReviewRetry.current;
         if (!pending) return;
@@ -1016,6 +1041,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         review={review}
                                         currentUser={currentUser}
                                         onReply={handleReplyToReview}
+                                        restoreExpanded={reviewRepliesToRestore.current?.includes(review.id) ?? false}
+                                        rememberExpanded={rememberReviewReplies}
                                     />
                                 ))}
                             </div>
