@@ -303,8 +303,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     choices[next].focus({ preventScroll: true });
   };
 
-  const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch);
-  const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch);
+  const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch, { matchWordsInAnyOrder: true });
+  const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch, { matchWordsInAnyOrder: true });
   const genreFeedback = (matchingCount: number) => genresStatus === 'error'
     ? <div className="my-2" role="status"><p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Genre filters couldn’t be loaded.</p><button className="ww-recovery-action" type="button" onClick={() => setGenreAttempt(value => value + 1)}>Retry genres</button></div>
     : genresStatus === 'loading'

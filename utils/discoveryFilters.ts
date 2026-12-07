@@ -9,10 +9,16 @@ export function availableGenreShortcuts(rows: AvailableGenre[], preferences: str
     ).slice(0, limit);
 }
 
-export function searchGenreCatalog(catalog: string[], selected: string[], query: string): string[] {
+export function searchGenreCatalog(catalog: string[], selected: string[], query: string, options?: { matchWordsInAnyOrder?: boolean }): string[] {
     const labels = new Map<string, string>();
     [...selected, ...catalog].forEach(value => { if (value.trim() && !labels.has(normalize(value))) labels.set(normalize(value), value); });
-    return [...labels.values()].filter(value => normalize(value).includes(normalize(query)));
+    const normalizedQuery = normalize(query);
+    if (!options?.matchWordsInAnyOrder) return [...labels.values()].filter(value => normalize(value).includes(normalizedQuery));
+    const words = normalizedQuery.split(/\s+/).filter(Boolean);
+    return [...labels.values()].filter(value => {
+        const label = normalize(value);
+        return words.every(word => label.includes(word));
+    });
 }
 
 function editDistance(a: string, b: string): number {

@@ -478,6 +478,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const releaseClock = useReleaseClock(nextReleaseTime);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
+    const [chapterContentAttempt, setChapterContentAttempt] = useState(0);
+    const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
+    const chapterRetryButton = useRef<HTMLButtonElement>(null);
     const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
@@ -827,6 +830,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setIsChapterLoading(true);
         setChapterContent(null);
         setRestrictedChapterId(null);
+        setRetryableChapter(null);
         setComments([]);
 
         api.getChapterContent(book.id, selectedChapterId)
@@ -885,12 +889,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 setChapterContent(null);
                 if (error instanceof api.ApiError && error.status === 403 && error.code === 'MATURE_CONTENT_RESTRICTED') {
                     setRestrictedChapterId(selectedChapterId);
+                } else if (!(error instanceof api.ApiError) || error.status >= 500 || error.status === 429 || error.status === 408) {
+                    setRetryableChapter({ bookId: book.id, chapterId: selectedChapterId });
                 }
             })
             .finally(() => { if (active) setIsChapterLoading(false); });
 
         return () => { active = false; };
-    }, [book?.id, selectedChapterId, currentUser?.id]);
+    }, [book?.id, selectedChapterId, currentUser?.id, chapterContentAttempt]);
 
     useEffect(() => {
         if (chapter) setIsDisclaimerOpen(disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted');
@@ -1521,6 +1527,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     }, [chapterContent?.chapterId, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
 
+    useLayoutEffect(() => {
+        if (!isLoading && !isChapterLoading && retryableChapter?.bookId === book?.id && retryableChapter?.chapterId === keyboardChapterTarget.current
+            && document.activeElement === document.body) {
+            chapterRetryButton.current?.focus();
+        }
+    }, [book?.id, isLoading, isChapterLoading, retryableChapter]);
+
     if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
@@ -1543,6 +1556,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <p role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
                 <div className="reader-sign-in-gate-actions">
                     <button type="button" className="reader-sign-in-primary" onClick={handleReturnToStory}>Back to story</button>
+                </div>
+            </section>
+        </main>
+    );
+    if (!chapterContent && retryableChapter?.bookId === book.id && retryableChapter.chapterId === chapter.id) return (
+        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
+                <p className="reader-sign-in-gate-kicker">{book.title} · {chapterDisplayTitle}</p>
+                <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
+                <p role="status">Try loading this chapter again, or go back to the story.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <button type="button" ref={chapterRetryButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
+                        setChapterContentAttempt(value => value + 1);
+                    }}>Retry chapter</button>
+                    <a href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
                 </div>
             </section>
         </main>
