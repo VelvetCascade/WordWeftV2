@@ -20,6 +20,7 @@ import { Details, DetailsSummary, DetailsContent } from './extensions/DetailsExt
 import { Spoiler } from './extensions/SpoilerExtension';
 import { Footnote } from './extensions/FootnoteExtension';
 import { MoodBlock } from './extensions/MoodExtension';
+import { EditorParagraphDirection } from './extensions/EditorParagraphDirection';
 import { WriterTrailingNode } from './extensions/WriterTrailingNode';
 import { PullQuote, PullQuoteText, PullQuoteCite } from './extensions/PullQuoteExtension';
 import * as api from '../api/client';
@@ -504,6 +505,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 trailingNode: false,
             }),
             WriterTrailingNode,
+            EditorParagraphDirection,
             Underline,
             ResizableImage,
             Link.configure({

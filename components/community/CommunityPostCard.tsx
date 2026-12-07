@@ -154,8 +154,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       {!active && <p className="community-moderation-preview">Removed post · visible to moderators only</p>}
       {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><p>{post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(' · ')}</p><button className="community-button" ref={warningToggle} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
         {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle" ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content · {post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(', ')}</button>}
-        {detail && post.type === 'UPDATE' && !post.title?.trim()
-          ? <h1 className="community-post-title">Community update</h1>
+        {detail && !post.title?.trim() && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
+          ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : post.attachment?.title?.trim() ? `Recommendation: ${post.attachment.title.trim()}` : 'Reading recommendation'}</h1>
           : post.title && (detail ? <h1 className="community-post-title">{post.title}</h1> : <h2 className="community-post-title"><a href={href}>{post.title}</a></h2>)}
         <p className="community-post-body">{post.body}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
