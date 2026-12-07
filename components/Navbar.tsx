@@ -25,6 +25,11 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
     const shortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey
         || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      // Search can replace our own account menu, but must not stack over another page dialog.
+      const otherDialog = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]')).some(dialog =>
+        !dialog.matches('.v2-account-menu, .search-overlay-backdrop') &&
+        !dialog.closest('[inert], [aria-hidden="true"]') && dialog.getClientRects().length > 0);
+      if (otherDialog) return;
       const active = document.activeElement;
       if (active instanceof HTMLElement && !active.closest('.search-overlay-backdrop')
         && (active.isContentEditable || active.matches('input,textarea,select'))) return;

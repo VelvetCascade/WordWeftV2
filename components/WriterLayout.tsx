@@ -53,7 +53,10 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
   const routeParams = new URLSearchParams(route.split('?')[1] || '');
   const view = routeParams.get('view');
   const bookId = route.match(/\/write\/book\/([^/]+)\/manage/)?.[1];
-  const guideBookId = bookId || currentUser?.writtenBooks?.[0]?.id;
+  const analyticsBookId = route.startsWith('/write/analytics') ? routeParams.get('book') : null;
+  const ownedAnalyticsBook = currentUser?.writtenBooks?.find(book => book.id === analyticsBookId);
+  const preferredGuideBook = ownedAnalyticsBook ?? currentUser?.writtenBooks?.[0];
+  const guideBookId = bookId || (preferredGuideBook ? encodeURIComponent(preferredGuideBook.id) : undefined);
   const isGuide = Boolean(bookId) && ['characters', 'bible', 'scenes', 'notes'].includes(routeParams.get('tab') || '');
   const active = route.startsWith('/write/analytics') ? 'analytics' : view === 'comments' ? 'comments' : isGuide ? 'guide' : view === 'stories' || route.includes('/book/') ? 'stories' : 'overview';
   const destinations = [

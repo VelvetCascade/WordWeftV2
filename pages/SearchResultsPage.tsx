@@ -14,6 +14,7 @@ import { Search, ArrowRight } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { countLabel } from '../utils/profilePresentation';
+import { plainText } from '../seo/metadata.mjs';
 
 type SearchTab = 'all' | 'books' | 'authors';
 const BOOK_PREVIEW_LIMIT = 6;
@@ -304,7 +305,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 )}
                                 <div className="search-results-book-grid">
                                     {(activeTab === 'all' ? bookResults.slice(0, BOOK_PREVIEW_LIMIT) : bookResults).map((book, i) => (
-                                        <BookResultCard key={book.id} book={book} index={i} />
+                                        <BookResultCard key={book.id} book={book} index={i} query={query} />
                                     ))}
                                 </div>
                             </div>
@@ -368,8 +369,29 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
 // ─── Book Result Card ─────────────────────────────────────────
 
-const BookResultCard: React.FC<{ book: SearchBookResult; index: number }> = ({ book, index }) => (
-    <a
+function bookSearchExcerpt(book: SearchBookResult, query: string): string {
+    const summary = book.summary || '';
+    const fallback = summary.length > 120 ? summary.slice(0, 120) + '…' : summary;
+    const term = query.trim();
+    if (term.length < 2 || term.length > 90) return fallback;
+    const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
+    // Keep an ordinary summary when the visible card already explains the match.
+    if ([book.title, ...(book.genres ?? []).slice(0, 3), fallback].some(text => literal.test(text))) return fallback;
+    for (const value of [book.summary, book.description]) {
+        if (typeof value !== 'string') continue;
+        const text = plainText(value);
+        const match = literal.exec(text);
+        if (!match) continue;
+        const start = Math.max(0, match.index - 26);
+        const end = Math.min(text.length, start + 120);
+        return `${start ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+    }
+    return fallback;
+}
+
+const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
+    const excerpt = bookSearchExcerpt(book, query);
+    return <a
         href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
         style={{ animationDelay: `${Math.min(index * 60, 180)}ms` }}
@@ -414,14 +436,10 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number }> = ({ b
                     ))}
                 </div>
             )}
-            {book.summary && (
-                <p className="search-book-card-summary">
-                    {book.summary.length > 120 ? book.summary.slice(0, 120) + '…' : book.summary}
-                </p>
-            )}
+            {excerpt && <p className="search-book-card-summary">{excerpt}</p>}
         </div>
-    </a>
-);
+    </a>;
+};
 
 // ─── Author Result Card ───────────────────────────────────────
 

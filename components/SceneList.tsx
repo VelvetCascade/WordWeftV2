@@ -49,7 +49,9 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const save = async (draft: typeof emptyScene, clear: ()=>void) => {
         if (!draft.title.trim() || actionLock.current || !editing) return;
         const position=draft.chronologyOrder.trim()===''?null:Number(draft.chronologyOrder);
-        if(position!==null&&(!Number.isInteger(position)||position < -100000 || position > 100000)){
+        // A partially typed number (e.g. "-") looks empty in .value, but is
+        // not an intentional request to clear the saved chronology position.
+        if(positionRef.current?.validity.badInput || (position!==null&&(!Number.isInteger(position)||position < -100000 || position > 100000))){
             setError('');
             setPositionError('Story time position must be a whole number between −100000 and 100000.');
             positionRef.current?.focus();

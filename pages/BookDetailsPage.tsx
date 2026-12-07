@@ -151,6 +151,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
             setReplyContent('');
             setIsReplying(false);
             setAreRepliesExpanded(true);
+            rememberExpanded(review.id, true);
         } catch {
             setReplyError('Your reply could not be posted. Please try again.');
         } finally {
