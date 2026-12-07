@@ -162,6 +162,10 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
     const context = useWriterEditorState(editor);
     const [showShortcuts, setShowShortcuts] = useState(false);
     const [showMore, setShowMore] = useState(false);
+    const closeMoreTools = () => {
+        setShowMore(false);
+        setShowShortcuts(false);
+    };
     const [tableDeleteTarget, setTableDeleteTarget] = useState<{ doc: import('@tiptap/pm/model').Node; selection: import('@tiptap/pm/state').Selection } | null>(null);
     const [tableDeleteError, setTableDeleteError] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -203,7 +207,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
     return (
         <div className="rte-toolbar rte-toolkit" role="toolbar" aria-label="Chapter formatting" onKeyDown={event => {
             if (event.defaultPrevented || (event.target as HTMLElement).closest('[role="dialog"]')) return;
-            if (event.key === 'Escape') { setShowMore(false); setShowShortcuts(false); editor.commands.focus(); }
+            if (event.key === 'Escape') { closeMoreTools(); editor.commands.focus(); }
             if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target as HTMLElement).tagName !== 'BUTTON') return;
             const row = (event.target as HTMLElement).closest('.rte-toolbar-main, .rte-more-tools');
             if (!row) return;
@@ -251,11 +255,11 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
             <div className="rte-toolbar-pinned" role="group" aria-label="History and more tools">
                 <ToolbarButton onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo (Ctrl/Cmd+Z)"><UndoIcon /></ToolbarButton>
                 <ToolbarButton onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo (Ctrl/Cmd+Shift+Z)"><RedoIcon /></ToolbarButton>
-                <button type="button" onPointerDown={preserveEditorSelection} className="rte-more-trigger" onClick={() => setShowMore(!showMore)} aria-expanded={showMore} aria-controls="rte-more-tools">More <span aria-hidden="true">{showMore ? '−' : '+'}</span></button>
+                <button type="button" onPointerDown={preserveEditorSelection} className="rte-more-trigger" onClick={() => { if (showMore) closeMoreTools(); else setShowMore(true); }} aria-expanded={showMore} aria-controls="rte-more-tools">More <span aria-hidden="true">{showMore ? '−' : '+'}</span></button>
             </div>
             </div>
             {showMore && <div className="rte-more-tools" id="rte-more-tools" onClick={event => {
-                if ((event.target as HTMLElement).closest('button[data-editor-command]')) setShowMore(false);
+                if ((event.target as HTMLElement).closest('button[data-editor-command]')) closeMoreTools();
             }}>
                 <ToolbarGroup label="More text options">
                     <ToolbarButton onClick={() => editor.chain().focus().toggleCode().run()} disabled={!context.canCode} isActive={context.code} title="Inline code">
@@ -351,7 +355,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                 document.body
             )}
 
-            {showShortcuts && (
+            {showMore && showShortcuts && (
                 <div id="rte-shortcuts-panel" className="rte-shortcuts-panel" role="status">
                     <span>Use Ctrl on Windows/Linux, ⌘ on Mac.</span>
                     <span><kbd>Ctrl/⌘</kbd> + <kbd>B</kbd> Bold</span>

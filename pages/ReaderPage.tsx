@@ -1718,6 +1718,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const index = blockIndex++;
                 const count = paragraphCommentCount(index);
                 const blockProps = attributesToProps(domNode.attribs);
+                // Set direction on prose itself, not on the surrounding controls.
+                // Existing explicit direction on a paragraph or its authored parent still wins.
+                if (domNode.name === 'p' && !blockProps.dir && !blockProps.style?.direction) {
+                    let ancestor = domNode.parent;
+                    while (ancestor && !ancestor.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(ancestor.attribs?.style ?? '')) {
+                        ancestor = ancestor.parent;
+                    }
+                    if (!ancestor) blockProps.dir = 'auto';
+                }
 
                 return (
                     <div
