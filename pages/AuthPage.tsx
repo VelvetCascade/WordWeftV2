@@ -2,7 +2,7 @@ import { useDialog } from '../hooks/useDialog';
 import '../styles/account-v2.css';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { User } from '../types';
-import { XMarkIcon, CheckCircleIcon, ArrowLeftIcon, EyeIcon, EyeSlashIcon } from '../components/icons/Icons';
+import { XMarkIcon, CheckCircleIcon, ArrowLeftIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
@@ -81,7 +81,7 @@ const InputField: React.FC<{
                 type={showToggle ? (isPasswordVisible ? 'text' : 'password') : type}
                 id={id}
                 placeholder={placeholder}
-                className={`w-full h-11 px-4 ${showToggle ? 'pr-11' : ''} rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich`}
+                className={`w-full h-11 px-4 ${showToggle ? 'pr-16' : ''} rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich`}
                 required={required}
                 minLength={id === 'username' ? 3 : undefined}
                 maxLength={id === 'username' ? 20 : id === 'email' ? 50 : id === 'otp' ? 6 : id.toLowerCase().includes('password') ? 64 : undefined}
@@ -98,15 +98,11 @@ const InputField: React.FC<{
                 <button
                     type="button"
                     onClick={onToggleVisibility}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-
-                    aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+                    className="absolute right-1 top-1/2 grid min-h-10 min-w-11 -translate-y-1/2 place-items-center rounded-lg px-2 text-xs font-semibold text-text-body hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body dark:hover:bg-dark-surface"
+                    aria-controls={id}
+                    aria-label={`${isPasswordVisible ? 'Hide' : 'Show'} ${id === 'confirmPassword' ? 'confirmation password' : 'password'}`}
                 >
-                    {isPasswordVisible ? (
-                        <EyeSlashIcon className="w-5 h-5" />
-                    ) : (
-                        <EyeIcon className="w-5 h-5" />
-                    )}
+                    {isPasswordVisible ? 'Hide' : 'Show'}
                 </button>
             )}
         </div>
@@ -138,8 +134,10 @@ const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string
 };
 
 export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'login' }) => {
-    const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'otp'>(() =>
-        typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'forgot' ? 'forgot' : initialView);
+    const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'otp'>(() => {
+        const requestedView = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('view');
+        return requestedView === 'signup' || requestedView === 'forgot' ? requestedView : initialView;
+    });
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');

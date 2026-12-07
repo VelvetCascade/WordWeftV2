@@ -710,7 +710,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
-    const chapterNumberQuery = /^chapter\s+(\d+)$/.exec(chapterQuery);
+    const chapterNumberQuery = /^(?:chapter\s+|#\s*)?(\d+)$/.exec(chapterQuery);
     const visibleChapters = (book?.chapters || []).filter((chapter, index) =>
         (chapterFilter === 'all' || chapter.status === chapterFilter)
         && (chapterRowTitle(chapter, index).toLocaleLowerCase().includes(chapterQuery)

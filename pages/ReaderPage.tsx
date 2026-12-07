@@ -740,6 +740,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const { trackEvent } = useAnalytics();
 
     const chapter = book?.chapters[currentChapterIndex];
+    const chapterDisplayTitle = chapter?.title?.trim() ? chapter.title
+        : (chapter && chapterContent?.chapterId === chapter.id && chapterContent.chapterTitle?.trim())
+            || (chapter ? `Chapter ${currentChapterIndex + 1}` : '');
     const outlineChapterList = useRef<HTMLElement>(null);
     useLayoutEffect(() => {
         const list = outlineChapterList.current;
@@ -1213,7 +1216,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const handleReportChapter = () => {
         if (!book || !chapter || (currentUser?.id && currentUser.id === book.author.id)) return;
         if (!currentUser) { handleAuthenticate('login'); return; }
-        setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${book.title} — ${chapter.title}` });
+        setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${book.title} — ${chapterDisplayTitle}` });
     };
 
     const handleReturnToStory = () => {
@@ -1478,7 +1481,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     }, [chapterContent?.chapterId, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
 
-    if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapter?.title} />;
+    if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading">
@@ -1495,7 +1498,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (!chapterContent && restrictedChapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title">
-                <p className="reader-sign-in-gate-kicker">{book.title} · {chapter.title}</p>
+                <p className="reader-sign-in-gate-kicker">{book.title} · {chapterDisplayTitle}</p>
                 <h1 id="restricted-chapter-title">This chapter isn’t available to you</h1>
                 <p role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
                 <div className="reader-sign-in-gate-actions">
@@ -1682,7 +1685,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </a></div>
                     <div className="reader-header-chapter">
                         <span>Chapter {currentChapterIndex + 1}{book.chapters.every(item => item.status === 'published') ? ` of ${book.chapters.length}` : ` · ${book.chapters.filter(item => item.status === 'published').length} released`}</span>
-                        <strong>{chapter.title}</strong>
+                        <strong>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
                         <button onClick={event => void handleToggleBookmark(event.currentTarget)} disabled={readerAccountActionPending} className={isBookmarked ? 'reader-action-active' : ''} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
@@ -1736,7 +1739,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             >
                 <div className="reader-chapter-intro">
                     <span>{book.genres[0] && `${book.genres[0]} · `}Chapter {currentChapterIndex + 1}{chapterContent.access !== 'AUTH_REQUIRED' && ` · ${readingEstimateLabel}`}</span>
-                    <h1 ref={chapterHeadingRef} data-reader-skip-target={chapterContent.access !== 'AUTH_REQUIRED' || undefined} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }}>{chapter.title}</h1>
+                    <h1 ref={chapterHeadingRef} data-reader-skip-target={chapterContent.access !== 'AUTH_REQUIRED' || undefined} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }}>{chapterDisplayTitle}</h1>
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
                     ) : (
@@ -2009,7 +2012,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}
                 chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}
-                chapterTitle={chapter.title}
+                chapterTitle={chapterDisplayTitle}
                 paragraphIndex={activeParagraphIndex}
                 originParagraphIndex={discussionOriginPassage}
                 paragraphText={activeParagraphIndex !== null ? maskedPassages[activeParagraphIndex]?.text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
@@ -2081,7 +2084,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <ChapterDisclaimerModal
                 isOpen={isDisclaimerOpen}
                 storyTitle={book.title}
-                chapterTitle={chapter.title}
+                chapterTitle={chapterDisplayTitle}
                 rating={book.ageRating}
                 warnings={[...(book.contentWarnings || []), ...(chapter.contentWarnings || [])].filter((warning, index, all) => all.indexOf(warning) === index)}
                 note={chapter.disclaimerNote || book.customDisclaimer}

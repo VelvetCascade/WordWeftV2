@@ -70,7 +70,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       dismissAction();
     } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
   };
-  return <article className={`community-comment${linked ? " outline outline-2 outline-offset-2 outline-accent" : ""}`} id={`comment-${comment.id}`} tabIndex={-1} aria-label={linked ? 'Linked comment' : undefined}>
+  return <article className={`community-comment focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2${linked ? " outline outline-2 outline-offset-2 outline-accent" : ""}`} id={`comment-${comment.id}`} tabIndex={-1} aria-label={linked ? 'Linked comment' : undefined}>
     {orphan && <p className="community-muted">Reply to an earlier comment{parentLoaded ? <> · <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
       const parent = document.getElementById(`comment-${comment.parentCommentId}`);
       parent?.focus({ preventScroll: true });
@@ -99,10 +99,24 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     api.getComments(post.id, undefined, controller.signal).then(page => { setComments(page.items); setCursor(page.nextCursor); }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [post.id, retry, user?.id]);
-  const loadMore = async () => {
+  const pagedFocus = useRef<{ trigger: HTMLButtonElement; ids: string[]; failed: boolean } | null>(null);
+  const loadMore = async (keyboardTrigger?: HTMLButtonElement) => {
     if (!cursor || more) return;
-    const current = generation.current; setMore(true); setError('');
-    try { const page = await api.getComments(post.id, cursor); if (current === generation.current) { setComments(previous => mergeById(previous, page.items)); setCursor(page.nextCursor); } } catch (err) { if (current === generation.current) setError(communityError(err)); } finally { if (current === generation.current) setMore(false); }
+    const current = generation.current;
+    const known = new Set(comments.map(comment => comment.id));
+    setMore(true); setError('');
+    try {
+      const page = await api.getComments(post.id, cursor);
+      if (current !== generation.current) return;
+      if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: page.items.filter(comment => !known.has(comment.id)).map(comment => comment.id), failed: false };
+      setComments(previous => mergeById(previous, page.items));
+      setCursor(page.nextCursor);
+    } catch (err) {
+      if (current === generation.current) {
+        if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: [], failed: true };
+        setError(communityError(err));
+      }
+    } finally { if (current === generation.current) setMore(false); }
   };
   const added = (comment: CommunityComment) => {
     const delta = commentVisibilityDelta(comments.find(item => item.id === comment.id), comment);
@@ -140,6 +154,18 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center' });
   }, [linkedId, linkedComment, loading, more]);
+  useEffect(() => {
+    const pending = pagedFocus.current;
+    if (!pending || more) return;
+    pagedFocus.current = null;
+    if (document.activeElement !== pending.trigger && document.activeElement !== document.body) return;
+    const section = commentSection.current;
+    const first = pending.ids.map(id => document.getElementById(`comment-${id}`)).find(node => node && section?.contains(node));
+    const target = pending.failed ? section?.querySelector<HTMLElement>(':scope > .community-error button')
+        : first ?? (!cursor ? section?.querySelector<HTMLElement>('#community-conversation') : pending.trigger);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }, [comments, cursor, error, more]);
   const loadedCommentIds = new Set(comments.map(item => item.id));
   return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
     {linkedId && !loading && !more && !error && !linkedComment && <p className="community-locked-note" role="status">
@@ -151,6 +177,8 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
         ? <p className="community-muted">No comments have been posted.</p>
         : <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>
     )}
-    {error && <CommunityError message={error} onRetry={cursor ? loadMore : () => setRetry(value => value + 1)} />}{cursor && !error && <button className="community-button community-load-more" disabled={more} onClick={loadMore}>{more ? 'Loading…' : 'More comments'}</button>}
+    {error && <CommunityError message={error} onRetry={cursor ? () => void loadMore() : () => setRetry(value => value + 1)} />}{cursor && !error && <button type="button" className="community-button community-load-more" aria-disabled={more || undefined} aria-busy={more || undefined} onClick={event => {
+      void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined);
+    }}>{more ? 'Loading…' : 'More comments'}</button>}
   </section>;
 };
