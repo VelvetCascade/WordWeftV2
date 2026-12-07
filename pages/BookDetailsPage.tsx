@@ -30,7 +30,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
-const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: () => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending }) => {
+const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: () => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending, currentChapterLinkRef }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
@@ -40,7 +40,7 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : index + 1}</span>
             <div className="ww-chapter-timeline-content">
                 <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
-                <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(); } }}>{chapterName}</a> : chapterName}</h4>
+                <h4>{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(); } }}>{chapterName}</a> : chapterName}</h4>
                 <div className="ww-chapter-timeline-stats">
                     {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
                         : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" /><span className="sr-only">Likes: </span>{chapter.likesCount.toLocaleString()}</span>}
@@ -470,6 +470,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     }, [activeTab, bookId, reviewsError, reviewsLoading, storyViewerId]);
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
+    const currentChapterLinkRef = useRef<HTMLAnchorElement>(null);
     const reviewEntryScrolled = useRef<string | null>(null);
     useEffect(() => {
         setActiveTab(initialStoryTab());
@@ -923,6 +924,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const releasedChapterCount = book.chapters.filter(chapter => chapter.status === 'published').length;
     const releasedChapterLabel = releasedChapterCount === 0 ? 'No released chapters yet' : `${releasedChapterCount} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
     const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
+    const showContinueChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading && !isFinished && resumeIndex !== null && resumeIndex >= 8;
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
     const storySummary = book.description?.trim() || (book.summary?.trim() ? book.summary : '');
     const showChapterFinder = book.chapters.length > 12;
@@ -1007,7 +1009,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             heading?.focus({ preventScroll: true });
                             heading?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
                         });
-                    }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button></> : <p>No published chapters yet.</p>}</aside>
+                    }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>
+                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" onClick={() => {
+                        if (!matchingChapters.some(({ index }) => index === resumeIndex)) setChapterSearch('');
+                        setActiveTab('Chapters');
+                        requestAnimationFrame(() => {
+                            const chapterLink = currentChapterLinkRef.current;
+                            chapterLink?.focus({ preventScroll: true });
+                            chapterLink?.closest('article')?.scrollIntoView({
+                                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                                block: 'center',
+                            });
+                        });
+                    }}>Show chapter {resumeIndex + 1} in contents<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>No published chapters yet.</p>}</aside>
                 </section>
 
                 {/* Tab Navigation */}
@@ -1077,6 +1091,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             index={i}
                                             progress={chapterProgress}
                                             current={hasStartedReading && !isFinished && resumeIndex === i}
+                                            currentChapterLinkRef={showContinueChapter && resumeIndex === i ? currentChapterLinkRef : undefined}
                                             onRead={() => handleReadChapterClick(i)}
                                             onToggleLike={handleToggleChapterLike}
                                             isLikePending={pendingChapterLikes.has(chapter.id)}
