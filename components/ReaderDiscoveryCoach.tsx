@@ -110,6 +110,8 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
 }) => {
     const [activeNudge, setActiveNudge] = useState<CoachNudge | null>(null);
     const session = useRef<number | null>(null);
+    const focusedTip = useRef<string | null>(null);
+    const expiredTips = useRef(new Set<string>());
     const dismissed = useRef<Set<string>>(new Set());
     const reduceMotion = useReducedMotion();
 
@@ -137,12 +139,13 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
         const timers: number[] = [];
         sessionNudges.forEach((nudge) => {
             const showTimer = window.setTimeout(() => {
-                if (!dismissed.current.has(nudge.id)) setActiveNudge(nudge);
+                if (!focusedTip.current && !dismissed.current.has(nudge.id)) setActiveNudge(nudge);
             }, nudge.delayMs);
             timers.push(showTimer);
 
             const hideTimer = window.setTimeout(() => {
-                setActiveNudge(prev => prev?.id === nudge.id ? null : prev);
+                expiredTips.current.add(nudge.id);
+                if (focusedTip.current !== nudge.id) setActiveNudge(prev => prev?.id === nudge.id ? null : prev);
             }, nudge.delayMs + nudge.durationMs);
             timers.push(hideTimer);
         });
@@ -151,6 +154,7 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
     }, []);
 
     const handleDismiss = (nudgeId: string) => {
+        focusedTip.current = null;
         setActiveNudge(null);
         dismissed.current.add(nudgeId);
         writeOptionalTip(DISMISSED_KEY, JSON.stringify(Array.from(dismissed.current)));
@@ -165,6 +169,12 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
                     animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.95 }}
                     transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 25, stiffness: 300 }}
+                    onFocus={() => { focusedTip.current = activeNudge.id; }}
+                    onBlur={event => {
+                        if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+                        focusedTip.current = null;
+                        if (expiredTips.current.has(activeNudge.id)) setActiveNudge(previous => previous?.id === activeNudge.id ? null : previous);
+                    }}
                     className={`reader-coach-nudge reader-coach-${activeNudge.position}`}
                     style={{
                         position: 'fixed',

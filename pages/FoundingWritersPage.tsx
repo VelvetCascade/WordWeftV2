@@ -91,6 +91,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const keyboardConfirmation = useRef<HTMLButtonElement | null>(null);
   const [chapterFile, setChapterFile] = useState<File | null>(null);
+  // Like the file itself, its confirmation belongs to this page, not the recovered text.
+  const [confirmedFile, setConfirmedFile] = useState<File | null>(null);
+  const chapterFileConfirmed = !!chapterFile && confirmedFile === chapterFile;
   const [chapterFileError, setChapterFileError] = useState('');
   const chapterFileInput = useRef<HTMLInputElement>(null);
   const draftedChapters = Number(form.draftedChapterCount);
@@ -103,7 +106,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const completedSections = [
     !!(form.fullName.trim() && form.email && form.country.trim()),
     !!(form.genre && form.storyTitle.trim() && form.storyDescription.trim() && !synopsisTooLong),
-    !!(chapterFile && form.chaptersConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
+    !!(chapterFileConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
   ];
   const [submitting, setSubmitting] = useState(false);
@@ -137,6 +140,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     if (field === 'draftedChapterCount' || field === 'plannedChapterCount') setPlannedChapterCountError(false);
   };
 
+  const changeChapterConfirmation = (file: File | null) => {
+    setConfirmedFile(file);
+    setReviewing(false);
+    setError('');
+  };
   const applicantNameRef = useRef<HTMLInputElement>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
 
@@ -178,6 +186,12 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
       return;
     }
 
+    if (!chapterFileConfirmed) {
+      setError('Confirm that the selected file contains at least three chapters.');
+      document.getElementById('fw-confirm-chapter-file')?.focus();
+      return;
+    }
+
     if (Number(form.plannedChapterCount) < Number(form.draftedChapterCount)) {
       setError('');
       setPlannedChapterCountError(true);
@@ -202,6 +216,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     try {
       await submitFoundingWriterApplication({
         ...form,
+        chaptersConfirmed: chapterFileConfirmed,
         expectedCompletionPeriod: form.expectedCompletionPeriod as FoundingWriterCompletionPeriod,
         draftedChapterCount: Number(form.draftedChapterCount),
         plannedChapterCount: Number(form.plannedChapterCount),
@@ -347,20 +362,20 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                         setChapterFileError(error);
                         if (error) event.currentTarget.value = '';
                         setChapterFile(error ? null : file);
-                        setField('chaptersConfirmed', false);
+                        changeChapterConfirmation(null);
                       }} /></label>
                       {chapterFileError && <p id="fw-upload-error" className="fw-form-error fw-field-error" role="alert">{chapterFileError}</p>}
                       <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${chapterFileSizeLabel(chapterFile.size)} selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
                       {chapterFile && <button type="button" className="fw-secondary-button w-fit" onClick={event => {
                         setChapterFile(null);
                         setChapterFileError('');
-                        setField('chaptersConfirmed', false);
+                        changeChapterConfirmation(null);
                         if (chapterFileInput.current) {
                           chapterFileInput.current.value = '';
                           if (event.detail === 0) chapterFileInput.current.focus({ preventScroll: true });
                         }
                       }}>Remove selected chapter file</button>}
-                      <div className="fw-confirmations"><label><input required type="checkbox" checked={form.chaptersConfirmed} onChange={event => setField('chaptersConfirmed', event.target.checked)} /><span>I confirm that this file contains at least three chapters.</span></label></div>
+                      <div className="fw-confirmations"><label><input id="fw-confirm-chapter-file" required type="checkbox" checked={chapterFileConfirmed} disabled={!chapterFile} aria-describedby={!chapterFile ? 'fw-upload-help' : undefined} onChange={event => changeChapterConfirmation(event.target.checked ? chapterFile : null)} /><span>{chapterFile ? 'I confirm that this file contains at least three chapters.' : 'Choose a file, then confirm it contains at least three chapters.'}</span></label></div>
                     </div>
                     <label className="fw-field fw-field-wide">Where do you currently publish? <small>Optional</small><input maxLength={300} placeholder="Platform, publication or website" value={form.existingPublishingPlatform} onChange={event => setField('existingPublishingPlatform', event.target.value)} /></label>
                     <label className="fw-field">Chapters already drafted <b>*</b><input required type="number" min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => setField('draftedChapterCount', event.target.value)} /></label>
@@ -389,11 +404,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   setChapterFile(null);
                   setChapterFileError('');
                   if (chapterFileInput.current) chapterFileInput.current.value = '';
-                  setForm(draft => ({ ...draft, chaptersConfirmed: false }));
+                  changeChapterConfirmation(null);
                   setReviewing(false);
                   setPlannedChapterCountError(false);
                   setBlankField(null);
-                }} onDiscard={() => { recovery.discard(); setChapterFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setBlankField(null); }} guest={!currentUser} />
+                }} onDiscard={() => { recovery.discard(); setChapterFile(null); setConfirmedFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setBlankField(null); }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
                   <h3 id="fw-review-heading">Review your application</h3>
                   <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd><dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Synopsis</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.storyDescription}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>

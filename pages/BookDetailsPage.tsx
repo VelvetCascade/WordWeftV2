@@ -707,11 +707,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         goBackOrReplace('/category');
     };
 
+    const signInFromActiveStoryTab = () => {
+        const guide = activeTab === 'Reviews' ? 'reviews' : activeTab === 'Characters' ? 'characters' : activeTab === 'Story Bible' ? 'story-bible' : undefined;
+        onSignInWithStoryReturn(guide);
+    };
+
     const handleToggleLibrary = async () => {
         if (!book) return;
         if (!currentUser) {
-            const guide = activeTab === 'Reviews' ? 'reviews' : activeTab === 'Characters' ? 'characters' : activeTab === 'Story Bible' ? 'story-bible' : undefined;
-            onSignInWithStoryReturn(guide);
+            signInFromActiveStoryTab();
             return;
         }
 
@@ -926,7 +930,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{book.title}</h2>
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
-                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : onSignInWithStoryReturn(activeTab === 'Reviews' ? 'reviews' : undefined)} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
+                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : signInFromActiveStoryTab()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
                         {!storyIsPrivateDraft && <button className="ww-story-header-icon" aria-label="Share this book" onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>}
