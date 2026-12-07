@@ -633,6 +633,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
+    const inlineDiscussionHeading = useRef<HTMLHeadingElement>(null);
+    const inlineDiscussionResults = useRef<HTMLDivElement>(null);
+    const inlineDiscussionRetry = useRef<HTMLButtonElement>(null);
+    const pendingInlineRetry = useRef<{ scope: string; settled: number } | null>(null);
     const [commentsSettled, setCommentsSettled] = useState(0);
     const [activeParagraphIndex, setActiveParagraphIndex] = useState<number | null>(null);
     const [discussionOriginPassage, setDiscussionOriginPassage] = useState<number | null>(null);
@@ -806,6 +810,23 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const commentsScope = JSON.stringify([bookId, chapter?.id]);
     const discussionCount = comments.length > 0 || confirmedCommentsScope === commentsScope ? comments.length : null;
     const discussionLoading = commentsLoading || (!commentsError && confirmedCommentsScope !== commentsScope);
+    const retryInlineDiscussion = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (event.detail === 0) {
+            pendingInlineRetry.current = { scope: commentsScope, settled: commentsSettled };
+            inlineDiscussionResults.current?.focus({ preventScroll: true });
+        } else pendingInlineRetry.current = null;
+        setCommentsRefresh(value => value + 1);
+    };
+    useLayoutEffect(() => {
+        const pending = pendingInlineRetry.current;
+        if (!pending) return;
+        if (pending.scope !== commentsScope) { pendingInlineRetry.current = null; return; }
+        if (discussionLoading || commentsSettled <= pending.settled) return;
+        pendingInlineRetry.current = null;
+        if (document.activeElement !== inlineDiscussionResults.current) return;
+        const target = commentsError ? inlineDiscussionRetry.current : inlineDiscussionHeading.current;
+        target?.focus();
+    }, [commentsScope, commentsError, commentsSettled, discussionLoading]);
     activeChapterRef.current = chapter?.id;
     useEffect(() => {
         readerMountedRef.current = true;
@@ -2061,7 +2082,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {/* Discussion Section (Bottom) */}
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
                 <div className="reader-discussion-head flex items-center justify-between mb-8">
-                    <h2 className="font-sans text-2xl font-bold dark:text-dark-text-rich">
+                    <h2 ref={inlineDiscussionHeading} tabIndex={-1} className="font-sans text-2xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                         Chapter Discussion {discussionCount !== null && <span className="text-base font-normal text-gray-500">({discussionCount})</span>}
                     </h2>
                     <button
@@ -2072,8 +2093,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </button>
                 </div>
 
-                <div className="space-y-6">
-                    {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" onClick={() => setCommentsRefresh(value => value + 1)}>Retry comments</button></div>}
+                <div ref={inlineDiscussionResults} tabIndex={-1} className="space-y-6">
+                    {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button ref={inlineDiscussionRetry} type="button" onClick={retryInlineDiscussion}>Retry comments</button></div>}
                     {discussionLoading && <p role="status">Loading comments…</p>}
                     {comments.filter(c => !c.parentId).length === 0 && !commentsError && !discussionLoading ? (
                         <p className="text-center text-gray-500 py-8">No discussions yet.</p>
