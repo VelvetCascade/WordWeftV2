@@ -17,9 +17,10 @@ interface ConnectionsModalProps {
     viewerId?: string;
     onSignIn?: () => void;
     onOwnUnfollow?: (targetId: string) => void;
+    onOpenProfile?: () => void;
 }
 
-export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onOwnUnfollow, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onOwnUnfollow, onOpenProfile, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
@@ -143,6 +144,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
                                         event.preventDefault();
                                         onClose();
+                                        onOpenProfile?.();
                                         navigatePath(event.currentTarget.getAttribute('href')!);
                                     }}>
                                         <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />

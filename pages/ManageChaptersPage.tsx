@@ -50,6 +50,8 @@ const BOOK_CATEGORIES = [
     'Journal', 'Guide', 'Other'
 ];
 
+const STORY_DETAILS_NAVIGATION_LOCK = 'Save or discard your story detail changes before leaving.';
+
 const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book; currentUserDateOfBirth?: string; onUpdate: (updates: Partial<Book>) => Promise<void> }> = ({ isOpen, onClose, book, currentUserDateOfBirth, onUpdate }) => {
     const [title, setTitle] = useState(book.title);
     const [titleError, setTitleError] = useState(false);
@@ -75,6 +77,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [saveError, setSaveError] = useState('');
     const [discardDestination, setDiscardDestination] = useState<'close' | 'profile' | null>(null);
     const unlockDetails = useRef<(() => void) | null>(null);
+    const [navigationReminder, setNavigationReminder] = useState(false);
     const parsedTags = tags === (book.tags || []).join(', ') ? book.tags || [] : tags.split(',').map(tag => tag.trim()).filter(Boolean);
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
     const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: book.tags || [], coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
@@ -83,15 +86,21 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
     useEffect(() => {
         if (!isOpen || !isDirty) return;
-        const unlock = lockNavigation('Save or discard your story detail changes before leaving.');
+        const unlock = lockNavigation(STORY_DETAILS_NAVIGATION_LOCK);
         unlockDetails.current = unlock;
+        const explain = (event: Event) => {
+            if ((event as CustomEvent<string>).detail === STORY_DETAILS_NAVIGATION_LOCK) setNavigationReminder(true);
+        };
+        window.addEventListener('wordweft:navigation-blocked', explain);
         return () => {
+            window.removeEventListener('wordweft:navigation-blocked', explain);
             if (unlockDetails.current === unlock) {
                 unlockDetails.current = null;
                 unlock();
             }
         };
     }, [isOpen, isDirty]);
+    useEffect(() => { if (!isOpen || !isDirty) setNavigationReminder(false); }, [isOpen, isDirty]);
     const openProfileSettings = () => {
         const unlock = unlockDetails.current;
         unlockDetails.current = null;
@@ -207,6 +216,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} aria-label="Close story details"><XMarkIcon className="w-6 h-6 text-gray-500" /></button>
                 </div>
                 <div className="p-6 overflow-y-auto">
+                    {isDirty && navigationReminder && <p className="ww-planning-help mb-4 font-semibold" role="status">Story details stayed open to protect your edits. Save your changes, or close this window and choose whether to discard them.</p>}
                     <form id="edit-book-form" onSubmit={handleSave}><fieldset disabled={isSaving} className="ww-pending-fields space-y-4">
                         <div>
                             <label htmlFor="story-details-name" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Title</label>

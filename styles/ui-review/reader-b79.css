@@ -1,5 +1,5 @@
 /* A reader who has followed the writer sees a status, not a second link. */
-.reader-experience.reader-v2 .reader-ending-context > button:disabled {
+.reader-experience.reader-v2 .reader-ending-context > button:is(:disabled, [aria-disabled="true"]) {
   padding-inline: 12px;
   border: 1px solid var(--reader-line);
   border-radius: 8px;

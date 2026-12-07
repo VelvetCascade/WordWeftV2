@@ -1,5 +1,5 @@
 import '../styles/account-v2.css';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Book, User } from '../types';
 import { BookCard } from '../components/BookCard';
 import { Footer } from '../components/Footer';
@@ -19,7 +19,8 @@ import {
 import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ConnectionsModal } from '../components/ConnectionsModal';
 import { ResilientImage } from '../components/ResilientImage';
-import { navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { readOptionalValue } from '../utils/optionalStorage';
 import { countLabel, profileWebsiteLink } from '../utils/profilePresentation';
 import * as api from '../api/client';
@@ -30,7 +31,8 @@ const StatCard: React.FC<{
     label: string;
     subLabel?: string;
     onClick?: () => void;
-}> = ({ icon, value, label, subLabel, onClick }) => {
+    buttonRef?: React.Ref<HTMLButtonElement>;
+}> = ({ icon, value, label, subLabel, onClick, buttonRef }) => {
     const content = (
         <>
             <div>
@@ -45,7 +47,7 @@ const StatCard: React.FC<{
     );
     const className = `ww-profile-stat-card h-full w-full rounded-2xl bg-background p-6 text-left dark:bg-dark-surface-alt ${onClick ? 'cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-dark-surface' : ''}`;
     return onClick
-        ? <button type="button" className={className} onClick={onClick}>{content}</button>
+        ? <button ref={buttonRef} type="button" className={className} onClick={onClick}>{content}</button>
         : <div className={className}>{content}</div>;
 };
 
@@ -59,7 +61,30 @@ const formatReadingTime = (minutes: number) => {
 export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: string) => void }> = ({ user, onOwnUnfollow }) => {
     const [writtenBooks, setWrittenBooks] = useState<Book[]>([]);
     const [portfolioLoading, setPortfolioLoading] = useState(true);
-    const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
+    type ConnectionList = 'followers' | 'following';
+    const [restoredConnections] = useState<ConnectionList | null>(() => {
+        if (typeof window === 'undefined' || window.location.pathname !== '/profile' || !isCurrentHistoryTraversal()) return null;
+        const saved = readHistoryState().wordWeftOwnConnections;
+        return saved?.viewerId === user.id && (saved.list === 'followers' || saved.list === 'following') ? saved.list : null;
+    });
+    const [connectionList, setConnectionList] = useState<{ viewerId: string; list: ConnectionList } | null>(
+        () => restoredConnections ? { viewerId: user.id, list: restoredConnections } : null,
+    );
+    const connectionModalType = connectionList?.viewerId === user.id ? connectionList.list : null;
+    const followersTrigger = useRef<HTMLButtonElement>(null);
+    const followingTrigger = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        // Give the ordinary dialog focus trap a real return target on a newly restored page.
+        if (restoredConnections && document.activeElement === document.body) {
+            (restoredConnections === 'followers' ? followersTrigger : followingTrigger).current?.focus({ preventScroll: true });
+        }
+    }, [restoredConnections]);
+    useEffect(() => {
+        if (window.location.pathname === '/profile' && readHistoryState().wordWeftOwnConnections?.viewerId === user.id) {
+            updateHistoryState({ wordWeftOwnConnections: undefined });
+        }
+    }, [user.id]);
+    const setConnectionModalType = (list: ConnectionList | null) => setConnectionList(list ? { viewerId: user.id, list } : null);
     const [isShareOpen, setIsShareOpen] = useState(false);
     const [profileLoadError, setProfileLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -133,8 +158,8 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                         <StatCard icon={<TrophyIcon className="h-6 w-6" />} value={user.stats?.readerLevel || 'Novice'} label="Reader rank" subLabel="Based on words read" />
                         <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes || 0)} label="Time reading" />
                         <StatCard icon={<DocumentPlusIcon className="h-6 w-6" />} value={(user.stats?.totalWordsRead || 0).toLocaleString()} label="Words read" />
-                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={user.followersCount || 0} label={(user.followersCount || 0) === 1 ? "Follower" : "Followers"} onClick={() => setConnectionModalType('followers')} />
-                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={user.followingCount || 0} label="Following" onClick={() => setConnectionModalType('following')} />
+                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={user.followersCount || 0} label={(user.followersCount || 0) === 1 ? "Follower" : "Followers"} buttonRef={followersTrigger} onClick={() => setConnectionModalType('followers')} />
+                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={user.followingCount || 0} label="Following" buttonRef={followingTrigger} onClick={() => setConnectionModalType('following')} />
                     </div>
                 </div>
             </header>
@@ -154,7 +179,11 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                 </section>}
             </main>
 
-            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} />
+            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} onOpenProfile={() => {
+                if (connectionModalType && window.location.pathname === '/profile') {
+                    updateHistoryState({ wordWeftOwnConnections: { viewerId: user.id, list: connectionModalType } });
+                }
+            }} />
             <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} />
             <Footer />
         </div>

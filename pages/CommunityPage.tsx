@@ -28,6 +28,7 @@ const readCommunityFormat = (): PostType | '' => {
 const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circleSlug, query = '' }) => {
   const { user, requireAuth } = useCommunitySession();
   const [circles, setCircles] = useState<Circle[]>([]);
+  const [directoryViewer, setDirectoryViewer] = useState<string | null | undefined>(undefined);
   const [loadingCircles, setLoadingCircles] = useState(true);
   const [me, setMe] = useState<CommunityMe | null>(null);
   const [permissionViewerId, setPermissionViewerId] = useState<string | null>(null);
@@ -44,6 +45,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [publishedPostId, setPublishedPostId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const viewerId = user?.id;
+  const directoryConfirmed = directoryViewer === (viewerId ?? null) && !loadingCircles && !error;
   const [deskRequest, setDeskRequest] = useState(() => readCommunityDesk(viewerId));
   const canUseDesk = !!viewerId && permissionViewerId === viewerId && !!me?.canModerate;
   const moderating = canUseDesk && deskRequest?.viewerId === viewerId && deskRequest?.path === communityJourneyPath();
@@ -70,7 +72,11 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const initialType = Object.prototype.hasOwnProperty.call(POST_LABELS, desiredType) ? desiredType : 'UPDATE';
   useEffect(() => {
     const controller = new AbortController(); setLoadingCircles(true); setError('');
-    api.getCircles(controller.signal).then(setCircles).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoadingCircles(false); });
+    api.getCircles(controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      setCircles(result);
+      setDirectoryViewer(viewerId ?? null);
+    }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoadingCircles(false); });
     return () => controller.abort();
   }, [user?.id, retry]);
   useEffect(() => {
@@ -122,10 +128,12 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     </header>
     <div className="community-layout">
       <aside className="community-left">
-        {user && <><div className="community-side-heading"><h2>Your circles</h2><span>{circles.filter(item => item.joined).length}</span></div>
-        <nav className="community-circle-nav" aria-label="Your circles">{loadingCircles ? <p className="community-muted">Loading circles…</p> : circles.filter(item => item.joined).map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span>{item.name}<small>{item.memberCount.toLocaleString()} {item.memberCount === 1 ? 'member' : 'members'}</small></span><ArrowUpRight size={13} /></a>)}{!loadingCircles && !circles.some(item => item.joined) && <p className="community-muted">Join a circle to make its conversations part of your feed.</p>}</nav></>}
-        <div className="community-side-heading"><h2>Explore circles</h2><span>{circles.filter(item => !item.joined).length}</span></div>
-        <nav className="community-circle-nav" aria-label="Explore circles">{loadingCircles ? <p className="community-muted">Loading circles…</p> : circles.filter(item => !item.joined).map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span>{item.name}<small>{item.memberCount.toLocaleString()} {item.memberCount === 1 ? 'member' : 'members'}</small></span><ArrowUpRight size={13} /></a>)}</nav>
+        {user && <><div className="community-side-heading"><h2>Your circles</h2>{directoryConfirmed && <span>{circles.filter(item => item.joined).length}</span>}</div>
+        <nav className="community-circle-nav" aria-label="Your circles">{directoryConfirmed && circles.filter(item => item.joined).map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span>{item.name}<small>{item.memberCount.toLocaleString()} {item.memberCount === 1 ? 'member' : 'members'}</small></span><ArrowUpRight size={13} /></a>)}{directoryConfirmed && !circles.some(item => item.joined) && <p className="community-muted">Join a circle to make its conversations part of your feed.</p>}</nav></>}
+        <div className="community-side-heading"><h2>Explore circles</h2>{directoryConfirmed && <span>{circles.filter(item => !item.joined).length}</span>}</div>
+        <nav className="community-circle-nav" aria-label="Explore circles">{!directoryConfirmed ? <p className="community-muted">{error ? 'Circle list unavailable. Use Try again beside the feed.' : 'Loading circles…'}</p>
+          : circles.length === 0 ? <p className="community-muted">No circles are listed yet.</p>
+          : circles.filter(item => !item.joined).map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span>{item.name}<small>{item.memberCount.toLocaleString()} {item.memberCount === 1 ? 'member' : 'members'}</small></span><ArrowUpRight size={13} /></a>)}</nav>
         <div className="community-sidebar-footer"><button type="button" onClick={() => { document.querySelector('[aria-label="Explore circles"]')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); }}>Explore circles <ArrowUpRight size={15} /></button><a href="/safety">Community guidelines <ArrowUpRight size={13} /></a><p>A little kindness makes a better story.</p></div>
       </aside>
       <div className="community-main">
