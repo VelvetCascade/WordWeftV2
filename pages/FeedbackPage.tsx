@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -41,6 +41,29 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
     }} onClick={event => remove(tag, index, event)}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={missingIdea ? "feedback-feature-unsaved" : undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
+type FeedbackReceipt = 'pending' | 'sent' | 'failed';
+const feedbackReceipts = new Map<string, FeedbackReceipt>();
+const feedbackReceiptListeners = new Set<() => void>();
+const subscribeFeedbackReceipts = (listener: () => void) => {
+    feedbackReceiptListeners.add(listener);
+    return () => { feedbackReceiptListeners.delete(listener); };
+};
+const feedbackReceiptKey = (owner: string | null) => {
+    if (typeof window === 'undefined' || window.location.pathname !== '/feedback') return null;
+    const entryId = readHistoryState().wordWeftEntryId;
+    return entryId ? JSON.stringify([entryId, owner]) : null;
+};
+const updateFeedbackReceipt = (key: string, status: FeedbackReceipt) => {
+    if (!feedbackReceipts.has(key) && feedbackReceipts.size >= 24) {
+        const settled = [...feedbackReceipts].find(([, value]) => value !== 'pending')?.[0];
+        if (!settled) return false;
+        feedbackReceipts.delete(settled);
+    }
+    feedbackReceipts.set(key, status);
+    for (const listener of feedbackReceiptListeners) listener();
+    return true;
+};
+
 export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwner }) => {
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('support', 'feedback_view'); }, []);
@@ -67,12 +90,20 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
     const [openThoughts, setOpenThoughts] = useState(() => textDraft('openThoughts'));
     const [contactPermission, setContactPermission] = useState(initialDraft.contactPermission === true);
     const [contactEmail, setContactEmail] = useState(() => textDraft('contactEmail'));
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitted, setSubmitted] = useState(false);
+    const [localSubmitting, setLocalSubmitting] = useState(false);
+    const [localSubmitted, setLocalSubmitted] = useState(false);
+    const receiptKey = feedbackReceiptKey(draftOwner);
+    const receipt = useSyncExternalStore(subscribeFeedbackReceipts, () => receiptKey ? feedbackReceipts.get(receiptKey) : undefined, () => undefined);
+    const isSubmitting = receiptKey ? receipt === 'pending' : localSubmitting;
+    const submitted = receiptKey ? receipt === 'sent' : localSubmitted;
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
-        if (submitted) confirmationHeading.current?.focus();
-    }, [submitted]);
+        if (!submitted) return;
+        if (feedbackReceiptKey(draftOwner) === receiptKey && readHistoryState().wordWeftFeedback?.owner === draftOwner) {
+            updateHistoryState({ wordWeftFeedback: undefined });
+        }
+        confirmationHeading.current?.focus();
+    }, [submitted, draftOwner, receiptKey]);
     const [incidentId] = useState(latestSupportIncident);
     const [includeIncident, setIncludeIncident] = useState(false);
     const [error, setError] = useState('');
@@ -111,7 +142,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (isSubmitting) return;
+        if (isSubmitting || (receiptKey && feedbackReceipts.get(receiptKey) === 'pending')) return;
         const typedIdea = featureIdea.trim();
         if (typedIdea && !missingFeatures.some(idea => idea.toLowerCase() === typedIdea.toLowerCase())) {
             setMissingIdea(true);
@@ -130,17 +161,25 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             return;
         }
         setShowMinimumResponse(false);
-        setError(''); setIsSubmitting(true);
+        if (receiptKey && !updateFeedbackReceipt(receiptKey, 'pending')) {
+            setError('Other feedback is still sending. Wait before trying again.');
+            return;
+        }
+        setError('');
+        if (!receiptKey) setLocalSubmitting(true);
         try {
             await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${sendsPerformanceDetails ? performanceDetails : ''}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
-            if (readHistoryState().wordWeftFeedback?.owner === draftOwner) updateHistoryState({ wordWeftFeedback: undefined });
-            setSubmitted(true);
-            window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            if (receiptKey) updateFeedbackReceipt(receiptKey, 'sent');
+            else setLocalSubmitted(true);
+            if (feedbackReceiptKey(draftOwner) === receiptKey) {
+                window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            }
         } catch (failure) {
+            if (receiptKey) updateFeedbackReceipt(receiptKey, 'failed');
             focusError.current = trigger;
             setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again.');
         }
-        finally { setIsSubmitting(false); }
+        finally { if (!receiptKey) setLocalSubmitting(false); }
     };
 
     return <div className="wv-support">
@@ -167,7 +206,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                     <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                     </fieldset>
                     {showMinimumResponse && !hasFeedback && <p ref={minimumResponseNotice} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">Answer at least one question about WordWeft before sending.</p>}
-                    {error && <p ref={errorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
+                    {(error || receipt === 'failed') && <p ref={errorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error || 'Your feedback wasn’t sent. Your answers are still here.'}</p>}
                     <div className="wv-feedback-submit"><p className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" onClick={event => {
                         // Enter in a single-line answer can implicitly click this button,
                         // even while an input method is still selecting a word.

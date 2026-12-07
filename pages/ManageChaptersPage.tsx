@@ -232,6 +232,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             }}
                             label="Book Cover"
                             fallbackUrl="/images/unchosen-story-cover.svg"
+                            disclosePreviewFailure
                             aspectRatio={2/3}
                             cropShape="rect"
                             onBusyChange={setIsCoverUploading}
