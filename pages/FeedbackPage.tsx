@@ -128,6 +128,17 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
         [otherFeature, whatFeltGood, whatWasFrustrating, usageWhy, openThoughts, ...missingFeatures].some(value => value.trim()) ||
         (includeIncident && incidentId));
     const ratingLabels = ['Very confusing', 'Somewhat confusing', 'Neutral', 'Easy to use', 'Extremely smooth'];
+    const ratingKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
+        const count = ratingLabels.length;
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1
+            : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? (index + 1) % count
+            : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? (index + count - 1) % count : -1;
+        if (next < 0) return;
+        event.preventDefault();
+        setOverallRating(next + 1);
+        ratingButtons.current[next]?.focus();
+    };
 
     useEffect(() => {
         if (window.location.pathname !== '/feedback' || submitted) return;
@@ -191,7 +202,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                 <form className="wv-feedback-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
                     <fieldset disabled={isSubmitting} className="m-0 min-w-0 border-0 p-0">
                     <Group number={1} title="What describes you best?"><Options name="userType" choices={[["writer", "Mainly a writer"], ["reader", "Mainly a reader"], ["both", "Both"]]} value={userType} onChange={setUserType} /></Group>
-                    <Group number={2} title="Overall experience" subtitle="How would you rate your experience so far?"><div className="wv-feedback-rating" role="group" aria-label="Overall experience rating">{ratingLabels.map((label, index) => <button key={label} ref={element => { ratingButtons.current[index] = element; }} type="button" aria-pressed={overallRating === index + 1} aria-label={`${index + 1}: ${label}`} className={overallRating === index + 1 ? 'is-selected' : ''} onClick={() => setOverallRating(index + 1)}>{index + 1}</button>)}</div><div className="wv-feedback-rating-labels"><span>{ratingLabels[0]}</span><span>{ratingLabels[4]}</span></div><p className="ww-feedback-selected-rating m-0 text-center text-xs font-semibold" aria-live="polite">{overallRating > 0 ? `Selected: ${overallRating} of 5. ${ratingLabels[overallRating - 1]}` : ''}</p>{overallRating > 0 && <button type="button" className="wv-button mx-auto" onClick={event => {
+                    <Group number={2} title="Overall experience" subtitle="How would you rate your experience so far?"><div className="wv-feedback-rating" role="radiogroup" aria-label="Overall experience rating">{ratingLabels.map((label, index) => <button key={label} ref={element => { ratingButtons.current[index] = element; }} type="button" role="radio" aria-checked={overallRating === index + 1} tabIndex={index === Math.max(0, overallRating - 1) ? 0 : -1} aria-label={`${index + 1}: ${label}`} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${overallRating === index + 1 ? 'is-selected' : ''}`} onKeyDown={event => ratingKeyDown(event, index)} onClick={() => setOverallRating(index + 1)}>{index + 1}</button>)}</div><div className="wv-feedback-rating-labels"><span>{ratingLabels[0]}</span><span>{ratingLabels[4]}</span></div><p className="ww-feedback-selected-rating m-0 text-center text-xs font-semibold" aria-live="polite">{overallRating > 0 ? `Selected: ${overallRating} of 5. ${ratingLabels[overallRating - 1]}` : ''}</p>{overallRating > 0 && <button type="button" className="wv-button mx-auto" onClick={event => {
                         if (event.currentTarget === document.activeElement) ratingButtons.current[overallRating - 1]?.focus();
                         setOverallRating(0);
                     }}>Clear rating</button>}</Group>
