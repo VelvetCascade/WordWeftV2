@@ -57,19 +57,22 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
 
 const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void; hoverRating: number; setHoverRating: (r: number) => void; disabled?: boolean }> = ({ rating, setRating, hoverRating, setHoverRating, disabled = false }) => {
     return (
-        <div role="group" aria-label="Your star rating" className="flex flex-wrap items-center gap-y-1" onMouseLeave={() => setHoverRating(0)}>
+        <div role="radiogroup" aria-label="Your star rating" className="flex flex-wrap items-center gap-y-1" onMouseLeave={() => setHoverRating(0)}>
             {[...Array(5)].map((_, i) => {
                 const starValue = i + 1;
                 return (
                     <button
                         type="button"
                         key={starValue}
+                        role="radio"
+                        tabIndex={starValue === (rating || 1) ? 0 : -1}
                         disabled={disabled}
                         onClick={() => setRating(starValue)}
                         onKeyDown={event => {
                             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                            const next = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? Math.min(5, starValue + 1)
-                                : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? Math.max(1, starValue - 1) : null;
+                            const next = event.key === 'Home' ? 1 : event.key === 'End' ? 5
+                                : event.key === 'ArrowRight' || event.key === 'ArrowUp' ? starValue % 5 + 1
+                                : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? (starValue + 3) % 5 + 1 : null;
                             if (next === null) return;
                             event.preventDefault();
                             setHoverRating(0);
@@ -77,9 +80,9 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
                             event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.ww-review-star-button')[next - 1]?.focus();
                         }}
                         onMouseEnter={() => { if (!disabled) setHoverRating(starValue); }}
-                        className="ww-review-star-button"
+                        className="ww-review-star-button rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         aria-label={`Rate ${starValue} out of 5 stars`}
-                        aria-pressed={rating === starValue}
+                        aria-checked={rating === starValue}
                     >
                         <StarIcon className={`w-6 h-6 transition-colors ${starValue <= ((!disabled && hoverRating) || rating) ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
                     </button>
@@ -309,7 +312,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // the viewer's access should reload the story's account-specific data.
     const bookAccessKey = JSON.stringify([bookId, currentUser?.id ?? null, currentUser?.dateOfBirth ?? null, currentUser?.allowMatureContent ?? false]);
     const [loadedBookAccessKey, setLoadedBookAccessKey] = useState<string | null>(null);
-    const [releaseCheck, setReleaseCheck] = useState<{ scope: string; status: 'pending' | 'failed' | 'checked' | 'new' } | null>(null);
+    const [releaseCheck, setReleaseCheck] = useState<{ scope: string; status: 'pending' | 'failed' | 'checked' | 'new'; firstNewChapterId?: string } | null>(null);
     const releaseRequest = useRef<symbol | null>(null);
     const releaseScope = JSON.stringify([bookAccessKey, loadAttempt]);
     const currentReleaseCheck = releaseCheck?.scope === releaseScope ? releaseCheck.status : null;
@@ -324,7 +327,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             const fresh = await api.getBookById(bookId);
             if (releaseRequest.current !== request) return;
             if (!fresh || fresh.id !== bookId || !Array.isArray(fresh.chapters)) throw new Error('Chapter list unavailable');
-            const newRelease = fresh.chapters.some(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
+            const newRelease = fresh.chapters.find(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
             setBook(previous => {
                 if (previous?.id !== bookId) return previous;
                 const known = new Map(previous.chapters.map(chapter => [chapter.id, chapter]));
@@ -337,7 +340,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     }),
                 };
             });
-            setReleaseCheck({ scope: releaseScope, status: newRelease ? 'new' : 'checked' });
+            setReleaseCheck({ scope: releaseScope, status: newRelease ? 'new' : 'checked', firstNewChapterId: newRelease?.id });
         } catch {
             if (releaseRequest.current === request) setReleaseCheck({ scope: releaseScope, status: 'failed' });
         } finally {
@@ -921,6 +924,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         ? `/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(openingChapter.id)}`
         : null;
     const checkingReadingPlace = !!currentUser && resumeIndex !== null && readingPlaceStatus === 'checking';
+    const firstNewChapterIndex = currentReleaseCheck === 'new' && releaseCheck?.firstNewChapterId
+        ? book.chapters.findIndex(chapter => chapter.id === releaseCheck.firstNewChapterId && chapter.status === 'published') : -1;
+    const firstNewChapter = firstNewChapterIndex >= 0 ? book.chapters[firstNewChapterIndex] : undefined;
     const releasedChapterCount = book.chapters.filter(chapter => chapter.status === 'published').length;
     const releasedChapterLabel = releasedChapterCount === 0 ? 'No released chapters yet' : `${releasedChapterCount} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
     const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
@@ -997,6 +1003,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || currentReleaseCheck) && <div className="mb-4">
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
                             <p className="mt-2 text-sm" role="status">{currentReleaseCheck === 'pending' ? 'Checking the latest chapter list.' : currentReleaseCheck === 'failed' ? 'Couldn’t check for new chapters. Your previous chapter list is still shown.' : currentReleaseCheck === 'new' ? 'The chapter list now includes a new release.' : currentReleaseCheck === 'checked' ? 'Chapter list checked. No new release was found.' : ''}</p>
+                            {firstNewChapter && <a className="mt-2 inline-flex min-h-11 items-center break-words font-semibold underline" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(firstNewChapter.id)}`} onClick={event => {
+                                if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                event.preventDefault();
+                                handleReadChapterClick(firstNewChapterIndex);
+                            }}>Read new chapter {firstNewChapterIndex + 1}{firstNewChapter.title?.trim() ? `: ${firstNewChapter.title.trim()}` : ''}</a>}
                         </div>}
                         {(book.contentWarnings?.length > 0 || book.customDisclaimer) && <div className="book-content-guidance"><strong>Content guidance</strong>{book.contentWarnings?.length > 0 && <div className="content-warning-list">{book.contentWarnings.map(warning => <span key={warning}>{warningLabel(warning)}</span>)}</div>}{book.customDisclaimer && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{book.customDisclaimer}</p>}</div>}
                         <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
