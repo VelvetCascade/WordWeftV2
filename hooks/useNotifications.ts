@@ -11,6 +11,7 @@ interface UseNotificationsReturn {
     isLoading: boolean;
     error: string;
     hasMore: boolean;
+    loadMoreError: boolean;
     toastNotification: AppNotification | null;
     loadMore: () => void;
     markAsRead: (id: string) => void;
@@ -26,6 +27,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const [unreadCountStatus, setUnreadCountStatus] = useState<'loading' | 'known' | 'unavailable'>('loading');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [loadMoreError, setLoadMoreError] = useState(false);
     const [hasMore, setHasMore] = useState(true);
     const [page, setPage] = useState(0);
     const [toastNotification, setToastNotification] = useState<AppNotification | null>(null);
@@ -69,6 +71,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         notificationsRequestRef.current = true;
         setIsLoading(true);
         setError('');
+        setLoadMoreError(false);
         try {
             const data = await api.getNotifications(pageNum, 20);
             if (generation !== generationRef.current) return;
@@ -81,7 +84,10 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             setHasMore(data.hasNext);
             setPage(pageNum);
         } catch (e) {
-            if (generation === generationRef.current) setError('Notifications could not be loaded. Please try again.');
+            if (generation === generationRef.current) {
+                setLoadMoreError(append);
+                setError('Notifications could not be loaded. Please try again.');
+            }
         } finally {
             if (generation === generationRef.current) { notificationsRequestRef.current = false; setIsLoading(false); }
         }
@@ -91,6 +97,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     useEffect(() => {
         stateOwnerRef.current = identity;
         notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
+        setLoadMoreError(false);
         setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setUnreadCountStatus('loading'); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
@@ -237,6 +244,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         isLoading,
         error,
         hasMore,
+        loadMoreError: belongsToAccount && loadMoreError,
         toastNotification: belongsToAccount ? toastNotification : null,
         loadMore,
         markAsRead,

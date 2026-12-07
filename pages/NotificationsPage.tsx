@@ -23,6 +23,7 @@ interface NotificationsPageProps {
     unreadCount: number;
     unreadCountStatus: 'loading' | 'known' | 'unavailable';
     hasMore: boolean;
+    loadMoreError: boolean;
     onLoadMore: () => void;
     isLoading: boolean;
     error: string;
@@ -105,7 +106,7 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
-    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, onLoadMore, isLoading, error, onRetry,
+    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, onLoadMore, isLoading, error, onRetry,
 }) => {
     const viewerId = currentUser?.id;
     const [view, setView] = useState(() => restoreNotificationView(viewerId));
@@ -290,7 +291,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     </div>
                 )}
 
-                {error && (
+                {error && (!loadMoreError || error !== 'Notifications could not be loaded. Please try again.') && (
                     <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
                         <span>{error}</span>
                         <button type="button" onClick={onRetry} className="font-bold underline">Try again</button>
@@ -340,7 +341,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                 </div>
                 {/* Notification List */}
-                {(!error || filtered.length > 0) && <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
+                {(!error || loadMoreError || filtered.length > 0) && <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
                     {filtered.length === 0 ? activeFilter === 'UNREAD' && isMarkingAllRead ? (
                         <p className="px-5 py-10 text-center text-sm text-text-body dark:text-dark-text-body" role="status">Marking your unread notifications as read…</p>
                     ) : isLoading ? (
@@ -435,6 +436,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     )}
 
                     {/* Load More */}
+                    {loadMoreError && <p role="alert" className="border-t border-danger/30 bg-danger/5 px-4 py-3 text-center text-sm text-danger">Older notifications could not be loaded. Your search and filters are unchanged.</p>}
                     {hasMore && (
                         <button
                             onClick={event => {
@@ -449,7 +451,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             disabled={isLoading}
                             className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                         >
-                            {isLoading ? 'Loading...' : filtered.length ? 'Load more' : 'Load older notifications'}
+                            {isLoading ? 'Loading...' : loadMoreError ? 'Retry loading older notifications' : filtered.length ? 'Load more' : 'Load older notifications'}
                         </button>
                     )}
                 </div>}

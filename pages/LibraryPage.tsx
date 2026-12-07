@@ -353,12 +353,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const searchable = normalizeLibrarySearch([book.title, book.author.name, ...(book.genres ?? [])].join(' '));
         return searchWords.every(word => searchable.includes(word));
     }).map(book => book.id)) : null, [booksByView.all, searchWords]);
+    const progressSortUnavailable = isProgressLoading || !!loadError;
+    const displaySort = progressSortUnavailable && sort === 'progress' ? 'recent' : sort;
     const filteredBooks = useMemo(() => {
         const selected = booksByView[activeView];
         const filtered = matchingShelfIds ? selected.filter(book => matchingShelfIds.has(book.id)) : selected;
         return [...filtered].sort((left, right) => {
-            if (sort === 'title') return left.title.localeCompare(right.title);
-            if (sort === 'progress') return right.progress - left.progress;
+            if (displaySort === 'title') return left.title.localeCompare(right.title);
+            if (displaySort === 'progress') return right.progress - left.progress;
             const leftAdded = new Date(left.addedDate ?? '').getTime();
             const rightAdded = new Date(right.addedDate ?? '').getTime();
             const leftKnown = Number.isFinite(leftAdded);
@@ -366,7 +368,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
             return leftKnown && rightKnown ? rightAdded - leftAdded : 0;
         });
-    }, [booksByView, activeView, matchingShelfIds, sort]);
+    }, [booksByView, activeView, matchingShelfIds, displaySort]);
 
     const listFilters = JSON.stringify([activeShelfId, activeView, query, sort]);
     const previousListFilters = React.useRef(listFilters);
@@ -506,7 +508,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {loadError && <div role="alert" className="ww-library-error"><span>{loadError}</span><button type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button></div>}
                 {actionError && <div role="alert" className="ww-library-error"><span>{actionError}</span><button type="button" onClick={() => setActionError('')}>Dismiss</button></div>}
                 <nav className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span aria-label={view.id !== 'all' && loadError ? "Count unavailable" : undefined}>{view.id === 'all' ? view.count : loadError ? '–' : isProgressLoading ? '…' : view.count}</span></button>)}</nav>
-                <div className="ww-library-tools-v2"><label className="ww-library-filter-input"><SearchIcon className="w-4 h-4" /><span className="sr-only">Search your library</span><input ref={bookSearchInputRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your library" /></label><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} ({shelf.books.length}){customShelves.some(item => item.id === shelf.id) ? shelf.visibility === 'PUBLIC' ? ' · Public' : ' · Private' : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={sort} onChange={event => setSort(event.target.value as LibrarySort)}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress">Reading progress</option></select></label><button type="button" className="ww-library-create-shelf" onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
+                <div className="ww-library-tools-v2"><label className="ww-library-filter-input"><SearchIcon className="w-4 h-4" /><span className="sr-only">Search your library</span><input ref={bookSearchInputRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your library" /></label><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} ({shelf.books.length}){customShelves.some(item => item.id === shelf.id) ? shelf.visibility === 'PUBLIC' ? ' · Public' : ' · Private' : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={sort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={loadError ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>Reading progress</option></select></label><button type="button" className="ww-library-create-shelf" onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
+                {loadError && <p id="library-progress-sort-status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
+                    {sort === 'progress' ? 'Reading progress is unavailable. Showing Recently added until progress loads.' : 'Sorting by reading progress is currently unavailable.'}
+                </p>}
                 {customShelves.length > 6 && <>
                     <label className="ww-library-shelf-search">Find a shelf<input ref={shelfSearchRef} type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} placeholder="Search shelf names" /></label>
                     {hasNoShelfMatches && <div className="ww-library-shelf-no-match">

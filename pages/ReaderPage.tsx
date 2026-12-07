@@ -2028,23 +2028,24 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 <div
                                     key={comment.id}
                                     className="reader-discussion-card cursor-pointer transition-colors"
-                                    onClick={() => openCommentDrawer(comment.paragraphIndex, undefined, comment.id)}
+                                    onClick={event => {
+                                        if (event.target instanceof Element && event.target.closest('a[href], button')) return;
+                                        openCommentDrawer(comment.paragraphIndex, undefined, comment.id);
+                                    }}
                                 >
                                     <div className="flex items-start gap-4">
-                                        <ResilientImage
-                                            src={comment.user.avatarUrl}
-                                            alt={comment.user.name}
-                                            fallbackLabel={comment.user.name}
-                                            className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer"
-                                            onClick={(e) => { e.stopPropagation(); window.location.hash = `/author/${comment.user.id}`; }}
-                                        />
+                                        <a href={`/author/${encodeURIComponent(comment.user.id)}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
+                                            <ResilientImage
+                                                src={comment.user.avatarUrl}
+                                                alt=""
+                                                fallbackLabel={comment.user.name}
+                                                className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer"
+                                            />
+                                        </a>
                                         <div className="flex-1">
                                             <div className="flex items-baseline justify-between">
-                                                <h4
-                                                    className="reader-discussion-author font-sans font-bold cursor-pointer"
-                                                    onClick={(e) => { e.stopPropagation(); window.location.hash = `/author/${comment.user.id}`; }}
-                                                >
-                                                    {comment.user.name}
+                                                <h4 className="reader-discussion-author font-sans font-bold">
+                                                    <a href={`/author/${encodeURIComponent(comment.user.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{comment.user.name}</a>
                                                 </h4>
                                                 <span className="reader-discussion-date text-xs">{new Date(comment.createdAt).toLocaleDateString()}</span>
                                             </div>

@@ -98,9 +98,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const validChapterCount = (value: number) => Number.isInteger(value) && value >= 3 && value <= 10000;
   const countsEntered = validChapterCount(draftedChapters) && validChapterCount(plannedChapters);
   const chapterPlanTooShort = countsEntered && plannedChapters < draftedChapters;
+  const synopsisLimit = 1000;
+  const synopsisTooLong = form.storyDescription.length > synopsisLimit;
   const completedSections = [
     !!(form.fullName.trim() && form.email && form.country.trim()),
-    !!(form.genre && form.storyTitle.trim() && form.storyDescription.trim()),
+    !!(form.genre && form.storyTitle.trim() && form.storyDescription.trim() && !synopsisTooLong),
     !!(chapterFile && form.chaptersConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
   ];
@@ -154,6 +156,12 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     if (submitting || (reviewing && !explicitConfirmation.current)) return;
     const confirmationTrigger = keyboardConfirmation.current;
     keyboardConfirmation.current = null;
+    if (synopsisTooLong) {
+      const synopsis = document.getElementById('fw-storyDescription');
+      synopsis?.focus({ preventScroll: true });
+      synopsis?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return;
+    }
     const missingText = requiredTextFields.find(field => !form[field].trim());
     if (missingText) {
       setError('');
@@ -328,7 +336,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <div className="fw-field-grid">
                     <label className="fw-field">Primary genre <b>*</b><select required value={form.genre} onChange={event => setField('genre', event.target.value)}><option value="">Choose a genre</option>{genres.map(genre => <option key={genre}>{genre}</option>)}</select></label>
                     <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} required maxLength={200} value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)} />{blankText('storyTitle')}</label>
-                    <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} required rows={5} maxLength={1000} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em>{form.storyDescription.length}/1,000</em>{blankText('storyDescription')}</label>
+                    <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} required rows={5} aria-invalid={synopsisTooLong || blankField === 'storyDescription' || undefined} aria-describedby={['fw-synopsis-length', synopsisTooLong ? 'fw-synopsis-overflow' : '', blankField === 'storyDescription' ? 'fw-storyDescription-blank' : ''].filter(Boolean).join(' ')} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em id="fw-synopsis-length">{form.storyDescription.length.toLocaleString()} / {synopsisLimit.toLocaleString()} characters</em>{synopsisTooLong && <span id="fw-synopsis-overflow" className="fw-form-error fw-field-error" role="status">Your full synopsis is still here. Shorten it to 1,000 characters before reviewing.</span>}{blankText('storyDescription')}</label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
                       <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" ref={chapterFileInput} required type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
