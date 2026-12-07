@@ -341,7 +341,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 </div>
                 {/* Notification List */}
                 {(!error || filtered.length > 0) && <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
-                    {filtered.length === 0 ? isLoading ? (
+                    {filtered.length === 0 ? activeFilter === 'UNREAD' && isMarkingAllRead ? (
+                        <p className="px-5 py-10 text-center text-sm text-text-body dark:text-dark-text-body" role="status">Marking your unread notifications as read…</p>
+                    ) : isLoading ? (
                         <p className="px-5 py-10 text-center text-sm text-text-body dark:text-dark-text-body" role="status">Loading notifications…</p>
                     ) : (
                         <div className="py-16 px-5 text-center">

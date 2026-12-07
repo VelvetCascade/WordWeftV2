@@ -579,7 +579,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 ))}
                 {genreLoad === 'loading' && <p role="status" className="text-sm py-2">Loading genres…</p>}
                 {genreLoad === 'error' && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p role="alert" className="text-danger">Genres could not be loaded.</p><button type="button" className="font-semibold text-accent underline" onClick={() => setGenreLoadAttempt(attempt => attempt + 1)}>Retry genres</button></div>}
-                {genreLoad === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>}
+                {genreLoad === 'ready' && filteredGenres.length === 0 && <p role="status" className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>}
               </div>
             </div>
 

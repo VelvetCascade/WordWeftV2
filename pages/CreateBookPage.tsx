@@ -17,6 +17,8 @@ interface CreateBookPageProps {
     onUserUpdate: (user: User) => void;
 }
 
+const SYNOPSIS_LIMIT = 50_000;
+
 const emptyStoryDetails = {
     title: '', description: '', summary: '', tags: '', selectedGenres: [] as string[], category: '',
     ageRating: 'TEEN_13' as AgeRating, contentWarnings: [] as ContentWarning[], customDisclaimer: '',
@@ -48,6 +50,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [submitError, setSubmitError] = useState('');
     const [customFormatError, setCustomFormatError] = useState(false);
     const customFormatInput = useRef<HTMLInputElement>(null);
+    const synopsisInput = useRef<HTMLTextAreaElement>(null);
+    const synopsisOverLimit = description.length > SYNOPSIS_LIMIT;
 
     const BOOK_CATEGORIES = [
         'Novel', 'Novella', 'Short Story', 'Poetry', 'Essay',
@@ -100,6 +104,11 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             return;
         }
 
+        if (synopsisOverLimit) {
+            synopsisInput.current?.focus({ preventScroll: true });
+            synopsisInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         if (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') {
             if (!currentUser.dateOfBirth) {
                 setSubmitError('Add your date of birth in Profile Settings before creating an 18+ or 21+ story.');
@@ -196,8 +205,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <input id="story-summary" type="text" maxLength={200} value={summary} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
                             </div>
                             <div className="ww-create-field">
-                                <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span>{description.length} characters</span></div>
-                                <textarea id="description" aria-label="Synopsis" value={description} onChange={e => setDescription(e.target.value)} rows={6} placeholder="What makes this story impossible to put down?" />
+                                <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span id="synopsis-count">{description.length.toLocaleString()} / {SYNOPSIS_LIMIT.toLocaleString()} characters</span></div>
+                                <textarea id="description" ref={synopsisInput} aria-label="Synopsis" aria-invalid={synopsisOverLimit || undefined} aria-describedby={synopsisOverLimit ? 'synopsis-count synopsis-limit' : 'synopsis-count'} value={description} onChange={e => setDescription(e.target.value)} rows={6} placeholder="What makes this story impossible to put down?" />
+                                {synopsisOverLimit && <p id="synopsis-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full synopsis is still here. Shorten it to {SYNOPSIS_LIMIT.toLocaleString()} characters or fewer before saving.</p>}
                             </div>
                         </section>
 
