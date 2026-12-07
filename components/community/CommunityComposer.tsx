@@ -9,8 +9,8 @@ import { useCommunitySession } from './CommunityShared';
 import { CommunityModal } from './CommunityShared';
 import { ResilientImage } from '../ResilientImage';
 
-interface Props { circles: Circle[]; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost) => void }
-export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, initialType = 'UPDATE', bookId, chapterId, editing, onClose, onSaved }) => {
+interface Props { circles: Circle[]; directoryState?: 'loading' | 'ready' | 'error'; onRetryDirectory?: () => void; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost) => void }
+export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = 'ready', onRetryDirectory, initialCircleId, initialType = 'UPDATE', bookId, chapterId, editing, onClose, onSaved }) => {
   const { user } = useCommunitySession();
   const initialDraft: PostDraft = { ...composerDefaults(circles, editing?.circle.id || initialCircleId, editing?.type || initialType), title: editing?.title || '', body: editing?.body || '', contentWarnings: editing?.contentWarnings || [], pollOptions: ['', ''], chapterId };
   const validDraft = (value: unknown): value is PostDraft => {
@@ -82,6 +82,12 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
   const restoredInDifferentCircle = !editing && recovery.restored && selectedCircle && contextCircle
     && draft.circleId === restoredCircleId.current && contextCircle.id !== selectedCircle.id;
   const allowed = selectedCircle?.allowedPostTypes || [];
+  const restoredDestination = !editing && recovery.restored && !!draft.circleId && draft.circleId === restoredCircleId.current;
+  const draftCircleUnavailable = restoredDestination && directoryState === 'ready' && !selectedCircle;
+  const draftCircleUnverified = restoredDestination && directoryState !== 'ready';
+  const draftCircleBlocked = draftCircleUnavailable || draftCircleUnverified;
+  const draftCircleNoticeId = useId();
+  const draftCirclePlaceholder = draftCircleUnavailable ? 'Previous circle unavailable' : directoryState === 'loading' ? 'Checking your draft’s circle…' : 'Couldn’t check your draft’s circle';
   const patch = (value: Partial<PostDraft>) => {
     setDraft(previous => ({ ...previous, ...value }));
     setErrors(previous => {
@@ -91,6 +97,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
     });
   };
   const changeFormat = (type: PostType, circleId = draft.circleId) => {
+    if (draftCircleUnverified) return;
     const attachment = draft.attachment;
     const incompatible = attachment && (
       (type === 'RELEASE' && !attachment.owned) || (type === 'RECOMMENDATION' && attachment.owned)
@@ -140,7 +147,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
     return () => { controller.abort(); window.clearTimeout(timeout); };
   }, [query, draft.type, bookId, editing, lookupAttempt, lookupOverLimit]);
   const submit = async (event: React.FormEvent) => {
-    event.preventDefault(); if (pending) return;
+    event.preventDefault(); if (pending || draftCircleBlocked) return;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
     if (!editing && !allowed.includes(draft.type)) validation.type = 'Choose a format supported by this circle.';
     setErrors(validation); setError('');
@@ -155,7 +162,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
     <form ref={formRef} className="community-composer" onSubmit={submit} aria-busy={pending}>
       <fieldset className="ww-pending-fields" disabled={pending} aria-label="Post details">
       <p className="community-form-intro">{draft.type === 'RELEASE' ? 'Share a published story or chapter with your readers.' : draft.type === 'POLL' ? 'Ask a question and give the community a few ways to answer.' : draft.type === 'WORKSHOP' ? 'Share an excerpt and explain the feedback you’re looking for.' : draft.type === 'RECOMMENDATION' ? 'Give another writer’s story a place in the conversation.' : 'Share a moment from your reading or writing life.'}</p>
-      {restoredInDifferentCircle && <div role="status" className="community-publish-audience">
+      {restoredInDifferentCircle && !draftCircleUnverified && <div role="status" className="community-publish-audience">
         <p>This draft is set to {selectedCircle.name}. You opened the composer from {contextCircle.name}.</p>
         <button type="button" className="community-button" onClick={() => {
           const type = contextCircle.allowedPostTypes.includes(draft.type) ? draft.type : contextCircle.allowedPostTypes[0] || 'UPDATE';
@@ -163,7 +170,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
           setFormatHelp(null);
         }}>Use {contextCircle.name}</button>
       </div>}
-      {!editing && <><label className="community-field">Circle<select aria-label="Circle" value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
+      {draftCircleBlocked && <div className="community-publish-audience" role="status" id={draftCircleNoticeId}>
+        <p>{draftCircleUnavailable ? 'Your draft’s previous circle is no longer available. Choose an available circle to continue. Your draft is still here.'
+          : directoryState === 'loading' ? 'Checking where this draft can be posted. Your draft is still here.'
+          : 'Couldn’t check where this draft can be posted. Your draft is still here.'}</p>
+        {draftCircleUnverified && directoryState === 'error' && onRetryDirectory && <button type="button" className="community-button" onClick={onRetryDirectory}>Retry circles</button>}
+      </div>}
+      {!editing && <><label className="community-field">Circle<select aria-label="Circle" aria-describedby={draftCircleBlocked ? draftCircleNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
       <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" aria-pressed={draft.type === type} data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={() => { if (!allowed.includes(type)) { setFormatHelp(type); return; } setFormatHelp(null); changeFormat(type); }}>{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p>{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={() => { changeFormat(formatHelp, circle.id); setFormatHelp(null); }}>Use {circle.name}</button>)}</div></div>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
       <label className="community-field">Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}<input value={draft.title} maxLength={140} onChange={event => patch({ title: event.target.value })} aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'} />{errors.title && <small className="community-field-error">{errors.title}</small>}</label>
       <label className="community-field">{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}<textarea rows={6} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={bodyLengthId} /><small id={bodyLengthId} role={bodyOverLimit ? 'status' : undefined}>{bodyLength.toLocaleString()}/5,000 · Plain text{bodyOverLimit ? ` · Shorten your post by ${bodyOverLimit.toLocaleString()} ${bodyOverLimit === 1 ? 'character' : 'characters'} before saving.` : ''}</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</label>
@@ -212,8 +225,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, initialCircleId, i
       {error && <p className="community-error" role="alert">{error}</p>}
       <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
       {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>Not published. {Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
-      <p className="community-publish-audience">{selectedCircle ? `Publishing to ${selectedCircle.name} · Visible to the community` : 'Choose where your conversation belongs before publishing.'}</p>
-      <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className="community-button primary" disabled={pending || bodyOverLimit > 0}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
+      <p className="community-publish-audience">{selectedCircle && !draftCircleBlocked ? `Publishing to ${selectedCircle.name} · Visible to the community` : 'Choose where your conversation belongs before publishing.'}</p>
+      <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className="community-button primary" disabled={pending || bodyOverLimit > 0 || draftCircleBlocked}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
       </fieldset>
     </form>
   </CommunityModal>;

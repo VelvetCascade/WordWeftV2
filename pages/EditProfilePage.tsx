@@ -42,6 +42,16 @@ interface SettingsHistory {
   lastSavedState: string;
 }
 
+// A profile birthday is a calendar date, not a UTC instant to convert to local time.
+const matureStoryAgeEligibility = (value: string, today = new Date()) => {
+  const birthday = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + 'T00:00:00Z') : null;
+  if (!birthday || !Number.isFinite(birthday.getTime()) || birthday.toISOString().slice(0, 10) !== value) return null;
+  const years = today.getFullYear() - birthday.getUTCFullYear();
+  const birthdayNotReached = today.getMonth() < birthday.getUTCMonth() ||
+    (today.getMonth() === birthday.getUTCMonth() && today.getDate() < birthday.getUTCDate());
+  return years - Number(birthdayNotReached) >= 18;
+};
+
 const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> = ({ password, isVisible }) => {
   if (!isVisible) return null;
 
@@ -124,6 +134,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [isPasswordSaving, setIsPasswordSaving] = useState(false);
   const [isNewPasswordFocused, setIsNewPasswordFocused] = useState(false);
+  const canChooseMatureStories = matureStoryAgeEligibility(dateOfBirth);
   const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
     const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
     return section === 'security' ? 'security' : savedSettings?.activeSection ?? 'profile';
@@ -586,9 +597,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
               <input type="date" max={new Date().toISOString().slice(0, 10)} id="dateOfBirth" value={dateOfBirth} onChange={e => { setDateOfBirth(e.target.value); setAllowMatureContent(false); }} className="w-full h-11 px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
               <label className="mt-4 flex items-start gap-3 cursor-pointer">
-                <input type="checkbox" className="mt-1" checked={allowMatureContent} disabled={!dateOfBirth || (() => { const d = new Date(dateOfBirth); const now = new Date(); let age = now.getFullYear() - d.getFullYear(); if (now < new Date(now.getFullYear(), d.getMonth(), d.getDate())) age--; return age < 18; })()} onChange={e => setAllowMatureContent(e.target.checked)} />
+                <input type="checkbox" className="mt-1" checked={allowMatureContent} disabled={canChooseMatureStories !== true} aria-describedby={canChooseMatureStories !== true ? 'mature-preference-eligibility' : undefined} onChange={e => setAllowMatureContent(e.target.checked)} />
                 <span><strong className="block text-sm text-text-rich dark:text-dark-text-rich">Include mature stories</strong><small className="text-xs text-text-body dark:text-dark-text-body">Show 18+/21+ stories in discovery when your age permits. You’ll still see chapter-specific warnings.</small></span>
               </label>
+              {canChooseMatureStories !== true && <p id="mature-preference-eligibility" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{canChooseMatureStories === null ? 'Enter a valid date of birth to check this setting.' : 'Available from your 18th birthday.'}</p>}
             </section>
             </>}
 

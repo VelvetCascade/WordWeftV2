@@ -328,8 +328,8 @@ const App: React.FC = () => {
       return (window.location.pathname + window.location.search).replace(/^\//, '');
     };
 
-    const handleHashChange = () => {
-      if (restoreLockedNavigation()) return;
+    const handleHashChange = (event?: Event) => {
+      if (restoreLockedNavigation(event instanceof PopStateEvent && event.isTrusted)) return;
       const hash = getEffectiveHash();
       const publicRoute = parseRoute('/' + hash);
       const cleanPath = window.location.pathname;

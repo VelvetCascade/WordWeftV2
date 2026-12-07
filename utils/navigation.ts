@@ -45,12 +45,24 @@ export const lockNavigation = (message: string) => {
     };
 };
 
-export const restoreLockedNavigation = () => {
+export type BlockedHistoryDestination = { path: string; entryId: string };
+export const restoreLockedNavigation = (browserTraversal = false) => {
     if (!navigationLock) return false;
-    if (currentUrl() !== navigationLock.url) {
+    const attemptedUrl = currentUrl();
+    const entry = window.history.state?.wordWeftEntryId;
+    const blockedHistoryDestination: BlockedHistoryDestination | undefined =
+        browserTraversal && attemptedUrl !== navigationLock.url &&
+        !attemptedUrl.startsWith('//') && typeof entry === 'string' && entry &&
+        !window.location.pathname.startsWith('/api/') && !/\.[a-z0-9]+$/i.test(window.location.pathname)
+            ? { path: attemptedUrl, entryId: entry } : undefined;
+    if (attemptedUrl !== navigationLock.url) {
         window.history.replaceState(window.history.state, '', navigationLock.url);
     }
-    window.dispatchEvent(new CustomEvent('wordweft:navigation-blocked', { detail: navigationLock.message }));
+    // Keep the existing detail contract for all other guard consumers.
+    window.dispatchEvent(Object.assign(
+        new CustomEvent('wordweft:navigation-blocked', { detail: navigationLock.message }),
+        { blockedHistoryDestination },
+    ));
     return true;
 };
 

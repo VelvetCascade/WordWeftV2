@@ -26,7 +26,7 @@ import { ReleaseChangesList } from '../components/ReleaseChangesList';
 import { ChapterDiff } from '../components/ChapterDiff';
 import { warningLabel } from '../components/ChapterDisclaimerModal';
 import { goBackOrReplace, replaceHash } from '../utils/navigation';
-import { navigatePath, lockNavigation } from '../utils/navigation';
+import { navigatePath, lockNavigation, type BlockedHistoryDestination } from '../utils/navigation';
 import { AlertTriangle, ArrowRight, BookOpenText, Check, ChevronDown, Cloud, History, List, LockKeyhole, Maximize2, Minimize2, NotebookPen, Plus, Search, Settings2, UsersRound, X } from 'lucide-react';
 import { NoteList } from '../components/NoteList';
 import { useDialog } from '../hooks/useDialog';
@@ -267,13 +267,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [serverDraftError, setServerDraftError] = useState('');
     const [readingServerDraft, setReadingServerDraft] = useState(false);
     const [sessionNotice, setSessionNotice] = useState('');
-    const [pendingExit, setPendingExit] = useState<string | null>(null);
+    const [pendingExit, setPendingExit] = useState<{ path: string; replaceEntryId?: string } | null>(null);
     const [exitError, setExitError] = useState('');
     const [discardConfirmed, setDiscardConfirmed] = useState(false);
-    const requestExit = React.useCallback((destination: string) => {
+    const requestExit = React.useCallback((destination: string, replaceEntryId?: string) => {
         // Discard consent belongs to one prompt, not the whole editor session.
         setDiscardConfirmed(false);
-        setPendingExit(destination);
+        setPendingExit({ path: destination, replaceEntryId });
     }, []);
     const keepEditing = React.useCallback(() => {
         setDiscardConfirmed(false);
@@ -346,7 +346,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         return () => { channel.close(); broadcastRef.current = null; };
     }, [currentUser.id, bookId, chapterId, draftSessionId]);
     useEffect(() => {
-        const blocked = () => { setExitError('Save online, keep a verified device draft, or explicitly discard your changes before leaving.'); requestExit(`/write/book/${bookId}/manage`); };
+        const blocked = (event: Event) => {
+            setExitError('Save online, keep a verified device draft, or explicitly discard your changes before leaving.');
+            const target = (event as Event & { blockedHistoryDestination?: BlockedHistoryDestination }).blockedHistoryDestination;
+            requestExit(target?.path || `/write/book/${bookId}/manage`, target?.entryId);
+        };
         window.addEventListener('wordweft:navigation-blocked', blocked);
         return () => window.removeEventListener('wordweft:navigation-blocked', blocked);
     }, [bookId, requestExit]);
@@ -866,7 +870,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         queuedSaveRef.current = null;
         if (discard) { try { localStorage.removeItem(localDraftKey); } catch {} }
         releaseNavigationRef.current?.(); releaseNavigationRef.current = null;
-        navigatePath(pendingExit);
+        // A blocked browser traversal already moved the history index. Restore that
+        // entry in place so the next Back cannot reopen the editor unintentionally.
+        navigatePath(pendingExit.path,
+            pendingExit.replaceEntryId !== undefined && pendingExit.replaceEntryId === window.history.state?.wordWeftEntryId);
     };
     const exportDraft = (format: 'html' | 'text' = 'html', snapshot = { title, content }) => {
         const { title, content } = snapshot;

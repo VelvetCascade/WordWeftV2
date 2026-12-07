@@ -56,6 +56,7 @@ export const ReaderPassageTools: React.FC<{
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement } | null>(null);
     const ref = useDialog(open, onClose, !busy);
     const recoveredRow = useRef<HTMLButtonElement>(null);
     const savedPassagesHeading = useRef<HTMLHeadingElement>(null);
@@ -71,6 +72,21 @@ export const ReaderPassageTools: React.FC<{
         return () => cancelAnimationFrame(frame);
     }, [open, recoveredBookmarkId, loading, loadError]);
     const bookmarkContext = JSON.stringify([userId, bookId]);
+    useLayoutEffect(() => {
+        const reload = keyboardReload.current;
+        if (!reload) return;
+        if (!open || reload.context !== bookmarkContext) {
+            keyboardReload.current = null;
+            return;
+        }
+        // Leave the same Retry button in place through pending and failed reads.
+        if (loading) return;
+        keyboardReload.current = null;
+        if (!loadError && (document.activeElement === reload.trigger || document.activeElement === document.body)) {
+            const firstPassage = ref.current?.querySelector<HTMLButtonElement>('[data-saved-passage-open]');
+            (firstPassage ?? savedPassagesHeading.current)?.focus();
+        }
+    }, [bookmarkContext, open, loading, loadError, ref]);
     const bookmarkContextRef = useRef(bookmarkContext);
     bookmarkContextRef.current = bookmarkContext;
     useLayoutEffect(() => {
@@ -210,7 +226,11 @@ export const ReaderPassageTools: React.FC<{
             </>}
             {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}<button type="button" className="reader-tools-primary" disabled={busy || (!!userId && note.length > PRIVATE_NOTE_LIMIT)} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
             {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
-            <section><h3 ref={savedPassagesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loading ? <p role="status">Loading your private passages…</p> : loadError ? <div role="alert"><p>Saved passages could not be loaded. Your unsaved note stays here.</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Reload saved passages</button></div> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => onNavigate(bookmark, message => {
+            <section><h3 ref={savedPassagesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loadError ? <div><p role={loading ? 'status' : 'alert'}>{loading ? 'Loading your private passages…' : 'Saved passages could not be loaded. Your unsaved note stays here.'}</p><button type="button" aria-disabled={loading || undefined} aria-busy={loading} className="aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                if (loading) return;
+                if (event.detail === 0) keyboardReload.current = { context: bookmarkContext, trigger: event.currentTarget };
+                setAttempt(value => value + 1);
+            }}>Reload saved passages</button></div> : loading ? <p role="status">Loading your private passages…</p> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => onNavigate(bookmark, message => {
                 setOpenError(message ? { id: bookmark.id, message } : null);
                 if (!message) onClose();
             })}><strong>{bookmarkChapterTitle(bookmark)} · Passage {bookmark.paragraphIndex + 1}</strong><span>{bookmark.quote.slice(0, 180)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>)}</section>
