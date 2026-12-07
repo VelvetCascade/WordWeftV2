@@ -146,7 +146,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                     <p className="max-w-2xl break-words text-lg leading-relaxed text-text-body dark:text-dark-text-body">{user.bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
                                         {joinedDateLabel && <p>Joined {joinedDateLabel}</p>}
-                                        {user.location && <p>Based in {user.location}</p>}
+                                        {user.location && <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">Based in {user.location}</p>}
                                         {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label}</a>}
                                     </div>
                                     <div className="mt-6 flex flex-wrap items-center gap-3">

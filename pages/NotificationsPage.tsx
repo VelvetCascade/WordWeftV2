@@ -368,18 +368,21 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => {
                             const target = getNotificationTarget(n);
-                            const storyHref = !n.read ? undefined
+                            const discussionHref = target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)
+                                ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}` : undefined;
+                            const notificationHref = !n.read ? undefined
+                                : discussionHref ? discussionHref
                                 : n.type === 'AUTHOR_NEW_CHAPTER' && target?.name === 'reader' && target.chapterId
                                     ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
                                     : (n.type === 'AUTHOR_NEW_STORY' || n.type === 'BOOK_UPDATE') && target?.name === 'book-details' && target.bookId
                                         ? `/book/${encodeURIComponent(target.bookId)}` : undefined;
                             const actionable = !n.read || !!target;
-                            const Row = storyHref ? 'a' : actionable ? 'button' : 'div';
+                            const Row = notificationHref ? 'a' : actionable ? 'button' : 'div';
                             const rowId = `notification-${n.id}`;
                             return <Row
-                                key={n.id} id={rowId} href={storyHref} tabIndex={actionable ? undefined : -1}
+                                key={n.id} id={rowId} href={notificationHref} tabIndex={actionable ? undefined : -1}
                                 onClick={actionable ? (event: React.MouseEvent<HTMLElement>) => {
-                                    if (storyHref) {
+                                    if (notificationHref) {
                                         if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                         event.preventDefault();
                                     }
@@ -399,8 +402,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                             (current ?? (moveWithinUnread ? next ?? unreadFilter.current : null))?.focus({ preventScroll: true });
                                         });
                                     }
-                                    if (target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)) {
-                                        window.location.hash = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}`;
+                                    if (discussionHref) {
+                                        window.location.hash = discussionHref;
                                     } else if (target) navigateTo(target);
                                 } : undefined}
                                 className={`ww-notification-row ww-arrive-quiet ${actionable ? '' : 'cursor-auto'} ${!n.read ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${!n.read ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : actionable ? 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt' : 'bg-transparent'}`}
