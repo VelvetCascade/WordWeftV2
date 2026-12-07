@@ -101,7 +101,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteReturnFocus = useRef<HTMLButtonElement | null>(null);
     const cardRef = useRef<HTMLElement>(null);
     const restoreOpeningFocus = useRef(false);
-    const retryOpeningTrigger = useRef<HTMLButtonElement | null>(null);
+    const feedRecoveryTrigger = useRef<HTMLButtonElement | null>(null);
     const retryOpeningButton = useRef<HTMLButtonElement>(null);
     const emptyOpeningsHeading = useRef<HTMLHeadingElement>(null);
     const previousChapter = useRef<string | undefined>(undefined);
@@ -147,9 +147,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     }, [loading, current, error]);
 
     useEffect(() => {
-        const trigger = retryOpeningTrigger.current;
+        const trigger = feedRecoveryTrigger.current;
         if (loading || !trigger) return;
-        retryOpeningTrigger.current = null;
+        feedRecoveryTrigger.current = null;
         if (document.activeElement !== trigger && document.activeElement !== document.body) return;
         (error ? retryOpeningButton.current : current ? cardRef.current : emptyOpeningsHeading.current)?.focus();
     }, [loading, current, error]);
@@ -400,7 +400,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         setEditingTaste(true);
     };
 
-    const reshuffle = () => {
+    const reshuffle = (event: React.MouseEvent<HTMLButtonElement>) => {
+        feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
         try { localStorage.removeItem(seenKey); } catch { /* History still resets in this session. */ }
         setSeen([]);
         updateHistoryState({ wordWeftOpeningExpansion: undefined });
@@ -439,7 +440,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     </section>
                 </dialog>}
                 {error && <div role="alert" className="wv-error wv-hook-error">{error}<button ref={retryOpeningButton} type="button" className="wv-button" onClick={event => {
-                    retryOpeningTrigger.current = event.detail === 0 ? event.currentTarget : null;
+                    feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
                     void loadFeed();
                 }}>Try again</button></div>}
                 {loading ? <section className="wv-hook-loading" role="status"><p>{likingChapterId ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${current.title}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
