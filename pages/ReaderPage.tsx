@@ -704,9 +704,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
     const contentsTriggerRef = useRef<HTMLElement | null>(null);
     const contentsListPlace = useRef(0);
+    const contentsSearchInput = useRef<HTMLInputElement>(null);
+    const [contentsQuery, setContentsQuery] = useState('');
     const [contentsReturnedFromBible, setContentsReturnedFromBible] = useState(false);
     const openContents = (event: React.MouseEvent<HTMLButtonElement>) => {
         contentsTriggerRef.current = event.currentTarget;
+        setContentsQuery('');
         setContentsReturnedFromBible(false);
         setIsTocVisible(true);
     };
@@ -1352,14 +1355,31 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const savedProgressUnavailable = !!currentUser && progressLoadState !== 'idle' && !readingProgress;
         const finishedReleasedChapters = book.chapters.filter(chapter =>
             chapter.status === 'published' && (readingProgress?.chapters?.[chapter.id]?.progress ?? 0) >= 90).length;
+        const searchable = book.chapters.length > 12;
+        const normalize = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+        const query = searchable ? normalize(contentsQuery) : '';
+        const ordinal = query.match(/^(?:chapter\s+)?(\d+)$/)?.[1];
+        const chapterNumber = Number(ordinal);
+        const exactOrdinal = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
+        const entries = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) =>
+            !query || (exactOrdinal ? chapterNumber === index + 1 : normalize(chapter.title ?? '').includes(query)));
+        const updateContentsQuery = (next: string) => {
+            setContentsQuery(next);
+            contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list')?.scrollTo({ top: 0, behavior: 'instant' });
+        };
         const jumpToCurrentContents = (event: React.MouseEvent<HTMLButtonElement>) => {
-            const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
-            const current = list?.querySelector<HTMLButtonElement>('.reader-toc-item-active');
-            if (!list || !current) return;
-            const top = list.scrollTop + current.getBoundingClientRect().top - list.getBoundingClientRect().top
-                - (list.clientHeight - current.offsetHeight) / 2;
-            list.scrollTo({ top, behavior: 'instant' });
-            if (event.detail === 0 && !current.disabled) current.focus({ preventScroll: true });
+            const keyboard = event.detail === 0;
+            const jump = () => {
+                const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+                const current = list?.querySelector<HTMLButtonElement>('.reader-toc-item-active');
+                if (!list || !current) return;
+                const top = list.scrollTop + current.getBoundingClientRect().top - list.getBoundingClientRect().top
+                    - (list.clientHeight - current.offsetHeight) / 2;
+                list.scrollTo({ top, behavior: 'instant' });
+                if (keyboard && !current.disabled) current.focus({ preventScroll: true });
+            };
+            if (contentsQuery) { setContentsQuery(''); requestAnimationFrame(jump); }
+            else jump();
         };
         return (
             <div
@@ -1386,9 +1406,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         </div>
                         <button onClick={closeContents} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>
+                    {searchable && <div className="reader-toc-finder">
+                        <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
+                        <div><input aria-controls="reader-contents-chapter-list" id="reader-toc-chapter-search" ref={contentsSearchInput} type="search" value={contentsQuery} onChange={event => updateContentsQuery(event.target.value)} placeholder="Title or chapter number" />
+                            {contentsQuery && <button type="button" onClick={() => { updateContentsQuery(''); contentsSearchInput.current?.focus({ preventScroll: true }); }}>Clear search</button>}
+                        </div>
+                        {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}</p>}
+                    </div>}
                     <div className="reader-toc-overall"><span style={{ width: `${readingProgress?.overallProgress ?? 0}%` }} /></div>
-                    <ul className="reader-toc-list">
-                        {book.chapters.map((chap, index) => {
+                    <ul id="reader-contents-chapter-list" className="reader-toc-list">
+                        {entries.map(({chapter: chap, index}) => {
                             const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
                             const completed = chap.status === 'published' && chapterProgress >= 90;
                             return <li key={chap.id}>

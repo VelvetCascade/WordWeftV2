@@ -551,7 +551,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
 
 const chapterRowTitle = (chapter: Chapter, index: number) => chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: () => void, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, moveError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: () => void, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, moveError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{index + 1}</span>
@@ -567,6 +567,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                     )}
                     {chapter.hasUnpublishedChanges && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>
+                {moveError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{moveError}</p>}
             </div>
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? `${chapter.viewCount.toLocaleString()} reads` : 'Private'}</span>
@@ -660,6 +661,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     useEffect(() => { setFailedImport(null); }, [importFailureScope]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
+    const [chapterMoveError, setChapterMoveError] = useState<{ bookId: string; ownerId: string; chapterId: string; text: string } | null>(null);
+    useEffect(() => { setChapterMoveError(null); }, [bookId, currentUser.id, activeTab]);
     const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; text: string } | null>(null);
     const [copiedChapter, setCopiedChapter] = useState<{ bookId: string; chapterId: string | null; title?: string } | null>(null);
     const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
@@ -874,6 +877,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setPendingAction(direction ? 'reorder-chapters' : `duplicate-chapter:${chapterId}`);
         setErrorMsg(null);
         setChapterOrderNotice(null);
+        if (direction) setChapterMoveError(null);
         try {
             const duplicate = direction ? null : await api.duplicateChapter(bookId, chapterId);
             const updatedUser = duplicate ? duplicate.user : await api.reorderChapters(bookId, chapterIds!);
@@ -890,7 +894,12 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             }
             onUserUpdate(updatedUser);
         }
-        catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The chapter could not be changed.'); }
+        catch (failure) {
+            const detail = failure instanceof Error ? failure.message : '';
+            if (direction) {
+                setChapterMoveError({ bookId, ownerId: currentUser.id, chapterId, text: `Could not move this chapter.${detail ? ` ${detail}` : ''}` });
+            } else setErrorMsg(detail || 'The chapter could not be changed.');
+        }
         finally { setPendingAction(null); }
     };
     const undoManuscript = async () => {
@@ -1028,6 +1037,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     bookId={book.id}
                                     index={book.chapters.indexOf(chapter)}
                                     isBusy={pendingAction !== null}
+                                    moveError={chapterMoveError?.bookId === book.id && chapterMoveError.ownerId === currentUser.id && chapterMoveError.chapterId === chapter.id ? chapterMoveError.text : undefined}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
                                     onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapter.title }); }}
                                     onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)) }); }}
