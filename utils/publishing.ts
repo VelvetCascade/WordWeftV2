@@ -38,3 +38,11 @@ export function publicationStatusLabel(chapter?: { status: string; scheduledAt?:
     const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(Math.round(seconds / (unit === 'day' ? 86400 : unit === 'hour' ? 3600 : 60)), unit);
     return `${label} · ${absolute} ${browserTimezoneLabel()} · ${relative}`;
 }
+
+/** Unpublishing the entire story clears all of its release times. */
+export function storyUnpublishScheduleNotice(chapters?: { status: string }[]): string {
+    const scheduled = chapters?.filter(chapter => chapter.status === 'scheduled').length ?? 0;
+    if (scheduled === 1) return 'The scheduled chapter release will be canceled.';
+    if (scheduled > 1) return `All scheduled chapter releases will be canceled (${scheduled} currently scheduled).`;
+    return 'Any scheduled chapter releases will be canceled.';
+}

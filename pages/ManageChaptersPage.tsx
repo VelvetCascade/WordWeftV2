@@ -1,3 +1,4 @@
+import { storyUnpublishScheduleNotice } from '../utils/publishing';
 import { ReleaseImpactDialog } from '../components/ReleaseImpactDialog';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { User, Chapter, Book, AgeRating, ContentWarning, StoryStatus } from '../types';
@@ -1162,7 +1163,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <ConfirmDialog
                 isOpen={showReturnDraftConfirm}
                 title="Return story to draft?"
-                message="The story and every chapter will be removed from public reading. Your writing stays saved and can be published again later."
+                message={`The story and every chapter will be removed from public reading. Your writing stays saved and can be published again later. ${storyUnpublishScheduleNotice(book.chapters)}`}
                 confirmLabel="Return to draft"
                 processingLabel="Updating story…"
                 tone="warning"
