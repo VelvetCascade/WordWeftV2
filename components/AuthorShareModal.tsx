@@ -1,6 +1,7 @@
 import { useDialog } from '../hooks/useDialog';
 import { ResilientImage } from './ResilientImage';
-import React, { useState, useRef, useEffect, useId } from 'react';
+import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
+import { isPublicBook, publicChapters } from '../seo/metadata.mjs';
 import { authorShareUrl } from '../utils/shareLinks';
 import type { User, Book } from '../types';
 import { ShareIcon, XMarkIcon, DocumentDuplicateIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
@@ -9,7 +10,7 @@ import { useTheme } from '../contexts/ThemeContext';
 interface AuthorShareModalProps {
     isOpen: boolean;
     onClose: () => void;
-    author: User | { id: string; name: string; avatarUrl: string; bio?: string; stats?: any; };
+    author: User | { id: string; name: string; avatarUrl: string; bio?: string; stats?: any; publicReadingStats?: boolean; };
     authorBooks: Book[];
     url?: string;
 }
@@ -323,9 +324,13 @@ async function drawAuthorPoster(
     const followers = (author.stats?.followers || author.followersCount || 0).toLocaleString();
     drawStatBox(startX + statBoxW + gridSpacing, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, followers, 'Followers');
     
-    // Box 4: Full width bottom (Words Read)
-    const wordsRead = (author.stats?.totalWordsRead || 0).toLocaleString();
-    drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, wordsRead, 'Words Read');
+    // Box 4: Keep the public card consistent with the profile's reading-stat setting.
+    if (author.publicReadingStats === true && Number.isFinite(author.stats?.totalWordsRead)) {
+        drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, author.stats.totalWordsRead.toLocaleString(), 'Words Read');
+    } else {
+        const chapters = authorBooks.reduce((count, book) => count + publicChapters(book).length, 0);
+        drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, chapters.toLocaleString(), 'Published Chapters');
+    }
 
     ctx.restore(); // End glass card clip
 
@@ -369,6 +374,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const [cardAttempt, setCardAttempt] = useState(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
+    const publicCardBooks = useMemo(() => authorBooks.filter(book =>
+        isPublicBook(book) && publicChapters(book).length > 0), [authorBooks]);
     useEffect(() => {
         if (isOpen) { setCopied(false); setCopyError(''); }
         return () => { copyAttempt.current += 1; };
@@ -388,7 +395,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         if (!isOpen || activeTab !== 'card' || !canvas) return;
         let active = true;
         const draftCanvas = document.createElement('canvas');
-        drawAuthorPoster(draftCanvas, author, authorBooks).then(() => {
+        drawAuthorPoster(draftCanvas, author, publicCardBooks).then(() => {
             if (!active) return;
             canvas.width = draftCanvas.width;
             canvas.height = draftCanvas.height;
@@ -398,7 +405,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
             setCardStatus('ready');
         }).catch(() => { if (active) setCardStatus('error'); });
         return () => { active = false; };
-    }, [isOpen, activeTab, author, authorBooks, cardAttempt]);
+    }, [isOpen, activeTab, author, publicCardBooks, cardAttempt]);
 
     const dialogRef = useDialog(isOpen, onClose);
     const tabId = useId();
@@ -539,7 +546,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {activeTab === 'card' && (
                         <div className="animate-fade-in flex flex-col items-center">
                             <p className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
-                                Download a beautiful portfolio card.
+                                Download a portfolio card featuring stories readers can find without signing in.
                             </p>
 
                             {cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button type="button" className="font-semibold underline" onClick={() => setCardAttempt(value => value + 1)}>Try again</button></p>}
