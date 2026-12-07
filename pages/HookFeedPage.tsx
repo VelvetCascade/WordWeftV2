@@ -113,8 +113,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         if (loading || !restoreOpeningFocus.current) return;
         restoreOpeningFocus.current = false;
         if (document.activeElement !== document.body) return;
-        if (current) cardRef.current?.focus({ preventScroll: true });
-        else if (!error) emptyOpeningsHeading.current?.focus();
+        if (error) retryOpeningButton.current?.focus();
+        else if (current) cardRef.current?.focus({ preventScroll: true });
+        else emptyOpeningsHeading.current?.focus();
     }, [loading, current, error]);
 
     useEffect(() => {
@@ -419,7 +420,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         <HookExcerpt key={current.chapterId} text={current.excerpt} />
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" disabled={currentLikePending} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(current.chapterId) ? 'is-liked' : ''}`} aria-pressed={liked.has(current.chapterId)} aria-label={liked.has(current.chapterId) ? 'Unlike this opening' : 'Like this opening'}><Heart size={17} fill={liked.has(current.chapterId) ? 'currentColor' : 'none'} /> {current.likesCount}{currentLikePending && <span>Saving…</span>}</button></div>
                             {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p className="wv-error" role="alert">{reactionError.message}</p>}
-                            <div className="wv-hook-actions"><button type="button" onClick={advance} className="wv-button"><X size={16} /> Not for me</button><a href={`/book/${encodeURIComponent(current.bookId)}`} onClick={event => {
+                            <div className="wv-hook-actions"><button type="button" onClick={event => {
+                                if (event.detail === 0 && remaining === 1) restoreOpeningFocus.current = true;
+                                advance();
+                            }} className="wv-button"><X size={16} /> Not for me</button><a href={`/book/${encodeURIComponent(current.bookId)}`} onClick={event => {
                                 if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) rememberSeen(current.bookId);
                             }} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></a></div><p id="hook-keys" className="wv-hook-keyboard">When the opening is focused: ← skip · → open</p>
                         </div>
