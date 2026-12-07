@@ -1352,6 +1352,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const savedProgressUnavailable = !!currentUser && progressLoadState !== 'idle' && !readingProgress;
         const finishedReleasedChapters = book.chapters.filter(chapter =>
             chapter.status === 'published' && (readingProgress?.chapters?.[chapter.id]?.progress ?? 0) >= 90).length;
+        const jumpToCurrentContents = (event: React.MouseEvent<HTMLButtonElement>) => {
+            const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+            const current = list?.querySelector<HTMLButtonElement>('.reader-toc-item-active');
+            if (!list || !current) return;
+            const top = list.scrollTop + current.getBoundingClientRect().top - list.getBoundingClientRect().top
+                - (list.clientHeight - current.offsetHeight) / 2;
+            list.scrollTo({ top, behavior: 'instant' });
+            if (event.detail === 0 && !current.disabled) current.focus({ preventScroll: true });
+        };
         return (
             <div
                 className="reader-toc-overlay reader-toc-overlay-open ww-presence fixed inset-0 z-40"
@@ -1371,7 +1380,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div>
                             <span>{book.title}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p>{savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters} finished`} · Chapter {currentChapterIndex + 1} now</p>
+                            <p>{savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters} finished`} · {book.chapters.length > 12
+                                ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {currentChapterIndex + 1}</button>
+                                : <>Chapter {currentChapterIndex + 1} now</>}</p>
                         </div>
                         <button onClick={closeContents} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>

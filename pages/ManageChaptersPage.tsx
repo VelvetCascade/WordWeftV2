@@ -871,7 +871,6 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setPendingAction(direction ? 'reorder-chapters' : `duplicate-chapter:${chapterId}`);
         setErrorMsg(null);
         setChapterOrderNotice(null);
-        setCopiedChapter(null);
         try {
             const duplicate = direction ? null : await api.duplicateChapter(bookId, chapterId);
             const updatedUser = duplicate ? duplicate.user : await api.reorderChapters(bookId, chapterIds!);
