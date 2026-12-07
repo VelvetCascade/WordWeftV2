@@ -20,9 +20,7 @@ const getNotificationIcon = (type: string) => {
     return Bell;
 };
 
-const getTimeAgo = (dateStr: string): string => {
-    const date = new Date(dateStr);
-    if (!Number.isFinite(date.getTime())) return 'Recently';
+const getTimeAgo = (date: Date): string => {
     const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
     if (minutes < 1) return 'Just now';
     if (minutes < 60) return `${minutes}m ago`;
@@ -30,6 +28,13 @@ const getTimeAgo = (dateStr: string): string => {
     if (hours < 24) return `${hours}h ago`;
     const days = Math.floor(hours / 24);
     return days < 7 ? `${days}d ago` : date.toLocaleDateString();
+};
+
+const NoticeTime = ({ value }: { value: string }) => {
+    const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    if (!Number.isFinite(timestamp)) return <small className="v2-notification-date-unavailable">Date unavailable</small>;
+    const date = new Date(timestamp);
+    return <time dateTime={date.toISOString()}>{getTimeAgo(date)}</time>;
 };
 
 const getNotificationTarget = (notification: AppNotification): Page | null => {
@@ -135,7 +140,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 }
                             } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={notification.metadata.actorName || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
-                                <span className="v2-notification-copy"><span>{copy.actor && <strong>{copy.actor} </strong>}{copy.message}</span><time dateTime={notification.createdAt}>{getTimeAgo(notification.createdAt)}</time></span>
+                                <span className="v2-notification-copy"><span>{copy.actor && <strong>{copy.actor} </strong>}{copy.message}</span><NoticeTime value={notification.createdAt} /></span>
                                 {!notification.read && <span className="v2-notification-unread" aria-label="Unread" />}
                             </Row>;
                         })}

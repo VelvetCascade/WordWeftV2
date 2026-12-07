@@ -334,6 +334,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [reviewsLoading, setReviewsLoading] = useState(true);
     const [reviewsError, setReviewsError] = useState('');
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
+    const reviewRecoveryHeading = useRef<HTMLHeadingElement>(null);
+    const reviewRetryButton = useRef<HTMLButtonElement>(null);
+    const keyboardReviewRetry = useRef<{ bookId: string; viewerId: string | null; trigger: HTMLButtonElement } | null>(null);
     const reviewsRequested = new URLSearchParams(window.location.search).get('tab') === 'reviews';
     const storyTabs = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
     const storyTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -344,6 +347,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         return saved?.bookId === bookId && saved.viewerId === storyViewerId && storyTabs.includes(saved.tab) ? saved.tab : 'Chapters';
     };
     const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(initialStoryTab);
+    useEffect(() => {
+        const pending = keyboardReviewRetry.current;
+        if (!pending) return;
+        if (activeTab !== 'Reviews' || pending.bookId !== bookId || pending.viewerId !== storyViewerId) {
+            keyboardReviewRetry.current = null;
+            return;
+        }
+        if (reviewsLoading) return;
+        keyboardReviewRetry.current = null;
+        if (document.activeElement === document.body || document.activeElement === pending.trigger) {
+            (reviewsError ? reviewRetryButton : reviewRecoveryHeading).current?.focus();
+        }
+    }, [activeTab, bookId, reviewsError, reviewsLoading, storyViewerId]);
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
     const reviewEntryScrolled = useRef<string | null>(null);
     useEffect(() => {
@@ -938,9 +954,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     {activeTab === 'Story Bible' && <ReaderStoryBible bookId={bookId} chapters={book.chapters} refreshKey={currentUser?.id || 'guest'} />}
                     {activeTab === 'Reviews' && (
                         <section className="animate-fade-in" aria-busy={reviewsLoading}>
-                            <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6">Community Reviews</h3>
+                            <h3 ref={reviewRecoveryHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Community Reviews</h3>
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
-                            {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" className="v2-button secondary" onClick={() => setReviewsAttempt(value => value + 1)}>Retry reviews</button></div>}
+                            {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" ref={reviewRetryButton} className="v2-button secondary" onClick={event => {
+                                if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                    keyboardReviewRetry.current = { bookId, viewerId: storyViewerId, trigger: event.currentTarget };
+                                }
+                                setReviewsAttempt(value => value + 1);
+                            }}>Retry reviews</button></div>}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
                                 {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p>{currentUserReview.comment}</p>
                                     {currentUserReview.replies && currentUserReview.replies.length > 0 && (

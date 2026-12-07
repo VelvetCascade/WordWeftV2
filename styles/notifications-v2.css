@@ -15,7 +15,7 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
 .v2-notification-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .v2-notification-copy > span { display: block; font-size: 13px; line-height: 1.6; }
 .v2-notification-copy strong { font-weight: 600; }
-.v2-notification-copy time { display: block; margin-top: 6px; color: var(--ww-muted); font-size: 12px; }
+.v2-notification-copy :is(time, .v2-notification-date-unavailable) { display: block; margin-top: 6px; color: var(--ww-muted); font-size: 12px; }
 .v2-notification-unread { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--ww-brand); margin-top: 8px; }
 .v2-notifications-empty { display: grid; justify-items: center; gap: 12px; padding: 36px 26px; text-align: center; color: var(--ww-muted); }
 .v2-notifications-empty > svg { color: var(--ww-brand); }
