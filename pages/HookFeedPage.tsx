@@ -42,15 +42,16 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
     useEffect(() => {
         const element = excerptRef.current;
         if (!element) return;
-        const measure = () => setHasMore(element.scrollHeight > parseFloat(getComputedStyle(element).lineHeight) * 6 + 2);
+        if (expanded) return;
+        const measure = () => setHasMore(element.scrollHeight > element.clientHeight + 1);
         const observer = new ResizeObserver(measure);
         observer.observe(element);
         measure();
         return () => observer.disconnect();
-    }, [text]);
+    }, [text, expanded]);
     return <div className="wv-hook-excerpt-wrap">
         <blockquote id="hook-opening" ref={excerptRef} className={`hook-feed-excerpt ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
-        {hasMore && <button type="button" className="wv-hook-expand" onClick={() => { setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
+        {(expanded || hasMore) && <button type="button" className="wv-hook-expand" onClick={() => { setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
     </div>;
 };
 

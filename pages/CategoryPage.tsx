@@ -460,7 +460,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
               {selectedGenres.map(g => (
                 <div key={g} className="flex items-center gap-1 bg-accent/10 text-accent text-sm font-medium px-2 py-1 rounded-full">
                   <span>{g}</span>
-                  <button type="button" aria-label={`Remove ${g} filter`} onClick={() => toggleGenre(g)}><XMarkIcon className="w-4 h-4" /></button>
+                  <button type="button" aria-label={`Remove ${g} filter`} onClick={event => {
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) catalogSummary.current?.focus({ preventScroll: true });
+                    toggleGenre(g);
+                  }}><XMarkIcon className="w-4 h-4" /></button>
                 </div>
               ))}
             </div>
