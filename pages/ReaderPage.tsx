@@ -1660,12 +1660,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {/* Header */}
             <header className="reader-header reader-header-visible fixed top-0 left-0 right-0 z-20">
                 <div className="reader-header-inner">
-                    <div className="reader-context-left"><a className="reader-brand-v2" href="/"><WordWeftLogo className="reader-brand-symbol" />WordWeft</a><button onClick={handleReturnToStory} className="reader-back-button" aria-label={`Back to ${book.title}`}>
+                    <div className="reader-context-left"><a className="reader-brand-v2" href="/"><WordWeftLogo className="reader-brand-symbol" />WordWeft</a><a href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
+                        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                        event.preventDefault();
+                        handleReturnToStory();
+                    }} className="reader-back-button" aria-label={`Back to ${book.title}`}>
                         <ChevronLeftIcon className="w-5 h-5" />
                         <span><small>Back to story</small><strong>{book.title}</strong></span>
-                    </button></div>
+                    </a></div>
                     <div className="reader-header-chapter">
-                        <span>Chapter {currentChapterIndex + 1} of {book.chapters.length}</span>
+                        <span>Chapter {currentChapterIndex + 1}{book.chapters.every(item => item.status === 'published') ? ` of ${book.chapters.length}` : ` · ${book.chapters.filter(item => item.status === 'published').length} released`}</span>
                         <strong>{chapter.title}</strong>
                     </div>
                     <div className="reader-header-actions">
