@@ -241,6 +241,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
 
 function StorySynopsis({ summary }: { summary: string }) {
     const paragraph = useRef<HTMLParagraphElement>(null);
+    const collapseTrigger = useRef<HTMLButtonElement | null>(null);
     const [expanded, setExpanded] = useState(false);
     const [hasHiddenLines, setHasHiddenLines] = useState(false);
     // Short text remains fully visible at all sizes as before.
@@ -267,9 +268,22 @@ function StorySynopsis({ summary }: { summary: string }) {
             document.fonts?.removeEventListener('loadingdone', measure);
         };
     }, [summary, canClamp]);
+    useLayoutEffect(() => {
+        if (expanded || !collapseTrigger.current) return;
+        const trigger = collapseTrigger.current;
+        collapseTrigger.current = null;
+        if (!trigger.isConnected) return;
+        const bounds = trigger.getBoundingClientRect();
+        if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+            trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+    }, [expanded]);
     return <div className={`ww-story-summary ${expanded ? 'is-expanded' : ''}`} data-synopsis-clamp={canClamp || undefined}>
         <p ref={paragraph}>{summary}</p>
-        {hasHiddenLines && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Show less' : 'Read full synopsis'}</button>}
+        {hasHiddenLines && <button type="button" aria-expanded={expanded} onClick={event => {
+            if (expanded) collapseTrigger.current = event.currentTarget;
+            setExpanded(value => !value);
+        }}>{expanded ? 'Show less' : 'Read full synopsis'}</button>}
     </div>;
 }
 

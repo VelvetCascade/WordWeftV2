@@ -43,7 +43,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
           height={300}
         /></a>
         <div className="ww-book-cover-shade pointer-events-none" />
-        {primaryGenre && <button type="button" className="ww-book-genre" onClick={(event) => { event.stopPropagation(); window.location.hash = `/genre/${encodeURIComponent(primaryGenre)}`; }} aria-label={`Browse ${primaryGenre} stories`}>{primaryGenre}</button>}
+        {primaryGenre && <a className="ww-book-genre focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenre} stories`}>{primaryGenre}</a>}
         <div className="ww-book-age"><AgeRatingBadge rating={book.ageRating} compact /></div>
         {book.isAIGenerated && <div className="ww-book-ai"><AIBadge /></div>}
         <span className="ww-book-open pointer-events-none">View story <span aria-hidden="true">→</span></span>
