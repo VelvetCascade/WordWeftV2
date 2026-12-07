@@ -327,7 +327,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 </div>
 
                 {/* Search */}
-                <div className="mb-4">
+                <div className="ww-notification-search-row mb-4 flex items-center gap-2">
                     <input
                         type="text"
                         value={searchQuery}
@@ -335,8 +335,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
                         ref={notificationSearch}
-                        className="w-full px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
+                        className="min-w-0 flex-1 px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
                     />
+                    {searchQuery && <button type="button" className="ww-notification-clear-search shrink-0" onClick={() => {
+                        setSearchQuery('');
+                        notificationSearch.current?.focus();
+                    }}>Clear search</button>}
                 </div>
 
                 </div>
@@ -360,7 +364,6 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 setActiveFilter('ALL');
                                 allFilter.current?.focus({ preventScroll: true });
                             }}>View all activity</button>}
-                            {searchQuery && <button type="button" className="ww-notification-clear-search" onClick={() => { setSearchQuery(''); notificationSearch.current?.focus(); }}>Clear search</button>}
                         </div>
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => {

@@ -9,3 +9,7 @@
   font-size: 13px;
   font-weight: 500;
 }
+
+.ww-app .account-v2-notifications .ww-notification-search-row .ww-notification-clear-search {
+  margin-top: 0;
+}
