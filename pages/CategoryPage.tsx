@@ -113,6 +113,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const catalogResults = useRef<HTMLDivElement>(null);
   const retryCatalogButton = useRef<HTMLButtonElement>(null);
   const emptyCatalogHeading = useRef<HTMLHeadingElement>(null);
+  const catalogSummary = useRef<HTMLParagraphElement>(null);
   const keyboardCatalogRetry = useRef<{ filter: string | undefined; sort: SortOption; trigger: HTMLButtonElement } | null>(null);
   useEffect(() => {
     if (isLoading) return;
@@ -450,7 +451,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           )}
         </div>
 
-        <p className="ww-catalog-summary" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
         {/* Books Display */}
         {isLoading ? (
           <CatalogPlaceholder view={viewMode} />
@@ -467,7 +468,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft dark:border-dark-border dark:bg-dark-surface">
             <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres.length > 0 ? 'No stories match these filters yet.' : 'No stories are available to browse yet.'}</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{selectedGenres.length > 0 ? 'Try another genre or clear the current filter.' : 'Check back for new stories.'}</p>
-            {selectedGenres.length > 0 && <button onClick={() => setSelectedGenres([])} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Show all stories</button>}
+            {selectedGenres.length > 0 && <button onClick={event => {
+              if (event.detail === 0 && document.activeElement === event.currentTarget) catalogSummary.current?.focus({ preventScroll: true });
+              setSelectedGenres([]);
+            }} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Show all stories</button>}
           </div>
         ) : viewMode === 'grid' ? (
           <div ref={catalogResults} className="ww-catalog-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-10">

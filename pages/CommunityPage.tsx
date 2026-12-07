@@ -103,7 +103,21 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     // history fields so browser Back returns to the same conversation list.
     updateHistoryState({ wordWeftCommunity: { path: journeyPathRef.current, type } });
   }, [type]);
-  useEffect(() => { if (canComposeInContext && new URLSearchParams(query).get('compose') === '1' && requireAuth()) setComposer(true); }, [canComposeInContext, query, user?.id]);
+  useEffect(() => {
+    if (!canComposeInContext || new URLSearchParams(query).get('compose') !== '1') return;
+    const state = readHistoryState();
+    const dismissed = state.wordWeftDismissedComposer;
+    if (viewerId && state.wordWeftEntryId && dismissed?.entryId === state.wordWeftEntryId
+        && dismissed.path === communityJourneyPath() && dismissed.viewerId === viewerId) return;
+    if (requireAuth()) setComposer(true);
+  }, [canComposeInContext, query, viewerId]);
+  const closeComposer = () => {
+    const state = readHistoryState();
+    if (viewerId && state.wordWeftEntryId && communityJourneyPath() === journeyPathRef.current && params.get('compose') === '1') {
+      updateHistoryState({ wordWeftDismissedComposer: { entryId: state.wordWeftEntryId, path: journeyPathRef.current, viewerId } });
+    }
+    setComposer(false);
+  };
   const join = async (target: Circle) => {
     if (!requireAuth() || joining.includes(target.id)) return;
     const joined = !target.joined;
@@ -159,7 +173,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         {!circle && circles.slice(0, 3).map(item => <div key={item.id} className="community-suggested-circle"><div><a href={`/community/circle/${encodeURIComponent(item.slug)}`}>{item.name}</a><small>{item.memberCount.toLocaleString()} members</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} className="community-error" role="alert">{membershipErrors[item.id]}</p>}</div><button className="community-button" disabled={joining.includes(item.id)} aria-describedby={membershipErrors[item.id] ? `suggested-circle-error-${item.id}` : undefined} aria-pressed={item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? '…' : item.joined ? 'Joined' : 'Join'}</button></div>)}
       </aside>
     </div>
-    {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={() => setComposer(false)} onSaved={post => { setPublishedPostId(post.id); setRefreshKey(value => value + 1); changeDesk(false); }} />}
+    {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={post => { setPublishedPostId(post.id); setRefreshKey(value => value + 1); changeDesk(false); }} />}
     {settings && me && <CommunitySettings me={me} onSaved={setMe} onClose={() => setSettings(false)} />}
   </div>;
 };

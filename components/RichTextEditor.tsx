@@ -411,6 +411,7 @@ interface RichTextEditorProps {
     characters: Character[];
     readOnly?: boolean;
     onLargePaste?: (text: string) => void;
+    onLargePasteReverted?: () => void;
     bookId?: string;
     manuscriptHeader?: React.ReactNode;
     manuscriptFooter?: React.ReactNode;
@@ -423,10 +424,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     characters,
     readOnly = false,
     onLargePaste,
+    onLargePasteReverted,
     bookId,
     manuscriptHeader,
     manuscriptFooter,
 }) => {
+    const baselineBeforePaste = useRef<{ doc: import('@tiptap/pm/model').Node; changed: boolean } | null>(null);
     const [bubbleMenuElement, setBubbleMenuElement] = useState<HTMLDivElement | null>(null);
     const [rteCropFile, setRteCropFile] = useState<File | null>(null);
     const [imageUploading, setImageUploading] = useState(false);
@@ -536,6 +539,15 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         content: value,
         editable: !readOnly,
         onUpdate: ({ editor: ed }) => {
+            const baseline = baselineBeforePaste.current;
+            if (baseline) {
+                if (!baseline.doc.eq(ed.state.doc)) baseline.changed = true;
+                else if (baseline.changed) {
+                    // Undo restored every part of the document the offer was based on.
+                    baselineBeforePaste.current = null;
+                    onLargePasteReverted?.();
+                }
+            }
             onChange(ed.getHTML());
         },
         editorProps: {
@@ -549,6 +561,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 if (onLargePaste) {
                     const pastedText = event.clipboardData?.getData('text/plain') || '';
                     if (pastedText.length >= 200) {
+                        baselineBeforePaste.current = { doc: view.state.doc, changed: false };
                         onLargePaste(pastedText);
                     }
                 }

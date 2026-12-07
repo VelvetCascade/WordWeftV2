@@ -1485,23 +1485,26 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         {entries.map(({chapter: chap, index}) => {
                             const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
                             const completed = chap.status === 'published' && chapterProgress >= 90;
-                            return <li key={chap.id}>
-                                <button
-                                    onClick={event => {
-                                        goToChapter(index, event.detail === 0);
-                                        setIsTocVisible(false);
-                                    }}
-                                    className={`reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${chap.status !== 'published' || chap.accessLabel === 'SIGN_IN' ? 'reader-toc-item-locked' : ''}`}
-                                    disabled={chap.status !== 'published'}
-                                    data-contents-chapter-id={chap.id}
-                                    aria-current={index === currentChapterIndex ? 'page' : undefined}
-                                    data-dialog-focus={!contentsReturnedFromBible && index === currentChapterIndex && chap.status === 'published' ? true : undefined}
-                                >
+                            const released = chap.status === 'published';
+                            const item = {
+                                className: `reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${!released || chap.accessLabel === 'SIGN_IN' ? 'reader-toc-item-locked' : ''}`,
+                                'data-contents-chapter-id': chap.id,
+                                'aria-current': index === currentChapterIndex ? 'page' as const : undefined,
+                                'data-dialog-focus': !contentsReturnedFromBible && index === currentChapterIndex && released ? true : undefined,
+                            };
+                            const label = <>
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
                                     <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'} · {chap.likesCount} likes{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
-                                </button>
-                            </li>;
+                            </>;
+                            return <li key={chap.id}>{released ? (
+                                <a {...item} href={readerChapterPath(book.id, chap.id)} onClick={event => {
+                                    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                                    event.preventDefault();
+                                    goToChapter(index, event.detail === 0);
+                                    setIsTocVisible(false);
+                                }}>{label}</a>
+                            ) : <button {...item} type="button" disabled>{label}</button>}</li>;
                         })}
                     </ul>
                     <button className="ww-bible-guide-action" data-dialog-focus={contentsReturnedFromBible || undefined} onClick={() => {
