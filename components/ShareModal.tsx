@@ -636,6 +636,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
     const shareLinkId = React.useId();
+    const shareTabsId = React.useId();
+    const shareTabListRef = useRef<HTMLDivElement>(null);
     const chapterId = chapter?.status === 'published' ? chapter.id : '';
     const storyLink = storyShareUrl(book.id);
     const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
@@ -832,12 +834,27 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
                 {/* Tabs */}
                 {tabConfig.length > 1 && (
-                    <div className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50">
+                    <div ref={shareTabListRef} role="tablist" aria-label="Share format" className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50" onKeyDown={event => {
+                        const index = tabConfig.findIndex(tab => tab.key === activeTab);
+                        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabConfig.length - 1
+                            : event.key === 'ArrowRight' ? (index + 1) % tabConfig.length
+                                : event.key === 'ArrowLeft' ? (index - 1 + tabConfig.length) % tabConfig.length : -1;
+                        if (next < 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        setActiveTab(tabConfig[next].key);
+                        shareTabListRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+                    }}>
                         {tabConfig.map(tab => (
                             <button
+                                type="button"
                                 key={tab.key}
+                                id={`${shareTabsId}-${tab.key}`}
+                                role="tab"
+                                tabIndex={activeTab === tab.key ? 0 : -1}
+                                aria-selected={activeTab === tab.key}
+                                aria-controls={`${shareTabsId}-panel`}
                                 onClick={() => setActiveTab(tab.key)}
-                                className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === tab.key ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}
+                                className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${activeTab === tab.key ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}
                             >
                                 {tab.label}
                             </button>
@@ -846,7 +863,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 )}
 
                 {/* Content */}
-                <div className="ww-share-content p-6 overflow-y-auto max-h-[78vh] custom-scrollbar">
+                <div className="ww-share-content p-6 overflow-y-auto max-h-[78vh] custom-scrollbar" role={tabConfig.length > 1 ? "tabpanel" : undefined}
+                    id={tabConfig.length > 1 ? `${shareTabsId}-panel` : undefined} aria-labelledby={tabConfig.length > 1 ? `${shareTabsId}-${activeTab}` : undefined}>
 
                     {/* ========== QUICK SHARE TAB ========== */}
                     {activeTab === 'quick' && (
