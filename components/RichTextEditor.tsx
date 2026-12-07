@@ -27,6 +27,7 @@ import { ImageCropModal } from './ImageCropModal';
 import imageCompression from 'browser-image-compression';
 import { ResizableImage } from './extensions/ResizableImageExtension';
 import { useDialog } from '../hooks/useDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import '../styles/writing-controls.css';
 import '../styles/writer-editor-toolkit.css';
 import { EditorEntryButton, EditorNavigation, EditorBlockActions, EditorFootnoteActions, preserveEditorSelection } from './EditorToolkit';
@@ -161,6 +162,8 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
     const context = useWriterEditorState(editor);
     const [showShortcuts, setShowShortcuts] = useState(false);
     const [showMore, setShowMore] = useState(false);
+    const [tableDeleteTarget, setTableDeleteTarget] = useState<{ doc: import('@tiptap/pm/model').Node; selection: import('@tiptap/pm/state').Selection } | null>(null);
+    const [tableDeleteError, setTableDeleteError] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
     const [overflow, setOverflow] = useState(false);
     const [scrollEnd, setScrollEnd] = useState(false);
@@ -175,6 +178,19 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
     if (!editor || !context) return null;
 
     const currentBlockStyle = context.blockStyle;
+    const confirmDeleteTable = () => {
+        if (!tableDeleteTarget || editor.isDestroyed || !editor.isEditable || editor.state.doc !== tableDeleteTarget.doc) {
+            setTableDeleteError('The manuscript changed. Cancel and select the table again.');
+            return;
+        }
+        const removed = editor.chain().focus().command(({ tr }) => {
+            tr.setSelection(tableDeleteTarget.selection);
+            closeHistory(tr);
+            return true;
+        }).deleteTable().run();
+        if (removed) setTableDeleteTarget(null);
+        else setTableDeleteError('The selected table could not be removed. Cancel and select it again.');
+    };
 
     const setBlockStyle = (style: string) => {
         const chain = editor.chain().focus();
@@ -322,8 +338,16 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).toggleHeaderRow().run()}>Header row</button>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteRow().run()}>Delete row</button>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteColumn().run()}>Delete column</button>
-                    <button type="button" className="danger" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteTable().run()}>Delete table</button>
+                    <button type="button" className="danger" onPointerDown={preserveEditorSelection} onClick={() => {
+                        setTableDeleteError('');
+                        setTableDeleteTarget({ doc: editor.state.doc, selection: editor.state.selection });
+                    }}>Delete table</button>
                 </div>
+            )}
+
+            {tableDeleteTarget && createPortal(
+                <ConfirmDialog isOpen title="Delete this table?" message="This removes the whole selected table and all text in its cells. Other tables and the surrounding text stay unchanged." confirmLabel="Delete entire table" cancelLabel="Keep table" error={tableDeleteError} onConfirm={confirmDeleteTable} onCancel={() => setTableDeleteTarget(null)} />,
+                document.body
             )}
 
             {showShortcuts && (

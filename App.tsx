@@ -526,7 +526,7 @@ const App: React.FC = () => {
       case 'public-catalog': return <PublicCatalogPage path={page.path} />;
       case 'not-found': return <NotFoundPage />;
       case 'home':
-        return <HomePage />;
+        return <HomePage viewerId={currentUser?.id ?? null} />;
       case 'category':
         return <CategoryPage genre={page.genre} favoriteGenres={currentUser?.favoriteGenres} />;
       case 'book-details':
@@ -641,7 +641,7 @@ const App: React.FC = () => {
       case 'reset-password':
         return <ResetPasswordPage token={page.token} />;
       default:
-        return <HomePage />;
+        return <HomePage viewerId={currentUser?.id ?? null} />;
     }
   };
 

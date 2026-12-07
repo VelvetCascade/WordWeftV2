@@ -52,6 +52,8 @@ const BOOK_CATEGORIES = [
 
 const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book; currentUserDateOfBirth?: string; onUpdate: (updates: Partial<Book>) => Promise<void> }> = ({ isOpen, onClose, book, currentUserDateOfBirth, onUpdate }) => {
     const [title, setTitle] = useState(book.title);
+    const [titleError, setTitleError] = useState(false);
+    const titleInput = useRef<HTMLInputElement>(null);
     const [description, setDescription] = useState(book.description || '');
     const [summary, setSummary] = useState(book.summary || '');
     const [tags, setTags] = useState((book.tags || []).join(', '));
@@ -101,6 +103,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     useEffect(() => {
         if (isOpen) {
             setTitle(book.title);
+            setTitleError(false);
             setDescription(book.description || '');
             setSummary(book.summary || '');
             setTags((book.tags || []).join(', '));
@@ -154,8 +157,13 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
         if (isSaving || isCoverUploading) return;
-        if (!title.trim()) { setSaveError('Give your story a title.'); return; }
         setSaveError('');
+        if (!title.trim()) {
+            setTitleError(true);
+            titleInput.current?.focus({ preventScroll: true });
+            titleInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         if (RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
             setSaveError(`This story contains chapters requiring at least ${minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}. Choose that rating or higher.`);
             return;
@@ -208,7 +216,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     <form id="edit-book-form" onSubmit={handleSave}><fieldset disabled={isSaving} className="ww-pending-fields space-y-4">
                         <div>
                             <label htmlFor="story-details-name" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Title</label>
-                            <input id="story-details-name" value={title} onChange={e => setTitle(e.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" required />
+                            <input id="story-details-name" ref={titleInput} value={title} aria-invalid={titleError || undefined} aria-describedby={titleError ? 'story-details-title-error' : undefined} onChange={event => { setTitle(event.target.value); if (event.target.value.trim()) setTitleError(false); }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" required />
+                            {titleError && <p id="story-details-title-error" role="alert" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Give your story a title.</p>}
                         </div>
                         <ImageUpload 
                             value={coverUrl}

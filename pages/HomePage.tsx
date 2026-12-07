@@ -12,6 +12,7 @@ import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, isPublicBook, publicChapters } from '../seo/metadata.mjs';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
 import '../styles/discovery-v2.css';
@@ -338,7 +339,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 };
 
 
-export const HomePage: React.FC = () => {
+export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = null }) => {
   const [books, setBooks] = useState<Book[]>([]);
   const [rankedGenres, setRankedGenres] = useState<{ name: string; bookCount: number; readCount: number }[]>([]);
   const [rankedGenresLoading, setRankedGenresLoading] = useState(true);
@@ -356,7 +357,10 @@ export const HomePage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [activeShelf, setActiveShelf] = useState('');
+  const [activeShelf, setActiveShelf] = useState(() => {
+    const saved = readHistoryState().wordWeftHomeShelf;
+    return saved?.path === window.location.pathname + window.location.search && saved.viewerId === viewerId && typeof saved.genre === 'string' && saved.genre.length <= 120 ? saved.genre : '';
+  });
   const [heroGroups, setHeroGroups] = useState<DiscoveryHeroGroups>({ stories: [], novels: [], poems: [] });
   const [heroLoading, setHeroLoading] = useState(true);
   const [heroError, setHeroError] = useState('');
@@ -462,7 +466,10 @@ export const HomePage: React.FC = () => {
         <button type="button" className="v2-button secondary" onClick={() => setGenreShelvesAttempt(value => value + 1)}>Retry shelves</button>
       </div>}
     </section>}
-    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore genre <ArrowRight size={18} /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} onClick={() => setActiveShelf(genre)}>{genre}</button>)}</div><div className="v2-scroll-shelf" key={selectedShelf}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore genre <ArrowRight size={18} /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} onClick={() => {
+      setActiveShelf(genre);
+      updateHistoryState({ wordWeftHomeShelf: { path: window.location.pathname + window.location.search, viewerId, genre } });
+    }}>{genre}</button>)}</div><div className="v2-scroll-shelf" key={selectedShelf}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     {books[0]?.author && <section className="v2-author-spotlight"><ResilientImage src={books[0].author.avatarUrl} alt={books[0].author.name} fallbackLabel={books[0].author.name} /><div><p className="ww-page-eyebrow">Meet a storyteller</p><h2>{books[0].author.name}</h2>{books[0].author.bio && <p>{books[0].author.bio}</p>}<a href={`/author/${encodeURIComponent(books[0].author.id)}`}>Visit their writing room <ArrowRight size={16} /></a></div></section>}
     <Footer />
   </div>;
