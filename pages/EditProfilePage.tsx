@@ -127,6 +127,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const genreHeading = useRef<HTMLHeadingElement>(null);
   const genreSearchInput = useRef<HTMLInputElement>(null);
   const genreRetryButton = useRef<HTMLButtonElement>(null);
+  const genreRemovalButtons = useRef(new Map<string, HTMLButtonElement>());
   const pendingGenreFocus = useRef(false);
   useLayoutEffect(() => {
     if (!pendingGenreFocus.current || genreLoad === 'loading') return;
@@ -568,8 +569,18 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               {genreError && <p role="alert" className="mb-3 text-sm text-danger">{genreError}</p>}
               {selectedGenres.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mb-3">
-                  {selectedGenres.map(genre => (
-                    <button type="button" aria-label={`Remove ${genre} from favorites`} key={genre} onClick={() => toggleGenre(genre)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-sans font-medium bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors shadow-sm">
+                  {selectedGenres.map((genre, index) => (
+                    <button type="button" aria-label={`Remove ${genre} from favorites`} key={genre} ref={node => {
+                      if (node) genreRemovalButtons.current.set(genre, node);
+                      else genreRemovalButtons.current.delete(genre);
+                    }} onClick={event => {
+                      if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                        const neighbor = selectedGenres[index + 1] ?? selectedGenres[index - 1];
+                        const fallback = genreLoad === 'ready' ? genreSearchInput.current : genreRetryButton.current ?? genreHeading.current;
+                        (genreRemovalButtons.current.get(neighbor) ?? fallback)?.focus();
+                      }
+                      toggleGenre(genre);
+                    }} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-sans font-medium bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors shadow-sm">
                       {genre} <XMarkIcon className="h-3.5 w-3.5" />
                     </button>
                   ))}
