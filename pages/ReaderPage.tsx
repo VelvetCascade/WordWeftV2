@@ -733,12 +733,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useLayoutEffect(() => {
         if (!isTocVisible) return;
         const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
-        const current = list?.querySelector<HTMLElement>('.reader-toc-item-active');
-        if (!list || !current) return;
+        if (!list) return;
         if (contentsReturnedFromBible) {
             list.scrollTop = contentsListPlace.current;
             return;
         }
+        const current = list.querySelector<HTMLElement>('.reader-toc-item-active');
+        if (!current) return;
         const listBounds = list.getBoundingClientRect();
         const currentBounds = current.getBoundingClientRect();
         list.scrollTop += currentBounds.top - listBounds.top - (list.clientHeight - currentBounds.height) / 2;

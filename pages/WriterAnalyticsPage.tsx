@@ -100,12 +100,14 @@ export const WriterAnalyticsPage: React.FC = () => {
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
     const releasesByDate = useMemo(() => {
         const releases = new Map<string, string[]>();
+        const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
         analytics.releaseMarkers.forEach(marker => {
             const date = marker.publishedAt.slice(0, 10);
-            releases.set(date, [...(releases.get(date) || []), marker.chapterTitle]);
+            const label = selectedBookId ? marker.chapterTitle : `${storyTitles.get(marker.bookId) || 'Story unavailable'}: ${marker.chapterTitle}`;
+            releases.set(date, [...(releases.get(date) || []), label]);
         });
         return releases;
-    }, [analytics.releaseMarkers]);
+    }, [analytics.releaseMarkers, selectedBookId, storyOptions]);
     const hasVisibleRelease = trend.some(point => releasesByDate.has(point.date));
 
     const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);

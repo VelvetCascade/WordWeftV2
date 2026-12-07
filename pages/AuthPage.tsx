@@ -157,6 +157,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     };
     const [otp, setOtp] = useState('');
     const [otpResendCooldown, setOtpResendCooldown] = useState(0);
+    const otpResendAt = useRef(0);
     const [resendingOtp, setResendingOtp] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [privacyAccepted, setPrivacyAccepted] = useState(false);
@@ -342,12 +343,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return () => { cancelAnimationFrame(rafId); stopWaiting(); };
     }, [view]);
 
+    const startOtpResendCooldown = () => {
+        otpResendAt.current = Date.now() + 60_000;
+        setOtpResendCooldown(60);
+    };
+
     useEffect(() => {
-        if (otpResendCooldown > 0) {
-            const timerId = setTimeout(() => setOtpResendCooldown(c => c - 1), 1000);
-            return () => clearTimeout(timerId);
-        }
-    }, [otpResendCooldown]);
+        if (!otpResendCooldown) return;
+        const update = () => setOtpResendCooldown(Math.max(0, Math.ceil((otpResendAt.current - Date.now()) / 1000)));
+        const timer = window.setInterval(update, 1000);
+        window.addEventListener('focus', update);
+        document.addEventListener('visibilitychange', update);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener('focus', update);
+            document.removeEventListener('visibilitychange', update);
+        };
+    }, [otpResendCooldown > 0]);
 
     const handleGoogleProfileComplete = (user: User) => {
         setShowGoogleProfileModal(false);
@@ -442,7 +454,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     trackEvent('auth', 'signup_success', 'otp_required');
                     setSuccessMsg(result.message);
                     setView('otp');
-                    setOtpResendCooldown(60); // 1-minute cooldown initial
+                    startOtpResendCooldown();
                 } else if (result.user) {
                     trackEvent('auth', 'signup_success', 'direct');
                     onLogin(result.user);
@@ -484,7 +496,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
            const msg = await api.resendOtp(email);
            setOtp(current => current === oldCode ? '' : current);
            setSuccessMsg(msg);
-           setOtpResendCooldown(60); // 1 min cooldown
+           startOtpResendCooldown();
         } catch (err: any) {
            setError(getFriendlyError(err));
         } finally {

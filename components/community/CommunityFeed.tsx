@@ -48,8 +48,13 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const { mode, circle, authorId, type } = query;
   const entryPath = window.location.pathname + window.location.search;
   const viewerId = user?.id ?? null;
-  const journeyKey = !authorId && /^\/community(?:\/circle\/[^/]+)?$/.test(window.location.pathname)
-    ? JSON.stringify([entryPath, viewerId, mode, circle ?? null, type ?? null]) : null;
+  const authorActivity = !!authorId && mode === 'discover' && !circle && !type
+    && window.location.pathname === `/author/${encodeURIComponent(authorId)}`;
+  const journeyKey = authorActivity
+    ? JSON.stringify(['author-activity', entryPath, viewerId, authorId])
+    : !authorId && /^\/community(?:\/circle\/[^/]+)?$/.test(window.location.pathname)
+      ? JSON.stringify([entryPath, viewerId, mode, circle ?? null, type ?? null])
+      : null;
   useEffect(() => {
     const controller = new AbortController();
     generation.current += 1;
