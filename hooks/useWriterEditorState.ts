@@ -16,6 +16,8 @@ export function useWriterEditorState(editor: Editor | null) {
             link: current.isActive('link'), bulletList: current.isActive('bulletList'),
             orderedList: current.isActive('orderedList'),
             table: current.isActive('table'), tableHeaderRow: Boolean(table && table.map.width && rowIsHeader(table.map, table.table, 0)), blockquote: current.isActive('blockquote'),
+            tableCanDeleteRows: Boolean(table && (table.top > 0 || table.bottom < table.map.height)),
+            tableCanDeleteColumns: Boolean(table && (table.left > 0 || table.right < table.map.width)),
             codeBlock: current.isActive('codeBlock'), details: current.isActive('details'),
             pullQuote: current.isActive('pullQuote'),
             canPullQuote: canMakePullQuote(current.state),

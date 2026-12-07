@@ -1,5 +1,5 @@
 import { useDialog } from '../hooks/useDialog';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { authorShareUrl } from '../utils/shareLinks';
 import type { User, Book } from '../types';
 import { ShareIcon, XMarkIcon, DocumentDuplicateIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
@@ -400,6 +400,16 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     }, [isOpen, activeTab, author, authorBooks, cardAttempt]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    const tabId = useId();
+    const shareTabButtons = useRef<Record<'quick' | 'card', HTMLButtonElement | null>>({ quick: null, card: null });
+    const handleShareTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 'quick' : event.key === 'End' ? 'card' : activeTab === 'card' ? 'quick' : 'card';
+        setActiveTab(next);
+        shareTabButtons.current[next]?.focus();
+    };
 
     if (!isOpen) return null;
 
@@ -467,17 +477,17 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                 </div>
 
                 {/* Tabs */}
-                <div className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50">
-                    <button onClick={() => setActiveTab('quick')} className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'quick' ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
+                <div className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50" role="tablist" aria-label="Profile sharing" onKeyDown={handleShareTabKey}>
+                    <button ref={element => { shareTabButtons.current.quick = element; }} id={`${tabId}-quick`} type="button" role="tab" aria-selected={activeTab === 'quick'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'quick' ? 0 : -1} onClick={() => setActiveTab('quick')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'quick' ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                         Quick Share
                     </button>
-                    <button onClick={() => setActiveTab('card')} className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'card' ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
+                    <button ref={element => { shareTabButtons.current.card = element; }} id={`${tabId}-card`} type="button" role="tab" aria-selected={activeTab === 'card'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'card' ? 0 : -1} onClick={() => setActiveTab('card')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'card' ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                         Portfolio Card
                     </button>
                 </div>
 
                 {/* Content */}
-                <div className="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar">
+                <div id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${activeTab}`} className="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar">
                     {/* ========== QUICK SHARE TAB ========== */}
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">

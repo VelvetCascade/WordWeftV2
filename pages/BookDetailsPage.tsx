@@ -313,6 +313,22 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
     const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'error'>('idle');
     const [authorBooksAttempt, setAuthorBooksAttempt] = useState(0);
+    const [retriedAuthorBooksScope, setRetriedAuthorBooksScope] = useState<string | null>(null);
+    const otherStoriesShelf = useRef<HTMLElement>(null);
+    const otherStoriesHeading = useRef<HTMLHeadingElement>(null);
+    const otherStoriesRetry = useRef<HTMLButtonElement>(null);
+    const authorRetryDestination = useRef<{ key: string; trigger: HTMLButtonElement } | null>(null);
+    useEffect(() => {
+        const retry = authorRetryDestination.current;
+        if (!retry) return;
+        if (retry.key !== bookAccessKey) { authorRetryDestination.current = null; return; }
+        if (authorBooksStatus === 'loading') return;
+        authorRetryDestination.current = null;
+        if (document.activeElement !== document.body && document.activeElement !== retry.trigger) return;
+        const target = authorBooksStatus === 'error' ? otherStoriesRetry.current
+            : otherStoriesShelf.current?.querySelector<HTMLAnchorElement>('.ww-book-info h3 a[href]') ?? otherStoriesHeading.current;
+        target?.focus();
+    }, [authorBooksStatus, authorBooks, bookAccessKey]);
 
     const chapterSearchViewer = currentUser?.id ?? null;
     const restoreChapterSearch = (id: string, viewerId: string | null) => {
@@ -1053,11 +1069,17 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <AdUnit format="article" />
 
                 {/* More from author */}
-                {(authorBooks.length > 0 || authorBooksStatus !== 'idle') && (
-                    <section className="ww-more-from-author max-w-6xl mx-auto">
-                        <h3 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4">More from {book.author.name}</h3>
+                {(authorBooks.length > 0 || authorBooksStatus !== 'idle' || retriedAuthorBooksScope === bookAccessKey) && (
+                    <section ref={otherStoriesShelf} className="ww-more-from-author max-w-6xl mx-auto">
+                        <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {book.author.name}</h3>
                         {authorBooksStatus === 'loading' && <p role="status">Loading more stories…</p>}
-                        {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p>More stories from this author could not be loaded.</p><button type="button" className="v2-button secondary" onClick={() => setAuthorBooksAttempt(value => value + 1)}>Retry more stories</button></div>}
+                        {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p>More stories from this author could not be loaded.</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" onClick={event => {
+                            authorRetryDestination.current = event.detail === 0 && document.activeElement === event.currentTarget
+                                ? { key: bookAccessKey, trigger: event.currentTarget } : null;
+                            setRetriedAuthorBooksScope(bookAccessKey);
+                            setAuthorBooksAttempt(value => value + 1);
+                        }}>Retry more stories</button></div>}
+                        {authorBooksStatus === 'idle' && !authorBooks.length && retriedAuthorBooksScope === bookAccessKey && <p role="status">No other stories from this author are available yet.</p>}
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
                             {authorBooks.map(b => (
                                 <BookCard key={b.id} book={b} onClick={() => window.location.hash = `/book/${b.id}`} />

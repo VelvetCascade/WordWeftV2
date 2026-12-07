@@ -330,20 +330,21 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
             <EditorBlockActions editor={editor} />
             <EditorFootnoteActions editor={editor} />
 
-            {context.table && (
+            {context.table && (<>
                 <div className="rte-table-toolbar" role="toolbar" aria-label="Table editing">
                     <strong>Table</strong>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).addRowAfter().run()}>Row below</button>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).addColumnAfter().run()}>Column right</button>
                     <button type="button" aria-label="Header row" aria-pressed={context.tableHeaderRow} onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).toggleHeaderRow().run()}>Header row <span aria-hidden="true">{context.tableHeaderRow ? 'on' : 'off'}</span></button>
-                    <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteRow().run()}>Delete row</button>
-                    <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteColumn().run()}>Delete column</button>
+                    <button type="button" disabled={!context.tableCanDeleteRows} className="disabled:cursor-not-allowed disabled:opacity-50" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteRow().run()}>Delete row</button>
+                    <button type="button" disabled={!context.tableCanDeleteColumns} className="disabled:cursor-not-allowed disabled:opacity-50" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteColumn().run()}>Delete column</button>
                     <button type="button" className="danger" onPointerDown={preserveEditorSelection} onClick={() => {
                         setTableDeleteError('');
                         setTableDeleteTarget({ doc: editor.state.doc, selection: editor.state.selection });
                     }}>Delete table</button>
                 </div>
-            )}
+                {(!context.tableCanDeleteRows || !context.tableCanDeleteColumns) && <p className="rte-table-limit rte-shortcuts-panel">Keep at least one row and column. To remove all cells, use Delete table.</p>}
+            </>)}
 
             {tableDeleteTarget && createPortal(
                 <ConfirmDialog isOpen title="Delete this table?" message="This removes the whole selected table and all text in its cells. Other tables and the surrounding text stay unchanged." confirmLabel="Delete entire table" cancelLabel="Keep table" error={tableDeleteError} onConfirm={confirmDeleteTable} onCancel={() => setTableDeleteTarget(null)} />,
