@@ -709,7 +709,12 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     // Derived state
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
-    const visibleChapters = (book?.chapters || []).filter(chapter => (chapterFilter === 'all' || chapter.status === chapterFilter) && chapter.title.toLowerCase().includes(chapterSearch.toLowerCase()));
+    const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
+    const chapterNumberQuery = /^chapter\s+(\d+)$/.exec(chapterQuery);
+    const visibleChapters = (book?.chapters || []).filter((chapter, index) =>
+        (chapterFilter === 'all' || chapter.status === chapterFilter)
+        && (chapterRowTitle(chapter, index).toLocaleLowerCase().includes(chapterQuery)
+            || (chapterNumberQuery !== null && Number(chapterNumberQuery[1]) === index + 1)));
     const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
 
     const performChapterPublishToggle = async (chapterId: string) => {
@@ -1000,7 +1005,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount} of {book.chapters.length} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => changeChapterControls(event.target.value, chapterFilter)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search by title or chapter number" value={chapterSearch} onChange={event => changeChapterControls(event.target.value, chapterFilter)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
                         {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
                         {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? `Private draft created: “${copiedChapter.title}”.` : 'Private draft created.'}</p>{copiedChapter.chapterId && <a className="ww-studio-text-link" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">

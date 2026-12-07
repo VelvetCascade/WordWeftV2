@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Bell, BookOpen, CheckCheck, MessageCircle, Reply, Settings, UserRound, X } from 'lucide-react';
 import type { AppNotification, NavigateTo } from '../types';
@@ -75,6 +75,15 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const hasKnownUnread = confirmedUnreadCount > 0 || notifications.some(notification => !notification.read);
     const present = usePresence(isOpen);
     const dialogRef = useDialog(isOpen, () => setIsOpen(false));
+    const keyboardReadRow = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        const id = keyboardReadRow.current;
+        if (!isOpen) { keyboardReadRow.current = null; return; }
+        if (!id || document.activeElement !== document.body) return;
+        const row = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('[data-notice-row]') ?? [])
+            .find(element => element.dataset.noticeRow === id);
+        row?.focus({ preventScroll: true });
+    }, [dialogRef, isOpen, notifications]);
     useEffect(() => {
         const close = () => setIsOpen(false);
         window.addEventListener('wordweft:navigate', close);
@@ -93,7 +102,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         </button>
         {present && createPortal(
             <div className="v2-notifications-scrim ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => { if (event.target === event.currentTarget) setIsOpen(false); }}>
-                <div id="notification-preview" ref={dialogRef} className="v2-notifications-panel" role="dialog" aria-modal="true" aria-label="Notification preview" tabIndex={-1}>
+                <div id="notification-preview" ref={dialogRef} className="v2-notifications-panel" role="dialog" aria-modal="true" aria-label="Notification preview" tabIndex={-1}
+                    onPointerDownCapture={() => { keyboardReadRow.current = null; }}
+                    onFocusCapture={event => {
+                        if ((event.target as HTMLElement).closest('[data-notice-row]')?.getAttribute('data-notice-row') !== keyboardReadRow.current) keyboardReadRow.current = null;
+                    }}>
                     <header className="v2-notifications-heading">
                         <div><small>YOUR READING & WRITING</small><h2>Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
@@ -107,8 +120,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             const target = getNotificationTarget(notification);
                             const actionable = !notification.read || !!target;
                             const Row = actionable ? 'button' : 'div';
-                            return <Row className={`v2-notification-item ww-arrive-quiet ${notification.read ? '' : 'is-unread'}`} key={notification.id} onClick={actionable ? () => {
-                                if (!notification.read) onMarkRead(notification.id);
+                            return <Row className={`v2-notification-item ww-arrive-quiet focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${notification.read ? '' : 'is-unread'}`} key={notification.id} data-notice-row={notification.id} tabIndex={actionable ? undefined : -1} onClick={actionable ? event => {
+                                if (!notification.read) {
+                                    if (!target && event.detail === 0 && document.activeElement === event.currentTarget) keyboardReadRow.current = notification.id;
+                                    onMarkRead(notification.id);
+                                }
                                 if (target) {
                                     setIsOpen(false);
                                     if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {

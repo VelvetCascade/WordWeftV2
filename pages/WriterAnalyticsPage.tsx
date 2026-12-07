@@ -126,7 +126,11 @@ export const WriterAnalyticsPage: React.FC = () => {
                         {storyOptions.map(story => <option key={story.bookId} value={story.bookId}>{story.title}</option>)}
                     </select>
                 </label>
-                <button className="ww-analytics-refresh" onClick={() => setRefreshKey(value => value + 1)} disabled={isLoading}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
+                <button type="button" className="ww-analytics-refresh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                    if (isLoading) return;
+                    setIsLoading(true);
+                    setRefreshKey(value => value + 1);
+                }} aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
             </header>
             <div className="ww-analytics-feedback" aria-live="polite">
                 {isLoading && <p role="status">Gathering your reader signals…</p>}
