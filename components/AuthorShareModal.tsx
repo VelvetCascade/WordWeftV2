@@ -1,6 +1,6 @@
 import { useDialog } from '../hooks/useDialog';
 import { ResilientImage } from './ResilientImage';
-import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from 'react';
 import { isPublicBook, publicChapters } from '../seo/metadata.mjs';
 import { authorShareUrl } from '../utils/shareLinks';
 import type { User, Book } from '../types';
@@ -372,6 +372,18 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
     const [cardStatus, setCardStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [cardAttempt, setCardAttempt] = useState(0);
+    const retryCardFocus = useRef(false);
+    const cardIntroRef = useRef<HTMLParagraphElement>(null);
+    const cardRetryButton = useRef<HTMLButtonElement>(null);
+    const cardDownloadButton = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        if (!isOpen || activeTab !== 'card') { retryCardFocus.current = false; return; }
+        if (!retryCardFocus.current || cardStatus === 'loading') return;
+        retryCardFocus.current = false;
+        if (document.activeElement !== cardIntroRef.current) return;
+        (cardStatus === 'error' ? cardRetryButton.current : cardDownloadButton.current)?.focus();
+    }, [activeTab, cardStatus, isOpen]);
+
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
     const publicCardBooks = useMemo(() => authorBooks.filter(book =>
@@ -545,11 +557,15 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {/* ========== PORTFOLIO CARD TAB ========== */}
                     {activeTab === 'card' && (
                         <div className="animate-fade-in flex flex-col items-center">
-                            <p className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
+                            <p ref={cardIntroRef} tabIndex={-1} className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
                                 Download a portfolio card featuring stories readers can find without signing in.
                             </p>
 
-                            {cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button type="button" className="font-semibold underline" onClick={() => setCardAttempt(value => value + 1)}>Try again</button></p>}
+                            {cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="font-semibold underline" onClick={event => {
+                                retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                                if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });
+                                setCardAttempt(value => value + 1);
+                            }}>Try again</button></p>}
                             {/* Canvas Preview */}
                             <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
                                 <canvas
@@ -560,6 +576,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </div>
 
                             <button
+                                ref={cardDownloadButton}
                                 onClick={handleDownloadCanvas}
                                 disabled={cardStatus !== 'ready'}
                                 className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"

@@ -569,6 +569,14 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
 
 const chapterRowTitle = (chapter: Chapter, index: number) => chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
 
+const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
+    const when = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    if (!Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
+    return <time className="ww-manage-scheduled-time" dateTime={value ?? undefined}>{new Date(when).toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
+    })}</time>;
+};
+
 const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, moveError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: () => void, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, moveError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
@@ -580,9 +588,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                         {chapter.status}
                     </span>
                     <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapter.wordCount.toLocaleString()} words</p>
-                    {chapter.status === 'scheduled' && chapter.scheduledAt && (
-                        <time className="ww-manage-scheduled-time" dateTime={chapter.scheduledAt}>{new Date(chapter.scheduledAt).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>
-                    )}
+                    {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
                     {chapter.hasUnpublishedChanges && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>
                 {moveError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{moveError}</p>}
