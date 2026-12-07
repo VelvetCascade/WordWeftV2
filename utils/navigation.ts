@@ -2,6 +2,9 @@ import { chapterPath } from '../seo/metadata.mjs';
 import { internalNavigationTrail, returnNavigationTarget, lastMatchingTrailIndex, type NavigationTrailEntry } from './navigationHistory';
 import { flushHistoryState, readHistoryState, updateHistoryState } from './historyEntryState';
 let navigationLock: { url: string; message: string } | null = null;
+let traversedEntry: { url: string; id: string } | null = null;
+export const isCurrentHistoryTraversal = () => !!traversedEntry &&
+    traversedEntry.url === currentUrl() && traversedEntry.id === window.history.state?.wordWeftEntryId;
 let pendingScroll: { x: number; y: number } | null = null;
 let lastEntry: { url: string; state: Record<string, any> } | null = null;
 export const consumeNavigationScroll = () => {
@@ -65,6 +68,7 @@ export const navigatePath = (path: string, replace = false) => {
     ensureEntry();
     saveScroll();
     pendingScroll = null;
+    traversedEntry = null;
     const state = replace ? readHistoryState() : nextEntryState({ url: currentUrl(), state: readHistoryState() });
     window.history[replace ? 'replaceState' : 'pushState'](state, '', next);
     rememberEntry();
@@ -82,7 +86,11 @@ export const installNavigation = () => {
         }
         const position = readHistoryState().wordWeftScroll;
         pendingScroll = position && Number.isFinite(position.x) && Number.isFinite(position.y) ? position : { x: 0, y: 0 };
-        if (!window.location.hash.startsWith('#/')) { ensureEntry(); rememberEntry(); }
+        if (!window.location.hash.startsWith('#/')) {
+            ensureEntry();
+            rememberEntry();
+            traversedEntry = { url: currentUrl(), id: window.history.state.wordWeftEntryId };
+        }
     };
     // Capture every position in memory; coalesce native persistence instead of
     // consuming WebKit's shared history budget once per animation frame.
@@ -100,6 +108,7 @@ export const installNavigation = () => {
             window.history.state?.wordWeftEntryId === lastEntry.state.wordWeftEntryId) {
             window.history.replaceState(nextEntryState(lastEntry), '');
         }
+        if (traversedEntry?.url !== currentUrl() || traversedEntry?.id !== window.history.state?.wordWeftEntryId) traversedEntry = null;
         ensureEntry(); rememberEntry();
     };
     migrateHash(true);

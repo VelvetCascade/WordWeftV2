@@ -4,6 +4,10 @@ import type { CommunityPost, FeedQuery } from '../../types/community';
 import { communityError, mergeById, POST_LABELS } from '../../utils/community';
 import { CommunityEmpty, CommunityError, CommunityLoading, useCommunitySession } from './CommunityShared';
 import { CommunityPostCard } from './CommunityPostCard';
+import { readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../../utils/navigation';
+
+const MAX_RESTORED_COMMUNITY_PAGES = 12;
 
 export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; onClearFormat?: (keyboard: boolean) => void }> = ({ query, refreshKey = 0, onClearFormat }) => {
   const { user, requireAuth } = useCommunitySession();
@@ -14,6 +18,8 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const generation = useRef(0);
+  const loadedPages = useRef(0);
+  const restoration = useRef(isCurrentHistoryTraversal() ? readHistoryState().wordWeftCommunityPages : null);
   const feed = useRef<HTMLDivElement>(null);
   const renderedPosts = useRef(posts);
   const pendingMoreFocus = useRef<{ index: number; trigger: HTMLButtonElement; generation: number } | null>(null);
@@ -40,20 +46,53 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   }, [posts, query.mode]);
   const restricted = query.mode && query.mode !== 'discover' && !user;
   const { mode, circle, authorId, type } = query;
+  const entryPath = window.location.pathname + window.location.search;
+  const viewerId = user?.id ?? null;
+  const journeyKey = !authorId && /^\/community(?:\/circle\/[^/]+)?$/.test(window.location.pathname)
+    ? JSON.stringify([entryPath, viewerId, mode, circle ?? null, type ?? null]) : null;
   useEffect(() => {
     const controller = new AbortController();
     generation.current += 1;
     pendingUnsaveFocus.current = null;
     pendingMoreFocus.current = null;
     setPosts([]); setCursor(null); setError(''); setLoadingMore(false);
+    loadedPages.current = 0;
     if (restricted) { setLoading(false); return; }
     setLoading(true);
-    api.getFeed({ mode, circle, authorId, type }, controller.signal).then(page => { setPosts(mergeById([], page.items)); setCursor(page.nextCursor); }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    const saved = restoration.current;
+    const target = journeyKey && saved?.key === journeyKey && Number.isSafeInteger(saved.pages)
+      ? Math.max(1, Math.min(saved.pages, MAX_RESTORED_COMMUNITY_PAGES)) : 1;
+    const recover = async () => {
+      let items: CommunityPost[] = [], next: string | null = null, count = 0;
+      const seenCursors = new Set<string>();
+      try {
+        do {
+          if (next) seenCursors.add(next);
+          const result = await api.getFeed({ mode, circle, authorId, type, cursor: next ?? undefined }, controller.signal);
+          if (controller.signal.aborted) return;
+          items = mergeById(items, result.items);
+          next = result.nextCursor;
+          count++;
+        } while (next && !seenCursors.has(next) && count < target);
+      } catch (failure) {
+        if (!controller.signal.aborted) setError(communityError(failure));
+      } finally {
+        if (!controller.signal.aborted) {
+          restoration.current = null;
+          loadedPages.current = count;
+          setPosts(items);
+          setCursor(next);
+          setLoading(false);
+        }
+      }
+    };
+    void recover();
     return () => controller.abort();
-  }, [mode, circle, authorId, type, refreshKey, retry, user?.id, restricted]);
+  }, [mode, circle, authorId, type, refreshKey, retry, viewerId, restricted, journeyKey]);
   const loadMore = async (keyboardTrigger?: HTMLButtonElement) => {
     if (!cursor || loadingMore) return;
     const current = generation.current;
+    const requestEntryId = window.history.state?.wordWeftEntryId;
     setLoadingMore(true); setError('');
     try {
       const page = await api.getFeed({ mode, circle, authorId, type, cursor });
@@ -63,6 +102,11 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         }
         setPosts(previous => mergeById(previous, page.items));
         setCursor(page.nextCursor);
+        loadedPages.current++;
+        if (journeyKey && requestEntryId && requestEntryId === window.history.state?.wordWeftEntryId &&
+            window.location.pathname + window.location.search === entryPath) {
+          updateHistoryState({ wordWeftCommunityPages: { key: journeyKey, pages: Math.min(loadedPages.current, MAX_RESTORED_COMMUNITY_PAGES) } });
+        }
       }
     } catch (err) { if (current === generation.current) setError(communityError(err)); } finally { if (current === generation.current) setLoadingMore(false); }
   };

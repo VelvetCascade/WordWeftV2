@@ -131,8 +131,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     analytics.trackEvent('founding_writers', 'page_view', 'Founding Writers Application Page');
   }, []);
 
+  const explicitConfirmation = useRef(false);
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting || (reviewing && !explicitConfirmation.current)) return;
     const confirmationTrigger = keyboardConfirmation.current;
     keyboardConfirmation.current = null;
     if (!chapterFile || chapterFile.size === 0 || chapterFile.size > 5 * 1024 * 1024 || !/\.(pdf|docx|txt)$/i.test(chapterFile.name)) {
@@ -370,8 +372,12 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                 ) : (
                   <div className="fw-submit-row">
                     <p>We use this information only to review and respond to your application.</p>
-                    <button className="fw-primary-button" type="submit" onClick={event => {
-                      keyboardConfirmation.current = reviewing && event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+                    <button className="fw-primary-button" type={reviewing ? 'button' : 'submit'} onClick={event => {
+                      if (!reviewing || !event.currentTarget.form) return;
+                      keyboardConfirmation.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+                      explicitConfirmation.current = true;
+                      try { event.currentTarget.form.requestSubmit(); }
+                      finally { explicitConfirmation.current = false; keyboardConfirmation.current = null; }
                     }}>{reviewing ? 'Confirm and send application' : 'Review application'} <ArrowRight size={17} /></button>
                   </div>
                 )}

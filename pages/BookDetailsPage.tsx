@@ -785,7 +785,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const hasStartedReading = Boolean(
         readingProgress
-        && book.chapters.some(chapter => (readingProgress.chapters?.[chapter.id]?.progress ?? 0) > 0),
+        && book.chapters.some(chapter => chapter.status === 'published' && (readingProgress.chapters?.[chapter.id]?.progress ?? 0) > 0),
     );
     const isFinished = isReadingFinished(book.chapters, readingProgress);
     const resumeIndex = resumeChapterIndex(book.chapters, readingProgress);
@@ -858,7 +858,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
-                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={readingProgress?.chapters?.[chapter.id]?.progress || 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
+                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>Read in chapter order</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, 8).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
                         requestAnimationFrame(() => {
                             const heading = chapterListHeadingRef.current;
@@ -926,7 +926,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 {book.chapters.length === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.</p>}
                                 {chapterQuery && matchingChapters.length === 0 && <p>No chapters match that title or number.</p>}
                                 {matchingChapters.map(({ chapter, index: i }) => {
-                                    const chapterProgress = readingProgress?.chapters?.[chapter.id]?.progress || 0;
+                                    const chapterProgress = chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0;
                                     return (
                                         <ChapterItem
                                             bookId={book.id}

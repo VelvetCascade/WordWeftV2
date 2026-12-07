@@ -75,6 +75,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     }, [isOpen, bookId, chapterId, listAttempt]);
 
     const retryVersions = () => {
+        if (busy || isLoading) return;
         setListError('');
         setIsLoading(true);
         setListAttempt(attempt => attempt + 1);
@@ -129,7 +130,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     };
     const checkpoint = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (!canModifyHistory || busy || !label.trim()) return;
+        if (!canModifyHistory || busy || isLoading || !label.trim()) return;
         setBusy('checkpoint'); setError('');
         try {
             const revision = await api.createChapterCheckpoint(bookId, chapterId, label.trim(), expectedRevision);
@@ -165,7 +166,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 {error && <div className="ww-version-error" role="alert">{error}</div>}
                 {listError && <div className="ww-version-error">
                     <p role="alert">{listError}</p>
-                    <button type="button" className="min-h-11 font-semibold underline" onClick={retryVersions}>Retry loading versions</button>
+                    <button type="button" className="min-h-11 font-semibold underline disabled:opacity-50" disabled={!!busy || isLoading} onClick={retryVersions}>Retry loading versions</button>
                 </div>}
                 {!canModifyHistory && <p role="status">You can compare versions. Save this draft online to make a checkpoint or restore an earlier version.</p>}
                 <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input id="checkpoint-name" maxLength={100} value={label} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button disabled={!canModifyHistory || !!busy || isLoading || !label.trim()}>{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div></form>
