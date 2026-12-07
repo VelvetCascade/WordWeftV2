@@ -143,6 +143,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     };
 
     const handleRemove = (event: React.MouseEvent<HTMLButtonElement>) => {
+        setRetryFile(null);
+        setError('');
+        setUploadReference('');
         onChange('', null);
         if (event.detail === 0) chooseImageButton.current?.focus({ preventScroll: true });
     };

@@ -649,12 +649,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [isCreatingImportedCharacters, setIsCreatingImportedCharacters] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
     const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean } | null>(null);
+    const [failedImport, setFailedImport] = useState<{ scope: string; file: File; reason: string } | null>(null);
     const preflightSequence = useRef(0);
     const importUndoKey = `ww:import-undo:${currentUser.id}:${bookId}`;
     const [undoImport, setUndoImport] = useState<{ importId: string; count: number } | null>(() => { try { return parseImportUndo(JSON.parse(readOptionalSessionValue(importUndoKey) || 'null')); } catch { return null; } });
     const [showUndoImport, setShowUndoImport] = useState(false);
     const [undoImportError, setUndoImportError] = useState('');
     useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); setImportImageNotice(''); }, [importUndoKey]);
+    const importFailureScope = `${importUndoKey}:${activeTab}`;
+    useEffect(() => { setFailedImport(null); }, [importFailureScope]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
     const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; text: string } | null>(null);
@@ -901,6 +904,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const handleManuscriptImport = async (file?: File) => {
         if (!file || isImportingRef.current) return;
         isImportingRef.current = true;
+        setFailedImport(null);
         setErrorMsg(null);
         setImportNotice('');
         setImportImageNotice('');
@@ -931,7 +935,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 }
             }
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'Could not import this manuscript.');
+            setFailedImport({ scope: importFailureScope, file, reason: error instanceof Error && error.message ? error.message : 'WordWeft could not confirm the manuscript import.' });
         } finally {
             releaseImportNavigationLockRef.current?.();
             releaseImportNavigationLockRef.current = null;
@@ -983,6 +987,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 <div><div><h1 ref={importReturnHeading} tabIndex={-1}>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
+            {failedImport?.scope === importFailureScope && <div className="ww-manage-error">
+                <p role="alert">Import was not confirmed for “{failedImport.file.name}”. {failedImport.reason}</p>
+                <p>Check your chapter list before trying again. Reviewing this file again won’t import it.</p>
+                <div className="flex flex-wrap gap-3">
+                    <button type="button" className="ww-studio-text-link" onClick={() => void prepareManuscriptImport(failedImport.file)}>Review this file again</button>
+                    <button type="button" className="ww-studio-text-link" onClick={() => setFailedImport(null)}>Dismiss</button>
+                </div>
+            </div>}
             {(importNotice || importImageNotice) && <div className="ww-manage-import-notice" role="status">{importNotice}{importNotice && importImageNotice ? ' ' : ''}{importImageNotice}</div>}
             {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
 

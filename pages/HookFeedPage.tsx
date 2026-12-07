@@ -30,6 +30,8 @@ function readSeenStories(): string[] {
     }
 }
 
+const sameTaste = (left: string[], right: string[]) => left.length === right.length && left.every(genre => right.includes(genre));
+
 const HookExcerpt: React.FC<{ text: string }> = ({ text }) => {
     const [expanded, setExpanded] = useState(false);
     const [hasMore, setHasMore] = useState(false);
@@ -101,6 +103,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const remaining = cards.length - index;
     const selectedTaste = appliedTaste;
     const clearingTaste = taste.length === 0 && appliedTaste.length > 0;
+    const tasteChanged = !sameTaste(taste, appliedTaste);
     useEffect(() => {
         if (!current) return;
         if (previousChapter.current && previousChapter.current !== current.chapterId) {
@@ -256,13 +259,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     };
 
     const clearPreviewsForTaste = (nextTaste: string[]) => {
-        if (nextTaste.length === appliedTaste.length && nextTaste.every(genre => appliedTaste.includes(genre))) return;
+        if (sameTaste(nextTaste, appliedTaste)) return;
         setCards([]);
         setIndex(0);
     };
 
     const saveTaste = async () => {
-        if (savingTaste || (!taste.length && !clearingTaste)) return;
+        if (savingTaste || !tasteChanged) return;
         if (!currentUser) {
             setEditingTaste(false);
             clearPreviewsForTaste(taste);
@@ -403,7 +406,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                                 if (event.detail === 0) tasteSearch.current?.focus({ preventScroll: true });
                             }}>Clear genre search</button>}
                         </>}
-                        <div className="wv-taste-footer"><span role="status">{savingTaste && <span className="mb-1 block">Wait for your genres to save before making more changes.</span>}{taste.length}/{MAX_FAVORITE_GENRES} selected{tasteLimitReached && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}</span><button type="button" disabled={(!taste.length && !clearingTaste) || savingTaste} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
+                        <div className="wv-taste-footer"><span role="status">{savingTaste && <span className="mb-1 block">Wait for your genres to save before making more changes.</span>}{taste.length}/{MAX_FAVORITE_GENRES} selected{tasteLimitReached && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}{!tasteChanged && !savingTaste && <span className="mt-1 block">No genre changes to save.</span>}</span><button type="button" disabled={!tasteChanged || savingTaste} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
                         {tasteError && <p className="wv-error" role="alert">{tasteError}</p>}
                     </section>
                 </dialog>}
