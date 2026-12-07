@@ -26,7 +26,7 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         onChange(tags.filter(item => item !== tag));
     };
     const matchesExistingTag = tags.some(tag => tag.toLowerCase() === input.trim().toLowerCase());
-    const add = () => {
+    const add = (returnToInput = false) => {
         const value = input.trim();
         if (!value) return;
         if (matchesExistingTag) {
@@ -34,11 +34,12 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
             return;
         }
         onChange([...tags, value]); setInput(''); setAlreadyAdded(false);
+        if (returnToInput) inputRef.current?.focus();
     };
     return <div><div className="wv-feedback-tags">{tags.map((tag, index) => <span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} ref={node => {
         if (node) removeButtons.current.set(tag, node);
         else removeButtons.current.delete(tag);
-    }} onClick={event => remove(tag, index, event)}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={missingIdea ? "feedback-feature-unsaved" : undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
+    }} onClick={event => remove(tag, index, event)}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={missingIdea ? "feedback-feature-unsaved" : undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={event => add(event.detail === 0 && document.activeElement === event.currentTarget)} className="wv-button"><Plus size={16} /> Add</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
 type FeedbackReceipt = 'pending' | 'sent' | 'failed';

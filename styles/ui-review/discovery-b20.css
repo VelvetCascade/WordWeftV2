@@ -5,7 +5,7 @@
 }
 
 /* A long poll answer should not push the entire list beyond the post. */
-.ww-app .community-post-page .community-poll-option {
+.ww-app .community-poll-option {
     min-width: 0;
     overflow-wrap: anywhere;
 }
