@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowRight, BookOpen, RefreshCw, Search, Sparkles } from 'lucide-react';
 import type { Book, Author, SearchBookResult, SearchAuthorResult } from '../types';
-import { BookCard } from '../components/BookCard';
+import { BookCard, StoryCardRating } from '../components/BookCard';
 import { Footer } from '../components/Footer';
 import { DiscoveryHero } from '../components/DiscoveryHero';
 import { SortDropdown } from '../components/SortDropdown';
@@ -437,7 +437,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         const chapterLabel = releasedCount === 0 ? 'No chapters released' : `${releasedCount} released ${releasedCount === 1 ? 'chapter' : 'chapters'}`;
         return <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
         <a className="v2-feature-cover" tabIndex={-1} href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Open ${book.title}`}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" /></a>
-        <div className="v2-feature-info"><p className="ww-page-eyebrow">{book.genres[0] || 'Original story'} · {book.readingStatus}</p><h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3><a className="v2-feature-author" href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a><p className="v2-feature-summary">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><span><StarIcon className="w-4 h-4" />{book.rating || 'New'}</span><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-label={`Read ${book.title}`}>Read <ArrowRight size={16} /></a></div></div>
+        <div className="v2-feature-info"><p className="ww-page-eyebrow">{book.genres[0] || 'Original story'} · {book.readingStatus}</p><h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3><a className="v2-feature-author" href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a><p className="v2-feature-summary">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><StoryCardRating book={book} /><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-label={`Read ${book.title}`}>Read <ArrowRight size={16} /></a></div></div>
       </article>; })}</div>}
     </section>
     {(!!featuredGenres.length || !!rankedGenresError || rankedGenresLoading) && <section className="v2-discovery-section" aria-labelledby="genres-heading" aria-busy={rankedGenresLoading}>

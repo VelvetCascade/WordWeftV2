@@ -11,6 +11,17 @@ interface BookCardProps {
   coverTabStop?: boolean;
 }
 
+export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rating' | 'reviewsCount'>; grid?: boolean }) {
+  const hasScore = Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && book.reviewsCount !== 0;
+  if (book.reviewsCount !== 0 && !hasScore) return null;
+  return <>
+    <span className={grid ? 'ww-book-rating' : undefined} title={hasScore ? 'Rating' : undefined}>
+      {hasScore ? <><StarIcon className={grid ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" />{book.rating}</> : 'No ratings yet'}
+    </span>
+    {grid && <span className="ww-book-meta-dot" aria-hidden="true" />}
+  </>;
+}
+
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true }) => {
   const primaryGenre = book.genres?.[0];
 
@@ -42,8 +53,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
         <h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3>
         <p><a href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a></p>
         <div className="ww-book-meta">
-          <span className="ww-book-rating" title="Rating"><StarIcon className="w-3.5 h-3.5" /> {book.rating || 'New'}</span>
-          <span className="ww-book-meta-dot" aria-hidden="true" />
+          <StoryCardRating book={book} grid />
           <span title="Views"><EyeIcon className="w-3.5 h-3.5" /> {(book.viewCount || 0).toLocaleString()}</span>
           <span className="ww-book-status">{book.readingStatus}</span>
         </div>

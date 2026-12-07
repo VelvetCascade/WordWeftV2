@@ -216,7 +216,10 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             ? book.chapters.find(chapter => chapter.id === recentWriting.chapterId && chapter.status === 'draft')
             : undefined;
         const draft = lastEditedDraft || latestFirst.find(chapter => chapter.status === 'draft');
-        const unpublishedEdits = latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges);
+        const lastEditedPublishedUpdate = recentWriting?.bookId === book.id
+            ? book.chapters.find(chapter => chapter.id === recentWriting.chapterId && chapter.status === 'published' && chapter.hasUnpublishedChanges)
+            : undefined;
+        const unpublishedEdits = lastEditedPublishedUpdate || latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges);
         return <article key={book.id} className="ww-studio-story-row ww-arrive">
         <a className="ww-studio-story-cover" href={studioPath(book)} tabIndex={-1} aria-hidden="true"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="ww-studio-row-cover" /></a>
         <div className="ww-studio-story-copy"><a href={studioPath(book)}><h3>{book.title}</h3></a><p>{book.genres[0] || book.category || 'Story'} · {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
