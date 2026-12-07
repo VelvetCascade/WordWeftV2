@@ -315,7 +315,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
                             {/* Bio */}
                             {author.bio && (
-                                <p className="text-text-body dark:text-dark-text-body max-w-2xl text-lg leading-relaxed mb-4">
+                                <p className="text-text-body dark:text-dark-text-body max-w-2xl text-lg leading-relaxed mb-4 [overflow-wrap:anywhere]">
                                     {author.bio}
                                 </p>
                             )}
@@ -492,7 +492,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <QuillIcon className="w-5 h-5 text-accent" /> About {author.name}
                                 </h3>
-                                <p className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line">
+                                <p className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line [overflow-wrap:anywhere]">
                                     {author.bio}
                                 </p>
                             </div>
