@@ -310,6 +310,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 onChange={(url, fileId) => { setCoverUrl(url); setCoverFileId(fileId); }}
                                 label="Story cover (optional)"
                                 fallbackUrl="/images/unchosen-story-cover.svg"
+                                emptySelectionDescription="No cover selected."
+                                disclosePreviewFailure
                                 aspectRatio={2/3}
                                 cropShape="rect"
                                 onBusyChange={setIsCoverUploading}

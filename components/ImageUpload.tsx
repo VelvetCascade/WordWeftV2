@@ -11,6 +11,7 @@ interface ImageUploadProps {
     className?: string;
     fallbackUrl?: string;
     disclosePreviewFailure?: boolean;
+    emptySelectionDescription?: string;
     label?: string;
     cropContextLabel?: string;
     /** Aspect ratio for crop (width/height). e.g., 2/3 for book covers, 1 for avatars. Undefined = free-form. */
@@ -27,6 +28,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     className = "",
     fallbackUrl,
     disclosePreviewFailure = false,
+    emptySelectionDescription,
     label = "Upload Image",
     cropContextLabel,
     aspectRatio,
@@ -175,7 +177,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     <div className="relative group shrink-0">
                         {previewSource ? <img
                             src={previewSource}
-                            alt={selectedPreviewFailed ? "Placeholder preview" : "Preview"}
+                            alt={!value && emptySelectionDescription ? "" : selectedPreviewFailed ? "Placeholder preview" : "Preview"}
                             className={`w-24 h-24 ${previewShape} object-cover ring-2 ring-gray-100 dark:ring-dark-border bg-gray-50 flex-shrink-0`}
                             onError={() => setFailedPreviewUrls(previous => new Set(previous).add(previewSource))}
                         /> : <span role="img" aria-label={value ? 'Image preview unavailable' : 'No image selected'} className={`grid h-24 w-24 content-center justify-items-center gap-1 ${previewShape} bg-gray-50 text-text-muted ring-2 ring-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-muted dark:ring-dark-border`}>
@@ -217,6 +219,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             {uploading ? 'Processing...' : 'Choose Image'}
                         </button>
                         <p className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
+                        {!value && !uploading && emptySelectionDescription && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">{emptySelectionDescription}</p>}
                         {selectedPreviewFailed && <div className="text-sm text-text-body dark:text-dark-text-body">
                             <p role="status">The selected image preview is unavailable. Your image selection is unchanged.</p>
                             <button type="button" onClick={retrySelectedPreview} disabled={uploading || disabled} className="min-h-11 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Retry image preview</button>

@@ -73,6 +73,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     useEffect(() => { setPasteWarning(false); }, [editing]);
     const [success, setSuccess] = useState('');
     const [query, setQuery] = useState('');
+    const noteSearch = useRef<HTMLInputElement>(null);
     const [expanded, setExpanded] = useState(false);
     const expandedRef = useDialog(expanded, () => setExpanded(false), !busyAction);
     const expandedHeading = useRef<HTMLHeadingElement>(null);
@@ -135,8 +136,11 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             </>}</PlanningDraftForm>
         </div>}
         {!editing && !loading && !loadError && !scopedNotes.length && <div className="ww-tool-empty"><span>{scopedChapterId ? 'Chapter notebook' : 'Story notebook'}</span><h4>Save the thought before it disappears.</h4><p>Keep a fragment, research link, or future plot turn beside the story.</p><button onClick={() => setEditing('new')}>Write the first note →</button></div>}
-        {!!scopedNotes.length && <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search notes<input id={`${prefix}-search`} type="search" value={query} placeholder="Title or content" onChange={event => setQuery(event.target.value)} /></label></div>}
-        {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p className="ww-planning-no-results" role="status">No notes match your search. <button onClick={() => setQuery('')}>Clear search</button></p>}
+        {!!scopedNotes.length && <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search notes<input ref={noteSearch} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" id={`${prefix}-search`} type="search" value={query} placeholder="Title or content" onChange={event => setQuery(event.target.value)} /></label></div>}
+        {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p className="ww-planning-no-results" role="status">No notes match your search. <button type="button" onClick={event => {
+            setQuery('');
+            if (event.detail === 0) noteSearch.current?.focus();
+        }}>Clear search</button></p>}
         <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 className="font-bold text-lg mb-2">{note.title || 'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div><NoteCardBody content={note.content} bodyQuery={note.title?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()) ? '' : query} /><div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={() => { setEditing(note); setSuccess(''); }}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
         <ConfirmDialog isOpen={!!deleteTarget} title="Delete note?" message={`“${deleteTarget?.title || 'Untitled note'}” will be permanently removed.`} confirmLabel="Delete note" processingLabel="Deleting…" isProcessing={busyAction === 'delete'} error={deleteError} onCancel={() => { setDeleteTarget(null); setDeleteError(''); }} onConfirm={remove} />
     </div>;

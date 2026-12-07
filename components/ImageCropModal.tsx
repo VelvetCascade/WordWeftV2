@@ -63,6 +63,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     // Controls
     const [rotation, setRotation] = useState(0);   // 0, 90, 180, 270 degrees
     const [zoom, setZoom] = useState(1);
+    const minZoom = 0.5;
+    const maxZoom = 3;
     const cropHelpId = useId();
     const [showGrid, setShowGrid] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
@@ -860,8 +862,9 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     <div className="crop-zoom-control">
                         <button
                             type="button"
-                            onClick={() => setZoom(z => Math.max(0.5, parseFloat((z - 0.1).toFixed(1))))}
-                            className="crop-toolbar-btn"
+                            onClick={() => { if (zoom > minZoom) setZoom(z => Math.max(minZoom, parseFloat((z - 0.1).toFixed(1)))); }}
+                            aria-disabled={zoom <= minZoom || undefined}
+                            className="crop-toolbar-btn aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                             style={{ padding: '7px 8px' }}
                             title="Zoom out"
                         >
@@ -869,18 +872,20 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         </button>
                         <input
                             type="range"
-                            min="0.5"
-                            max="3"
+                            min={minZoom}
+                            max={maxZoom}
                             step="0.1"
                             value={zoom}
                             onChange={e => setZoom(parseFloat(e.target.value))}
                             className="crop-zoom-slider"
                             aria-label="Zoom level"
+                            aria-valuetext={`${Math.round(zoom * 100)} percent`}
                         />
                         <button
                             type="button"
-                            onClick={() => setZoom(z => Math.min(3, parseFloat((z + 0.1).toFixed(1))))}
-                            className="crop-toolbar-btn"
+                            onClick={() => { if (zoom < maxZoom) setZoom(z => Math.min(maxZoom, parseFloat((z + 0.1).toFixed(1)))); }}
+                            aria-disabled={zoom >= maxZoom || undefined}
+                            className="crop-toolbar-btn aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                             style={{ padding: '7px 8px' }}
                             title="Zoom in"
                         >
