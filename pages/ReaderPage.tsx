@@ -2184,7 +2184,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <button ref={dockContentsRef} aria-label="Open contents" onClick={openContents} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
                 <button aria-label="Previous chapter" onClick={event => goToChapter(previousReleasedIndex, event.detail === 0)} disabled={previousReleasedIndex < 0} data-label="Previous"><ChevronLeftIcon className="w-5 h-5" /></button>
-                <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPosition} of ${dockChapterTotal}; ${Math.round(scrollProgress)}% read in this chapter`}><strong>{dockChapterPosition}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotal}</small></span>
+                {isPreview ? <span className="reader-dock-progress" aria-label={`Preview of chapter ${dockChapterPosition} of ${dockChapterTotal}`} role="img"><strong className="col-span-3">Preview</strong></span>
+                    : <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPosition} of ${dockChapterTotal}; ${Math.round(scrollProgress)}% read in this chapter`}><strong>{dockChapterPosition}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotal}</small></span>}
                 <button aria-label="Next chapter" onClick={event => goToChapter(nextReleasedIndex, event.detail === 0)} disabled={nextReleasedIndex < 0} data-label="Next"><ChevronRightIcon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
                 <button aria-label="Open reading appearance settings" onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>

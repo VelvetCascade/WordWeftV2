@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
-import { downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
+import { ApiError, downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
 import type { FoundingWriterApplication, FoundingWriterApplicationStatus } from '../types';
 import '../styles/founding-writers.css';
 import '../styles/support-v2.css';
@@ -31,6 +31,16 @@ const ReviewCard: React.FC<{
 }> = ({ application, onUpdated }) => {
   const [status, setStatus] = useState(application.status);
   const [notes, setNotes] = useState(application.adminNotes || '');
+  const lastConfirmed = useRef({ status: application.status, notes: application.adminNotes || '' });
+  useEffect(() => {
+    const previous = lastConfirmed.current;
+    const latest = { status: application.status, notes: application.adminNotes || '' };
+    lastConfirmed.current = latest;
+    // Refresh clean fields normally, but don't overwrite an in-progress edit.
+    setStatus(local => local === previous.status ? latest.status : local);
+    setNotes(local => local === previous.notes ? latest.notes : local);
+  }, [application.status, application.adminNotes]);
+  const isDirty = status !== application.status || notes !== (application.adminNotes || '');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -50,6 +60,8 @@ const ReviewCard: React.FC<{
     try {
       const updated = await updateFoundingWriterApplication(application.id, status, notes);
       onUpdated(updated);
+      setStatus(updated.status);
+      setNotes(updated.adminNotes || '');
       setMessage('Review saved.');
     } catch {
       setMessage('The review could not be saved. Please try again.');
@@ -92,6 +104,7 @@ const ReviewCard: React.FC<{
           <label className="fw-field">Admin notes <small>Private</small><textarea readOnly={saving} maxLength={3000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
           <button className="fw-primary-button" type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
+        {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
         {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
         {message && <p className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error'} role="status">{message}</p>}
       </div>
@@ -102,6 +115,7 @@ const ReviewCard: React.FC<{
 export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [filter, setFilter] = useState<'ALL' | FoundingWriterApplicationStatus>('ALL');
   const [applications, setApplications] = useState<FoundingWriterApplication[]>([]);
+  const [loadedFilter, setLoadedFilter] = useState<typeof filter | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -124,8 +138,15 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
     setLoading(true);
     setError('');
     getFoundingWriterApplications(filter === 'ALL' ? undefined : filter)
-      .then(result => { if (active) setApplications(result); })
-      .catch(() => { if (active) setError('The application list could not be loaded. Please try again.'); })
+      .then(result => { if (active) { setApplications(result); setLoadedFilter(filter); } })
+      .catch(reason => {
+        if (!active) return;
+        if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403)) {
+          setApplications([]);
+          setLoadedFilter(null);
+        }
+        setError('The application list could not be loaded. Please try again.');
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [filter, isAdmin, reload]);
@@ -151,7 +172,9 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
         {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button className="fw-secondary-button" type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
         {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2>No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
-        {!loading && !error && <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} />)}</div>}
+        {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
+          <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} />)}</div>
+        </div>}
       </div>
     </section>
   );
