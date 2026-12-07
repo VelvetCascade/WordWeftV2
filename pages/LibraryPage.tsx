@@ -296,8 +296,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     }, [shelves, allBooks]);
 
     const activeShelf = navigationShelves.find(shelf => shelf.id === activeShelfId) ?? navigationShelves[0];
-    const normalizedShelfQuery = shelfQuery.trim().toLocaleLowerCase();
-    const shelfNameMatches = (shelf: Shelf) => shelf.name.toLocaleLowerCase().includes(normalizedShelfQuery);
+    const normalizedShelfQuery = normalizeLibrarySearch(shelfQuery.trim());
+    const shelfNameMatches = (shelf: Shelf) => normalizeLibrarySearch(shelf.name).includes(normalizedShelfQuery);
     const hasNoShelfMatches = Boolean(normalizedShelfQuery) && !navigationShelves.some(shelf => shelf.id !== 'all' && shelfNameMatches(shelf));
     const booksByView = useMemo(() => {
         const groups: Record<LibraryView, LibraryBook[]> = { all: [], reading: [], saved: [], finished: [], caughtup: [], updates: [] };

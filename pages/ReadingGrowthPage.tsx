@@ -221,7 +221,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
-                        const earlierSubmitted = open && currentUser && eligible.length > 0
+                        const earlierSubmitted = currentUser && (timing === 'ended' || (open && eligible.length > 0))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing)}</span></div><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
                             {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
