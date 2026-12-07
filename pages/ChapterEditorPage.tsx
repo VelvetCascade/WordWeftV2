@@ -60,6 +60,34 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const previewProseRef = React.useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
     const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
+    const viewportAnchor = useRef<{ block: Element; offset: number; clippedFraction: number } | null>(null);
+    const changeViewport = (next: 'desktop' | 'phone') => {
+        if (next === viewport) return;
+        viewportAnchor.current = null;
+        const prose = previewProseRef.current;
+        const canvas = prose?.closest<HTMLElement>('.ww-reading-preview-canvas');
+        if (prose && canvas && canvas.scrollTop > 1) {
+            const top = canvas.getBoundingClientRect().top + canvas.clientTop;
+            const bottom = top + canvas.clientHeight;
+            for (const block of prose.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr')) {
+                if (block.closest('details:not([open]) [data-details-content]')) continue;
+                const rect = block.getBoundingClientRect();
+                if (!rect.height || rect.bottom <= top || rect.top >= bottom) continue;
+                viewportAnchor.current = { block, offset: Math.max(0, rect.top - top), clippedFraction: Math.max(0, (top - rect.top) / rect.height) };
+                break;
+            }
+        }
+        setViewport(next);
+    };
+    useLayoutEffect(() => {
+        const anchor = viewportAnchor.current;
+        viewportAnchor.current = null;
+        const canvas = previewProseRef.current?.closest<HTMLElement>('.ww-reading-preview-canvas');
+        if (!isOpen || !anchor || !canvas?.contains(anchor.block)) return;
+        const rect = anchor.block.getBoundingClientRect();
+        const top = canvas.getBoundingClientRect().top + canvas.clientTop;
+        if (rect.height) canvas.scrollTop += rect.top - top - anchor.offset + rect.height * anchor.clippedFraction;
+    }, [isOpen, viewport]);
     const [theme, setTheme] = useState<'light' | 'sepia' | 'dark'>(() => document.documentElement.classList.contains('dark') ? 'dark' : 'light');
     const present = usePresence(isOpen);
     useEffect(() => {
@@ -150,7 +178,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 <header className="ww-reading-preview-toolbar">
                     <div className="ww-reading-preview-heading"><BookOpenText size={22} aria-hidden="true" /><div><strong>Reader preview</strong><p>See your chapter as readers will.</p></div></div>
                     <div className="ww-reading-preview-options">
-                        <label>Viewport<select value={viewport} onChange={event => setViewport(event.target.value as 'desktop' | 'phone')}><option value="desktop">Desktop</option><option value="phone">Phone</option></select></label>
+                        <label>Viewport<select value={viewport} onChange={event => changeViewport(event.target.value as 'desktop' | 'phone')}><option value="desktop">Desktop</option><option value="phone">Phone</option></select></label>
                         <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as 'light' | 'sepia' | 'dark')}><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select></label>
                     </div>
                     <button type="button" onClick={onClose} aria-label="Close reader preview" className="ww-reading-preview-close"><X size={20} aria-hidden="true" /></button>

@@ -63,7 +63,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
         {book.genres.map(g => <button type="button" key={g} onClick={event => { event.stopPropagation(); navigatePath(`/genre/${encodeURIComponent(g)}`); }} className="text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20">{g}</button>)}
       </div>
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</a></h3>
-      <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2">by {book.author.name}</p>
+      <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2">by <a href={`/author/${encodeURIComponent(book.author.id)}`} className="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.author.name}</a></p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
         <StarIcon className="w-4 h-4 text-amber-600 mr-1" />
         <span>{book.rating}</span>
