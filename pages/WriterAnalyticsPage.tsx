@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../api/client';
-import type { WriterAnalytics, WriterStoryAnalytics } from '../types';
+import type { Book, WriterAnalytics, WriterStoryAnalytics } from '../types';
 import { formatRate, normalizeDailyTrend } from '../utils/writerAnalytics';
 import { navigatePath } from '../utils/navigation';
 import '../styles/writer-experience.css';
@@ -25,7 +25,9 @@ const EMPTY_ANALYTICS: WriterAnalytics = {
     releaseMarkers: [],
 };
 
-export const WriterAnalyticsPage: React.FC = () => {
+const storyLabelKey = (label: string | undefined) => (label || '').trim().normalize('NFC').toLocaleLowerCase();
+
+export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBooks }) => {
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
     const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
@@ -110,6 +112,35 @@ export const WriterAnalyticsPage: React.FC = () => {
     }, [analytics.releaseMarkers, selectedBookId, storyOptions]);
     const hasVisibleRelease = trend.some(point => releasesByDate.has(point.date));
 
+    const storyOptionLabels = useMemo(() => {
+        const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
+        const titleGroups = new Map<string, WriterStoryAnalytics[]>();
+        for (const story of storyOptions) {
+            const key = storyLabelKey(story.title);
+            if (!key) continue;
+            titleGroups.set(key, [...(titleGroups.get(key) || []), story]);
+        }
+        const labels = new Map<string, string>();
+        for (const group of titleGroups.values()) {
+            if (group.length < 2) continue;
+            const contextual = group.map(story => ({
+                story,
+                opening: ownedById.get(story.bookId)?.chapters?.find(chapter => chapter.status === 'published')?.title?.trim() || '',
+            }));
+            contextual.sort((a,b) => a.story.bookId < b.story.bookId ? -1 : a.story.bookId > b.story.bookId ? 1 : 0);
+            const openingCounts = new Map<string, number>();
+            for (const { opening } of contextual) {
+                const key = storyLabelKey(opening);
+                openingCounts.set(key, (openingCounts.get(key) || 0) + 1);
+            }
+            contextual.forEach(({ story, opening }, index) => {
+                const needsNumber = !opening || (openingCounts.get(storyLabelKey(opening)) || 0) > 1;
+                labels.set(story.bookId, `${story.title}${opening ? ` · Opens with “${opening}”` : ''}${needsNumber ? ` · Story ${index + 1}` : ''}`);
+            });
+        }
+        return labels;
+    }, [ownedBooks, storyOptions]);
+
     const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
 
     return (
@@ -125,7 +156,7 @@ export const WriterAnalyticsPage: React.FC = () => {
                     <select aria-label="Story" value={selectedBookId} onChange={event => { const params = new URLSearchParams(window.location.search); if (event.target.value) params.set('book', event.target.value); else params.delete('book'); navigatePath(`/write/analytics${params.size ? `?${params}` : ''}`); }}>
                         <option value="">All stories</option>
                         {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option value={selectedBookId}>Selected story</option>}
-                        {storyOptions.map(story => <option key={story.bookId} value={story.bookId}>{story.title}</option>)}
+                        {storyOptions.map(story => <option key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
                     </select>
                 </label>
                 <button type="button" className="ww-analytics-refresh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {

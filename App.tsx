@@ -542,7 +542,7 @@ const App: React.FC = () => {
       case 'writer-edit-chapter':
         return <ChapterEditorPage key={`${page.bookId}:${page.chapterId}`} currentUser={currentUser!} bookId={page.bookId} chapterId={page.chapterId} onUserUpdate={handleAccountUpdate} />;
       case 'writer-analytics':
-        return <WriterAnalyticsPage />;
+        return <WriterAnalyticsPage ownedBooks={currentUser?.writtenBooks} />;
       case 'writer-settings':
         return <EditProfilePage user={currentUser!} onUpdateProfile={handleUpdateProfile} onChangePassword={handleChangePassword} />;
       case 'hook-feed':

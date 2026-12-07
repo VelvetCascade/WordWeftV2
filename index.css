@@ -808,7 +808,8 @@
 .rte-image-controls button:hover, .rte-image-controls button.active { background: #8b5e4b; color: #fff; }
 .rte-image-controls .rte-image-drag-handle { cursor: grab; font-size: 1.15rem; touch-action: none; }
 .rte-image-controls .rte-image-drag-handle:active { cursor: grabbing; }
-.rte-image-resize-handle { position: absolute; z-index: 3; display: none; width: 18px; height: 18px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #8b5e4b; box-shadow: 0 2px 8px rgba(48, 32, 25, .3); touch-action: none; }
+.rte-image-resize-handle { position: absolute; z-index: 3; display: none; width: 18px; height: 18px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #8b5e4b; box-shadow: 0 2px 8px rgba(48, 32, 25, .3); }
+.rte-resizable-image .rte-image-resize-handle { touch-action: none; }
 .rte-resizable-image.is-selected .rte-image-resize-handle { display: block; }
 .rte-image-resize-nw { top: -9px; left: -9px; cursor: nwse-resize; }
 .rte-image-resize-n { top: -9px; left: 50%; cursor: ns-resize; transform: translateX(-50%); }

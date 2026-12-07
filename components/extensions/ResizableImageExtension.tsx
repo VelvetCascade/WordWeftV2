@@ -80,9 +80,11 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
         event.preventDefault();
         event.stopPropagation();
         resizeCleanupRef.current();
+        const pointerId = event.pointerId;
         const startX = event.clientX;
         const startY = event.clientY;
         const startWidth = previewWidthRef.current;
+        const startPreviewOffset = previewOffsetRef.current;
         const editorElement = wrapperRef.current?.closest('.rte-content') as HTMLElement | null;
         const editorRect = editorElement?.getBoundingClientRect();
         const editorStyles = editorElement ? window.getComputedStyle(editorElement) : null;
@@ -100,6 +102,7 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
         const imageAspectRatio = imageRect?.height ? imageRect.width / imageRect.height : 1;
 
         const move = (pointerEvent: PointerEvent) => {
+            if (pointerEvent.pointerId !== pointerId) return;
             const layout = resizeImageLayout({
                 direction,
                 startWidth,
@@ -116,22 +119,32 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
             setPreviewWidth(layout.width);
             setPreviewOffset(layout.offset);
         };
-        const stop = () => {
+        const stop = (pointerEvent: PointerEvent) => {
+            if (pointerEvent.pointerId !== pointerId) return;
             resizeCleanupRef.current();
             updateAttributes({
                 width: previewWidthRef.current,
                 offset: previewOffsetRef.current,
             });
         };
+        const cancel = (pointerEvent: PointerEvent) => {
+            if (pointerEvent.pointerId !== pointerId) return;
+            resizeCleanupRef.current();
+            // A canceled pointer did not confirm the tentative layout.
+            previewWidthRef.current = startWidth;
+            previewOffsetRef.current = startPreviewOffset;
+            setPreviewWidth(startWidth);
+            setPreviewOffset(startPreviewOffset);
+        };
         resizeCleanupRef.current = () => {
             document.removeEventListener('pointermove', move);
             document.removeEventListener('pointerup', stop);
-            document.removeEventListener('pointercancel', stop);
+            document.removeEventListener('pointercancel', cancel);
             resizeCleanupRef.current = () => undefined;
         };
         document.addEventListener('pointermove', move);
         document.addEventListener('pointerup', stop);
-        document.addEventListener('pointercancel', stop);
+        document.addEventListener('pointercancel', cancel);
     };
 
     return (

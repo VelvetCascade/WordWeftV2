@@ -58,6 +58,12 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   useEffect(() => { setMembershipErrors({}); }, [user?.id]);
   const circle = circles.find(item => item.slug === circleSlug);
   const canComposeInContext = !circleSlug || !!circle;
+  const circleHeader = circle?.name || (circleSlug
+    ? loadingCircles ? 'Loading circle details…' : error ? 'Circle details couldn’t be loaded.' : 'Community circle'
+    : 'Between the chapters.');
+  const circleDescription = circle?.description || (circleSlug
+    ? loadingCircles || error ? 'Any conversations shown below are still from the circle in this link.' : 'Choose another circle to keep exploring.'
+    : 'Updates, conversations, and company for the writing life.');
   const localRules = <><ol>{(circle?.rules.length ? circle.rules : ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.']).map((rule, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span><p>{rule}</p></li>)}</ol><a href="/safety">Read the community guidelines <ArrowUpRight size={14} /></a></>;
   const params = new URLSearchParams(query);
   const desiredType = params.get('type') as PostType;
@@ -108,7 +114,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const navigateFeed = (nextMode: FeedMode) => { changeDesk(false); window.location.hash = communityFeedLink(nextMode); };
   return <div className="community-page">
     <header className={`community-hero ${circle ? 'community-circle-hero' : ''}`}>
-      <div><p className="community-eyebrow">{circle ? (circle.official ? 'OFFICIAL WORDWEFT CIRCLE' : 'WORDWEFT CIRCLE') : 'WORDWEFT COMMUNITY'}</p><h1>{circle ? circle.name : 'Between the chapters.'}</h1><p>{circle ? circle.description : 'Updates, conversations, and company for the writing life.'}</p>
+      <div><p className="community-eyebrow">{circle ? (circle.official ? 'OFFICIAL WORDWEFT CIRCLE' : 'WORDWEFT CIRCLE') : circleSlug ? 'WORDWEFT CIRCLE' : 'WORDWEFT COMMUNITY'}</p><h1>{circleHeader}</h1><p>{circleDescription}</p>
         {circle && <div className="community-circle-hero-actions"><span><Users size={16} /> {circle.memberCount.toLocaleString()} {circle.memberCount === 1 ? 'member' : 'members'}</span><button className={`community-button ${circle.joined ? '' : 'primary'}`} disabled={joining.includes(circle.id)} aria-pressed={circle.joined} aria-describedby={membershipErrors[circle.id] ? 'circle-membership-error' : undefined} onClick={() => join(circle)}>{joining.includes(circle.id) ? 'Updating…' : circle.joined ? 'Joined · Leave circle' : 'Join circle'}</button></div>}
         {circle && membershipErrors[circle.id] && <p id="circle-membership-error" className="community-error mt-2" role="alert">{membershipErrors[circle.id]}</p>}
       </div>
@@ -134,7 +140,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           {publishedPostId && <div className="community-welcome-note mb-4" role="status">
             <p>Your post was published.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPostId)}`}>View published post</a>
           </div>}
-          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circle ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} disabled={meLoading} aria-describedby={meError ? 'community-interests-load-error' : undefined} onClick={() => { if (requireAuth()) { if (me) setSettings(true); else if (meError) setMeRetry(value => value + 1); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
+          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} disabled={meLoading} aria-describedby={meError ? 'community-interests-load-error' : undefined} onClick={() => { if (requireAuth()) { if (me) setSettings(true); else if (meError) setMeRetry(value => value + 1); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
           {meError && <div className="community-error" id="community-interests-load-error"><p role="alert">{meError}</p><button type="button" className="community-button" onClick={() => setMeRetry(value => value + 1)}>Retry interests</button></div>}
           {error && <CommunityError message={error} onRetry={() => setRetry(value => value + 1)} />}
           {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: type || undefined }} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); setType(''); }} />}
