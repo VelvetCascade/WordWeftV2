@@ -73,6 +73,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             sendErrorRef.current?.focus();
         }
     }, [error, isSubmitting]);
+    const [nameError, setNameError] = useState('');
     const [subjectError, setSubjectError] = useState('');
     const [messageError, setMessageError] = useState('');
     const messageToSend = `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}`;
@@ -83,6 +84,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     }, [currentUser?.id, query, formData, submitted]);
     const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         setFormData(previous => ({ ...previous, [event.target.name]: event.target.value }));
+        if (event.target.name === 'name') setNameError('');
         if (event.target.name === 'subject') setSubjectError('');
         if (event.target.name === 'message') setMessageError('');
         setError(null);
@@ -90,6 +92,13 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         if (messageTooLong || isSubmitting) return;
+        if (!formData.name.trim() || formData.name.length > 100) {
+            setNameError(!formData.name.trim() ? 'Enter your name, not just spaces.' : 'Use 100 characters or fewer for your name.');
+            const name = document.getElementById('contact-name');
+            name?.focus({ preventScroll: true });
+            name?.scrollIntoView({ block: 'center' });
+            return;
+        }
         if (!formData.subject.trim()) {
             setSubjectError('Enter a subject, not just spaces.');
             const subject = document.getElementById('contact-subject');
@@ -148,7 +157,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1}>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => { setSubmitted(false); jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
-                                <label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" /></label>
+                                <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || undefined} aria-describedby={nameError ? 'contact-name-error' : undefined} /></label>{nameError && <p id="contact-name-error" className="wv-error mt-2" role="alert">{nameError}</p>}</div>
                                 <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={formData.email} onChange={handleChange} required readOnly={!!currentUser.email} aria-describedby={currentUser.email ? "contact-email-note" : undefined} /></label>{currentUser.email && <span className="wv-contact-email-note" id="contact-email-note">Uses the email on your account.</span>}</div>
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
