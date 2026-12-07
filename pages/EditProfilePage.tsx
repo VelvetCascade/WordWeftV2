@@ -228,7 +228,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       threads: /^https?:\/\/(www\.)?threads\.net\/@[a-zA-Z0-9_.]+\/?$/
     };
 
-    return patterns[type].test(url) ? '' : `Invalid ${type} URL format`;
+    const examples = {
+      twitter: 'Use an X or Twitter profile link, such as https://x.com/username.',
+      instagram: 'Use an Instagram profile link, such as https://instagram.com/username.',
+      threads: 'Use a Threads profile link with @ before the username, such as https://threads.net/@username.',
+    };
+    return patterns[type].test(url) ? '' : examples[type];
   };
 
   const handleSocialChange = (val: string, type: 'twitter' | 'instagram' | 'threads') => {
@@ -519,12 +524,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     id="ww-settings-social-twitter"
                     aria-label="X or Twitter profile URL"
                     type="url"
+                    aria-invalid={!!socialErrors.twitter || undefined}
+                    aria-describedby={socialErrors.twitter ? 'ww-settings-social-twitter-error' : undefined}
                     value={twitter}
                     onChange={(e) => handleSocialChange(e.target.value, 'twitter')}
                     placeholder="https://x.com/username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.twitter ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />
-                  {socialErrors.twitter && <p className="text-xs text-danger mt-1">{socialErrors.twitter}</p>}
+                  {socialErrors.twitter && <p id="ww-settings-social-twitter-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.twitter}</p>}
                 </div>
 
                 <div className="relative">
@@ -535,12 +542,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     id="ww-settings-social-instagram"
                     aria-label="Instagram profile URL"
                     type="url"
+                    aria-invalid={!!socialErrors.instagram || undefined}
+                    aria-describedby={socialErrors.instagram ? 'ww-settings-social-instagram-error' : undefined}
                     value={instagram}
                     onChange={(e) => handleSocialChange(e.target.value, 'instagram')}
                     placeholder="https://instagram.com/username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.instagram ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />
-                  {socialErrors.instagram && <p className="text-xs text-danger mt-1">{socialErrors.instagram}</p>}
+                  {socialErrors.instagram && <p id="ww-settings-social-instagram-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.instagram}</p>}
                 </div>
 
                 <div className="relative">
@@ -551,12 +560,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     id="ww-settings-social-threads"
                     aria-label="Threads profile URL"
                     type="url"
+                    aria-invalid={!!socialErrors.threads || undefined}
+                    aria-describedby={socialErrors.threads ? 'ww-settings-social-threads-error' : undefined}
                     value={threads}
                     onChange={(e) => handleSocialChange(e.target.value, 'threads')}
                     placeholder="https://threads.net/@username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.threads ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />
-                  {socialErrors.threads && <p className="text-xs text-danger mt-1">{socialErrors.threads}</p>}
+                  {socialErrors.threads && <p id="ww-settings-social-threads-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.threads}</p>}
                 </div>
               </div>
             </div>
