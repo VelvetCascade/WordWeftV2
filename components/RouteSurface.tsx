@@ -35,16 +35,18 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
         if (document.documentElement.scrollHeight - window.innerHeight < position.y) return;
         window.scrollTo(position.x, position.y); settled = true; observer?.disconnect();
       } else {
-        const safetySection = window.location.pathname === '/safety'
-          && !window.history.state?.wordWeftScroll
-          && /^#safety-(?:[1-9]|1[0-6])$/.test(window.location.hash)
-          ? ref.current?.querySelector<HTMLElement>(window.location.hash) : null;
-        const targetHeading = safetySection?.querySelector<HTMLElement>('h2');
-        if (safetySection && targetHeading) {
+        const { pathname, hash } = window.location;
+        const policyFragment = (pathname === '/safety' && /^#safety-(?:[1-9]|1[0-6])$/.test(hash))
+          || (pathname === '/privacy' && /^#privacy-(?:[1-9]|1[0-4])$/.test(hash))
+          || (pathname === '/terms' && /^#terms-[a-z]+(?:-[a-z]+)*$/.test(hash));
+        const policySection = policyFragment && !window.history.state?.wordWeftScroll
+          ? ref.current?.querySelector<HTMLElement>(`section${hash}`) : null;
+        const targetHeading = policySection?.querySelector<HTMLElement>('h2[tabindex="-1"]');
+        if (policySection && targetHeading) {
           // A fresh tab can process the fragment before the lazy policy mounts.
           settled = true;
           observer?.disconnect();
-          safetySection.scrollIntoView({ block: 'start', behavior: 'instant' });
+          policySection.scrollIntoView({ block: 'start', behavior: 'instant' });
           targetHeading.focus({ preventScroll: true });
           return;
         }
