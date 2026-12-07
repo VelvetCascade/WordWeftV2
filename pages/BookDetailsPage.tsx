@@ -789,6 +789,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     );
     const isFinished = isReadingFinished(book.chapters, readingProgress);
     const resumeIndex = resumeChapterIndex(book.chapters, readingProgress);
+    const openingChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
+    const guestPreviewHref = !currentUser && openingChapter?.status === 'published' && openingChapter.accessLabel === 'PREVIEW'
+        ? `/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(openingChapter.id)}`
+        : null;
     const checkingReadingPlace = !!currentUser && resumeIndex !== null && readingPlaceStatus === 'checking';
     const releasedChapterCount = book.chapters.filter(chapter => chapter.status === 'published').length;
     const releasedChapterLabel = releasedChapterCount === 0 ? 'No released chapters yet' : `${releasedChapterCount} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
@@ -842,7 +846,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1>{book.title}</h1>
                         <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(book.author.id)}`}><ResilientImage src={book.author.avatarUrl} alt="" fallbackLabel={book.author.name} className="w-11 h-11 rounded-full" /><span><strong>{book.author.name}</strong><small>Writer</small></span></a>
-                        <div className="ww-story-actions-v2"><button ref={readingPlaceAction} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button><button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        <div className="ww-story-actions-v2">{guestPreviewHref ? <a className="ww-story-read-action" href={guestPreviewHref} onClick={event => {
+                            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                            event.preventDefault();
+                            handleReadClick();
+                        }}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></a> : <button ref={readingPlaceAction} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}<button className="ww-story-save-action" onClick={handleToggleLibrary} disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button><button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
                         {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status">Your saved reading place could not load. <button type="button" className="font-semibold underline" ref={readingPlaceRetry} onClick={event => {
                             keyboardReadingPlaceRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
                                 ? { ownerId: currentUser.id, bookId, trigger: event.currentTarget } : null;

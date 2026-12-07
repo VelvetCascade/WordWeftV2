@@ -1,5 +1,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useDialog } from '../hooks/useDialog';
 
 export type ModalMode = 'detail' | 'exit' | 'power_user';
 
@@ -22,6 +23,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
     const [sendError, setSendError] = useState('');
+    const dialogRef = useDialog(Boolean(config), onDismiss);
     const activeConfig = useRef(config);
     const pendingConfig = useRef<ModalConfig | null>(null);
     const doneTimer = useRef<number | undefined>(undefined);
@@ -69,7 +71,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
             <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={onDismiss} />
 
             {/* Modal */}
-            <div className="ww-feedback-modal-card relative bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-2xl w-full max-w-md overflow-y-auto">
+            <div ref={dialogRef} tabIndex={-1} className="ww-feedback-modal-card relative bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-2xl w-full max-w-md overflow-y-auto">
                 {/* Header */}
                 <div className="px-6 pt-6 pb-2 flex items-start justify-between">
                     <div>
@@ -133,7 +135,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                         : 'Tell us more about your experience...'
                                 }
                                 className="w-full px-4 py-3 rounded-xl text-sm border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface-alt text-text-rich dark:text-dark-text-rich focus:ring-2 focus:ring-accent focus:border-accent transition-all resize-none leading-relaxed"
-                                autoFocus
+                                data-dialog-focus
                             />
                             {sendError && <p role="alert" className="text-sm text-danger">{sendError}</p>}
                             <div className="flex gap-3">

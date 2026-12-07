@@ -74,7 +74,7 @@
 .ww-reading-progress-track { overflow: hidden; height: 5px; background: var(--reading-line, #E6E0D7); border-radius: 30px; }
 .ww-reading-progress-track > span { display: block; height: 100%; background: #B88A43; border-radius: inherit; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.ww-story-page.ww-story-v2 .ww-story-actions-v2 > button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 16px; font: 600 12px/1.4 Rubik, sans-serif; border-radius: 7px; }
+.ww-story-page.ww-story-v2 .ww-story-actions-v2 > :is(button, a.ww-story-read-action) { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 16px; font: 600 12px/1.4 Rubik, sans-serif; border-radius: 7px; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-read-action { background: #6B432F; color: #fff; box-shadow: 0 2px 3px #191C1C14; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-read-action.is-resume { background: #28675E; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-save-action { background: var(--reading-panel); border: 1px solid var(--reading-line); color: var(--reading-ink); box-shadow: 0 2px 3px #191C1C09; }

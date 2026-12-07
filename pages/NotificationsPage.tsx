@@ -38,6 +38,10 @@ const FILTER_TABS = [
     { key: 'SYSTEM', label: 'System' },
 ];
 
+// Ignore accents on Latin letters without erasing marks in other writing systems.
+const normalizeNotificationSearch = (value: string) => value.toLocaleLowerCase().normalize('NFD')
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+
 const restoreNotificationView = (userId: string | undefined) => {
     const saved = userId ? readHistoryState().wordWeftNotificationView : null;
     const isOwnView = saved?.userId === userId && Boolean(userId);
@@ -170,14 +174,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     };
 
     // Search the same actor and message sentence shown in the notification.
-    const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+    const normalizedSearch = normalizeNotificationSearch(searchQuery.trim());
     const filtered = notifications.filter(n => {
         const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? !n.read : getTypeCategory(n.type) === activeFilter);
         if (!matchesFilter || !normalizedSearch) return matchesFilter;
         const { actor, message } = notificationCopy(n);
         const visibleText = [actor, message].filter(Boolean).join(' ');
-        return visibleText.toLocaleLowerCase().includes(normalizedSearch)
-            || (n.metadata?.bookTitle || '').toLocaleLowerCase().includes(normalizedSearch);
+        return normalizeNotificationSearch(visibleText).includes(normalizedSearch)
+            || normalizeNotificationSearch(n.metadata?.bookTitle || '').includes(normalizedSearch);
     });
 
     useEffect(() => {
