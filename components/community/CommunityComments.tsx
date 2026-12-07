@@ -146,6 +146,22 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   };
   const [linkedId, setLinkedId] = useState(readLinkedComment);
   const commentSection = useRef<HTMLElement>(null);
+  const firstRetryFocus = useRef<{ trigger: HTMLButtonElement; postId: string; userId?: string } | null>(null);
+  useEffect(() => {
+    const request = firstRetryFocus.current;
+    if (!request) return;
+    if (request.postId !== post.id || request.userId !== user?.id) {
+      firstRetryFocus.current = null;
+      return;
+    }
+    if (loading) return;
+    firstRetryFocus.current = null;
+    if (document.activeElement !== request.trigger && document.activeElement !== document.body) return;
+    const target = commentSection.current?.querySelector<HTMLElement>(error ? ':scope > .community-error button' : '#community-conversation');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [error, loading, post.id, user?.id]);
+
   const lastFocusedLink = useRef<string | null>(null);
   useEffect(() => {
     const update = () => setLinkedId(readLinkedComment());
@@ -192,7 +208,13 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
         ? <p className="community-muted">No comments have been posted.</p>
         : <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>
     )}
-    {error && <CommunityError message={error} onRetry={cursor ? () => void loadMore() : () => setRetry(value => value + 1)} />}{cursor && !error && <button type="button" className="community-button community-load-more" aria-disabled={more || undefined} aria-busy={more || undefined} onClick={event => {
+    {error && <CommunityError message={error} onRetry={event => {
+      if (cursor) { void loadMore(); return; }
+      if (event.detail === 0 && document.activeElement === event.currentTarget) {
+        firstRetryFocus.current = { trigger: event.currentTarget, postId: post.id, userId: user?.id };
+      }
+      setRetry(value => value + 1);
+    }} />}{cursor && !error && <button type="button" className="community-button community-load-more" aria-disabled={more || undefined} aria-busy={more || undefined} onClick={event => {
       void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined);
     }}>{more ? 'Loading…' : 'More comments'}</button>}
   </section>;
