@@ -65,7 +65,9 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const [loadAttempt, setLoadAttempt] = useState(0);
     const [intent] = useState(() => readOptionalValue(`ww_userRole:${user.id}`));
     const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
-    const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || intent === 'writer' || intent === 'both';
+    const hasKnownPublishedWork = user.writtenBooks?.some(book => book.publicationStatus === 'published') ?? false;
+    const showKnownPortfolioRecovery = hasKnownPublishedWork && (portfolioLoading || !!profileLoadError);
+    const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || showKnownPortfolioRecovery || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
     const website = profileWebsiteLink(user.website);
     const joinedAt = new Date(user.joinDate);

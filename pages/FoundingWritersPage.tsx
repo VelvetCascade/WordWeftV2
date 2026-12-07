@@ -375,7 +375,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <label>Leave this field empty<input type="text" name="website_ref_hp" tabIndex={-1} autoComplete="new-password" value={form.website_ref_hp || ''} onChange={event => setField('website_ref_hp', event.target.value)} /></label>
                 </div>
 
-                <FormDraftNotice {...recovery} onDiscard={() => { recovery.discard(); setChapterFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setBlankField(null); }} guest={!currentUser} />
+                <FormDraftNotice {...recovery} useStored={() => {
+                  recovery.useStored();
+                  // The other tab's draft contains answers, never its local manuscript.
+                  setChapterFile(null);
+                  setChapterFileError('');
+                  if (chapterFileInput.current) chapterFileInput.current.value = '';
+                  setForm(draft => ({ ...draft, chaptersConfirmed: false }));
+                  setReviewing(false);
+                  setPlannedChapterCountError(false);
+                  setBlankField(null);
+                }} onDiscard={() => { recovery.discard(); setChapterFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setBlankField(null); }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
                   <h3 id="fw-review-heading">Review your application</h3>
                   <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd><dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Synopsis</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.storyDescription}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>
