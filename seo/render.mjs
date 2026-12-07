@@ -6,7 +6,12 @@ const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => 
 export const wrapPublic = body => navigation + `<main class="seo-landing">${body}</main>` + footer;
 const paragraphs = text => String(text || '').split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p>${h(line)}</p>`).join('');
 const links = (values, kind) => (values || []).filter(Boolean).map(value => `<a href="/${kind}/${segment(value)}">${h(value)}</a>`).join(' ');
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${book.title}`)}" width="200" height="300" loading="lazy"><h2>${h(book.title)}</h2></a><a href="${authorPath(book.author.id)}">${h(book.author.name)}</a><p>${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const cardByline = author => {
+  const id = typeof author?.id === 'string' ? author.id.trim() : '';
+  const name = typeof author?.name === 'string' && author.name.trim() ? author.name : 'WordWeft writer';
+  return id ? `<a href="${authorPath(id)}">${h(name)}</a>` : `<span>${h(name)}</span>`;
+};
+const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${book.title}`)}" width="200" height="300" loading="lazy"><h2>${h(book.title)}</h2></a>${cardByline(book.author)}<p>${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => `<nav class="seo-pagination" aria-label="Pagination">${route.page > 1 ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : ''}${data.hasMore ? `<a rel="next" href="${h(route.path)}?page=${route.page + 1}">Next page</a>` : ''}</nav>`;
 const readerGate = (book, chapters, locked) => `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading">${locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue ${h(book.title)} by signing in. Your place in the story will be kept for you.` : 'Sign in to finish this chapter and continue through the story. Your place will be kept for you.'}</p><p><a href="/auth">Sign in</a> <a href="/auth?view=signup">Create account</a></p>${locked && chapters[0] ? `<a href="${chapterPath(book.id, chapters[0].id)}">Read the preview</a>` : ''}</section>`;
 

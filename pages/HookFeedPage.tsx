@@ -1,4 +1,5 @@
-import { navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Heart, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import type { HookCard, User } from '../types';
@@ -32,8 +33,10 @@ function readSeenStories(): string[] {
 
 const sameTaste = (left: string[], right: string[]) => left.length === right.length && left.every(genre => right.includes(genre));
 
-const HookExcerpt: React.FC<{ text: string }> = ({ text }) => {
-    const [expanded, setExpanded] = useState(false);
+type OpeningExpansion = { entryId: string; viewerId: string | null; bookId: string; chapterId: string };
+
+const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; rememberExpansion: (value: boolean) => void }> = ({ text, restoredExpansion, rememberExpansion }) => {
+    const [expanded, setExpanded] = useState(restoredExpansion);
     const [hasMore, setHasMore] = useState(false);
     const excerptRef = useRef<HTMLQuoteElement>(null);
     useEffect(() => {
@@ -47,12 +50,15 @@ const HookExcerpt: React.FC<{ text: string }> = ({ text }) => {
     }, [text]);
     return <div className="wv-hook-excerpt-wrap">
         <blockquote id="hook-opening" ref={excerptRef} className={`hook-feed-excerpt ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
-        {hasMore && <button type="button" className="wv-hook-expand" onClick={() => setExpanded(value => !value)} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
+        {hasMore && <button type="button" className="wv-hook-expand" onClick={() => { setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
     </div>;
 };
 
 export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserUpdate, onSignIn }) => {
     const [initialJourney] = useState(readHookFeedJourney);
+    const [initialExpansion] = useState<OpeningExpansion | null>(() =>
+        isCurrentHistoryTraversal() ? readHistoryState().wordWeftOpeningExpansion ?? null : null);
+    const entryExpansion = useRef(initialExpansion);
     const [cards, setCards] = useState<HookCard[]>([]);
     const [index, setIndex] = useState(0);
     const [seen, setSeen] = useState<string[]>(readSeenStories);
@@ -100,6 +106,21 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const current = cards[index];
     const currentLikeKey = current ? JSON.stringify([current.bookId, current.chapterId]) : '';
     const currentLikePending = !!current && (likingChapterId === current.chapterId || pendingOpeningLikes.has(currentLikeKey));
+    const viewerId = currentUser?.id ?? null;
+    const restoreExpanded = !!current && !!entryExpansion.current
+        && entryExpansion.current.entryId === readHistoryState().wordWeftEntryId
+        && entryExpansion.current.viewerId === viewerId
+        && entryExpansion.current.bookId === current.bookId
+        && entryExpansion.current.chapterId === current.chapterId;
+    const rememberExpansion = (expanded: boolean) => {
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (!current || !entryId || window.location.pathname !== '/hooks') return;
+        updateHistoryState({ wordWeftOpeningExpansion: expanded
+            ? { entryId, viewerId, bookId: current.bookId, chapterId: current.chapterId } : undefined });
+    };
+    useEffect(() => {
+        if (current && !loading) entryExpansion.current = null;
+    }, [current, loading]);
     const remaining = cards.length - index;
     const selectedTaste = appliedTaste;
     const clearingTaste = taste.length === 0 && appliedTaste.length > 0;
@@ -230,6 +251,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         journeyRef.current = null;
         clearHookFeedJourney();
         rememberSeen(current.bookId);
+        updateHistoryState({ wordWeftOpeningExpansion: undefined });
         if (remaining > 1) {
             setIndex(value => value + 1);
         } else {
@@ -260,6 +282,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const clearPreviewsForTaste = (nextTaste: string[]) => {
         if (sameTaste(nextTaste, appliedTaste)) return;
+        updateHistoryState({ wordWeftOpeningExpansion: undefined });
         setCards([]);
         setIndex(0);
     };
@@ -376,6 +399,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const reshuffle = () => {
         try { localStorage.removeItem(SEEN_KEY); } catch { /* History still resets in this session. */ }
         setSeen([]);
+        updateHistoryState({ wordWeftOpeningExpansion: undefined });
         journeyRef.current = null;
         clearHookFeedJourney();
         void loadFeed([], selectedTaste, null);
@@ -420,7 +444,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{current.chapterTitle}</span><span>{current.readingMinutes} min chapter</span></div>
                         <h2>{current.title}</h2><a className="wv-hook-author" href={`/author/${current.authorId}`}>by {current.authorName}</a></div>
                         {current.matchedGenres.length > 0 && <p className="wv-hook-match">Matched to {current.matchedGenres.join(' + ')}</p>}
-                        <HookExcerpt key={current.chapterId} text={current.excerpt} />
+                        <HookExcerpt key={current.chapterId} text={current.excerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" disabled={currentLikePending} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(current.chapterId) ? 'is-liked' : ''}`} aria-pressed={liked.has(current.chapterId)} aria-label={liked.has(current.chapterId) ? 'Unlike this opening' : 'Like this opening'}><Heart size={17} fill={liked.has(current.chapterId) ? 'currentColor' : 'none'} /> {current.likesCount}{currentLikePending && <span>Saving…</span>}</button></div>
                             {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p className="wv-error" role="alert">{reactionError.message}</p>}
                             <div className="wv-hook-actions"><button type="button" onClick={event => {

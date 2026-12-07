@@ -335,7 +335,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                     <strong>Table</strong>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).addRowAfter().run()}>Row below</button>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).addColumnAfter().run()}>Column right</button>
-                    <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).toggleHeaderRow().run()}>Header row</button>
+                    <button type="button" aria-label="Header row" aria-pressed={context.tableHeaderRow} onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).toggleHeaderRow().run()}>Header row <span aria-hidden="true">{context.tableHeaderRow ? 'on' : 'off'}</span></button>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteRow().run()}>Delete row</button>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteColumn().run()}>Delete column</button>
                     <button type="button" className="danger" onPointerDown={preserveEditorSelection} onClick={() => {

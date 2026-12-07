@@ -23,6 +23,7 @@ const helpTopics = [
     ['Can I unpublish a chapter?', 'Use your story’s chapter management controls to change its publication status. Keep your own copy of your manuscript and check the chapter’s status before sharing a link.'],
 ] as const;
 const MESSAGE_LIMIT = 5000;
+const SUBJECT_LIMIT = 200;
 
 const categories = [
     ['general', 'General support'], ['safety', 'Safety & abuse report'], ['copyright', 'Copyright / IP complaint'], ['privacy', 'Privacy request'], ['appeal', 'Appeal'], ['business', 'Business & partnerships'], ['legal', 'Legal request'], ['feedback', 'Feedback & suggestions'], ['other', 'Other'],
@@ -99,8 +100,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             name?.scrollIntoView({ block: 'center' });
             return;
         }
-        if (!formData.subject.trim()) {
-            setSubjectError('Enter a subject, not just spaces.');
+        if (!formData.subject.trim() || formData.subject.length > SUBJECT_LIMIT) {
+            setSubjectError(!formData.subject.trim() ? 'Enter a subject, not just spaces.' : `Use ${SUBJECT_LIMIT} characters or fewer for the subject. Your full text is still here.`);
             const subject = document.getElementById('contact-subject');
             subject?.focus({ preventScroll: true });
             subject?.scrollIntoView({ block: 'center' });
