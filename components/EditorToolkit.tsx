@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { Plugin, PluginKey, TextSelection, NodeSelection } from '@tiptap/pm/state';
@@ -141,6 +141,19 @@ export function EditorFootnoteActions({ editor }: { editor: Editor }) {
     </div>;
 }
 
+function collapsedEditorSummary(editor: Editor, position: number) {
+    const node = editor.view.domAtPos(position).node;
+    const origin = node instanceof Element ? node : node.parentElement;
+    let summary: Element | null = null;
+    for (let element = origin; element && editor.view.dom.contains(element); element = element.parentElement) {
+        if (!(element instanceof HTMLDetailsElement) || element.open) continue;
+        const candidate = element.querySelector(':scope > summary');
+        // A closed section's summary is still visible unless another outer section hides it.
+        if (candidate && !candidate.contains(origin)) summary = candidate;
+    }
+    return summary;
+}
+
 export function EditorNavigation({ editor }: { editor: Editor }) {
     const [panel, setPanel] = useState<'find' | 'outline' | null>(null);
     const [query, setQuery] = useState('');
@@ -151,6 +164,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const [confirmAll, setConfirmAll] = useState(false);
     const [message, setMessage] = useState('');
     const [outlineNotice, setOutlineNotice] = useState('');
+    const [findNotice, setFindNotice] = useState('');
     const input = useRef<HTMLInputElement>(null);
     const region = useRef<HTMLDivElement>(null);
     const id = useId();
@@ -192,12 +206,24 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         const decorations = panel === 'find' ? matches.map((match, i) => Decoration.inline(match.from, match.to, { class: i === index ? 'rte-find-match rte-find-current' : 'rte-find-match' })) : [];
         editor.view.dispatch(editor.state.tr.setMeta(highlightKey, DecorationSet.create(editor.state.doc, decorations)).setMeta('addToHistory', false));
     }, [editor, highlightKey, matches, current, panel]);
+    const showFindMatch = useCallback((match: ReturnType<typeof findEditorMatches>[number]) => {
+        const summary = collapsedEditorSummary(editor, match.from);
+        if (summary) {
+            setFindNotice(`This match is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Your writing cursor hasn’t moved.`);
+            summary.scrollIntoView({ block: 'nearest' });
+            return;
+        }
+        setFindNotice('');
+        editor.commands.setTextSelection(match);
+        editor.view.dispatch(editor.state.tr.scrollIntoView());
+    }, [editor]);
     useEffect(() => {
         if (editor.isDestroyed || panel !== 'find') return;
         setCurrent(0);
         const first = findEditorMatches(editor.state.doc, query, caseSensitive)[0];
-        if (first) { editor.commands.setTextSelection(first); editor.view.dispatch(editor.state.tr.scrollIntoView()); }
-    }, [editor, query, caseSensitive, panel]);
+        if (first) showFindMatch(first);
+        else setFindNotice('');
+    }, [editor, query, caseSensitive, panel, showFindMatch]);
     useEffect(() => {
         if (panel === 'find') input.current?.focus();
         else setConfirmAll(false);
@@ -228,8 +254,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         if (!matches.length) return;
         const index = (Math.min(current, matches.length - 1) + step + matches.length) % matches.length;
         setCurrent(index);
-        editor.commands.setTextSelection(matches[index]);
-        editor.view.dispatch(editor.state.tr.scrollIntoView());
+        showFindMatch(matches[index]);
     };
     const jumpToOutlineEntry = (item: (typeof outline)[number]) => {
         const node = editor.view.domAtPos(item.position).node;
@@ -274,6 +299,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
                     <button type="button" onClick={() => navigate(-1)} disabled={!matches.length} aria-label="Previous match"><ChevronUp size={18} /></button><button type="button" onClick={() => navigate(1)} disabled={!matches.length} aria-label="Next match"><ChevronDown size={18} /></button>
                 </div>
                 <div className="rte-find-options"><span role="status" aria-live="polite">{query ? matches.length ? `${Math.min(current + 1, matches.length)} of ${matches.length} matches` : 'No matches' : 'Search this chapter'}</span><label><input type="checkbox" checked={caseSensitive} onChange={event => { setCaseSensitive(event.target.checked); setCurrent(0); setConfirmAll(false); }} /> Match case</label></div>
+                {findNotice && matches.length > 0 && <p role="status">{findNotice}</p>}
                 <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!matches.length} onClick={() => { if (replaceableMatches.length) { setMessage(''); setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
                 {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" onClick={() => setConfirmAll(false)}>Cancel</button><button type="button" onClick={() => replace(true)}>Confirm replace all</button></div>}
                 {message && <p role="status">{message}</p>}

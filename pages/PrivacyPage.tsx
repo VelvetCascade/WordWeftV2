@@ -22,7 +22,8 @@ const Section: React.FC<{ number: string; title: string; children: React.ReactNo
         <div className="text-text-body dark:text-dark-text-body leading-relaxed space-y-3 pl-1">
             {children}
         </div>
-        <a href="#privacy-contents" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline" onClick={() => {
+        <a href="#privacy-contents" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline" onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
             const contents = document.getElementById('privacy-contents');
             const mobileMenu = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
             const isMobile = !!mobileMenu?.getClientRects().length;
