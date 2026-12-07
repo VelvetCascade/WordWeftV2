@@ -500,13 +500,18 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 </h3>
                                 <div className="flex flex-wrap gap-2.5">
                                     {author.favoriteGenres!.map(g => (
-                                        <button
+                                        <a
                                             key={g}
-                                            onClick={() => window.location.hash = `/genre/${encodeURIComponent(g)}`}
+                                            href={`/genre/${encodeURIComponent(g)}`}
+                                            onClick={event => {
+                                                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                                event.preventDefault();
+                                                navigatePath(event.currentTarget.getAttribute('href')!);
+                                            }}
                                             className="px-4 py-2 bg-accent/8 dark:bg-accent/15 text-accent font-sans font-semibold text-sm rounded-xl border border-accent/15 dark:border-accent/25"
                                         >
                                             {g}
-                                        </button>
+                                        </a>
                                     ))}
                                 </div>
                             </div>

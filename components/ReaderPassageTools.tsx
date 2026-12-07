@@ -24,7 +24,8 @@ const indexFindText = (value: string) => {
         const length = normalized.toLocaleLowerCase().length;
         for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);
     }
-    return { text: folded.toLocaleLowerCase(), offsets };
+    // Most keyboards enter straight quotes; keep the authored punctuation in the displayed passage.
+    return { text: folded.toLocaleLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
 };
 const findExcerpt = (text: string, matchOffset: number) => {
     const start = Math.max(0, matchOffset - 40);

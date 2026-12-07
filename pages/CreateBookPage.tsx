@@ -295,7 +295,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                         </div>
                     </aside>
 
-                    <FormDraftNotice restored={recovery.restored} location={recovery.location} dirty={recovery.dirty} onDiscard={recovery.discard} />
+                    <FormDraftNotice restored={recovery.restored} location={recovery.location} dirty={recovery.dirty} conflict={recovery.conflict} useStored={recovery.useStored} keepCurrent={recovery.keepCurrent} onDiscard={recovery.discard} />
                     <footer className="ww-create-actions">
                         {submitError && (
                             <p className="ww-create-submit-error" role="alert">
