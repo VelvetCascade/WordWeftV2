@@ -1,5 +1,12 @@
 import type { AppNotification } from '../types';
 
+/** Show the recorded time rather than claiming a future-dated notice happened just now. */
+export function futureNotificationTime(date: Date, now = Date.now()): string | null {
+    return date.getTime() > now + 60_000
+        ? date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : null;
+}
+
 /** Older notifications include the actor in the message; newer ones send it as metadata. */
 export function notificationCopy(notification: Pick<AppNotification, 'message' | 'metadata'>) {
     const actor = notification.metadata?.actorName?.trim() || '';

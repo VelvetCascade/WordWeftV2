@@ -2068,9 +2068,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div className="reader-setting-group">
                         <label>Type size</label>
                         <div className="reader-stepper" role="group" aria-label="Type size">
-                            <button type="button" aria-label="Decrease text size" disabled={fontSize <= MIN_READER_TEXT_SIZE} className="disabled:cursor-not-allowed disabled:opacity-40" onClick={() => changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1)))}>A−</button>
+                            <button type="button" aria-label="Decrease text size" aria-disabled={fontSize <= MIN_READER_TEXT_SIZE || undefined} tabIndex={fontSize <= MIN_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize <= MIN_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1))); }}>A−</button>
                             <strong aria-live="polite">{fontSize}px</strong>
-                            <button type="button" aria-label="Increase text size" disabled={fontSize >= MAX_READER_TEXT_SIZE} className="disabled:cursor-not-allowed disabled:opacity-40" onClick={() => changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1)))}>A+</button>
+                            <button type="button" aria-label="Increase text size" aria-disabled={fontSize >= MAX_READER_TEXT_SIZE || undefined} tabIndex={fontSize >= MAX_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize >= MAX_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1))); }}>A+</button>
                         </div>
                         {fontSize <= MIN_READER_TEXT_SIZE && <p>Minimum text size</p>}
                         {fontSize >= MAX_READER_TEXT_SIZE && <p>Maximum text size</p>}

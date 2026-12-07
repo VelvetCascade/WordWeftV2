@@ -9,14 +9,18 @@ export function availableGenreShortcuts(rows: AvailableGenre[], preferences: str
     ).slice(0, limit);
 }
 
-export function searchGenreCatalog(catalog: string[], selected: string[], query: string, options?: { matchWordsInAnyOrder?: boolean }): string[] {
+export function searchGenreCatalog(catalog: string[], selected: string[], query: string, options?: { matchWordsInAnyOrder?: boolean; foldLatinAccents?: boolean }): string[] {
     const labels = new Map<string, string>();
     [...selected, ...catalog].forEach(value => { if (value.trim() && !labels.has(normalize(value))) labels.set(normalize(value), value); });
-    const normalizedQuery = normalize(query);
-    if (!options?.matchWordsInAnyOrder) return [...labels.values()].filter(value => normalize(value).includes(normalizedQuery));
+    const normalizeMatch = (value: string) => {
+        const lowered = normalize(value);
+        return options?.foldLatinAccents ? lowered.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1') : lowered;
+    };
+    const normalizedQuery = normalizeMatch(query);
+    if (!options?.matchWordsInAnyOrder) return [...labels.values()].filter(value => normalizeMatch(value).includes(normalizedQuery));
     const words = normalizedQuery.split(/\s+/).filter(Boolean);
     return [...labels.values()].filter(value => {
-        const label = normalize(value);
+        const label = normalizeMatch(value);
         return words.every(word => label.includes(word));
     });
 }

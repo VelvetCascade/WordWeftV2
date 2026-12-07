@@ -8,7 +8,7 @@ import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
-import { notificationCopy } from '../utils/notificationPresentation';
+import { futureNotificationTime, notificationCopy } from '../utils/notificationPresentation';
 import '../styles/notifications-v2.css';
 
 const getNotificationIcon = (type: string) => {
@@ -21,6 +21,8 @@ const getNotificationIcon = (type: string) => {
 };
 
 const getTimeAgo = (date: Date): string => {
+    const recordedTime = futureNotificationTime(date);
+    if (recordedTime) return recordedTime;
     const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
     if (minutes < 1) return 'Just now';
     if (minutes < 60) return `${minutes}m ago`;

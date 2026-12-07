@@ -7,7 +7,7 @@ import { communityNotificationPostTarget } from '../utils/community';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
+import { futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
@@ -61,6 +61,8 @@ const getTimeAgo = (dateStr: string): string => {
     const date = new Date(dateStr);
     if (!Number.isFinite(date.getTime())) return 'Date unavailable';
     const now = new Date();
+    const recordedTime = futureNotificationTime(date, now.getTime());
+    if (recordedTime) return recordedTime;
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
     if (diffMins < 1) return 'just now';

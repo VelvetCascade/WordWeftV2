@@ -9,6 +9,8 @@ import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { X } from 'lucide-react';
 
+const CHECKPOINT_HISTORY_LIMIT = 50;
+
 const revisionDate = (value: string) => {
     const time = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
     if (!Number.isFinite(time)) return { label: 'Date unavailable', iso: undefined };
@@ -40,6 +42,8 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [restoreError, setRestoreError] = useState('');
     const [notice, setNotice] = useState('');
     const [label, setLabel] = useState('');
+    const [checkpointReview, setCheckpointReview] = useState<{ label: string; oldestLabel: string } | null>(null);
+    const [checkpointReviewError, setCheckpointReviewError] = useState('');
     const [compareTo, setCompareTo] = useState('draft');
     const [destination, setDestination] = useState<ChapterSnapshot | null>(null);
     const [destinationLoading, setDestinationLoading] = useState(false);
@@ -50,17 +54,17 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [comparison, setComparison] = useState<ChapterRevision | null>(null);
     const [restoreTarget, setRestoreTarget] = useState<{ revision: ChapterRevision; mode: 'working-draft' | 'withdraw' } | null>(null);
     const canWithdrawRelease = !publicationRosterKnown || affectedChapters.length > 0;
-    const dialogRef = useDialog(isOpen, onClose, !busy && !restoreTarget);
+    const dialogRef = useDialog(isOpen, onClose, !busy && !restoreTarget && !checkpointReview);
     const present = usePresence(isOpen);
 
     useEffect(() => {
-        if (!canModifyHistory) setRestoreTarget(null);
+        if (!canModifyHistory) { setRestoreTarget(null); setCheckpointReview(null); }
         else if (!canWithdrawRelease) setRestoreTarget(current => current?.mode === 'withdraw' ? null : current);
     }, [canWithdrawRelease, canModifyHistory]);
 
     useEffect(() => {
         if (!isOpen) return;
-        setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setDestination(null); setLabel(''); setRestoreTarget(null);
+        setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setDestination(null); setLabel(''); setRestoreTarget(null); setCheckpointReview(null); setCheckpointReviewError('');
     }, [isOpen, bookId, chapterId]);
 
     useEffect(() => {
@@ -128,16 +132,32 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
             }
         }
     };
-    const checkpoint = async (event: React.FormEvent) => {
-        event.preventDefault();
-        if (!canModifyHistory || busy || isLoading || !label.trim()) return;
-        setBusy('checkpoint'); setError('');
+    const saveCheckpoint = async (checkpointLabel: string, reviewed = false) => {
+        if (!canModifyHistory || busy || isLoading || !checkpointLabel) return;
+        setBusy('checkpoint'); setError(''); setCheckpointReviewError('');
         try {
-            const revision = await api.createChapterCheckpoint(bookId, chapterId, label.trim(), expectedRevision);
-            setRevisions(previous => [revision, ...previous.filter(item => item.id !== revision.id)].slice(0, 50));
+            const revision = await api.createChapterCheckpoint(bookId, chapterId, checkpointLabel, expectedRevision);
+            setRevisions(previous => [revision, ...previous.filter(item => item.id !== revision.id)].slice(0, CHECKPOINT_HISTORY_LIMIT));
+            setCheckpointReview(null);
             setLabel(''); setNotice('Checkpoint saved. Your chapter and live release are unchanged.');
-        } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not save this checkpoint.'); }
+        } catch (failure) {
+            const message = failure instanceof Error ? failure.message : 'Could not save this checkpoint.';
+            if (reviewed) setCheckpointReviewError(message);
+            else setError(message);
+        }
         finally { setBusy(''); }
+    };
+    const checkpoint = (event: React.FormEvent) => {
+        event.preventDefault();
+        const checkpointLabel = label.trim();
+        if (!canModifyHistory || busy || isLoading || !checkpointLabel || checkpointReview) return;
+        if (revisions.length >= CHECKPOINT_HISTORY_LIMIT) {
+            const oldest = revisions.at(-1)!;
+            setCheckpointReviewError('');
+            setCheckpointReview({ label: checkpointLabel, oldestLabel: oldest.label || `${revisionReasonLabel(oldest.reason)} · ${revisionDate(oldest.createdAt).label}` });
+            return;
+        }
+        void saveCheckpoint(checkpointLabel);
     };
     const restore = async () => {
         if (!canModifyHistory || !restoreTarget || busy || (restoreTarget.mode === 'withdraw' && !canWithdrawRelease)) return;
@@ -159,7 +179,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         : undefined;
     const withdrawing = restoreTarget?.mode === 'withdraw';
     return (
-        <div className="ww-presence ww-version-backdrop" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => event.target === event.currentTarget && !busy && !restoreTarget && onClose()}>
+        <div className="ww-presence ww-version-backdrop" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => event.target === event.currentTarget && !busy && !restoreTarget && !checkpointReview && onClose()}>
             <div ref={dialogRef} tabIndex={-1} className="ww-version-dialog" role="dialog" aria-modal="true" aria-labelledby="version-history-title">
                 <header><div><span>Recovery</span><h2 id="version-history-title">Version history</h2></div><button onClick={onClose} disabled={Boolean(busy)} aria-label="Close version history"><X size={20} /></button></header>
                 <p>Up to 50 recent recovery points. Restoring only changes your working draft, not any published release.</p>
@@ -186,6 +206,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 {!destinationLoading && !destinationError && (compareTo === 'draft' || destination) && <ChapterDiff key={comparison.id} compareReaderDetails={!comparisonReaderDetailsMissing} before={comparison} after={compareTo === 'draft' ? { title: currentTitle, content: currentContent, contentWarnings: currentContentWarnings, disclaimerNote: currentDisclaimerNote } : destination!} beforeLabel="Selected version" afterLabel={compareTo === 'draft' ? 'Current draft' : compareTo === 'published' ? publishedSnapshotLive ? 'Published version' : 'Previous release' : 'Comparison version'} />}
                 <div className="ww-version-restore-actions"><p>Restore replaces your working draft with the selected “Compare from” version.{selectedReaderDetailsMissing && ' This older version keeps your current draft’s content warnings and author note.'}</p><button type="button" disabled={!canModifyHistory || !!busy} onClick={() => setRestoreTarget({ revision: comparison, mode: 'working-draft' })}>Restore working draft</button>{canWithdrawRelease && <details><summary>Publication changes</summary><p>Withdrawing also makes later released chapters private and cancels their schedules.</p><button type="button" disabled={!canModifyHistory || !!busy} onClick={() => setRestoreTarget({ revision: comparison, mode: 'withdraw' })}>Restore and withdraw release</button></details>}</div></section> : isLoading ? <div className="ww-version-empty" role="status">Loading recovery points…</div> : revisions.length ? <div className="ww-version-list">{revisions.map(revision => <article key={revision.id}><div><strong>{revision.label || revisionReasonLabel(revision.reason)}</strong><RevisionTime value={revision.createdAt} /></div><h3>{revision.title || 'Untitled chapter'}</h3><p>{revision.plainTextPreview || 'No text in this version.'}</p><footer><span>{revision.wordCount.toLocaleString()} words</span><button type="button" onClick={() => void inspect(revision)} disabled={!!busy}>{busy === revision.id ? 'Opening…' : canModifyHistory ? 'Compare and restore' : 'Compare version'}</button></footer></article>)}</div> : listError ? null : <div className="ww-version-empty">Recovery points appear as you continue editing and publishing.</div>}
             </div>
+            <ConfirmDialog isOpen={canModifyHistory && !!checkpointReview} title="Save checkpoint at the history limit?" message={`WordWeft keeps the latest ${CHECKPOINT_HISTORY_LIMIT} recovery points. Saving now can remove the oldest. The oldest shown is “${checkpointReview?.oldestLabel ?? ''}”.`} confirmLabel="Save checkpoint" cancelLabel="Keep history unchanged" processingLabel="Saving checkpoint…" tone="primary" isProcessing={busy === 'checkpoint'} error={checkpointReviewError} onCancel={() => { setCheckpointReview(null); setCheckpointReviewError(''); }} onConfirm={() => { if (checkpointReview) void saveCheckpoint(checkpointReview.label, true); }} />
             <ConfirmDialog isOpen={canModifyHistory && !!restoreTarget && (!withdrawing || canWithdrawRelease)} title={withdrawing ? 'Restore and withdraw release?' : 'Restore this working draft?'} message={`Your current draft will be saved as a recovery point before the selected version replaces it.${withdrawing ? ` The chapter becomes private.${affectedChapters.length ? ` These released or scheduled chapters also become private and their releases are cancelled: ${affectedChapters.join(', ')}.` : ''}` : ' The version readers see, later chapters, and release schedules stay unchanged. Publish updates when you are ready.'}`} confirmLabel={withdrawing ? 'Restore and withdraw' : 'Restore working draft'} processingLabel="Restoring…" error={restoreError} isProcessing={!!busy} tone={withdrawing ? 'danger' : 'primary'} onCancel={() => { setRestoreTarget(null); setRestoreError(''); }} onConfirm={() => void restore()} />
         </div>
     );
