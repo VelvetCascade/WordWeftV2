@@ -492,6 +492,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const bookRetryButton = useRef<HTMLButtonElement>(null);
     const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const chapterRetryButton = useRef<HTMLButtonElement>(null);
+    const [unavailableChapter, setUnavailableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
+    const unavailableChapterHeading = useRef<HTMLHeadingElement>(null);
     const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
@@ -885,6 +887,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setChapterContent(null);
         setRestrictedChapterId(null);
         setRetryableChapter(null);
+        setUnavailableChapter(null);
         setComments([]);
 
         api.getChapterContent(book.id, selectedChapterId)
@@ -943,6 +946,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 setChapterContent(null);
                 if (error instanceof api.ApiError && error.status === 403 && error.code === 'MATURE_CONTENT_RESTRICTED') {
                     setRestrictedChapterId(selectedChapterId);
+                } else if (error instanceof api.ApiError && (error.status === 404 || error.status === 410)) {
+                    setUnavailableChapter({ bookId: book.id, chapterId: selectedChapterId });
                 } else if (!(error instanceof api.ApiError) || error.status >= 500 || error.status === 429 || error.status === 408) {
                     setRetryableChapter({ bookId: book.id, chapterId: selectedChapterId });
                 }
@@ -1607,6 +1612,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [book?.id, isLoading, isChapterLoading, retryableChapter]);
 
     useLayoutEffect(() => {
+        if (!isLoading && !isChapterLoading && unavailableChapter?.bookId === book?.id
+            && unavailableChapter?.chapterId === keyboardChapterTarget.current) {
+            keyboardChapterTarget.current = null;
+            if (document.activeElement === document.body) unavailableChapterHeading.current?.focus();
+        }
+    }, [book?.id, isLoading, isChapterLoading, unavailableChapter]);
+
+    useLayoutEffect(() => {
         if (!isLoading && !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable
             && bookRetryFocus.current === bookId && document.activeElement === document.body) {
             bookRetryButton.current?.focus();
@@ -1667,6 +1680,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         setChapterContentAttempt(value => value + 1);
                     }}>Retry chapter</button>
                     <a href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
+                </div>
+            </section>
+        </main>
+    );
+    if (!chapterContent && unavailableChapter?.bookId === book.id && unavailableChapter.chapterId === chapter.id) return (
+        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="unavailable-chapter-title">
+                <p className="reader-sign-in-gate-kicker">{book.title}</p>
+                <h1 id="unavailable-chapter-title" ref={unavailableChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter is no longer available</h1>
+                <p>It may have moved or been unpublished. You can still open the story and check its released chapters.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <a className="reader-sign-in-preview-link inline-flex items-center justify-center" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
                 </div>
             </section>
         </main>
