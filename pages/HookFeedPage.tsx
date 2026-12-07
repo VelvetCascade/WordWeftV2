@@ -21,10 +21,10 @@ interface HookFeedPageProps {
     onSignIn: () => void;
 }
 
-function readSeenStories(): string[] {
+function readSeenStories(key: string): string[] {
     if (typeof window === 'undefined') return [];
     try {
-        const parsed = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]');
+        const parsed = JSON.parse(localStorage.getItem(key) || '[]');
         return Array.isArray(parsed) ? parsed.filter(value => typeof value === 'string').slice(-60) : [];
     } catch {
         return [];
@@ -56,6 +56,7 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
 
 export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserUpdate, onSignIn }) => {
     const viewerId = currentUser?.id ?? null;
+    const seenKey = viewerId === null ? SEEN_KEY : `${SEEN_KEY}:viewer:${encodeURIComponent(viewerId)}`;
     const [initialJourney] = useState(() => readHookFeedJourney(viewerId));
     const writeHookFeedJourney = useCallback((journey: Omit<HookFeedJourney, 'updatedAt' | 'viewerId'>) =>
         persistHookFeedJourney({ ...journey, viewerId }), [viewerId]);
@@ -64,7 +65,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const entryExpansion = useRef(initialExpansion);
     const [cards, setCards] = useState<HookCard[]>([]);
     const [index, setIndex] = useState(0);
-    const [seen, setSeen] = useState<string[]>(readSeenStories);
+    const [seen, setSeen] = useState<string[]>(() => readSeenStories(seenKey));
     const [genres, setGenres] = useState<string[]>([]);
     const [genresPending, setGenresPending] = useState(true);
     const [genresFailed, setGenresFailed] = useState(false);
@@ -242,10 +243,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const rememberSeen = useCallback((bookId: string) => {
         setSeen(previous => {
             const next = appendSeenStory(previous, bookId);
-            try { localStorage.setItem(SEEN_KEY, JSON.stringify(next)); } catch { /* Continue without persistent history when browser storage is unavailable. */ }
+            try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* Continue without persistent history when browser storage is unavailable. */ }
             return next;
         });
-    }, []);
+    }, [seenKey]);
 
     const advance = useCallback(() => {
         if (!current) return;
@@ -399,7 +400,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     };
 
     const reshuffle = () => {
-        try { localStorage.removeItem(SEEN_KEY); } catch { /* History still resets in this session. */ }
+        try { localStorage.removeItem(seenKey); } catch { /* History still resets in this session. */ }
         setSeen([]);
         updateHistoryState({ wordWeftOpeningExpansion: undefined });
         journeyRef.current = null;

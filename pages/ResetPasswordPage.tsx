@@ -180,13 +180,14 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         <h3 className="mb-2 text-sm font-semibold">Password requirements</h3>
                                         <ul className="space-y-1.5">
                                             {requirements.map(req => (
-                                                <li key={req.label} className={`text-xs flex items-center gap-2 ${req.valid ? 'text-success font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
+                                                <li key={req.label} className={`text-xs flex flex-wrap items-center gap-x-2 gap-y-1 ${req.valid ? 'text-success font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
                                                     {req.valid ? (
                                                         <CheckCircleIcon className="w-4 h-4 text-success flex-shrink-0" aria-hidden="true" />
                                                     ) : (
                                                         <span className="w-4 h-4 rounded-full border border-gray-400 dark:border-gray-600 flex-shrink-0" aria-hidden="true" />
                                                     )}
-                                                    <span>{req.label}</span>
+                                                    <span className="grow">{req.label}</span>
+                                                    {newPassword && <span className="shrink-0 text-text-body dark:text-dark-text-body">{req.valid ? 'Met' : 'Still needed'}</span>}
                                                 </li>
                                             ))}
                                         </ul>
