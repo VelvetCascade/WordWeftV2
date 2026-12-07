@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 
@@ -31,6 +31,19 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 }) => {
     const dialogRef = useDialog(isOpen, onCancel, !isProcessing);
     const present = usePresence(isOpen);
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const keyboardAttempt = useRef<{ button: HTMLButtonElement; sawPendingState: boolean } | null>(null);
+    useEffect(() => {
+        if (!isOpen) { keyboardAttempt.current = null; return; }
+        const attempt = keyboardAttempt.current;
+        if (!attempt) return;
+        if (isProcessing) { attempt.sawPendingState = true; return; }
+        if (!attempt.sawPendingState) return;
+        keyboardAttempt.current = null;
+        if (error && (document.activeElement === document.body || document.activeElement === attempt.button)) {
+            errorRef.current?.focus();
+        }
+    }, [isOpen, isProcessing, error]);
 
     if (!present) return null;
 
@@ -51,7 +64,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             >
                 <h2 id="confirm-dialog-title" className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich">{title}</h2>
                 <p id="confirm-dialog-message" className="mt-3 leading-relaxed text-text-body dark:text-dark-text-body">{message}</p>
-                {error && <p role="alert" className="mt-3 text-sm text-danger dark:text-red-300">{error}</p>}
+                {error && <p ref={errorRef} role="alert" tabIndex={-1} className="mt-3 text-sm text-danger dark:text-red-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
                 <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                     <button
                         data-dialog-focus
@@ -64,7 +77,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                     </button>
                     <button
                         type="button"
-                        onClick={onConfirm}
+                        onClick={event => {
+                            keyboardAttempt.current = event.detail === 0 && document.activeElement === event.currentTarget
+                                ? { button: event.currentTarget, sawPendingState: false } : null;
+                            onConfirm(event);
+                        }}
                         disabled={isProcessing}
                         aria-busy={isProcessing}
                         className={`rounded-xl px-5 py-2.5 font-semibold text-white transition-colors disabled:cursor-wait disabled:opacity-70 ${tone === 'danger' ? 'bg-danger hover:bg-danger/85' : tone === 'primary' ? 'bg-[#344e83] hover:bg-[#2a416f]' : 'bg-amber-600 hover:bg-amber-700'}`}

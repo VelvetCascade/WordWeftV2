@@ -82,7 +82,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
             ...(bible.loadError ? [] : bible.data.flatMap(entry => entry.revealChapterId ? [entry.revealChapterId] : [])),
         ])
         : undefined;
-    const visibleReveals = bible.loadError?[]:bible.data.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&`${entry.title} ${entry.detail}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    const revealQuery = query.trim().toLocaleLowerCase();
+    const visibleReveals = bible.loadError?[]:bible.data.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&`${entry.title} ${entry.detail}`.toLocaleLowerCase().includes(revealQuery));
     const revealOnlyFilters = view === 'timeline' && !scenes.length && !bible.loadError && bible.data.length > 0;
     const chapterChoices = chapters.map((chapter, index) => {
         const fallback = `Chapter ${index + 1}`;
