@@ -38,6 +38,7 @@ import { ReaderPlaceholder } from '../components/ContentPlaceholder';
 import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { ReaderTable } from '../components/ReaderTable';
 import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
@@ -1788,7 +1789,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         }}
                     >
                         {React.createElement(
-                            domNode.name,
+                            domNode.name === 'pre' ? ReaderCodeBlock : domNode.name,
                             { ...blockProps, className: `${blockProps.className || ''} relative z-10` },
                             domToReact(domNode.children, parseOptions)
                         )}

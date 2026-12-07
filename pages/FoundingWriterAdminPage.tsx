@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
 import { ApiError, downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
 import type { FoundingWriterApplication, FoundingWriterApplicationStatus } from '../types';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import '../styles/founding-writers.css';
 import '../styles/support-v2.css';
 
@@ -28,7 +29,8 @@ const ExternalLink: React.FC<{ href?: string; children: React.ReactNode }> = ({ 
 const ReviewCard: React.FC<{
   application: FoundingWriterApplication;
   onUpdated: (application: FoundingWriterApplication) => void;
-}> = ({ application, onUpdated }) => {
+  onDirty: (id: string, dirty: boolean) => void;
+}> = ({ application, onUpdated, onDirty }) => {
   const [status, setStatus] = useState(application.status);
   const [notes, setNotes] = useState(application.adminNotes || '');
   const lastConfirmed = useRef({ status: application.status, notes: application.adminNotes || '' });
@@ -41,6 +43,10 @@ const ReviewCard: React.FC<{
     setNotes(local => local === previous.notes ? latest.notes : local);
   }, [application.status, application.adminNotes]);
   const isDirty = status !== application.status || notes !== (application.adminNotes || '');
+  useEffect(() => {
+    onDirty(application.id, isDirty);
+    return () => onDirty(application.id, false);
+  }, [application.id, isDirty, onDirty]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -114,12 +120,27 @@ const ReviewCard: React.FC<{
 
 export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [filter, setFilter] = useState<'ALL' | FoundingWriterApplicationStatus>('ALL');
+  const [requestedFilter, setRequestedFilter] = useState<typeof filter | null>(null);
+  const dirtyReviews = useRef(new Set<string>());
+  const onDirty = useCallback((id: string, dirty: boolean) => {
+    if (dirty) dirtyReviews.current.add(id);
+    else dirtyReviews.current.delete(id);
+  }, []);
   const [applications, setApplications] = useState<FoundingWriterApplication[]>([]);
   const [loadedFilter, setLoadedFilter] = useState<typeof filter | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [movedReview, setMovedReview] = useState<Pick<FoundingWriterApplication, 'storyTitle' | 'status'> | null>(null);
+  const applyFilter = (value: typeof filter) => {
+    setFilter(value);
+    setMovedReview(null);
+  };
+  const chooseFilter = (value: typeof filter) => {
+    if (value === filter) return;
+    if (dirtyReviews.current.size > 0) setRequestedFilter(value);
+    else applyFilter(value);
+  };
   const currentFilter = useRef(filter);
   currentFilter.current = filter;
   const movedReviewRef = useRef<HTMLDivElement>(null);
@@ -163,18 +184,25 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
           <button className="fw-secondary-button" type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Refresh</button>
         </header>
         <nav className="fw-admin-filters" aria-label="Filter applications by status">
-          {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => { setFilter(value); setMovedReview(null); }} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
+          {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
         </nav>
         {movedReview && <div ref={movedReviewRef} tabIndex={-1} className="fw-admin-message mb-4 rounded-lg">
           <p role="status">Review saved. “{movedReview.storyTitle}” is now {statusLabels[movedReview.status].toLowerCase()}.</p>
-          <button type="button" className="fw-secondary-button" onClick={() => { setFilter(movedReview.status); setMovedReview(null); }}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
+          <button type="button" className="fw-secondary-button" onClick={() => chooseFilter(movedReview.status)}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
         </div>}
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
         {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button className="fw-secondary-button" type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
         {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2>No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
         {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
-          <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} />)}</div>
+          <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
         </div>}
+        <ConfirmDialog isOpen={requestedFilter !== null} title="Discard unsaved review edits?"
+          message="Changing the filter will discard unsaved notes and status selections in this list. Save a review first if you want to keep those changes."
+          cancelLabel="Keep editing" confirmLabel="Discard and switch" tone="warning"
+          onCancel={() => setRequestedFilter(null)} onConfirm={() => {
+            if (requestedFilter !== null) applyFilter(requestedFilter);
+            setRequestedFilter(null);
+          }} />
       </div>
     </section>
   );
