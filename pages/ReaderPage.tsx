@@ -560,6 +560,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     }, [isFocusMode]);
     const [isToolbarVisible, setIsToolbarVisible] = useState(true);
+    const dockContentsRef = useRef<HTMLButtonElement>(null);
+    const keyboardRevealControls = useRef(false);
+    useLayoutEffect(() => {
+        if (!isToolbarVisible || !keyboardRevealControls.current) return;
+        keyboardRevealControls.current = false;
+        if (document.activeElement === document.body) dockContentsRef.current?.focus({ preventScroll: true });
+    }, [isToolbarVisible]);
     const [quietControls, setQuietControls] = useState(() => readOptionalValue('ww_reader_quiet_controls') === 'true');
     const [canSaveQuietControls, setCanSaveQuietControls] = useState(true);
     const [discussionCommentId, setDiscussionCommentId] = useState<string | null>(null);
@@ -1105,9 +1112,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         const handleReaderShortcuts = (event: KeyboardEvent) => {
             keyboardNavigationRef.current = true;
+            const target = event.target as HTMLElement;
+            if ((event.key === 'Enter' || event.key === ' ') && target.closest('.reader-reveal-controls')
+                && !event.ctrlKey && !event.metaKey && !event.altKey) return;
             setIsToolbarVisible(true);
             if (event.ctrlKey || event.metaKey || event.altKey) return;
-            const target = event.target as HTMLElement;
             if (event.defaultPrevented || target.closest('input, textarea, select, [contenteditable="true"]')) return;
             const dialog = target.closest('[role="dialog"]');
             const isAppearanceSizeShortcut = dialog === preferencesDialogRef.current && (event.key === '[' || event.key === ']');
@@ -1656,7 +1665,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             <div className="reader-progress-track" aria-hidden="true"><span style={{ width: `${scrollProgress}%` }} /></div>
 
-            {quietControls && !isToolbarVisible && !isFocusMode && <button type="button" className="reader-reveal-controls" onClick={() => setIsToolbarVisible(true)}>Show reading controls</button>}
+            {quietControls && !isToolbarVisible && !isFocusMode && <button type="button" className="reader-reveal-controls" onClick={event => {
+                keyboardRevealControls.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                setIsToolbarVisible(true);
+            }}>Show reading controls</button>}
             {/* Header */}
             <header className="reader-header reader-header-visible fixed top-0 left-0 right-0 z-20">
                 <div className="reader-header-inner">
@@ -1964,7 +1976,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {/* Keep the primary authentication actions unobstructed on a locked chapter. */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? <nav className={`reader-dock ${isToolbarVisible ? 'reader-dock-visible' : 'reader-dock-hidden'}`} aria-label="Reader controls">
-                <button aria-label="Open contents" onClick={openContents} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
+                <button ref={dockContentsRef} aria-label="Open contents" onClick={openContents} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
                 <button aria-label="Previous chapter" onClick={event => goToChapter(previousReleasedIndex, event.detail === 0)} disabled={previousReleasedIndex < 0} data-label="Previous"><ChevronLeftIcon className="w-5 h-5" /></button>
                 <span className="reader-dock-progress"><strong>{currentChapterIndex + 1}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{book.chapters.length}</small></span>
