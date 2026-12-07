@@ -618,6 +618,9 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             if (input.files?.length) {
                 const file = input.files[0];
                 setImageUploadError('');
+                // A new file selection supersedes the previous upload, even if validation fails.
+                setRetryImageFile(null);
+                imageInsertRef.current = null;
                 if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
                     setImageUploadError('Choose a JPG, PNG, or WEBP image.');
                     return;

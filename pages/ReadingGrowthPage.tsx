@@ -4,6 +4,7 @@ import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
 import { challengeStatusLabel } from '../utils/readingGrowth';
 import { Footer } from '../components/Footer';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/support-v2.css';
 
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
@@ -69,9 +70,10 @@ const EventStoryCover = ({ coverUrl }: { coverUrl?: string | null }) => {
 interface ReadingGrowthPageProps {
     currentUser: User | null;
     onSignIn: () => void;
+    onSignInToEvent: (eventId: string) => void;
 }
 
-export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUser, onSignIn }) => {
+export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUser, onSignIn, onSignInToEvent }) => {
     const [challenges, setChallenges] = useState<ReadingChallenge[]>([]);
     const [events, setEvents] = useState<GenreEvent[]>([]);
     const [eventClock, setEventClock] = useState(Date.now);
@@ -177,6 +179,29 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         challengeSection.current?.querySelector<HTMLElement>('[data-challenge-recovery-target]')?.focus();
     }, [loadingChallenges, challengeError, challenges, ownerId]);
     const eventSection = useRef<HTMLElement>(null);
+    const returnedEventHeading = useRef(new Map<string, HTMLHeadingElement>());
+    const pendingEventReturn = useRef<string | null>(null);
+    const [missingReturnedEvent, setMissingReturnedEvent] = useState(false);
+    useLayoutEffect(() => {
+        if (!ownerId) return;
+        const requested = readHistoryState().wordWeftEventSignIn;
+        if (typeof requested === 'string' && requested && requested.length <= 160) {
+            pendingEventReturn.current = requested;
+            updateHistoryState({ wordWeftEventSignIn: undefined });
+        }
+    }, [ownerId]);
+    useLayoutEffect(() => {
+        const requested = pendingEventReturn.current;
+        if (!requested || !ownerId || loadingEvents || (!eventError && loadedOpeningScope !== openingDirectoryScope)) return;
+        pendingEventReturn.current = null;
+        const exactHeading = returnedEventHeading.current.get(requested);
+        if (!eventError && !exactHeading) setMissingReturnedEvent(true);
+        const target = exactHeading ?? eventSection.current?.querySelector<HTMLElement>('#events-title');
+        if (document.activeElement === document.body || document.activeElement?.matches('.wv-reading-growth h1')) {
+            target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            target?.focus({ preventScroll: true });
+        }
+    }, [ownerId, loadingEvents, eventError, events, loadedOpeningScope, openingDirectoryScope]);
     const keyboardEventRetry = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
     useEffect(() => {
         const requested = keyboardEventRetry.current;
@@ -287,6 +312,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 </section>
                 <section ref={eventSection} className="wv-growth-section" aria-labelledby="events-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Curated by WordWeft</p><h2 id="events-title" tabIndex={-1}>Genre events</h2><p>A prompt and a collection of stories, with a clear moment for writers to share their work.</p></div></div>
+                    {missingReturnedEvent && !eventError && <p className="wv-hint" role="status">That event is no longer listed. You can browse the other genre events below.</p>}
                     {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p>Genre events could not be loaded.</p><button type="button" className="wv-button" data-event-recovery-target onClick={click => { keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null; setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
                         const submittedIds = new Set(event.stories.map(story => story.bookId));
                         const matching = matchingPublishedBooks(event);
@@ -300,7 +326,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const earlierSubmitted = currentUser && (timing === 'ended' || (open && eligible.length > 0))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
-                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing)}</span></div><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
+                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing)}</span></div><h3 tabIndex={-1} data-event-recovery-target ref={node => {
+                            if (node) returnedEventHeading.current.set(event.id, node);
+                            else returnedEventHeading.current.delete(event.id);
+                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
                             {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
@@ -311,7 +340,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     : 'The opening hasn’t been confirmed yet.'}</p>
                                 <button type="button" className="wv-button wv-button-plain" aria-disabled={openingStatus === 'checking' || undefined}
                                     onClick={() => void checkEventOpenings([event])}>Check whether submissions are open</button>
-                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{choiceLabels.get(book.id) ?? book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div>{selectedStoryId && choiceLabels.has(selectedStoryId) && <a href={`/book/${encodeURIComponent(selectedStoryId)}`} target="_blank" rel="noopener" className="wv-button wv-button-plain mt-2">Check selected story (opens in a new tab) <ArrowRight size={15} aria-hidden="true" /></a>}</div> : receipt ? null : alreadySubmitted.length > 0 ? <>
+                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !currentUser ? <button type="button" onClick={() => onSignInToEvent(event.id)} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{choiceLabels.get(book.id) ?? book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div>{selectedStoryId && choiceLabels.has(selectedStoryId) && <a href={`/book/${encodeURIComponent(selectedStoryId)}`} target="_blank" rel="noopener" className="wv-button wv-button-plain mt-2">Check selected story (opens in a new tab) <ArrowRight size={15} aria-hidden="true" /></a>}</div> : receipt ? null : alreadySubmitted.length > 0 ? <>
                                 <p>{alreadySubmitted.length === 1 ? 'Your story is already in this event.' : 'Your stories are already in this event.'}</p>
                                 {alreadySubmitted.length === 1 ? <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a> : <ul className="mt-2 space-y-1" aria-label="Your submitted stories">
                                     {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="break-words">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
