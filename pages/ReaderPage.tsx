@@ -1859,7 +1859,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <strong>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
-                        <button onClick={event => void handleToggleBookmark(event.currentTarget)} disabled={readerAccountActionPending} className={isBookmarked ? 'reader-action-active' : ''} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
+                        <button onClick={event => void handleToggleBookmark(event.currentTarget)} aria-disabled={readerAccountActionPending || undefined} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-70 ${isBookmarked ? 'reader-action-active' : ''}`} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
                             {isBookmarked ? <BookmarkIconSolid className="w-5 h-5 text-accent" /> : <BookmarkIcon className="w-5 h-5" />}
                         </button>
                         <button onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes"><span className="reader-aa">Aa</span></button>

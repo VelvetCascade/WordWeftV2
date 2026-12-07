@@ -104,7 +104,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const releases = new Map<string, string[]>();
         const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
         analytics.releaseMarkers.forEach(marker => {
-            const date = marker.publishedAt.slice(0, 10);
+            const stamp = typeof marker.publishedAt === 'string' ? marker.publishedAt.trim() : '';
+            if (!stamp) return;
+            // Unqualified analytics timestamps already represent UTC.
+            const instant = new Date(/^\d{4}-\d{2}-\d{2}T/.test(stamp) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? `${stamp}Z` : stamp);
+            if (!Number.isFinite(instant.getTime())) return;
+            const date = instant.toISOString().slice(0, 10);
             const label = selectedBookId ? marker.chapterTitle : `${storyTitles.get(marker.bookId) || 'Story unavailable'}: ${marker.chapterTitle}`;
             releases.set(date, [...(releases.get(date) || []), label]);
         });
