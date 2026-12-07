@@ -108,8 +108,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [threads, setThreads] = useState(draft?.threads ?? user.socials?.threads ?? '');
   const [socialErrors, setSocialErrors] = useState<{ twitter?: string, instagram?: string, threads?: string }>({});
 
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveSucceeded, setSaveSucceeded] = useState(false);
+  const [saveFailure, setSaveFailure] = useState<{ section: 'profile' | 'preferences'; message: string } | null>(null);
+  const [saveSucceeded, setSaveSucceeded] = useState<'profile' | 'preferences' | null>(null);
   const [visibilityError, setVisibilityError] = useState('');
   const [visibilitySaved, setVisibilitySaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -161,16 +161,22 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     selectedGenres: user.favoriteGenres || [],
   }), [user]);
   const [lastSavedState, setLastSavedState] = useState(savedSettings?.lastSavedState ?? initialProfileState);
-  const profileFields = { name, avatarUrl, avatarFileId, bio, location, website, dateOfBirth, allowMatureContent };
-  const currentProfileState = JSON.stringify({ ...profileFields, publicReadingStats, twitter, instagram, threads, selectedGenres });
+  const profileFields = { name, avatarUrl, avatarFileId, bio, location, website, twitter, instagram, threads };
+  const preferenceFields = { dateOfBirth, allowMatureContent, selectedGenres };
+  const currentProfileState = JSON.stringify({ ...profileFields, ...preferenceFields, publicReadingStats });
   const savedVisibility = user.publicReadingStats ?? false;
-  const profileWithoutPendingVisibility = JSON.stringify({ ...profileFields, publicReadingStats: savedVisibility, twitter, instagram, threads, selectedGenres });
   const visibilityDirty = publicReadingStats !== savedVisibility;
-  const isDirty = profileWithoutPendingVisibility !== lastSavedState;
-  const saveSuccess = saveSucceeded ? isDirty ? 'Earlier changes saved. You still have unsaved edits.' : 'Profile updated successfully!' : '';
+  const savedDraft = useMemo(() => {
+    try { return JSON.parse(lastSavedState) as ProfileDraft; }
+    catch { return JSON.parse(initialProfileState) as ProfileDraft; }
+  }, [lastSavedState, initialProfileState]);
+  const sectionChanged = (fields: Partial<ProfileDraft>) => (Object.keys(fields) as Array<keyof ProfileDraft>).some(key => JSON.stringify(fields[key]) !== JSON.stringify(savedDraft[key]));
+  const isDirty = activeSection === 'preferences' ? sectionChanged(preferenceFields) : sectionChanged(profileFields);
+  const saveError = saveFailure?.section === activeSection ? saveFailure.message : null;
+  const saveSuccess = saveSucceeded === activeSection ? isDirty ? 'Earlier changes saved. You still have unsaved edits.' : activeSection === 'preferences' ? 'Story preferences saved.' : 'Profile updated successfully!' : '';
   useEffect(() => {
     if (!saveSucceeded) return;
-    const timer = window.setTimeout(() => setSaveSucceeded(false), 3000);
+    const timer = window.setTimeout(() => setSaveSucceeded(null), 3000);
     return () => window.clearTimeout(timer);
   }, [saveSucceeded]);
 
@@ -235,39 +241,37 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSaving || isAvatarUploading) return;
+    if (activeSection === 'security' || !isDirty || isSaving || (activeSection === 'profile' && isAvatarUploading)) return;
+    const section = activeSection;
 
-    // Check validation before submitting
+    // Story preferences do not validate or submit another tab’s unfinished profile.
+
     const twErr = validateUrl(twitter, 'twitter');
     const igErr = validateUrl(instagram, 'instagram');
     const thErr = validateUrl(threads, 'threads');
 
-    setSaveError(null);
-    setSaveSucceeded(false);
+    setSaveFailure(null);
+    setSaveSucceeded(null);
 
-    if (twErr || igErr || thErr) {
+    if (section === 'profile' && (twErr || igErr || thErr)) {
       setSocialErrors({ twitter: twErr, instagram: igErr, threads: thErr });
       return;
     }
 
     try {
       setIsSaving(true);
-      await onUpdateProfile({
-        name,
-        avatarUrl,
-        avatarFileId,
-        bio,
-        location,
-        website,
-        dateOfBirth,
-        allowMatureContent,
-        socials: { twitter, instagram, threads },
-        favoriteGenres: selectedGenres
+      const submitted = section === 'preferences' ? preferenceFields : profileFields;
+      const payload = section === 'preferences'
+        ? { dateOfBirth, allowMatureContent, favoriteGenres: selectedGenres }
+        : { name, avatarUrl, avatarFileId, bio, location, website, socials: { twitter, instagram, threads } };
+      await onUpdateProfile(payload);
+      setLastSavedState(previous => {
+        try { return JSON.stringify({ ...JSON.parse(previous), ...submitted }); }
+        catch { return JSON.stringify({ ...savedDraft, ...submitted }); }
       });
-      setLastSavedState(profileWithoutPendingVisibility);
-      setSaveSucceeded(true);
+      setSaveSucceeded(section);
     } catch (err: any) {
-      setSaveError(err.message || "Failed to update profile.");
+      setSaveFailure({ section, message: err.message || "Could not save these settings." });
     } finally {
       setIsSaving(false);
     }
@@ -364,16 +368,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
 
   const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.trim().toLowerCase()));
-  const invalidSocialKey = (['twitter', 'instagram', 'threads'] as const).find(key => !!validateUrl({ twitter, instagram, threads }[key], key));
-  const goToInvalidSocial = () => {
-    if (!invalidSocialKey) return;
-    setActiveSection('profile');
-    requestAnimationFrame(() => {
-      const field = document.getElementById(`ww-settings-social-${invalidSocialKey}`);
-      field?.scrollIntoView({ block: 'center' });
-      field?.focus({ preventScroll: true });
-    });
-  };
+
 
   return (
     <div className="account-v2-settings ww-profile-settings min-h-screen bg-gray-50 dark:bg-dark-background">
@@ -406,10 +401,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </nav>
 
         <div className="ww-settings-panel bg-white dark:bg-dark-surface rounded-2xl border dark:border-dark-border">
-          {activeSection === 'preferences' && invalidSocialKey && <div className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm">
-            <p role="status">Fix an invalid social link in Profile before saving your settings.</p>
-            <button type="button" onClick={goToInvalidSocial} className="min-h-11 font-semibold text-accent underline">Fix the social link</button>
-          </div>}
+
           {activeSection !== 'security' && <form onSubmit={handleSave} className={`space-y-6 ${activeSection === 'profile' ? 'ww-settings-profile-form' : ''}`}>
             <header className="ww-settings-panel-head">
               <div><h2>{activeSection === 'profile' ? 'Public profile' : 'Story preferences'}</h2><p>{activeSection === 'profile' ? 'This is how your author portfolio appears to readers.' : 'Choose what helps WordWeft shape your library.'}</p></div>
@@ -606,7 +598,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             <div className={`ww-settings-savebar flex justify-between items-center w-full ${isDirty ? 'is-dirty' : ''}`}>
               <div>
-                {isDirty && !saveError && !saveSuccess && <p>Unsaved profile changes</p>}
+                {isDirty && !saveError && !saveSuccess && <p>{activeSection === 'preferences' ? 'Unsaved story preferences' : 'Unsaved profile changes'}</p>}
                 {saveError && <p role="alert" className="text-sm text-danger font-sans">{saveError}</p>}
                 {saveSuccess && <p role="status" className="text-sm text-success font-sans">{saveSuccess}</p>}
               </div>
@@ -620,10 +612,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 </button>
                 <button
                   type="submit"
-                  disabled={!isDirty || isSaving || isAvatarUploading || !!(socialErrors.twitter || socialErrors.instagram || socialErrors.threads)}
+                  disabled={!isDirty || isSaving || (activeSection === 'profile' && (isAvatarUploading || !!(socialErrors.twitter || socialErrors.instagram || socialErrors.threads)))}
                   className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isAvatarUploading ? 'Uploading avatar…' : isSaving ? 'Saving…' : 'Save Changes'}
+                  {activeSection === 'profile' && isAvatarUploading ? 'Uploading avatar…' : isSaving ? 'Saving…' : activeSection === 'preferences' ? 'Save story preferences' : 'Save Changes'}
                 </button>
               </div>
             </div>

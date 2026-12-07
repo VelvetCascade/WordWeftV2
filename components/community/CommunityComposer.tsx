@@ -76,12 +76,15 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [formatHelp, setFormatHelp] = useState<PostType | null>(null);
+  const [linkedChoice, setLinkedChoice] = useState<{ choice: AttachmentChoice; type: PostType } | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState('');
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
   const contextCircle = circles.find(circle => circle.id === initialCircleId);
   const restoredInDifferentCircle = !editing && recovery.restored && selectedCircle && contextCircle
     && draft.circleId === restoredCircleId.current && contextCircle.id !== selectedCircle.id;
   const allowed = selectedCircle?.allowedPostTypes || [];
+  const differingLinkedChoice = recovery.restored && draft.attachment && linkedChoice && linkedChoice.choice.bookId === bookId
+    && linkedChoice.type === draft.type && draft.attachment.bookId !== bookId ? linkedChoice.choice : null;
   const restoredDestination = !editing && recovery.restored && !!draft.circleId && draft.circleId === restoredCircleId.current;
   const draftCircleUnavailable = restoredDestination && directoryState === 'ready' && !selectedCircle;
   const draftCircleUnverified = restoredDestination && directoryState !== 'ready';
@@ -98,6 +101,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   };
   const changeFormat = (type: PostType, circleId = draft.circleId) => {
     if (draftCircleUnverified) return;
+    if (type !== draft.type) setLinkedChoice(null);
     const attachment = draft.attachment;
     const incompatible = attachment && (
       (type === 'RELEASE' && !attachment.owned) || (type === 'RECOMMENDATION' && attachment.owned)
@@ -136,6 +140,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           const initial = eligible.find(item => item.bookId === initialBookId);
           if (initial) {
             didChooseInitialAttachment.current = true;
+            setLinkedChoice({ choice: initial, type: draft.type });
             setDraft(previous => previous.attachment ? previous : {
               ...previous, attachment: initial,
               chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined,
@@ -204,6 +209,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           {choices.map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => {
             didChooseInitialAttachment.current = true;
             setAttachmentNotice('');
+            setLinkedChoice(null);
             const sameStoryChapter = draft.attachment?.bookId === item.bookId
               && item.chapters.some(chapter => chapter.id === draft.chapterId) ? draft.chapterId : undefined;
             patch({ attachment: item, chapterId: sameStoryChapter });
@@ -214,8 +220,15 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           </button>)}
         </div>}
         {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
+        {differingLinkedChoice && <div className="community-publish-audience" role="status">
+          <p>This draft still attaches “{draft.attachment?.title}”. You opened it from “{differingLinkedChoice.title}”.</p>
+          <button type="button" className="community-button" onClick={() => {
+            patch({ attachment: differingLinkedChoice, chapterId: differingLinkedChoice.chapters.some(chapter => chapter.id === chapterId) ? chapterId : undefined });
+            setLinkedChoice(null);
+          }}>Use {differingLinkedChoice.title} instead</button>
+        </div>}
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => { didChooseInitialAttachment.current = true; patch({ attachment: null, chapterId: undefined }); }}>Remove</button></div>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong>{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); }}>Remove</button></div>}
         {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => (
           <option key={chapter.id} value={chapter.id}>{chapter.title?.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${chapter.index + 1}` : 'Untitled chapter'}</option>
         ))}</select></label>}{errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}

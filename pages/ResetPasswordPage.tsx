@@ -27,9 +27,14 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const newPasswordInput = useRef<HTMLInputElement>(null);
     const confirmPasswordInput = useRef<HTMLInputElement>(null);
     const resetConfirmationRef = useRef<HTMLHeadingElement>(null);
+    const expiredLinkHeading = useRef<HTMLHeadingElement>(null);
+    const expiredLink = error === EXPIRED_RESET_LINK;
     useEffect(() => {
         if (success) resetConfirmationRef.current?.focus();
     }, [success]);
+    useEffect(() => {
+        if (expiredLink) expiredLinkHeading.current?.focus();
+    }, [expiredLink]);
     const requirementsError = error === PASSWORD_REQUIREMENTS;
     const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
     const visibleError = requirementsError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
@@ -53,7 +58,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isLoading) return;
+        if (isLoading || expiredLink) return;
         setError(null);
 
         if (!validatePassword(newPassword)) {
@@ -74,6 +79,10 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             await api.resetPassword(token, newPassword);
             setSuccess(true);
         } catch (err: any) {
+            if (err.message === EXPIRED_RESET_LINK) {
+                setNewPassword('');
+                setConfirmPassword('');
+            }
             setError(err.message || 'Failed to reset password. The link may have expired.');
         } finally {
             setIsLoading(false);
@@ -100,6 +109,12 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                         <div className="text-center py-8">
                             <h1 className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3">Request a password reset link</h1>
                             <p className="text-text-body dark:text-dark-text-body mb-6">This page needs the reset link from your email. Open that link, or request a new one below.</p>
+                            <a href="/auth?view=forgot" className="v2-button">Request a new reset link</a>
+                        </div>
+                    ) : expiredLink ? (
+                        <div className="text-center py-8">
+                            <h1 ref={expiredLinkHeading} tabIndex={-1} className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This reset link can’t be used</h1>
+                            <p className="text-text-body dark:text-dark-text-body mb-6">It may have expired or already been used. Request a new link to continue.</p>
                             <a href="/auth?view=forgot" className="v2-button">Request a new reset link</a>
                         </div>
                     ) : success ? (
@@ -210,7 +225,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 </div>
 
                                 {visibleError && <p id="ww-reset-error" role="alert" className="text-center text-xs text-danger font-sans pt-2 leading-tight">{visibleError}</p>}
-                                {visibleError === EXPIRED_RESET_LINK && <a href="/auth?view=forgot" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline">Request a new reset link</a>}
+
 
                                 <button
                                     type="submit"

@@ -93,10 +93,15 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                     setError('Enter a valid web address, email link, or page anchor.'); return;
                 }
             }
-            editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').setLink({ href: candidate }).run();
+            const chain = editor.chain().focus().setTextSelection(selection.current);
+            // Expand a caret to its existing link, but respect an explicit text selection.
+            if (selection.current.from === selection.current.to) chain.extendMarkRange('link');
+            chain.setLink({ href: candidate }).run();
         } else if (kind === 'link') {
             if (!editingLink) return;
-            editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').unsetLink().run();
+            const chain = editor.chain().focus().setTextSelection(selection.current);
+            if (selection.current.from === selection.current.to) chain.extendMarkRange('link');
+            chain.unsetLink().run();
         } else {
             if (!input) { setError('Write a note before adding it.'); return; }
             if (selection.current.notePosition !== null) {
