@@ -76,3 +76,17 @@ test('removing a code block retains literal newlines and text', () => {
     assert.equal(tr.doc.firstChild?.type.name, 'paragraph');
     assert.equal(tr.doc.textContent, doc.textContent);
 });
+
+test('remove outer blockquote formatting without unwrapping the nested quote', () => {
+    const marked = schema.nodes.paragraph.create(null, schema.text('Separate quotation', [schema.marks.bold.create()]));
+    const inner = schema.nodes.blockquote.create(null, marked);
+    const outer = schema.nodes.blockquote.create(null, [paragraph('Outer narration'), inner]);
+    const doc = schema.nodes.doc.create(null, [outer, paragraph('Afterward')]);
+    const state = EditorState.create({ doc, selection: TextSelection.create(doc, 4) });
+    const result = removeEditorBlockFormatting(state, 'blockquote');
+    assert.ok(result);
+    assert.equal(result.doc.firstChild?.type.name, 'paragraph');
+    assert.deepEqual(result.doc.child(1).toJSON(), inner.toJSON());
+    assert.equal(result.doc.textContent, doc.textContent);
+    assert.equal(result.selection.$from.parentOffset, state.selection.$from.parentOffset);
+});

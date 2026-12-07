@@ -70,7 +70,7 @@
 .ww-editor-export-actions { display: grid; gap: 8px; }
 .ww-editor-export-actions button { min-height: 44px; padding: 9px 12px; border: 1px solid var(--studio-line); border-radius: 7px; text-align: left; font-size: 12px; color: var(--studio-ink); background: var(--studio-paper); transition: background-color 140ms ease; }
 .ww-editor-export-actions button:hover { background: var(--studio-surface); }
-.ww-writer-v2 .ww-editor-chapter-rail nav button, .ww-writer-v2 .ww-editor-mobile-sheet nav button { color: var(--studio-muted); }
+.ww-writer-v2 .ww-editor-chapter-rail nav button, .ww-writer-v2 .ww-editor-mobile-sheet nav button, .ww-writer-v2 .ww-editor-chapter-list > a:not([hidden]) { color: var(--studio-muted); }
 .ww-writer-v2 .ww-editor-chapter-number, .ww-writer-v2 .ww-editor-title-block > span, .ww-writer-v2 .ww-editor-manuscript-footer { color: var(--studio-muted); }
 .ww-writer-v2 .ww-editor-paper .rte-content:focus-visible { outline: 0; box-shadow: inset 3px 0 0 var(--studio-blue); }
 .dark .ww-writer-v2 .ww-editor-paper .rte-content:focus-visible { box-shadow: inset 3px 0 0 #9bb4e3; }

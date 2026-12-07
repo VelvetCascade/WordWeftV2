@@ -47,7 +47,8 @@ export function removeEditorBlockFormatting(state: EditorState, name: string) {
         if (node.isTextblock && (node.type.name === name || !node.type.isInGroup('block'))) {
             const paragraph = state.schema.nodes.paragraph.create(null, node.content);
             parts.push({ node: paragraph, oldPosition, newPosition: position }); position += paragraph.nodeSize;
-        } else if (node.type.isInGroup('block') && node.type.name !== name) {
+        } else if (node.type.isInGroup('block') && (node.type.name !== name || (name === 'blockquote' && oldPosition !== from))) {
+            // Unwrap the selected quote, not separate quotes nested within it.
             parts.push({ node, oldPosition, newPosition: position }); position += node.nodeSize;
         } else node.forEach((child, offset) => collect(child, oldPosition + 1 + offset));
     };

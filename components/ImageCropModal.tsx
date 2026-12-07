@@ -320,12 +320,14 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         document.addEventListener('mouseup', onUp);
         document.addEventListener('touchmove', onMove, { passive: false });
         document.addEventListener('touchend', onUp);
+        document.addEventListener('touchcancel', onUp);
 
         return () => {
             document.removeEventListener('mousemove', onMove);
             document.removeEventListener('mouseup', onUp);
             document.removeEventListener('touchmove', onMove);
             document.removeEventListener('touchend', onUp);
+            document.removeEventListener('touchcancel', onUp);
         };
     }, []); // Empty deps — reads from refs
 
