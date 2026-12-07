@@ -41,10 +41,14 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
     }} onClick={event => remove(tag, index, event)}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={missingIdea ? "feedback-feature-unsaved" : undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
-export const FeedbackPage: React.FC = () => {
+export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwner }) => {
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('support', 'feedback_view'); }, []);
-    const [initialDraft] = useState<Record<string, any>>(() => typeof window !== 'undefined' ? readHistoryState()?.wordWeftFeedback || {} : {});
+    const [initialDraft] = useState<Record<string, any>>(() => {
+        const saved = typeof window !== 'undefined' ? readHistoryState()?.wordWeftFeedback : undefined;
+        return saved?.owner === draftOwner && saved?.form ? saved.form : {};
+    });
+    const initialSnapshot = useRef('');
     const textDraft = (field: string) => typeof initialDraft[field] === 'string' ? initialDraft[field] : '';
     const [userType, setUserType] = useState(() => textDraft('userType'));
     const ratingButtons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -96,8 +100,14 @@ export const FeedbackPage: React.FC = () => {
 
     useEffect(() => {
         if (window.location.pathname !== '/feedback' || submitted) return;
-        updateHistoryState({ wordWeftFeedback: { userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail } });
-    }, [userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted]);
+        const form = { userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail };
+        const snapshot = JSON.stringify(form);
+        if (!initialSnapshot.current) initialSnapshot.current = snapshot;
+        const saved = readHistoryState().wordWeftFeedback;
+        // Viewing this entry as someone else must not replace its draft with a blank form.
+        if (saved?.owner !== draftOwner && snapshot === initialSnapshot.current) return;
+        updateHistoryState({ wordWeftFeedback: { owner: draftOwner, form } });
+    }, [draftOwner, userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted]);
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -123,7 +133,7 @@ export const FeedbackPage: React.FC = () => {
         setError(''); setIsSubmitting(true);
         try {
             await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${sendsPerformanceDetails ? performanceDetails : ''}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
-            updateHistoryState({ wordWeftFeedback: undefined });
+            if (readHistoryState().wordWeftFeedback?.owner === draftOwner) updateHistoryState({ wordWeftFeedback: undefined });
             setSubmitted(true);
             window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         } catch (failure) {

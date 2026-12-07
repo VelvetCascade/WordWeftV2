@@ -500,6 +500,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
     // Mention System State
     const [characters, setCharacters] = useState<Character[]>([]);
+    const castScope = JSON.stringify([currentUser.id, bookId]);
+    const [castLoad, setCastLoad] = useState<{ scope: string; status: 'loading' | 'ready' | 'failed' }>(() => ({ scope: castScope, status: 'loading' }));
+    const castAvailability = castLoad.scope === castScope ? castLoad.status : 'loading';
+    const refreshScannerCast = useRef<() => void>(() => {});
     const charactersRef = useRef(characters); charactersRef.current = characters;
     const addingCharactersRef = useRef(false);
     const castMutationVersionRef = useRef(0);
@@ -522,23 +526,38 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
     useEffect(() => {
         let active = true;
+        let verified = false;
+        const setCastAvailability = (status: 'loading' | 'ready' | 'failed') => setCastLoad({ scope: castScope, status });
+        setCastAvailability('loading');
         const refresh = () => {
+            if (addingCharactersRef.current) return;
+            if (!verified) setCastAvailability('loading');
             const request = ++castRequestRef.current; const version = castMutationVersionRef.current;
+            const isLatest = () => active && request === castRequestRef.current;
             api.getCharactersByBookId(bookId).then(items => {
-                if (active && request === castRequestRef.current && version === castMutationVersionRef.current && !addingCharactersRef.current) {
-                    charactersRef.current = items; setCharacters(items);
+                if (!isLatest()) return;
+                if (version !== castMutationVersionRef.current || addingCharactersRef.current) {
+                    if (!verified) setCastAvailability('failed');
+                    return;
                 }
-            }).catch(() => {});
+                verified = true;
+                charactersRef.current = items;
+                setCharacters(items);
+                setCastAvailability('ready');
+            }).catch(() => {
+                if (isLatest() && !verified) setCastAvailability('failed');
+            });
         };
+        refreshScannerCast.current = refresh;
         const planningUpdated = (event: Event) => { if ((event as CustomEvent<{ bookId: string }>).detail?.bookId === bookId) refresh(); };
         refresh(); window.addEventListener('wordweft:planning-updated', planningUpdated);
         return () => {
-            active = false; window.removeEventListener('wordweft:planning-updated', planningUpdated);
+            active = false; refreshScannerCast.current = () => {}; window.removeEventListener('wordweft:planning-updated', planningUpdated);
             if (saveTimeoutRef.current) {
                 clearTimeout(saveTimeoutRef.current);
             }
         };
-    }, [bookId]);
+    }, [bookId, castScope]);
 
     useEffect(() => {
         const warnBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -1182,6 +1201,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 isOpen={isScannerOpen}
                 htmlContent={content}
                 existingCharacters={characters}
+                castAvailability={castAvailability}
+                onRetryCast={() => refreshScannerCast.current()}
                 onClose={() => setIsScannerOpen(false)}
                 onAddCharacters={handleAddCharacters}
                 onApplyReplacedHtml={handleApplyReplacedHtml}

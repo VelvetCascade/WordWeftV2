@@ -571,7 +571,7 @@ const App: React.FC = () => {
       case 'contact':
         return <ContactPage currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'feedback':
-        return <FeedbackPage />;
+        return <FeedbackPage draftOwner={currentUser?.id ?? null} />;
       case 'author':
         return <AuthorPage authorId={page.authorId} currentUser={currentUser} onFollowingChange={(targetId, following) => {
           setCurrentUser(current => {

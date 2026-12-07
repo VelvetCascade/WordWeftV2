@@ -94,7 +94,7 @@ const LibraryBookCard: React.FC<{
                 ? <div className="ww-library-book-cover"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></div>
                 : <a className="ww-library-book-cover" href={href} onClick={event => openLibraryStory(event, open)} aria-label={`${actionLabel}: ${book.title}`}><ResilientImage src={book.coverUrl} alt={book.title} fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></a>}
             <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres[0] || 'A WordWeft story'}</span>{storyUnavailable
-                ? <div className="ww-library-book-title"><h3>{book.title}</h3></div>
+                ? <div className="ww-library-book-title"><h3 tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</h3></div>
                 : <a className="ww-library-book-title" href={href} onClick={event => openLibraryStory(event, open)}><h3>{book.title}</h3></a>}<p className="ww-library-book-author">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary">{book.summary || book.description}</p>
                 {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `Chapter ${chapterIndex + 1}${chapter.title?.trim() ? `: ${chapter.title}` : ''}` : 'Reading in progress'} · {libraryProgressLabel(book.progress)} read</p></div> : <p className="ww-library-book-chapters">{publishedCount ? `${publishedCount} published ${publishedCount === 1 ? 'chapter' : 'chapters'}` : 'Chapters coming soon'} · {readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
             </div>
@@ -129,8 +129,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (index === null) return;
         nextFocusedBookIndex.current = null;
         const newCard = libraryBookListRef.current?.children.item(index);
-        const firstControl = newCard?.querySelector<HTMLElement>('input[type="checkbox"], .ww-library-book-cover');
-        firstControl?.focus();
+        const firstTarget = newCard?.querySelector<HTMLElement>('input[type="checkbox"], a.ww-library-book-cover, [data-library-unavailable-title]');
+        firstTarget?.focus();
     }, [visibleBookCount]);
     const [loadError, setLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
