@@ -338,7 +338,9 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                         <p className="text-text-body dark:text-dark-text-body">No quick suggestions for "{query}"</p>
                         <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Full search also checks genres, tags and story summaries.</p>
                         <button type="button" className="ww-recovery-action" onClick={navigateToFullSearch}>Search all fields</button>
-                        <a className="ww-recovery-action" href="/category" onClick={onClose}>Browse available genres</a>
+                        <a className="ww-recovery-action" href="/category" onClick={event => {
+                            if (event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) onClose();
+                        }}>Browse available genres</a>
                     </div>
                 )}
             </div>

@@ -11,6 +11,18 @@ const unsavedNotes = new Map<string, string>();
 const FIND_PAGE_SIZE = 50;
 const PRIVATE_NOTE_LIMIT = 4000;
 const FIND_EXCERPT_LENGTH = 180;
+const SAVED_EXCERPT_LIMIT = 180;
+const excerptSegments = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+const savedPassageExcerpt = (quote: string) => {
+    if (quote.length <= SAVED_EXCERPT_LIMIT) return quote;
+    const boundary = excerptSegments?.segment(quote).containing(SAVED_EXCERPT_LIMIT)?.index ?? SAVED_EXCERPT_LIMIT;
+    // Older browsers may not have grapheme segmentation. Don’t split a surrogate pair.
+    const safeBoundary = /[\uD800-\uDBFF]/.test(quote.charAt(boundary - 1)) ? boundary - 1 : boundary;
+    return `${quote.slice(0, safeBoundary)}…`;
+};
+
 const renderHiddenSpoilers = (text: string) => text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]');
 // Fold Latin accents for matching while retaining UTF-16 positions in the manuscript.
 const indexFindText = (value: string) => {
@@ -233,7 +245,7 @@ export const ReaderPassageTools: React.FC<{
             }}>Reload saved passages</button></div> : loading ? <p role="status">Loading your private passages…</p> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => onNavigate(bookmark, message => {
                 setOpenError(message ? { id: bookmark.id, message } : null);
                 if (!message) onClose();
-            })}><strong>{bookmarkChapterTitle(bookmark)} · Passage {bookmark.paragraphIndex + 1}</strong><span>{bookmark.quote.slice(0, 180)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>)}</section>
+            })}><strong>{bookmarkChapterTitle(bookmark)} · Passage {bookmark.paragraphIndex + 1}</strong><span>{savedPassageExcerpt(bookmark.quote)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>)}</section>
         </section>
         {/* Keep confirmation colors independent of the Reader’s per-chapter theme. */}
         {createPortal(<ConfirmDialog isOpen={!!removeTarget} title="Remove this saved passage and note?"
