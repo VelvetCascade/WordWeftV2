@@ -68,6 +68,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         const saved = readHistoryState()?.wordWeftAuthor;
         return saved?.authorId === authorId && ['published', 'about', 'posts'].includes(saved.tab) ? saved.tab : 'published';
     });
+    const [focusedTab, setFocusedTab] = useState<typeof activeTab | null>(null);
     const [isShareOpen, setIsShareOpen] = useState(false);
     const [isReportOpen, setIsReportOpen] = useState(false);
     const page = parseRoute(window.location.pathname + window.location.search).page || 1;
@@ -231,6 +232,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         { key: 'published', label: 'Stories' }, { key: 'posts', label: 'Activity' },
     ];
     if (hasAboutContent) authorTabs.push({ key: 'about', label: 'About' });
+    // A manually focused tab is the one sequential stop while focus remains in the tablist.
+    const tabStop = focusedTab && authorTabs.some(({ key }) => key === focusedTab) ? focusedTab : selectedTab;
     const navigateAuthorTabs = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -408,10 +411,13 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             {/* Author portfolio tabs */}
             <div className="ww-author-tabs sticky top-[72px] z-30 bg-white/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-gray-100 dark:border-dark-border">
                 <div className="container mx-auto px-6">
-                    <div className="flex items-center gap-1" role="tablist" aria-label="Author profile" onKeyDown={navigateAuthorTabs}>
+                    <div className="flex items-center gap-1" role="tablist" aria-label="Author profile" onKeyDown={navigateAuthorTabs}
+                        onBlur={event => {
+                            if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
+                        }}>
                         {authorTabs.map(({ key, label }) => (
                             <button key={key} type="button" role="tab" id={`author-tab-${key}`} aria-controls={`author-panel-${key}`}
-                                aria-selected={selectedTab === key} tabIndex={selectedTab === key ? 0 : -1} onClick={() => setActiveTab(key)}
+                                aria-selected={selectedTab === key} tabIndex={tabStop === key ? 0 : -1} onFocus={() => setFocusedTab(key)} onClick={() => setActiveTab(key)}
                                 className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${selectedTab === key ? 'text-accent' : 'text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                                 {label}
                                 {selectedTab === key && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />}

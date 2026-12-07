@@ -98,6 +98,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [location, setLocation] = useState(draft?.location ?? user.location ?? '');
   const [website, setWebsite] = useState(draft?.website ?? user.website ?? '');
   const [dateOfBirth, setDateOfBirth] = useState(draft?.dateOfBirth ?? user.dateOfBirth ?? '');
+  const [birthDateError, setBirthDateError] = useState(false);
+  const birthDateInput = useRef<HTMLInputElement>(null);
   const [allowMatureContent, setAllowMatureContent] = useState(draft?.allowMatureContent ?? user.allowMatureContent ?? false);
 
   const [publicReadingStats, setPublicReadingStats] = useState(draft?.publicReadingStats ?? user.publicReadingStats ?? false);
@@ -252,6 +254,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
     setSaveFailure(null);
     setSaveSucceeded(null);
+
+    if (section === 'preferences' && savedDraft.dateOfBirth && !dateOfBirth) {
+      setBirthDateError(true);
+      birthDateInput.current?.focus();
+      return;
+    }
 
     if (section === 'profile' && (twErr || igErr || thErr)) {
       setSocialErrors({ twitter: twErr, instagram: igErr, threads: thErr });
@@ -587,7 +595,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <h3 className="font-sans font-bold text-text-rich dark:text-dark-text-rich">Content preferences</h3>
               <p className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
-              <input type="date" max={new Date().toISOString().slice(0, 10)} id="dateOfBirth" value={dateOfBirth} onChange={e => { setDateOfBirth(e.target.value); setAllowMatureContent(false); }} className="w-full h-11 px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
+              <input type="date" max={new Date().toISOString().slice(0, 10)} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || undefined} aria-describedby={birthDateError ? 'saved-birthday-error' : undefined} onChange={e => { setDateOfBirth(e.target.value); setBirthDateError(false); setAllowMatureContent(false); }} className="w-full h-11 px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
+              {birthDateError && <div className="mt-2 text-sm"><p id="saved-birthday-error" role="alert" className="text-danger">You can correct your saved date of birth, but this form can’t remove it. Enter a date or use the saved one.</p><button type="button" className="min-h-11 font-semibold text-accent underline" onClick={() => {
+                setDateOfBirth(savedDraft.dateOfBirth);
+                setBirthDateError(false);
+                birthDateInput.current?.focus();
+              }}>Use saved date</button></div>}
               <label className="mt-4 flex items-start gap-3 cursor-pointer">
                 <input type="checkbox" className="mt-1" checked={allowMatureContent} disabled={canChooseMatureStories !== true} aria-describedby={canChooseMatureStories !== true ? 'mature-preference-eligibility' : undefined} onChange={e => setAllowMatureContent(e.target.checked)} />
                 <span><strong className="block text-sm text-text-rich dark:text-dark-text-rich">Include mature stories</strong><small className="text-xs text-text-body dark:text-dark-text-body">Show 18+/21+ stories in discovery when your age permits. You’ll still see chapter-specific warnings.</small></span>

@@ -48,7 +48,7 @@ test('removing a collapsible block keeps its summary, marked prose, footnotes, a
     assert.equal(tr.doc.resolve(tr.selection.from).parent.type.name, 'paragraph');
     assert.equal(tr.doc.resolve(tr.selection.from).parentOffset, state.selection.$from.parentOffset);
 });
-test('continuing after a story block preserves every child and reuses an existing empty paragraph', () => {
+test('continuing after a story block reuses existing prose and inserts only when needed', () => {
     const block = schema.nodes.blockquote.create(null, [paragraph('Keep this quote'), paragraph('And its second paragraph')]);
     const doc = schema.nodes.doc.create(null, [block, schema.nodes.paragraph.create(), paragraph('Outside')]);
     const state = EditorState.create({ doc, selection: TextSelection.create(doc, 4) });
@@ -56,10 +56,18 @@ test('continuing after a story block preserves every child and reuses an existin
     assert.deepEqual(tr.doc.toJSON(), doc.toJSON());
     assert.equal(tr.selection.from, block.nodeSize + 1);
     const withoutEmpty = schema.nodes.doc.create(null, [block, paragraph('Outside')]);
-    const inserted = continueAfterEditorBlock(EditorState.create({ doc: withoutEmpty, selection: TextSelection.create(withoutEmpty, 4) }), 'blockquote')!;
+    const moved = continueAfterEditorBlock(EditorState.create({ doc: withoutEmpty, selection: TextSelection.create(withoutEmpty, 4) }), 'blockquote')!;
+    assert.deepEqual(moved.doc.toJSON(), withoutEmpty.toJSON());
+    assert.equal(moved.docChanged, false);
+    assert.equal(moved.selection.from, block.nodeSize + 1);
+    const code = schema.nodes.codeBlock.create(null, schema.text('Next special block'));
+    const withoutProse = schema.nodes.doc.create(null, [block, code]);
+    const inserted = continueAfterEditorBlock(EditorState.create({ doc: withoutProse, selection: TextSelection.create(withoutProse, 4) }), 'blockquote')!;
     assert.deepEqual(inserted.doc.child(0).toJSON(), block.toJSON());
+    assert.equal(inserted.doc.child(1).type.name, 'paragraph');
     assert.equal(inserted.doc.child(1).textContent, '');
-    assert.equal(inserted.doc.child(2).textContent, 'Outside');
+    assert.deepEqual(inserted.doc.child(2).toJSON(), code.toJSON());
+    assert.equal(inserted.selection.from, block.nodeSize + 1);
 });
 test('removing a code block retains literal newlines and text', () => {
     const code = schema.nodes.codeBlock.create(null, schema.text('first line\nsecond line'));

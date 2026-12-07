@@ -118,7 +118,12 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     type="datetime-local"
                     value={localValue}
                     aria-describedby={`chapter-release-zone${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : ''}`}
-                    onChange={event => { setLocalValue(event.target.value); setTimeError(''); }}
+                    onChange={event => {
+                        const next = event.currentTarget.value;
+                        if (next !== localValue) setConfirmed(false);
+                        setLocalValue(next);
+                        setTimeError('');
+                    }}
                     required
                     disabled={isSubmitting}
                     autoFocus
