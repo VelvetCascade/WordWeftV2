@@ -158,7 +158,7 @@ const CommentItem: React.FC<{
                             <span className="text-[10px] text-gray-400">{readerCommentDate(comment.createdAt)}</span>
                         </div>
                         {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
-                        <p className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words">{comment.content}</p>
+                        <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words text-start">{comment.content}</p>
                     </div>
                 </div>
 
@@ -180,6 +180,7 @@ const CommentItem: React.FC<{
                         <label className="sr-only" htmlFor={`reply-${comment.id}`}>Reply to {comment.user.name}</label>
                         <textarea
                             id={`reply-${comment.id}`}
+                            dir="auto"
                             aria-describedby={`reply-length-${comment.id}`}
                             value={replyContent}
                             onChange={e => onReplyDraftChange(comment.id, e.target.value)}
@@ -445,6 +446,7 @@ const CommentDrawer: React.FC<{
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <textarea
                             id="reader-new-comment"
+                            dir="auto"
                             aria-describedby="reader-new-comment-length"
                             value={newComment}
                             onChange={e => { setNewComment(e.target.value); setPostedComment(previous => previous?.draftKey === draftKey ? null : previous); }}
@@ -2127,7 +2129,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                             {unavailableDiscussionPassage?.bookId === book.id && unavailableDiscussionPassage.chapterId === chapter.id && unavailableDiscussionPassage.commentId === comment.id && (
                                                 <p role="alert" className="reader-thread-error">This passage is no longer available. You can still open its discussion below.</p>
                                             )}
-                                            <p className="reader-discussion-copy mt-2 leading-relaxed">{comment.content}</p>
+                                            <p dir="auto" className="reader-discussion-copy mt-2 leading-relaxed text-start">{comment.content}</p>
 
                                             {comments.filter(r => r.parentId === comment.id).length > 0 && (
                                                 <div className="reader-discussion-replies mt-3 text-xs font-semibold flex items-center gap-1">

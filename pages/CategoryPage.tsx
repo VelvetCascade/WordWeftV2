@@ -103,6 +103,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [genreSearch, setGenreSearch] = useState(journey.genreSearch);
   const [draftGenreSearch, setDraftGenreSearch] = useState('');
   const [libraryQuery, setLibraryQuery] = useState(journey.libraryQuery);
+  const composingLibrarySearch = useRef(false);
+  const composingLibraryEnter = useRef(false);
+  const composingLibraryTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(composingLibraryTimer.current), []);
   const [librarySearchError, setLibrarySearchError] = useState('');
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
@@ -320,6 +324,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   const handleLibrarySearch = (event: React.FormEvent) => {
     event.preventDefault();
+    if (composingLibrarySearch.current || composingLibraryEnter.current) return;
     if (libraryQuery.trim().length < 2) {
       setLibrarySearchError('Enter at least two characters to search.');
       return;
@@ -385,7 +390,16 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         <div className="ww-library-discovery">
           <form onSubmit={handleLibrarySearch} className="ww-library-search">
             <SearchIcon className="w-5 h-5" />
-            <input value={libraryQuery} onChange={event => { setLibraryQuery(event.target.value); setLibrarySearchError(''); }} placeholder="Search titles, genres, tags or summaries…" aria-label="Search the library" aria-describedby={librarySearchError ? 'catalog-search-hint' : undefined} />
+            <input value={libraryQuery} enterKeyHint="search"
+              onCompositionStart={() => { composingLibrarySearch.current = true; }}
+              onCompositionEnd={() => { composingLibrarySearch.current = false; }}
+              onKeyDown={event => {
+                if (event.key !== 'Enter') return;
+                window.clearTimeout(composingLibraryTimer.current);
+                composingLibraryEnter.current = composingLibrarySearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+                if (composingLibraryEnter.current) composingLibraryTimer.current = window.setTimeout(() => { composingLibraryEnter.current = false; }, 0);
+              }}
+              onChange={event => { setLibraryQuery(event.target.value); setLibrarySearchError(''); }} placeholder="Search titles, genres, tags or summaries…" aria-label="Search the library" aria-describedby={librarySearchError ? 'catalog-search-hint' : undefined} />
             <button type="submit">Search</button>
           </form>
           {librarySearchError && <p id="catalog-search-hint" role="status" className="text-sm text-accent mt-2">{librarySearchError}</p>}
