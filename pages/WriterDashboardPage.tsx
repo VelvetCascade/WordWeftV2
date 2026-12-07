@@ -55,6 +55,8 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [unpublishTarget, setUnpublishTarget] = useState<Book | null>(null);
     const [pendingBookId, setPendingBookId] = useState<string | null>(null);
     const [unpublishError, setUnpublishError] = useState('');
+    const storiesSection = useRef<HTMLElement>(null);
+    const unpublishFocus = useRef<{ owner: string; storyId: string; index: number; query: string; button: HTMLButtonElement } | null>(null);
     const [comments, setComments] = useState<ReaderComment[]>([]);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [resolvedConversationSource, setResolvedConversationSource] = useState<string | null>(null);
@@ -207,11 +209,32 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const keepChosenInboxFocus = () => { positionedThread.current = inboxThreadKey; };
     useEffect(() => { setReplyMovedScope(null); }, [replyScope]);
 
-    const handleUnpublish = async () => {
+    useEffect(() => {
+        const request = unpublishFocus.current;
+        if (!request || unpublishTarget) return;
+        unpublishFocus.current = null;
+        if (view !== 'stories' || readView() !== 'stories' || filter !== 'published' || currentUser.id !== request.owner
+            || request.query !== storySearchQuery || visibleBooks.some(book => book.id === request.storyId)) return;
+        if (document.activeElement !== document.body && document.activeElement !== request.button) return;
+        const list = storiesSection.current;
+        const titles = list?.querySelectorAll<HTMLAnchorElement>('.ww-studio-story-copy > a');
+        const target = titles?.length ? titles[Math.min(request.index, titles.length - 1)] : list?.querySelector<HTMLButtonElement>('[data-story-status="published"]');
+        target?.focus();
+    }, [unpublishTarget, view, filter, visibleBooks, storySearchQuery, currentUser.id]);
+
+    const handleUnpublish = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!unpublishTarget || pendingBookId) return;
         setPendingBookId(unpublishTarget.id);
         setUnpublishError('');
-        try { onUserUpdate(await api.unpublishBook(currentUser.id, unpublishTarget.id)); setUnpublishTarget(null); }
+        const index = filter === 'published' && event.detail === 0 && document.activeElement === event.currentTarget
+            ? visibleBooks.findIndex(book => book.id === unpublishTarget.id) : -1;
+        const focus = index < 0 ? null : { owner: currentUser.id, storyId: unpublishTarget.id, index, query: storySearchQuery, button: event.currentTarget };
+        try {
+            const updatedUser = await api.unpublishBook(currentUser.id, unpublishTarget.id);
+            unpublishFocus.current = focus;
+            onUserUpdate(updatedUser);
+            setUnpublishTarget(null);
+        }
         catch (failure) { setUnpublishError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
         finally { setPendingBookId(null); }
     };
@@ -247,7 +270,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 <div className="ww-studio-quickstart"><WriterQuickStart currentUser={currentUser} /></div>
             </>}
 
-            {view === 'stories' && <section><div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status">{storyStatusFilters.map(value => <button type="button" role="tab" aria-selected={filter === value} tabIndex={filter === value ? 0 : -1} data-story-status={value} className={filter === value ? 'active' : ''} key={value} onKeyDown={event => handleStoryStatusKey(event, value)} onClick={() => setFilter(value)}>{value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : 'Published'}<small>{value === 'all' ? allBooks.length : value === 'draft' ? drafts.length : published.length}</small></button>)}</div><label><Search size={17} /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your stories" aria-label="Search your stories" /></label></div><div className="ww-studio-stories is-story-library">{visibleBooks.length ? visibleBooks.map(renderStory) : <div className="ww-studio-empty"><NotebookPen size={32} /><h3>{storySearchQuery ? 'No matching stories.' : emptyStatusFilter ? (filter === 'published' ? 'No published stories yet.' : 'No private drafts yet.') : 'A blank page is a beginning.'}</h3><p>{storySearchQuery ? 'Try another title or change the status filter.' : emptyStatusFilter ? 'Your other stories are still in Studio.' : 'Your stories stay private until you choose to publish.'}</p>{emptyStatusFilter ? <button type="button" className="ww-studio-primary" onClick={() => setFilter('all')}>Show all stories <ArrowRight size={18} /></button> : !storySearchQuery && <a className="ww-studio-primary" href="/write/book/create">Create a story <Plus size={18} /></a>}</div>}</div></section>}
+            {view === 'stories' && <section ref={storiesSection}><div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status">{storyStatusFilters.map(value => <button type="button" role="tab" aria-selected={filter === value} tabIndex={filter === value ? 0 : -1} data-story-status={value} className={filter === value ? 'active' : ''} key={value} onKeyDown={event => handleStoryStatusKey(event, value)} onClick={() => setFilter(value)}>{value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : 'Published'}<small>{value === 'all' ? allBooks.length : value === 'draft' ? drafts.length : published.length}</small></button>)}</div><label><Search size={17} /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your stories" aria-label="Search your stories" /></label></div><div className="ww-studio-stories is-story-library">{visibleBooks.length ? visibleBooks.map(renderStory) : <div className="ww-studio-empty"><NotebookPen size={32} /><h3>{storySearchQuery ? 'No matching stories.' : emptyStatusFilter ? (filter === 'published' ? 'No published stories yet.' : 'No private drafts yet.') : 'A blank page is a beginning.'}</h3><p>{storySearchQuery ? 'Try another title or change the status filter.' : emptyStatusFilter ? 'Your other stories are still in Studio.' : 'Your stories stay private until you choose to publish.'}</p>{emptyStatusFilter ? <button type="button" className="ww-studio-primary" onClick={() => setFilter('all')}>Show all stories <ArrowRight size={18} /></button> : !storySearchQuery && <a className="ww-studio-primary" href="/write/book/create">Create a story <Plus size={18} /></a>}</div>}</div></section>}
 
             {view === 'comments' && <section ref={inboxSection} className="ww-studio-comments">
                 <div className="ww-inbox-controls"><label htmlFor="writer-inbox-story">Story<select id="writer-inbox-story" value={inboxBookId} onChange={event=>{keepChosenInboxFocus();setInboxBookId(event.target.value);}}><option value="">All stories</option>{published.map(book=><option key={book.id} value={book.id}>{book.title}</option>)}</select></label><nav aria-label="Reader inbox filters">{(['all','new','unanswered','replied'] as WriterInboxFilter[]).map(value=>{

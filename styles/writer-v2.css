@@ -213,7 +213,7 @@
 .ww-editor-chapter-rail h2 { margin: 20px 0 25px; font: 700 21px/1.3 'WordWeft Serif',serif; }
 .ww-editor-chapter-rail nav { display: grid; gap: 8px; }
 .ww-editor-mobile-sheet > .ww-editor-chapter-list { max-height: min(48dvh, 28rem); overflow-y: auto; overscroll-behavior-y: contain; }
-.ww-editor-chapter-rail nav button, .ww-editor-mobile-sheet nav button { width: 100%; display: flex; gap: 12px; align-items: start; padding: 14px 8px; text-align: left; color: #76859c; background: transparent; border-radius: 6px; font-size: 13px; line-height: 1.6; }
+.ww-editor-chapter-rail nav button, .ww-editor-mobile-sheet nav button, .ww-editor-chapter-list > a:not([hidden]) { width: 100%; display: flex; gap: 12px; align-items: start; padding: 14px 8px; text-align: left; color: #76859c; background: transparent; border-radius: 6px; font-size: 13px; line-height: 1.6; }
 .ww-editor-chapter-rail nav button.active, .ww-editor-mobile-sheet nav button.active { color: var(--studio-blue); background: var(--studio-blue-soft); }
 .ww-editor-chapter-number { flex: 0 0 19px; display: grid; min-height: 18px; place-items: center; font-size: 11px; color: #8498b6; }
 .ww-editor-chapter-number.published { color: var(--studio-teal); }

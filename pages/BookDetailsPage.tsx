@@ -506,7 +506,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const customShelves = (currentUser?.library ?? []).filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List');
     const newlySelectedPublicShelves = customShelves.filter(shelf => shelf.visibility === 'PUBLIC'
         && selectedShelfIds.has(shelf.id) && !shelf.books.some(book => book.id === bookId));
-    const matchesShelfQuery = (name: string) => name.toLocaleLowerCase().includes(shelfQuery.trim().toLocaleLowerCase());
+    const normalizeShelfSearch = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+    const shelfSearchTerm = normalizeShelfSearch(shelfQuery.trim());
+    const matchesShelfQuery = (name: string) => normalizeShelfSearch(name).includes(shelfSearchTerm);
     const pickerShelves = customShelves.filter(shelf => matchesShelfQuery(shelf.name) || shelf.id === revealedCreatedShelfId).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
     const createShelfInline = async () => {
         if (!currentUser || !newShelfName.trim() || isSavingShelves) return;
