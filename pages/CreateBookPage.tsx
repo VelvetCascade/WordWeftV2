@@ -43,6 +43,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [isLoadingGenres, setIsLoadingGenres] = useState(true);
     const [genreAttempt, setGenreAttempt] = useState(0);
     const [genreSearch, setGenreSearch] = useState('');
+    const genreSearchInput = useRef<HTMLInputElement>(null);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
     const [customFormatError, setCustomFormatError] = useState(false);
@@ -148,6 +149,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     };
 
     const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.trim().toLowerCase()));
+    const hiddenSelectedGenres = selectedGenres.filter(genre => !filteredGenres.includes(genre));
 
     return (
         <div className="ww-create-book-page">
@@ -206,7 +208,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span>{selectedGenres.length} selected</span></div>
-                                <input id="genre-search" type="search" placeholder="Search genres" value={genreSearch} onChange={e => setGenreSearch(e.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) event.preventDefault(); }} />
+                                <input id="genre-search" ref={genreSearchInput} type="search" placeholder="Search genres" value={genreSearch} onChange={e => setGenreSearch(e.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) event.preventDefault(); }} />
                                 <div className="ww-create-genres">
                                     {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <>
                                         <p role="alert">{genresError}</p>
@@ -217,6 +219,15 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                         </button>
                                     )) : <p>{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available right now.'}</p>}
                                 </div>
+                                {hiddenSelectedGenres.length > 0 && <div>
+                                    <small>Selected genres outside these results</small>
+                                    <div className="ww-create-genres" role="group" aria-label="Selected genres outside these results">
+                                        {hiddenSelectedGenres.map(genre => <button key={genre} type="button" className="selected" aria-label={`Remove ${genre}`} onClick={event => {
+                                            toggleGenre(genre);
+                                            if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
+                                        }}><Check size={13} aria-hidden="true" />{genre}</button>)}
+                                    </div>
+                                </div>}
                             </div>
                             <div className="ww-create-field"><label htmlFor="story-tags">Tags <small>(optional)</small></label><input id="story-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Homecoming, family, slow burn" /><small>Separate tags with commas to help readers find your story.</small></div>
                         </section>
