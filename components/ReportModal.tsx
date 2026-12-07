@@ -137,7 +137,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     <p role="status">{copyStatus}</p>
                 </div> : <form onSubmit={submit}>
                     <p className="report-eyebrow">Private report</p><h2 id="report-title">Tell us what’s wrong.</h2>
-                    <p className="report-target">Reporting: <strong>{targetTitle}</strong></p>
+                    <p className="report-target [overflow-wrap:anywhere]">Reporting: <strong>{targetTitle}</strong></p>
                     <fieldset ref={reasonsRef} disabled={submitting}><legend>Choose the closest reason</legend><div className="report-reasons">
                         {CATEGORIES.map(item => <label key={item.value} className={category === item.value ? 'selected' : ''}>
                             <input type="radio" name="report-category" value={item.value} checked={category === item.value} onChange={() => setCategory(item.value)} />
