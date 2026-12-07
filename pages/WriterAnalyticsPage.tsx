@@ -41,6 +41,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const [unavailableStoryId, setUnavailableStoryId] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
     const storyPicker = React.useRef<HTMLSelectElement>(null);
+    const refreshButton = React.useRef<HTMLButtonElement>(null);
     const storyListRetryButton = React.useRef<HTMLButtonElement>(null);
     const storyListFocusRecovery = React.useRef<string | null>(null);
     React.useLayoutEffect(() => {
@@ -176,7 +177,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         {storyOptions.map(story => <option key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
                     </select>
                 </label>
-                <button type="button" className="ww-analytics-refresh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                <button type="button" ref={refreshButton} className="ww-analytics-refresh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
                     if (isLoading) return;
                     setIsLoading(true);
                     setRefreshKey(value => value + 1);
@@ -190,7 +191,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     setStoryListAttempt(value => value + 1);
                 }}>Retry story list</button></p>}
                 {selectedBookId && storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
-                {error && <p role="alert">Statistics could not load: {error}<button onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}
+                {error && <p role="alert">Statistics could not load: {error}<button type="button" onClick={event => {
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) refreshButton.current?.focus({ preventScroll: true });
+                    setIsLoading(true);
+                    setRefreshKey(value => value + 1);
+                }}>Try again</button></p>}
                 {error && lastLoadedAt && loadedBookId === selectedBookId && storyOptions.length > 0 && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time>.</p>}
             </div>
 
