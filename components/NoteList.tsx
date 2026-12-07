@@ -11,6 +11,7 @@ import { PlanningLoadState } from './PlanningLoadState';
 
 interface NoteListProps { bookId: string; ownerId: string; chapterId?: string; chapterTitle?: string; compact?: boolean; initialScope?: 'story' | 'chapter'; onScopeChange?: (scope: 'story' | 'chapter') => void; }
 const emptyNote = { title: '', content: '' };
+const NOTE_TITLE_LIMIT = 100;
 const NOTE_LIMIT = 10_000;
 
 function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: string }) {
@@ -70,7 +71,8 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const [error, setError] = useState('');
     const [deleteError, setDeleteError] = useState('');
     const [pasteWarning, setPasteWarning] = useState(false);
-    useEffect(() => { setPasteWarning(false); }, [editing]);
+    const [titlePasteWarning, setTitlePasteWarning] = useState(false);
+    useEffect(() => { setPasteWarning(false); setTitlePasteWarning(false); }, [editing]);
     const [success, setSuccess] = useState('');
     const [query, setQuery] = useState('');
     const noteSearch = useRef<HTMLInputElement>(null);
@@ -124,7 +126,14 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                 <div className="ww-note-editor-heading"><h4 ref={expandedHeading} tabIndex={expanded ? -1 : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
                 <div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>
                 {expanded && error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
-                <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} autoFocus maxLength={100} value={draft.title} onChange={event => update({ ...draft, title: event.target.value })} /></div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small aria-hidden="true">{draft.content.length}/{NOTE_LIMIT}</small></label><textarea id={`${prefix}-content`} aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={pasteWarning ? `${prefix}-paste-warning` : undefined} onPaste={event => {
+                <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} autoFocus maxLength={NOTE_TITLE_LIMIT} value={draft.title} aria-describedby={titlePasteWarning ? `${prefix}-title-paste-warning` : undefined} onPaste={event => {
+                    const field = event.currentTarget;
+                    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                    const replaced = (field.selectionEnd ?? field.value.length) - (field.selectionStart ?? field.value.length);
+                    const exceedsTitleLimit = field.value.length - replaced + pasted.length > NOTE_TITLE_LIMIT;
+                    if (exceedsTitleLimit) event.preventDefault();
+                    setTitlePasteWarning(exceedsTitleLimit);
+                }} onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }} />{titlePasteWarning && <p role="status" id={`${prefix}-title-paste-warning`}>Nothing was pasted. A note title can be up to {NOTE_TITLE_LIMIT} characters.</p>}</div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small aria-hidden="true">{draft.content.length}/{NOTE_LIMIT}</small></label><textarea id={`${prefix}-content`} aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={pasteWarning ? `${prefix}-paste-warning` : undefined} onPaste={event => {
                     const field = event.currentTarget;
                     const inserted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                     if (field.value.length - (field.selectionEnd - field.selectionStart) + inserted.length > NOTE_LIMIT) {
