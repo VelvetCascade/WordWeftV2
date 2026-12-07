@@ -71,7 +71,7 @@ export type Page =
   | { name: 'public-catalog'; path: string }
   | { name: 'not-found' }
   | { name: 'category'; genre: string | null }
-  | { name: 'book-details'; bookId: string; tab?: 'reviews' }
+  | { name: 'book-details'; bookId: string; tab?: 'reviews' | 'characters' | 'story-bible' }
   | { name: 'reader'; bookId: string; chapterIndex: number; chapterId?: string }
   | { name: 'writer-dashboard' }
   | { name: 'writer-create-book' }
@@ -143,7 +143,11 @@ const App: React.FC = () => {
     switch (target.name) {
       case 'home': window.location.hash = '/home'; break;
       case 'category': window.location.hash = '/category'; break;
-      case 'book-details': window.location.hash = `/book/${encodeURIComponent(target.bookId)}${target.tab === 'reviews' ? '?tab=reviews' : ''}`; break;
+      case 'book-details': {
+        const tab = target.tab === 'reviews' || target.tab === 'characters' || target.tab === 'story-bible' ? target.tab : '';
+        window.location.hash = `/book/${encodeURIComponent(target.bookId)}${tab ? `?tab=${tab}` : ''}`;
+        break;
+      }
       case 'reader': window.location.hash = target.chapterId ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}` : `/read/book/${encodeURIComponent(target.bookId)}/chapter/${target.chapterIndex}`; break;
       case 'writer-dashboard': window.location.hash = '/write'; break;
       case 'writer-create-book': window.location.hash = '/write/book/create'; break;

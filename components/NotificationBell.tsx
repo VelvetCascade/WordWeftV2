@@ -81,6 +81,15 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const present = usePresence(isOpen);
     const dialogRef = useDialog(isOpen, () => setIsOpen(false));
     const keyboardReadRow = useRef<string | null>(null);
+    const keyboardRetry = useRef<HTMLButtonElement | null>(null);
+    useLayoutEffect(() => {
+        const trigger = keyboardRetry.current;
+        if (!isOpen) { keyboardRetry.current = null; return; }
+        if (!trigger || isLoading) return;
+        keyboardRetry.current = null;
+        if (document.activeElement !== document.body && document.activeElement !== trigger) return;
+        dialogRef.current?.querySelector<HTMLElement>(error ? '[data-notice-retry]' : '[data-notice-row], [data-notice-empty]')?.focus();
+    }, [dialogRef, error, isLoading, isOpen, notifications]);
     useLayoutEffect(() => {
         const id = keyboardReadRow.current;
         if (!isOpen) { keyboardReadRow.current = null; return; }
@@ -117,7 +126,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
                     {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable') && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${confirmedUnreadCount} unread` : 'Unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead) && <button disabled={isLoading || isMarkingAllRead} aria-busy={isMarkingAllRead || undefined} onClick={onMarkAllRead}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : 'Mark all read'}</button>}</div>}
-                    {error && <div className="v2-notifications-error" role="alert"><p>{error}</p>{onRetry && <button onClick={onRetry} disabled={isLoading}>Try again</button>}</div>}
+                    {error && <div className="v2-notifications-error" role="alert"><p>{error}</p>{onRetry && <button type="button" data-notice-retry onClick={event => {
+                        keyboardRetry.current = event.detail === 0 ? event.currentTarget : null;
+                        onRetry();
+                    }} disabled={isLoading}>Try again</button>}</div>}
                     <div className="v2-notifications-list" aria-busy={isLoading}>
                         {notifications.map(notification => {
                             const Icon = getNotificationIcon(notification.type);
@@ -144,7 +156,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 {!notification.read && <span className="v2-notification-unread" aria-label="Unread" />}
                             </Row>;
                         })}
-                        {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3>{isLoading ? 'Loading your updates…' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
+                        {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
                         {hasMore && notifications.length > 0 && !error && <button className="v2-notifications-load" onClick={onLoadMore} disabled={isLoading}>{isLoading ? 'Loading…' : 'Load earlier notifications'}</button>}
                     </div>
                     <button className="v2-notifications-footer" onClick={() => { setIsOpen(false); onNavigate({ name: 'notifications' }); }}>View all notifications <ArrowRight size={17} /></button>

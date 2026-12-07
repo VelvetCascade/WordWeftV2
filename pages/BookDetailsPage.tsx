@@ -276,7 +276,7 @@ interface BookDetailsPageProps {
     currentUser: User | null;
     onUserUpdate: (user: User) => void;
     onSignInToReview: () => void;
-    onSignInWithStoryReturn: (tab?: 'reviews') => void;
+    onSignInWithStoryReturn: (tab?: 'reviews' | 'characters' | 'story-bible') => void;
 }
 
 export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, currentUser, onUserUpdate, onSignInToReview, onSignInWithStoryReturn }) => {
@@ -337,12 +337,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const reviewRecoveryHeading = useRef<HTMLHeadingElement>(null);
     const reviewRetryButton = useRef<HTMLButtonElement>(null);
     const keyboardReviewRetry = useRef<{ bookId: string; viewerId: string | null; trigger: HTMLButtonElement } | null>(null);
-    const reviewsRequested = new URLSearchParams(window.location.search).get('tab') === 'reviews';
+    const guideQuery = new URLSearchParams(window.location.search).get('tab');
+    const requestedGuideTab = guideQuery === 'reviews' ? 'Reviews' : guideQuery === 'characters' ? 'Characters' : guideQuery === 'story-bible' ? 'Story Bible' : null;
     const storyTabs = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
     const storyTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
     const storyViewerId = currentUser?.id ?? null;
     const initialStoryTab = (): typeof storyTabs[number] => {
-        if (reviewsRequested) return 'Reviews';
+        if (requestedGuideTab) return requestedGuideTab;
         const saved = readHistoryState().wordWeftStoryTab;
         return saved?.bookId === bookId && saved.viewerId === storyViewerId && storyTabs.includes(saved.tab) ? saved.tab : 'Chapters';
     };
@@ -365,19 +366,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     useEffect(() => {
         setActiveTab(initialStoryTab());
         reviewEntryScrolled.current = null;
-    }, [bookId, reviewsRequested, storyViewerId]);
+    }, [bookId, requestedGuideTab, storyViewerId]);
     useEffect(() => {
         if (window.location.pathname !== `/book/${encodeURIComponent(bookId)}`) return;
         updateHistoryState({ wordWeftStoryTab: { bookId, viewerId: storyViewerId, tab: activeTab } });
     }, [bookId, activeTab, storyViewerId]);
     useEffect(() => {
-        if (!reviewsRequested || isLoading || !book || loadedBookAccessKey !== bookAccessKey || activeTab !== 'Reviews' || reviewEntryScrolled.current === bookId) return;
+        if (!requestedGuideTab || isLoading || !book || loadedBookAccessKey !== bookAccessKey || activeTab !== requestedGuideTab || reviewEntryScrolled.current === bookId) return;
         const frame = requestAnimationFrame(() => {
             document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'instant', block: 'start' });
             reviewEntryScrolled.current = bookId;
         });
         return () => cancelAnimationFrame(frame);
-    }, [reviewsRequested, activeTab, isLoading, book, bookId, loadedBookAccessKey, bookAccessKey]);
+    }, [requestedGuideTab, activeTab, isLoading, book, bookId, loadedBookAccessKey, bookAccessKey]);
     const [userRating, setUserRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [userComment, setUserComment] = useState('');
@@ -608,7 +609,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleToggleLibrary = async () => {
         if (!book) return;
         if (!currentUser) {
-            onSignInWithStoryReturn(activeTab === 'Reviews' ? 'reviews' : undefined);
+            const guide = activeTab === 'Reviews' ? 'reviews' : activeTab === 'Characters' ? 'characters' : activeTab === 'Story Bible' ? 'story-bible' : undefined;
+            onSignInWithStoryReturn(guide);
             return;
         }
 
