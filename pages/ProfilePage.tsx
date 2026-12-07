@@ -88,6 +88,17 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const [isShareOpen, setIsShareOpen] = useState(false);
     const [profileLoadError, setProfileLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
+    const portfolioHeading = useRef<HTMLHeadingElement>(null);
+    const portfolioRetryButton = useRef<HTMLButtonElement>(null);
+    const retryOwner = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (retryOwner.current === null) return;
+        if (retryOwner.current !== user.id) { retryOwner.current = null; return; }
+        if (portfolioLoading) return;
+        retryOwner.current = null;
+        if (profileLoadError && document.activeElement === portfolioHeading.current) portfolioRetryButton.current?.focus();
+    }, [portfolioLoading, profileLoadError, user.id]);
+
     const [intent] = useState(() => readOptionalValue(`ww_userRole:${user.id}`));
     const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
     const hasKnownPublishedWork = user.writtenBooks?.some(book => book.publicationStatus === 'published') ?? false;
@@ -170,11 +181,16 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                 <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading">Stories you choose to share</h2><p>Your reading history and chapter progress stay private. Visitors can see shelves you mark public and, if you turn on public reading statistics, totals like time spent reading.</p></div><a href={`/author/${encodeURIComponent(user.id)}`} className="font-semibold text-accent">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><button type="button" onClick={() => { window.location.hash = '/library'; }}>Open your library</button></div>}<p className="mt-4 text-sm">Your reading statistics are {user.publicReadingStats ? 'public' : 'private'}. <a href="/edit-profile?section=security" className="text-accent underline">Manage profile visibility</a>.</p></section>
                 {writingProfile && <section aria-labelledby="portfolio-heading">
                     <div className="ww-profile-section-head">
-                        <div><span>Written by you</span><h2 id="portfolio-heading">Your published work</h2><p>This is the work readers see when they visit your portfolio.</p></div>
+                        <div><span>Written by you</span><h2 id="portfolio-heading" ref={portfolioHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your published work</h2><p>This is the work readers see when they visit your portfolio.</p></div>
                         <button type="button" onClick={() => { window.location.hash = '/write/book/create'; }}><PlusIcon className="h-4 w-4" /> New story</button>
                     </div>
                     {portfolioLoading ? <p role="status" className="py-8 text-sm">Loading your published work…</p>
-                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p>{profileLoadError}</p><button type="button" className="min-h-11 font-bold underline" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry published work</button></div>
+                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p>{profileLoadError}</p><button ref={portfolioRetryButton} type="button" className="min-h-11 font-bold underline" onClick={event => {
+                        retryOwner.current = event.detail === 0 && document.activeElement === event.currentTarget ? user.id : null;
+                        if (retryOwner.current !== null) portfolioHeading.current?.focus({ preventScroll: true });
+                        setPortfolioLoading(true);
+                        setLoadAttempt(attempt => attempt + 1);
+                    }}>Retry published work</button></div>
                     : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><button type="button" onClick={() => { window.location.hash = '/write'; }}>{hasPrivateDrafts ? 'Return to your drafts' : 'Open writer studio'}</button></div>}
                 </section>}
             </main>
