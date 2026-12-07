@@ -43,13 +43,31 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         return saved?.userId === (currentUser?.id || 'guest') ? saved : undefined;
     });
     const [query, setQuery] = useState(initialDraft?.query || '');
-    const [openHelpQuestions, setOpenHelpQuestions] = useState<Set<string>>(() => new Set());
-    const rememberHelpQuestion = (question: string, isOpen: boolean) => setOpenHelpQuestions(previous => {
-        if (previous.has(question) === isOpen) return previous;
-        const next = new Set(previous);
-        if (isOpen) next.add(question);
-        else next.delete(question);
-        return next;
+    const helpViewer = currentUser?.id ?? null;
+    const helpPath = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '';
+    const [helpExpansion, setHelpExpansion] = useState(() => {
+        const saved = helpPath ? readHistoryState()?.wordWeftHelpExpansion : undefined;
+        const knownQuestions = new Set<string>(helpTopics.map(([question]) => question));
+        const questions = helpPath.startsWith('/contact') && saved?.path === helpPath && saved.viewer === helpViewer
+            && Array.isArray(saved.questions)
+            ? saved.questions.filter((question: unknown): question is string => typeof question === 'string' && knownQuestions.has(question))
+            : [];
+        return { path: helpPath, viewer: helpViewer, questions: new Set<string>(questions) };
+    });
+    const matchingHelpExpansion = helpExpansion.path === helpPath && helpExpansion.viewer === helpViewer;
+    useEffect(() => {
+        if (!matchingHelpExpansion || window.location.pathname !== '/contact') return;
+        updateHistoryState({ wordWeftHelpExpansion: {
+            path: helpExpansion.path, viewer: helpExpansion.viewer, questions: [...helpExpansion.questions],
+        } });
+    }, [helpExpansion, matchingHelpExpansion]);
+    const rememberHelpQuestion = (question: string, isOpen: boolean) => setHelpExpansion(previous => {
+        const sameScope = previous.path === helpPath && previous.viewer === helpViewer;
+        if (sameScope && previous.questions.has(question) === isOpen) return previous;
+        const questions = new Set(sameScope ? previous.questions : []);
+        if (isOpen) questions.add(question);
+        else questions.delete(question);
+        return { path: helpPath, viewer: helpViewer, questions };
     });
     const [formData, setFormData] = useState({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '', ...initialDraft?.formData });
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -145,7 +163,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
-                        <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question} open={openHelpQuestions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty" role="status"><h3>No matching help topics</h3><p>Try another word, or send us a note.</p><button type="button" className="wv-button" onClick={() => { setQuery(''); helpSearch.current?.focus(); }}>Clear search</button></div>}</div>
+                        <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty" role="status"><h3>No matching help topics</h3><p>Try another word, or send us a note.</p><button type="button" className="wv-button" onClick={() => { setQuery(''); helpSearch.current?.focus(); }}>Clear search</button></div>}</div>
                         <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</a><p>Include your username and a story or chapter link where relevant.</p></div></aside>
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>

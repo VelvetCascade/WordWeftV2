@@ -577,6 +577,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [quietControls, setQuietControls] = useState(() => readOptionalValue('ww_reader_quiet_controls') === 'true');
     const [canSaveQuietControls, setCanSaveQuietControls] = useState(true);
     const [discussionCommentId, setDiscussionCommentId] = useState<string | null>(null);
+    const [unavailableDiscussionPassage, setUnavailableDiscussionPassage] = useState<{ bookId: string; chapterId: string; commentId: string } | null>(null);
     const [discussionScope, setDiscussionScope] = useState<DiscussionScope>('all');
     const [isPassageToolsOpen, setIsPassageToolsOpen] = useState(false);
     const [passageIndex, setPassageIndex] = useState<number | null>(null);
@@ -1967,7 +1968,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         )}
                     </div>
                     {nextReleasedIndex < 0 && <div className="reader-ending-context">{book.readingStatus === 'Completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{Number.isFinite(nextReleaseTime)
-                        ? nextReleaseTime > releaseClock ? `Next chapter scheduled for ${new Date(nextReleaseTime).toLocaleString()}.` : 'The scheduled time has passed. Check the story for the latest release.'
+                        ? nextReleaseTime > releaseClock ? <>Next chapter scheduled for <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>.</> : 'The scheduled time has passed. Check the story for the latest release.'
                         : 'The writer has not announced the next release yet.'}</p>{currentUser?.id !== book.author.id && <button type="button" disabled={readerAccountActionPending || currentUser?.following.includes(book.author.id)} onClick={async () => { if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { await api.followUser(book.author.id); onUserUpdate({ ...currentUser, following: [...currentUser.following, book.author.id] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(book.author.id) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : 'Follow writer for new releases'}</button>}
                     {endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && !currentUser?.following.includes(book.author.id) && <p role="alert">Could not follow this writer. Please try again.</p>}
                     </>}</div>}
@@ -2050,7 +2051,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
                                             {comment.paragraphIndex !== null && (
                                                 <button
-                                                    onClick={(e) => { e.stopPropagation(); scrollToParagraph(comment.paragraphIndex!); }}
+                                                    onClick={event => {
+                                                        event.stopPropagation();
+                                                        const index = comment.paragraphIndex!;
+                                                        if (!document.getElementById(`paragraph-${index}`)) {
+                                                            setUnavailableDiscussionPassage({ bookId: book.id, chapterId: chapter.id, commentId: comment.id });
+                                                            return;
+                                                        }
+                                                        setUnavailableDiscussionPassage(null);
+                                                        scrollToParagraph(index);
+                                                    }}
                                                     className="reader-passage-context w-full text-left mt-2 mb-3 border-l-4 p-3 rounded-r-lg transition-colors group"
                                                 >
                                                     <p className="reader-passage-context-label text-xs font-bold uppercase mb-1 flex items-center gap-2">
@@ -2060,6 +2070,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                 </button>
                                             )}
 
+                                            {unavailableDiscussionPassage?.bookId === book.id && unavailableDiscussionPassage.chapterId === chapter.id && unavailableDiscussionPassage.commentId === comment.id && (
+                                                <p role="alert" className="reader-thread-error">This passage is no longer available. You can still open its discussion below.</p>
+                                            )}
                                             <p className="reader-discussion-copy mt-2 leading-relaxed">{comment.content}</p>
 
                                             {comments.filter(r => r.parentId === comment.id).length > 0 && (

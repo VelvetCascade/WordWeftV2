@@ -622,7 +622,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const readTab = (): Tab => { const value = new URLSearchParams(window.location.search).get('tab'); return value === 'characters' || value === 'scenes' || value === 'notes' || value === 'bible' ? value : 'chapters'; };
     const [activeTab, setActiveTab] = useState<Tab>(readTab);
     useEffect(() => { const sync = () => setActiveTab(readTab()); window.addEventListener('wordweft:navigate', sync); window.addEventListener('popstate', sync); return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); }; }, [bookId]);
-    const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string } | null>(null);
+    const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string; readerHistory: 'live' | 'previous' | 'none' } | null>(null);
     const [deleteChapterError, setDeleteChapterError] = useState('');
     const [showDeleteBookConfirm, setShowDeleteBookConfirm] = useState(false);
     const [deleteBookError, setDeleteBookError] = useState('');
@@ -1061,7 +1061,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     moveError={chapterMoveError?.bookId === book.id && chapterMoveError.ownerId === currentUser.id && chapterMoveError.chapterId === chapter.id ? chapterMoveError.text : undefined}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
                                     onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapter.title }); }}
-                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)) }); }}
+                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)),
+                                        readerHistory: isBookPublished && chapter.status === 'published' ? 'live'
+                                            : chapter.publishedAt || chapter.status === 'published' || chapter.commentCount > 0 ? 'previous' : 'none',
+                                    }); }}
                                     onShare={() => setShareChapter(chapter)}
                                     onDuplicate={() => performChapterAction(chapter.id)}
                                     onMove={direction => performChapterAction(chapter.id, direction)}
@@ -1182,7 +1185,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <ConfirmDialog
                 isOpen={!!deleteChapterTarget}
                 title="Delete Chapter"
-                message={`Are you sure you want to delete "${deleteChapterTarget?.title}"? This action cannot be undone.`}
+                message={`Deleting “${deleteChapterTarget?.title}” permanently removes its manuscript and version history.${
+                    deleteChapterTarget?.readerHistory === 'live'
+                        ? ' Readers will lose access to this chapter. Its comments and saved reading progress will also be removed.'
+                        : deleteChapterTarget?.readerHistory === 'previous'
+                            ? ' Any comments and saved reading progress from the previous release will also be removed.'
+                            : ''
+                } This cannot be undone.`}
+                confirmLabel="Delete chapter"
                 onConfirm={() => deleteChapterTarget && handleDeleteChapter(deleteChapterTarget.id)}
                 onCancel={() => { setDeleteChapterTarget(null); setDeleteChapterError(''); }}
                 error={deleteChapterError}
