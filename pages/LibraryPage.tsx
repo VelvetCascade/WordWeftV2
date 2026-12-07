@@ -23,6 +23,11 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 const normalizeLibrarySearch = (value: string) => value.toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
 
+const bookMatchesLibrarySearch = (book: LibraryBook, words: string[]) => {
+    const searchable = normalizeLibrarySearch([book.title, book.author.name, ...(book.genres ?? [])].join(' '));
+    return words.every(word => searchable.includes(word));
+};
+
 type LibrarySort = 'recent' | 'title' | 'progress';
 type LibraryView = 'reading' | 'saved' | 'finished' | 'caughtup' | 'updates' | 'all';
 type LibraryEntryState = { userId: string; shelfId: string; view: LibraryView; query: string; sort: LibrarySort; shelfQuery: string; visibleCount: number };
@@ -349,10 +354,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return groups;
     }, [activeShelf, allProgress, user.id]);
     const searchWords = useMemo(() => normalizeLibrarySearch(query.trim()).split(/\s+/).filter(Boolean), [query]);
-    const matchingShelfIds = useMemo(() => searchWords.length ? new Set(booksByView.all.filter(book => {
-        const searchable = normalizeLibrarySearch([book.title, book.author.name, ...(book.genres ?? [])].join(' '));
-        return searchWords.every(word => searchable.includes(word));
-    }).map(book => book.id)) : null, [booksByView.all, searchWords]);
+    const matchingShelfIds = useMemo(() => searchWords.length ? new Set(booksByView.all.filter(book => bookMatchesLibrarySearch(book, searchWords)).map(book => book.id)) : null, [booksByView.all, searchWords]);
+    const searchMatchesAllShelves = useMemo(() => activeShelf.id !== 'all' && searchWords.length > 0 && !matchingShelfIds?.size
+        && allBooks.some(book => bookMatchesLibrarySearch(book, searchWords)), [activeShelf.id, searchWords, matchingShelfIds, allBooks]);
     const progressSortUnavailable = isProgressLoading || !!loadError;
     const displaySort = progressSortUnavailable && sort === 'progress' ? 'recent' : sort;
     const filteredBooks = useMemo(() => {
@@ -548,10 +552,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2 ref={recoveredSearchHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeShelf?.name ?? 'All stories'}</h2><span>{shelfBooks.length} {shelfBooks.length === 1 ? 'story' : 'stories'}</span></div><div ref={libraryBookListRef} className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{renderedShelfBooks.map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} readingPlaceUnavailable={!!loadError} storyUnavailable={isUnavailableSavedDraft(book, user.id)} onOpen={openBook} onRemove={bookId => openLibraryAction('remove', bookId)} onRestart={bookId => openLibraryAction('restart', bookId)} selecting={isOrganizing} selected={selectedBooks.has(book.id)} selectionBusy={bulkBusy || (selectionLimitReached && !selectedBooks.has(book.id))} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={event => {
                             if (event.detail === 0) nextFocusedBookIndex.current = visibleBookCount;
                             setVisibleBookCount(count => count + LIBRARY_BATCH_SIZE);
-                        }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount)} more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${hasSearchQuery ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{hasSearchQuery ? searchMatchesOtherStatuses ? 'No matches in this reading view.' : 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : shelfStatusEmptyState ? shelfStatusEmptyState.title : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{hasSearchQuery ? searchMatchesOtherStatuses ? 'Your search matches saved stories on this shelf under another reading status.' : 'Try a different title, author, or genre.' : shelfStatusEmptyState ? shelfStatusEmptyState.detail : activeView === 'reading' && hasSavedStories ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{hasSearchQuery ? <div className="flex flex-wrap gap-2">{searchMatchesOtherStatuses && <button type="button" onClick={event => {
+                        }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount)} more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${hasSearchQuery ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2>{hasSearchQuery ? searchMatchesOtherStatuses ? 'No matches in this reading view.' : searchMatchesAllShelves ? 'No matches on this shelf.' : 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : shelfStatusEmptyState ? shelfStatusEmptyState.title : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{hasSearchQuery ? searchMatchesOtherStatuses ? 'Your search matches saved stories on this shelf under another reading status.' : searchMatchesAllShelves ? 'Your search matches stories elsewhere in your library.' : 'Try a different title, author, or genre.' : shelfStatusEmptyState ? shelfStatusEmptyState.detail : activeView === 'reading' && hasSavedStories ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{hasSearchQuery ? <div className="flex flex-wrap gap-2">{searchMatchesOtherStatuses && <button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingSearchFocus.current = { shelfId: activeShelf.id, query };
                             chooseView('all');
-                        }}>Search all stories on this shelf</button>}<button type="button" onClick={event => {
+                        }}>Search all stories on this shelf</button>}{!searchMatchesOtherStatuses && searchMatchesAllShelves && <button type="button" onClick={event => {
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) pendingSearchFocus.current = { shelfId: 'all', query };
+                            setActiveShelfId('all');
+                            chooseView('all');
+                        }}>Search all shelves</button>}<button type="button" onClick={event => {
                             setQuery('');
                             if (event.detail === 0) bookSearchInputRef.current?.focus();
                         }}>Clear search</button></div> : shelfStatusEmptyState ? <button type="button" onClick={() => chooseView('all')}>Show all stories</button> : activeView === 'reading' && hasSavedStories ? <button type="button" onClick={() => { if (!savedStoriesOnThisShelf) setActiveShelfId('all'); chooseView('saved'); }}>{savedStoriesAction}</button> : <a href="/category">Find your next story</a>}</div></section>}

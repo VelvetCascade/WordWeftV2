@@ -304,6 +304,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [mobilePanel, setMobilePanel] = useState<'chapters' | 'details' | 'notes' | null>(null);
     const [isPublishReviewOpen, setIsPublishReviewOpen] = useState(false);
     const reviewPreviewTrigger = useRef<HTMLButtonElement>(null);
+    const reviewCharactersTrigger = useRef<HTMLButtonElement>(null);
     const [confirmScheduleCancellation, setConfirmScheduleCancellation] = useState(false);
     const [scheduleCancellationPending, setScheduleCancellationPending] = useState(false);
     const [scheduleCancellationError, setScheduleCancellationError] = useState('');
@@ -471,6 +472,18 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const closeSchedule = () => { scheduleDraftReceipt.current = null; setIsScheduleOpen(false); };
     const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
     const titleInputRef = useRef<HTMLTextAreaElement>(null);
+    const manuscriptStage = useRef<HTMLElement>(null);
+    const retryChapterLoadButton = useRef<HTMLButtonElement>(null);
+    const restoreLoadFocus = useRef<string | null>(null);
+    const loadIdentity = JSON.stringify([currentUser.id, bookId, chapterId]);
+    useLayoutEffect(() => {
+        if (isLoadingContent || !restoreLoadFocus.current) return;
+        const identity = restoreLoadFocus.current;
+        restoreLoadFocus.current = null;
+        if (identity !== loadIdentity || document.activeElement !== manuscriptStage.current) return;
+        const target = contentLoadError ? retryChapterLoadButton.current : titleInputRef.current;
+        target?.focus();
+    }, [isLoadingContent, contentLoadError, loadIdentity]);
     const attachTitleField = useCallback((element: HTMLTextAreaElement | null) => {
         titleInputRef.current = element;
         fitChapterTitle(element);
@@ -781,6 +794,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const cancelDeferredPublish = () => {
         setIsReviewOpen(false);
         setPendingPublish(null);
+        if (isPublishReviewOpen) {
+            requestAnimationFrame(() => reviewCharactersTrigger.current?.focus({ preventScroll: true }));
+        }
     };
 
     const handleApplyReplacedHtml = (newHtml: string) => {
@@ -1056,12 +1072,18 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.{contentLoadError && <small className="block">Retry loading the chapter before recovering this copy into the editor.</small>}</span><button disabled={isLoadingContent || !!contentLoadError} onClick={() => { if (isLoadingContent || contentLoadError) return; recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button>{contentLoadError && <button onClick={() => exportDraft('html', localRecovery)}>Download formatted device copy</button>}<button onClick={() => { setDiscardDeviceCopyError(''); setDiscardDeviceCopyTarget(localRecovery); }}>Discard device copy</button></div>}
             <div className="ww-editor-workspace">
                 <aside className="ww-editor-chapter-rail">{chapterNavigation}</aside>
-                <main className="ww-editor-stage" aria-label="Chapter manuscript"><article className="ww-editor-paper">{isLoadingContent ? <div className="ww-editor-loading ww-editor-loading-manuscript" role="status" aria-label="Loading chapter content"><span className="sr-only">Loading chapter content…</span>{showChapterSkeleton && <div aria-hidden="true"><div className="ww-editor-skeleton-title" />{[0, 1, 2].map(group => <div className="ww-editor-skeleton-paragraph" key={group}>{[0, 1, 2, 3].map(line => <span key={line} />)}</div>)}</div>}</div> : contentLoadError ? <div className="ww-editor-load-error" role="alert"><strong>We couldn’t load this chapter safely.</strong><p>{contentLoadError}</p><button onClick={() => setContentLoadAttempt(attempt => attempt + 1)}>Retry loading</button></div> : <RichTextEditor value={content} onChange={handleContentChange} characters={characters} onLargePaste={handleLargePaste} onLargePasteReverted={() => { setSmartPasteContent(null); setShowSmartPasteToast(false); }} bookId={bookId} manuscriptHeader={titleBlock} manuscriptFooter={manuscriptFooter} />}</article></main>
+                <main ref={manuscriptStage} tabIndex={-1} className="ww-editor-stage focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]" aria-label="Chapter manuscript"><article className="ww-editor-paper">{isLoadingContent ? <div className="ww-editor-loading ww-editor-loading-manuscript" role="status" aria-label="Loading chapter content"><span className="sr-only">Loading chapter content…</span>{showChapterSkeleton && <div aria-hidden="true"><div className="ww-editor-skeleton-title" />{[0, 1, 2].map(group => <div className="ww-editor-skeleton-paragraph" key={group}>{[0, 1, 2, 3].map(line => <span key={line} />)}</div>)}</div>}</div> : contentLoadError ? <div className="ww-editor-load-error" role="alert"><strong>We couldn’t load this chapter safely.</strong><p>{contentLoadError}</p><button ref={retryChapterLoadButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" onClick={event => {
+                        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                            restoreLoadFocus.current = loadIdentity;
+                            manuscriptStage.current?.focus({ preventScroll: true });
+                        }
+                        setContentLoadAttempt(attempt => attempt + 1);
+                    }}>Retry loading</button></div> : <RichTextEditor value={content} onChange={handleContentChange} characters={characters} onLargePaste={handleLargePaste} onLargePasteReverted={() => { setSmartPasteContent(null); setShowSmartPasteToast(false); }} bookId={bookId} manuscriptHeader={titleBlock} manuscriptFooter={manuscriptFooter} />}</article></main>
                 <aside className="ww-editor-details-rail"><div className="ww-editor-rail-tabs" role="tablist" aria-label="Chapter sidebar"><button role="tab" onKeyDown={sidebarKeyDown} data-sidebar-tab="details" id="editor-details-tab" aria-controls="editor-sidebar-panel" tabIndex={sideTab === 'details' ? 0 : -1} aria-selected={sideTab === 'details'} className={sideTab === 'details' ? 'active' : ''} onClick={() => setSideTab('details')}>Details</button><button role="tab" onKeyDown={sidebarKeyDown} data-sidebar-tab="notes" id="editor-notes-tab" aria-controls="editor-sidebar-panel" tabIndex={sideTab === 'notes' ? 0 : -1} aria-selected={sideTab === 'notes'} className={sideTab === 'notes' ? 'active' : ''} onClick={() => setSideTab('notes')}>Notes</button></div><div role="tabpanel" id="editor-sidebar-panel" aria-labelledby={`editor-${sideTab}-tab`}>{sideTab === 'details' ? detailsPanel : notesPanel}</div></aside>
             </div>
             <nav className="ww-editor-mobile-tools" aria-label="Writing tools"><button onClick={() => { focusChapterSearchOnOpen.current = false; showActiveChapterOnOpen.current = !chapterSearch.trim(); setMobilePanel('chapters'); }}><List size={18} />Chapters</button><button onClick={() => setMobilePanel('notes')}><NotebookPen size={18} />Notes</button><button onClick={() => setMobilePanel('details')}><Settings2 size={18} />Details</button></nav>
             {mobilePanel && <div className="ww-editor-sheet-backdrop" onClick={event => event.target === event.currentTarget && setMobilePanel(null)}><div className="ww-editor-mobile-sheet" ref={mobileDialogRef} role="dialog" aria-modal="true" aria-label={mobilePanel === 'chapters' ? 'Chapter navigation' : mobilePanel === 'notes' ? 'Private writing notes' : 'Chapter details'} tabIndex={-1}><header><strong>{mobilePanel === 'chapters' ? 'Your manuscript' : mobilePanel === 'notes' ? 'Private notes' : 'Chapter details'}</strong><button onClick={() => setMobilePanel(null)} aria-label="Close writing tools"><X size={20} /></button></header>{mobilePanel === 'chapters' ? chapterNavigation : mobilePanel === 'notes' ? notesPanel : detailsPanel}</div></div>}
-            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" inert={isPreviewOpen} aria-hidden={isPreviewOpen || undefined} style={isPreviewOpen ? { visibility: 'hidden' } : undefined} onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && closePublicationReview()}>
+            {isPublishReviewOpen && <div className="ww-editor-sheet-backdrop" inert={isPreviewOpen || isReviewOpen} aria-hidden={isPreviewOpen || isReviewOpen || undefined} style={isPreviewOpen || isReviewOpen ? { visibility: 'hidden' } : undefined} onClick={event => event.target === event.currentTarget && publishState !== 'publishing' && closePublicationReview()}>
                 <div className="ww-editor-publish-review" ref={publishDialogRef} role="dialog" aria-modal="true" aria-labelledby="chapter-publish-review-title" tabIndex={-1}>
                     <header><div><span className="ww-studio-eyebrow">{book.title}</span><h2 id="chapter-publish-review-title">Review the complete release</h2></div><button disabled={publishState === 'publishing'} onClick={closePublicationReview} aria-label="Close publishing review"><X size={21} /></button></header>
                     <div className="ww-editor-publish-review-grid"><section>
@@ -1080,7 +1102,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                             <button type="button" className="ww-studio-text-link" onClick={() => { closePublicationReview(); void leaveEditor('/edit-profile'); }}>Open Profile Settings</button>
                         </div>}
                         {(reviewError || saveError) && <p className="ww-studio-alert" role="alert">{reviewError || saveError}</p>}
-                        <div className="ww-editor-review-actions"><button className="ww-editor-publish-button" aria-describedby={releaseNeedsBirthDate ? 'chapter-release-profile-requirement' : undefined} disabled={releaseNeedsBirthDate || !artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
+                        <div className="ww-editor-review-actions"><button ref={reviewCharactersTrigger} className="ww-editor-publish-button" aria-describedby={releaseNeedsBirthDate ? 'chapter-release-profile-requirement' : undefined} disabled={releaseNeedsBirthDate || !artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
                     </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber} · {Math.max(1, Math.ceil(wordCount / 220))} min read</p><button ref={reviewPreviewTrigger} type="button" className="ww-studio-text-link disabled:opacity-50 disabled:cursor-not-allowed" disabled={publishState === 'publishing'} onClick={() => { if (!publicationImpact || impactVersionRef.current !== editVersionRef.current) closePublicationReview(); setArtworkConfirmed(false); setReleaseConfirmed(false); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
                 </div>
             </div>}
