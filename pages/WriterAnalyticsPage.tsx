@@ -263,7 +263,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             </section>
                             <section className="ww-analytics-panel ww-engagement-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Engagement</span><h2>Story response</h2></div></div>
-                                <div><strong>{analytics.summary.averageCompletion.toFixed(0)}%</strong><span>average completion</span></div>
+                                <div>
+                                    <strong>{analytics.summary.uniqueReaders > 0 ? `${analytics.summary.averageCompletion.toFixed(0)}%` : '—'}</strong>
+                                    <span>average completion</span>
+                                    {analytics.summary.uniqueReaders === 0 && <small>No recorded readers yet.</small>}
+                                </div>
                                 <div><strong>{analytics.summary.likes.toLocaleString()}</strong><span>chapter likes</span></div>
                                 <div><strong>{analytics.summary.comments.toLocaleString()}</strong><span>chapter comments</span></div>
                             </section>
