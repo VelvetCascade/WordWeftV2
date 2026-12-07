@@ -43,10 +43,48 @@ export async function loadWriterComments(
 }
 
 export type WriterInboxFilter = 'all' | 'new' | 'unanswered' | 'replied';
+
+type WriterThreadReply = { comment: ReaderComment; parentName?: string };
+const commentScopeKey = (comment: ReaderComment, id: string) => JSON.stringify([comment.bookId, comment.chapterId, id]);
+
+/** The API sends flat records. Walk only descendants of real roots in the same chapter. */
+export function writerThreadReplies(comments: readonly ReaderComment[]) {
+    const children = new Map<string, number[]>();
+    comments.forEach((comment, index) => {
+        if (!comment.parentId) return;
+        const key = commentScopeKey(comment, comment.parentId);
+        const siblings = children.get(key);
+        if (siblings) siblings.push(index);
+        else children.set(key, [index]);
+    });
+    const replies = new Map<ReaderComment, WriterThreadReply[]>();
+    for (const root of comments) {
+        if (root.parentId) continue;
+        const seen = new Set<string>([root.id]);
+        const indices: number[] = [];
+        const labels = new Map<number, string>();
+        const queue: ReaderComment[] = [root];
+        for (let i = 0; i < queue.length; i++) {
+            const parent = queue[i];
+            for (const index of children.get(commentScopeKey(parent, parent.id)) ?? []) {
+                const child = comments[index];
+                if (seen.has(child.id)) continue;
+                seen.add(child.id);
+                indices.push(index);
+                if (parent !== root) labels.set(index, parent.user?.name || 'Reader');
+                queue.push(child);
+            }
+        }
+        // Retain the inbox's existing newest-first order, independent of nesting depth.
+        replies.set(root, indices.sort((a, b) => a - b).map(index => ({ comment: comments[index], parentName: labels.get(index) })));
+    }
+    return replies;
+}
+
 /** Replies by other readers do not resolve the writer's inbox. New means reader activity since the previous visit. */
-export function filterWriterComments(comments: readonly ReaderComment[], writerId: string, filter: WriterInboxFilter, bookId = '', lastVisit: string | null = null): ReaderComment[] {
+export function filterWriterComments(comments: readonly ReaderComment[], writerId: string, filter: WriterInboxFilter, bookId = '', lastVisit: string | null = null, repliesByThread = writerThreadReplies(comments)): ReaderComment[] {
     return comments.filter(comment => !comment.parentId && comment.userId !== writerId && (!bookId || comment.bookId === bookId)).filter(comment => {
-        const replies = comments.filter(reply => reply.parentId === comment.id);
+        const replies = repliesByThread.get(comment)?.map(reply => reply.comment) ?? [];
         const replied = replies.some(reply => reply.userId === writerId);
         if (filter === 'replied') return replied;
         if (filter === 'unanswered') return !replied;
