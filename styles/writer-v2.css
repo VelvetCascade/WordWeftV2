@@ -522,6 +522,11 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-studio-story-cover>.ww-studio-row-cover{width:52px;height:70px;border-radius:4px;object-fit:cover}
 @media(max-width:600px){.ww-studio-resume>.ww-studio-resume-cover{width:74px;height:108px}}
 .dark .ww-writer-v2{--studio-blue:#aabde8}
+.dark .ww-writer-v2 .ww-create-eyebrow,
+.dark .ww-writer-v2 .ww-create-section-heading.compact > span,
+.dark .ww-writer-v2 .ww-create-preview-note > span {
+  color: var(--studio-blue);
+}
 .dark .ww-writer-v2 .ww-funnel-table th small{color:var(--studio-blue)}
 .dark .ww-writer-v2 .ww-editor-chapter-rail nav button,.dark .ww-writer-v2 .ww-editor-mobile-sheet nav button{color:var(--studio-muted)}
 .ww-writer-v2 .writer-qs{background:var(--studio-paper)!important;border-radius:10px!important;box-shadow:none!important}

@@ -245,7 +245,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         <div>
                             <label htmlFor="story-details-tags" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Tags (optional)</label>
                             <input id="story-details-tags" value={tags} onChange={event => setTags(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" aria-describedby="story-details-tags-help" />
-                            <p id="story-details-tags-help" className="mt-1 text-xs text-gray-500">Separate tags with commas.</p>
+                            <p id="story-details-tags-help" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Separate tags with commas.</p>
                         </div>
                         <div>
                             <label htmlFor="story-details-description" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Description</label>
