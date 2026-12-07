@@ -757,13 +757,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const outlineChapterList = useRef<HTMLElement>(null);
     useLayoutEffect(() => {
         const list = outlineChapterList.current;
-        if (!list?.clientHeight || !chapter || isLoading || isChapterLoading || chapterContent?.chapterId !== chapter.id) return;
-        const current = list.querySelector<HTMLElement>('[aria-current="page"]');
-        if (!current) return;
-        const bounds = list.getBoundingClientRect();
-        const row = current.getBoundingClientRect();
-        if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
-        else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+        if (!list || !chapter || isLoading || isChapterLoading || chapterContent?.chapterId !== chapter.id) return;
+        const revealCurrentChapter = () => {
+            const current = list.querySelector<HTMLElement>('[aria-current="page"]');
+            if (!list.clientHeight || !current) return false;
+            const bounds = list.getBoundingClientRect();
+            const row = current.getBoundingClientRect();
+            if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+            else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+            return true;
+        };
+        if (revealCurrentChapter() || typeof ResizeObserver === 'undefined') return;
+        // A narrow window can hide the rail while the chapter opens. Reveal it
+        // once when the rail becomes visible, without overriding later scrolling.
+        const observer = new ResizeObserver(() => { if (revealCurrentChapter()) observer.disconnect(); });
+        observer.observe(list);
+        return () => observer.disconnect();
     }, [chapter?.id, chapterContent?.chapterId, isLoading, isChapterLoading]);
     const commentsScope = JSON.stringify([bookId, chapter?.id]);
     const discussionCount = comments.length > 0 || confirmedCommentsScope === commentsScope ? comments.length : null;

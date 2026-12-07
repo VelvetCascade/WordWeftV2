@@ -135,23 +135,17 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     }, [isOpen, book.id, genreAttempt]);
 
     const minRequiredRating: AgeRating = useMemo(() => {
-        let min = 0;
-        if (book.chapters) {
-            for (const ch of book.chapters) {
-                if (ch.contentWarnings && ch.contentWarnings.length > 0) {
-                    for (const w of ch.contentWarnings) {
-                        if (['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(w)) {
-                            min = Math.max(min, 2);
-                        } else {
-                            min = Math.max(min, 1);
-                        }
-                    }
-                }
+        let minimum: AgeRating = 'ALL_AGES';
+        // Mirrors ContentAccessService.requiredRatingForWarnings. Other
+        // warnings can still be visible to readers without raising this floor.
+        for (const chapter of book.chapters || []) {
+            for (const warning of chapter.contentWarnings || []) {
+                const code = typeof warning === 'string' ? warning.trim().toUpperCase() : '';
+                if (['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(code)) return 'MATURE_18';
+                if (['VIOLENCE', 'STRONG_LANGUAGE', 'SUBSTANCE_USE', 'DISCRIMINATION'].includes(code)) minimum = 'TEEN_13';
             }
         }
-        if (min >= 2) return 'MATURE_18';
-        if (min >= 1) return 'TEEN_13';
-        return 'ALL_AGES';
+        return minimum;
     }, [book.chapters]);
 
     const handleSave = async (e: React.FormEvent) => {
@@ -700,7 +694,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [scheduleCancelTarget, setScheduleCancelTarget] = useState<{ id: string; title: string } | null>(null);
     const [scheduleCancelError, setScheduleCancelError] = useState('');
     const [chapterStatusError, setChapterStatusError] = useState('');
-    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number } | null>(null);
+    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number; laterReleaseLabels?: string[]; hasLaterSchedule?: boolean } | null>(null);
 
     useEffect(() => {
         if (!isImporting) return;
@@ -757,13 +751,22 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const chapter = book.chapters[index];
         if (!chapter) return;
         if (chapter.status === 'published') {
-            const laterCount = book.chapters.slice(index + 1).filter(item => item.status === 'published' || item.status === 'scheduled').length;
+            const laterReleases = book.chapters.slice(index + 1).flatMap((item, offset) => {
+                if (item.status !== 'published' && item.status !== 'scheduled') return [];
+                const ordinal = `Chapter ${index + offset + 2}`;
+                const titlePoints = Array.from(item.title?.trim() || '');
+                const title = titlePoints.slice(0, 64).join('') + (titlePoints.length > 64 ? '…' : '');
+                return [{ label: `${ordinal}${title && title !== ordinal ? `: “${title}”` : ''} (${item.status})`, status: item.status }];
+            });
+            const laterCount = laterReleases.length;
             setChapterStatusError('');
             setChapterStatusTarget({
                 id: chapter.id,
-                title: chapter.title,
+                title: chapterRowTitle(chapter, index),
                 mode: laterCount > 0 ? 'unpublish-cascade' : 'unpublish-single',
                 laterCount,
+                laterReleaseLabels: laterReleases.slice(0, 3).map(item => item.label),
+                hasLaterSchedule: laterReleases.some(item => item.status === 'scheduled'),
             });
         } else {
             setReviewStoryUpdates(false);
@@ -1151,7 +1154,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     ? `“${chapterStatusTarget?.title}” belongs to a private story. Publishing it will also publish the story and ${chapterStatusTarget?.laterCount ? `${chapterStatusTarget.laterCount} preceding ${chapterStatusTarget.laterCount === 1 ? 'chapter' : 'chapters'}` : 'make this its first public chapter'}.`
                     : chapterStatusTarget?.mode === 'unpublish-single'
                         ? `Readers will no longer be able to open “${chapterStatusTarget.title}”. Your writing stays saved as a private draft.`
-                        : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.`}
+                        : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.${chapterStatusTarget?.laterReleaseLabels?.length ? ` Affected releases in your current chapter list: ${chapterStatusTarget.laterReleaseLabels.join('; ')}${chapterStatusTarget.laterCount > 3 ? `; and ${chapterStatusTarget.laterCount - 3} more` : ''}.` : ''}${chapterStatusTarget?.hasLaterSchedule ? ' Any affected scheduled releases will be cancelled.' : ''}`}
                 confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish chapter' : 'Unpublish chapters'}
                 processingLabel="Updating chapters…"
                 tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}
