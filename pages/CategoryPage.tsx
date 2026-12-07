@@ -108,6 +108,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
   const allGenresRadioRef = useRef<HTMLInputElement>(null);
+  const draftGenreSearchRef = useRef<HTMLInputElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const catalogResults = useRef<HTMLDivElement>(null);
   const retryCatalogButton = useRef<HTMLButtonElement>(null);
@@ -338,6 +339,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             placeholder="Search genres..."
             aria-label="Search genres"
             data-dialog-focus
+            ref={draftGenreSearchRef}
             value={draftGenreSearch}
             onChange={e => setDraftGenreSearch(e.target.value)}
             className="w-full h-10 px-4 mb-3 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
@@ -352,7 +354,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           {genreFeedback(filteredDraftGenres.length)}
           {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong>{draftGenre[0]}</strong></p>
-            <button type="button" className="text-sm text-accent hover:underline" onClick={() => setDraftGenre([])}>Clear genre filter</button>
+            <button type="button" className="text-sm text-accent hover:underline" onClick={event => {
+              if (event.detail === 0 && document.activeElement === event.currentTarget) draftGenreSearchRef.current?.focus({ preventScroll: true });
+              setDraftGenre([]);
+            }}>Clear genre filter</button>
           </div>}
         </div>
         <div className="mt-5">

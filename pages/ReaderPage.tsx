@@ -1350,6 +1350,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const renderTableOfContents = () => {
         if (!book) return null;
         const savedProgressUnavailable = !!currentUser && progressLoadState !== 'idle' && !readingProgress;
+        const finishedReleasedChapters = book.chapters.filter(chapter =>
+            chapter.status === 'published' && (readingProgress?.chapters?.[chapter.id]?.progress ?? 0) >= 90).length;
         return (
             <div
                 className="reader-toc-overlay reader-toc-overlay-open ww-presence fixed inset-0 z-40"
@@ -1369,7 +1371,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div>
                             <span>{book.title}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p>{savedProgressUnavailable ? 'Saved progress unavailable' : `${Object.values(readingProgress?.chapters ?? {}).filter(chapter => chapter.progress >= 90).length} finished`} · Chapter {currentChapterIndex + 1} now</p>
+                            <p>{savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters} finished`} · Chapter {currentChapterIndex + 1} now</p>
                         </div>
                         <button onClick={closeContents} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>
@@ -1377,7 +1379,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <ul className="reader-toc-list">
                         {book.chapters.map((chap, index) => {
                             const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
-                            const completed = chapterProgress >= 90;
+                            const completed = chap.status === 'published' && chapterProgress >= 90;
                             return <li key={chap.id}>
                                 <button
                                     onClick={event => {
