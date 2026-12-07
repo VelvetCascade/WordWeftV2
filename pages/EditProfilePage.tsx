@@ -100,6 +100,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSucceeded, setSaveSucceeded] = useState(false);
+  const [visibilityError, setVisibilityError] = useState('');
+  const [visibilitySaved, setVisibilitySaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
 
@@ -148,8 +150,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     selectedGenres: user.favoriteGenres || [],
   }), [user]);
   const [lastSavedState, setLastSavedState] = useState(savedSettings?.lastSavedState ?? initialProfileState);
-  const currentProfileState = JSON.stringify({ name, avatarUrl, avatarFileId, bio, location, website, dateOfBirth, allowMatureContent, publicReadingStats, twitter, instagram, threads, selectedGenres });
-  const isDirty = currentProfileState !== lastSavedState;
+  const profileFields = { name, avatarUrl, avatarFileId, bio, location, website, dateOfBirth, allowMatureContent };
+  const currentProfileState = JSON.stringify({ ...profileFields, publicReadingStats, twitter, instagram, threads, selectedGenres });
+  const savedVisibility = user.publicReadingStats ?? false;
+  const profileWithoutPendingVisibility = JSON.stringify({ ...profileFields, publicReadingStats: savedVisibility, twitter, instagram, threads, selectedGenres });
+  const visibilityDirty = publicReadingStats !== savedVisibility;
+  const isDirty = profileWithoutPendingVisibility !== lastSavedState;
   const saveSuccess = saveSucceeded ? isDirty ? 'Earlier changes saved. You still have unsaved edits.' : 'Profile updated successfully!' : '';
   useEffect(() => {
     if (!saveSucceeded) return;
@@ -244,14 +250,34 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         website,
         dateOfBirth,
         allowMatureContent,
-        publicReadingStats,
         socials: { twitter, instagram, threads },
         favoriteGenres: selectedGenres
       });
-      setLastSavedState(currentProfileState);
+      setLastSavedState(profileWithoutPendingVisibility);
       setSaveSucceeded(true);
     } catch (err: any) {
       setSaveError(err.message || "Failed to update profile.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const saveVisibility = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!visibilityDirty || isSaving) return;
+    const visibility = publicReadingStats;
+    setVisibilityError('');
+    setVisibilitySaved(false);
+    setIsSaving(true);
+    try {
+      await onUpdateProfile({ publicReadingStats: visibility });
+      setLastSavedState(previous => {
+        try { return JSON.stringify({ ...JSON.parse(previous), publicReadingStats: visibility }); }
+        catch { return JSON.stringify({ ...JSON.parse(initialProfileState), publicReadingStats: visibility }); }
+      });
+      setVisibilitySaved(true);
+    } catch (error) {
+      setVisibilityError(error instanceof Error ? error.message : 'Profile visibility could not be saved.');
     } finally {
       setIsSaving(false);
     }
@@ -369,7 +395,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </nav>
 
         <div className="ww-settings-panel bg-white dark:bg-dark-surface rounded-2xl border dark:border-dark-border">
-          {activeSection !== 'profile' && invalidSocialKey && <div className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm">
+          {activeSection === 'preferences' && invalidSocialKey && <div className="mb-4 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm">
             <p role="status">Fix an invalid social link in Profile before saving your settings.</p>
             <button type="button" onClick={goToInvalidSocial} className="min-h-11 font-semibold text-accent underline">Fix the social link</button>
           </div>}
@@ -591,7 +617,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </div>
           </form>}
 
-          {activeSection === 'security' && <form onSubmit={handleSave} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2>Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header><label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} onChange={event => setPublicReadingStats(event.target.checked)} className="mt-1" /><span><strong>Show reading statistics on my public profile</strong><span className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="text-accent underline">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} className="block text-accent underline">Preview saved public profile →</a><p className="text-sm">Saves your profile, visibility and story preferences together.</p>{saveError && <p role="alert" className="text-danger">{saveError}</p>}{saveSuccess && <p role="status">{saveSuccess}</p>}<button type="submit" className="bg-accent text-white px-5 py-3 rounded-xl" disabled={!isDirty || isSaving || isAvatarUploading}>{isSaving ? 'Saving…' : 'Save profile changes'}</button></form>}
+          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2>Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header><label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} disabled={isSaving} onChange={event => { setPublicReadingStats(event.target.checked); setVisibilityError(''); setVisibilitySaved(false); }} className="mt-1" /><span><strong>Show reading statistics on my public profile</strong><span className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="text-accent underline">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} className="block text-accent underline">Preview saved public profile →</a><p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityError && <p role="alert" className="text-danger">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p role="status">Profile visibility saved.</p>}<button type="submit" className="bg-accent text-white px-5 py-3 rounded-xl" disabled={!visibilityDirty || isSaving}>{isSaving ? 'Saving…' : 'Save visibility'}</button></form>}
           {activeSection === 'security' && <form ref={passwordFormRef} onSubmit={handlePasswordChange} className="space-y-6">
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
