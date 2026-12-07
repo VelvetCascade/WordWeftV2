@@ -104,6 +104,32 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
 
     const options = {
         replace: (domNode: any) => {
+            if (domNode.type === 'tag' && domNode.name === 'a' && typeof domNode.attribs?.href === 'string') {
+                const href = domNode.attribs.href.trim();
+                if (!href) return;
+                const props = attributesToProps(domNode.attribs);
+                if (href.startsWith('#') && !href.startsWith('#/')) {
+                    return <a {...props} onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        let targetId: string;
+                        try { targetId = decodeURIComponent(href.slice(1)); } catch { return; }
+                        const prose = previewProseRef.current;
+                        const canvas = prose?.closest<HTMLElement>('.ww-reading-preview-canvas');
+                        const target = prose && Array.from(prose.querySelectorAll('[id]')).find(element => element.id === targetId);
+                        if (!canvas || !target || !target.getClientRects().length) return;
+                        event.preventDefault();
+                        canvas.scrollTop += target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientTop;
+                    }}>{domToReact(domNode.children, options)}</a>;
+                }
+                let destination: URL;
+                try { destination = new URL(href, window.location.href); } catch { return; }
+                if (destination.protocol === 'https:' || destination.protocol === 'http:') {
+                    const rel = new Set((domNode.attribs.rel || '').split(/\s+/).filter(Boolean));
+                    rel.delete('opener');
+                    rel.add('noopener');
+                    return <a {...props} target="_blank" rel={[...rel].join(' ')}>{domToReact(domNode.children, options)}</a>;
+                }
+            }
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-type'] === 'mention') {
                 const id = domNode.attribs['data-id'];
                 const label = domNode.attribs['data-label'];

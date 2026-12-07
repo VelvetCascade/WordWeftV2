@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenText, CloudCheck, Info, NotebookPen, PanelLeft, Search, Send, Smartphone, Type, UsersRound, X } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
 import '../styles/writing-tour.css';
@@ -24,6 +24,7 @@ const topics = [
 export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onClose, onStartWriting, onOpenTool }) => {
     const [step, setStep] = useState(0);
     const contentRef = useRef<HTMLDivElement>(null);
+    const topicsRef = useRef<HTMLElement>(null);
     const firstStepKeyboardBack = useRef(false);
     const dialogRef = useDialog(isOpen, onClose);
 
@@ -35,6 +36,19 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
             contentRef.current?.focus({ preventScroll: true });
         }
     }, [step]);
+
+    useLayoutEffect(() => {
+        const list = topicsRef.current;
+        if (!isOpen || !list || list.scrollWidth <= list.clientWidth) return;
+        const selected = list.querySelector<HTMLButtonElement>('[aria-current="step"]');
+        if (!selected) return;
+        const viewport = list.getBoundingClientRect();
+        const item = selected.getBoundingClientRect();
+        const left = viewport.left + list.clientLeft;
+        const right = left + list.clientWidth;
+        if (item.left < left) list.scrollLeft += item.left - left;
+        else if (item.right > right) list.scrollLeft += item.right - right;
+    }, [isOpen, step]);
 
     if (!isOpen) return null;
     const current = topics[step];
@@ -49,7 +63,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                     <button type="button" onClick={onClose} aria-label="Close writing tools tour" data-dialog-focus><X size={21} aria-hidden="true" /></button>
                 </header>
                 <div className="ww-writing-tour-body">
-                    <nav className="ww-writing-tour-topics" aria-label="Tour topics">
+                    <nav ref={topicsRef} className="ww-writing-tour-topics" aria-label="Tour topics">
                         {topics.map((topic, index) => <button type="button" key={topic.label} aria-current={step === index ? 'step' : undefined} onClick={() => setStep(index)}><topic.icon size={18} aria-hidden="true" /><span>{topic.label}</span></button>)}
                     </nav>
                     <div className="ww-writing-tour-content focus:outline focus:outline-2 focus:outline-inset" ref={contentRef} tabIndex={0} role="region" aria-label={`${current.label} guidance`}>

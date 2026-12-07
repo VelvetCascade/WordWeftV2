@@ -105,7 +105,10 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const recentDraft = useMemo(() => {
         const available = allBooks.flatMap(book => book.chapters.filter(chapter => chapter.status === 'draft' || chapter.hasUnpublishedChanges).map(chapter => ({ book, chapter })));
         const matched = available.find(item => item.book.id === recentWriting?.bookId && item.chapter.id === recentWriting?.chapterId);
-        return matched || available[available.length - 1] || (drafts.length ? { book: drafts[drafts.length - 1], chapter: undefined } : undefined);
+        const scheduledBook = allBooks.find(book => book.id === recentWriting?.bookId && book.publicationStatus === 'published');
+        const scheduledChapter = scheduledBook?.chapters.find(chapter => chapter.id === recentWriting?.chapterId && chapter.status === 'scheduled');
+        const scheduledMatch = scheduledBook && scheduledChapter ? { book: scheduledBook, chapter: scheduledChapter } : undefined;
+        return matched || scheduledMatch || available[available.length - 1] || (drafts.length ? { book: drafts[drafts.length - 1], chapter: undefined } : undefined);
     }, [allBooks, recentWriting]);
     const storySearchQuery = normalizeStorySearch(search);
     const visibleBooks = allBooks.filter(book => (filter === 'all' || book.publicationStatus === filter) && normalizeStorySearch(book.title).includes(storySearchQuery));
