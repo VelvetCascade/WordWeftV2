@@ -58,6 +58,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const [currentPage, setCurrentPage] = useState(0);
     const [inputValue, setInputValue] = useState(typeof journey?.input === 'string' ? journey.input : searchQuery);
     const [searchError, setSearchError] = useState('');
+    const resultsSearchInput = React.useRef<HTMLInputElement>(null);
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
     const resultsContainerRef = React.useRef<HTMLDivElement>(null);
@@ -251,6 +252,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         type="search"
                         enterKeyHint="search"
                         maxLength={200}
+                        ref={resultsSearchInput}
                         aria-label="Search books and users"
                         onCompositionStart={() => { composingSearch.current = true; }}
                         onCompositionEnd={() => { composingSearch.current = false; }}
@@ -296,7 +298,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
                         <p className="text-text-body dark:text-dark-text-body">{searchError}</p>
-                        <button type="button" className="search-results-load-more-btn mt-5" onClick={() => void fetchResults(query, activeTab, 0)}>Try again</button>
+                        <button type="button" className="search-results-load-more-btn mt-5" onClick={event => {
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) resultsSearchInput.current?.focus();
+                            void fetchResults(query, activeTab, 0);
+                        }}>Try again</button>
                     </div>
                 ) : isLoading && loadingPage === 0 ? (
                     <div className="search-results-loading">
