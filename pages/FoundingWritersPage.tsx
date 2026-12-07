@@ -103,8 +103,13 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const chapterPlanTooShort = countsEntered && plannedChapters < draftedChapters;
   const synopsisLimit = 1000;
   const synopsisTooLong = form.storyDescription.length > synopsisLimit;
+  const applicantEmailRef = useRef<HTMLInputElement>(null);
+  const [applicantEmailValid, setApplicantEmailValid] = useState(false);
+  React.useLayoutEffect(() => {
+    setApplicantEmailValid(applicantEmailRef.current?.validity.valid === true);
+  }, [form.email, currentUser?.id]);
   const completedSections = [
-    !!(form.fullName.trim() && form.email && form.country.trim()),
+    !!(form.fullName.trim() && applicantEmailValid && form.country.trim()),
     !!(form.genre && form.storyTitle.trim() && form.storyDescription.trim() && !synopsisTooLong),
     !!(chapterFileConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
@@ -340,7 +345,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <div className="fw-field-grid">
                     <label className="fw-field">Full name <b>*</b><input {...blankProps('fullName')} ref={applicantNameRef} required maxLength={120} autoComplete="name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} />{blankText('fullName')}</label>
                     <label className="fw-field">Pen name <small>Optional</small><input maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
-                    <label className="fw-field">Email address <b>*</b><input required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
+                    <label className="fw-field">Email address <b>*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
                     <label className="fw-field">Country <b>*</b><input {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
                     <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input type="url" maxLength={500} placeholder="https://" value={form.instagramProfileUrl} onChange={event => setField('instagramProfileUrl', event.target.value)} /></label>
                   </div>
