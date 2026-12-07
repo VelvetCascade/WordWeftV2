@@ -42,7 +42,8 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
                 <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
                 <h4>{chapter.status === 'published' ? <a href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(); } }}>{chapterName}</a> : chapterName}</h4>
                 <div className="ww-chapter-timeline-stats">
-                    <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
+                    {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} disabled={isLikePending} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={chapter.isLiked ? 'is-liked' : ''}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
+                        : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" /><span className="sr-only">Likes: </span>{chapter.likesCount.toLocaleString()}</span>}
                     <span><EyeIcon className="w-3.5 h-3.5" />{chapter.viewCount.toLocaleString()}</span>
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" />{chapter.commentCount.toLocaleString()}</span>
                     {!!chapter.wordCount && <span>· {Math.max(1, Math.ceil(chapter.wordCount / 230))} min</span>}
@@ -725,17 +726,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleToggleChapterLike = async (chapterId: string) => {
-        if (!book) return;
+        const chapter = book?.chapters.find(item => item.id === chapterId);
+        if (!book || chapter?.status !== 'published') return;
         if (!currentUser) {
             onSignInWithStoryReturn();
             return;
         }
 
         if (pendingChapterLikes.has(chapterId)) return;
-        const chapterIndex = book.chapters.findIndex(c => c.id === chapterId);
-        if (chapterIndex === -1) return;
-
-        const chapter = book.chapters[chapterIndex];
         const prevIsLiked = chapter.isLiked;
         const prevCount = chapter.likesCount;
 

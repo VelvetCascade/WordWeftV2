@@ -84,7 +84,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
           transition-all duration-200 ease-out cursor-pointer whitespace-nowrap"
             >
                 <span className="text-text-body dark:text-dark-text-body">
-                    <span className="hidden sm:inline text-text-muted dark:text-dark-text-muted">{label}:</span>{' '}
+                    <span className="block text-left text-[11px] text-text-muted dark:text-dark-text-muted sm:inline sm:text-sm">{label}:</span>{' '}
                     <span className="font-semibold text-text-rich dark:text-dark-text-rich">{selectedOption?.label}</span>
                 </span>
                 <ChevronDownIcon className={`w-4 h-4 text-text-muted dark:text-dark-text-muted transition-transform duration-200 ease-out ${isOpen ? 'rotate-180' : ''}`} />

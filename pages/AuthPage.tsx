@@ -399,7 +399,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const handleAuthAction = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isLoading) return;
+        if (isLoading || (view === 'otp' && resendingOtp)) return;
         const resetTrigger = view === 'forgot' && keyboardSubmit.current ? document.activeElement : null;
         keyboardSubmit.current = false;
         setError(null);
@@ -476,11 +476,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const handleResendOtp = async () => {
         if (otpResendCooldown > 0 || resendingOtp || isLoading) return;
+        const oldCode = otp;
         setResendingOtp(true);
         setError(null);
         setSuccessMsg(null);
         try {
            const msg = await api.resendOtp(email);
+           setOtp(current => current === oldCode ? '' : current);
            setSuccessMsg(msg);
            setOtpResendCooldown(60); // 1 min cooldown
         } catch (err: any) {
@@ -749,11 +751,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         {error && <p role="alert" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
                         {successMsg && (view !== 'forgot' || resetRequested) && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
 
-                        <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && otp.length !== 6) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100">
+                        <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100">
                             {isLoading ? 'Processing...' : (
                                 view === 'login' ? 'Sign In' :
                                     view === 'signup' ? 'Create an account' :
-                                        view === 'otp' ? 'Verify' :
+                                        view === 'otp' ? (resendingOtp ? 'Waiting for the new code…' : 'Verify') :
                                         resetCooldown > 0 ? `${resetRequested ? 'Resend available' : 'Next request'} in ${resetCooldown}s` : resetRequested ? 'Resend reset link' : 'Send reset link'
                             )}
                         </button>

@@ -33,8 +33,14 @@ function textOf(node: DOMNode): string {
 function descriptions(node: DOMNode, labels = new Set<string>()): string[] {
     if (!('name' in node) || !('children' in node)) return [...labels];
     const name = aliases[node.name] || node.name;
-    const mark = ({ strong: 'Bold', em: 'Italic', u: 'Underline', s: 'Strikethrough', a: `Link: ${node.attribs.href || 'No destination'}`, code: 'Code' } as Record<string, string>)[name];
-    if (mark) labels.add(mark);
+    const emphasis = ({ strong: 'Bold', em: 'Italic', u: 'Underline', s: 'Strikethrough' } as Record<string, string>)[name];
+    if (emphasis) {
+        const words = Array.from(textOf(node).replace(/\s+/gu, ' ').trim());
+        const snippet = words.slice(0, 55).join('').trimEnd();
+        labels.add(snippet ? `${emphasis}: “${snippet}${words.length > 55 ? '…' : ''}”` : emphasis);
+    }
+    if (name === 'a') labels.add(`Link: ${node.attribs.href || 'No destination'}`);
+    if (name === 'code') labels.add('Code');
     if (/^h[1-6]$/.test(name)) labels.add(`Heading ${name.slice(1)}`);
     if (name === 'pre') labels.add('Code block');
     if (name === 'img') labels.add('Image');
