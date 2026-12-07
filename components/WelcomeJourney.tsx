@@ -32,7 +32,7 @@ const WelcomeScreen: React.FC<{ userName: string }> = ({ userName }) => (
             <div className="wj-welcome-logo">
                 <BookOpen size={36} strokeWidth={1.5} />
             </div>
-            <h1 className="wj-welcome-title">
+            <h1 data-wj-step-heading="0" tabIndex={-1} className="wj-welcome-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                 Welcome to <span className="wj-welcome-brand">WordWeft</span>
             </h1>
             <p className="wj-welcome-name">
@@ -54,7 +54,7 @@ const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both', e
         exit={{ opacity: 0, x: -60 }}
         transition={{ duration: 0.5 }}
     >
-        <h2 className="wj-role-title">What brings you here?</h2>
+        <h2 data-wj-step-heading="1" tabIndex={-1} className="wj-role-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">What brings you here?</h2>
         <p className="wj-role-sub">Choose your path — you can always explore both later.</p>
         <div className="wj-role-cards">
             <motion.button
@@ -131,7 +131,7 @@ const WriterFeatures: React.FC = () => {
             transition={{ duration: 0.5 }}
         >
             <span className="wj-features-badge">Writer Tools</span>
-            <h2 data-wj-role-result="2" tabIndex={-1} className="wj-features-title focus:outline focus:outline-2 focus:outline-offset-4">A place for your writing</h2>
+            <h2 data-wj-step-heading="2" tabIndex={-1} className="wj-features-title focus:outline focus:outline-2 focus:outline-offset-4">A place for your writing</h2>
 
             <div className="wj-features-showcase">
                 <div className="wj-features-tabs">
@@ -204,7 +204,7 @@ const ReaderFeatures: React.FC = () => {
             transition={{ duration: 0.5 }}
         >
             <span className="wj-features-badge wj-features-badge-reader">Reader Experience</span>
-            <h2 data-wj-role-result="3" tabIndex={-1} className="wj-features-title focus:outline focus:outline-2 focus:outline-offset-4">Make the story your own</h2>
+            <h2 data-wj-step-heading="3" tabIndex={-1} className="wj-features-title focus:outline focus:outline-2 focus:outline-offset-4">Make the story your own</h2>
 
             <div className="wj-features-showcase">
                 <div className="wj-features-tabs">
@@ -259,7 +259,7 @@ const ReadyScreen: React.FC<{ role: string }> = ({ role }) => (
             className="wj-ready-content"
         >
             <div className="wj-ready-icon"><CheckCircle size={48} strokeWidth={1.5} /></div>
-            <h2 className="wj-ready-title">You're Ready!</h2>
+            <h2 data-wj-step-heading="4" tabIndex={-1} className="wj-ready-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">You're Ready!</h2>
             <p className="wj-ready-sub">
                 {role === 'reader'
                     ? 'Find a story to settle into and make the reader your own.'
@@ -461,7 +461,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     const [role, setRole] = useState<'reader' | 'writer' | 'both'>('both');
     const [isVisible, setIsVisible] = useState(true);
     const journeyContent = useRef<HTMLDivElement>(null);
-    const roleFocus = useRef<{ step: number; trigger: HTMLButtonElement } | null>(null);
+    const stepFocus = useRef<{ step: number; trigger: HTMLButtonElement } | null>(null);
 
     useEffect(() => {
         if (readOptionalValue(STORAGE_KEY)) {
@@ -472,7 +472,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
 
     const handleRoleSelect = (selectedRole: 'reader' | 'writer' | 'both', event: React.MouseEvent<HTMLButtonElement>) => {
         const targetStep = firstRoleStep(selectedRole);
-        roleFocus.current = event.detail === 0 ? { step: targetStep, trigger: event.currentTarget } : null;
+        stepFocus.current = event.detail === 0 ? { step: targetStep, trigger: event.currentTarget } : null;
         setRole(selectedRole);
         setStep(targetStep);
     };
@@ -487,13 +487,13 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     const dialogRef = useDialog(isVisible, handleComplete);
     useEffect(() => {
         const content = journeyContent.current;
-        const pending = roleFocus.current;
+        const pending = stepFocus.current;
         if (!isVisible || !content || !pending || pending.step !== step) return;
         const focusNewHeading = () => {
-            if (roleFocus.current !== pending) return;
-            const heading = content.querySelector<HTMLElement>(`[data-wj-role-result="${step}"]`);
+            if (stepFocus.current !== pending) return;
+            const heading = content.querySelector<HTMLElement>(`[data-wj-step-heading="${step}"]`);
             if (!heading) return;
-            roleFocus.current = null;
+            stepFocus.current = null;
             const active = document.activeElement;
             if (active === pending.trigger || active === document.body || active === dialogRef.current) heading.focus();
         };
@@ -511,20 +511,22 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     const isLast = currentStepInSequence === stepSequence.length - 1;
     const isFirst = currentStepInSequence === 0;
 
-    const goNext = () => {
-        roleFocus.current = null;
+    const moveStep = (targetStep: number, event: React.MouseEvent<HTMLButtonElement>) => {
+        stepFocus.current = event.detail === 0 ? { step: targetStep, trigger: event.currentTarget } : null;
+        setStep(targetStep);
+    };
+
+    const goNext = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (isLast) {
+            stepFocus.current = null;
             handleComplete();
         } else {
-            setStep(stepSequence[currentStepInSequence + 1]);
+            moveStep(stepSequence[currentStepInSequence + 1], event);
         }
     };
 
-    const goBack = () => {
-        roleFocus.current = null;
-        if (!isFirst) {
-            setStep(stepSequence[currentStepInSequence - 1]);
-        }
+    const goBack = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (!isFirst) moveStep(stepSequence[currentStepInSequence - 1], event);
     };
 
     return (

@@ -191,7 +191,8 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         <div className="ww-presence ww-version-backdrop" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => event.target === event.currentTarget && dismissHistory()}>
             <div ref={dialogRef} tabIndex={-1} className="ww-version-dialog" role="dialog" aria-modal="true" aria-labelledby="version-history-title">
                 <header><div><span>Recovery</span><h2 id="version-history-title">Version history</h2></div><button onClick={dismissHistory} disabled={!canDismiss} aria-label="Close version history"><X size={20} /></button></header>
-                <p>Up to 50 recent recovery points. Restoring only changes your working draft, not any published release.</p>
+                <p>Up to 50 recent recovery points. Restoring the working draft leaves the published release unchanged.</p>
+                {canWithdrawRelease && <p>To make released chapters private, use the separate withdrawal option under Publication changes.</p>}
                 {error && <div className="ww-version-error" role="alert">{error}</div>}
                 {listError && <div className="ww-version-error">
                     <p role="alert">{listError}</p>

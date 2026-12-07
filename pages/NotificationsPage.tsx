@@ -365,9 +365,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => {
                             const target = getNotificationTarget(n);
-                            const storyHref = n.read && (n.type === 'AUTHOR_NEW_STORY' || n.type === 'BOOK_UPDATE')
-                                && target?.name === 'book-details' && target.bookId
-                                ? `/book/${encodeURIComponent(target.bookId)}` : undefined;
+                            const storyHref = !n.read ? undefined
+                                : n.type === 'AUTHOR_NEW_CHAPTER' && target?.name === 'reader' && target.chapterId
+                                    ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
+                                    : (n.type === 'AUTHOR_NEW_STORY' || n.type === 'BOOK_UPDATE') && target?.name === 'book-details' && target.bookId
+                                        ? `/book/${encodeURIComponent(target.bookId)}` : undefined;
                             const actionable = !n.read || !!target;
                             const Row = storyHref ? 'a' : actionable ? 'button' : 'div';
                             const rowId = `notification-${n.id}`;
