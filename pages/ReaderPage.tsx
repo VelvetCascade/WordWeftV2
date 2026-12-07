@@ -73,6 +73,12 @@ interface ReaderPageProps {
 
 const MAX_READER_THREAD_INDENT = 3;
 
+function readerCommentDate(value: unknown): string {
+    const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleDateString() : 'Date unavailable';
+}
+
+
 const CommentItem: React.FC<{
     comment: Comment;
     allComments: Comment[];
@@ -148,7 +154,7 @@ const CommentItem: React.FC<{
                             >
                                 <span className="block truncate">{comment.user.name}</span>
                             </a>
-                            <span className="text-[10px] text-gray-400">{new Date(comment.createdAt).toLocaleDateString()}</span>
+                            <span className="text-[10px] text-gray-400">{readerCommentDate(comment.createdAt)}</span>
                         </div>
                         {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
                         <p className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words">{comment.content}</p>
@@ -1668,6 +1674,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const releasedChapters = book.chapters.filter(item => item.status === 'published');
     const releasedPosition = releasedChapters.findIndex(item => item.id === chapter.id);
+    const labeledPreview = releasedChapters.find(item => item.accessLabel === 'PREVIEW');
+    // Older story responses may omit access labels. In that case the first
+    // released chapter remains the legacy preview, not the first draft row.
+    const availablePreview = labeledPreview ?? (releasedChapters[0]?.accessLabel == null ? releasedChapters[0] : undefined);
+    const previewChapterIndex = availablePreview && availablePreview.id !== chapter.id
+        ? book.chapters.findIndex(item => item.id === availablePreview.id) : -1;
     const dockChapterPosition = releasedPosition < 0 ? currentChapterIndex + 1 : releasedPosition + 1;
     const dockChapterTotal = releasedPosition < 0 ? book.chapters.length : releasedChapters.length;
     const dockChapterLabel = releasedPosition < 0 ? 'Manuscript chapter' : 'Released chapter';
@@ -1950,7 +1962,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         locked
                         bookTitle={book.title}
                         onAuthenticate={handleAuthenticate}
-                        onReadPreview={book.chapters[0] ? keyboard => goToChapter(0, keyboard) : undefined}
+                        preview={availablePreview && previewChapterIndex >= 0 ? {
+                            href: readerChapterPath(book.id, availablePreview.id),
+                            onOpen: keyboard => goToChapter(previewChapterIndex, keyboard),
+                        } : undefined}
                     />
                 ) : null}
 
@@ -2059,7 +2074,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                 <h4 className="reader-discussion-author font-sans font-bold">
                                                     <a href={`/author/${encodeURIComponent(comment.user.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{comment.user.name}</a>
                                                 </h4>
-                                                <span className="reader-discussion-date text-xs">{new Date(comment.createdAt).toLocaleDateString()}</span>
+                                                <span className="reader-discussion-date text-xs">{readerCommentDate(comment.createdAt)}</span>
                                             </div>
 
                                             {comment.paragraphIndex !== null && (
