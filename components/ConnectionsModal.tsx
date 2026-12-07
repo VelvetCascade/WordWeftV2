@@ -115,6 +115,10 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     };
 
     if (!isOpen) return null;
+    const isOwnList = !!viewerId && viewerId === userId;
+    const emptyMessage = type === 'followers'
+        ? (isOwnList ? 'No followers yet. Your people will find you.' : 'No followers to show for this profile.')
+        : (isOwnList ? 'No writers followed yet. Explore a profile to get started.' : 'This profile has no followed writers to show.');
 
     return (
         <div className="account-v2-dialog fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose}>
@@ -135,7 +139,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                             setRetry(value => value + 1);
                         }}>Try again</button></div>
                     ) : users.length === 0 ? (
-                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 focus:outline focus:outline-2 focus:outline-inset">{type === 'followers' ? 'No followers yet. Your people will find you.' : 'No writers followed yet. Explore a profile to get started.'}</div>
+                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 focus:outline focus:outline-2 focus:outline-inset">{emptyMessage}</div>
                     ) : (
                         <div className="space-y-1">
                             {users.map((user, index) => (

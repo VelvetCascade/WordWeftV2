@@ -19,6 +19,8 @@ interface CreateBookPageProps {
 
 const SYNOPSIS_LIMIT = 50_000;
 
+const STORY_TITLE_LIMIT = 100;
+
 const emptyStoryDetails = {
     title: '', description: '', summary: '', tags: '', selectedGenres: [] as string[], category: '',
     ageRating: 'TEEN_13' as AgeRating, contentWarnings: [] as ContentWarning[], customDisclaimer: '',
@@ -48,6 +50,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const genreSearchInput = useRef<HTMLInputElement>(null);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
+    const [titlePasteWarning, setTitlePasteWarning] = useState(false);
     const [customFormatError, setCustomFormatError] = useState(false);
     const customFormatInput = useRef<HTMLInputElement>(null);
     const synopsisInput = useRef<HTMLTextAreaElement>(null);
@@ -196,7 +199,16 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="title">Story title</label>
-                                <input type="text" id="title" value={title} maxLength={100} onChange={e => setTitle(e.target.value)} required placeholder="The Last Sky-Sailor" autoFocus />
+                                <input type="text" id="title" value={title} maxLength={STORY_TITLE_LIMIT} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(false); setTitle(event.target.value); }} onPaste={event => {
+                                    const field = event.currentTarget;
+                                    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                    const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                    const exceeds = field.value.length - selected + pasted.length > STORY_TITLE_LIMIT;
+                                    setTitlePasteWarning(exceeds);
+                                    if (exceeds) event.preventDefault();
+                                }} required placeholder="The Last Sky-Sailor" autoFocus />
+                                <p id="create-story-title-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length}/{STORY_TITLE_LIMIT} characters</p>
+                                {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="category">Format</label>
