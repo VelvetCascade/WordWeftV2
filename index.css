@@ -10225,8 +10225,8 @@ body {
 .reader-chapter-end > p:not(.reader-copyright) { color: var(--reader-muted) !important; font-family: 'Rubik', sans-serif; font-size: 0.76rem; line-height: 1.65; }
 
 .reader-end-primary-actions { margin-top: 28px; }
-.reader-end-primary-actions button { display: inline-flex; min-height: 50px; align-items: center; justify-content: center; gap: 10px; padding: 0 22px; color: #fff; background: var(--reader-accent); border-radius: 14px; box-shadow: 0 12px 25px color-mix(in srgb, var(--reader-accent) 20%, transparent); font-family: 'Rubik', sans-serif; font-size: 0.76rem; font-weight: 750; transition: transform 160ms ease, box-shadow 160ms ease; }
-.reader-end-primary-actions button:hover { transform: translateY(-2px); box-shadow: 0 16px 30px color-mix(in srgb, var(--reader-accent) 26%, transparent); }
+.reader-end-primary-actions :is(button, .reader-next-chapter-link) { display: inline-flex; min-height: 50px; align-items: center; justify-content: center; gap: 10px; padding: 0 22px; color: #fff; background: var(--reader-accent); border-radius: 14px; box-shadow: 0 12px 25px color-mix(in srgb, var(--reader-accent) 20%, transparent); font-family: 'Rubik', sans-serif; font-size: 0.76rem; font-weight: 750; transition: transform 160ms ease, box-shadow 160ms ease; }
+.reader-end-primary-actions :is(button, .reader-next-chapter-link):hover { transform: translateY(-2px); box-shadow: 0 16px 30px color-mix(in srgb, var(--reader-accent) 26%, transparent); }
 
 .reader-end-secondary-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--reader-line); }
 .reader-end-secondary-actions button { display: inline-flex; min-height: 40px; align-items: center; gap: 7px; padding: 0 12px; color: var(--reader-muted); border-radius: 10px; font-family: 'Rubik', sans-serif; font-size: 0.68rem; font-weight: 700; transition: color 160ms ease, background 160ms ease; }
@@ -11078,7 +11078,7 @@ body {
 .ww-editor-actions .ww-editor-publish-button,
 .ww-editor-paper .rte-toolbar-btn-active,
 .ww-story-tool-add,
-.reader-end-primary-actions button {
+.reader-end-primary-actions :is(button, .reader-next-chapter-link) {
     color: var(--ww-on-brand) !important;
 }
 

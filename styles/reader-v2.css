@@ -270,7 +270,7 @@
 .reader-experience.reader-v2 .reader-chapter-end h2 { font: 700 28px/1.25 'WordWeft Serif', Georgia, serif !important; margin: 14px 0; }
 .reader-experience.reader-v2 .reader-end-primary-actions { margin-top: 22px; }
 /* The reader's teal action needs its own foreground, independent of the global brand theme. */
-.reader-experience.reader-v2 .reader-end-primary-actions button { background: #28675E; color: #fff !important; border-radius: 7px; font: 600 12px Rubik, sans-serif; min-height: 44px; padding: 0 18px; box-shadow: 0 2px 3px #191C1C12; }
+.reader-experience.reader-v2 .reader-end-primary-actions :is(button, .reader-next-chapter-link) { background: #28675E; color: #fff !important; border-radius: 7px; font: 600 12px Rubik, sans-serif; min-height: 44px; padding: 0 18px; box-shadow: 0 2px 3px #191C1C12; }
 .reader-experience.reader-v2 .reader-end-secondary-actions { justify-content: start; gap: 8px; }
 .reader-experience.reader-v2 .reader-end-secondary-actions button { font: 500 11px Rubik, sans-serif; min-height: 44px; padding: 0 10px; }
 .reader-experience.reader-v2 .reader-copyright { font: 400 10px/1.6 Rubik, sans-serif; text-align: left; margin: 24px 0 0; opacity: 1; }
@@ -482,7 +482,7 @@
   .reader-experience.reader-v2 .reader-margin-progress { display: none; }
   .reader-experience.reader-v2 .reader-chapter-end { margin-top: 30px; }
   .reader-experience.reader-v2 .reader-chapter-end h2 { font-size: 27px !important; }
-  .reader-experience.reader-v2 .reader-end-primary-actions button { width: 100%; }
+  .reader-experience.reader-v2 .reader-end-primary-actions :is(button, .reader-next-chapter-link) { width: 100%; }
   .reader-experience.reader-v2 .reader-dock-progress { grid-template-columns: 14px 34px 14px; gap: 3px; }
   .reader-experience.reader-v2 .reader-dock button { width: 44px; flex-shrink: 0; }
   .reader-experience.reader-v2 .reader-dock { gap: 0; padding: 4px; max-width: calc(100% - 16px); }

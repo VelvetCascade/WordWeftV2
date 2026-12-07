@@ -55,7 +55,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const [isLoading, setIsLoading] = useState(false);
     const [loadingPage, setLoadingPage] = useState(0);
     const [currentPage, setCurrentPage] = useState(0);
-    const [inputValue, setInputValue] = useState(journey?.input || searchQuery);
+    const [inputValue, setInputValue] = useState(typeof journey?.input === 'string' ? journey.input : searchQuery);
     const [searchError, setSearchError] = useState('');
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
@@ -205,6 +205,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const emptyResults = activeTab === 'books' ? bookResults.length === 0
         : activeTab === 'authors' ? authorResults.length === 0
             : bookResults.length === 0 && authorResults.length === 0;
+    const submittedTerm = query.trim();
+    const draftDiffers = submittedTerm.length >= 2 && inputValue.trim() !== submittedTerm;
+    const showingSubmittedResults = !emptyResults && (loadingPage > 0 || (!isLoading && !searchError));
     const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
     const emptyLabel = activeTab === 'books' ? 'books' : activeTab === 'authors' ? 'users' : 'results';
     const activateScope = (scope: SearchTab) => {
@@ -250,6 +253,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     <button type="submit" className="search-results-bar-btn">Search</button>
                 </form>
 
+                {draftDiffers && <p className="wv-hint mb-4" role="status">
+                    {showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong>“{submittedTerm}”</strong>.{' '}
+                    {inputValue.trim() ? 'Choose Search to run the text you’ve entered.' : 'The search field is clear. Choose Search to clear these results.'}
+                </p>}
                 {query.trim().length < 2 && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
                 {/* Tabs */}
                 <div className="search-results-tabs">

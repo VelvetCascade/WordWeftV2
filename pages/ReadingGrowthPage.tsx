@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, Send, Target } from 'lucide-react';
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
@@ -13,11 +13,13 @@ const challengeProgressLabel = (challenge: ReadingChallenge) => {
 };
 
 const eventTimingAt = (event: GenreEvent, now: number): GenreEvent['timing'] => {
-    if (event.timing === 'ended') return 'ended';
+    if (event.timing === 'ended' || event.timing === 'upcoming') return event.timing;
     const starts = Date.parse(event.startAt), ends = Date.parse(event.endAt);
     if (!Number.isFinite(starts) || !Number.isFinite(ends)) return event.timing;
     return now < starts ? 'upcoming' : now > ends ? 'ended' : 'active';
 };
+
+const openingKey = (event: GenreEvent) => JSON.stringify([event.id, event.startAt]);
 
 const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing']) => {
     if (timing === 'ended') return 'Ended';
@@ -94,6 +96,48 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [selectedStories, setSelectedStories] = useState<Record<string, string>>({});
     const [joinErrors, setJoinErrors] = useState<Record<string, string>>({});
     const ownerId = currentUser?.id;
+    const openingDirectoryScope = JSON.stringify([ownerId ?? null, eventReload]);
+    const [loadedOpeningScope, setLoadedOpeningScope] = useState<string | null>(null);
+    const openingRequest = useRef<symbol | null>(null);
+    const autoCheckedOpenings = useRef(new Set<string>());
+    const [openingStatuses, setOpeningStatuses] = useState<Record<string, 'checking' | 'pending' | 'failed'>>({});
+    useLayoutEffect(() => {
+        autoCheckedOpenings.current.clear();
+        setOpeningStatuses({});
+        return () => { openingRequest.current = null; };
+    }, [ownerId, eventReload]);
+    const checkEventOpenings = async (targets: GenreEvent[]) => {
+        if (openingRequest.current || !targets.length || loadedOpeningScope !== openingDirectoryScope) return;
+        const request = Symbol();
+        openingRequest.current = request;
+        const targetKeys = new Set(targets.map(openingKey));
+        for (const key of targetKeys) autoCheckedOpenings.current.add(key);
+        const showStatus = (status: 'checking' | 'pending' | 'failed') => {
+            setOpeningStatuses(previous => ({ ...previous, ...Object.fromEntries(Array.from(targetKeys, key => [key, status])) }));
+        };
+        showStatus('checking');
+        try {
+            const latest = await api.getGenreEvents();
+            if (openingRequest.current !== request) return;
+            if (!Array.isArray(latest)) throw new Error('Invalid event list');
+            setEvents(previous => previous.map(event => {
+                if (event.timing !== 'upcoming' || !targetKeys.has(openingKey(event))) return event;
+                const confirmed = latest.find(candidate => candidate.id === event.id);
+                return confirmed && ['upcoming', 'active', 'ended'].includes(confirmed.timing) ? confirmed : event;
+            }));
+            showStatus('pending');
+        } catch {
+            if (openingRequest.current === request) showStatus('failed');
+        } finally {
+            if (openingRequest.current === request) openingRequest.current = null;
+        }
+    };
+    useEffect(() => {
+        if (loadingEvents || eventError || loadedOpeningScope !== openingDirectoryScope || openingRequest.current) return;
+        const due = events.filter(event => event.timing === 'upcoming'
+            && Date.parse(event.startAt) <= eventClock && !autoCheckedOpenings.current.has(openingKey(event)));
+        if (due.length) void checkEventOpenings(due);
+    }, [events, eventClock, loadingEvents, eventError, openingStatuses, loadedOpeningScope, openingDirectoryScope]);
     const challengeSection = useRef<HTMLElement>(null);
     const keyboardChallengeRetry = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
     useEffect(() => {
@@ -118,7 +162,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         let active = true;
         setLoadingEvents(true);
         setEventError(false);
-        api.getGenreEvents().then(items => { if (active) { setEvents(items); setEventClock(Date.now()); } })
+        api.getGenreEvents().then(items => { if (active) { setEvents(items); setEventClock(Date.now()); setLoadedOpeningScope(openingDirectoryScope); } })
             .catch(() => { if (active) setEventError(true); })
             .finally(() => { if (active) setLoadingEvents(false); });
         return () => { active = false; };
@@ -223,12 +267,19 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
                         const earlierSubmitted = currentUser && (timing === 'ended' || (open && eligible.length > 0))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
+                        const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
                         return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing)}</span></div><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
                             {event.stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{event.stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
-                            }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“{receipt.title}” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? 'Submissions open when the event begins.' : 'Submissions have closed.'}</p>{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div></div> : receipt ? null : alreadySubmitted.length > 0 ? <>
+                            }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“{receipt.title}” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? 'Submissions open when the event begins.' : 'Submissions have closed.'}</p>{openingStatus && <div>
+                                <p role="status">{openingStatus === 'checking' ? 'Checking whether submissions are open…'
+                                    : openingStatus === 'failed' ? 'Couldn’t check the event opening. You can try again.'
+                                    : 'The opening hasn’t been confirmed yet.'}</p>
+                                <button type="button" className="wv-button wv-button-plain" aria-disabled={openingStatus === 'checking' || undefined}
+                                    onClick={() => void checkEventOpenings([event])}>Check whether submissions are open</button>
+                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div></div> : receipt ? null : alreadySubmitted.length > 0 ? <>
                                 <p>{alreadySubmitted.length === 1 ? 'Your story is already in this event.' : 'Your stories are already in this event.'}</p>
                                 {alreadySubmitted.length === 1 ? <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a> : <ul className="mt-2 space-y-1" aria-label="Your submitted stories">
                                     {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="break-words">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}

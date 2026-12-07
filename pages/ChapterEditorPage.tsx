@@ -45,6 +45,9 @@ interface ChapterEditorPageProps {
     onUserUpdate: (user: User) => void;
 }
 
+const isChapterManuscript = (result: Chapter | null | undefined, chapterId: string): result is Chapter =>
+    Boolean(result && result.id === chapterId && typeof result.content === 'string');
+
 const fitChapterTitle = (element: HTMLTextAreaElement | null) => {
     if (!element) return;
     element.style.height = '0px';
@@ -397,7 +400,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             api.getChapterEditSession(bookId, chapterId)
                 .then(result => {
                     if (!isMounted) return;
-                    if (!result || result.id !== chapterId || typeof result.content !== 'string') {
+                    if (!isChapterManuscript(result, chapterId)) {
                         throw new Error('WordWeft could not verify the saved manuscript for this chapter. Retry before editing.');
                     }
                     setContent(result.content);
@@ -873,7 +876,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         if (readingServerDraft) return;
         setReadingServerDraft(true);
         setServerDraftError('');
-        try { setServerDraft(await api.getChapterEditSession(bookId, chapterId)); }
+        setServerDraft(null);
+        try {
+            const result = await api.getChapterEditSession(bookId, chapterId);
+            if (!isChapterManuscript(result, chapterId)) {
+                throw new Error('WordWeft could not verify the server manuscript for this chapter. Your draft is unchanged.');
+            }
+            setServerDraft(result);
+        }
         catch (error) { setServerDraftError(error instanceof Error ? error.message : 'Could not load the server draft. Your draft is still here.'); }
         finally { setReadingServerDraft(false); }
     };
