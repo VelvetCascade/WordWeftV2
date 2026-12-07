@@ -7,8 +7,15 @@ import { Footer } from '../components/Footer';
 import '../styles/support-v2.css';
 
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
-    if (challenge.joined || challenge.completed) return challengeStatusLabel(challenge);
-    const unit = challenge.metric === 'chapters' ? 'chapter' : challenge.metric === 'minutes' ? 'minute' : 'book';
+    if (challenge.completed) return challengeStatusLabel(challenge);
+    if (challenge.metric === 'minutes') {
+        const target = challenge.target.toLocaleString();
+        return challenge.joined
+            ? `${challenge.progress.toLocaleString()} of ${target} estimated reading ${challenge.target === 1 ? 'minute' : 'minutes'}`
+            : `Goal: ${target} estimated reading ${challenge.target === 1 ? 'minute' : 'minutes'}`;
+    }
+    if (challenge.joined) return challengeStatusLabel(challenge);
+    const unit = challenge.metric === 'chapters' ? 'chapter' : 'book';
     return `Goal: ${challenge.target.toLocaleString()} ${challenge.target === 1 ? unit : `${unit}s`}`;
 };
 
@@ -29,6 +36,27 @@ const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing']) => {
     return <>{starting ? 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
         month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
     })}</time></>;
+};
+
+const eventStoryTitleKey = (value: string) => value.trim().normalize('NFC').toLowerCase();
+const eventStoryLabels = (books: Book[]) => {
+    const groups = new Map<string, Book[]>();
+    for (const book of books) {
+        const key = eventStoryTitleKey(book.title);
+        groups.set(key, [...(groups.get(key) ?? []), book]);
+    }
+    const labels = new Map<string, string>();
+    for (const group of groups.values()) {
+        if (group.length < 2) continue;
+        const ordered = group.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+        const openings = ordered.map(book => book.chapters.find(chapter => chapter.status === 'published')?.title?.trim() ?? '');
+        ordered.forEach((book, index) => {
+            const opening = openings[index];
+            const unique = opening && openings.filter(other => eventStoryTitleKey(other) === eventStoryTitleKey(opening)).length === 1;
+            labels.set(book.id, unique ? `${book.title} · Opens with “${opening}”` : `${book.title} · Story ${index + 1}`);
+        });
+    }
+    return labels;
 };
 
 const EventStoryCover = ({ coverUrl }: { coverUrl?: string | null }) => {
@@ -246,10 +274,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         setChallengeReload(value => value + 1);
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => <article key={challenge.id} className="wv-challenge-card">
-                        <div className="wv-challenge-meta"><span>{challenge.metric}</span>{(challenge.completed || challenge.joined) && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
+                        <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric}</span>{(challenge.completed || challenge.joined) && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
-                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3><p>{challenge.description}</p>
+                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3><p>{challenge.metric === 'minutes'
+                            ? 'Finish chapters to earn estimated reading minutes. WordWeft estimates from words in finished chapters, not time on the page.'
+                            : challenge.description}</p>
                         <div className="wv-challenge-progress"><div><span>{challengeProgressLabel(challenge)}</span><span>{challenge.progressPercent}%</span></div><progress max={100} value={Math.min(100, Math.max(0, challenge.progressPercent))} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} /></div>
                         {joinErrors[challenge.id] && <p className="wv-error mt-3" role="alert">{joinErrors[challenge.id]}</p>}
                         {!challenge.joined && <button type="button" disabled={joining.has(challenge.id)} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary">{joining.has(challenge.id) ? 'Joining…' : joinErrors[challenge.id] ? 'Retry joining' : 'Join challenge'}</button>}
@@ -261,6 +291,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const submittedIds = new Set(event.stories.map(story => story.bookId));
                         const matching = matchingPublishedBooks(event);
                         const eligible = matching.filter(book => !submittedIds.has(book.id));
+                        const choiceLabels = eventStoryLabels(eligible);
+                        const selectedStoryId = selectedStories[event.id];
                         const alreadySubmitted = matching.filter(book => submittedIds.has(book.id));
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
@@ -279,7 +311,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     : 'The opening hasn’t been confirmed yet.'}</p>
                                 <button type="button" className="wv-button wv-button-plain" aria-disabled={openingStatus === 'checking' || undefined}
                                     onClick={() => void checkEventOpenings([event])}>Check whether submissions are open</button>
-                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div></div> : receipt ? null : alreadySubmitted.length > 0 ? <>
+                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !currentUser ? <button type="button" onClick={onSignIn} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }))}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{choiceLabels.get(book.id) ?? book.title}</option>)}</select><button type="button" disabled={submitting.has(event.id) || !eligible.some(book => book.id === selectedStories[event.id])} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : 'Submit story'}</button></div>{selectedStoryId && choiceLabels.has(selectedStoryId) && <a href={`/book/${encodeURIComponent(selectedStoryId)}`} target="_blank" rel="noopener" className="wv-button wv-button-plain mt-2">Check selected story (opens in a new tab) <ArrowRight size={15} aria-hidden="true" /></a>}</div> : receipt ? null : alreadySubmitted.length > 0 ? <>
                                 <p>{alreadySubmitted.length === 1 ? 'Your story is already in this event.' : 'Your stories are already in this event.'}</p>
                                 {alreadySubmitted.length === 1 ? <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a> : <ul className="mt-2 space-y-1" aria-label="Your submitted stories">
                                     {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="break-words">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
