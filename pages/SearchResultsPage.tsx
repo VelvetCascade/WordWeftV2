@@ -156,7 +156,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         }
         restorePageRef.current = 0;
         setQuery(nextQuery);
-        navigatePath(`/search${nextQuery ? `?q=${encodeURIComponent(nextQuery)}` : ''}`);
+        const destination = `/search${nextQuery ? `?q=${encodeURIComponent(nextQuery)}` : ''}`;
+        const previousEntry = readHistoryState().wordWeftEntryId;
+        navigatePath(destination);
+        const nextEntry = readHistoryState().wordWeftEntryId;
+        // Only this form's new history entry inherits the scope, never its old results or page count.
+        if (nextQuery.length >= 2 && activeTab !== 'all' && nextEntry && nextEntry !== previousEntry
+            && window.location.pathname + window.location.search === destination) {
+            updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page: 0, input: nextQuery } });
+        }
     };
 
     const handleLoadMore = (event: React.MouseEvent<HTMLButtonElement>) => {

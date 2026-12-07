@@ -18,8 +18,10 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
     const [currentIndex, setCurrentIndex] = useState(0);
     const [drafts, setDrafts] = useState<Record<string, Partial<Character>>>({});
     const [isSaving, setIsSaving] = useState(false);
+    const [portraitUploading, setPortraitUploading] = useState(false);
     const [error, setError] = useState('');
-    const dialogRef = useDialog(isOpen && characters.length > 0, onClose, !isSaving);
+    const busy = isSaving || portraitUploading;
+    const dialogRef = useDialog(isOpen && characters.length > 0, onClose, !busy);
 
     // Initialize drafts when characters change
     useEffect(() => {
@@ -56,23 +58,25 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
     };
 
     const handleNext = () => {
-        if (currentIndex < characters.length - 1) {
+        if (!busy && currentIndex < characters.length - 1) {
             setCurrentIndex(currentIndex + 1);
         }
     };
 
     const handlePrev = () => {
-        if (currentIndex > 0) {
+        if (!busy && currentIndex > 0) {
             setCurrentIndex(currentIndex - 1);
         }
     };
 
     const handleSkip = () => {
+        if (busy) return;
         // Just call publish without saving drafts
         onPublish();
     };
 
     const handleSaveAndPublish = async () => {
+        if (busy) return;
         setIsSaving(true);
         setError('');
         try {
@@ -106,7 +110,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                 <div className="bg-gray-50 dark:bg-dark-surface-alt p-6 border-b border-gray-100 dark:border-dark-border relative">
                     <button 
                         onClick={onClose} 
-                        disabled={isSaving} aria-label="Cancel publishing and close character review"
+                        disabled={busy} aria-label="Cancel publishing and close character review"
                         className="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-dark-border transition-colors text-gray-500"
                         title="Cancel Publish"
                     >
@@ -136,6 +140,8 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                                 }}
                                 aspectRatio={1}
                                 cropShape="circle"
+                                disabled={isSaving}
+                                onBusyChange={setPortraitUploading}
                                 label="Portrait (Optional)"
                                 fallbackUrl="https://upload.wikimedia.org/wikipedia/commons/8/89/Portrait_Placeholder.png"
                             />
@@ -201,10 +207,11 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                 </div>
 
                 {/* Footer Controls */}
+                {portraitUploading && <p role="status" className="px-6 pb-2 text-sm font-semibold">Wait for the portrait upload before continuing.</p>}
                 <div className="p-4 md:p-6 border-t border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface flex items-center justify-between">
                     <button 
                         onClick={handleSkip} 
-                        disabled={isSaving}
+                        disabled={busy}
                         className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 font-medium transition-colors"
                     >
                         Skip & Publish
@@ -215,7 +222,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                             <>
                                 <button
                                     onClick={handlePrev}
-                                    disabled={currentIndex === 0 || isSaving} aria-label="Previous character"
+                                    disabled={currentIndex === 0 || busy} aria-label="Previous character"
                                     className="p-2 border border-gray-200 dark:border-dark-border disabled:opacity-50 rounded-lg hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                                 >
                                     <ChevronLeftIcon className="w-5 h-5 text-gray-600 dark:text-gray-300" />
@@ -224,7 +231,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                                 {!isLast ? (
                                     <button
                                         onClick={handleNext}
-                                        disabled={isSaving}
+                                        disabled={busy}
                                         className="px-5 py-2 bg-accent text-white font-medium rounded-lg hover:bg-primary transition-colors flex items-center gap-2"
                                     >
                                         Next Character <ChevronRightIcon className="w-4 h-4" />
@@ -236,7 +243,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                         {isLast && (
                             <button
                                 onClick={handleSaveAndPublish}
-                                disabled={isSaving}
+                                disabled={busy}
                                 className="px-6 py-2 bg-accent text-white font-medium rounded-lg hover:bg-primary transition-all flex items-center gap-2 disabled:opacity-50 shadow-md"
                             >
                                 {isSaving ? 'Processing...' : 'Finish & Publish'}

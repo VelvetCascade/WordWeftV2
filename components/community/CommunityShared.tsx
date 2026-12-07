@@ -28,11 +28,10 @@ export const CommunitySession: React.FC<{ user: User | null; onSignIn: () => voi
 };
 export const CommunityAuthor: React.FC<{ author: AuthorSummary; date?: string }> = ({ author, date }) => {
   const formattedDate = date ? new Date(date) : null;
-  return <div className="community-author">
-  <a href={`/author/${encodeURIComponent(author.id)}`} className="community-avatar" aria-label={`${author.name}'s profile`}><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="community-avatar-image" /></a>
-  <div><a href={`/author/${encodeURIComponent(author.id)}`} className="community-author-name">{author.name}</a><span className="community-badges">{author.badges.map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && (formattedDate && Number.isFinite(formattedDate.getTime())
+  return <div className="community-author relative !block min-h-[38px] ps-12">
+  <a href={`/author/${encodeURIComponent(author.id)}`} className="community-author-name"><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="community-avatar-image" /></span>{author.name}</a><span className="community-badges">{author.badges.map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && (formattedDate && Number.isFinite(formattedDate.getTime())
     ? <time dateTime={date}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
-    : <span className="community-muted text-xs">Date unavailable</span>)}</div>
+    : <span className="community-muted text-xs">Date unavailable</span>)}
 </div>;
 };
 export const CommunityEmpty: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => <div className="community-empty"><MessageCircle size={30} strokeWidth={1.3} aria-hidden="true" /><h3>{title}</h3><p>{children}</p></div>;
