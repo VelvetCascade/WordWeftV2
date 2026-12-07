@@ -24,7 +24,9 @@ const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing']) => {
     const starting = timing === 'upcoming';
     const date = new Date(starting ? event.startAt : event.endAt);
     if (!Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
-    return `${starting ? 'Starts' : 'Open until'} ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    return <>{starting ? 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+    })}</time></>;
 };
 
 const EventStoryCover = ({ coverUrl }: { coverUrl?: string | null }) => {
