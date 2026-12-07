@@ -42,6 +42,8 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [restoreError, setRestoreError] = useState('');
     const [notice, setNotice] = useState('');
     const [label, setLabel] = useState('');
+    const checkpointNameLimit = 100;
+    const checkpointNameTooLong = label.length > checkpointNameLimit;
     const [checkpointReview, setCheckpointReview] = useState<{ label: string; oldestLabel: string } | null>(null);
     const [checkpointReviewError, setCheckpointReviewError] = useState('');
     const [compareTo, setCompareTo] = useState('draft');
@@ -159,7 +161,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const checkpoint = (event: React.FormEvent) => {
         event.preventDefault();
         const checkpointLabel = label.trim();
-        if (!canModifyHistory || busy || isLoading || !checkpointLabel || checkpointReview) return;
+        if (!canModifyHistory || busy || isLoading || !checkpointLabel || checkpointNameTooLong || checkpointReview) return;
         if (revisions.length >= CHECKPOINT_HISTORY_LIMIT) {
             const oldest = revisions.at(-1)!;
             setCheckpointReviewError('');
@@ -199,7 +201,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                     <button type="button" className="min-h-11 font-semibold underline disabled:opacity-50" disabled={!!busy || isLoading} onClick={retryVersions}>Retry loading versions</button>
                 </div>}
                 {!canModifyHistory && <p role="status">You can compare versions. Save this draft online to make a checkpoint or restore an earlier version.</p>}
-                <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input id="checkpoint-name" maxLength={100} value={label} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button disabled={!canModifyHistory || !!busy || isLoading || !label.trim()}>{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div></form>
+                <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input id="checkpoint-name" value={label} aria-invalid={checkpointNameTooLong || undefined} aria-describedby={checkpointNameTooLong ? "checkpoint-name-limit" : undefined} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button disabled={!canModifyHistory || !!busy || isLoading || !label.trim() || checkpointNameTooLong}>{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div>{checkpointNameTooLong && <p id="checkpoint-name-limit" role="status">Your full checkpoint name is still here. Shorten the checkpoint name to {checkpointNameLimit} characters before saving.</p>}</form>
                 <small role="status">{notice}</small>
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3>{comparison.label || revisionReasonLabel(comparison.reason)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
