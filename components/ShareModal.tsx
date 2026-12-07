@@ -5,6 +5,7 @@ import type { Book } from '../types';
 import { ShareIcon, LinkIcon, DocumentDuplicateIcon, XMarkIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { storyShareUrl } from '../utils/shareLinks';
+import { chapterPath } from '../seo/metadata.mjs';
 
 interface ShareModalProps {
     isOpen: boolean;
@@ -634,7 +635,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const imageExportAttempt = useRef(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
-    const publicUrl = url || storyShareUrl(book.id);
+    const shareLinkId = React.useId();
+    const chapterId = chapter?.status === 'published' ? chapter.id : '';
+    const storyLink = storyShareUrl(book.id);
+    const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
+    const linkLabel = chapterId ? 'Chapter link' : 'Story link';
 
     const shareTitle = chapter ? `${book.title} - ${chapter.title}` : book.title;
     const authorName = book.author?.name || 'an unknown author';
@@ -894,18 +899,18 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             <hr className="border-gray-200 dark:border-dark-border" />
 
                             <div className="flex flex-col gap-2">
-                                <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Page Link</label>
+                                <label htmlFor={shareLinkId} className="text-xs font-semibold uppercase tracking-wider text-gray-500">{linkLabel}</label>
                                 <div className="flex gap-2">
-                                    <input ref={pageLinkInput} aria-label="Story link" readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                    <input id={shareLinkId} ref={pageLinkInput} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
                                     <button
                                         onClick={handleCopyLink}
-                                        aria-label={copied ? 'Story link copied' : 'Copy story link'}
+                                        aria-label={copied ? `${linkLabel} copied` : `Copy ${linkLabel.toLowerCase()}`}
                                         className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}
                                     >
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                     </button>
                                 </div>
-                                <span className="sr-only" role="status">{copied ? 'Story link copied' : ''}</span>
+                                <span className="sr-only" role="status">{copied ? `${linkLabel} copied` : ''}</span>
                                 {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>

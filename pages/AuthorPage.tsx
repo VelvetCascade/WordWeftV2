@@ -470,10 +470,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <p className="text-sm text-gray-400 dark:text-gray-500">{page > 1 ? <a href={authorPath(author.id)}>Return to the first page of this portfolio.</a> : "Explore this member’s public shelves or community activity."}</p>
                             </div>
                         )}
-                        {!booksLoading && !booksLoadError && (page > 1 || hasNextPage) && <nav className="seo-pagination" aria-label="Published stories pagination">
+                        {(page > 1 || (!booksLoading && !booksLoadError && hasNextPage)) && <nav className="seo-pagination" aria-label="Published stories pagination">
                             {page > 1 && <a rel="prev" href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
                             <span>Page {page}</span>
-                            {hasNextPage && <a rel="next" href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
+                            {!booksLoading && !booksLoadError && hasNextPage && <a rel="next" href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
                         </nav>}
                     </>
                 )}
