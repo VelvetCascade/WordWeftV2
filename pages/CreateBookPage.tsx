@@ -20,6 +20,7 @@ interface CreateBookPageProps {
 const SYNOPSIS_LIMIT = 50_000;
 
 const STORY_TITLE_LIMIT = 100;
+const STORY_SUMMARY_LIMIT = 200;
 
 const emptyStoryDetails = {
     title: '', description: '', summary: '', tags: '', selectedGenres: [] as string[], category: '',
@@ -53,6 +54,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [titlePasteWarning, setTitlePasteWarning] = useState(false);
     const [customFormatError, setCustomFormatError] = useState(false);
     const customFormatInput = useRef<HTMLInputElement>(null);
+    const summaryInput = useRef<HTMLInputElement>(null);
+    const summaryOverLimit = summary.length > STORY_SUMMARY_LIMIT;
     const synopsisInput = useRef<HTMLTextAreaElement>(null);
     const synopsisOverLimit = description.length > SYNOPSIS_LIMIT;
 
@@ -113,6 +116,11 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             return;
         }
 
+        if (summaryOverLimit) {
+            summaryInput.current?.focus({ preventScroll: true });
+            summaryInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         if (synopsisOverLimit) {
             synopsisInput.current?.focus({ preventScroll: true });
             synopsisInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -225,8 +233,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 </div>
                             )}
                             <div className="ww-create-field">
-                                <label htmlFor="story-summary">A short introduction <small>(optional)</small></label>
-                                <input id="story-summary" type="text" maxLength={200} value={summary} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
+                                <div className="ww-create-label-row"><label htmlFor="story-summary">A short introduction <small>(optional)</small></label><span id="story-summary-count">{summary.length} / {STORY_SUMMARY_LIMIT} characters</span></div>
+                                <input ref={summaryInput} id="story-summary" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : 'story-summary-count'} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
+                                {summaryOverLimit && <p id="story-summary-over-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full introduction is still here. Shorten it to {STORY_SUMMARY_LIMIT} characters before saving.</p>}
                             </div>
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span id="synopsis-count">{description.length.toLocaleString()} / {SYNOPSIS_LIMIT.toLocaleString()} characters</span></div>
