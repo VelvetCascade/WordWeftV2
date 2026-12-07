@@ -69,6 +69,18 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return saved?.authorId === authorId && ['published', 'about', 'posts'].includes(saved.tab) ? saved.tab : 'published';
     });
     const [focusedTab, setFocusedTab] = useState<typeof activeTab | null>(null);
+    const retryStoriesFocus = useRef<{ authorId: string; trigger: HTMLButtonElement } | null>(null);
+    const retryStoriesButton = useRef<HTMLButtonElement>(null);
+    const publishedPanel = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const retry = retryStoriesFocus.current;
+        if (booksLoading || !retry) return;
+        retryStoriesFocus.current = null;
+        if (retry.authorId !== authorId || !publishedPanel.current) return;
+        if (document.activeElement !== retry.trigger && document.activeElement !== document.body) return;
+        (booksLoadError ? retryStoriesButton.current : publishedPanel.current)?.focus();
+    }, [authorId, booksLoadError, booksLoading]);
+
     const [isShareOpen, setIsShareOpen] = useState(false);
     const [isReportOpen, setIsReportOpen] = useState(false);
     const page = parseRoute(window.location.pathname + window.location.search).page || 1;
@@ -428,7 +440,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             </div>
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
-            <div role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
+            <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
             {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
@@ -461,7 +473,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         ) : booksLoadError ? (
                             <div className="ww-author-stories-error rounded-2xl border border-border px-6 py-8 text-center dark:border-dark-border">
                                 <p role="alert">Published stories could not be loaded.</p>
-                                <button type="button" onClick={() => setBooksLoadAttempt(value => value + 1)} className="mt-3 min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white">Retry stories</button>
+                                <button type="button" ref={retryStoriesButton} onClick={event => {
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                        retryStoriesFocus.current = { authorId, trigger: event.currentTarget };
+                                    }
+                                    setBooksLoadAttempt(value => value + 1);
+                                }} className="mt-3 min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white">Retry stories</button>
                             </div>
                         ) : pageBooks.length > 0 ? (
                             <div className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
