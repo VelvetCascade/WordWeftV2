@@ -107,7 +107,7 @@
 .ww-studio-comment header { display: flex; align-items: center; gap: 13px; }
 .ww-studio-comment header > div { flex: 1; }
 .ww-studio-comment header strong { font-weight: 600; font-size: 14px; }
-.ww-studio-comment header p, .ww-studio-comment time { color: var(--studio-muted); font-size: 12px; line-height: 1.7; }
+.ww-studio-comment header p, .ww-studio-comment :is(time, .ww-studio-comment-date) { color: var(--studio-muted); font-size: 12px; line-height: 1.7; }
 .ww-studio-comment-content { margin: 24px 0 12px; font-size: 14px; line-height: 1.8; white-space: pre-wrap; }
 .ww-studio-comment-reply { margin: 15px 0 15px 15px; padding: 15px; border-left: 2px solid var(--studio-line); background: var(--studio-surface); font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
 .ww-studio-comment form label { display: block; margin-bottom: 8px; font-size: 14px; }
@@ -405,7 +405,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-studio-comment { padding: 20px; }
   .ww-studio-comment header { flex-wrap: wrap; }
   .ww-studio-comment header > div { flex-basis: calc(100% - 48px); }
-  .ww-studio-comment time { margin-left: 47px; }
+  .ww-studio-comment :is(time, .ww-studio-comment-date) { margin-left: 47px; }
   .ww-studio-comment-content { font-size: 13px; }
   .ww-studio-mobile-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0 20px; border-bottom: 1px solid var(--studio-line); background: transparent; }
   .ww-studio-mobile-nav a, .ww-studio-mobile-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 60px; padding: 6px 0; border-bottom: 2px solid transparent; color: var(--studio-muted); font-size: 11px; }
