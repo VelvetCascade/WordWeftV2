@@ -1446,11 +1446,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const searchable = book.chapters.length > 12;
         const normalize = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
         const query = searchable ? normalize(contentsQuery) : '';
-        const ordinal = query.match(/^(?:chapter\s+)?(\d+)$/)?.[1];
-        const chapterNumber = Number(ordinal);
+        const ordinal = query.match(/^(chapter\s+)?(\d+)$/);
+        const chapterNumber = Number(ordinal?.[2]);
         const exactOrdinal = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
-        const entries = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) =>
-            !query || (exactOrdinal ? chapterNumber === index + 1 : normalize(chapter.title ?? '').includes(query)));
+        const entries = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
+            if (!query) return true;
+            const title = normalize(chapter.title ?? '');
+            if (!exactOrdinal) return title.includes(query);
+            return chapterNumber === index + 1 || (!ordinal?.[1] && title === query);
+        });
         const updateContentsQuery = (next: string) => {
             const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
             if (list && !query && next.trim()) {
