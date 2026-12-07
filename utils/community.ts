@@ -59,6 +59,12 @@ export function communityNotificationPostId(notification: { type: string; entity
   if (notification.metadata?.postId && (notification.type.startsWith('COMMUNITY_') || notification.type === 'CONTENT_REPORT_NOTICE' || notification.entityType === 'COMMUNITY_POST')) return notification.metadata.postId;
   return notification.entityType === 'COMMUNITY_POST' || notification.type.startsWith('COMMUNITY_') ? notification.entityId : null;
 }
+export function communityNotificationPostTarget(notification: Parameters<typeof communityNotificationPostId>[0]) {
+  const postId = communityNotificationPostId(notification);
+  if (!postId) return null;
+  const isDiscussion = notification.type === 'COMMUNITY_COMMENT' || notification.type === 'COMMUNITY_REPLY';
+  return { name: 'community-post' as const, postId, commentFragment: isDiscussion ? '#community-conversation' : undefined };
+}
 export function communityError(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 export function communityFeedMode(query: string): FeedMode {
   const mode = new URLSearchParams(query).get('mode');

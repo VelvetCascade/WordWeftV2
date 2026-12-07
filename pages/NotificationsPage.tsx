@@ -3,7 +3,7 @@ import '../styles/account-v2.css';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { AppNotification, User, NavigateTo, NotificationPreferences } from '../types';
 import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
+import { communityNotificationPostTarget } from '../utils/community';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
@@ -80,8 +80,8 @@ const getTypeCategory = (type: string): string => {
 };
 
 const getNotificationTarget = (n: AppNotification): Page | null => {
-    const postId = communityNotificationPostId(n);
-    if (postId) return { name: 'community-post', postId };
+    const communityTarget = communityNotificationPostTarget(n);
+    if (communityTarget) return communityTarget;
     switch (n.type) {
         case 'NEW_FOLLOWER':
             return { name: 'author', authorId: n.entityId };

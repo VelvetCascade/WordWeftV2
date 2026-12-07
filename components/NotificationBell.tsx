@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, Bell, BookOpen, CheckCheck, MessageCircle, Reply, Settings, UserRound, X } from 'lucide-react';
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
+import { communityNotificationPostTarget } from '../utils/community';
 import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
@@ -38,8 +38,8 @@ const NoticeTime = ({ value }: { value: string }) => {
 };
 
 const getNotificationTarget = (notification: AppNotification): Page | null => {
-    const postId = communityNotificationPostId(notification);
-    if (postId) return { name: 'community-post', postId };
+    const communityTarget = communityNotificationPostTarget(notification);
+    if (communityTarget) return communityTarget;
     switch (notification.type) {
         case 'NEW_FOLLOWER': return { name: 'author', authorId: notification.entityId };
         case 'NEW_COMMENT':

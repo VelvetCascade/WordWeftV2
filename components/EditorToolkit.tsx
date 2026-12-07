@@ -6,6 +6,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Search, ListTree, Link as LinkIcon, NotebookPen, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import { editorOutline, findEditorMatches, replaceEditorMatches, removeEditorBlockFormatting, continueAfterEditorBlock } from '../utils/editorTools';
 import { useWriterEditorState } from '../hooks/useWriterEditorState';
 import { mapEditorEntryTarget, type EditorEntryTarget } from '../utils/editorEntryTarget';
@@ -134,15 +135,37 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
 
 export function EditorFootnoteActions({ editor }: { editor: Editor }) {
     const context = useWriterEditorState(editor);
-    if (!context?.footnote) return null;
-    return <div className="rte-atmosphere-context rte-footnote-context" role="group" aria-label="Selected footnote">
-        <span>Footnote {context.footnote.index}</span>
-        <EditorEntryButton editor={editor} kind="footnote">Edit footnote</EditorEntryButton>
-        <button type="button" onPointerDown={preserveEditorSelection} onClick={() => {
-            editor.chain().focus().command(({ tr }) => { closeHistory(tr); return true; }).deleteSelection().run();
-        }}>Remove footnote</button>
-        <small>Your words stay unchanged</small>
-    </div>;
+    const [removeTarget, setRemoveTarget] = useState<{ doc: typeof editor.state.doc; position: number; index: number } | null>(null);
+    const [removeError, setRemoveError] = useState('');
+    const openRemove = () => {
+        const { selection, doc } = editor.state;
+        if (!(selection instanceof NodeSelection) || selection.node.type.name !== 'footnote') return;
+        setRemoveError('');
+        setRemoveTarget({ doc, position: selection.from, index: selection.node.attrs.index });
+    };
+    const remove = () => {
+        const { selection, doc } = editor.state;
+        if (!removeTarget || editor.isDestroyed || !editor.isEditable || doc !== removeTarget.doc ||
+            !(selection instanceof NodeSelection) || selection.from !== removeTarget.position || selection.node.type.name !== 'footnote') {
+            setRemoveError('The selected footnote changed. Keep it, then select the footnote again.');
+            return;
+        }
+        editor.view.dispatch(closeHistory(editor.state.tr).deleteSelection());
+        setRemoveTarget(null);
+        requestAnimationFrame(() => { if (!editor.isDestroyed) editor.commands.focus(); });
+    };
+    return <>
+        {context?.footnote && <div className="rte-atmosphere-context rte-footnote-context" role="group" aria-label="Selected footnote">
+            <span>Footnote {context.footnote.index}</span>
+            <EditorEntryButton editor={editor} kind="footnote">Edit footnote</EditorEntryButton>
+            <button type="button" onPointerDown={preserveEditorSelection} onClick={openRemove}>Remove footnote</button>
+            <small>Your words stay unchanged</small>
+        </div>}
+        {removeTarget && createPortal(
+            <ConfirmDialog isOpen title={`Remove footnote ${removeTarget.index}?`} message="This removes its marker and note text. The words in your chapter stay unchanged." confirmLabel="Remove footnote" cancelLabel="Keep footnote" error={removeError} onConfirm={remove} onCancel={() => setRemoveTarget(null)} />,
+            document.body
+        )}
+    </>;
 }
 
 function collapsedEditorSummary(editor: Editor, position: number) {
