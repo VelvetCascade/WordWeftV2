@@ -294,7 +294,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 {error && (!loadMoreError || error !== 'Notifications could not be loaded. Please try again.') && (
                     <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
                         <span>{error}</span>
-                        <button type="button" onClick={onRetry} className="font-bold underline">Try again</button>
+                        <button type="button" onClick={event => {
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) notificationSearch.current?.focus();
+                            onRetry();
+                        }} className="font-bold underline">Try again</button>
                     </div>
                 )}
 
