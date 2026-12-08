@@ -20,6 +20,7 @@ function characterRevealChapterLabel(chapter: Chapter, index: number) {
     return `Chapter ${index + 1}${title ? `: ${title}` : ''}`;
 }
 const MAX_CHARACTER_ALIASES = 20;
+const CHARACTER_IDENTITY_LIMIT = 50;
 const MAX_CHARACTER_ALIAS_LENGTH = 100;
 const aliasValidation = (aliases: string[]) => {
     if (aliases.length > MAX_CHARACTER_ALIASES) return `Use up to ${MAX_CHARACTER_ALIASES} different aliases. Remove ${aliases.length - MAX_CHARACTER_ALIASES} to save.`;
@@ -38,6 +39,8 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [chapters,setChapters]=useState<Chapter[]>([]);
     const [chapterCheck,setChapterCheck]=useState<{bookId:string;attempt:number;result:'loaded'|'failed'}|null>(null);
     const [editing,setEditing]=useState<PlanningCharacter|'new'|null>(null);
+    const [identityPasteWarnings,setIdentityPasteWarnings]=useState({name:false,role:false});
+    useEffect(()=>setIdentityPasteWarnings({name:false,role:false}),[editing]);
     const addCharacterRef=useRef<HTMLButtonElement>(null);
     const firstCharacterRef=useRef<HTMLButtonElement>(null);
     const editOrigin=useRef<HTMLButtonElement|'empty'|null>(null);
@@ -106,7 +109,25 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
             const previewIndex=chapters.findIndex(ch=>ch.id===previewChapterId&&ch.status==='published');
             const spoilerAvailable=!draft.spoilerChapterId||(revealIndex>=0&&previewIndex>=revealIndex);
             return <><h4 className="text-xl font-serif font-bold mb-5">{editing==='new'?'New character':'Edit character'}</h4><div className="ww-planning-fields">
-                <div className="ww-planning-pair">{(['name','role'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='name'?'Name':'Role'} <small>{draft[field].length}/50</small></label><input id={`${prefix}-${field}`} autoFocus={field==='name'} maxLength={50} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/></div>)}</div>
+                <div className="ww-planning-pair">{(['name','role'] as const).map(field=>{
+                    const inputId=`${prefix}-${field}`;
+                    const warning=identityPasteWarnings[field];
+                    return <div className="ww-planning-field" key={field}>
+                        <label htmlFor={inputId}>{field==='name'?'Name':'Role'} <small>{draft[field].length}/{CHARACTER_IDENTITY_LIMIT}</small></label>
+                        <input id={inputId} autoFocus={field==='name'} maxLength={CHARACTER_IDENTITY_LIMIT} value={draft[field]}
+                            aria-describedby={warning ? `${inputId}-paste` : undefined}
+                            onChange={event=>{setIdentityPasteWarnings(previous=>({...previous,[field]:false}));update({...draft,[field]:event.target.value});}}
+                            onPaste={event=>{
+                                const input=event.currentTarget;
+                                const text=event.clipboardData.getData('text/plain').replace(/[\r\n]/g,'');
+                                const selection=(input.selectionEnd??0)-(input.selectionStart??0);
+                                const exceeds=input.value.length-selection+text.length>CHARACTER_IDENTITY_LIMIT;
+                                setIdentityPasteWarnings(previous=>({...previous,[field]:exceeds}));
+                                if(exceeds)event.preventDefault();
+                            }}/>
+                        {warning&&<p id={`${inputId}-paste`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the text to fit this {CHARACTER_IDENTITY_LIMIT}-character field.</p>}
+                    </div>;
+                })}</div>
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-aliases`}>Aliases <small>(optional)</small></label><input id={`${prefix}-aliases`} aria-invalid={aliasError ? true : undefined} aria-describedby={`${prefix}-aliases-hint${aliasError ? ` ${prefix}-aliases-error` : ''}`} value={draft.aliases} placeholder="Pen name, nickname, secret identity" onChange={event=>update({...draft,aliases:event.target.value})}/><small id={`${prefix}-aliases-hint`}>Separate up to 20 names with commas (100 characters each). Aliases are private planning names; use public background for names readers should see.</small>{aliasError && <p id={`${prefix}-aliases-error`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">{aliasError}</p>}</div>
                 {(['description','goal'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='description'?'Background':'Goal / motivation'} <small>{draft[field].length}/{field==='description'?500:200}</small></label><textarea id={`${prefix}-${field}`} maxLength={field==='description'?500:200} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/><label htmlFor={`${prefix}-${field}-visibility`}>{field==='description'?'Background':'Goal'} visibility</label><select id={`${prefix}-${field}-visibility`} value={draft[field==='description'?'descriptionVisibility':'goalVisibility']} onChange={event=>update({...draft,[field==='description'?'descriptionVisibility':'goalVisibility']:event.target.value as Visibility})}><option value="PRIVATE">Private · only you</option><option value="PUBLIC">Public · shown to readers</option></select></div>)}
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-spoilers`}>Spoiler details <small>(optional · {draft.spoilerDetails.length}/2000)</small></label><textarea id={`${prefix}-spoilers`} maxLength={2000} value={draft.spoilerDetails} onChange={event=>update({...draft,spoilerDetails:event.target.value})}/><label htmlFor={`${prefix}-reveal`}>Reveal spoiler details</label><select id={`${prefix}-reveal`} value={draft.spoilerChapterId} onChange={event=>update({...draft,spoilerChapterId:event.target.value})}><option value="">Reader can choose to reveal from the start</option>{chapters.map((ch,index)=><option value={ch.id} key={ch.id}>From {characterRevealChapterLabel(ch,index)}{ch.status === 'scheduled' ? ' · scheduled, not yet released' : ch.status === 'draft' ? ' · draft' : ''}</option>)}{draft.spoilerChapterId&&!chapters.some(ch=>ch.id===draft.spoilerChapterId)&&<option value={draft.spoilerChapterId}>Previously selected chapter · currently unavailable</option>}</select><small>Spoilers tied to an unreleased chapter stay hidden until it’s published. Private fields stay hidden; spoiler details require the reader to choose Reveal.</small></div>
