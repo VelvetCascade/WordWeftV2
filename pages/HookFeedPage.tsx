@@ -426,7 +426,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         }} aria-label={`Remove ${genre}`}>{genre} <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60">{genre}</button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
                         {genresFailed && <div role="status" className="wv-error">
                             <p>Only the short genre list is available. Some genres may be missing.</p>
-                            <button type="button" className="wv-button" disabled={savingTaste} onClick={() => setGenresAttempt(value => value + 1)}>Retry full genre list</button>
+                            <button type="button" className="wv-button" disabled={savingTaste} onClick={event => {
+                                if (event.detail === 0 && document.activeElement === event.currentTarget) tasteSearch.current?.focus();
+                                setGenresAttempt(value => value + 1);
+                            }}>Retry full genre list</button>
                         </div>}
                         {!genresPending && !genresFailed && catalog.length === 0 && <>
                             <p role="status">No genres match. Try another name.</p>
