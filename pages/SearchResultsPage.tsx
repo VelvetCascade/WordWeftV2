@@ -271,7 +271,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     <button type="submit" className="search-results-bar-btn">Search</button>
                 </form>
 
-                {draftDiffers && <p className="wv-hint mb-4" role="status">
+                {draftDiffers && <p className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
                     {showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong>“{submittedTerm}”</strong>.{' '}
                     {inputValue.trim() ? 'Choose Search to run the text you’ve entered.' : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
