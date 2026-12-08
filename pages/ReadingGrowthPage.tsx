@@ -169,13 +169,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (due.length) void checkEventOpenings(due);
     }, [events, eventClock, loadingEvents, eventError, openingStatuses, loadedOpeningScope, openingDirectoryScope]);
     const challengeSection = useRef<HTMLElement>(null);
+    const challengeHeading = useRef<HTMLHeadingElement>(null);
     const keyboardChallengeRetry = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
     useEffect(() => {
         const requested = keyboardChallengeRetry.current;
         if (!requested || loadingChallenges) return;
         keyboardChallengeRetry.current = null;
         if (!ownerId || requested.ownerId !== ownerId ||
-            (document.activeElement !== requested.trigger && document.activeElement !== document.body)) return;
+            (document.activeElement !== requested.trigger && document.activeElement !== challengeHeading.current && document.activeElement !== document.body)) return;
         challengeSection.current?.querySelector<HTMLElement>('[data-challenge-recovery-target]')?.focus();
     }, [loadingChallenges, challengeError, challenges, ownerId]);
     const eventSection = useRef<HTMLElement>(null);
@@ -294,9 +295,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 <header className="wv-pagehead"><p className="wv-eyebrow">Read at your own pace</p><h1>A little direction.<br />A new story to discover.</h1><p className="wv-lead">Choose a private reading goal or explore a curated genre event. Your pace and your progress stay yours.</p></header>
                 <nav className="wv-growth-nav" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
-                    <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 id="challenges-title" tabIndex={-1}>Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
+                    <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 ref={challengeHeading} id="challenges-title" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p>Reading challenges could not be loaded.</p><button type="button" className="wv-button" data-challenge-recovery-target onClick={click => {
                         keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
+                        if (keyboardChallengeRetry.current) challengeHeading.current?.focus({ preventScroll: true });
                         setChallengeReload(value => value + 1);
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => <article key={challenge.id} className="wv-challenge-card">
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric}</span>{(challenge.completed || challenge.joined) && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
