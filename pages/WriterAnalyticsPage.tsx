@@ -283,7 +283,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                 <div className="ww-analytics-panel-head"><div><span>Discovery</span><h2>Reader sources</h2></div></div>
                                 <div className="ww-referrer-list">
                                     {analytics.referrers.length ? analytics.referrers.map(source => (
-                                        <div key={source.source}><span>{sourceLabel(source.source)}</span><strong>{source.readers} readers</strong><small>{source.views} views</small></div>
+                                        <div key={source.source}><span>{sourceLabel(source.source)}</span><strong>{source.readers.toLocaleString()} {source.readers === 1 ? 'reader' : 'readers'}</strong><small>{source.views.toLocaleString()} {source.views === 1 ? 'view' : 'views'}</small></div>
                                     )) : <p className="ww-analytics-honest-empty">Sources appear after readers arrive.</p>}
                                 </div>
                             </section>
