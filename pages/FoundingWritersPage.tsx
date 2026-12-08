@@ -416,7 +416,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                 }} onDiscard={() => { recovery.discard(); setChapterFile(null); setConfirmedFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setBlankField(null); }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
                   <h3 id="fw-review-heading">Review your application</h3>
-                  <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd><dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Synopsis</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.storyDescription}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>
+                  <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd>
+                    <dt>Country</dt><dd>{form.country}</dd>
+                    {form.instagramProfileUrl.trim() && <><dt>Public writing profile</dt><dd>{form.instagramProfileUrl}</dd></>}
+                    {form.existingPublishingPlatform.trim() && <><dt>Current publishing platform</dt><dd>{form.existingPublishingPlatform}</dd></>}
+                    <dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Synopsis</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.storyDescription}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>
                   <p>Your manuscript is private. Sending this application does not publish your story.</p>
                   <button type="button" className="fw-secondary-button" onClick={() => { setReviewing(false); requestAnimationFrame(() => {
                     applicantNameRef.current?.focus({ preventScroll: true });
