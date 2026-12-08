@@ -345,6 +345,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const [rankedGenresLoading, setRankedGenresLoading] = useState(true);
   const [rankedGenresError, setRankedGenresError] = useState('');
   const [genresAttempt, setGenresAttempt] = useState(0);
+  const genresHeading = useRef<HTMLHeadingElement>(null);
   const [genreBooks, setGenreBooks] = useState<Record<string, Book[]>>({});
   const [loadGenreShelves, setLoadGenreShelves] = useState(false);
   const [genreShelvesLoading, setGenreShelvesLoading] = useState(false);
@@ -441,10 +442,14 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         <div className="v2-feature-info"><p className="ww-page-eyebrow">{book.genres[0] || 'Original story'} · {book.readingStatus}</p><h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3><a className="v2-feature-author" href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a><p className="v2-feature-summary">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><StoryCardRating book={book} /><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-label={`Read ${book.title}`}>Read <ArrowRight size={16} /></a></div></div>
       </article>; })}</div>}
     </section>
-    {(!!featuredGenres.length || !!rankedGenresError || rankedGenresLoading) && <section className="v2-discovery-section" aria-labelledby="genres-heading" aria-busy={rankedGenresLoading}>
-      <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Explore</p><h2 id="genres-heading">Stories across genres.</h2></div><a href="/category">All genres <ArrowRight size={18} /></a></div>
+    {(!!featuredGenres.length || !!rankedGenresError || rankedGenresLoading || genresAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="genres-heading" aria-busy={rankedGenresLoading}>
+      <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Explore</p><h2 id="genres-heading" ref={genresHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories across genres.</h2></div><a href="/category">All genres <ArrowRight size={18} /></a></div>
       {rankedGenresLoading && <p role="status">Loading genres…</p>}
-      {rankedGenresError && <div className="ww-section-retry" role="alert"><p>{rankedGenresError}</p><button type="button" className="v2-button secondary" onClick={() => setGenresAttempt(value => value + 1)}>Retry genres</button></div>}
+      {rankedGenresError && <div className="ww-section-retry" role="alert"><p>{rankedGenresError}</p><button type="button" className="v2-button secondary" onClick={event => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) genresHeading.current?.focus({ preventScroll: true });
+        setGenresAttempt(value => value + 1);
+      }}>Retry genres</button></div>}
+      {genresAttempt > 0 && !rankedGenresLoading && !rankedGenresError && !featuredGenres.length && <p role="status">No featured genres yet.</p>}
       <div className="v2-genre-strip">{featuredGenres.map(genre => {
         const art = getGenreArtwork(genre.name);
         return <a className={`v2-genre-tile ww-arrive ${art ? '' : 'v2-genre-tile-unillustrated'}`} href={`/genre/${encodeURIComponent(genre.name)}`} key={genre.name} onClick={() => trackEvent('navigation','genre_card_click',genre.name)}>
