@@ -362,7 +362,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
                                 {hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : unreadListIncomplete ? 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
                             </p>
-                            {unreadListIncomplete && <button type="button" className="ww-notification-clear-search" onClick={onRetry}>Refresh notifications</button>}
+                            {unreadListIncomplete && <button type="button" className="ww-notification-clear-search" onClick={event => {
+                                if (event.detail === 0 && document.activeElement === event.currentTarget) unreadFilter.current?.focus();
+                                onRetry();
+                            }}>Refresh notifications</button>}
                             {(allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={() => {
                                 setActiveFilter('ALL');
                                 allFilter.current?.focus({ preventScroll: true });
