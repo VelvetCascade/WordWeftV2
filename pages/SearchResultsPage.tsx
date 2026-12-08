@@ -176,6 +176,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     };
 
     const handleLoadMore = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (loadingRef.current) return;
         const nextPage = currentPage + 1;
         if (activeTab !== 'all' && event.currentTarget.matches(':focus-visible')) {
             loadMoreFocusRef.current = { tab: activeTab, nextIndex: activeTab === 'books' ? (results.books?.items.length ?? 0) : (results.authors?.items.length ?? 0) };
@@ -372,7 +373,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
                                 {searchError && loadingPage > 0 && <p role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">More results couldn’t be loaded. Your current results are still here.</p>}
-                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} disabled={isLoading} className="search-results-load-more-btn">
+                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn aria-disabled:cursor-wait aria-disabled:opacity-70">
                                     {isLoading ? 'Loading...' : searchError ? 'Retry loading more results' : 'Load More Results'}
                                 </button>
                             </div>
