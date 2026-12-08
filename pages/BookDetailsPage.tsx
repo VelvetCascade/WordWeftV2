@@ -521,6 +521,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [revealedCreatedShelfId, setRevealedCreatedShelfId] = useState<string | null>(null);
     const [shelfSort, setShelfSort] = useState<'name'|'recent'>('name');
     const [newShelfName, setNewShelfName] = useState('');
+    const shelfNameLimit = 100;
+    const shelfNameLength = newShelfName.trim().length;
+    const shelfNameTooLong = shelfNameLength > shelfNameLimit;
     const [newShelfVisibility, setNewShelfVisibility] = useState<'PRIVATE'|'PUBLIC'>('PRIVATE');
     const [shelfError, setShelfError] = useState('');
     const [shelfStatus, setShelfStatus] = useState('');
@@ -532,7 +535,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const matchesShelfQuery = (name: string) => normalizeShelfSearch(name).includes(shelfSearchTerm);
     const pickerShelves = customShelves.filter(shelf => matchesShelfQuery(shelf.name) || shelf.id === revealedCreatedShelfId).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
     const createShelfInline = async () => {
-        if (!currentUser || !newShelfName.trim() || isSavingShelves) return;
+        if (!currentUser || !shelfNameLength || shelfNameTooLong || isSavingShelves) return;
         setIsSavingShelves(true); setShelfError('');
         try {
             const updated = await api.createShelf(currentUser.id, newShelfName.trim(), newShelfVisibility);
@@ -1235,7 +1238,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             ))}
                         </div>
 
-                        <details className="ww-shelf-inline-create"><summary>New shelf</summary><label>Shelf name<input maxLength={100} disabled={isSavingShelves} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><fieldset disabled={isSavingShelves}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!newShelfName.trim() || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
+                        <details className="ww-shelf-inline-create"><summary>New shelf</summary><label>Shelf name<input aria-describedby="inline-shelf-name-limit" aria-invalid={shelfNameTooLong || undefined} disabled={isSavingShelves} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><p id="inline-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'text-xs text-danger dark:text-red-300' : 'ww-shelf-help'}>{shelfNameLength}/{shelfNameLimit} characters{shelfNameTooLong ? ' · Shorten the name before creating this shelf.' : ''}</p><fieldset disabled={isSavingShelves}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!shelfNameLength || shelfNameTooLong || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
                         {isSavingShelves && <p role="status" className="ww-shelf-help">Wait for this change to finish before editing your shelves.</p>}
                         {shelfError && <p role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
                         {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
