@@ -335,6 +335,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
+                        onKeyDown={event => {
+                            if (event.key !== 'Escape' || !searchQuery || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setSearchQuery('');
+                        }}
+                        aria-keyshortcuts={searchQuery ? 'Escape' : undefined}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
                         ref={notificationSearch}
