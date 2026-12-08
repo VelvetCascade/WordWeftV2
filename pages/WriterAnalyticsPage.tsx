@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../api/client';
 import type { Book, WriterAnalytics, WriterStoryAnalytics } from '../types';
 import { formatRate, normalizeDailyTrend } from '../utils/writerAnalytics';
-import { navigatePath } from '../utils/navigation';
+import { navigatePath, routePath } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/writer-experience.css';
 
 const nextChapterReachFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
@@ -41,6 +42,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const [unavailableStoryId, setUnavailableStoryId] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
     const storyPicker = React.useRef<HTMLSelectElement>(null);
+    useEffect(() => {
+        if (isLoading || selectedBookId || readHistoryState().wordWeftAnalyticsFocusPicker !== true) return;
+        updateHistoryState({ wordWeftAnalyticsFocusPicker: undefined });
+        const active = document.activeElement;
+        if (active === document.body || active?.id === "ww-story-statistics-heading") {
+            storyPicker.current?.focus({ preventScroll: true });
+        }
+    }, [isLoading, selectedBookId]);
     const refreshButton = React.useRef<HTMLButtonElement>(null);
     const storyListRetryButton = React.useRef<HTMLButtonElement>(null);
     const storyListFocusRecovery = React.useRef<string | null>(null);
@@ -166,7 +175,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             <header className="ww-analytics-header">
                 <div>
                     <span>Reader growth</span>
-                    <h1>Story statistics</h1>
+                    <h1 id="ww-story-statistics-heading">Story statistics</h1>
                     <p>Where readers spend time with your work.</p>
                 </div>
                 <label>
@@ -203,7 +212,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 <section className="ww-analytics-empty" role="status">
                     <h2>Statistics are unavailable for this story.</h2>
                     <p>You can still view statistics for your other stories.</p>
-                    <button type="button" onClick={() => { const params = new URLSearchParams(window.location.search); params.delete('book'); navigatePath(`/write/analytics${params.size ? `?${params}` : ''}`); }}>View all stories</button>
+                    <button type="button" onClick={event => {
+                        const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+                        const params = new URLSearchParams(window.location.search);
+                        params.delete('book');
+                        const destination = `/write/analytics${params.size ? `?${params}` : ''}`;
+                        navigatePath(destination);
+                        if (keyboard && routePath() === destination) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
+                    }}>View all stories</button>
                 </section>
             ) : !isLoading && !error && storyOptions.length === 0 ? (
                 <section className="ww-analytics-empty">
