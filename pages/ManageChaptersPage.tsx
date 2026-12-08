@@ -74,6 +74,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
     const [ageRating, setAgeRating] = useState<AgeRating>(book.ageRating || 'ALL_AGES');
     const [contentWarnings, setContentWarnings] = useState<ContentWarning[]>(book.contentWarnings || []);
+    const contentNoteLimit = 1000;
+    const [notePasteWarning, setNotePasteWarning] = useState(false);
     const [customDisclaimer, setCustomDisclaimer] = useState(book.customDisclaimer || '');
     const [isSaving, setIsSaving] = useState(false);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
@@ -130,6 +132,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setAgeRating(book.ageRating || 'ALL_AGES');
             setContentWarnings(book.contentWarnings || []);
             setCustomDisclaimer(book.customDisclaimer || '');
+            setNotePasteWarning(false);
             setIsAIGenerated(book.isAIGenerated || false);
             setSaveError('');
             setIsSaving(false);
@@ -359,7 +362,19 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 {(['VIOLENCE','GORE','STRONG_LANGUAGE','SEXUAL_CONTENT','ABUSE','SELF_HARM','SUBSTANCE_USE','GRIEF','DISCRIMINATION','OTHER'] as ContentWarning[]).map(w => <button key={w} type="button" aria-pressed={contentWarnings.includes(w)} onClick={() => setContentWarnings(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])} className={`px-3 py-1 rounded-full text-xs ${contentWarnings.includes(w) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt'}`}>{w.replaceAll('_',' ')}</button>)}
                             </div>
                             <label htmlFor="story-details-note" className="block text-sm font-bold mt-4 mb-1 dark:text-dark-text-body">Author’s content note</label>
-                            <textarea id="story-details-note" value={customDisclaimer} onChange={e => setCustomDisclaimer(e.target.value)} maxLength={1000} rows={3} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" placeholder="Optional context for readers" />
+                            <textarea id="story-details-note" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-limit story-details-note-paste' : 'story-details-note-limit'} onChange={event => {
+                                setCustomDisclaimer(event.target.value);
+                                setNotePasteWarning(false);
+                            }} onPaste={event => {
+                                const field = event.currentTarget;
+                                const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                const exceeds = field.value.length - selected + pasted.length > contentNoteLimit;
+                                setNotePasteWarning(exceeds);
+                                if (exceeds) event.preventDefault();
+                            }} maxLength={contentNoteLimit} rows={3} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" placeholder="Optional context for readers" />
+                            <p id="story-details-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
+                            {notePasteWarning && <p id="story-details-note-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten what you copied or make room in the content note first.</p>}
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
                             <label htmlFor="editIsAIGenerated" className="flex items-center cursor-pointer py-2">
