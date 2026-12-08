@@ -230,7 +230,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                             setReplyError('');
                                             setIsReplying(false);
                                         }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">Cancel</button>
-                                        <button type="submit" disabled={isReplySending || !replyContent.trim()} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
+                                        <button type="submit" disabled={!replyContent.trim()} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
                                     </div>
                                 </div>
                             </div>
