@@ -1504,7 +1504,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 >
                     <div className="reader-toc-header">
                         <div>
-                            <span>{book.title}</span>
+                            <span className="block [overflow-wrap:anywhere]">{book.title}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
                             <p>{savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters} finished`} · {book.chapters.length > 12
                                 ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {currentChapterIndex + 1}</button>
