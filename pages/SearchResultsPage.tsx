@@ -304,9 +304,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         }}>Try again</button>
                     </div>
                 ) : isLoading && loadingPage === 0 ? (
-                    <div className="search-results-loading">
-                        <div className="search-overlay-spinner" />
-                        <p>Searching for "{query}"...</p>
+                    <div className="search-results-loading" role="status">
+                        <div className="search-overlay-spinner" aria-hidden="true" />
+                        <p className="max-w-full [overflow-wrap:anywhere]">Searching for "{query}"...</p>
                     </div>
                 ) : (
                     <>
