@@ -22,6 +22,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const resetInFlight = useRef(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const newPasswordInput = useRef<HTMLInputElement>(null);
@@ -58,7 +59,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isLoading || expiredLink) return;
+        if (resetInFlight.current || expiredLink) return;
         setError(null);
 
         if (!validatePassword(newPassword)) {
@@ -74,6 +75,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
         setShowNewPassword(false);
         setShowConfirmPassword(false);
+        resetInFlight.current = true;
         setIsLoading(true);
         try {
             await api.resetPassword(token, newPassword);
@@ -85,6 +87,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             }
             setError(err.message || 'Failed to reset password. The link may have expired.');
         } finally {
+            resetInFlight.current = false;
             setIsLoading(false);
         }
     };
@@ -230,8 +233,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
                                 <button
                                     type="submit"
-                                    disabled={isLoading}
-                                    className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100"
+                                    aria-disabled={isLoading || undefined}
+                                    aria-busy={isLoading || undefined}
+                                    className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:bg-gray-400 aria-disabled:scale-100 aria-disabled:cursor-wait"
                                 >
                                     {isLoading ? 'Resetting...' : 'Reset Password'}
                                 </button>
