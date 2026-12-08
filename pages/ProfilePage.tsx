@@ -91,6 +91,16 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const portfolioHeading = useRef<HTMLHeadingElement>(null);
     const portfolioRetryButton = useRef<HTMLButtonElement>(null);
     const retryOwner = useRef<string | null>(null);
+    const readingHeading = useRef<HTMLHeadingElement>(null);
+    const readerRetryButton = useRef<HTMLButtonElement>(null);
+    const readerRetryOwner = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (readerRetryOwner.current === null) return;
+        if (readerRetryOwner.current !== user.id) { readerRetryOwner.current = null; return; }
+        if (portfolioLoading) return;
+        readerRetryOwner.current = null;
+        if (profileLoadError && document.activeElement === readingHeading.current) readerRetryButton.current?.focus();
+    }, [portfolioLoading, profileLoadError, user.id]);
     useLayoutEffect(() => {
         if (retryOwner.current === null) return;
         if (retryOwner.current !== user.id) { retryOwner.current = null; return; }
@@ -175,10 +185,14 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                 </div>
             </header>
 
-            {profileLoadError && !writingProfile && <div role="alert" className="container mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm text-danger"><span>{profileLoadError}</span><button type="button" className="font-bold underline" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button></div>}
+            {profileLoadError && !writingProfile && <div role="alert" className="container mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm text-danger"><span>{profileLoadError}</span><button ref={readerRetryButton} type="button" className="font-bold underline" onClick={event => {
+                readerRetryOwner.current = event.detail === 0 && document.activeElement === event.currentTarget ? user.id : null;
+                if (readerRetryOwner.current !== null) readingHeading.current?.focus();
+                setLoadAttempt(attempt => attempt + 1);
+            }}>Retry</button></div>}
 
             <main className="container mx-auto px-4 py-10 sm:px-6">
-                <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading">Stories you choose to share</h2><p>Your reading history and chapter progress stay private. Visitors can see shelves you mark public and, if you turn on public reading statistics, totals like time spent reading.</p></div><a href={`/author/${encodeURIComponent(user.id)}`} className="font-semibold text-accent">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><button type="button" onClick={() => { window.location.hash = '/library'; }}>Open your library</button></div>}<p className="mt-4 text-sm">Your reading statistics are {user.publicReadingStats ? 'public' : 'private'}. <a href="/edit-profile?section=security" className="text-accent underline">Manage profile visibility</a>.</p></section>
+                <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading" ref={readingHeading} tabIndex={-1} className="focus-visible:!outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories you choose to share</h2><p>Your reading history and chapter progress stay private. Visitors can see shelves you mark public and, if you turn on public reading statistics, totals like time spent reading.</p></div><a href={`/author/${encodeURIComponent(user.id)}`} className="font-semibold text-accent">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><button type="button" onClick={() => { window.location.hash = '/library'; }}>Open your library</button></div>}<p className="mt-4 text-sm">Your reading statistics are {user.publicReadingStats ? 'public' : 'private'}. <a href="/edit-profile?section=security" className="text-accent underline">Manage profile visibility</a>.</p></section>
                 {writingProfile && <section aria-labelledby="portfolio-heading">
                     <div className="ww-profile-section-head">
                         <div><span>Written by you</span><h2 id="portfolio-heading" ref={portfolioHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your published work</h2><p>This is the work readers see when they visit your portfolio.</p></div>
