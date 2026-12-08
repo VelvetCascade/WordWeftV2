@@ -294,9 +294,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 </h1>
                                 {isOwnProfile ? <a href="/edit-profile" className="ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl transition-all">Edit profile</a> : <button
                                     onClick={handleFollowToggle}
-                                    disabled={isFollowLoading}
+                                    aria-disabled={isFollowLoading || undefined}
                                     aria-busy={isFollowLoading}
-                                    className={`ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 transition-all transform active:scale-95 flex-shrink-0 ${
+                                    className={`ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 transition-all transform active:scale-95 flex-shrink-0 aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
                                         author.isFollowing 
                                         ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-dark-border hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950 dark:hover:text-red-400'
                                         : 'bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl'
