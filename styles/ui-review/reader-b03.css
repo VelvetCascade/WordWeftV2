@@ -9,8 +9,8 @@
     background: var(--reader-panel-solid);
   }
 
-  /* Three theme choices need the full row to retain comfortable tap targets. */
-  html .reader-experience.reader-v2 .reader-setting-group:has(.reader-theme-options) {
+  /* Three choices need the full row to keep each label readable. */
+  html .reader-experience.reader-v2 .reader-setting-group:has(.reader-theme-options, .reader-width-options) {
     grid-column: 1 / -1;
   }
 
