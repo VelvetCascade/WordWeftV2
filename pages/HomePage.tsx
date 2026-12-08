@@ -353,6 +353,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const genreShelfRef = useRef<HTMLDivElement>(null);
   const [sortMode, setSortMode] = useState<'most_read' | 'most_viewed' | 'recent_update' | 'new'>('most_read');
   const [loadedSortMode, setLoadedSortMode] = useState(sortMode);
+  const shelfHeading = useRef<HTMLHeadingElement>(null);
   const [shelfSortAvailable, setShelfSortAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -453,8 +454,11 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       })}</div>
       {!!featuredArtwork.length && <details className="v2-artwork-credits"><summary>Artwork credits</summary><ul>{featuredArtwork.map(art => <li key={art.file}><a href={art.source} target="_blank" rel="noopener noreferrer">{art.title}</a><span>{art.artist}{art.date ? `, ${art.date}` : ''} · {art.genre}</span></li>)}</ul><p>The Metropolitan Museum of Art, Open Access. Public domain images (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0</a>).</p></details>}
     </section>}
-    {shelfSortAvailable && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div>
-      {loadError ? <div className="ww-section-retry" role="alert"><p>Couldn’t load “{requestedOrder}”. Still showing “{loadedOrder}”.</p><button type="button" className="v2-button secondary" onClick={() => setAttempt(value => value + 1)}>Retry sort</button></div>
+    {shelfSortAvailable && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading" ref={shelfHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div>
+      {loadError ? <div className="ww-section-retry" role="alert"><p>Couldn’t load “{requestedOrder}”. Still showing “{loadedOrder}”.</p><button type="button" className="v2-button secondary" onClick={event => {
+          if (event.detail === 0 && document.activeElement === event.currentTarget) shelfHeading.current?.focus();
+          setAttempt(value => value + 1);
+        }}>Retry sort</button></div>
         : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”. Still showing “{loadedOrder}”.</p>
         : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `All ${books.length === 1 ? '1 story' : `${books.length} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.` : `No stories are available for “${loadedOrder}”.`} Try another sort to see more.</p>}
       <div className="v2-shelf-grid" aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
