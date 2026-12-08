@@ -237,6 +237,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         reply?.closest('article')?.scrollIntoView({ block: 'center', behavior: 'instant' });
         reply?.focus({ preventScroll: true });
     }, [view, commentsLoading, linkedThread, inboxThreadKey, inboxBookId, inboxComments]);
+    const inboxHeading = useRef<HTMLHeadingElement>(null);
     const keepChosenInboxFocus = () => { positionedThread.current = inboxThreadKey; };
     useEffect(() => { setMovedReply(null); }, [replyScope]);
 
@@ -291,7 +292,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         <div className="ww-writer-dashboard" data-view={view}>
             <header className="ww-studio-pagehead">
                 <span className="ww-studio-eyebrow">{view === 'comments' ? 'Reader conversation' : 'Your writing'}</span>
-                <div><div><h1>{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p>{view === 'overview' ? `Welcome back, ${currentUser.name.split(' ')[0]}. Pick up your draft, or start something new.` : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
+                <div><div><h1 ref={view === 'comments' ? inboxHeading : undefined} tabIndex={view === 'comments' ? -1 : undefined} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-4">{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p>{view === 'overview' ? `Welcome back, ${currentUser.name.split(' ')[0]}. Pick up your draft, or start something new.` : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
             </header>
 
             {view === 'overview' && <>
@@ -311,7 +312,10 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     return <button key={value} data-writer-inbox-filter={value} aria-label={inboxLabels[value]} aria-describedby={`writer-inbox-count-${value}`} aria-pressed={inboxFilter===value} onClick={()=>{keepChosenInboxFocus();setInboxFilter(value);}}>{inboxLabels[value]} <small id={`writer-inbox-count-${value}`}><span aria-hidden="true">{badge}</span><span className="sr-only">{description}</span></small></button>;
                 })}</nav></div>
                 <p className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
-                {commentsError&&<div role="alert" className="ww-studio-alert">{commentsError}<button onClick={()=>setCommentsRefresh(value=>value+1)}>Try again</button></div>}
+                {commentsError&&<div role="alert" className="ww-studio-alert">{commentsError}<button type="button" onClick={event => {
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) inboxHeading.current?.focus();
+                    setCommentsRefresh(value => value + 1);
+                }}>Try again</button></div>}
                 {commentsLoading&&<p role="status">Loading reader conversations…</p>}
                 {inboxThread && !commentsLoading && resolvedConversationSource === commentsSourceKey && !linkedThread && <p role="status">{commentsError ? 'This conversation isn’t in the results loaded so far.' : 'This conversation is no longer available in your inbox. You can still browse your other conversations.'}</p>}
                 {movedReply?.scope === replyScope && inboxFilter === 'unanswered' && <div className="mb-4 rounded-lg border p-4">
