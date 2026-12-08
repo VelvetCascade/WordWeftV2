@@ -168,7 +168,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                 </div>
 
                                 <div className="ww-profile-actions flex shrink-0 gap-2 self-start">
-                                    <button type="button" onClick={() => { window.location.hash = '/edit-profile'; }} className="flex items-center gap-2 rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-gray-200 dark:bg-dark-surface-alt dark:hover:bg-dark-border"><Cog6ToothIcon className="h-4 w-4" /> Edit profile</button>
+                                    <a href="/edit-profile" className="flex items-center gap-2 rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-gray-200 dark:bg-dark-surface-alt dark:hover:bg-dark-border"><Cog6ToothIcon className="h-4 w-4" /> Edit profile</a>
                                     <button type="button" onClick={() => setIsShareOpen(true)} className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-primary"><ShareIcon className="h-4 w-4" /> Share profile</button>
                                 </div>
                             </div>
