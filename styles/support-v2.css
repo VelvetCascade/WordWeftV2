@@ -238,7 +238,7 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 .wv-hook-tags > div { display:flex; flex-wrap:wrap; gap:12px; font-size:11px; color:#636960; }
 .wv-hook-like { display:inline-flex; gap:7px; align-items:center; min-height:44px; min-width:44px; justify-content:center; padding:7px 10px; border-radius:7px; color:#636960; font-size:12px; }
 .wv-hook-like.is-liked { color:#a5403b; background:#f9eeeb; }
-.wv-hook-like:disabled { opacity:.5; }
+.wv-hook-like:disabled, .wv-hook-like[aria-disabled="true"] { opacity:.5; }
 .wv-hook-actions { display:flex; flex-wrap:wrap; gap:12px; }
 .wv-hook-keyboard { margin-top:14px; color:#636960; font-size:10px; }
 .wv-hook-error { display:flex; gap:20px; align-items:center; justify-content:space-between; margin-bottom:24px; }
