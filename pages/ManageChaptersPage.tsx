@@ -59,6 +59,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const titleInput = useRef<HTMLInputElement>(null);
     const [description, setDescription] = useState(book.description || '');
     const [summary, setSummary] = useState(book.summary || '');
+    const [summaryPasteWarning, setSummaryPasteWarning] = useState(false);
+    const summaryLimit = 200;
     const [tags, setTags] = useState((book.tags || []).join(', '));
     const [coverUrl, setCoverUrl] = useState(book.coverUrl);
     const [coverFileId, setCoverFileId] = useState<string | null>(book.coverFileId || null);
@@ -116,6 +118,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setTitleError(false);
             setDescription(book.description || '');
             setSummary(book.summary || '');
+            setSummaryPasteWarning(false);
             setTags((book.tags || []).join(', '));
             setDiscardDestination(null);
             setCoverUrl(book.coverUrl);
@@ -240,7 +243,19 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         />
                         <div>
                             <label htmlFor="story-details-summary" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Short introduction (optional)</label>
-                            <input id="story-details-summary" value={summary} maxLength={200} onChange={event => setSummary(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
+                            <input id="story-details-summary" value={summary} maxLength={summaryLimit} aria-describedby={summaryPasteWarning ? 'story-details-summary-limit story-details-summary-paste' : 'story-details-summary-limit'} onChange={event => {
+                                setSummary(event.target.value);
+                                setSummaryPasteWarning(false);
+                            }} onPaste={event => {
+                                const field = event.currentTarget;
+                                const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                const exceeds = field.value.length - selected + pasted.length > summaryLimit;
+                                setSummaryPasteWarning(exceeds);
+                                if (exceeds) event.preventDefault();
+                            }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
+                            <p id="story-details-summary-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{summary.length}/{summaryLimit} characters</p>
+                            {summaryPasteWarning && <p id="story-details-summary-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten what you copied or make room in the introduction first.</p>}
                         </div>
                         <div>
                             <label htmlFor="story-details-tags" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Tags (optional)</label>
