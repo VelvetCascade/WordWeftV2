@@ -9,6 +9,8 @@ import { useCommunitySession } from './CommunityShared';
 import { CommunityModal } from './CommunityShared';
 import { ResilientImage } from '../ResilientImage';
 
+const POST_TITLE_LIMIT = 140;
+
 interface Props { circles: Circle[]; directoryState?: 'loading' | 'ready' | 'error'; onRetryDirectory?: () => void; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost) => void }
 export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = 'ready', onRetryDirectory, initialCircleId, initialType = 'UPDATE', bookId, chapterId, editing, onClose, onSaved }) => {
   const { user } = useCommunitySession();
@@ -32,6 +34,11 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const [attachmentOption, setAttachmentOption] = useState(0);
   const attachmentSearch = useRef<HTMLInputElement>(null);
   const attachmentErrorId = useId();
+  const titleInputId = useId();
+  const titleLengthId = useId();
+  const titlePasteWarningId = useId();
+  const titleErrorId = useId();
+  const [titlePasteWarning, setTitlePasteWarning] = useState(false);
   const bodyLengthId = useId();
   const bodyLength = draft.body.trim().length;
   const bodyOverLimit = Math.max(0, bodyLength - 5000);
@@ -183,7 +190,24 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       </div>}
       {!editing && <><label className="community-field">Circle<select aria-label="Circle" aria-describedby={draftCircleBlocked ? draftCircleNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
       <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" aria-pressed={draft.type === type} data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={() => { if (!allowed.includes(type)) { setFormatHelp(type); return; } setFormatHelp(null); changeFormat(type); }}>{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p>{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={() => { changeFormat(formatHelp, circle.id); setFormatHelp(null); }}>Use {circle.name}</button>)}</div></div>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
-      <label className="community-field">Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}<input value={draft.title} maxLength={140} onChange={event => patch({ title: event.target.value })} aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'} />{errors.title && <small className="community-field-error">{errors.title}</small>}</label>
+      <div className="community-field">
+        <label htmlFor={titleInputId}>Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}</label>
+        <input id={titleInputId} value={draft.title} maxLength={POST_TITLE_LIMIT}
+          aria-describedby={[titleLengthId, titlePasteWarning && titlePasteWarningId, errors.title && titleErrorId].filter(Boolean).join(' ')}
+          aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'}
+          onChange={event => { setTitlePasteWarning(false); patch({ title: event.target.value }); }}
+          onPaste={event => {
+            const field = event.currentTarget;
+            const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+            const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+            const exceeds = field.value.length - selected + pasted.length > POST_TITLE_LIMIT;
+            setTitlePasteWarning(exceeds);
+            if (exceeds) event.preventDefault();
+          }} />
+        <small id={titleLengthId}>{draft.title.length}/{POST_TITLE_LIMIT} characters</small>
+        {titlePasteWarning && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten what you copied or make room in the title first.</small>}
+        {errors.title && <small id={titleErrorId} className="community-field-error">{errors.title}</small>}
+      </div>
       <label className="community-field">{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}<textarea rows={6} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={bodyLengthId} /><small id={bodyLengthId} role={bodyOverLimit ? 'status' : undefined}>{bodyLength.toLocaleString()}/5,000 · Plain text{bodyOverLimit ? ` · Shorten your post by ${bodyOverLimit.toLocaleString()} ${bodyOverLimit === 1 ? 'character' : 'characters'} before saving.` : ''}</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</label>
       {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={index === invalidPollOption ? pollOptionsErrorId : undefined} placeholder={`Option ${index + 1}`} onChange={event => patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) })} /></label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={event => {
         const options = draft.pollOptions!;
