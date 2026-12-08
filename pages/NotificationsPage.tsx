@@ -461,6 +461,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     {hasMore && (
                         <button
                             onClick={event => {
+                                if (isLoading) return;
                                 if (event.detail === 0) keyboardLoad.current = {
                                     previousIds: new Set(notifications.map(notice => notice.id)),
                                     trigger: event.currentTarget,
@@ -469,8 +470,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 };
                                 onLoadMore();
                             }}
-                            disabled={isLoading}
-                            className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
+                            aria-disabled={isLoading || undefined}
+                            aria-busy={isLoading}
+                            className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent aria-disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                         >
                             {isLoading ? 'Loading...' : loadMoreError ? 'Retry loading older notifications' : filtered.length ? 'Load more' : 'Load older notifications'}
                         </button>
