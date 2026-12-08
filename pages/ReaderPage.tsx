@@ -148,14 +148,14 @@ const CommentItem: React.FC<{
                         />
                     </div>
                     <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-baseline justify-between gap-2">
                             <a
                                 className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent"
                                 href={`/author/${encodeURIComponent(comment.user.id)}`}
                             >
-                                <span className="block truncate">{comment.user.name}</span>
+                                <span className="block [overflow-wrap:anywhere]">{comment.user.name}</span>
                             </a>
-                            <span className="text-[10px] text-gray-400">{readerCommentDate(comment.createdAt)}</span>
+                            <span className="shrink-0 whitespace-nowrap text-[10px] text-gray-400">{readerCommentDate(comment.createdAt)}</span>
                         </div>
                         {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
                         <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words text-start">{comment.content}</p>
