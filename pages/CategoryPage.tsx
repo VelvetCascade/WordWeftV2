@@ -516,7 +516,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div ref={loadMoreRef} className="flex min-h-28 flex-col items-center justify-center gap-3 py-8" aria-live={loadMoreFailed ? undefined : "polite"}>
             {loadMoreFailed && <p role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">More stories couldn’t be loaded. Your current results are still here.</p>}
             {hasMore ? (
-              <button type="button" onClick={event => void loadNextPage(event.detail === 0 ? event.currentTarget : undefined)} disabled={isLoadingMore} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 disabled:opacity-60 dark:bg-dark-surface">
+              <button type="button" onClick={event => void loadNextPage(event.detail === 0 ? event.currentTarget : undefined)} aria-disabled={isLoadingMore || undefined} aria-busy={isLoadingMore || undefined} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 aria-disabled:opacity-60 aria-disabled:cursor-wait focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 dark:bg-dark-surface">
                 {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : 'Load more stories'}
               </button>
             ) : (
