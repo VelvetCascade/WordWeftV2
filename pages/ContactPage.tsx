@@ -233,6 +233,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             </fieldset>
                             {sendErrorText && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
                             <button type="submit" onClick={event => {
+                                if (isSubmitting) { event.preventDefault(); return; }
                                 const active = document.activeElement;
                                 // Do not send a support message from Enter in another form field.
                                 if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form
@@ -241,7 +242,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                     return;
                                 }
                                 keyboardSubmit.current = event.detail === 0;
-                            }} disabled={isSubmitting || messageTooLong} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
+                            }} disabled={messageTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
                         </form>}
                     </section>
                 </div>
