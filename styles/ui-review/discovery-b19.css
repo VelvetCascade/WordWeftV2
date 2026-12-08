@@ -17,3 +17,10 @@
     min-width: 0;
     overflow-wrap: anywhere;
 }
+
+/* Keep posting-rule links readable beside their list numbers on circle pages. */
+.ww-app .community-page .community-compact-rules .community-rules li > p,
+.ww-app .community-page .community-right .community-rules li > p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
