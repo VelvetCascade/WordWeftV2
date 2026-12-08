@@ -490,7 +490,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <div className="flex flex-col items-center justify-center py-20 bg-gray-50 dark:bg-dark-surface rounded-3xl border-2 border-dashed border-gray-200 dark:border-dark-border">
                                 <QuillIcon className="w-12 h-12 text-gray-300 dark:text-dark-border mb-4" />
                                 <p className="font-sans font-semibold text-text-body dark:text-dark-text-body text-lg mb-1">{page > 1 ? 'No stories on this page' : 'No published works yet'}</p>
-                                <p className="text-sm text-gray-400 dark:text-gray-500">{page > 1 ? <a href={authorPath(author.id)}>Return to the first page of this portfolio.</a> : "Explore this member’s public shelves or community activity."}</p>
+                                <p className="text-sm text-text-body dark:text-dark-text-body">{page > 1 ? <a href={authorPath(author.id)}>Return to the first page of this portfolio.</a> : "Explore this member’s public shelves or community activity."}</p>
                             </div>
                         )}
                         {(page > 1 || (!booksLoading && !booksLoadError && hasNextPage)) && <nav className="seo-pagination" aria-label="Published stories pagination">
