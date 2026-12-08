@@ -21,6 +21,18 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const loadedPages = useRef(0);
   const restoration = useRef(isCurrentHistoryTraversal() ? readHistoryState().wordWeftCommunityPages : null);
   const feed = useRef<HTMLDivElement>(null);
+  const initialRetryGeneration = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (loading || initialRetryGeneration.current === null) return;
+    const requestedGeneration = initialRetryGeneration.current;
+    initialRetryGeneration.current = null;
+    const element = feed.current;
+    if (requestedGeneration !== generation.current || !element || document.activeElement !== element) return;
+    const target = error
+      ? element.querySelector<HTMLElement>(':scope > .community-error > button')
+      : element.querySelector<HTMLElement>(':scope > .community-post .community-post-title a, :scope > .community-post .community-warning-gate button, :scope > .community-post .community-post-actions a');
+    target?.focus();
+  }, [loading, error, posts]);
   const renderedPosts = useRef(posts);
   const pendingMoreFocus = useRef<{ index: number; trigger: HTMLButtonElement; generation: number } | null>(null);
   useLayoutEffect(() => {
@@ -124,11 +136,18 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     setPosts(previous => previous.filter(post => post.id !== id));
   };
   if (restricted) return <CommunityEmpty title="Make this space your own">Sign in to see {mode === 'following' ? 'the writers you follow' : mode === 'saved' ? 'your saved conversations' : 'your joined circles'}.<button className="community-button primary" onClick={requireAuth}>Sign in to continue</button></CommunityEmpty>;
-  return <div ref={feed} className="community-feed" aria-busy={loading || loadingMore}>
+  return <div ref={feed} role="region" aria-label="Community conversations" tabIndex={-1} className="community-feed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-busy={loading || loadingMore}>
     {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
         ? previous.map(item => item.id === updated.id ? updated : item)
         : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'The next chapter is still being written.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? 'Save a post to find it here later.' : mode === 'following' ? 'Follow readers and writers from their profiles to see their updates here.' : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
-    {error && <CommunityError message={error} onRetry={cursor ? () => void loadMore() : () => setRetry(value => value + 1)} />}
+    {error && <CommunityError message={error} onRetry={event => {
+      if (cursor) { void loadMore(); return; }
+      if (event.detail === 0 && document.activeElement === event.currentTarget) {
+        initialRetryGeneration.current = generation.current + 1;
+        feed.current?.focus({ preventScroll: true });
+      }
+      setRetry(value => value + 1);
+    }} />}
     {cursor && !error && <button className="community-button community-load-more" disabled={loadingMore} onClick={event => void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}>{loadingMore ? 'Loading conversations…' : 'More conversations'}</button>}
   </div>;
 };
