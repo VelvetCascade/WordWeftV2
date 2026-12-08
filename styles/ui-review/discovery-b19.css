@@ -10,3 +10,10 @@
         overflow-y: auto;
     }
 }
+
+/* Keep long URLs in circle descriptions and rules readable in the detail sidebar. */
+.ww-app .community-post-page .community-detail-context > p:not(.community-eyebrow),
+.ww-app .community-post-page .community-detail-context .community-rules li > p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
