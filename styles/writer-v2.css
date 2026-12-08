@@ -494,7 +494,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-writer-v2 .ww-funnel-table tbody th > small { float: left; width: 30px; }
 .ww-writer-v2 .ww-funnel-table td:last-child { white-space: normal; line-height: 1.6; }
 .ww-writer-v2 .ww-funnel-chapter { display: block; margin-left: 38px; min-width: 0; }
-.ww-writer-v2 .ww-funnel-chapter strong, .ww-writer-v2 .ww-funnel-story { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ww-writer-v2 .ww-funnel-chapter strong, .ww-writer-v2 .ww-funnel-story { display: block; white-space: normal; overflow-wrap: anywhere; }
 .ww-writer-v2 .ww-funnel-story { margin-top: 5px; color: var(--studio-muted) !important; font-size: 11px; font-weight: 400; }
 @media (max-width:720px) { .ww-writer-v2 .ww-analytics-side { grid-template-columns: 1fr; } }
 .ww-app .ww-writer-v2 .ww-studio-stories > header h2 { font-family: Rubik,sans-serif !important; font-weight: 650 !important; }
