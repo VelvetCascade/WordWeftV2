@@ -51,6 +51,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const genreSearchInput = useRef<HTMLInputElement>(null);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
+    const [notePasteWarning, setNotePasteWarning] = useState(false);
+    const contentNoteLimit = 1000;
     const [titlePasteWarning, setTitlePasteWarning] = useState(false);
     const [customFormatError, setCustomFormatError] = useState(false);
     const customFormatInput = useRef<HTMLInputElement>(null);
@@ -303,7 +305,16 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="customDisclaimer">Author’s content note <span className="text-text-body dark:text-dark-text-body">(optional)</span></label>
-                                <textarea id="customDisclaimer" rows={3} maxLength={1000} value={customDisclaimer} onChange={e => setCustomDisclaimer(e.target.value)} placeholder="Add context without spoiling the story." />
+                                <textarea id="customDisclaimer" rows={3} maxLength={contentNoteLimit} value={customDisclaimer} aria-describedby={notePasteWarning ? 'content-note-limit content-note-paste' : 'content-note-limit'} onChange={event => { setNotePasteWarning(false); setCustomDisclaimer(event.target.value); }} onPaste={event => {
+                                    const field = event.currentTarget;
+                                    const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                                    const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                    const exceeds = field.value.length - selected + pasted.length > contentNoteLimit;
+                                    setNotePasteWarning(exceeds);
+                                    if (exceeds) event.preventDefault();
+                                }} placeholder="Add context without spoiling the story." />
+                                <p id="content-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
+                                {notePasteWarning && <p id="content-note-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your content note first.</p>}
                             </div>
                         </section>
                     </div>
