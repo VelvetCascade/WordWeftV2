@@ -217,6 +217,7 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 .wv-catalog-skeleton span { display:block; width:90%; height:15px; margin-top:16px; border-radius:4px; background:#e9ece6; }
 .wv-catalog-skeleton span + span { width:65%; height:9px; margin-top:10px; }
 .wv-public-catalog .wv-empty > svg { margin-bottom:22px; color:#28675e; }
+.dark .wv-public-catalog .wv-empty > svg { color:var(--ww-brand); }
 .wv-hook-header { display:flex; justify-content:space-between; gap:30px; align-items:end; }
 .wv-hook-header > .wv-button { flex-shrink:0; margin-bottom:5px; }
 .wv-hook-card { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr); gap:50px; align-items:start; padding-top:8px; scroll-margin-top:112px; }
