@@ -3,7 +3,8 @@
 .ww-manage-chapter-filters label:first-child { flex: 1; min-width: 200px; }
 .ww-manage-chapter-filters input, .ww-manage-chapter-filters select { color: inherit; background: var(--studio-paper, var(--ww-paper, transparent)); border: 1px solid var(--studio-line, var(--ww-line, #938a7338)); border-radius: .5rem; min-height: 44px; padding: .65rem .8rem; }
 .ww-manage-chapter-filters input { width: 100%; }
-.ww-analytics-feedback { min-height: 3rem; margin: 1rem 0; }
+.ww-analytics-feedback { grid-column: 1 / -1; margin: 1rem 0; }
+.ww-analytics-feedback:empty { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); }
 .ww-analytics-feedback button { text-decoration: underline; margin-left: 1rem; }
 .ww-analytics-refresh { border: 1px solid var(--studio-line, var(--ww-line, #938a7350)); border-radius: .5rem; padding: .65rem .9rem; min-height: 44px; }
 .ww-studio-recent-thought { padding: 1rem 0; border-top: 1px solid var(--studio-line, var(--ww-line, #938a7330)); }
