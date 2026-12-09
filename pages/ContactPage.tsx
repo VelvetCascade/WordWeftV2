@@ -57,8 +57,19 @@ const categories = [
     ['general', 'General support'], ['safety', 'Safety & abuse report'], ['copyright', 'Copyright / IP complaint'], ['privacy', 'Privacy request'], ['appeal', 'Appeal'], ['business', 'Business & partnerships'], ['legal', 'Legal request'], ['feedback', 'Feedback & suggestions'], ['other', 'Other'],
 ] as const;
 
+const SUPPORT_EMAIL = 'wordweftstudio@gmail.com';
+
 export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void }> = ({ currentUser, onSignIn }) => {
     const { trackEvent } = useAnalytics();
+    const [emailCopyStatus, setEmailCopyStatus] = useState<'idle' | 'copied' | 'unavailable'>('idle');
+    const copySupportEmail = async () => {
+        try {
+            await navigator.clipboard.writeText(SUPPORT_EMAIL);
+            setEmailCopyStatus('copied');
+        } catch {
+            setEmailCopyStatus('unavailable');
+        }
+    };
     const noteHeading = useRef<HTMLHeadingElement>(null);
     const helpSearch = useRef<HTMLInputElement>(null);
     const jumpToNote = () => {
@@ -215,7 +226,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
                         <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty" role="status"><h3>No matching help topics</h3><p>Try another word, or send us a note.</p><button type="button" className="wv-button" onClick={() => { setQuery(''); helpSearch.current?.focus(); }}>Clear search</button></div>}</div>
-                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</a><p>Include your username and a story or chapter link where relevant.</p></div></aside>
+                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p><button type="button" className="wv-button mt-3" onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p>Couldn’t copy automatically. You can select and copy the address above.</p> : null}</div></div></aside>
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>
                     <section className="wv-contact-form" aria-labelledby="help-note">
