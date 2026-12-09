@@ -185,10 +185,10 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                 <span aria-hidden="true" className="inline-grid h-12 w-12 shrink-0">
                     <ResilientImage src={review.user.avatarUrl} fallbackLabel={review.user.name} className="h-12 w-12 rounded-full" />
                 </span>
-                <div className="flex-1">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1">
+                <div className="flex-1 min-w-0">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3 mb-1">
                         <h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">
-                            <a className="ww-review-profile-link hover:text-accent" href={`/author/${encodeURIComponent(review.user.id)}`}>
+                            <a className="ww-review-profile-link [overflow-wrap:anywhere] hover:text-accent" href={`/author/${encodeURIComponent(review.user.id)}`}>
                                 {review.user.name}
                             </a>
                         </h4>
