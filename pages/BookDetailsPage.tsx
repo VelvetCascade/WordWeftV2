@@ -126,7 +126,7 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
                     </a>
                     <span className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(reply.timestamp) ?? 'Date unavailable'}</span>
                 </div>
-                <p className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap">{reply.content}</p>
+                <p className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere]">{reply.content}</p>
             </div>
         ))}
     </div>
