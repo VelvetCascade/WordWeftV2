@@ -64,13 +64,14 @@ const InputField: React.FC<{
     min?: string;
     max?: string;
     helpText?: string;
+    inputRef?: React.Ref<HTMLInputElement>;
     onFocus?: () => void;
     onBlur?: () => void;
     children?: React.ReactNode;
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, min, max, helpText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => (
+}> = ({ id, label, type, placeholder, value, onChange, required = true, min, max, helpText, inputRef, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => (
     <div className="ww-account-field relative">
         <label htmlFor={id} className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
             {label}
@@ -78,6 +79,7 @@ const InputField: React.FC<{
         {children}
         <div className="relative">
             <input
+                ref={inputRef}
                 type={showToggle ? (isPasswordVisible ? 'text' : 'password') : type}
                 id={id}
                 placeholder={placeholder}
@@ -156,6 +158,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         });
     };
     const [otp, setOtp] = useState('');
+    const otpInput = useRef<HTMLInputElement>(null);
     const [otpResendCooldown, setOtpResendCooldown] = useState(0);
     const otpResendAt = useRef(0);
     const [resendingOtp, setResendingOtp] = useState(false);
@@ -498,7 +501,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         }
     };
 
-    const handleResendOtp = async () => {
+    const handleResendOtp = async (focusTrigger: HTMLButtonElement | null) => {
         if (otpResendCooldown > 0 || resendingOtp || isLoading) return;
         const oldCode = otp;
         setResendingOtp(true);
@@ -508,6 +511,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
            const msg = await api.resendOtp(email);
            setOtp(current => current === oldCode ? '' : current);
            setSuccessMsg(msg);
+           if (focusTrigger && document.activeElement === focusTrigger) otpInput.current?.focus();
            startOtpResendCooldown();
         } catch (err: any) {
            setError(getFriendlyError(err));
@@ -679,6 +683,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 <div className="w-full flex justify-center mb-4">
                                      <InputField
                                         id="otp"
+                                        inputRef={otpInput}
                                         label="Verification Code"
                                         type="text"
                                         placeholder="······"
@@ -693,9 +698,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 </div>
                                 <button
                                     type="button"
-                                    disabled={otpResendCooldown > 0 || isLoading || resendingOtp}
+                                    disabled={otpResendCooldown > 0 || isLoading}
+                                    aria-disabled={resendingOtp || undefined}
                                     aria-busy={resendingOtp}
-                                    onClick={handleResendOtp}
+                                    onClick={event => void handleResendOtp(event.detail === 0 ? event.currentTarget : null)}
                                     className={`text-sm font-semibold transition-colors ${otpResendCooldown > 0 || resendingOtp ? 'text-gray-500 cursor-not-allowed' : 'text-accent hover:underline'}`}
                                 >
                                     {resendingOtp ? 'Sending a new code…' : otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown}s` : 'Resend Code'}
