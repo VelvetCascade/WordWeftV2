@@ -15,9 +15,9 @@ const challengeProgressLabel = (challenge: ReadingChallenge) => {
             ? `${challenge.progress.toLocaleString()} of ${target} estimated reading ${challenge.target === 1 ? 'minute' : 'minutes'}`
             : `Goal: ${target} estimated reading ${challenge.target === 1 ? 'minute' : 'minutes'}`;
     }
-    if (challenge.joined) return challengeStatusLabel(challenge);
     const unit = challenge.metric === 'chapters' ? 'chapter' : 'book';
-    return `Goal: ${challenge.target.toLocaleString()} ${challenge.target === 1 ? unit : `${unit}s`}`;
+    const goal = `${challenge.target.toLocaleString()} ${challenge.target === 1 ? unit : `${unit}s`}`;
+    return challenge.joined ? `${challenge.progress.toLocaleString()} of ${goal}` : `Goal: ${goal}`;
 };
 
 const eventTimingAt = (event: GenreEvent, now: number): GenreEvent['timing'] => {
