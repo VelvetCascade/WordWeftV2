@@ -169,6 +169,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     }, [ownedBooks, storyOptions]);
 
     const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
+    const selectedStory = !storyUnavailable && selectedBookId
+        ? storyOptions.find(story => story.bookId === selectedBookId)
+        : undefined;
+    const selectedStoryLabel = selectedStory
+        ? storyOptionLabels.get(selectedStory.bookId) || selectedStory.title
+        : '';
 
     return (
         <div className="ww-writer-analytics" aria-busy={isLoading}>
@@ -176,7 +182,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 <div>
                     <span>Reader growth</span>
                     <h1 id="ww-story-statistics-heading">Story statistics</h1>
-                    <p>Where readers spend time with your work.</p>
+                    <p className="[overflow-wrap:anywhere]">{selectedStoryLabel ? <>Statistics for “{selectedStoryLabel}”.</> : 'Where readers spend time with your work.'}</p>
                 </div>
                 <label>
                     Story
