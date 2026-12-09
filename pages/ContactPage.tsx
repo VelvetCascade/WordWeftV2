@@ -257,7 +257,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                     return;
                                 }
                                 keyboardSubmit.current = event.detail === 0;
-                            }} disabled={messageTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : 'All fields are required. Your message is sent to the WordWeft support team.'}</p>
+                            }} disabled={messageTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                         </form>}
                     </section>
                 </div>
