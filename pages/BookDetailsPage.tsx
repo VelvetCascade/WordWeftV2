@@ -143,15 +143,30 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const [replyError, setReplyError] = useState('');
     const replyInFlight = useRef(false);
     const replyTrigger = useRef<HTMLButtonElement>(null);
+    const [replyPosted, setReplyPosted] = useState(false);
+    const replyKeyboardSubmit = useRef(false);
+    const restoreReplyFocus = useRef<Element | null>(null);
+    useEffect(() => {
+        const previous = restoreReplyFocus.current;
+        if (isReplySending || isReplying || !previous) return;
+        restoreReplyFocus.current = null;
+        if (document.activeElement === document.body || document.activeElement === previous) {
+            replyTrigger.current?.focus();
+        }
+    }, [isReplying, isReplySending]);
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!replyContent.trim() || replyInFlight.current) return;
+        const submitTrigger = replyKeyboardSubmit.current ? document.activeElement : null;
+        replyKeyboardSubmit.current = false;
         replyInFlight.current = true;
         setIsReplySending(true);
         setReplyError('');
         try {
             await onReply(review.id, replyContent);
+            if (submitTrigger && document.activeElement === submitTrigger) restoreReplyFocus.current = submitTrigger;
+            setReplyPosted(true);
             setReplyContent('');
             setIsReplying(false);
             setAreRepliesExpanded(true);
@@ -189,7 +204,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             <button
                                 ref={replyTrigger}
                                 disabled={isReplySending}
-                                onClick={() => { setReplyError(''); setIsReplying(!isReplying); }}
+                                onClick={() => { setReplyError(''); setReplyPosted(false); setIsReplying(!isReplying); }}
                                 className="text-sm font-semibold text-gray-500 hover:text-accent dark:text-gray-400 dark:hover:text-accent flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 <ArrowUturnLeftIcon className="w-4 h-4" /> Reply
@@ -208,6 +223,8 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             </button>
                         )}
                     </div>
+
+                    {replyPosted && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Reply posted.</p>}
 
                     {isReplying && (
                         <form onSubmit={handleSubmitReply} className="mt-4 animate-slide-in-bottom">
@@ -230,7 +247,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                             setReplyError('');
                                             setIsReplying(false);
                                         }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">Cancel</button>
-                                        <button type="submit" disabled={!replyContent.trim()} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
+                                        <button type="submit" onClick={event => { replyKeyboardSubmit.current = event.detail === 0; }} disabled={!replyContent.trim()} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
                                     </div>
                                 </div>
                             </div>
