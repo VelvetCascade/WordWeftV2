@@ -146,6 +146,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     });
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const passwordInput = useRef<HTMLInputElement>(null);
+    const [showPasswordRequirementsError, setShowPasswordRequirementsError] = useState(false);
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPasswordMismatch, setShowPasswordMismatch] = useState(false);
     const confirmationPasswordInput = useRef<HTMLInputElement>(null);
@@ -404,6 +406,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         const hasSpecial = /[@$!%*?&]/.test(pw);
         return hasLength && hasUpper && hasLower && hasNumber && hasSpecial;
     };
+    const passwordRequirementsError = view === 'signup' && showPasswordRequirementsError && !validatePassword(password);
 
     const getFriendlyError = (err: any): string => {
         const msg = err?.message || '';
@@ -435,7 +438,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         keyboardSubmit.current = false;
         setError(null);
         setSuccessMsg(null);
-        if (view === 'signup' && validatePassword(password) && password !== confirmPassword) {
+        if (view === 'signup' && !validatePassword(password)) {
+            setShowPasswordRequirementsError(true);
+            setShowPasswordMismatch(false);
+            passwordInput.current?.focus();
+            return;
+        }
+        setShowPasswordRequirementsError(false);
+        if (view === 'signup' && password !== confirmPassword) {
             setShowPasswordMismatch(true);
             confirmationPasswordInput.current?.focus();
             return;
@@ -458,9 +468,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 }
             } else if (view === 'signup') {
                 // Signup Validations
-                if (!validatePassword(password)) {
-                    throw new Error("Password does not meet the requirements.");
-                }
                 if (!birthday) {
                     showBirthdayError("Birthday is required.");
                     return;
@@ -588,6 +595,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     });
 
     const resetForm = (newView: 'login' | 'signup' | 'forgot') => {
+        setShowPasswordRequirementsError(false);
         setShowPasswordMismatch(false);
         setView(newView);
         setResetRequestedEmail(null);
@@ -724,6 +732,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         {(view === 'login' || view === 'signup') && (
                             <InputField
                                 id="password"
+                                inputRef={passwordInput}
+                                errorText={passwordRequirementsError ? 'Password does not meet the requirements.' : undefined}
                                 label="Password"
                                 type="password"
                                 placeholder={view === 'login' ? "••••••••" : "Create a password"}
@@ -736,7 +746,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 isPasswordVisible={showPassword}
                                 onToggleVisibility={() => setShowPassword(!showPassword)}
                             >
-                                <PasswordRequirements password={password} isVisible={isPasswordFocused && view === 'signup'} />
+                                <PasswordRequirements password={password} isVisible={view === 'signup' && (isPasswordFocused || passwordRequirementsError)} />
                             </InputField>
                         )}
 
