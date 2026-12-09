@@ -6,7 +6,7 @@ import { navigatePath, routePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/writer-experience.css';
 
-const nextChapterReachFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+const oneDecimalPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 
 const EMPTY_ANALYTICS: WriterAnalytics = {
     summary: {
@@ -283,7 +283,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{row.reachedReaders}</td>
                                                     <td>{row.views}</td>
                                                     <td>{row.reachedReaders > 0 ? formatRate(row.completionRate) : '—'}</td>
-                                                    <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) && Number.isFinite(row.continuationRate) ? nextChapterReachFormat.format(row.continuationRate / 100) : '—'}</td>
+                                                    <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) && Number.isFinite(row.continuationRate) ? oneDecimalPercent.format(row.continuationRate / 100) : '—'}</td>
                                                     <td>{row.likes} {row.likes === 1 ? 'like' : 'likes'} · {row.comments} {row.comments === 1 ? 'comment' : 'comments'}</td>
                                                 </tr>
                                             ))}
@@ -306,7 +306,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             <section className="ww-analytics-panel ww-engagement-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Engagement</span><h2>Story response</h2></div></div>
                                 <div>
-                                    <strong>{analytics.summary.uniqueReaders > 0 ? `${analytics.summary.averageCompletion.toFixed(0)}%` : '—'}</strong>
+                                    <strong>{analytics.summary.uniqueReaders > 0 ? oneDecimalPercent.format(analytics.summary.averageCompletion / 100) : '—'}</strong>
                                     <span>average completion</span>
                                     {analytics.summary.uniqueReaders === 0 && <small>No recorded readers yet.</small>}
                                 </div>
