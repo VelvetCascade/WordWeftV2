@@ -116,7 +116,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         confirmationHeading.current?.scrollIntoView({ block: 'center' });
     }, [submitted, receiptKey, receiptViewer]);
     const [incidentId] = useState(latestSupportIncident);
-    const [includeIncident, setIncludeIncident] = useState(false);
+    const [includeIncident, setIncludeIncident] = useState(() =>
+        Boolean(currentUser && incidentId && initialDraft?.includedIncidentId === incidentId));
     const [error, setError] = useState<string | null>(null);
     const sendErrorText = error || (receipt === 'failed' ? 'Your message wasn’t sent. Your draft is still here. Try again.' : null);
     const sendErrorRef = useRef<HTMLParagraphElement>(null);
@@ -138,8 +139,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const messageTooLong = messageToSend.length > MESSAGE_LIMIT;
     useEffect(() => {
         if (window.location.pathname !== '/contact' || submitted) return;
-        updateHistoryState({ wordWeftContact: { userId: currentUser?.id || 'guest', query, formData } });
-    }, [currentUser?.id, query, formData, submitted]);
+        updateHistoryState({ wordWeftContact: {
+            userId: currentUser?.id || 'guest', query, formData,
+            includedIncidentId: currentUser && includeIncident && incidentId ? incidentId : undefined,
+        } });
+    }, [currentUser?.id, query, formData, submitted, includeIncident, incidentId]);
     const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         setFormData(previous => ({ ...previous, [event.target.name]: event.target.value }));
         if (event.target.name === 'name') setNameError('');
