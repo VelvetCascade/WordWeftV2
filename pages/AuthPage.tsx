@@ -84,7 +84,7 @@ const InputField: React.FC<{
                 className={`w-full h-11 px-4 ${showToggle ? 'pr-16' : ''} rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich`}
                 required={required}
                 minLength={id === 'username' ? 3 : undefined}
-                maxLength={id === 'username' ? 20 : id === 'email' ? 50 : id === 'otp' ? 6 : id.toLowerCase().includes('password') ? 64 : undefined}
+                maxLength={id === 'username' ? 20 : id === 'email' ? 50 : id.toLowerCase().includes('password') ? 64 : undefined}
                 autoComplete={id === 'email' ? 'email' : id === 'username' ? 'username' : id === 'otp' ? 'one-time-code' : id === 'confirmPassword' ? 'new-password' : undefined}
                 inputMode={id === 'otp' ? 'numeric' : undefined}
                 value={value}
@@ -672,6 +672,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         placeholder="······"
                                         value={otp}
                                         onChange={(e) => {
+                                            // Strip code separators before applying the six-digit limit.
                                             const val = e.target.value.replace(/\D/g, '').substring(0, 6);
                                             setOtp(val);
                                         }}
