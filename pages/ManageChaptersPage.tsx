@@ -70,6 +70,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [genres, setGenres] = useState<string[]>(book.genres || []);
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [genreSearch, setGenreSearch] = useState('');
+    const genreSearchInput = useRef<HTMLInputElement>(null);
     const [genreAttempt, setGenreAttempt] = useState(0);
     const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
     const [ageRating, setAgeRating] = useState<AgeRating>(book.ageRating || 'ALL_AGES');
@@ -308,6 +309,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             )}
                             <input
                                 id="story-details-genres"
+                                ref={genreSearchInput}
                                 type="text"
                                 placeholder="Search genres..."
                                 value={genreSearch}
@@ -328,7 +330,10 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
                                 {genreStatus === 'failed' && <div className="text-sm text-text-body dark:text-dark-text-body">
                                     <p role="alert">Genre choices could not load. Your selected genres are kept.</p>
-                                    <button type="button" className="min-h-11 font-semibold underline" onClick={() => setGenreAttempt(value => value + 1)}>Retry loading genres</button>
+                                    <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
+                                        if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
+                                        setGenreAttempt(value => value + 1);
+                                    }}>Retry loading genres</button>
                                 </div>}
                                 {genreStatus === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
                             </div>
