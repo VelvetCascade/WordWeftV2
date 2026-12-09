@@ -45,7 +45,8 @@ const Section: React.FC<{
         <div className="space-y-3 text-[0.95rem] leading-7 text-text-body dark:text-dark-text-body">
             {children}
         </div>
-        {contentsId && <a href={`#${contentsId}`} className="wv-terms-return" onClick={() => {
+        {contentsId && <a href={`#${contentsId}`} className="wv-terms-return" onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
             const contents = document.getElementById(contentsId);
             const menu = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
             if (menu) menu.open = true;
