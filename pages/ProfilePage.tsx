@@ -117,8 +117,10 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
     const website = profileWebsiteLink(user.website);
     const joinedAt = new Date(user.joinDate);
+    // A date-only value is a calendar day, not midnight in the viewer's time zone.
+    const joinedDateIsCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(user.joinDate);
     const joinedDateLabel = user.joinDate && Number.isFinite(joinedAt.getTime())
-        ? joinedAt.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+        ? joinedAt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
         : null;
 
     useEffect(() => {
