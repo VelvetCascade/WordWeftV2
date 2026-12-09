@@ -1,12 +1,37 @@
-/* Leave room for the actual tick width instead of drawing large values over the bars. */
+/* Reserve space for the scale and align it with the actual bar plot. */
 .ww-writer-v2 .ww-trend-panel .ww-trend-chart-frame {
+  --trend-plot-height: 208px;
+  --trend-date-height: 24px;
+  --trend-date-gap: 7px;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   column-gap: 8px;
   padding-inline-start: 0;
 }
 
+.ww-writer-v2 .ww-trend-chart-frame .ww-trend-day {
+  grid-template-rows: var(--trend-plot-height) var(--trend-date-height);
+  row-gap: var(--trend-date-gap);
+}
+
 .ww-writer-v2 .ww-trend-chart-frame > .ww-trend-axis {
   position: static;
-  margin-bottom: 27px;
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr)) 0;
+  align-self: end;
+  height: calc(var(--trend-plot-height) - 1px);
+  /* The day baseline and the chart container each have a 1px border. */
+  margin-bottom: calc(var(--trend-date-height) + var(--trend-date-gap) + 2px);
+}
+
+.ww-trend-axis > span {
+  align-self: start;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 720px) {
+  .ww-writer-v2 .ww-trend-panel .ww-trend-chart-frame {
+    --trend-plot-height: 160px;
+    --trend-date-height: 28px;
+  }
 }
