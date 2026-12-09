@@ -29,13 +29,14 @@ const eventTimingAt = (event: GenreEvent, now: number): GenreEvent['timing'] => 
 
 const openingKey = (event: GenreEvent) => JSON.stringify([event.id, event.startAt]);
 
-const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing']) => {
+const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing'], now: number) => {
     if (timing === 'ended') return 'Ended';
     const starting = timing === 'upcoming';
     const date = new Date(starting ? event.startAt : event.endAt);
     if (!Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
     return <>{starting ? 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
-        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+        month: 'short', day: 'numeric', year: date.getFullYear() !== new Date(now).getFullYear() ? 'numeric' : undefined,
+        hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
     })}</time></>;
 };
 
@@ -328,7 +329,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const earlierSubmitted = currentUser && (timing === 'ended' || (open && eligible.length > 0))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
-                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing)}</span></div><h3 tabIndex={-1} data-event-recovery-target ref={node => {
+                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
                         }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
