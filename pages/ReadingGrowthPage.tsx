@@ -30,11 +30,12 @@ const eventTimingAt = (event: GenreEvent, now: number): GenreEvent['timing'] => 
 const openingKey = (event: GenreEvent) => JSON.stringify([event.id, event.startAt]);
 
 const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing'], now: number) => {
-    if (timing === 'ended') return 'Ended';
+    const ended = timing === 'ended';
     const starting = timing === 'upcoming';
     const date = new Date(starting ? event.startAt : event.endAt);
+    if (ended && (!Number.isFinite(date.getTime()) || date.getTime() > now)) return 'Ended';
     if (!Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
-    return <>{starting ? 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
+    return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
         month: 'short', day: 'numeric', year: date.getFullYear() !== new Date(now).getFullYear() ? 'numeric' : undefined,
         hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
     })}</time></>;
