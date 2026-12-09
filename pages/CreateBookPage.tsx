@@ -352,6 +352,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                     </aside>
 
                     <FormDraftNotice notice={recovery.notice} restored={recovery.restored} location={recovery.location} dirty={recovery.dirty} conflict={recovery.conflict} useStored={recovery.useStored} keepCurrent={recovery.keepCurrent} onDiscard={recovery.discard} />
+                    </fieldset>
                     <footer className="ww-create-actions">
                         {submitError && (
                             <p className="ww-create-submit-error" role="alert">
@@ -362,11 +363,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </p>
                         )}
                         <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>Cancel</button>
-                        <button className="ww-create-submit" type="submit" disabled={!title.trim() || isSubmitting || isCoverUploading}>
+                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" disabled={!title.trim() || isCoverUploading} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>
                     </footer>
-                    </fieldset>
                 </form>
             </div>
         </div>
