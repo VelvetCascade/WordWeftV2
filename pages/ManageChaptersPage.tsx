@@ -289,12 +289,14 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         </div>
                         <div>
                             <label htmlFor="story-details-status" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Story status</label>
-                            <select id="story-details-status" value={readingStatus} onChange={e => setReadingStatus(e.target.value as StoryStatus)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
-                                <option value="Ongoing">Ongoing — new chapters are expected</option>
-                                <option value="Hiatus">On hiatus — updates are paused</option>
-                                <option value="Completed">Completed — the story is finished</option>
+                            <select id="story-details-status" aria-describedby="story-details-status-help" value={readingStatus} onChange={e => setReadingStatus(e.target.value as StoryStatus)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
+                                <option value="Ongoing">Ongoing</option>
+                                <option value="Hiatus">On hiatus</option>
+                                <option value="Completed">Completed</option>
                             </select>
-                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">This is shown to readers and can be changed any time.</p>
+                            <p id="story-details-status-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                {readingStatus === 'Hiatus' ? 'Updates are paused.' : readingStatus === 'Completed' ? 'The story is finished.' : 'New chapters are expected.'} Readers can see this status. You can change it any time.
+                            </p>
                         </div>
                         <div>
                             <label htmlFor="story-details-genres" className="block text-sm font-bold mb-2 dark:text-dark-text-body">Genres</label>
