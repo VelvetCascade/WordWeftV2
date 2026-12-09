@@ -1224,12 +1224,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <p className="ww-shelf-help">Private shelves are visible only to you. Public shelves appear on your public profile.</p>
                         <div className="ww-shelf-picker-tools"><label>Find a shelf<input ref={shelfSearchInput} type="search" disabled={isSavingShelves} value={shelfQuery} onChange={event => { setShelfQuery(event.target.value); setRevealedCreatedShelfId(null); }} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
                         <div className="space-y-3 max-h-60 overflow-y-auto mb-6 pr-2">
-                            {!pickerShelves.length && (shelfSearchTerm && customShelves.length > 0 ? <div>
-                                <p role="status">No matching shelves.</p>
-                                <button type="button" disabled={isSavingShelves}
-                                    className="min-h-11 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                                    onClick={() => { setShelfQuery(''); setRevealedCreatedShelfId(null); shelfSearchInput.current?.focus(); }}>Clear shelf search</button>
-                            </div> : <p>Create your first shelf below.</p>)}
+                            {!pickerShelves.length && (shelfSearchTerm && customShelves.length > 0
+                                ? <p role="status">No matching shelves.</p>
+                                : <p>Create your first shelf below.</p>)}
+                            {shelfSearchTerm && <button type="button" disabled={isSavingShelves}
+                                className="min-h-11 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                onClick={() => { setShelfQuery(''); setRevealedCreatedShelfId(null); shelfSearchInput.current?.focus(); }}>Clear shelf search</button>}
                             {pickerShelves.map(shelf => (
                                 <label key={shelf.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-dark-surface-alt cursor-pointer transition-colors border border-transparent hover:border-gray-200 dark:hover:border-dark-border">
                                     <input
