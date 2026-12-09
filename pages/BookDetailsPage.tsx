@@ -121,7 +121,7 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
                     <span aria-hidden="true" className="ww-review-reply-avatar inline-grid h-6 w-6 shrink-0">
                         <ResilientImage src={reply.user.avatarUrl} fallbackLabel={reply.user.name} className="h-6 w-6 rounded-full" />
                     </span>
-                    <a href={`/author/${encodeURIComponent(reply.user.id)}`} className="ww-review-reply-profile-link font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent focus-visible:outline-accent">
+                    <a href={`/author/${encodeURIComponent(reply.user.id)}`} className="ww-review-reply-profile-link min-w-0 [overflow-wrap:anywhere] font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent focus-visible:outline-accent">
                         {reply.user.name}
                     </a>
                     <span className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(reply.timestamp) ?? 'Date unavailable'}</span>
