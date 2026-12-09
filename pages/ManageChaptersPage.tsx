@@ -345,7 +345,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                         setGenreAttempt(value => value + 1);
                                     }}>Retry loading genres</button>
                                 </div>}
-                                {genreStatus === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
+                                {genreStatus === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-text-body dark:text-dark-text-body py-2">No genres match your search.</p>}
                             </div>
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
