@@ -65,6 +65,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [coverUrl, setCoverUrl] = useState(book.coverUrl);
     const [coverFileId, setCoverFileId] = useState<string | null>(book.coverFileId || null);
     const [category, setCategory] = useState(book.category || '');
+    const customCategory = book.category && !BOOK_CATEGORIES.includes(book.category) ? book.category : null;
     const [readingStatus, setReadingStatus] = useState<StoryStatus>(book.readingStatus || 'Ongoing');
     const [isAIGenerated, setIsAIGenerated] = useState(book.isAIGenerated || false);
     const [genres, setGenres] = useState<string[]>(book.genres || []);
@@ -274,18 +275,20 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             <label htmlFor="story-details-category" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Category</label>
                             <select
                                 id="story-details-category"
+                                aria-describedby={customCategory ? "story-details-custom-category" : undefined}
                                 value={category}
                                 onChange={e => setCategory(e.target.value)}
                                 className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich appearance-none bg-[url('data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%236b7280%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5.293%207.293a1%201%200%20011.414%200L10%2010.586l3.293-3.293a1%201%200%20111.414%201.414l-4%204a1%201%200%2001-1.414%200l-4-4a1%201%200%20010-1.414z%22%20clip-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E')] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat"
                             >
                                 <option value="">Select a category...</option>
-                                {book.category && !BOOK_CATEGORIES.includes(book.category) && (
-                                    <option value={book.category}>{book.category} (custom)</option>
-                                )}
+                                {customCategory && <option value={customCategory}>Custom category</option>}
                                 {BOOK_CATEGORIES.map(cat => (
                                     <option key={cat} value={cat}>{cat}</option>
                                 ))}
                             </select>
+                            {customCategory && <p id="story-details-custom-category" className="mt-1 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                                Saved custom category: {customCategory}
+                            </p>}
                         </div>
                         <div>
                             <label htmlFor="story-details-status" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Story status</label>
