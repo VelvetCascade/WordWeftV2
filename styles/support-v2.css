@@ -354,6 +354,7 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 .dark .wv-support :is(.wv-feedback-options label.is-selected,.wv-feedback-check.is-selected,.wv-demo-choices button[aria-pressed=true],.wv-taste-genres button[aria-pressed=true]) { color:var(--ww-teal); background:#243a32; border-color:var(--ww-teal); }
 .dark .wv-support :is(.wv-hook-meta,.wv-hook-tags > div,.wv-catalog-author,.wv-event-meta,.wv-challenge-progress > div,.wv-demo-topline,.wv-feedback-rating-labels,.wv-taste-footer > span) { color:var(--ww-muted); }
 .dark .wv-support :is(.wv-event-meta > span:first-child,.wv-event-cover,.wv-feedback-tags > span) { background:var(--ww-paper-soft); color:var(--ww-brand); border-color:var(--ww-line); }
+.dark .wv-support .wv-hook-art-empty { background:var(--ww-paper-soft); color:var(--ww-brand); }
 .dark .wv-support.wv-hooks .hook-feed-excerpt { color:var(--ww-ink); }
 .dark .wv-support :is(.wv-world-list > div,.wv-feedback-submit,.wv-feedback-group + .wv-feedback-group,.wv-taste-footer) { border-color:var(--ww-line); }
 .dark .wv-support .wv-hook-like.is-liked { color:#ed9b8a; background:#442b27; }
