@@ -327,6 +327,10 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 }}
                                 className="w-full p-2 mb-2 rounded-lg border text-sm dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich focus:ring-1 focus:ring-accent focus:border-accent"
                             />
+                            {genreSearch && <button type="button" className="mb-2 min-h-11 rounded-lg border px-3 text-sm font-semibold text-text-body hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-dark-text-body dark:hover:bg-white/10" onClick={() => {
+                                setGenreSearch('');
+                                genreSearchInput.current?.focus({ preventScroll: true });
+                            }}>Clear genre search</button>}
                             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                                 {filteredGenres.map(g => (
                                     <button key={g} type="button" aria-pressed={genres.includes(g)} onClick={() => toggleGenre(g)} className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${genres.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>
