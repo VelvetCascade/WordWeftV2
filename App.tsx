@@ -443,7 +443,7 @@ const App: React.FC = () => {
 
       if (protectedRoutes.includes(targetPage.name) && !sessionAuthenticated.current) {
         setIntendedPage(targetPage);
-        window.location.hash = '/auth'; // This re-triggers the hashchange event
+        navigatePath('/auth', true); // Replace the intercepted entry so Back skips it.
         return; // Stop processing to avoid rendering the protected page
       }
 
