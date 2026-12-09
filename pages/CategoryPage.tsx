@@ -322,7 +322,18 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       }}>Retry genres</button></div>
     : genresStatus === 'loading'
       ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Loading genres…</p>
-      : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body">No genres match.</p> : null;
+      : matchingCount === 0 ? <div className="my-2">
+          <p className="text-sm text-text-body dark:text-dark-text-body" role="status">No genres match.</p>
+          {(mobile ? draftGenreSearch : genreSearch).trim() && <button className="ww-recovery-action" type="button" onClick={() => {
+            if (mobile) {
+              setDraftGenreSearch('');
+              draftGenreSearchRef.current?.focus({ preventScroll: true });
+            } else {
+              setGenreSearch('');
+              sidebarGenreSearchRef.current?.focus({ preventScroll: true });
+            }
+          }}>Clear genre search</button>}
+        </div> : null;
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
   const storyCountLabel = `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
