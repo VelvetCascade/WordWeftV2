@@ -84,6 +84,25 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const dialogRef = useDialog(isOpen, () => setIsOpen(false));
     const keyboardReadRow = useRef<string | null>(null);
     const keyboardRetry = useRef<HTMLButtonElement | null>(null);
+    const keyboardLoad = useRef<{ trigger: HTMLButtonElement; lastId: string; previousIds: Set<string> } | null>(null);
+    useLayoutEffect(() => {
+        const requested = keyboardLoad.current;
+        if (!isOpen) { keyboardLoad.current = null; return; }
+        if (!requested || isLoading) return;
+        keyboardLoad.current = null;
+        const active = document.activeElement;
+        if (active !== requested.trigger && active !== document.body) return;
+        const panel = dialogRef.current;
+        if (error) {
+            panel?.querySelector<HTMLElement>('[data-notice-retry]')?.focus();
+            return;
+        }
+        const rows = Array.from(panel?.querySelectorAll<HTMLElement>('[data-notice-row]') ?? []);
+        const lastIndex = rows.findIndex(row => row.dataset.noticeRow === requested.lastId);
+        const firstOlder = lastIndex < 0 ? undefined : rows.slice(lastIndex + 1)
+            .find(row => !requested.previousIds.has(row.dataset.noticeRow ?? ''));
+        (firstOlder ?? (hasMore ? requested.trigger : panel?.querySelector<HTMLElement>('.v2-notifications-footer')))?.focus();
+    }, [dialogRef, error, hasMore, isLoading, isOpen, notifications]);
     useLayoutEffect(() => {
         const trigger = keyboardRetry.current;
         if (!isOpen) { keyboardRetry.current = null; return; }
@@ -170,7 +189,12 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             </Row>;
                         })}
                         {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
-                        {hasMore && notifications.length > 0 && !error && <button className="v2-notifications-load" onClick={onLoadMore} disabled={isLoading}>{isLoading ? 'Loading…' : 'Load earlier notifications'}</button>}
+                        {hasMore && notifications.length > 0 && !error && <button type="button" className="v2-notifications-load focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
+                            if (isLoading) return;
+                            const last = notifications[notifications.length - 1];
+                            keyboardLoad.current = event.detail === 0 ? { trigger: event.currentTarget, lastId: last.id, previousIds: new Set(notifications.map(item => item.id)) } : null;
+                            onLoadMore();
+                        }}>{isLoading ? 'Loading…' : 'Load earlier notifications'}</button>}
                     </div>
                     <button className="v2-notifications-footer" onClick={() => { setIsOpen(false); onNavigate({ name: 'notifications' }); }}>View all notifications <ArrowRight size={17} /></button>
                 </div>
