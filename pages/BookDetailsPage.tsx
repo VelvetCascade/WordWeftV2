@@ -114,7 +114,7 @@ const formatReviewDate = (value: unknown, long = false): string | null => {
 };
 
 const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
-    <div className="mt-4 space-y-4 pl-4 sm:pl-8 border-l-2 border-gray-100 dark:border-dark-border/50">
+    <div className="mt-4 space-y-4 pl-4 sm:pl-8 max-[420px]:ps-2 border-l-2 border-gray-100 dark:border-dark-border/50">
         {replies.map(reply => (
             <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
                 <div className="ww-story-review-reply-byline relative flex items-center gap-2 mb-2">
@@ -255,7 +255,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                     )}
 
                     {repliesCount > 0 && review.replies && (
-                        <div id={repliesId} hidden={!areRepliesExpanded}>
+                        <div id={repliesId} className="max-[420px]:-ms-16" hidden={!areRepliesExpanded}>
                             {areRepliesExpanded && <ReviewReplies replies={review.replies} />}
                         </div>
                     )}
