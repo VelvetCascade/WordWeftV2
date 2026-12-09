@@ -215,7 +215,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     if (!isOpen) return null;
 
-    const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.toLowerCase()));
+    const genreQuery = genreSearch.trim().toLowerCase();
+    const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreQuery));
 
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving && !isCoverUploading) requestClose(); }}>
