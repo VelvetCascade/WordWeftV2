@@ -110,7 +110,7 @@ const formatReviewDate = (value: unknown, long = false): string | null => {
     if (!Number.isFinite(date.getTime())) return null;
     return long
         ? date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-        : date.toLocaleDateString();
+        : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
 const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
@@ -124,7 +124,7 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
                     <a href={`/author/${encodeURIComponent(reply.user.id)}`} className="ww-review-reply-profile-link font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent focus-visible:outline-accent">
                         {reply.user.name}
                     </a>
-                    <span className="text-[10px] text-gray-400">{formatReviewDate(reply.timestamp) ?? 'Date unavailable'}</span>
+                    <span className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(reply.timestamp) ?? 'Date unavailable'}</span>
                 </div>
                 <p className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap">{reply.content}</p>
             </div>
