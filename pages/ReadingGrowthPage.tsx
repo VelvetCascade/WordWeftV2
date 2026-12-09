@@ -337,7 +337,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
-                            }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“{receipt.title}” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? 'Submissions open when the event begins.' : 'Submissions have closed.'}</p>{openingStatus && <div>
+                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“{receipt.title}” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? 'Submissions open when the event begins.' : 'Submissions have closed.'}</p>{openingStatus && <div>
                                 <p role="status">{openingStatus === 'checking' ? 'Checking whether submissions are open…'
                                     : openingStatus === 'failed' ? 'Couldn’t check the event opening. You can try again.'
                                     : 'The opening hasn’t been confirmed yet.'}</p>
