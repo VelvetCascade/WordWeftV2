@@ -158,6 +158,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         e.preventDefault();
         if (composingSearch.current || composingSearchEnter.current) return;
         const nextQuery = inputValue.trim();
+        if (nextQuery.length === 1) {
+            resultsSearchInput.current?.focus({ preventScroll: true });
+            return;
+        }
         if (nextQuery === query.trim() && searchError && loadingPage === 0) {
             if (!loadingRef.current) void fetchResults(nextQuery, activeTab, 0);
             return;
@@ -215,7 +219,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         : activeTab === 'authors' ? authorResults.length === 0
             : bookResults.length === 0 && authorResults.length === 0;
     const submittedTerm = query.trim();
-    const draftDiffers = submittedTerm.length >= 2 && inputValue.trim() !== submittedTerm;
+    const draftTerm = inputValue.trim();
+    const draftIsTooShort = draftTerm.length === 1;
+    const draftDiffers = submittedTerm.length >= 2 && draftTerm !== submittedTerm;
     const showingSubmittedResults = !emptyResults && (loadingPage > 0 || (!isLoading && !searchError));
     const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
     const emptyLabel = activeTab === 'books' ? 'books' : activeTab === 'authors' ? 'users' : 'results';
@@ -255,6 +261,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         maxLength={200}
                         ref={resultsSearchInput}
                         aria-label="Search books and users"
+                        aria-describedby={draftIsTooShort ? "search-draft-hint" : undefined}
                         onCompositionStart={() => { composingSearch.current = true; }}
                         onCompositionEnd={() => { composingSearch.current = false; }}
                         onKeyDown={event => {
@@ -272,9 +279,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     <button type="submit" className="search-results-bar-btn">Search</button>
                 </form>
 
-                {draftDiffers && <p className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
-                    {showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong>“{submittedTerm}”</strong>.{' '}
-                    {inputValue.trim() ? 'Choose Search to run the text you’ve entered.' : 'The search field is clear. Choose Search to clear these results.'}
+                {(draftDiffers || draftIsTooShort) && <p id="search-draft-hint" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
+                    {draftDiffers && <>{showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong>“{submittedTerm}”</strong>.{' '}</>}
+                    {draftIsTooShort ? 'Enter at least two characters to run a new search.'
+                        : draftTerm ? 'Choose Search to run the text you’ve entered.'
+                            : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
                 {query.trim().length < 2 && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
                 {/* Tabs */}
