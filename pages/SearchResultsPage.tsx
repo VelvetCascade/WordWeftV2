@@ -356,7 +356,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 )}
                                 <div className="search-results-author-grid">
                                     {(activeTab === 'all' ? authorResults.slice(0, USER_PREVIEW_LIMIT) : authorResults).map((author, i) => (
-                                        <AuthorResultCard key={author.id} author={author} index={i} />
+                                        <AuthorResultCard key={author.id} author={author} index={i} query={query} />
                                     ))}
                                 </div>
                             </div>
@@ -473,7 +473,21 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
 
 // ─── Author Result Card ───────────────────────────────────────
 
-const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> = ({ author, index }) => (
+function authorSearchExcerpt(author: SearchAuthorResult, query: string): string {
+    const bio = author.bio || '';
+    const fallback = bio.length > 100 ? bio.slice(0, 100) + '…' : bio;
+    const term = query.trim();
+    if (term.length < 2 || term.length > 90) return fallback;
+    const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
+    if (literal.test(author.name) || literal.test(fallback)) return fallback;
+    const match = literal.exec(bio);
+    if (!match) return fallback;
+    const start = Math.max(0, match.index - Math.min(24, 100 - match[0].length));
+    const end = start + 100;
+    return `${start ? '…' : ''}${bio.slice(start, end).trim()}${end < bio.length ? '…' : ''}`;
+}
+
+const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; query: string }> = ({ author, index, query }) => (
     <a
         href={`/author/${encodeURIComponent(author.id)}`}
         className="search-author-card"
@@ -490,7 +504,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> 
             <h3 className="search-author-card-name">{author.name}</h3>
             {author.bio && (
                 <p className="search-author-card-bio">
-                    {author.bio.length > 100 ? author.bio.slice(0, 100) + '…' : author.bio}
+                    {authorSearchExcerpt(author, query)}
                 </p>
             )}
             <div className="search-author-card-stats">
