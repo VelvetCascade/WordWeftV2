@@ -433,7 +433,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
         <div className="search-book-card-info">
             <h3 className="search-book-card-title">{book.title}</h3>
             {book.author && (
-                <p className="search-book-card-author">
+                <p className="search-book-card-author [overflow-wrap:anywhere]">
                     by {book.author.name}
                 </p>
             )}
