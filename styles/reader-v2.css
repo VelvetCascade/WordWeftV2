@@ -652,8 +652,8 @@
 .reader-ending-context a,.reader-ending-context button {color:var(--reader-accent);text-decoration:underline;min-height:44px;padding:10px 0;}
 .reader-setting-group p {font:12px/1.6 Rubik,sans-serif;color:var(--reader-muted);}
 .reader-setting-group input[type=checkbox] {margin-right:10px;}
-.ww-shelf-picker-tools {display:flex;gap:12px;margin:16px 0;}
-.ww-shelf-picker-tools label {flex:1;min-width:0;font-size:12px;}
+.ww-shelf-picker-tools {display:flex;flex-wrap:wrap;gap:12px;margin:16px 0;}
+.ww-shelf-picker-tools label {flex:1 1 9rem;min-width:0;font-size:12px;}
 .ww-shelf-picker-tools input,.ww-shelf-picker-tools select,.ww-shelf-inline-create input:not([type=radio]) {display:block;width:100%;min-height:44px;padding:8px;margin-top:6px;border:1px solid var(--reading-line,#ddd);border-radius:8px;color:inherit;background:transparent;}
 .ww-shelf-help,.ww-shelf-status {font:12px/1.7 Rubik,sans-serif;color:var(--reading-muted,#625f59);}
 .ww-shelf-inline-create {margin-bottom:20px;font:13px/1.6 Rubik,sans-serif;}
