@@ -33,3 +33,7 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
   .v2-notifications-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 @keyframes v2-notification-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 761px) and (max-height: 360px) {
+  .v2-notifications-panel { top: 12px; max-height: calc(100dvh - 24px); }
+  .v2-notifications-heading { padding-block: 10px 8px; }
+}
