@@ -51,7 +51,11 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const back = getReturnNavigation('/community', 'Back to community');
   return <CommunitySession user={currentUser} onSignIn={onSignIn}>
     <div ref={detail} className="community-post-page">
-      <button type="button" className="community-back" onClick={back.onClick}><ArrowLeft size={17} />{back.label}</button>
+      <a href={back.href} className="community-back focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
+        event.preventDefault();
+        back.onClick();
+      }}><ArrowLeft size={17} aria-hidden="true" />{back.label}</a>
       {loading ? <CommunityLoading /> : error ? <CommunityError message={error} onRetry={event => {
         if (event.detail === 0) retryFocus.current = { postId, viewerId: currentUser?.id, trigger: event.currentTarget };
         setRetry(value => value + 1);
