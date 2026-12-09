@@ -236,9 +236,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
 
     const writtenBooks = useMemo(() => currentUser?.writtenBooks || [], [currentUser?.writtenBooks]);
 
+    const matchesEventGenre = (book: Book, event: GenreEvent) =>
+        book.genres.some(genre => genre.toLowerCase() === event.genre.toLowerCase());
     const matchingPublishedBooks = (event: GenreEvent): Book[] => writtenBooks.filter(book =>
-        book.publicationStatus === 'published'
-        && book.genres.some(genre => genre.toLowerCase() === event.genre.toLowerCase()));
+        book.publicationStatus === 'published' && matchesEventGenre(book, event));
     const eligibleBooks = (event: GenreEvent): Book[] => matchingPublishedBooks(event)
         .filter(book => !event.stories.some(story => story.bookId === book.id));
 
@@ -320,6 +321,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const submittedIds = new Set(event.stories.map(story => story.bookId));
                         const matching = matchingPublishedBooks(event);
                         const eligible = matching.filter(book => !submittedIds.has(book.id));
+                        const matchingDrafts = writtenBooks.filter(book => book.publicationStatus === 'draft' && matchesEventGenre(book, event));
                         const choiceLabels = eventStoryLabels(eligible);
                         const selectedStoryId = selectedStories[event.id];
                         const alreadySubmitted = matching.filter(book => submittedIds.has(book.id));
@@ -351,7 +353,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 {alreadySubmitted.length === 1 ? <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a> : <ul className="mt-2 space-y-1" aria-label="Your submitted stories">
                                     {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>}
-                            </> : <p>{`Publish a ${event.genre} story to submit it here.`}</p>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
+                            </> : matchingDrafts.length > 0 ? <>
+                                <p>{matchingDrafts.length === 1
+                                    ? `You have a draft in ${event.genre}. It needs to be published before you can submit it here.`
+                                    : `You have drafts in ${event.genre}. Publish one before submitting it here.`}</p>
+                                <a href={matchingDrafts.length === 1 ? `/write/book/${encodeURIComponent(matchingDrafts[0].id)}/manage` : '/write'} className="wv-button wv-button-plain">
+                                    {matchingDrafts.length === 1 ? 'Open matching draft in Studio' : 'Open Studio'} <ArrowRight size={17} aria-hidden="true" />
+                                </a>
+                            </> : <p>{`Publish a story in ${event.genre} to submit it here.`}</p>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
                                 <p>Already submitted to this event</p>
                                 <ul className="mt-2 space-y-1">
                                     {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
