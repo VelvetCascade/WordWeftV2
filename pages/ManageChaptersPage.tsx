@@ -1066,7 +1066,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {failedImport?.scope === importFailureScope && <div className="ww-manage-error">
-                <p role="alert">Import was not confirmed for “{failedImport.file.name}”. {failedImport.reason}</p>
+                <p role="alert" className="[overflow-wrap:anywhere]">Import was not confirmed for “{failedImport.file.name}”. {failedImport.reason}</p>
                 <p>Check your chapter list before trying again. Reviewing this file again won’t import it.</p>
                 <div className="flex flex-wrap gap-3">
                     <button type="button" className="ww-studio-text-link" onClick={() => void prepareManuscriptImport(failedImport.file)}>Review this file again</button>
