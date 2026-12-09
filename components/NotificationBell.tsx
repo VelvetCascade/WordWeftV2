@@ -29,7 +29,7 @@ const getTimeAgo = (date: Date): string => {
     const hours = Math.floor(minutes / 60);
     if (hours < 24) return `${hours}h ago`;
     const days = Math.floor(hours / 24);
-    return days < 7 ? `${days}d ago` : date.toLocaleDateString();
+    return days < 7 ? `${days}d ago` : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
 const NoticeTime = ({ value }: { value: string }) => {
