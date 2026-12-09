@@ -204,14 +204,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const pending = loadMoreFocusRef.current;
         if (isLoading || !pending) return;
         loadMoreFocusRef.current = null;
-        if (document.activeElement !== document.body) return;
         const button = loadMoreButtonRef.current;
-        if (button) { button.focus({ preventScroll: true }); return; }
+        if (document.activeElement !== document.body && document.activeElement !== button) return;
         const selector = pending.tab === 'books' ? '.search-book-card' : '.search-author-card';
         const cards = resultsContainerRef.current?.querySelectorAll<HTMLElement>(selector);
         const firstNewCard = cards?.[pending.nextIndex];
-        const activeTabButton = resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${pending.tab}"]`);
-        (firstNewCard || activeTabButton)?.focus();
+        if (firstNewCard) { firstNewCard.focus(); return; }
+        if (button) { button.focus({ preventScroll: true }); return; }
+        resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${pending.tab}"]`)?.focus();
     }, [isLoading]);
 
     const recovery = searchRecovery(query, genres);
