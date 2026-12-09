@@ -58,17 +58,19 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
         chapter.changeType === 'UPDATE' || (!chapter.changeType && chapter.status === 'published')
     );
     return <div className="ww-editor-sheet-backdrop" onMouseDown={event => event.target === event.currentTarget && !publishing && onClose()}>
-        <div ref={dialog} className="ww-session-dialog ww-release-dialog" role="dialog" aria-modal="true" aria-labelledby="story-release-review-title" tabIndex={-1}>
-            <header><div><small>{bookTitle}</small><h2 id="story-release-review-title" ref={reviewHeading} tabIndex={-1}>Review the complete release</h2></div><button aria-label="Close release review" disabled={publishing} onClick={onClose}><X size={20} /></button></header>
-            {loading && <p role="status">Checking every affected chapter…</p>}
-            {error && <p role="alert">{error}</p>}
-            {impact && <><p>{impact.storyBecomesPublic ? 'This private story becomes public and can appear in discovery.' : 'The story stays public. Readers can open these released versions immediately.'}</p><p>Story rating after release: <strong>{impact.resultingAgeRating.replaceAll('_', ' ').toLowerCase()}</strong></p>
-                {includePublishedUpdates && lastChapter && <p>This release includes {includesPublishedEdits ? 'saved updates to published chapters' : 'chapters'} through Chapter {lastChapter.number}. Later drafts and updates stay private.</p>}
-                <ReleaseChangesList {...{ bookId, impact, includePublishedUpdates }} releaseChapterId={chapterId} disabled={publishing} onStale={message => { setError(message); setImpact(null); setApproved(false); setArtworkApproved(false); }} />
-                <p>A new story or chapter release notifies followers. Updates to an already published chapter do not send another notification.</p>
-                <label className="ww-editor-artwork-check"><input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} disabled={publishing} />I approve every chapter, visibility change, rating and schedule change listed above.</label>
-                <label className="ww-editor-artwork-check"><input type="checkbox" checked={artworkApproved} onChange={event => setArtworkApproved(event.target.checked)} disabled={publishing} />Artwork in this story is mine or used with permission.</label></>}
-            <div className="ww-session-actions">{!impact && !loading && <button ref={refreshButton} onClick={refreshReview}>Refresh release review</button>}<button disabled={!impact || !approved || !artworkApproved || impact.chapters.some(chapter => !chapter.complete) || (!impact.storyBecomesPublic && impact.chapters.every(chapter => chapter.changeType === 'UNCHANGED')) || publishing} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish this release'}</button>{onBack && <button type="button" disabled={publishing} onClick={onBack}>Back to chapter selection</button>}<button disabled={publishing} onClick={onClose}>Keep drafts private</button></div>
+        <div ref={dialog} className="ww-session-dialog ww-release-dialog !flex !flex-col !overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="story-release-review-title" tabIndex={-1}>
+            <header className="shrink-0 pb-2"><div><small>{bookTitle}</small><h2 id="story-release-review-title" ref={reviewHeading} tabIndex={-1}>Review the complete release</h2></div><button aria-label="Close release review" disabled={publishing} onClick={onClose}><X size={20} /></button></header>
+            <div className="min-h-0 overflow-y-auto overscroll-contain">
+                {loading && <p role="status">Checking every affected chapter…</p>}
+                {error && <p role="alert">{error}</p>}
+                {impact && <><p>{impact.storyBecomesPublic ? 'This private story becomes public and can appear in discovery.' : 'The story stays public. Readers can open these released versions immediately.'}</p><p>Story rating after release: <strong>{impact.resultingAgeRating.replaceAll('_', ' ').toLowerCase()}</strong></p>
+                    {includePublishedUpdates && lastChapter && <p>This release includes {includesPublishedEdits ? 'saved updates to published chapters' : 'chapters'} through Chapter {lastChapter.number}. Later drafts and updates stay private.</p>}
+                    <ReleaseChangesList {...{ bookId, impact, includePublishedUpdates }} releaseChapterId={chapterId} disabled={publishing} onStale={message => { setError(message); setImpact(null); setApproved(false); setArtworkApproved(false); }} />
+                    <p>A new story or chapter release notifies followers. Updates to an already published chapter do not send another notification.</p>
+                    <label className="ww-editor-artwork-check"><input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} disabled={publishing} />I approve every chapter, visibility change, rating and schedule change listed above.</label>
+                    <label className="ww-editor-artwork-check"><input type="checkbox" checked={artworkApproved} onChange={event => setArtworkApproved(event.target.checked)} disabled={publishing} />Artwork in this story is mine or used with permission.</label></>}
+                <div className="ww-session-actions">{!impact && !loading && <button ref={refreshButton} onClick={refreshReview}>Refresh release review</button>}<button disabled={!impact || !approved || !artworkApproved || impact.chapters.some(chapter => !chapter.complete) || (!impact.storyBecomesPublic && impact.chapters.every(chapter => chapter.changeType === 'UNCHANGED')) || publishing} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish this release'}</button>{onBack && <button type="button" disabled={publishing} onClick={onBack}>Back to chapter selection</button>}<button disabled={publishing} onClick={onClose}>Keep drafts private</button></div>
+            </div>
         </div>
     </div>;
 }
