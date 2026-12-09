@@ -319,7 +319,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                         <h2>Books</h2>
                                         {totalBooks > Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) && (
                                             <button type="button" onClick={event => openPreviewScope('books', event)} className="search-results-see-all">
-                                                See all {totalBooks} results →
+                                                See all {totalBooks.toLocaleString()} books →
                                             </button>
                                         )}
                                     </div>
@@ -340,7 +340,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                         <h2>Users</h2>
                                         {totalAuthors > Math.min(authorResults.length, USER_PREVIEW_LIMIT) && (
                                             <button type="button" onClick={event => openPreviewScope('authors', event)} className="search-results-see-all">
-                                                See all {totalAuthors} results →
+                                                See all {totalAuthors.toLocaleString()} users →
                                             </button>
                                         )}
                                     </div>
