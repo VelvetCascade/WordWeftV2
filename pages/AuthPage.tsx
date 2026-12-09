@@ -176,15 +176,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, [resetCooldown]);
     const [isLoading, setIsLoading] = useState(false);
     const [loadingMessage, setLoadingMessage] = useState('');
-    const resetConfirmationHeading = useRef<HTMLHeadingElement>(null);
+    const confirmationHeading = useRef<HTMLHeadingElement>(null);
     const keyboardSubmit = useRef(false);
     const resetFocusTrigger = useRef<Element | null>(null);
+    const verificationFocusTrigger = useRef<Element | null>(null);
+    useEffect(() => {
+        const trigger = verificationFocusTrigger.current;
+        if (isLoading || view !== 'otp' || !trigger) return;
+        verificationFocusTrigger.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            confirmationHeading.current?.focus();
+        }
+    }, [isLoading, view]);
     useEffect(() => {
         const trigger = resetFocusTrigger.current;
         if (isLoading || view !== 'forgot' || !resetRequested || !trigger) return;
         resetFocusTrigger.current = null;
         if (document.activeElement === trigger || document.activeElement === document.body) {
-            resetConfirmationHeading.current?.focus();
+            confirmationHeading.current?.focus();
         }
     }, [isLoading, resetRequested, view]);
 
@@ -412,7 +421,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const handleAuthAction = async (e: React.FormEvent) => {
         e.preventDefault();
         if (isLoading || (view === 'otp' && resendingOtp)) return;
-        const resetTrigger = view === 'forgot' && keyboardSubmit.current ? document.activeElement : null;
+        const submitTrigger = keyboardSubmit.current ? document.activeElement : null;
+        const resetTrigger = view === 'forgot' ? submitTrigger : null;
         keyboardSubmit.current = false;
         setError(null);
         setSuccessMsg(null);
@@ -453,6 +463,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 if (result.requiresOtp) {
                     trackEvent('auth', 'signup_success', 'otp_required');
                     setSuccessMsg(result.message);
+                    verificationFocusTrigger.current = submitTrigger;
                     setView('otp');
                     startOtpResendCooldown();
                 } else if (result.user) {
@@ -477,6 +488,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
              setError(errorMsg);
              trackEvent('auth', view === 'login' ? 'login_fail' : view === 'signup' ? 'signup_fail' : 'auth_error', errorMsg);
              if (view === 'login' && errorMsg.includes("Email not verified")) {
+                 verificationFocusTrigger.current = submitTrigger;
                  setView('otp');
                  setSuccessMsg("Please check your email for the verification code. You can request a new one below.");
              }
@@ -614,7 +626,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </button>
                     )}
 
-                    <h1 ref={resetConfirmationHeading} tabIndex={view === 'forgot' && resetRequested ? -1 : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans ${view === 'forgot' && resetRequested ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
+                    <h1 ref={confirmationHeading} tabIndex={view === 'otp' || (view === 'forgot' && resetRequested) ? -1 : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans ${view === 'otp' || (view === 'forgot' && resetRequested) ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
                         {view === 'login' && 'Welcome back'}
                         {view === 'signup' && 'Create an account'}
                         {view === 'forgot' && (resetRequested ? 'Check your inbox' : 'Reset your password')}
