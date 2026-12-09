@@ -199,10 +199,12 @@ const CommentItem: React.FC<{
                                 type="submit"
                                 ref={submitReplyRef}
                                 onClick={event => { keyboardReplySubmit.current = event.detail === 0; }}
-                                disabled={isSubmitting || !replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH}
-                                className="text-xs bg-accent text-white px-3 py-1 rounded font-semibold hover:bg-primary transition-colors disabled:opacity-50"
+                                disabled={!isSubmitting && (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH)}
+                                aria-disabled={isSubmitting || undefined}
+                                aria-busy={isSubmitting || undefined}
+                                className="text-xs bg-accent text-white px-3 py-1 rounded font-semibold hover:bg-primary transition-colors disabled:opacity-50 aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                Reply
+                                {isSubmitting ? 'Posting reply…' : 'Reply'}
                             </button>
                         </div>
                     </form>
