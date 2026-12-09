@@ -193,14 +193,18 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         keyboardLoad.current = null;
         if (previous.filter !== activeFilter || previous.query !== searchQuery) return;
         if (document.activeElement !== document.body && document.activeElement !== previous.trigger) return;
+        const firstNew = filtered.find(notice => !previous.previousIds.has(notice.id));
+        const row = firstNew ? document.getElementById(`notification-${firstNew.id}`) : null;
+        if (row) {
+            row.focus();
+            return;
+        }
         if (hasMore && previous.trigger.isConnected) {
             previous.trigger.focus({ preventScroll: true });
             return;
         }
-        const firstNew = filtered.find(notice => !previous.previousIds.has(notice.id));
-        const row = firstNew ? document.getElementById(`notification-${firstNew.id}`) : null;
         const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
-        (row ?? selectedFilter)?.focus();
+        selectedFilter?.focus();
     }, [activeFilter, filtered, hasMore, isLoading, searchQuery]);
 
     const shownUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
