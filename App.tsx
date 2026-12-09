@@ -125,6 +125,7 @@ const App: React.FC = () => {
   const sessionEpoch = useRef(0);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [intendedPage, setIntendedPage] = useState<Page | null>(null);
+  const protectedSignIn = useRef<{ entryId: string; destination: Page } | null>(null);
   const [showWelcomeJourney, setShowWelcomeJourney] = useState(false);
   const [authInitialView, setAuthInitialView] = useState<ReaderAuthView>('login');
   const notif = useNotifications(isAuthenticated, currentUser?.id || 'guest');
@@ -244,6 +245,11 @@ const App: React.FC = () => {
       method: 'session',
     });
 
+    const guarded = protectedSignIn.current;
+    protectedSignIn.current = null;
+    const destination = guarded && guarded.entryId === window.history.state?.wordWeftEntryId
+      ? guarded.destination : intendedPage;
+
     const readerIntent = markReaderAuthComplete();
     if (readerIntent) {
       analytics.trackEvent('reader_gate', 'reader_gate_auth_completed', undefined, undefined, {
@@ -271,11 +277,12 @@ const App: React.FC = () => {
     if (!hasCompletedJourney) {
       setShowWelcomeJourney(true);
       // Keep the intended route until onboarding completes or is skipped.
+      setIntendedPage(destination);
       window.location.hash = '/';
       return;
     }
 
-    const targetPage = intendedPage || { name: 'home' };
+    const targetPage = destination || { name: 'home' };
 
     navigateTo(targetPage.name === 'auth' ? { name: 'home' } : targetPage);
 
@@ -442,8 +449,11 @@ const App: React.FC = () => {
       const protectedRoutes: Page['name'][] = ['writer-dashboard', 'writer-create-book', 'writer-manage-book', 'writer-edit-chapter', 'writer-analytics', 'writer-settings', 'profile', 'library', 'edit-profile', 'notifications', 'admin-founding-writers', 'admin-console'];
 
       if (protectedRoutes.includes(targetPage.name) && !sessionAuthenticated.current) {
-        setIntendedPage(targetPage);
+        setIntendedPage(null);
         navigatePath('/auth', true); // Replace the intercepted entry so Back skips it.
+        const entryId = window.history.state?.wordWeftEntryId;
+        // A later sign-in from another page must not reuse this destination.
+        protectedSignIn.current = typeof entryId === 'string' ? { entryId, destination: targetPage } : null;
         return; // Stop processing to avoid rendering the protected page
       }
 
