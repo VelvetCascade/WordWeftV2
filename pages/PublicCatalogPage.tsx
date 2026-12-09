@@ -19,7 +19,7 @@ function CatalogByline({ author }: { author?: { id?: unknown; name?: unknown } |
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [data, setData] = useState<any>(null);
-    const [error, setError] = useState('');
+    const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
     const catalog = useRef<HTMLElement>(null);
     const catalogHeading = useRef<HTMLHeadingElement>(null);
@@ -35,7 +35,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     useEffect(() => {
         if (route.page === 0) return;
         const controller = new AbortController();
-        setData(null); setError('');
+        setData(null); setError(false);
         const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
         fetch(`${base}/public/seo/catalog?page=${route.page}${route.filter ? `&${route.filter}=${encodeURIComponent(route.value)}` : ''}`, { signal: controller.signal })
             .then(response => { if (!response.ok) throw new Error('Stories could not be loaded. Please try again.'); return response.json(); })
@@ -46,7 +46,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 const meta = metadataFor(route, result);
                 if (route.filter === 'tag' && route.page === 1 && result.books.length < 3) meta.index = false;
                 applyMetadata(meta);
-            }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+            }).catch(() => { if (!controller.signal.aborted) setError(true); });
         return () => controller.abort();
     }, [path, retry]);
     return <div className="wv-support">
@@ -56,7 +56,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
                 <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
-            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>{error}</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
+            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>Try loading this page again. You’ll stay in the same collection.</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 <div className="wv-catalog-grid">{data.books.map(book => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={book.title} variant="cover" width={200} height={300} loading="lazy" /></span><h2>{book.title}</h2></a><CatalogByline author={book.author} /><p>{catalogSynopsis(book)}</p></article>)}</div>
