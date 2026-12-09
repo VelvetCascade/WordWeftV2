@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/client';
 import { ChapterDiff } from './ChapterDiff';
 import { publicationStatusLabel } from '../utils/publishing';
@@ -12,6 +12,17 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const toggleButton = useRef<HTMLButtonElement>(null);
+    const retryButton = useRef<HTMLButtonElement>(null);
+    const result = useRef<HTMLDivElement>(null);
+    const keyboardRetry = useRef(false);
+    useLayoutEffect(() => {
+        if (!open) { keyboardRetry.current = false; return; }
+        if (loading || !keyboardRetry.current || (!error && !comparison)) return;
+        keyboardRetry.current = false;
+        if (document.activeElement !== toggleButton.current) return;
+        (error ? retryButton.current : result.current)?.focus();
+    }, [comparison, error, loading, open]);
     useEffect(() => {
         if (!open || comparison) return;
         let active = true;
@@ -34,9 +45,15 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
         {chapter.disclaimerNote && <span>Reader-visible author note: {chapter.disclaimerNote}</span>}
         {chapter.scheduledAt && <span>{publicationStatusLabel(chapter)}. This schedule will be replaced by publication now.</span>}
         {!chapter.complete && <span role="alert">Add a title and content before publishing this chapter.</span>}
-        <button type="button" className="ww-release-comparison-button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(value => !value)}>{changeType === 'NEW' ? (open ? 'Hide chapter content' : 'Review chapter content') : (open ? 'Hide differences' : 'Review differences')}</button>
-        {open && <div>{loading && <p role="status">Loading chapter differences…</p>}{error && <><p role="alert">{error}</p><button type="button" className="ww-release-comparison-button" disabled={disabled} onClick={() => setAttempt(value => value + 1)}>Retry comparison</button></>}
-            {comparison && <ChapterDiff before={comparison.baseline} after={comparison.draft} beforeLabel={comparison.baseline ? comparison.live ? 'Published version' : 'Previous release' : 'New chapter'} afterLabel="Release draft" />}
+        <button type="button" className="ww-release-comparison-button" disabled={disabled} ref={toggleButton} aria-expanded={open} onClick={() => setOpen(value => !value)}>{changeType === 'NEW' ? (open ? 'Hide chapter content' : 'Review chapter content') : (open ? 'Hide differences' : 'Review differences')}</button>
+        {open && <div>{loading && <p role="status">Loading chapter differences…</p>}{error && <><p role="alert">{error}</p><button type="button" className="ww-release-comparison-button" disabled={disabled} ref={retryButton} onClick={event => {
+                keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                if (keyboardRetry.current) toggleButton.current?.focus({ preventScroll: true });
+                setLoading(true);
+                setError('');
+                setAttempt(value => value + 1);
+            }}>Retry comparison</button></>}
+            {comparison && <div ref={result} role="group" aria-label="Chapter comparison" tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"><ChapterDiff before={comparison.baseline} after={comparison.draft} beforeLabel={comparison.baseline ? comparison.live ? 'Published version' : 'Previous release' : 'New chapter'} afterLabel="Release draft" /></div>}
         </div>}
     </li>;
 }
