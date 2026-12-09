@@ -65,13 +65,14 @@ const InputField: React.FC<{
     max?: string;
     helpText?: string;
     inputRef?: React.Ref<HTMLInputElement>;
+    errorText?: string;
     onFocus?: () => void;
     onBlur?: () => void;
     children?: React.ReactNode;
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, min, max, helpText, inputRef, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => (
+}> = ({ id, label, type, placeholder, value, onChange, required = true, min, max, helpText, inputRef, errorText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => (
     <div className="ww-account-field relative">
         <label htmlFor={id} className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
             {label}
@@ -82,6 +83,8 @@ const InputField: React.FC<{
                 ref={inputRef}
                 type={showToggle ? (isPasswordVisible ? 'text' : 'password') : type}
                 id={id}
+                aria-invalid={errorText ? true : undefined}
+                aria-describedby={errorText ? `${id}-error` : undefined}
                 placeholder={placeholder}
                 className={`w-full h-11 px-4 ${showToggle ? 'pr-16' : ''} rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich`}
                 required={required}
@@ -109,6 +112,7 @@ const InputField: React.FC<{
             )}
         </div>
         {helpText && <p className="mt-1 text-[10px] text-gray-500 font-sans leading-tight">{helpText}</p>}
+        {errorText && <p id={`${id}-error`} className="ww-account-message error mt-2" role="alert">{errorText}</p>}
     </div>
 );
 
@@ -143,6 +147,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [showPasswordMismatch, setShowPasswordMismatch] = useState(false);
+    const confirmationPasswordInput = useRef<HTMLInputElement>(null);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [username, setUsername] = useState('');
@@ -429,6 +435,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         keyboardSubmit.current = false;
         setError(null);
         setSuccessMsg(null);
+        if (view === 'signup' && validatePassword(password) && password !== confirmPassword) {
+            setShowPasswordMismatch(true);
+            confirmationPasswordInput.current?.focus();
+            return;
+        }
+        setShowPasswordMismatch(false);
         setIsLoading(true);
         setLoadingMessage(
             view === 'login' ? 'Signing you in…' :
@@ -449,7 +461,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 if (!validatePassword(password)) {
                     throw new Error("Password does not meet the requirements.");
                 }
-                if (password !== confirmPassword) throw new Error("Passwords do not match.");
                 if (!birthday) {
                     showBirthdayError("Birthday is required.");
                     return;
@@ -577,6 +588,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     });
 
     const resetForm = (newView: 'login' | 'signup' | 'forgot') => {
+        setShowPasswordMismatch(false);
         setView(newView);
         setResetRequestedEmail(null);
         resetResendAt.current = 0;
@@ -740,6 +752,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             <>
                                 <InputField
                                     id="confirmPassword"
+                                    inputRef={confirmationPasswordInput}
+                                    errorText={showPasswordMismatch && password !== confirmPassword ? 'Passwords do not match.' : undefined}
                                     label="Confirm Password"
                                     type="password"
                                     placeholder="Re-enter password"
