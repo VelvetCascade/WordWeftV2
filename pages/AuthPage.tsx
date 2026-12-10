@@ -198,6 +198,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, [view]);
     const verificationFocusTrigger = useRef<Element | null>(null);
     const signInRetryTrigger = useRef<HTMLElement | null>(null);
+    const otpRetry = useRef<{ trigger: HTMLElement; replaceCode: boolean } | null>(null);
+    useEffect(() => {
+        if (isLoading) return;
+        const pending = otpRetry.current;
+        otpRetry.current = null;
+        if (!pending || view !== 'otp' || !error ||
+            (document.activeElement !== document.body && document.activeElement !== pending.trigger)) return;
+        if (pending.replaceCode && otpInput.current) {
+            otpInput.current.focus();
+            otpInput.current.select();
+        } else if (pending.trigger.isConnected) {
+            pending.trigger.focus();
+        }
+    }, [error, isLoading, view]);
     useEffect(() => {
         if (isLoading) return;
         const trigger = signInRetryTrigger.current;
@@ -530,6 +544,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                  setSuccessMsg("Please check your email for the verification code. You can request a new one below.");
              } else if (view === 'login' && submitTrigger instanceof HTMLElement) {
                  signInRetryTrigger.current = submitTrigger;
+             } else if (view === 'otp' && submitTrigger instanceof HTMLElement) {
+                 otpRetry.current = { trigger: submitTrigger, replaceCode: err instanceof api.ApiError && [400, 401, 422].includes(err.status) };
              }
         } finally {
             setIsLoading(false);
