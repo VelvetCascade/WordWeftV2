@@ -454,6 +454,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by {author.name}.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
                 {selectedTab === 'published' && (
                     <>
+                        {(page > 1 || hasNextPage) && <h2 className="mb-4 text-sm font-semibold text-text-body dark:text-dark-text-body">Published stories · Page {page}</h2>}
                         {/* Genre tags for the author's works */}
                         {bookStats.genres.length > 0 && (
                             <div className="flex flex-wrap gap-2 mb-8">
