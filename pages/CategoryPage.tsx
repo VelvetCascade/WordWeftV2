@@ -135,7 +135,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       : catalogResults.current?.querySelector<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') ?? emptyCatalogHeading.current;
     destination?.focus();
   }, [books, isLoading, loadError, selectedGenres, sortOption]);
-  const keyboardAppend = useRef<{ bookId: string; trigger: HTMLButtonElement } | null>(null);
+  const keyboardAppend = useRef<{ bookId: string | null; trigger: HTMLButtonElement } | null>(null);
+  const endOfCatalog = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (isLoadingMore) return;
     const requested = keyboardAppend.current;
@@ -144,6 +145,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const active = document.activeElement;
     const lostTrigger = active === document.body && !requested.trigger.isConnected;
     if (active !== requested.trigger && active !== catalogSummary.current && !lostTrigger) return;
+    if (requested.bookId === null) { endOfCatalog.current?.focus(); return; }
     const href = '/book/' + encodeURIComponent(requested.bookId);
     const destination = Array.from(catalogResults.current?.querySelectorAll<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') || [])
       .find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
@@ -265,7 +267,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       if (keyboardTrigger) {
         const currentIds = new Set(books.map(book => book.id));
         const appended = response.content.find(book => !currentIds.has(book.id));
-        if (appended) keyboardAppend.current = { bookId: appended.id, trigger: keyboardTrigger };
+        if (appended || !response.hasMore) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
       }
       setBooks(current => {
         const seen = new Set(current.map(book => book.id));
@@ -553,7 +555,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : 'Load more stories'}
               </button>
             ) : (
-              <p className="text-sm text-gray-500">You’ve reached the end of this collection.</p>
+              <p ref={endOfCatalog} tabIndex={-1} className="rounded-sm text-sm text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">You’ve reached the end of this collection.</p>
             )}
           </div>
         )}
