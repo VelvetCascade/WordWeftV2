@@ -283,9 +283,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }));
   };
 
+  const favoriteGenreIdentity = (value: unknown) =>
+    typeof value === 'string' ? value.trim().normalize('NFC').toLocaleLowerCase() : '';
+  const isFavoriteGenre = (genre: string) =>
+    selectedGenres.some(value => favoriteGenreIdentity(value) === favoriteGenreIdentity(genre));
+
   const toggleGenre = (genre: string) => {
-    if (selectedGenres.includes(genre)) {
-      setSelectedGenres(prev => prev.filter(g => g !== genre));
+    if (isFavoriteGenre(genre)) {
+      const identity = favoriteGenreIdentity(genre);
+      setSelectedGenres(prev => prev.filter(value => favoriteGenreIdentity(value) !== identity));
       setGenreError(null);
     } else {
       if (selectedGenres.length >= MAX_FAVORITE_GENRES) {
@@ -709,11 +715,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   <button
                     key={genre}
                     type="button"
-                    onClick={() => { if (!favoritesFull || selectedGenres.includes(genre)) toggleGenre(genre); }}
-                    aria-pressed={selectedGenres.includes(genre)}
-                    aria-disabled={favoritesFull && !selectedGenres.includes(genre) || undefined}
-                    aria-describedby={favoritesFull && !selectedGenres.includes(genre) ? 'favorite-genre-limit' : undefined}
-                    className={`max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-left text-sm font-sans font-medium transition-all aria-disabled:cursor-not-allowed aria-disabled:opacity-70 ${selectedGenres.includes(genre)
+                    onClick={() => { if (!favoritesFull || isFavoriteGenre(genre)) toggleGenre(genre); }}
+                    aria-pressed={isFavoriteGenre(genre)}
+                    aria-disabled={favoritesFull && !isFavoriteGenre(genre) || undefined}
+                    aria-describedby={favoritesFull && !isFavoriteGenre(genre) ? 'favorite-genre-limit' : undefined}
+                    className={`max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-left text-sm font-sans font-medium transition-all aria-disabled:cursor-not-allowed aria-disabled:opacity-70 ${isFavoriteGenre(genre)
                         ? 'bg-primary text-white shadow-md'
                         : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
                       }`}
