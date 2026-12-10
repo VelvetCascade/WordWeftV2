@@ -72,6 +72,8 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const previewProseRef = React.useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
     const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
+    const [previewAnchorMissing, setPreviewAnchorMissing] = useState(false);
+    useEffect(() => { if (!isOpen) setPreviewAnchorMissing(false); }, [isOpen]);
     const viewportAnchor = useRef<{ block: Element; offset: number; clippedFraction: number } | null>(null);
     const changeViewport = (next: 'desktop' | 'phone') => {
         if (next === viewport) return;
@@ -141,13 +143,14 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 if (href.startsWith('#') && !href.startsWith('#/')) {
                     return <a {...props} onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
                         let targetId: string;
-                        try { targetId = decodeURIComponent(href.slice(1)); } catch { return; }
+                        try { targetId = decodeURIComponent(href.slice(1)); } catch { setPreviewAnchorMissing(true); return; }
                         const prose = previewProseRef.current;
                         const canvas = prose?.closest<HTMLElement>('.ww-reading-preview-canvas');
                         const target = prose && Array.from(prose.querySelectorAll('[id]')).find(element => element.id === targetId);
-                        if (!canvas || !target || !target.getClientRects().length) return;
-                        event.preventDefault();
+                        if (!canvas || !target || !target.getClientRects().length) { setPreviewAnchorMissing(true); return; }
+                        setPreviewAnchorMissing(false);
                         canvas.scrollTop += target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientTop;
                         if (event.detail === 0 && target instanceof HTMLElement) {
                             const temporaryTabStop = !target.hasAttribute('tabindex');
@@ -249,6 +252,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                     </div>
                     <button type="button" onClick={onClose} aria-label="Close reader preview" className="ww-reading-preview-close"><X size={20} aria-hidden="true" /></button>
                 </header>
+                {previewAnchorMissing && <p role="status" className="shrink-0 border-b border-border bg-background px-4 py-2 text-sm text-text-body dark:border-dark-border dark:bg-dark-background dark:text-dark-text-body">This link points to a spot that isn’t in this preview.</p>}
                 <div className="ww-reading-preview-stage">
                     <div role="region" aria-label="Chapter preview" tabIndex={0} className={`ww-reading-preview-canvas reader-experience reader-v2 reader-theme-${theme} ww-reading-preview-${viewport}`} data-preview-viewport={viewport} data-preview-theme={theme}>
                         <MoodAtmosphere contentRef={previewProseRef} active={true} />
