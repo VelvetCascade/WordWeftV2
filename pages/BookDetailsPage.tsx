@@ -100,7 +100,11 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
     );
 };
 
-const ReviewRating: React.FC<{ rating: number }> = ({ rating }) => (
+const ReviewRating: React.FC<{ rating: number }> = ({ rating }) => {
+    if (typeof rating !== 'number' || !Number.isFinite(rating) || rating < 1 || rating > 5) {
+        return <span className="text-sm text-text-body dark:text-dark-text-body">Rating unavailable</span>;
+    }
+    return (
     <span className="inline-flex items-center gap-2 text-xs text-text-body dark:text-dark-text-body">
         <span className="flex" aria-hidden="true">
             {Array.from({ length: 5 }, (_, index) => (
@@ -109,7 +113,8 @@ const ReviewRating: React.FC<{ rating: number }> = ({ rating }) => (
         </span>
         <span>{rating} of 5 stars</span>
     </span>
-);
+    );
+};
 
 const formatReviewDate = (value: unknown, long = false): string | null => {
     if (typeof value !== 'string' || !value.trim()) return null;
