@@ -47,7 +47,14 @@ const summarizeStoryCount = (books: Book[], key: 'viewCount' | 'likesCount') => 
     };
 };
 
-const formatReadingTime = (minutes: number) => {
+const isReadingMetric = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const formatReadingCount = (value: unknown) =>
+    isReadingMetric(value) && Number.isSafeInteger(value) ? value.toLocaleString() : 'Unavailable';
+
+const formatReadingTime = (rawMinutes: number) => {
+    if (!isReadingMetric(rawMinutes) || rawMinutes > Number.MAX_SAFE_INTEGER) return 'Unavailable';
+    const minutes = Math.floor(rawMinutes);
     if (!minutes) return "0m";
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
@@ -611,19 +618,19 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 </h3>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{publicStats.readerLevel || 'Novice'}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{typeof publicStats.readerLevel === 'string' && publicStats.readerLevel.trim() ? publicStats.readerLevel : 'Unavailable'}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Reader Level</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{(publicStats.totalWordsRead || 0).toLocaleString()}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicStats.totalWordsRead)}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Words Read</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicStats.readingTimeMinutes || 0)}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicStats.readingTimeMinutes)}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Time Reading</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{publicStats.booksRead || 0}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicStats.booksRead)}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Books Read</p>
                                     </div>
                                 </div>
