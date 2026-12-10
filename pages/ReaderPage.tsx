@@ -1948,12 +1948,24 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const plainChapterText = chapter.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
-    const wordCount = chapterContent.fullWordCount || (plainChapterText ? plainChapterText.split(/\s+/).length : chapter.wordCount);
-    const readingMinutes = Math.max(1, Math.ceil(wordCount / 230));
+    const isWordCount = (value: unknown): value is number =>
+        typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+    const wordCount = isWordCount(chapterContent.fullWordCount) ? chapterContent.fullWordCount
+        : plainChapterText ? plainChapterText.split(/\s+/).length
+        : isWordCount(chapter.wordCount) ? chapter.wordCount : null;
     const isPreview = chapterContent.access === 'PREVIEW';
-    const previewWords = chapterContent.previewWordCount;
-    const previewMinutes = Math.max(1, Math.ceil(previewWords / 230));
-    const readingEstimateLabel = isPreview ? `${previewMinutes} min preview` : `${readingMinutes} min read`;
+    const previewWords = isWordCount(chapterContent.previewWordCount) ? chapterContent.previewWordCount : null;
+    const estimateMinutes = (count: number | null) => count === null ? null : Math.max(1, Math.ceil(count / 230));
+    const readingMinutes = estimateMinutes(wordCount);
+    const displayedMinutes = isPreview ? estimateMinutes(previewWords) : readingMinutes;
+    const readingEstimateLabel = displayedMinutes === null ? 'Reading time unavailable'
+        : `${displayedMinutes} min ${isPreview ? 'preview' : 'read'}`;
+    const wordsLabel = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}`;
+    const wordCountLabel = isPreview
+        ? previewWords === null ? 'Preview word count unavailable'
+            : wordCount !== null && wordCount >= previewWords ? `${previewWords.toLocaleString()} of ${wordsLabel(wordCount)}`
+                : `${wordsLabel(previewWords)} in preview`
+        : wordCount === null ? 'Word count unavailable' : wordsLabel(wordCount);
     const cipherFontFamily = chapterContent?.obfuscated && chapterContent.obfuscationSeed
         ? ensureCipherFontLoaded(chapterContent.obfuscationSeed, readerFont)
         : '';
@@ -2069,7 +2081,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
                     ) : (
-                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{isPreview ? `${previewWords.toLocaleString()} of ${wordCount.toLocaleString()}` : wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}</span><i /><span>{isPreview ? 'Preview' : `${displayScrollProgress}% complete`}</span></div>
+                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{wordCountLabel}</span><i /><span>{isPreview ? 'Preview' : `${displayScrollProgress}% complete`}</span></div>
                     )}
                 </div>
                 {chapterContent.access !== 'AUTH_REQUIRED' && characterLoadIssue?.context === characterContext &&
@@ -2158,7 +2170,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     if (observation) observation.dirty = true;
                     if (event.detail === 0 && document.activeElement === event.currentTarget) progressStatusLabel.current?.focus({ preventScroll: true });
                     saveProgress();
-                }}>Retry saving your place</button>}<span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100)))} min left in this chapter</span></div>}
+                }}>Retry saving your place</button>}{readingMinutes !== null && <span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100)))} min left in this chapter</span>}</div>}
             </main>
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser ? !!chapter.isLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
@@ -2175,7 +2187,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 })}</nav>
                 <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollProgress}% of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
             </aside>
-            {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span>{displayScrollProgress}%</span><i><span style={{ height: `${scrollProgress}%` }} /></i><small>{readingMinutes} min</small></>}</aside>}
+            {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span>{displayScrollProgress}%</span><i><span style={{ height: `${scrollProgress}%` }} /></i>{readingMinutes !== null && <small>{readingMinutes} min</small>}</>}</aside>}
 
             {/* Discussion Section (Bottom) */}
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
