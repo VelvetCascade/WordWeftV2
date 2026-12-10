@@ -976,8 +976,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // Fold Latin accents without merging distinct letters in other scripts.
     const normalizeChapterTitle = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
     const chapterQuery = showChapterFinder ? normalizeChapterTitle(chapterSearch.trim()) : '';
-    const chapterOrdinal = chapterQuery.match(/^(chapter\s+)?(\d+)$/);
-    const chapterNumber = Number(chapterOrdinal?.[2]);
+    const chapterOrdinal = chapterQuery.match(/^(chapter\s+)?(\p{Decimal_Number}+)$/u);
+    const chapterNumber = chapterOrdinal ? Number(Array.from(chapterOrdinal[2], digit => {
+        const point = digit.codePointAt(0)!;
+        let first = point;
+        while (/\p{Decimal_Number}/u.test(String.fromCodePoint(first - 1))) first -= 1;
+        // Unicode decimal digits occur in ordered blocks of ten.
+        return (point - first) % 10;
+    }).join('')) : NaN;
     const hasChapterNumber = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
     const matchingChapters = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
         if (!chapterQuery) return true;
