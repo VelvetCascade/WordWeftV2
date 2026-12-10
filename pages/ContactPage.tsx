@@ -266,7 +266,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
                         <div role="status" aria-atomic="true">
-                            {query.trim() && topics.length > 0 ? <p className="mb-3 text-sm font-medium">{topics.length.toLocaleString()} matching help {topics.length === 1 ? 'topic' : 'topics'}</p> : null}
+                            {query.trim() && !keywords.length ? <p className="mb-3 text-sm font-medium">Enter a word to search help topics.</p>
+                                : keywords.length > 0 && topics.length > 0 ? <p className="mb-3 text-sm font-medium">{topics.length.toLocaleString()} matching help {topics.length === 1 ? 'topic' : 'topics'}</p> : null}
                         </div>
                         <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty">
                             <div role="status"><h3>No matching help topics</h3><p>Try another word, or get help from WordWeft.</p></div>
