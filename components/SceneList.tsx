@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import React, { useState, useEffect, useId, useCallback, useRef } from 'react';
 import type { Scene, Character, Chapter, StoryBibleEntry } from '../types';
 import * as api from '../api/client';
@@ -51,6 +52,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const [chapterFilter,setChapterFilter]=useState('');
     const [characterFilter,setCharacterFilter]=useState('');
     const [editing, setEditing] = useState<Scene | 'new' | null>(null);
+    const sceneFormHeading = useRef<HTMLHeadingElement>(null);
+    useLayoutEffect(() => { if (editing) sceneFormHeading.current?.focus(); }, [editing]);
     const editingSceneId = editing && editing !== 'new' ? editing.id : null;
     const [deleteTarget, setDeleteTarget] = useState<Scene | null>(null);
     const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -118,7 +121,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="scenes"/>
         {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p role="status">{success}</p>}
         {editing && <PlanningDraftForm disabled={busyAction==='save'} optionalFields={['kind','chronologyOrder']} key={editing==='new'?`new:${newKind}${newChapterScope}`:editing.id} ownerId={ownerId} journey={`scene:${bookId}:${editing==='new'?newDraftJourney:editing.id}`} initial={initial}>{(draft,update,clear)=><>
-            <h4 className="font-bold mb-4">{editing==='new'?'New moment':'Edit moment'}</h4><div className="ww-planning-fields">
+            <h4 ref={sceneFormHeading} tabIndex={-1} className="font-bold mb-4 scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{editing==='new'?'New moment':'Edit moment'}</h4><div className="ww-planning-fields">
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-kind`}>Moment type</label><select id={`${prefix}-kind`} value={draft.kind} onChange={event=>update({...draft,kind:event.target.value as 'SCENE'|'EVENT'})}><option value="SCENE">Scene</option><option value="EVENT">Important event</option></select></div>
                 {(['title','setting','time','description'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='title'?(draft.kind==='EVENT'?'Event title':'Scene title'):field==='description'?'Description':field==='setting'?'Setting':'Time'}</label>{field==='description'?<textarea id={`${prefix}-${field}`} maxLength={2000} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/>:<input id={`${prefix}-${field}`} autoFocus={field==='title'} maxLength={field==='title'?100:200} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/>}</div>)}
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-chapter`}>Chapter <small>(optional)</small></label><select id={`${prefix}-chapter`} value={draft.chapterId} onChange={event=>update({...draft,chapterId:event.target.value})}><option value="">No chapter</option>{chapterChoices.map(chapter=><option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}{draft.chapterId&&!chapters.some(chapter=>chapter.id===draft.chapterId)&&<option value={draft.chapterId}>Previously linked chapter · currently unavailable</option>}</select></div>
