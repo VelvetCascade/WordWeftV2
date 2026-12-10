@@ -124,6 +124,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [genreLoad, setGenreLoad] = useState<'loading' | 'ready' | 'error'>('loading');
   const [genreLoadAttempt, setGenreLoadAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(savedSettings?.genreSearch ?? '');
+  const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
+  const genreSearchComposing = useRef(false);
   const [genreError, setGenreError] = useState<string | null>(null);
   const genreHeading = useRef<HTMLHeadingElement>(null);
   const genreSearchInput = useRef<HTMLInputElement>(null);
@@ -159,6 +161,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
     return section === 'security' ? 'security' : savedSettings?.activeSection ?? 'profile';
   });
+  useEffect(() => {
+    genreSearchComposing.current = false;
+    setGenreSearchDraft(null);
+  }, [activeSection, user.id]);
   useLayoutEffect(() => {
     if (!focusNewSection.current) return;
     focusNewSection.current = false;
@@ -634,12 +640,24 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   ref={genreSearchInput}
                   aria-label="Search favorite genres"
                   placeholder="Search genres..."
-                  value={genreSearch}
+                  value={genreSearchDraft ?? genreSearch}
                   disabled={genreLoad !== 'ready'}
-                  onChange={e => setGenreSearch(e.target.value)}
+                  onCompositionStart={event => { genreSearchComposing.current = true; setGenreSearchDraft(event.currentTarget.value); }}
+                  onCompositionEnd={event => {
+                    if (!genreSearchComposing.current) return;
+                    genreSearchComposing.current = false;
+                    setGenreSearchDraft(null);
+                    setGenreSearch(event.currentTarget.value);
+                  }}
+                  onChange={event => {
+                    if (genreSearchComposing.current) setGenreSearchDraft(event.currentTarget.value);
+                    else setGenreSearch(event.currentTarget.value);
+                  }}
                   className="min-w-0 flex-1 h-10 px-4 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich [&::-webkit-search-cancel-button]:appearance-none"
                 />
-                {genreLoad === 'ready' && genreSearch && <button type="button" aria-label="Clear genre search" className="min-h-11 shrink-0 rounded-md px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                {genreLoad === 'ready' && (genreSearchDraft ?? genreSearch) && <button type="button" aria-label="Clear genre search" className="min-h-11 shrink-0 rounded-md px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                  genreSearchComposing.current = false;
+                  setGenreSearchDraft(null);
                   setGenreSearch('');
                   genreSearchInput.current?.focus({ preventScroll: true });
                 }}>Clear</button>}
