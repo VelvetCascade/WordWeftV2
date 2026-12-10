@@ -333,6 +333,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       sidebarGenreSearchRef.current?.focus({ preventScroll: true });
     }
   }}>Clear</button>;
+  const clearGenreSearchOnEscape = (event: React.KeyboardEvent<HTMLInputElement>, mobile = false) => {
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+        !(mobile ? draftGenreSearch : genreSearch)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (mobile) setDraftGenreSearch('');
+    else setGenreSearch('');
+  };
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
   const storyCountLabel = `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
@@ -365,6 +373,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             placeholder="Search genres..."
             aria-label="Search genres"
             data-dialog-focus
+            aria-keyshortcuts={draftGenreSearch ? 'Escape' : undefined}
+            onKeyDown={event => clearGenreSearchOnEscape(event, true)}
             ref={draftGenreSearchRef}
             value={draftGenreSearch}
             onChange={e => setDraftGenreSearch(e.target.value)}
@@ -433,7 +443,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <div className="v2-browse-layout">
           <aside className="v2-browse-filters" aria-label="Story filters">
-            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" aria-label="Search genres" onKeyDown={event => { if (event.key === 'Escape') event.preventDefault(); }} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{genreCount(item) !== undefined && <small>{genreCount(item)}</small>}</label>)}{genreFeedback(filteredGenres.length)}</fieldset>
+            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" aria-label="Search genres" aria-keyshortcuts={genreSearch ? 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{genreCount(item) !== undefined && <small>{genreCount(item)}</small>}</label>)}{genreFeedback(filteredGenres.length)}</fieldset>
             <fieldset><legend>Sort stories</legend>{SORT_OPTIONS.map(([value,label]) => <label key={value}><input type="radio" name="browse-sort" checked={sortOption === value} onChange={() => setSortOption(value)} />{label}</label>)}</fieldset>
             {selectedGenres.length > 0 && <button type="button" onClick={event => {
               setSelectedGenres([]);
