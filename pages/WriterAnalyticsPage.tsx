@@ -6,6 +6,12 @@ import { navigatePath, routePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/writer-experience.css';
 
+const isAnalyticsCount = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const analyticsCountLabel = (value: unknown) => isAnalyticsCount(value) ? value.toLocaleString() : 'Unavailable';
+const isAnalyticsRate = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
+
 const oneDecimalPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 
 const EMPTY_ANALYTICS: WriterAnalytics = {
@@ -56,6 +62,13 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
 
 export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBooks }) => {
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
+    const summary: Partial<WriterAnalytics['summary']> = analytics.summary ?? {};
+    const readerCount = isAnalyticsCount(summary.uniqueReaders) ? summary.uniqueReaders : null;
+    const completionNote = readerCount === null ? 'Reader count unavailable.'
+        : readerCount === 0 ? 'No recorded readers to calculate a completion rate.'
+        : isAnalyticsCount(summary.completedReaders)
+            ? `${summary.completedReaders.toLocaleString()} distinct readers reached 90% of a story`
+            : 'Completed-reader count unavailable.';
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
     const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
     const [storyOptions, setStoryOptions] = useState<WriterStoryAnalytics[]>([]);
@@ -266,10 +279,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             ) : loadedBookId === selectedBookId && storyOptions.length > 0 ? (
                 <>
                     <section className="ww-analytics-summary" aria-label="Analytics summary">
-                        <MetricCard label="Unique readers" value={analytics.summary.uniqueReaders.toLocaleString()} note="distinct readers in the last 400 days, plus saved progress" />
-                        <MetricCard label="Chapter views" value={analytics.summary.views.toLocaleString()} note="all-time chapter opens" />
-                        <MetricCard label="Completion" value={analytics.summary.uniqueReaders > 0 ? formatRate(analytics.summary.completionRate) : '—'} note={analytics.summary.uniqueReaders > 0 ? `${analytics.summary.completedReaders} distinct readers reached 90% of a story` : 'No recorded readers to calculate a completion rate.'} />
-                        <MetricCard label="Returning readers" value={analytics.summary.returningReaders.toLocaleString()} note="reached two or more chapters" />
+                        <MetricCard label="Unique readers" value={analyticsCountLabel(summary.uniqueReaders)} note="distinct readers in the last 400 days, plus saved progress" />
+                        <MetricCard label="Chapter views" value={analyticsCountLabel(summary.views)} note="all-time chapter opens" />
+                        <MetricCard label="Completion" value={readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.completionRate) ? formatRate(summary.completionRate) : 'Unavailable'} note={completionNote} />
+                        <MetricCard label="Returning readers" value={analyticsCountLabel(summary.returningReaders)} note="reached two or more chapters" />
                     </section>
 
                     <p className="text-sm mb-6">Chapter views are all-time chapter opens, including repeat visits. Reader counts combine recorded activity in the last 400 days with saved reading progress; they do not identify people. Completion means saved progress reached at least 90% of a story; Finished uses the same threshold for a chapter. The trend below covers only the last 14 days.</p>
@@ -356,12 +369,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             <section className="ww-analytics-panel ww-engagement-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Engagement</span><h2>Story response</h2></div></div>
                                 <div>
-                                    <strong>{analytics.summary.uniqueReaders > 0 ? oneDecimalPercent.format(analytics.summary.averageCompletion / 100) : '—'}</strong>
+                                    <strong>{readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.averageCompletion) ? oneDecimalPercent.format(summary.averageCompletion / 100) : 'Unavailable'}</strong>
                                     <span>average completion</span>
-                                    {analytics.summary.uniqueReaders === 0 && <small>No recorded readers yet.</small>}
+                                    {readerCount === 0 && <small>No recorded readers yet.</small>}
                                 </div>
-                                <div><strong>{analytics.summary.likes.toLocaleString()}</strong><span>chapter likes</span></div>
-                                <div><strong>{analytics.summary.comments.toLocaleString()}</strong><span>chapter comments</span></div>
+                                <div><strong>{analyticsCountLabel(summary.likes)}</strong><span>chapter likes</span></div>
+                                <div><strong>{analyticsCountLabel(summary.comments)}</strong><span>chapter comments</span></div>
                             </section>
                         </aside>
                     </div>
