@@ -305,7 +305,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             onClick={() => activateScope(tab.key)}
                         >
                             {tab.label}
-                            {tab.count > 0 && <span className="search-results-tab-count">{tab.count}</span>}
+                            {tab.count > 0 && <span className="search-results-tab-count">{tab.count.toLocaleString()}</span>}
                         </button>
                     ))}
                 </div>
