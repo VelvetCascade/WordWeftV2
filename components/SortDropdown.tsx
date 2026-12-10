@@ -57,7 +57,9 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     const keyboard = (event: React.KeyboardEvent) => {
         if (event.key === 'Escape' && isOpen) { event.preventDefault(); event.stopPropagation(); close(true); return; }
         if (event.key === 'Tab') { close(); return; }
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        if (!isOpen && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
         event.preventDefault();
         if (!isOpen) { setIsOpen(true); return; }
         const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') || []);
