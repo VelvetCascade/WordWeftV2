@@ -940,13 +940,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setIsChapterLoading(true);
         setChapterContent(null);
         setRestrictedChapterId(null);
-        setRetryableChapter(null);
+        setRetryableChapter(issue => issue?.bookId === book.id && issue.chapterId === selectedChapterId ? issue : null);
         setUnavailableChapter(null);
         setComments([]);
 
         api.getChapterContent(book.id, selectedChapterId)
             .then(result => {
                 if (!active) return;
+                setRetryableChapter(null);
                 setChapterContent(result);
                 if (result.obfuscated && result.obfuscationSeed) {
                     preloadCipherFonts(result.obfuscationSeed);
@@ -1004,7 +1005,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setUnavailableChapter({ bookId: book.id, chapterId: selectedChapterId });
                 } else if (!(error instanceof api.ApiError) || error.status >= 500 || error.status === 429 || error.status === 408) {
                     setRetryableChapter({ bookId: book.id, chapterId: selectedChapterId });
+                    return;
                 }
+                setRetryableChapter(null);
             })
             .finally(() => { if (active) setIsChapterLoading(false); });
 
@@ -1716,7 +1719,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     }, [book, bookId, bookEntryFailure, isLoading]);
 
-    if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
+    const showChapterRetry = !chapterContent && !!book && !!chapter && retryableChapter?.bookId === book.id && retryableChapter?.chapterId === chapter.id;
+    if (isLoading || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading">
@@ -1758,17 +1762,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             </section>
         </main>
     );
-    if (!chapterContent && retryableChapter?.bookId === book.id && retryableChapter.chapterId === chapter.id) return (
+    if (showChapterRetry) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
                 <p className="reader-sign-in-gate-kicker">{book.title} · {chapterDisplayTitle}</p>
                 <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
-                <p role="status">Try loading this chapter again, or go back to the story.</p>
+                <p role="status">{isChapterLoading ? 'Loading this chapter again. You can still go back to the story.' : 'Try loading this chapter again, or go back to the story.'}</p>
                 <div className="reader-sign-in-gate-actions">
-                    <button type="button" ref={chapterRetryButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    <button type="button" ref={chapterRetryButton} aria-disabled={isChapterLoading || undefined} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (isChapterLoading) return;
                         keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
+                        setIsChapterLoading(true);
                         setChapterContentAttempt(value => value + 1);
-                    }}>Retry chapter</button>
+                    }}>{isChapterLoading ? 'Retrying chapter…' : 'Retry chapter'}</button>
                     <a href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
                 </div>
             </section>
