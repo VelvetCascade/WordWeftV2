@@ -32,6 +32,21 @@ const StatPill: React.FC<{ icon: React.ReactNode; value: string | number; label:
     </div>
 );
 
+const summarizeStoryCount = (books: Book[], key: 'viewCount' | 'likesCount') => {
+    let total = 0;
+    let reported = 0;
+    for (const book of books) {
+        const count = book[key];
+        if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) continue;
+        total += count;
+        reported++;
+    }
+    return {
+        value: reported && Number.isSafeInteger(total) ? total.toLocaleString() : 'Unavailable',
+        partial: reported > 0 && reported < books.length,
+    };
+};
+
 const formatReadingTime = (minutes: number) => {
     if (!minutes) return "0m";
     const hours = Math.floor(minutes / 60);
@@ -218,8 +233,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
     // Aggregate stats from the stories this portfolio actually lists
     const bookStats = useMemo(() => {
-        const totalViews = listedBooks.reduce((sum, b) => sum + (b.viewCount || 0), 0);
-        const totalLikes = listedBooks.reduce((sum, b) => sum + (b.likesCount || 0), 0);
+        const totalViews = summarizeStoryCount(listedBooks, 'viewCount');
+        const totalLikes = summarizeStoryCount(listedBooks, 'likesCount');
         const totalChapters = listedBooks.reduce((sum, b) => sum + (b.chapters?.filter(c => c.status === 'published').length || 0), 0);
         const totalWords = listedBooks.reduce((sum, b) => sum + (b.chapters?.reduce((ws, c) => ws + (c.wordCount || 0), 0) || 0), 0);
         const { average: avgRating, reviews: totalReviews } = authorRating(listedBooks);
@@ -450,8 +465,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         <div className="ww-author-stats grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mt-10">
                             <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={listedBooks.length} label={listedBooks.length === 1 ? "Story" : "Stories"} />
                             <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label="Chapters" />
-                            <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.toLocaleString()} label="Total Views" />
-                            <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.toLocaleString()} label="Total Likes" />
+                            <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
+                            <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
                             <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? bookStats.avgRating.toFixed(1) : 'No reviews'} label="Review-weighted rating" />
                             <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.totalReviews} label={bookStats.totalReviews === 1 ? "Review" : "Reviews"} />
                         </div>
