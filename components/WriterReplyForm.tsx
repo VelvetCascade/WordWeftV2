@@ -20,7 +20,15 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
     useLayoutEffect(()=>{
         if(sending||!keyboardAttempt.current)return;
         keyboardAttempt.current=false;
-        if(error&&document.activeElement===formRef.current)errorRef.current?.focus({preventScroll:true});
+        const alert = errorRef.current;
+        if (error && alert && document.activeElement === formRef.current) {
+            alert.focus({ preventScroll: true });
+            const rect = alert.getBoundingClientRect();
+            const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+            if (rect.top < 72 || rect.bottom > visibleHeight - 64) {
+                alert.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        }
     },[sending,error]);
     const replyLength = recovery.value.text.length;
     const atLimit = replyLength >= REPLY_LIMIT;
