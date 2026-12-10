@@ -1,4 +1,5 @@
 /* Long links in a discussion should not escape the writer's inbox card. */
 .ww-writer-v2 .ww-studio-comments :is(.ww-studio-comment-content, .ww-studio-comment-reply p) {
   overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
