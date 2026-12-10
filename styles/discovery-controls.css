@@ -122,3 +122,6 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
   .wv-taste-selected { max-height: 94px; }
   .wv-taste-selected button { min-height: 44px; }
 }
+
+.search-book-card:focus-visible { outline: 2px solid var(--ww-brand); outline-offset: 3px; }
+.search-book-card:focus-visible .search-book-card-cover-overlay { opacity: 1; }
