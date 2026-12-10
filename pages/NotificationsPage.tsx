@@ -159,6 +159,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     });
     const [pendingPreference, setPendingPreference] = useState<keyof NotificationPreferences | null>(null);
     const [preferenceError, setPreferenceError] = useState<{ key: keyof NotificationPreferences; message: string } | null>(null);
+    const [preferenceReceipt, setPreferenceReceipt] = useState<{ key: keyof NotificationPreferences; viewerId: typeof viewerId } | null>(null);
 
     // Load preferences from user
     useEffect(() => {
@@ -175,6 +176,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const newPrefs = { ...preferences, [key]: !preferences[key] };
         setPendingPreference(key);
         setPreferenceError(null);
+        setPreferenceReceipt(null);
         setPreferences(newPrefs);
         try {
             const saved = await api.updateNotificationPreferences(newPrefs);
@@ -183,6 +185,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 throw new Error('Notification preference change was not confirmed.');
             }
             setPreferences(saved);
+            setPreferenceReceipt({ key, viewerId });
             onPreferencesChange?.(saved);
         } catch (e) {
             // Revert on error
@@ -313,6 +316,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                         {desc}
                                     </p>
                                     {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError.message}</p>}
+                                    <div role="status">
+                                        {preferenceReceipt?.viewerId === viewerId && preferenceReceipt?.key === key
+                                            && <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">Notification preference saved.</p>}
+                                    </div>
                                 </div>
                                 <button
                                     onClick={() => handlePreferenceChange(key)}
