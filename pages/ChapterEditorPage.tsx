@@ -10,6 +10,7 @@ import { WorldBuildingSidebar } from '../components/WorldBuildingSidebar';
 import { CharacterPreview } from '../components/CharacterPreview';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { SpoilerReveal } from '../components/SpoilerReveal';
+import { readerFootnoteNumber } from '../utils/readerFootnoteNumber';
 import { FootnoteTooltip } from '../components/FootnoteTooltip';
 import parse, { attributesToProps, domToReact, htmlToDOM, type DOMNode } from 'html-react-parser';
 import { useFeedback } from '../contexts/FeedbackContext';
@@ -111,6 +112,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     }, [isOpen, passageIndex]);
     if (!present) return null;
 
+    let footnoteOrdinal = 0;
     const options = {
         replace: (domNode: any) => {
             if (domNode.type === 'tag' && domNode.name === 'pre') {
@@ -209,12 +211,10 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
             }
             // Handle Footnotes
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-footnote']) {
-                return (
-                    <FootnoteTooltip
-                        index={parseInt(domNode.attribs['data-footnote-index'] || '1')}
-                        note={domNode.attribs['data-footnote']}
-                    />
-                );
+                footnoteOrdinal += 1;
+                const legacyMarker = (domNode.children as DOMNode[]).map(child => child.type === 'text' ? child.data : '').join('');
+                const index = readerFootnoteNumber(domNode.attribs['data-footnote-index'], legacyMarker, footnoteOrdinal);
+                return <FootnoteTooltip index={index} note={domNode.attribs['data-footnote']} />;
             }
             // Use the live reader's paragraph rhythm and drop cap, preserving
             // manuscript formatting without exposing paragraph comment actions.

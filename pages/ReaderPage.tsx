@@ -16,6 +16,7 @@ import { SpoilerReveal } from '../components/SpoilerReveal';
 import { MoodAtmosphere } from '../components/MoodAtmosphere';
 import { readAtmosphereIntensity, type AtmosphereIntensity } from '../utils/atmosphere';
 import { ReaderDiscoveryCoach } from '../components/ReaderDiscoveryCoach';
+import { readerFootnoteNumber } from '../utils/readerFootnoteNumber';
 import { FootnoteTooltip } from '../components/FootnoteTooltip';
 import { ShareModal } from '../components/ShareModal';
 import { ChapterDisclaimerModal } from '../components/ChapterDisclaimerModal';
@@ -1844,10 +1845,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 footnoteOrdinal += 1;
                 const storedMarker = domNode.attribs['data-footnote-index'];
                 const legacyMarker = domNode.children.map(child => child.type === 'text' ? child.data : '').join('');
-                const index = [storedMarker, legacyMarker].map(value => {
-                    const marker = value?.trim() ?? '';
-                    return /^\d+$/.test(marker) ? Number(marker) : NaN;
-                }).find(value => Number.isSafeInteger(value) && value > 0) ?? footnoteOrdinal;
+                const index = readerFootnoteNumber(storedMarker, legacyMarker, footnoteOrdinal);
                 return (
                     <FootnoteTooltip
                         index={index}
