@@ -127,6 +127,18 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const retryCatalogButton = useRef<HTMLButtonElement>(null);
   const emptyCatalogHeading = useRef<HTMLHeadingElement>(null);
   const catalogSummary = useRef<HTMLParagraphElement>(null);
+  const mobileFiltersTrigger = useRef<HTMLButtonElement>(null);
+  const focusAfterFilterApply = useRef(false);
+  useEffect(() => {
+    if (isFilterOpen || !focusAfterFilterApply.current) return;
+    focusAfterFilterApply.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === mobileFiltersTrigger.current || document.activeElement === document.body) {
+        catalogSummary.current?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isFilterOpen]);
   const keyboardCatalogRetry = useRef<{ filter: string | undefined; sort: SortOption; trigger: HTMLButtonElement } | null>(null);
   useEffect(() => {
     if (isLoading) return;
@@ -444,7 +456,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <h4 className="font-sans font-semibold mb-3 dark:text-dark-text-rich">Sort stories</h4>
           <div className="flex flex-wrap gap-2">{SORT_OPTIONS.map(([value, label]) => <button type="button" key={value} aria-pressed={draftSort === value} onClick={() => setDraftSort(value)} className={`min-h-11 min-w-11 px-3 py-1.5 rounded-full text-sm font-sans font-medium ${draftSort === value ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>{label}</button>)}</div>
         </div>
-        <button onClick={() => { setSelectedGenres(draftGenre); setSortOption(draftSort); setIsFilterOpen(false); }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl">Apply Filters</button>
+        <button type="button" onClick={event => { focusAfterFilterApply.current = event.detail === 0 && document.activeElement === event.currentTarget; setSelectedGenres(draftGenre); setSortOption(draftSort); setIsFilterOpen(false); }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl">Apply Filters</button>
       </div>
     </div>
   );
@@ -516,7 +528,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
             {/* Mobile Filter Button */}
             <div className="md:hidden">
-              <button onClick={openFilters} className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg bg-gray-100 dark:bg-dark-surface-alt">
+              <button ref={mobileFiltersTrigger} type="button" onClick={openFilters} className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg bg-gray-100 dark:bg-dark-surface-alt">
                 <FunnelIcon className="w-4 h-4" /> Filters
               </button>
             </div>
