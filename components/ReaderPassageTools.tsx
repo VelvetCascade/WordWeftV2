@@ -87,6 +87,7 @@ export const ReaderPassageTools: React.FC<{
     const findInputRef = useRef<HTMLInputElement>(null);
     const findResultsRef = useRef<HTMLDivElement>(null);
     const [loadError, setLoadError] = useState(false);
+    const [partialBookmarks, setPartialBookmarks] = useState(false);
     const [error, setError] = useState('');
     const [status, setStatus] = useState('');
     const [busy, setBusy] = useState(false);
@@ -140,7 +141,7 @@ export const ReaderPassageTools: React.FC<{
     const draftKey = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
     const draftVersion = useRef({ key: draftKey, version: 0 });
     if (draftVersion.current.key !== draftKey) draftVersion.current = { key: draftKey, version: draftVersion.current.version + 1 };
-    useEffect(() => { setBookmarks([]); setLoadedBookmarkContext(null); setNote(''); setStatus(''); setError(''); setLoadError(false); setRowRemovalErrors({}); }, [bookId, userId]);
+    useEffect(() => { setBookmarks([]); setLoadedBookmarkContext(null); setNote(''); setStatus(''); setError(''); setLoadError(false); setPartialBookmarks(false); setRowRemovalErrors({}); }, [bookId, userId]);
     useEffect(() => {
         if (!open || !userId) return;
         let active = true; setLoading(true);
@@ -148,7 +149,13 @@ export const ReaderPassageTools: React.FC<{
         bookmarkRead.current = read;
         api.getPassageBookmarks(bookId).then(items => {
             if (active) {
-                setBookmarks([...Array.from(read.saves.values()).reverse(), ...items.filter(item => !read.saves.has(item.id) && !read.removals.has(item.id))]);
+                if (!Array.isArray(items)) throw new Error('Invalid saved passage list');
+                const validItems = items.filter(item => item && typeof item.id === 'string' && item.id.trim()
+                    && item.bookId === bookId && typeof item.chapterId === 'string' && item.chapterId.trim()
+                    && Number.isSafeInteger(item.paragraphIndex) && item.paragraphIndex >= 0
+                    && (typeof item.note === 'string' || item.note == null));
+                setPartialBookmarks(validItems.length !== items.length);
+                setBookmarks([...Array.from(read.saves.values()).reverse(), ...validItems.filter(item => !read.saves.has(item.id) && !read.removals.has(item.id))]);
                 setLoadedBookmarkContext(bookmarkContext);
                 setLoadError(false);
             }
@@ -308,7 +315,8 @@ export const ReaderPassageTools: React.FC<{
                 if (loading) return;
                 if (event.detail === 0) keyboardReload.current = { context: bookmarkContext, trigger: event.currentTarget };
                 setAttempt(value => value + 1);
-            }}>Reload saved passages</button></div> : loading ? <p role="status">Loading your private passages…</p> : null}{visibleBookmarks.length ? visibleBookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+            }}>Reload saved passages</button></div> : loading ? <p role="status">Loading your private passages…</p> : null}{!loading && !loadError && loadedBookmarkContext === bookmarkContext && partialBookmarks
+                && <p role="status">Some saved passages could not be shown. Your other saved passages are still here.</p>}{visibleBookmarks.length ? visibleBookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
                 if (!hasSavedExcerpt(bookmark.quote)) {
                     setOpenError({ id: bookmark.id, message: 'This saved passage cannot be located without its excerpt. Any private note you added stays here.' });
                     return;
@@ -317,7 +325,7 @@ export const ReaderPassageTools: React.FC<{
                     setOpenError(message ? { id: bookmark.id, message } : null);
                     if (!message) onClose();
                 });
-            }}><strong>{bookmarkChapterTitle(bookmark)} · Passage {bookmark.paragraphIndex + 1}</strong><span>{savedPassageExcerpt(bookmark.quote)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>) : !loadError && !loading ? <p>Use the bookmark beside a passage to keep it here.</p> : null}</>}</section>
+            }}><strong>{bookmarkChapterTitle(bookmark)} · Passage {bookmark.paragraphIndex + 1}</strong><span>{savedPassageExcerpt(bookmark.quote)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>) : !loadError && !loading && !partialBookmarks ? <p>Use the bookmark beside a passage to keep it here.</p> : null}</>}</section>
         </section>
         {/* Keep confirmation colors independent of the Reader’s per-chapter theme. */}
         {createPortal(<ConfirmDialog isOpen={!!removeTarget} title="Remove this saved passage and note?"
