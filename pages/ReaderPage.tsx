@@ -362,6 +362,9 @@ const CommentDrawer: React.FC<{
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH || submittingRef.current) return;
+        const form = e.currentTarget;
+        const submit = (e.nativeEvent as SubmitEvent).submitter;
+        const keyboardSubmit = submit?.matches(':focus-visible');
         submittingRef.current = true;
         setIsSubmitting(true);
         setFailedSubmit(null);
@@ -370,6 +373,9 @@ const CommentDrawer: React.FC<{
             await onAddComment(newComment, null);
             setNewComment('', newComment);
             setPostedComment({ draftKey });
+            if (keyboardSubmit && submit === document.activeElement && form.isConnected) {
+                form.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
+            }
         } catch (error) {
             setFailedSubmit({ draftKey, message: error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.' });
         } finally { submittingRef.current = false; setIsSubmitting(false); }
@@ -459,9 +465,10 @@ const CommentDrawer: React.FC<{
                         <ReaderCommentCount id="reader-new-comment-length" value={newComment} />
                         <button
                             type="submit"
-                            disabled={isSubmitting || !newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH}
+                            disabled={!isSubmitting && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH)}
+                            aria-disabled={isSubmitting || undefined}
                             aria-busy={isSubmitting}
-                            className="w-full bg-accent text-white font-sans font-semibold py-2 rounded-lg hover:bg-primary transition-colors disabled:opacity-50"
+                            className="w-full bg-accent text-white font-sans font-semibold py-2 rounded-lg hover:bg-primary transition-colors disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                             {isSubmitting ? 'Posting...' : 'Post Comment'}
                         </button>
