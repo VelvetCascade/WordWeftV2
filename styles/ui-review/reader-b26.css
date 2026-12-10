@@ -6,3 +6,11 @@
   color: inherit;
   font: inherit;
 }
+
+/* An oversized letter floating on the left breaks a right-to-left opening. */
+.reader-experience.reader-v2 :is(.reader-copy > p:first-child, .reader-copy > div:first-child > p:first-child):dir(rtl)::first-letter {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
