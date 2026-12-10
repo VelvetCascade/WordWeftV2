@@ -1096,6 +1096,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 aria-controls="story-guide-panel"
                                 onClick={() => setActiveTab(tab)}
                                 onKeyDown={event => {
+                                    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
                                     const next = event.key === 'Home' ? 0 : event.key === 'End' ? storyTabs.length - 1
                                         : event.key === 'ArrowRight' ? (index + 1) % storyTabs.length
                                         : event.key === 'ArrowLeft' ? (index + storyTabs.length - 1) % storyTabs.length : -1;
