@@ -145,7 +145,10 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             </>}</PlanningDraftForm>
         </div>}
         {!editing && !loading && !loadError && !scopedNotes.length && <div className="ww-tool-empty"><span>{scopedChapterId ? 'Chapter notebook' : 'Story notebook'}</span><h4>Save the thought before it disappears.</h4><p>Keep a fragment, research link, or future plot turn beside the story.</p><button onClick={() => setEditing('new')}>Write the first note →</button></div>}
-        {!!scopedNotes.length && <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search notes<input ref={noteSearch} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" id={`${prefix}-search`} type="search" value={query} placeholder="Title or content" onChange={event => setQuery(event.target.value)} /></label></div>}
+        {!!scopedNotes.length && <div className="ww-planning-controls"><label className={query && visibleNotes.length ? '!basis-0' : undefined} htmlFor={`${prefix}-search`}>Search notes<input ref={noteSearch} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-search-cancel-button]:appearance-none" id={`${prefix}-search`} type="search" value={query} placeholder="Title or content" onChange={event => setQuery(event.target.value)} /></label>{query && visibleNotes.length > 0 && <button type="button" aria-label="Clear notes search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-4" onClick={() => {
+            setQuery('');
+            noteSearch.current?.focus();
+        }}>Clear</button>}</div>}
         {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p className="ww-planning-no-results" role="status">No notes match your search. <button type="button" onClick={event => {
             setQuery('');
             if (event.detail === 0) noteSearch.current?.focus();
