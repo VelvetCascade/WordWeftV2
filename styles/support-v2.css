@@ -129,6 +129,7 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-feature-note { margin-top:24px; color:var(--support-copy); font-size:12px; line-height:1.7; }
 .wv-feature-nav { display:flex; gap:22px; flex-wrap:wrap; margin:40px 0 14px; padding:22px 0; border-block:1px solid var(--support-line); }
 .wv-feature-nav a { display:inline-flex; gap:9px; min-height:32px; align-items:center; color:var(--support-umber); font-size:12px; }
+.wv-feature-nav a[aria-current="location"] { font-weight:700; text-decoration:underline; text-underline-offset:.25em; }
 .wv-feature-section { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:64px; align-items:center; padding:50px 0; border-bottom:1px solid var(--support-line); scroll-margin-top:120px; }
 .wv-feature-section:nth-of-type(even) > div:first-child { order:2; }
 .wv-feature-section > div:first-child > p:not(.wv-eyebrow) { font-size:15px; line-height:1.8; color:var(--support-copy); }
