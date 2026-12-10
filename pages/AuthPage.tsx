@@ -637,7 +637,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setResetCooldown(0);
         setError(null);
         setSuccessMsg(null);
-        if (!(view === 'login' && newView === 'forgot') && !(view === 'otp' && newView === 'login')) setEmail('');
+        if (!(view === 'login' && newView === 'forgot') && !((view === 'otp' || view === 'forgot') && newView === 'login')) setEmail('');
         if (view === 'otp') setOtp('');
         setPassword('');
         setConfirmPassword('');
@@ -681,7 +681,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
                     {(view === 'forgot' || view === 'otp') && (
                         <button type="button" disabled={isLoading || resendingOtp} onClick={event => {
-                            if (view === 'otp' && event.detail === 0) focusAuthEntry.current = 'login';
+                            if (event.detail === 0) focusAuthEntry.current = 'login';
                             resetForm('login');
                         }} className="ww-auth-back disabled:opacity-60 absolute top-4 left-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors" aria-label="Back to sign in">
                             <ArrowLeftIcon className="w-5 h-5" /><span>Back to sign in</span>
