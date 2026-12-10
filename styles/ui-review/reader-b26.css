@@ -21,3 +21,9 @@
   border-inline-start: 4px solid #8D6E63;
   border-radius: 8px 0 0 8px;
 }
+
+/* Reserve the marker gutter on the reading start side, not the physical left. */
+.reader-experience.reader-v2 .reader-copy :is(ul, ol):dir(rtl) {
+  padding-inline-start: 1.5em;
+  padding-inline-end: 0;
+}
