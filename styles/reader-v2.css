@@ -641,7 +641,7 @@
 .reader-find-results span,.reader-saved-passage span,.reader-saved-passage small {display:block;white-space:pre-wrap;overflow-wrap:anywhere;}
 .reader-saved-passage > button > strong {overflow-wrap:anywhere;}
 .reader-saved-passage {padding:12px 0;border-top:1px solid var(--reader-line,#ddd);}
-.reader-saved-passage small {margin-top:8px;color:var(--reader-muted,#69645f);}
+.reader-saved-passage small {margin-top:8px;color:var(--reader-muted,#69645f);unicode-bidi:plaintext;}
 .reader-tools-panel .reader-saved-passage-error {
   border-inline-start: 2px solid var(--reader-accent); margin: 8px 0; padding-inline-start: 10px;
   color: var(--reader-ink); font-size: .9em;
