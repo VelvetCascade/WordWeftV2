@@ -131,6 +131,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   }, [error, submitting]);
   const [plannedChapterCountError, setPlannedChapterCountError] = useState(false);
   const showChapterPlanError = chapterPlanTooShort || plannedChapterCountError;
+  const [profileLinkInvalid, setProfileLinkInvalid] = useState(false);
   const [storyTitlePasteBlocked, setStoryTitlePasteBlocked] = useState(false);
   const [blankField, setBlankField] = useState<RequiredTextField | null>(null);
   const blankText = (field: RequiredTextField) => blankField === field && <span id={`fw-${field}-blank`} className="fw-form-error fw-field-error" role="alert">Enter a {textFieldLabels[field]}, not just spaces.</span>;
@@ -352,7 +353,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     <label className="fw-field">Pen name <small>Optional</small><input maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
                     <label className="fw-field">Email address <b>*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
                     <label className="fw-field">Country <b>*</b><input {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
-                    <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input type="url" maxLength={500} placeholder="https://" value={form.instagramProfileUrl} onChange={event => setField('instagramProfileUrl', event.target.value)} /></label>
+                    <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input type="url" maxLength={500} placeholder="https://"
+                      aria-invalid={profileLinkInvalid || undefined} aria-describedby={profileLinkInvalid ? 'fw-public-profile-error' : undefined}
+                      value={form.instagramProfileUrl}
+                      onBlur={event => setProfileLinkInvalid(event.currentTarget.validity.typeMismatch)}
+                      onInvalid={event => setProfileLinkInvalid(event.currentTarget.validity.typeMismatch)}
+                      onChange={event => {
+                        setField('instagramProfileUrl', event.currentTarget.value);
+                        if (!event.currentTarget.validity.typeMismatch) setProfileLinkInvalid(false);
+                      }} />
+                      {profileLinkInvalid && <span id="fw-public-profile-error" className="fw-form-error fw-field-error" role="status">Enter a full link, such as https://example.com/your-profile, or leave this field blank.</span>}
+                    </label>
                   </div>
                 </fieldset>
 
@@ -435,8 +446,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   setReviewing(false);
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
+                  setProfileLinkInvalid(false);
                   setBlankField(null);
-                }} onDiscard={() => { recovery.discard(); setChapterFile(null); setConfirmedFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setStoryTitlePasteBlocked(false); setBlankField(null); }} guest={!currentUser} />
+                }} onDiscard={() => { recovery.discard(); setChapterFile(null); setConfirmedFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setStoryTitlePasteBlocked(false); setProfileLinkInvalid(false); setBlankField(null); }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
                   <h3 id="fw-review-heading">Review your application</h3>
                   <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd>
