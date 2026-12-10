@@ -1123,7 +1123,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     {reviewTotal !== null && <small>{reviewTotal.toLocaleString()} {reviewTotal === 1 ? 'review' : 'reviews'}</small>}
                                 </>}
                             </dd></div>
-                            <div><dt>Reads</dt><dd>{formatMetric(book.viewCount)}</dd></div>
+                            <div><dt>Story views</dt><dd>{formatMetric(book.viewCount)}</dd></div>
                             <div><dt>Likes</dt><dd>{formatMetric(book.likesCount)}</dd></div>
                             <div><dt>Comments</dt><dd>{formatMetric(book.commentCount)}</dd></div>
                         </dl>
