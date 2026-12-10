@@ -1,3 +1,4 @@
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { useLayoutEffect } from 'react';
 import React, { useState, useEffect, useId, useCallback, useRef } from 'react';
 import type { Scene, Character, Chapter, StoryBibleEntry } from '../types';
@@ -13,6 +14,21 @@ import { navigatePath } from '../utils/navigation';
 
 interface SceneListProps { bookId: string; ownerId: string; chapters?: Chapter[]; compact?: boolean; }
 const emptyScene = { kind: 'SCENE' as 'SCENE' | 'EVENT', chronologyOrder: '', title: '', description: '', setting: '', time: '', chapterId: '', characterIds: [] as string[] };
+type SceneFilters = { bookId: string; ownerId: string; query: string; chapterFilter: string; characterFilter: string };
+const emptySceneFilters = (bookId: string, ownerId: string): SceneFilters => ({ bookId, ownerId, query: '', chapterFilter: '', characterFilter: '' });
+const isSceneManagementEntry = (bookId: string) => typeof window !== 'undefined' &&
+    window.location.pathname === '/write/book/' + encodeURIComponent(bookId) + '/manage' &&
+    new URLSearchParams(window.location.search).get('tab') === 'scenes';
+const restoreSceneFilters = (bookId: string, ownerId: string): SceneFilters => {
+    const stored = isSceneManagementEntry(bookId) ? readHistoryState().wordWeftSceneFilters : null;
+    if (stored?.bookId !== bookId || stored?.ownerId !== ownerId) return emptySceneFilters(bookId, ownerId);
+    return {
+        bookId, ownerId,
+        query: typeof stored.query === 'string' ? stored.query : '',
+        chapterFilter: typeof stored.chapterFilter === 'string' ? stored.chapterFilter : '',
+        characterFilter: typeof stored.characterFilter === 'string' ? stored.characterFilter : '',
+    };
+};
 export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters = [], compact = false }) => {
     const {data:scenes,setData:setScenes,loading,loadError,retry}=usePlanningCollection<Scene>(bookId,useCallback(()=>api.getScenesByBookId(bookId),[bookId,ownerId]));
     const characterData=usePlanningCollection<Character>(bookId,useCallback(()=>api.getCharactersByBookId(bookId),[bookId,ownerId]));
@@ -47,10 +63,26 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
             if (trigger.isConnected && (document.activeElement === document.body || document.activeElement === cancel)) trigger.focus();
         });
     };
-    const [query,setQuery]=useState('');
+    const [sceneFilters, setSceneFilters] = useState(() => restoreSceneFilters(bookId, ownerId));
+    const filtersMatchOwner = sceneFilters.bookId === bookId && sceneFilters.ownerId === ownerId;
+    const { query, chapterFilter, characterFilter } = filtersMatchOwner ? sceneFilters : emptySceneFilters(bookId, ownerId);
+    const setFilter = (patch: Partial<Pick<SceneFilters, 'query' | 'chapterFilter' | 'characterFilter'>>) => setSceneFilters(previous => ({
+        ...(previous.bookId === bookId && previous.ownerId === ownerId ? previous : emptySceneFilters(bookId, ownerId)),
+        ...patch,
+    }));
+    const setQuery = (query: string) => setFilter({ query });
+    const setChapterFilter = (chapterFilter: string) => setFilter({ chapterFilter });
+    const setCharacterFilter = (characterFilter: string) => setFilter({ characterFilter });
+    useEffect(() => {
+        const restore = () => setSceneFilters(restoreSceneFilters(bookId, ownerId));
+        restore();
+        window.addEventListener('popstate', restore);
+        return () => window.removeEventListener('popstate', restore);
+    }, [bookId, ownerId]);
+    useEffect(() => {
+        if (filtersMatchOwner && isSceneManagementEntry(bookId)) updateHistoryState({ wordWeftSceneFilters: sceneFilters });
+    }, [bookId, filtersMatchOwner, sceneFilters, view]);
     const sceneSearchInput=useRef<HTMLInputElement>(null);
-    const [chapterFilter,setChapterFilter]=useState('');
-    const [characterFilter,setCharacterFilter]=useState('');
     const [editing, setEditing] = useState<Scene | 'new' | null>(null);
     const sceneFormHeading = useRef<HTMLHeadingElement>(null);
     useLayoutEffect(() => { if (editing) sceneFormHeading.current?.focus(); }, [editing]);
@@ -63,7 +95,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const [success, setSuccess] = useState('');
     const prefix = useId();
     useEffect(()=>{setPositionError('');},[editing]);
-    useEffect(()=>{setEditing(null);setDeleteTarget(null);setError('');setSuccess('');setQuery('');setChapterFilter('');setCharacterFilter('');},[bookId,ownerId]);
+    useEffect(()=>{setEditing(null);setDeleteTarget(null);setError('');setSuccess('');},[bookId,ownerId]);
     const save = async (draft: typeof emptyScene, clear: ()=>void) => {
         if (!draft.title.trim() || actionLock.current || !editing) return;
         const position=draft.chronologyOrder.trim()===''?null:Number(draft.chronologyOrder);
