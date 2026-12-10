@@ -11,7 +11,8 @@ import { ResilientImage } from './ResilientImage';
 import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy } from '../utils/notificationPresentation';
 import '../styles/notifications-v2.css';
 
-const getNotificationIcon = (type: string) => {
+const getNotificationIcon = (rawType: unknown) => {
+    const type = typeof rawType === 'string' ? rawType : '';
     if (type === 'NEW_FOLLOWER') return UserRound;
     if (type.includes('REPLY')) return Reply;
     if (type.includes('COMMENT')) return MessageCircle;
