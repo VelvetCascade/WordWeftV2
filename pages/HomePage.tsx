@@ -15,6 +15,7 @@ import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
+import { countLabel } from '../utils/profilePresentation';
 import '../styles/discovery-v2.css';
 
 // ─── Hero Search with Inline Autocomplete ─────────────────────
@@ -300,7 +301,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                           <div className="hero-search-item-meta">
                             {author.bio && <span>{author.bio.length > 50 ? author.bio.slice(0, 50) + '…' : author.bio}</span>}
                           </div>
-                          <div className="hero-search-item-meta">{author.followersCount} followers</div>
+                          {Number.isInteger(author.followersCount) && author.followersCount >= 0 && <div className="hero-search-item-meta">{countLabel(author.followersCount, 'follower')}</div>}
                         </div>
                         <svg className="hero-search-item-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
                       </a>
