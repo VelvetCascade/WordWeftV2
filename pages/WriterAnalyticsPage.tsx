@@ -34,6 +34,9 @@ const EMPTY_ANALYTICS: WriterAnalytics = {
 
 const storyLabelKey = (label: string | undefined) => (label || '').trim().normalize('NFC').toLocaleLowerCase();
 
+const hasStoryList = (stories: unknown): stories is WriterStoryAnalytics[] =>
+    Array.isArray(stories) && stories.every(story => story && typeof story.bookId === 'string' && story.bookId.trim() !== '');
+
 const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) => {
     const region = React.useRef<HTMLDivElement>(null);
     const [hasOverflow, setHasOverflow] = useState(false);
@@ -110,11 +113,15 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     }, []);
 
     useEffect(() => {
-        if (!selectedBookId || storyListReady) return;
+        if ((!selectedBookId && storyListAttempt === 0) || storyListReady) return;
         let active = true;
         setStoryListState('loading');
         api.getWriterAnalytics().then(result => {
             if (!active) return;
+            if (!hasStoryList(result.stories)) {
+                setStoryListState('failed');
+                return;
+            }
             setStoryOptions(result.stories);
             setStoryListState('ready');
         }).catch(() => { if (active) setStoryListState('failed'); });
@@ -133,9 +140,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 setLoadedBookId(selectedBookId);
                 setLastLoadedAt(new Date().toISOString());
                 if (!selectedBookId) {
-                    setStoryOptions(result.stories);
-                    setStoryListState('ready');
-                } else {
+                    if (hasStoryList(result.stories)) {
+                        setStoryOptions(result.stories);
+                        setStoryListState('ready');
+                    } else {
+                        setStoryListState('failed');
+                    }
+                } else if (hasStoryList(result.stories)) {
                     setStoryOptions(previous => previous.length ? previous : result.stories);
                 }
             })
@@ -252,12 +263,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             </header>
             <div className="ww-analytics-feedback" aria-live="polite">
                 {isLoading && <p role="status">Gathering your reader signals…</p>}
-                {selectedBookId && storyListState === 'failed' && <p role="alert">The full story list could not load. <button type="button" ref={storyListRetryButton} onClick={event => {
+                {storyListState === 'failed' && <p role="alert">The full story list could not load. <button type="button" ref={storyListRetryButton} onClick={event => {
                     storyListFocusRecovery.current = event.detail === 0 && document.activeElement === event.currentTarget ? selectedBookId : null;
                     if (storyListFocusRecovery.current !== null) storyPicker.current?.focus({ preventScroll: true });
                     setStoryListAttempt(value => value + 1);
                 }}>Retry story list</button></p>}
-                {selectedBookId && storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
+                {storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
                 {error && <p role="alert">Statistics could not load: {error}<button type="button" onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) refreshButton.current?.focus({ preventScroll: true });
                     setIsLoading(true);
@@ -279,14 +290,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         if (keyboard && routePath() === destination) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
                     }}>View all stories</button>
                 </section>
-            ) : !isLoading && !error && storyOptions.length === 0 ? (
+            ) : !isLoading && !error && !selectedBookId && storyListReady && storyOptions.length === 0 ? (
                 <section className="ww-analytics-empty">
                     <span>01</span>
                     <h2>Publish your first story to begin.</h2>
                     <p>Analytics will appear here as readers open chapters and save their progress.</p>
                     <a href="/write/book/create" className="mt-4 inline-flex min-h-11 items-center rounded-[11px] bg-[var(--ww-brand-strong)] px-[18px] font-bold text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Create a story</a>
                 </section>
-            ) : loadedBookId === selectedBookId && storyOptions.length > 0 ? (
+            ) : loadedBookId === selectedBookId ? (
                 <>
                     <section className="ww-analytics-summary" aria-label="Analytics summary">
                         <MetricCard label="Unique readers" value={analyticsCountLabel(summary.uniqueReaders)} note="distinct readers in the last 400 days, plus saved progress" />
