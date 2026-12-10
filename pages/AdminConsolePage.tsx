@@ -9,6 +9,8 @@ import {
 import { AdminDecisionModal, type AdminActionTarget } from '../components/admin/AdminDecisionModal';
 import '../styles/admin-console.css';
 
+const REPORT_REASON_MAX = 1000;
+
 type Section = 'overview' | 'members' | 'stories' | 'reports' | 'audit' | 'settings';
 
 const sections: { key: Section; label: string; icon: typeof LayoutDashboard }[] = [
@@ -157,6 +159,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState('');
   const [reason, setReason] = useState('');
+  const [reasonPasteBlocked, setReasonPasteBlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
 
@@ -292,13 +295,24 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
-                  <textarea id="ac-reason" disabled={saving} maxLength={1000} value={reason} aria-describedby={reviewError ? 'ac-review-error' : undefined} onChange={event => { setReason(event.target.value); setReviewError(''); }} placeholder="Write a specific reason for this decision." />
+                  <textarea id="ac-reason" disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
+                    aria-describedby={['ac-reason-count', reasonPasteBlocked ? 'ac-reason-paste' : '', reviewError ? 'ac-review-error' : ''].filter(Boolean).join(' ')}
+                    onChange={event => { setReason(event.target.value); setReviewError(''); setReasonPasteBlocked(false); }}
+                    onPaste={event => {
+                      const field = event.currentTarget;
+                      const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                      if (field.value.length - (field.selectionEnd - field.selectionStart) + pasted.length <= REPORT_REASON_MAX) return;
+                      event.preventDefault();
+                      setReasonPasteBlocked(true);
+                    }} placeholder="Write a specific reason for this decision." />
+                  <p id="ac-reason-count" className="ac-muted">{number(reason.length)} / {number(REPORT_REASON_MAX)} characters</p>
+                  {reasonPasteBlocked && <p id="ac-reason-paste" role="status">Nothing was pasted. Decision reasons can be up to 1,000 characters.</p>}
                   <div><button type="button" className="ac-primary" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'RESOLVED')}><CheckCircle2 size={16} /> Resolve</button>
                   <button type="button" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'DISMISSED')}><XCircle size={16} /> Dismiss</button>
-                  <button type="button" disabled={saving} onClick={() => { setReviewId(null); setReason(''); }}>Cancel</button></div>
+                  <button type="button" disabled={saving} onClick={() => { setReviewId(null); setReason(''); setReasonPasteBlocked(false); }}>Cancel</button></div>
                   {reviewError && <p id="ac-review-error" className="ac-decision-error mt-3" role="alert">{reviewError}</p>}
                   {saving && <p role="status">Recording this decision…</p>}</div>
-                : <button className="ac-outline" type="button" disabled={saving} onClick={() => { setReviewId(report.id); setReason(''); setReviewError(''); }}>Review report <ArrowRight size={16} /></button>}
+                : <button className="ac-outline" type="button" disabled={saving} onClick={() => { setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false); }}>Review report <ArrowRight size={16} /></button>}
               </> : <div className="ac-resolution"><CheckCircle2 size={16} /> {report.resolutionReason || 'Decision recorded.'}</div>}
             </article>)}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
