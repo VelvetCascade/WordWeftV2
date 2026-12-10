@@ -976,10 +976,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // Fold Latin accents without merging distinct letters in other scripts.
     const normalizeChapterTitle = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
     const chapterQuery = showChapterFinder ? normalizeChapterTitle(chapterSearch.trim()) : '';
-    const chapterNumber = Number(chapterQuery.match(/^(?:chapter\s+)?(\d+)$/)?.[1]);
+    const chapterOrdinal = chapterQuery.match(/^(chapter\s+)?(\d+)$/);
+    const chapterNumber = Number(chapterOrdinal?.[2]);
     const hasChapterNumber = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
-    const matchingChapters = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) =>
-        !chapterQuery || (hasChapterNumber ? index + 1 === chapterNumber : normalizeChapterTitle(chapter.title || '').includes(chapterQuery)));
+    const matchingChapters = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
+        if (!chapterQuery) return true;
+        const title = normalizeChapterTitle(chapter.title || '').trim();
+        return hasChapterNumber
+            ? index + 1 === chapterNumber || (!chapterOrdinal?.[1] && title === chapterQuery)
+            : title.includes(chapterQuery);
+    });
 
     return (
         <div className="ww-story-page ww-story-v2">
