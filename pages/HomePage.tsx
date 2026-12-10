@@ -306,9 +306,9 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                         />
                         <div className="hero-search-item-info">
                           <div className="hero-search-item-title">{author.name}</div>
-                          <div className="hero-search-item-meta">
-                            {author.bio && <span>{author.bio.length > 50 ? author.bio.slice(0, 50) + '…' : author.bio}</span>}
-                          </div>
+                          {author.bio && <div className="hero-search-item-meta">
+                            <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{author.bio}</span>
+                          </div>}
                           {Number.isInteger(author.followersCount) && author.followersCount >= 0 && <div className="hero-search-item-meta">{countLabel(author.followersCount, 'follower')}</div>}
                         </div>
                         <svg className="hero-search-item-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
