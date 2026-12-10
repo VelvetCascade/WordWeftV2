@@ -1,5 +1,5 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 
 import '../styles/discovery-controls.css';
 import { searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
@@ -241,6 +241,33 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
         }
     };
+    const rememberKeyboardResult = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result]') : null;
+        const bookId = link?.dataset.searchBookResult;
+        if (!bookId) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftSearchReturn: event.detail === 0 && document.activeElement === link && entryId
+            ? { entryId, path: window.location.href, viewerId, bookId } : null });
+    };
+    useEffect(() => {
+        if (!isCurrentHistoryTraversal() || isLoading || searchError) return;
+        const state = readHistoryState();
+        const destination = state.wordWeftSearchReturn;
+        if (!destination || destination.entryId !== state.wordWeftEntryId || destination.path !== window.location.href ||
+            destination.viewerId !== viewerId || typeof destination.bookId !== 'string') return;
+        const target = resultsContainerRef.current?.querySelector<HTMLAnchorElement>(`a[data-search-book-result="${CSS.escape(destination.bookId)}"]`);
+        if (!target) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftSearchReturn: null });
+            if (!target.isConnected || document.activeElement !== document.body) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.top >= window.innerHeight) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [results, activeTab, isLoading, searchError, viewerId]);
+
     const otherLabel = activeTab === 'books' ? (otherMatches === 1 ? 'user' : 'users') : (otherMatches === 1 ? 'book' : 'books');
     const tabs: { key: SearchTab; label: string; count: number }[] = [
         { key: 'all', label: 'All', count: totalResults },
@@ -250,7 +277,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
     return (
         <div className="search-results-page">
-            <div ref={resultsContainerRef} className="container mx-auto px-4 md:px-6 py-8">
+            <div ref={resultsContainerRef} onClickCapture={rememberKeyboardResult} className="container mx-auto px-4 md:px-6 py-8">
                 <div className="v2-search-heading"><p className="ww-page-eyebrow">Follow your curiosity</p><h1>Find your next story.</h1><p>Search story titles, genres, tags, summaries and descriptions, or people’s usernames and bios.</p></div>
                 {/* Search Bar */}
                 <form onSubmit={handleSearch} className="search-results-bar">
@@ -443,6 +470,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
     return <a
         href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
+        data-search-book-result={book.id}
         style={{ animationDelay: `${Math.min(index * 60, 180)}ms` }}
         aria-label={`Open ${book.title}${book.author ? ` by ${book.author.name}` : ''}`}
     >
