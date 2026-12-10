@@ -1,3 +1,4 @@
+import { searchGenreCatalog } from '../utils/discoveryFilters';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
 
@@ -402,7 +403,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     goBackOrReplace('/profile');
   };
 
-  const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.trim().toLowerCase()));
+  const filteredGenres = searchGenreCatalog(allGenres, [], genreSearch, { foldLatinAccents: true });
 
 
   return (
