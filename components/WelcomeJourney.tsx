@@ -580,11 +580,9 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
                         </div>
                     </div>
                     <div className="wj-nav-buttons">
-                        {step !== 1 && (
-                            <button className="wj-nav-skip" onClick={handleComplete}>
-                                Skip
-                            </button>
-                        )}
+                        <button type="button" className="wj-nav-skip min-h-11" onClick={handleComplete}>
+                            Skip tour
+                        </button>
                         <div className="wj-nav-arrows">
                             {!isFirst && (
                                 <button className="wj-nav-back" onClick={goBack}>
