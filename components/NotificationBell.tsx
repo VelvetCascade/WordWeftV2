@@ -192,7 +192,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                     } else onNavigate(target);
                                 }
                             } : undefined}>
-                                {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={notification.metadata.actorName || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
+                                {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={copy.actor || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
                                 <span className="v2-notification-copy"><span>{copy.actor && <strong>{copy.actor} </strong>}{copy.message}</span><NoticeTime value={notification.createdAt} />{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
                                 {!notification.read && <span className="v2-notification-unread" aria-label="Unread" />}
                             </Row>;
