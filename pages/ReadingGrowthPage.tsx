@@ -2,13 +2,11 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, Send, Target } from 'lucide-react';
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
-import { challengeStatusLabel } from '../utils/readingGrowth';
 import { Footer } from '../components/Footer';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/support-v2.css';
 
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
-    if (challenge.completed) return challengeStatusLabel(challenge);
     if (challenge.metric === 'minutes') {
         const target = challenge.target.toLocaleString();
         return challenge.joined
