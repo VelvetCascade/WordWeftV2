@@ -38,6 +38,16 @@ const shortGenreList = ['Fantasy', 'Romance', 'Mystery', 'Thriller', 'Science Fi
 const openingGenres = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((genre): genre is string => typeof genre === 'string' && genre.trim().length > 0) : [];
 
+const displayOpeningGenres = (value: unknown): string[] => {
+    const seen = new Set<string>();
+    return openingGenres(value).map(genre => genre.trim()).filter(genre => {
+        const key = genre.normalize('NFC').toLocaleLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+};
+
 const hookOpeningKey = (opening: Pick<HookCard, 'bookId' | 'chapterId'>) => JSON.stringify([opening.bookId, opening.chapterId]);
 
 const sameTaste = (left: string[], right: string[]) => left.length === right.length && left.every(genre => right.includes(genre));
@@ -165,8 +175,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         });
         return () => cancelAnimationFrame(frame);
     }, [current, loading, viewerId]);
-    const matchedOpeningGenres = openingGenres(current?.matchedGenres);
-    const previewOpeningGenres = openingGenres(current?.genres).slice(0, 3);
+    const matchedOpeningGenres = displayOpeningGenres(current?.matchedGenres);
+    const previewOpeningGenres = displayOpeningGenres(current?.genres).slice(0, 3);
     const openingAuthor = typeof current?.authorName === 'string' && current.authorName.trim() ? current.authorName : null;
     const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId : null;
     const openingTitle = typeof current?.title === 'string' && current.title.trim() ? current.title : 'Untitled story';
