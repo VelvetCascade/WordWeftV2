@@ -59,6 +59,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     }, [isOpen, userId, type, retry]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    const retryLoadingStatus = useRef<HTMLDivElement>(null);
     const retryFocus = useRef<{ trigger: HTMLButtonElement; userId: string; type: typeof type } | null>(null);
     useEffect(() => {
         const pending = retryFocus.current;
@@ -67,9 +68,14 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             retryFocus.current = null;
             return;
         }
-        if (isLoading) return;
+        if (isLoading) {
+            if (document.activeElement === document.body || document.activeElement === pending.trigger) {
+                retryLoadingStatus.current?.focus({ preventScroll: true });
+            }
+            return;
+        }
         retryFocus.current = null;
-        if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
+        if (document.activeElement !== document.body && document.activeElement !== pending.trigger && document.activeElement !== retryLoadingStatus.current) return;
         dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]')?.focus();
     }, [dialogRef, error, isLoading, isOpen, type, userId, users]);
 
@@ -132,7 +138,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                 <div className="flex-1 overflow-y-auto p-2">
                     {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice}</p>}
                     {isLoading ? (
-                        <div className="p-8 text-center text-gray-500" role="status">Loading connections…</div>
+                        <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
                     ) : error ? (
                         <div className="p-8 text-center" role="alert"><p className="text-sm text-danger">{error}</p><button type="button" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
                             retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
