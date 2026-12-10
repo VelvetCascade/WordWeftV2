@@ -8,7 +8,7 @@ import { ArrowRight } from 'lucide-react';
 const initialReply = { text: '' };
 const REPLY_LIMIT = 2000;
 const validReply = (value:unknown):value is typeof initialReply => !!value && typeof value==='object' && typeof (value as typeof initialReply).text==='string';
-export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCancel:React.MouseEventHandler<HTMLButtonElement>;onSent:(reply:Comment)=>void}>=({ownerId,thread,onCancel,onSent})=>{
+export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCancel:React.MouseEventHandler<HTMLButtonElement>;onSent:(reply:Comment, restoreFocus:boolean)=>void}>=({ownerId,thread,onCancel,onSent})=>{
     const recovery=useRecoverableForm(ownerId,`writer-reply:${thread.bookId}:${thread.chapterId}:${thread.id}`,initialReply,validReply);
     const [sending,setSending]=useState(false);
     const [error,setError]=useState('');
@@ -28,7 +28,7 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
         event.preventDefault();if(!recovery.value.text.trim()||sending)return;
         if(keyboardAttempt.current)formRef.current?.focus({preventScroll:true});
         setSending(true);setError('');
-        try{const reply=await api.addChapterComment(thread.bookId,thread.chapterId,thread.paragraphIndex,recovery.value.text.trim(),thread.id);recovery.clear();onSent(reply);}
+        try{const reply=await api.addChapterComment(thread.bookId,thread.chapterId,thread.paragraphIndex,recovery.value.text.trim(),thread.id);recovery.clear();onSent(reply, keyboardAttempt.current && document.activeElement === formRef.current);}
         catch(failure){setError(failure instanceof Error?failure.message:'Your reply could not be sent. Your draft is kept here.');}
         finally{setSending(false);}
     };
