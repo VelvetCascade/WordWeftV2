@@ -131,6 +131,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const openingDirectoryScope = JSON.stringify([ownerId ?? null, eventReload]);
     const [loadedOpeningScope, setLoadedOpeningScope] = useState<string | null>(null);
     const openingRequest = useRef<symbol | null>(null);
+    const openingFocus = useRef<{ eventId: string; trigger: HTMLButtonElement } | null>(null);
     const autoCheckedOpenings = useRef(new Set<string>());
     const [openingStatuses, setOpeningStatuses] = useState<Record<string, 'checking' | 'pending' | 'failed'>>({});
     useLayoutEffect(() => {
@@ -138,7 +139,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         setOpeningStatuses({});
         return () => { openingRequest.current = null; };
     }, [ownerId, eventReload]);
-    const checkEventOpenings = async (targets: GenreEvent[]) => {
+    const checkEventOpenings = async (targets: GenreEvent[], keyboardTrigger?: HTMLButtonElement) => {
         if (openingRequest.current || !targets.length || loadedOpeningScope !== openingDirectoryScope) return;
         const request = Symbol();
         openingRequest.current = request;
@@ -152,6 +153,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             const latest = await api.getGenreEvents();
             if (openingRequest.current !== request) return;
             if (!Array.isArray(latest)) throw new Error('Invalid event list');
+            const keyboardEventId = keyboardTrigger && targets[0]?.id;
+            if (keyboardTrigger && keyboardEventId && document.activeElement === keyboardTrigger
+                && latest.some(item => item.id === keyboardEventId && (item.timing === 'active' || item.timing === 'ended'))) {
+                openingFocus.current = { eventId: keyboardEventId, trigger: keyboardTrigger };
+            }
             setEvents(previous => previous.map(event => {
                 if (event.timing !== 'upcoming' || !targetKeys.has(openingKey(event))) return event;
                 const confirmed = latest.find(candidate => candidate.id === event.id);
@@ -184,6 +190,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const eventSection = useRef<HTMLElement>(null);
     const eventHeading = useRef<HTMLHeadingElement>(null);
     const returnedEventHeading = useRef(new Map<string, HTMLHeadingElement>());
+    useLayoutEffect(() => {
+        const requested = openingFocus.current;
+        if (!requested || requested.trigger.isConnected) return;
+        openingFocus.current = null;
+        if (document.activeElement === document.body) {
+            returnedEventHeading.current.get(requested.eventId)?.focus();
+        }
+    }, [events]);
     const pendingEventReturn = useRef<string | null>(null);
     const [missingReturnedEvent, setMissingReturnedEvent] = useState(false);
     useLayoutEffect(() => {
@@ -349,7 +363,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     : openingStatus === 'failed' ? 'Couldn’t check the event opening. You can try again.'
                                     : 'The opening hasn’t been confirmed yet.'}</p>
                                 <button type="button" className="wv-button wv-button-plain" aria-disabled={openingStatus === 'checking' || undefined}
-                                    onClick={() => void checkEventOpenings([event])}>Check whether submissions are open</button>
+                                    onClick={click => void checkEventOpenings([event], click.detail === 0 ? click.currentTarget : undefined)}>Check whether submissions are open</button>
                             </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !currentUser ? <button type="button" onClick={() => onSignInToEvent(event.id)} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
                                 setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }));
                                 setSubmissionErrors(previous => previous[event.id] ? { ...previous, [event.id]: '' } : previous);
