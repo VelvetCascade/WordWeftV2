@@ -137,16 +137,18 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [books, isLoading, loadError, selectedGenres, sortOption]);
   const keyboardAppend = useRef<{ bookId: string; trigger: HTMLButtonElement } | null>(null);
   useEffect(() => {
-    if (isLoadingMore || hasMore) return;
+    if (isLoadingMore) return;
     const requested = keyboardAppend.current;
     if (!requested) return;
     keyboardAppend.current = null;
-    if (document.activeElement !== requested.trigger && document.activeElement !== catalogSummary.current) return;
+    const active = document.activeElement;
+    const lostTrigger = active === document.body && !requested.trigger.isConnected;
+    if (active !== requested.trigger && active !== catalogSummary.current && !lostTrigger) return;
     const href = '/book/' + encodeURIComponent(requested.bookId);
     const destination = Array.from(catalogResults.current?.querySelectorAll<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') || [])
       .find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
     destination?.focus();
-  }, [books, hasMore, isLoadingMore]);
+  }, [books, isLoadingMore]);
   const requestSequenceRef = useRef(0);
   const journeyPathRef = useRef(window.location.pathname);
   const initialFiltersRef = useRef({ genre: selectedGenres[0], sort: sortOption });
@@ -260,7 +262,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     try {
       const response = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: nextPage, size: 20 });
       if (requestSequence !== requestSequenceRef.current) return;
-      if (keyboardTrigger && !response.hasMore) {
+      if (keyboardTrigger) {
         const currentIds = new Set(books.map(book => book.id));
         const appended = response.content.find(book => !currentIds.has(book.id));
         if (appended) keyboardAppend.current = { bookId: appended.id, trigger: keyboardTrigger };
