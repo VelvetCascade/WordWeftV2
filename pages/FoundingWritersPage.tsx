@@ -130,6 +130,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     }
   }, [error, submitting]);
   const [plannedChapterCountError, setPlannedChapterCountError] = useState(false);
+  const showChapterPlanError = chapterPlanTooShort || plannedChapterCountError;
   const [storyTitlePasteBlocked, setStoryTitlePasteBlocked] = useState(false);
   const [blankField, setBlankField] = useState<RequiredTextField | null>(null);
   const blankText = (field: RequiredTextField) => blankField === field && <span id={`fw-${field}-blank`} className="fw-form-error fw-field-error" role="alert">Enter a {textFieldLabels[field]}, not just spaces.</span>;
@@ -400,7 +401,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     </div>
                     <label className="fw-field fw-field-wide">Where do you currently publish? <small>Optional</small><input maxLength={300} placeholder="Platform, publication or website" value={form.existingPublishingPlatform} onChange={event => setField('existingPublishingPlatform', event.target.value)} /></label>
                     <label className="fw-field">Chapters already drafted <b>*</b><input required type="number" min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => setField('draftedChapterCount', event.target.value)} /></label>
-                    <label className="fw-field">Estimated total chapters <b>*</b><input id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={plannedChapterCountError || undefined} aria-describedby={plannedChapterCountError ? 'fw-planned-count-error' : undefined} onChange={event => setField('plannedChapterCount', event.target.value)} />{plannedChapterCountError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role="alert">Estimated total chapters must include the chapters you have already drafted.</span>}</label>
+                    <label className="fw-field">Estimated total chapters <b>*</b><input id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={showChapterPlanError || undefined} aria-describedby={showChapterPlanError ? 'fw-planned-count-error' : undefined} onChange={event => setField('plannedChapterCount', event.target.value)} />{showChapterPlanError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role={plannedChapterCountError ? "alert" : undefined}>Estimated total chapters must include the chapters you have already drafted.</span>}</label>
                     <label className="fw-field fw-field-wide">Expected time to complete the story <b>*</b><select required value={form.expectedCompletionPeriod} onChange={event => setField('expectedCompletionPeriod', event.target.value as FoundingWriterCompletionPeriod)}><option value="">Choose a timeframe</option>{completionPeriods.map(period => <option value={period.value} key={period.value}>{period.label}</option>)}</select></label>
                   </div>
                 </fieldset>
