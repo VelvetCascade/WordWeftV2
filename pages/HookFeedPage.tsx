@@ -164,6 +164,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     }, [current, loading, viewerId]);
     const matchedOpeningGenres = openingGenres(current?.matchedGenres);
     const previewOpeningGenres = openingGenres(current?.genres).slice(0, 3);
+    const openingAuthor = typeof current?.authorName === 'string' && current.authorName.trim() ? current.authorName : null;
+    const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId : null;
     const openingLikeCount = current && isHookLikeCount(current.likesCount) ? current.likesCount.toLocaleString() : null;
     const openingReadingTime = current && Number.isFinite(current.readingMinutes) && current.readingMinutes >= 0
         ? `${current.readingMinutes.toLocaleString()} min chapter` : 'Reading time unavailable';
@@ -510,7 +512,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${current.title}`} fallbackLabel={current.title} variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
                         <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{current.chapterTitle}</span><span>{openingReadingTime}</span></div>
-                        <h2>{current.title}</h2><a className="wv-hook-author" href={`/author/${current.authorId}`}>by {current.authorName}</a></div>
+                        <h2>{current.title}</h2>{openingAuthor && openingAuthorId
+                            ? <a className="wv-hook-author" href={`/author/${encodeURIComponent(openingAuthorId)}`}>by {openingAuthor}</a>
+                            : <span className="wv-hook-author">{openingAuthor ? `by ${openingAuthor}` : 'Author unavailable'}</span>}</div>
                         {matchedOpeningGenres.length > 0 && <p className="wv-hook-match">Matched to {matchedOpeningGenres.join(' + ')}</p>}
                         <HookExcerpt key={currentOpeningKey} text={current.excerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{previewOpeningGenres.map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={liked.has(currentOpeningKey)} aria-label={liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={openingLikeCount === null ? 'Like total unavailable' : `${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {openingLikeCount ?? (liked.has(currentOpeningKey) ? 'Liked' : 'Like')}{currentLikePending && <span>Saving…</span>}</button></div>
