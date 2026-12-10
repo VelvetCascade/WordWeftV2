@@ -83,7 +83,7 @@ html .ww-app .v2-home-search .hero-search-wrapper:focus-within{border-color:var(
 .v2-story-list-item>.ww-list-cover-link{display:block;flex-shrink:0;overflow:hidden}.ww-list-cover-link>:is(img,.resilient-image-fallback){display:block;width:100%;height:100%;object-fit:cover}
 
 /* Keep stories beneath the autocomplete from showing through its results. */
-.ww-app .v2-discovery .hero-search-dropdown { background: #fff; }
+.ww-app .v2-discovery .hero-search-dropdown { background: #fff; overscroll-behavior-y: contain; }
 html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
 
 @media (max-width: 360px) {
