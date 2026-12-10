@@ -18,21 +18,23 @@ import { readerPassageExcerpt } from '../utils/readingTools';
 import { plainText } from '../seo/metadata.mjs';
 
 type SearchTab = 'all' | 'books' | 'authors';
+type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 'all'> };
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 const SEARCH_QUERY_LIMIT = 200;
 
-async function loadSearchPage(query: string, scope: SearchTab, page: number): Promise<SearchFullResponse> {
+async function loadSearchPage(query: string, scope: SearchTab, page: number): Promise<SearchPageResult> {
     const data = await api.searchFull(query, scope, page, 12);
     const usable = (section: unknown): section is { items: unknown[] } =>
         !!section && typeof section === 'object' && 'items' in section && Array.isArray(section.items);
     const books = usable(data?.books) ? data.books : undefined;
     const authors = usable(data?.authors) ? data.authors : undefined;
-    if (scope === 'books' ? !books : scope === 'authors' ? !authors :
-        (!books && !authors) || (data?.books !== undefined && !books) || (data?.authors !== undefined && !authors)) {
+    if (scope === 'books' ? !books : scope === 'authors' ? !authors : (!books && !authors)) {
         throw new Error('The search response couldn’t be read. Please try again.');
     }
-    return { books, authors };
+    const unavailable = scope === 'all' && data?.books !== undefined && !books ? 'books'
+        : scope === 'all' && data?.authors !== undefined && !authors ? 'authors' : undefined;
+    return { books, authors, unavailable };
 }
 
 function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
@@ -53,7 +55,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const restorePageRef = React.useRef(Math.min(50, Math.max(0, Number(journey?.page) || 0)));
     const journeyPathRef = React.useRef(window.location.href);
     const loadedScopes = React.useRef<{ viewerId: string | null; query: string; pages: Partial<Record<'books' | 'authors', number>> }>({ viewerId, query: searchQuery.trim(), pages: {} });
-    const [results, setResults] = useState<SearchFullResponse>({});
+    const [results, setResults] = useState<SearchPageResult>({});
     const [resultCounts, setResultCounts] = useState<{ query: string; books?: number; authors?: number }>({ query: '' });
     const [isLoading, setIsLoading] = useState(false);
     const [loadingPage, setLoadingPage] = useState(0);
@@ -244,7 +246,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const draftDiffers = submittedTerm.length >= 2 && draftTerm !== submittedTerm;
     const showingSubmittedResults = !emptyResults && (loadingPage > 0 || (!isLoading && !searchError));
     const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
-    const emptyLabel = activeTab === 'books' ? 'books' : activeTab === 'authors' ? 'users' : 'results';
+    const emptyLabel = activeTab === 'books' || (activeTab === 'all' && results.unavailable === 'authors') ? 'books'
+        : activeTab === 'authors' || (activeTab === 'all' && results.unavailable === 'books') ? 'users' : 'results';
     const activateScope = (scope: SearchTab) => {
         if (activeTab === scope) return;
         restorePageRef.current = scope !== 'all' && loadedScopes.current.viewerId === viewerId && loadedScopes.current.query === query.trim()
@@ -383,6 +386,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     </div>
                 ) : (
                     <>
+                        {activeTab === 'all' && results.unavailable && <div className="wv-hint mb-4">
+                            <p role="status">{results.unavailable === 'books' ? 'Book results are temporarily unavailable.' : 'User results are temporarily unavailable.'}</p>
+                            <button type="button" className="min-h-11 font-semibold underline underline-offset-4" onClick={event => {
+                                if (results.unavailable) openPreviewScope(results.unavailable, event);
+                            }}>{results.unavailable === 'books' ? 'Try Books search' : 'Try Users search'}</button>
+                        </div>}
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
                             <div className="search-results-section">
@@ -435,7 +444,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 </svg>
                                 <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">No {emptyLabel} found</h3>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
-                                    {activeTab === 'all' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong>"{query}"</strong>. Try different keywords, check your spelling, or broaden your search.
+                                    {emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong>"{query}"</strong>. Try different keywords, check your spelling, or broaden your search.
                                 </p>
                                 <div className="ww-search-recovery">{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
