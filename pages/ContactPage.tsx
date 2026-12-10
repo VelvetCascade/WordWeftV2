@@ -209,7 +209,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         if (!receiptKey) setLocalSending(true);
         setError(null);
         try {
-            await api.submitGrievance({ ...formData, message: messageToSend });
+            const result = await api.submitGrievance({ ...formData, message: messageToSend });
+            if (result?.success !== true) {
+                const explanation = typeof result?.message === 'string' ? result.message.trim() : '';
+                throw new Error(explanation || 'Your message was not confirmed. Your draft is still here.');
+            }
             if (receiptKey) updateContactReceipt(receiptKey, 'sent');
             else setLocalSent(true);
             setIncludeIncident(false);
