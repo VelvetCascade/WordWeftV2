@@ -1273,6 +1273,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         quoteAnchor.tabIndex = -1;
                         quoteAnchor.focus({ preventScroll: true });
                     }
+                    event.preventDefault();
+                    return;
                 }
                 setIsFocusMode(false);
                 setIsSettingsPanelVisible(false);
