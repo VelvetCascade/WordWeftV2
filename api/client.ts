@@ -1593,9 +1593,18 @@ export const getNotificationStreamUrl = (): string => {
 
 // --- Search API ---
 
+// Search cards omit unrated stories; normalize decimal strings without making up a rating.
+const normalizeSearchBookRating = <T extends { rating: number }>(book: T) => {
+    const raw: unknown = book.rating;
+    const value = typeof raw === 'number' ? raw
+        : typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : NaN;
+    return { ...book, rating: Number.isFinite(value) && value >= 0 && value <= 5 ? value : 0 };
+};
+
 export const searchAutocomplete = async (query: string): Promise<SearchAutocompleteResponse> => {
     const response = await fetch(`${API_BASE_URL}/search/autocomplete?q=${encodeURIComponent(query)}`, { headers: getHeaders(), cache: 'no-store' });
-    return handleResponse(response);
+    const result: SearchAutocompleteResponse = await handleResponse(response);
+    return Array.isArray(result?.books) ? { ...result, books: result.books.map(normalizeSearchBookRating) } : result;
 };
 
 export const searchFull = async (
@@ -1611,7 +1620,9 @@ export const searchFull = async (
         size: String(size),
     });
     const response = await fetch(`${API_BASE_URL}/search?${params}`, { headers: getHeaders(), cache: 'no-store' });
-    return handleResponse(response);
+    const result: SearchFullResponse = await handleResponse(response);
+    return Array.isArray(result?.books?.items)
+        ? { ...result, books: { ...result.books, items: result.books.items.map(normalizeSearchBookRating) } } : result;
 };
 
 
