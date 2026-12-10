@@ -105,7 +105,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                         <span className="footnote-popup-badge">Note {index}</span>
                         <button type="button" className="footnote-popup-close" onClick={() => { setIsOpen(false); markerRef.current?.querySelector<HTMLElement>('.footnote-marker')?.focus({ preventScroll: true }); }} aria-label="Close footnote">×</button>
                     </span>
-                    <span className="footnote-popup-body">{note}</span>
+                    <span dir="auto" className="footnote-popup-body text-start [unicode-bidi:plaintext]">{note}</span>
                 </span>
             )}
         </span>
