@@ -6,16 +6,15 @@ import { Footer } from '../components/Footer';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/support-v2.css';
 
+const isChallengeCount = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
-    if (challenge.metric === 'minutes') {
-        const target = challenge.target.toLocaleString();
-        return challenge.joined
-            ? `${challenge.progress.toLocaleString()} of ${target} estimated reading ${challenge.target === 1 ? 'minute' : 'minutes'}`
-            : `Goal: ${target} estimated reading ${challenge.target === 1 ? 'minute' : 'minutes'}`;
-    }
-    const unit = challenge.metric === 'chapters' ? 'chapter' : 'book';
-    const goal = `${challenge.target.toLocaleString()} ${challenge.target === 1 ? unit : `${unit}s`}`;
-    return challenge.joined ? `${challenge.progress.toLocaleString()} of ${goal}` : `Goal: ${goal}`;
+    const unit = challenge.metric === 'minutes' ? 'estimated reading minute' : challenge.metric === 'chapters' ? 'chapter' : 'book';
+    const quantity = (value: number) => `${value.toLocaleString()} ${value === 1 ? unit : unit + 's'}`;
+    const goal = isChallengeCount(challenge.target) && challenge.target > 0 ? quantity(challenge.target) : null;
+    if (!challenge.joined) return goal ? `Goal: ${goal}` : 'Goal unavailable';
+    if (!isChallengeCount(challenge.progress)) return goal ? `Progress unavailable · Goal: ${goal}` : 'Progress and goal unavailable';
+    return goal ? `${challenge.progress.toLocaleString()} of ${goal}` : `${quantity(challenge.progress)} · Goal unavailable`;
 };
 
 const eventTimingAt = (event: GenreEvent, now: number): GenreEvent['timing'] => {
@@ -325,7 +324,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardChallengeRetry.current) challengeHeading.current?.focus({ preventScroll: true });
                         setChallengeReload(value => value + 1);
-                    }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => <article key={challenge.id} className="wv-challenge-card">
+                    }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
+                        const percent = challenge.progressPercent;
+                        const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100;
+                        return <article key={challenge.id} className="wv-challenge-card">
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric}</span>{(challenge.completed || challenge.joined) && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
@@ -333,14 +335,16 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             ? 'Finish chapters to earn estimated reading minutes. WordWeft estimates from words in finished chapters, not time on the page.'
                             : challenge.description}</p>
                         <div className="wv-challenge-progress">
-                            <div><span>{challengeProgressLabel(challenge)}</span>{challenge.joined && <span>{challenge.progressPercent}%</span>}</div>
+                            <div><span>{challengeProgressLabel(challenge)}</span>{challenge.joined && hasPercent && <span>{percent}%</span>}</div>
                             {challenge.joined
-                                ? <progress max={100} value={Math.min(100, Math.max(0, challenge.progressPercent))} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} />
+                                ? hasPercent
+                                    ? <progress max={100} value={percent} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} />
+                                    : <p className="wv-hint mt-2">Progress percentage unavailable</p>
                                 : <p className="wv-hint mt-2">Tracking starts when you join.</p>}
                         </div>
                         {joinErrors[challenge.id] && <p className="wv-error mt-3" role="alert">{joinErrors[challenge.id]}</p>}
                         {!challenge.joined && <button type="button" aria-disabled={joining.has(challenge.id) || undefined} aria-busy={joining.has(challenge.id) || undefined} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70">{joining.has(challenge.id) ? 'Joining…' : joinErrors[challenge.id] ? 'Retry joining' : `Join ${challenge.title}`}</button>}
-                    </article>)}</div> : <div className="wv-empty"><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div>}
+                    </article>; })}</div> : <div className="wv-empty"><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div>}
                 </section>
                 <section ref={eventSection} className="wv-growth-section" aria-labelledby="events-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Curated by WordWeft</p><h2 id="events-title" ref={eventHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Genre events</h2><p>A prompt and a collection of stories, with a clear moment for writers to share their work.</p></div></div>
