@@ -190,6 +190,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     const keyboardSubmit = useRef(false);
     const resetFocusTrigger = useRef<Element | null>(null);
+    const focusResetEntry = useRef(false);
+    useEffect(() => {
+        if (view !== 'forgot' || !focusResetEntry.current) return;
+        focusResetEntry.current = false;
+        confirmationHeading.current?.focus();
+    }, [view]);
     const verificationFocusTrigger = useRef<Element | null>(null);
     const signInRetryTrigger = useRef<HTMLElement | null>(null);
     useEffect(() => {
@@ -662,7 +668,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </button>
                     )}
 
-                    <h1 ref={confirmationHeading} tabIndex={view === 'otp' || (view === 'forgot' && resetRequested) ? -1 : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans ${view === 'otp' || (view === 'forgot' && resetRequested) ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
+                    <h1 ref={confirmationHeading} tabIndex={view === 'otp' || view === 'forgot' ? -1 : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans ${view === 'otp' || view === 'forgot' ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
                         {view === 'login' && 'Welcome back'}
                         {view === 'signup' && 'Create an account'}
                         {view === 'forgot' && (resetRequested ? 'Check your inbox' : 'Reset your password')}
@@ -764,7 +770,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
                         {view === 'login' && (
                             <div className="flex justify-end">
-                                <button type="button" onClick={() => resetForm('forgot')} className="text-xs font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center">
+                                <button type="button" onClick={event => { focusResetEntry.current = event.detail === 0; resetForm('forgot'); }} className="text-xs font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center">
                                     Forgot password?
                                 </button>
                             </div>
