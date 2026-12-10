@@ -156,6 +156,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const lastChapterNumberByBook = useMemo(() => {
         const finalChapters = new Map<string, number>();
         for (const row of analytics.chapterFunnel) {
+            if (!isAnalyticsCount(row.chapterNumber) || row.chapterNumber === 0) continue;
             finalChapters.set(row.bookId, Math.max(finalChapters.get(row.bookId) ?? 0, row.chapterNumber));
         }
         return finalChapters;
@@ -340,16 +341,20 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     <table className="ww-funnel-table">
                                         <thead><tr><th scope="col">Chapter</th><th scope="col">Reached</th><th scope="col">Views</th><th scope="col">Finished</th><th scope="col">Next-chapter reach</th><th scope="col">Signals</th></tr></thead>
                                         <tbody>
-                                            {analytics.chapterFunnel.map(row => (
-                                                <tr key={`${row.bookId}-${row.chapterId}`}>
-                                                    <th scope="row"><small>{String(row.chapterNumber).padStart(2, '0')}</small><span className="ww-funnel-chapter"><strong title={row.title}>{row.title}</strong>{!selectedBookId && <small className="ww-funnel-story" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></th>
-                                                    <td>{row.reachedReaders.toLocaleString()}</td>
-                                                    <td>{row.views.toLocaleString()}</td>
-                                                    <td>{row.reachedReaders > 0 ? formatRate(row.completionRate) : '—'}</td>
-                                                    <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) && Number.isFinite(row.continuationRate) ? oneDecimalPercent.format(row.continuationRate / 100) : '—'}</td>
-                                                    <td>{row.likes.toLocaleString()} {row.likes === 1 ? 'like' : 'likes'} · {row.comments.toLocaleString()} {row.comments === 1 ? 'comment' : 'comments'}</td>
-                                                </tr>
-                                            ))}
+                                            {analytics.chapterFunnel.map(row => {
+                                                const hasNumber = isAnalyticsCount(row.chapterNumber) && row.chapterNumber > 0;
+                                                const title = row.title?.trim() || (hasNumber ? `Chapter ${row.chapterNumber}` : 'Untitled chapter');
+                                                const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
+                                                const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
+                                                return <tr key={`${row.bookId}-${row.chapterId}`}>
+                                                    <th scope="row"><small>{hasNumber ? String(row.chapterNumber).padStart(2, '0') : '—'}</small><span className="ww-funnel-chapter"><strong title={title}>{title}</strong>{!selectedBookId && <small className="ww-funnel-story" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></th>
+                                                    <td>{analyticsCountLabel(row.reachedReaders)}</td>
+                                                    <td>{analyticsCountLabel(row.views)}</td>
+                                                    <td>{reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.completionRate) ? formatRate(row.completionRate) : 'Unavailable'}</td>
+                                                    <td>{!hasNext || reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.continuationRate) ? oneDecimalPercent.format(row.continuationRate / 100) : 'Unavailable'}</td>
+                                                    <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
+                                                </tr>;
+                                            })}
                                         </tbody>
                                     </table>
                                 </ChapterFunnelScroll>
