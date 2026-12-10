@@ -1491,6 +1491,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const renderTableOfContents = () => {
         if (!book) return null;
         const savedProgressUnavailable = !!currentUser && progressLoadState !== 'idle' && !readingProgress;
+        const overall = readingProgress?.overallProgress;
+        const knownOverall = typeof overall === 'number' && Number.isFinite(overall) && overall >= 0 && overall <= 100;
         const finishedReleasedChapters = book.chapters.filter(chapter =>
             chapter.status === 'published' && (readingProgress?.chapters?.[chapter.id]?.progress ?? 0) >= 90).length;
         const searchable = book.chapters.length > 12;
@@ -1586,7 +1588,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         </div>
                         {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}</p>}
                     </div>}
-                    {currentUser && <div className="reader-toc-overall"><span style={{ width: `${readingProgress?.overallProgress ?? 0}%` }} /></div>}
+                    {currentUser && knownOverall && <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>}
+                    {currentUser && readingProgress && !knownOverall && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall progress unavailable</p>}
                     <ul id="reader-contents-chapter-list" className="reader-toc-list">
                         {entries.map(({chapter: chap, index}) => {
                             const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
