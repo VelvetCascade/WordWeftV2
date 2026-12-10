@@ -150,7 +150,11 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     try {
       const page = await api.getComments(post.id, cursor);
       if (current !== generation.current) return;
-      if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: page.items.filter(comment => !known.has(comment.id)).map(comment => comment.id), failed: false };
+      const newIds = page.items.filter(comment => !known.has(comment.id)).map(comment => comment.id);
+      if (!newIds.length && page.nextCursor === cursor) {
+        throw new Error('The next page didn’t load. The comments already here haven’t changed.');
+      }
+      if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: newIds, failed: false };
       setComments(previous => mergeById(previous, page.items));
       setCursor(page.nextCursor);
     } catch (err) {
