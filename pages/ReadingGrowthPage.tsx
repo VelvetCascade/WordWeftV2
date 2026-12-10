@@ -32,9 +32,10 @@ const openingKey = (event: GenreEvent) => JSON.stringify([event.id, event.startA
 const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing'], now: number) => {
     const ended = timing === 'ended';
     const starting = timing === 'upcoming';
-    const date = new Date(starting ? event.startAt : event.endAt);
-    if (ended && (!Number.isFinite(date.getTime()) || date.getTime() > now)) return 'Ended';
-    if (!Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
+    const recorded = starting ? event.startAt : event.endAt;
+    const date = typeof recorded === 'string' && recorded.trim() ? new Date(recorded) : null;
+    if (ended && (!date || !Number.isFinite(date.getTime()) || date.getTime() > now)) return 'Ended';
+    if (!date || !Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
     return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
         month: 'short', day: 'numeric', year: date.getFullYear() !== new Date(now).getFullYear() ? 'numeric' : undefined,
         hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
