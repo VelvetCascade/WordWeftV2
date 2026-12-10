@@ -256,8 +256,8 @@ const CommentDrawer: React.FC<{
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
 }> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
-    const [missingPassage, setMissingPassage] = useState<number | null>(null);
-    useEffect(() => { setMissingPassage(null); }, [isOpen, scope, chapterKey]);
+    const [missingPassageCommentId, setMissingPassageCommentId] = useState<string | null>(null);
+    useEffect(() => { setMissingPassageCommentId(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     // Reply items are intentionally unmounted by the discussion filters.
@@ -429,9 +429,9 @@ const CommentDrawer: React.FC<{
                             {c.paragraphIndex !== null && <>
                                 <button type="button" className="reader-return-passage" onClick={() => {
                                     const index = c.paragraphIndex!;
-                                    if (!onReturnToPassage(index)) setMissingPassage(index);
+                                    if (!onReturnToPassage(index)) setMissingPassageCommentId(c.id);
                                 }}>Return to passage {c.paragraphIndex + 1}</button>
-                                {missingPassage === c.paragraphIndex && <p role="alert" className="reader-thread-error">This passage is no longer available. You can still read its discussion.</p>}
+                                {missingPassageCommentId === c.id && <p role="alert" className="reader-thread-error">This passage is no longer available. You can still read its discussion.</p>}
                             </>}
                             <CommentItem
                                 comment={c}
