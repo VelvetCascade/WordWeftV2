@@ -1461,6 +1461,13 @@ function mapBackendUserToFrontend(backendData: any): User {
     };
 }
 
+function normalizeBookWarnings(value: unknown): Book['contentWarnings'] {
+    const values: unknown[] = Array.isArray(value) ? value : [value];
+    return values.filter((warning): warning is string => typeof warning === 'string')
+        .map(warning => warning.trim())
+        .filter((warning): warning is Book['contentWarnings'][number] => Boolean(warning));
+}
+
 function mapBackendBookToFrontend(backendBook: any): Book {
     if (!backendBook) return backendBook;
     return {
@@ -1470,11 +1477,11 @@ function mapBackendBookToFrontend(backendBook: any): Book {
         isMature: backendBook.isMature ?? backendBook.mature ?? false,
         ageRating: backendBook.ageRating ?? ((backendBook.isMature ?? backendBook.mature) ? 'MATURE_18' : 'ALL_AGES'),
         readingStatus: backendBook.readingStatus || 'Ongoing',
-        contentWarnings: backendBook.contentWarnings || [],
+        contentWarnings: normalizeBookWarnings(backendBook.contentWarnings),
         chapters: (backendBook.chapters || []).filter((chapter: unknown) => chapter != null).map((chapter: any) => ({
             ...chapter,
             content: chapter.content || '',
-            contentWarnings: chapter.contentWarnings || [],
+            contentWarnings: normalizeBookWarnings(chapter.contentWarnings),
         })),
     };
 }
