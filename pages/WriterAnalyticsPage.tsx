@@ -156,14 +156,18 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         && Number.isFinite(Date.parse(`${point.date}T00:00:00Z`)) && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views));
     const trend = useMemo(() => trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [], [analytics.dailyTrend, trendAvailable]);
     const trendSpansYears = trend[0]?.date.slice(0, 4) !== trend[trend.length - 1]?.date.slice(0, 4);
+    const funnelAvailable = Array.isArray(analytics.chapterFunnel) && analytics.chapterFunnel.every(row => row && typeof row.bookId === 'string' && typeof row.chapterId === 'string');
+    const referrersAvailable = Array.isArray(analytics.referrers) && analytics.referrers.every(row => row && typeof row.source === 'string');
+    const chapterFunnel = funnelAvailable ? analytics.chapterFunnel : [];
+    const referrers = referrersAvailable ? analytics.referrers : [];
     const lastChapterNumberByBook = useMemo(() => {
         const finalChapters = new Map<string, number>();
-        for (const row of analytics.chapterFunnel) {
+        for (const row of chapterFunnel) {
             if (!isAnalyticsCount(row.chapterNumber) || row.chapterNumber === 0) continue;
             finalChapters.set(row.bookId, Math.max(finalChapters.get(row.bookId) ?? 0, row.chapterNumber));
         }
         return finalChapters;
-    }, [analytics.chapterFunnel]);
+    }, [chapterFunnel]);
     const trendViewCount = trend.reduce((sum, point) => sum + point.views, 0);
     const trendViewsLabel = formatCountLabel(trendViewCount, 'view');
     const maxTrendValue = Math.max(1, ...trend.map(point => Math.max(point.readers, point.views)));
@@ -342,12 +346,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     <div className="ww-analytics-grid">
                         <section className="ww-analytics-panel ww-funnel-panel">
                             <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2>How far readers reach</h2></div></div>
-                            {analytics.chapterFunnel.length ? (
+                            {!funnelAvailable ? <p className="ww-analytics-honest-empty" role="status">Chapter journey data unavailable.</p> : chapterFunnel.length ? (
                                 <ChapterFunnelScroll>
                                     <table className="ww-funnel-table">
                                         <thead><tr><th scope="col">Chapter</th><th scope="col">Reached</th><th scope="col">Views</th><th scope="col">Finished</th><th scope="col">Next-chapter reach</th><th scope="col">Signals</th></tr></thead>
                                         <tbody>
-                                            {analytics.chapterFunnel.map(row => {
+                                            {chapterFunnel.map(row => {
                                                 const hasNumber = isAnalyticsCount(row.chapterNumber) && row.chapterNumber > 0;
                                                 const title = row.title?.trim() || (hasNumber ? `Chapter ${row.chapterNumber}` : 'Untitled chapter');
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
@@ -365,14 +369,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     </table>
                                 </ChapterFunnelScroll>
                             ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
-                            {analytics.chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Finished means no recorded readers reached that chapter. Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.</p>}
+                            {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Finished means no recorded readers reached that chapter. Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.</p>}
                         </section>
 
                         <aside className="ww-analytics-side">
                             <section className="ww-analytics-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Discovery</span><h2>Reader sources</h2></div></div>
                                 <div className="ww-referrer-list">
-                                    {analytics.referrers.length ? analytics.referrers.map(source => (
+                                    {!referrersAvailable ? <p className="ww-analytics-honest-empty" role="status">Reader source data unavailable.</p> : referrers.length ? referrers.map(source => (
                                         <div key={source.source}><span>{sourceLabel(source.source)}</span><strong>{source.readers.toLocaleString()} {source.readers === 1 ? 'reader' : 'readers'}</strong><small>{source.views.toLocaleString()} {source.views === 1 ? 'view' : 'views'}</small></div>
                                     )) : <p className="ww-analytics-honest-empty">Sources appear after readers arrive.</p>}
                                 </div>
