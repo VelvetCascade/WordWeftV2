@@ -1,5 +1,5 @@
 import type { Character, Chapter, Note, Scene } from '../types';
-import { chapterSearchNumber } from './chapterSearchNumber';
+import { chapterSearchNumber } from './chapterSearchNumber.ts';
 
 export function parseCharacterAliases(value: string): string[] {
     const seen = new Set<string>();
