@@ -247,7 +247,7 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 .wv-hook-author:hover { text-decoration:underline; }
 .wv-hook-match { margin-top:20px; color:#28675e; font-size:11px; overflow-wrap:anywhere; }
 .wv-hook-excerpt-wrap { margin:24px 0; }
-.wv-hooks .hook-feed-excerpt { margin:0; overflow-wrap:anywhere; font:400 clamp(20px,1.8vw,24px)/1.65 'WordWeft Serif',serif; letter-spacing:-.015em; color:#191c1c; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; }
+.wv-hooks .hook-feed-excerpt { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; font:400 clamp(20px,1.8vw,24px)/1.65 'WordWeft Serif',serif; letter-spacing:-.015em; color:#191c1c; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; }
 .wv-hooks .hook-feed-excerpt.is-expanded { display:block; -webkit-line-clamp:unset; overflow:visible; }
 .wv-hook-expand { display:inline-flex; align-items:center; min-height:44px; margin-top:8px; color:var(--support-umber); font-size:13px; text-decoration:underline; text-underline-offset:4px; }
 .wv-hook-bottom { margin-top:auto; border-top:1px solid var(--support-line); padding-top:20px; }
