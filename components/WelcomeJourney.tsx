@@ -398,20 +398,27 @@ const ReaderThemeDemo: React.FC = () => {
 
 const ReaderSpoilerDemo: React.FC = () => {
     const [revealed, setRevealed] = useState(false);
+    const revealStatus = React.useId();
+    const spoiler = "He was the villain all along";
     return (
         <div className="wj-mini-demo wj-mini-spoiler">
             <p className="wj-spoiler-text">
                 The hero finally confessed: "
-                <span
-                    className={`wj-spoiler-word ${revealed ? 'wj-spoiler-revealed' : ''}`}
-                    onClick={() => setRevealed(!revealed)}
+                <button
+                    type="button"
+                    className={`wj-spoiler-word focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${revealed ? 'wj-spoiler-revealed' : ''}`}
+                    aria-expanded={revealed}
+                    aria-controls={revealStatus}
+                    aria-label={revealed ? 'Hide example spoiler' : 'Reveal example spoiler'}
+                    onClick={() => setRevealed(value => !value)}
                 >
-                    He was the villain all along
-                </span>
+                    <span aria-hidden="true">{spoiler}</span>
+                </button>
+                <span id={revealStatus} aria-live="polite" className="sr-only">{revealed ? spoiler : ''}</span>
                 ," she whispered.
             </p>
             <small className="wj-spoiler-hint">
-                {revealed ? '✓ Revealed! Click again to re-hide' : '← Click the blurred text to reveal'}
+                {revealed ? '✓ Revealed. Activate again to hide.' : '← Select the blurred text to reveal it.'}
             </small>
         </div>
     );
