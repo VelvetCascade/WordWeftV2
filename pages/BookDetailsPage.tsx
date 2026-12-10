@@ -306,7 +306,7 @@ function StorySynopsis({ summary }: { summary: string }) {
         }
     }, [expanded]);
     return <div className={`ww-story-summary ${expanded ? 'is-expanded' : ''}`} data-synopsis-clamp={canClamp || undefined}>
-        <p ref={paragraph}>{summary}</p>
+        <p dir="auto" ref={paragraph}>{summary}</p>
         {hasHiddenLines && <button type="button" aria-expanded={expanded} onClick={event => {
             if (expanded) collapseTrigger.current = event.currentTarget;
             setExpanded(value => !value);
