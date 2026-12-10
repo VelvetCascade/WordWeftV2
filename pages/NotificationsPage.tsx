@@ -268,7 +268,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <p className="mt-2 text-sm text-gray-500">New chapters, replies, and the people around your stories.</p>
                         {(shownUnreadCount > 0 || (hasConfirmedUnread && unreadCountStatus !== 'known')) && (
                             <p role={unreadCountStatus === 'known' ? undefined : 'status'} className="font-sans mt-1 text-[13px] font-medium text-gray-500 dark:text-gray-400">
-                                {unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : `${shownUnreadCount} unread`}
+                                {unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : `${shownUnreadCount.toLocaleString()} unread`}
                             </p>
                         )}
                     </div>
