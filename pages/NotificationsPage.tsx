@@ -462,13 +462,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 <div className="ww-notification-copy flex-1 min-w-0 font-sans">
                                     <p className={`m-0 text-sm leading-relaxed ${!n.read ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
                                         {n.metadata?.actorName && (
-                                            <span className="font-bold text-accent dark:text-accent mr-1">{n.metadata.actorName}</span>
+                                            <bdi dir="auto" className="font-bold text-accent dark:text-accent mr-1">{n.metadata.actorName}</bdi>
                                         )}
                                         {notificationCopy(n).message}
                                     </p>
                                     {n.metadata?.bookTitle && (
                                         <p className="ww-notification-book font-sans m-0 mt-1 text-xs font-semibold text-accent">
-                                            <BookOpen size={14} aria-hidden="true" /> {n.metadata.bookTitle}
+                                            <BookOpen size={14} aria-hidden="true" /> <bdi dir="auto">{n.metadata.bookTitle}</bdi>
                                         </p>
                                     )}
                                     <NotificationTimestamp value={n.createdAt} />
