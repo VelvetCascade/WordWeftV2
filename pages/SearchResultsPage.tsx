@@ -468,7 +468,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             {book.genres && book.genres.length > 0 && (
                 <div className="search-book-card-genres">
                     {book.genres.slice(0, 3).map((g) => (
-                        <span key={g} className="search-genre-pill">{g}</span>
+                        <span key={g} className="search-genre-pill min-w-0 max-w-full [overflow-wrap:anywhere]">{g}</span>
                     ))}
                 </div>
             )}
