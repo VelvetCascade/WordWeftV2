@@ -425,19 +425,28 @@ const ReaderSpoilerDemo: React.FC = () => {
 };
 
 const ReaderCharacterDemo: React.FC = () => {
-    const [showCard, setShowCard] = useState(false);
+    const [characterOpen, setCharacterOpen] = useState(false);
+    const [characterHovered, setCharacterHovered] = useState(false);
+    const characterNote = React.useId();
+    const showCard = characterOpen || characterHovered;
     return (
         <div className="wj-mini-demo wj-mini-character">
             <p className="wj-char-text">
                 "You can't be serious," said{' '}
-                <span
-                    className="wj-char-mention"
-                    onMouseEnter={() => setShowCard(true)}
-                    onMouseLeave={() => setShowCard(false)}
-                    onClick={() => setShowCard(!showCard)}
+                <button
+                    type="button"
+                    className="wj-char-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    aria-expanded={showCard}
+                    aria-controls={characterNote}
+                    onPointerEnter={event => { if (event.pointerType === 'mouse') setCharacterHovered(true); }}
+                    onPointerLeave={() => setCharacterHovered(false)}
+                    onClick={() => {
+                        setCharacterHovered(false);
+                        setCharacterOpen(value => !value);
+                    }}
                 >
                     @Elara Nightshade
-                </span>
+                </button>
                 , drawing her blade.
             </p>
             <AnimatePresence>
@@ -446,6 +455,7 @@ const ReaderCharacterDemo: React.FC = () => {
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 8 }}
+                        id={characterNote}
                         className="wj-char-card"
                     >
                         <div className="wj-char-card-avatar">EN</div>
@@ -457,7 +467,7 @@ const ReaderCharacterDemo: React.FC = () => {
                     </motion.div>
                 )}
             </AnimatePresence>
-            <small className="wj-char-hint">Hover or tap the character name above</small>
+            <small className="wj-char-hint">Select the character name to open or close the note.</small>
         </div>
     );
 };
