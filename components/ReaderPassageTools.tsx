@@ -33,11 +33,24 @@ const indexFindText = (value: string) => {
 const findExcerptSegments = typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
     : null;
-const findExcerpt = (text: string, matchOffset: number) => {
-    const desiredStart = Math.max(0, matchOffset - 40);
-    const safeStart = findExcerptSegments?.segment(text).containing(desiredStart)?.index
+const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number) => {
+    const segments = findExcerptSegments?.segment(text);
+    const desiredStart = text.length > FIND_EXCERPT_LENGTH ? Math.max(0, matchOffset - 40) : 0;
+    const safeStart = segments?.containing(desiredStart)?.index
         ?? (desiredStart > 0 && /[\uDC00-\uDFFF]/.test(text.charAt(desiredStart)) ? desiredStart - 1 : desiredStart);
-    return `${safeStart > 0 ? '…' : ''}${readerPassageExcerpt(text.slice(safeStart), FIND_EXCERPT_LENGTH)}`;
+    const remainder = text.slice(safeStart);
+    const excerpt = readerPassageExcerpt(remainder, FIND_EXCERPT_LENGTH);
+    const visibleEnd = excerpt.length - (excerpt === remainder ? 0 : 1);
+    const lastMatchGrapheme = segments?.containing(lastMatchOffset);
+    const matchEnd = lastMatchGrapheme
+        ? lastMatchGrapheme.index + lastMatchGrapheme.segment.length
+        : lastMatchOffset + ((text.codePointAt(lastMatchOffset) ?? 0) > 0xffff ? 2 : 1);
+    return {
+        prefix: safeStart > 0 ? '…' : '',
+        before: excerpt.slice(0, matchOffset - safeStart),
+        highlighted: excerpt.slice(matchOffset - safeStart, Math.min(visibleEnd, matchEnd - safeStart)),
+        after: excerpt.slice(Math.min(visibleEnd, matchEnd - safeStart)),
+    };
 };
 
 export const ReaderPassageTools: React.FC<{
@@ -158,7 +171,12 @@ export const ReaderPassageTools: React.FC<{
         const found = findPassages.map(({ text }, index) => {
             const passage = indexedPassages[index];
             const match = passage.text.indexOf(normalizedQuery);
-            return { text, index, offset: match < 0 ? -1 : passage.offsets?.[match] ?? match };
+            const last = match + normalizedQuery.length - 1;
+            return {
+                text, index,
+                offset: match < 0 ? -1 : passage.offsets?.[match] ?? match,
+                lastOffset: match < 0 ? -1 : passage.offsets?.[last] ?? last,
+            };
         }).filter(block => block.offset >= 0);
         const wrappers = new Set<number>();
         for (const result of found) {
@@ -255,7 +273,13 @@ export const ReaderPassageTools: React.FC<{
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(activeFindPage - 1); }}>Previous matches</button>
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(activeFindPage + 1); }}>Next matches</button>
                 </nav>}
-                <div id="reader-find-results" ref={findResultsRef} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}><strong>Passage {match.index + 1}</strong><span>{renderHiddenSpoilers(match.text.length > FIND_EXCERPT_LENGTH ? findExcerpt(match.text, match.offset) : match.text)}</span></button>)}</div>
+                <div id="reader-find-results" ref={findResultsRef} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => {
+                    const excerpt = findExcerpt(match.text, match.offset, match.lastOffset);
+                    return <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}>
+                        <strong>Passage {match.index + 1}</strong>
+                        <span>{excerpt.prefix}{renderHiddenSpoilers(excerpt.before)}<mark className="rounded-sm bg-[var(--reader-accent-soft)] font-semibold text-[var(--reader-ink)]">{renderHiddenSpoilers(excerpt.highlighted)}</mark>{renderHiddenSpoilers(excerpt.after)}</span>
+                    </button>;
+                })}</div>
             </>}
             {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}<button type="button" className="reader-tools-primary" disabled={busy || (!!userId && note.length > PRIVATE_NOTE_LIMIT)} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
             {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
