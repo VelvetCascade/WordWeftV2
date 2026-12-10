@@ -113,20 +113,36 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
     children: React.ReactNode;
   }) {
   const searchRef = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
+  const [draftQuery, setDraftQuery] = useState<string | null>(null);
   const filteredEmpty = pageData?.total === 0 && (query.trim() !== '' || filter !== 'ALL');
   const clearFilters = () => {
+    composing.current = false;
+    setDraftQuery(null);
     onQuery('');
     onFilter('ALL');
     onPage(0);
     searchRef.current?.focus();
   };
   return <section className="ac-panel ac-directory">
-    <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div>{!searchChanging && !loading && !error && <span className="ac-count">{number(pageData?.total)}</span>}</div>
+    <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div>{draftQuery === null && !searchChanging && !loading && !error && <span className="ac-count">{number(pageData?.total)}</span>}</div>
     <div className="ac-filters">
-      <label className="ac-search"><Search size={18} /><input ref={searchRef} value={query} onChange={event => onQuery(event.target.value)} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
+      <label className="ac-search"><Search size={18} /><input ref={searchRef} value={draftQuery ?? query}
+        onCompositionStart={event => { composing.current = true; setDraftQuery(event.currentTarget.value); }}
+        onCompositionEnd={event => {
+          if (!composing.current) return;
+          composing.current = false;
+          setDraftQuery(null);
+          onQuery(event.currentTarget.value);
+        }}
+        onChange={event => {
+          if (composing.current) setDraftQuery(event.currentTarget.value);
+          else onQuery(event.currentTarget.value);
+        }} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
       <label className="ac-select"><span>Filter</span><select value={filter} onChange={event => onFilter(event.target.value)}>{filterOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
-    {searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : filteredEmpty ? (
+    {draftQuery !== null ? <div className="ac-state" role="status"><p>Finish typing to update search results.</p></div>
+      : searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : filteredEmpty ? (
       <div className="ac-directory-empty">
         <p>No results match this search or filter.</p>
         <button type="button" className="ac-outline" onClick={clearFilters}>Clear search and filters</button>
