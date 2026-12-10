@@ -19,6 +19,9 @@ import { hasNewReleasedChapter, nextUnreadChapterIndex, readingTimestamp } from 
 import { useDialog } from '../hooks/useDialog';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
+const knownLibraryTitle = (title: unknown) => typeof title === 'string' ? title.trim() : '';
+const libraryStoryTitle = (title: unknown) => knownLibraryTitle(title) || 'Untitled saved story';
+
 // Fold width variants for Japanese input without changing the displayed title.
 const normalizeLibrarySearch = (value: string) => value
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
@@ -26,7 +29,7 @@ const normalizeLibrarySearch = (value: string) => value
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
 
 const bookMatchesLibrarySearch = (book: LibraryBook, words: string[]) => {
-    const searchable = normalizeLibrarySearch([book.title, book.author?.name ?? '', ...(book.genres ?? [])].join(' '));
+    const searchable = normalizeLibrarySearch([libraryStoryTitle(book.title), book.author?.name ?? '', ...(book.genres ?? [])].join(' '));
     return words.every(word => searchable.includes(word));
 };
 
@@ -95,22 +98,23 @@ const LibraryBookCard: React.FC<{
     const chapter = book.chapters[chapterIndex];
     const href = readingPlaceUnavailable ? `/book/${encodeURIComponent(book.id)}` : libraryStoryHref(book, progressInfo);
     const open = () => readingPlaceUnavailable ? navigatePath(href) : onOpen(book);
+    const displayTitle = libraryStoryTitle(book.title);
     const readingActionHint = React.useId();
     const actionLabel = readingPlaceUnavailable || !publishedCount ? 'Story details' : isCompleted ? book.readingStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
     return (
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
-            {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {book.title}</span></label>}
+            {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {displayTitle}</span></label>}
             {storyUnavailable
                 ? <div className="ww-library-book-cover flex items-center justify-center" aria-hidden="true"><BookOpenIcon className="w-7 h-7" /></div>
-                : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></a>}
+                : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={displayTitle} variant="cover" className="w-full h-full object-cover" /></a>}
             <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres?.[0] || 'A WordWeft story'}</span>{storyUnavailable
-                ? <div className="ww-library-book-title"><h3 tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</h3></div>
-                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3>{book.title}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]">{book.author?.name?.trim() || 'Author unavailable'} · {book.readingStatus}</p>{!storyUnavailable && <p className="ww-library-book-summary [overflow-wrap:anywhere]">{book.summary || book.description}</p>}
+                ? <div className="ww-library-book-title"><h3 tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3></div>
+                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3>{displayTitle}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]">{book.author?.name?.trim() || 'Author unavailable'} · {book.readingStatus}</p>{!storyUnavailable && <p className="ww-library-book-summary [overflow-wrap:anywhere]">{book.summary || book.description}</p>}
                 {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `${hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} ${chapterIndex + 1}${chapter.title?.trim() ? `: ${chapter.title}` : ''}` : 'Reading in progress'} · {libraryProgressLabel(book.progress)} read</p></div> : <p className="ww-library-book-chapters">{publishedCount ? `${publishedCount} published ${publishedCount === 1 ? 'chapter' : 'chapters'}` : 'Chapters coming soon'} · {readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
             </div>
             {!storyUnavailable && !readingPlaceUnavailable && hasNewReleasedChapter(book.chapters, progressInfo) && <span className="ww-library-update-badge">New chapter released</span>}
             {hasStarted && !isCompleted && firstUnfinishedIndex >= 0 && <p className="ww-library-next-unread">{hasEarlierUnfinished ? 'Earlier unfinished: chapter' : 'Next unread: chapter'} {firstUnfinishedIndex + 1}</p>}
-            <div className="ww-library-book-actions">{!storyUnavailable && <a href={href} onClick={event => openLibraryStory(event, open)} className="ww-library-book-open" tabIndex={-1} aria-hidden="true"><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></a>}<div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${book.title} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${book.title}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
+            <div className="ww-library-book-actions">{!storyUnavailable && <a href={href} onClick={event => openLibraryStory(event, open)} className="ww-library-book-open" tabIndex={-1} aria-hidden="true"><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></a>}<div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${displayTitle} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${displayTitle}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
         </article>
     );
 };
@@ -421,7 +425,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const selected = booksByView[activeView];
         const filtered = matchingShelfIds ? selected.filter(book => matchingShelfIds.has(book.id)) : selected;
         return [...filtered].sort((left, right) => {
-            if (displaySort === 'title') return left.title.localeCompare(right.title);
+            if (displaySort === 'title') {
+                const a = knownLibraryTitle(left.title), b = knownLibraryTitle(right.title);
+                if (!!a !== !!b) return a ? -1 : 1;
+                return a.localeCompare(b);
+            }
             if (displaySort === 'progress') return right.progress - left.progress;
             const leftAdded = new Date(left.addedDate ?? '').getTime();
             const rightAdded = new Date(right.addedDate ?? '').getTime();
@@ -589,7 +597,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const pendingStoryTitle = libraryAction ? allBooks.find(book => book.id === libraryAction.bookId)?.title : undefined;
     const restartedBook = restartedBookId ? allBooks.find(book => book.id === restartedBookId) : undefined;
     const restartChapterIndex = restartedBook ? resumeChapterIndex(restartedBook.chapters) : null;
-    const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><ResilientImage src={resumeBook.coverUrl} alt={resumeBook.title} fallbackLabel={resumeBook.title} variant="cover" className="ww-library-resume-cover" /><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2>{resumeBook.title}</h2><p className="[overflow-wrap:anywhere]">{resumeBook.author.name}{resumeChapter && <> · Chapter {resumeIndex + 1}{resumeChapter.title?.trim() && <><br />{resumeChapter.title}</>}</>}</p><div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{libraryProgressLabel(resumeBook.progress)}</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, resumeBook.progress)}%` }} /></div><p>{completedChapterCount(resumeBook.chapters, resumeProgress)} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished{resumeChapter ? resumeChapterProgress > 0 ? ` · ${libraryProgressLabel(resumeChapterProgress).toLowerCase()} through your current chapter` : ' · Your next chapter' : ''}{resumeProgress?.syncError ? ' · Your reading place hasn’t synced yet.' : resumeProgress?.pendingSync ? ' · Syncing your reading place…' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><a ref={resumeLink} className="ww-library-resume-open" href={libraryStoryHref(resumeBook, resumeProgress)} onClick={event => openLibraryStory(event, () => openBook(resumeBook))}>Continue{resumeChapter ? ` chapter ${resumeIndex + 1}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></a><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${resumeBook.title}`} title="Restart reading progress" onClick={() => openLibraryAction('restart', resumeBook.id)}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${resumeBook.title} from library`} title="Remove story from library" onClick={() => openLibraryAction('remove', resumeBook.id)}>Remove</button></div></div></section> : null;
+    const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><ResilientImage src={resumeBook.coverUrl} alt={libraryStoryTitle(resumeBook.title)} fallbackLabel={libraryStoryTitle(resumeBook.title)} variant="cover" className="ww-library-resume-cover" /><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2>{libraryStoryTitle(resumeBook.title)}</h2><p className="[overflow-wrap:anywhere]">{resumeBook.author.name}{resumeChapter && <> · Chapter {resumeIndex + 1}{resumeChapter.title?.trim() && <><br />{resumeChapter.title}</>}</>}</p><div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{libraryProgressLabel(resumeBook.progress)}</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, resumeBook.progress)}%` }} /></div><p>{completedChapterCount(resumeBook.chapters, resumeProgress)} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished{resumeChapter ? resumeChapterProgress > 0 ? ` · ${libraryProgressLabel(resumeChapterProgress).toLowerCase()} through your current chapter` : ' · Your next chapter' : ''}{resumeProgress?.syncError ? ' · Your reading place hasn’t synced yet.' : resumeProgress?.pendingSync ? ' · Syncing your reading place…' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><a ref={resumeLink} className="ww-library-resume-open" href={libraryStoryHref(resumeBook, resumeProgress)} onClick={event => openLibraryStory(event, () => openBook(resumeBook))}>Continue{resumeChapter ? ` chapter ${resumeIndex + 1}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></a><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${resumeBook.title}`} title="Restart reading progress" onClick={() => openLibraryAction('restart', resumeBook.id)}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${resumeBook.title} from library`} title="Remove story from library" onClick={() => openLibraryAction('remove', resumeBook.id)}>Remove</button></div></div></section> : null;
 
     return (
         <div className="ww-reading-library-page ww-library-v2">
