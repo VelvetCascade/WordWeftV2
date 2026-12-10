@@ -538,12 +538,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const resumeChapterProgress = resumeChapter ? resumeProgress?.chapters?.[resumeChapter.id]?.progress ?? 0 : 0;
     const shelfBooks = resumeBook ? filteredBooks.filter(book => book.id !== resumeBook.id) : filteredBooks;
     const shelfResultsHeading = React.useRef<HTMLHeadingElement>(null);
-    const pendingShelfRecoveryFocus = React.useRef<{ shelfId: string; query: string } | null>(null);
+    const pendingShelfRecoveryFocus = React.useRef<{ shelfId: string; query: string; view?: LibraryView } | null>(null);
     React.useLayoutEffect(() => {
         const request = pendingShelfRecoveryFocus.current;
         if (!request) return;
         pendingShelfRecoveryFocus.current = null;
-        if (activeView === 'all' && activeShelf.id === request.shelfId && query === request.query && document.activeElement === document.body) {
+        if (activeView === (request.view ?? 'all') && activeShelf.id === request.shelfId && query === request.query && document.activeElement === document.body) {
             shelfResultsHeading.current?.focus();
         }
     }, [activeView, activeShelf.id, query]);
@@ -674,7 +674,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         }}>Clear search</button></div> : shelfStatusEmptyState ? <button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingShelfRecoveryFocus.current = { shelfId: activeShelf.id, query };
                             chooseView('all');
-                        }}>Show all stories</button> : activeView === 'reading' && hasSavedStories ? <button type="button" onClick={() => { if (!savedStoriesOnThisShelf) setActiveShelfId('all'); chooseView('saved'); }}>{savedStoriesAction}</button> : <a href="/category">Find your next story</a>}</div></section>}
+                        }}>Show all stories</button> : activeView === 'reading' && hasSavedStories ? <button type="button" onClick={event => {
+                            const shelfId = savedStoriesOnThisShelf ? activeShelf.id : 'all';
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                pendingShelfRecoveryFocus.current = { shelfId, query, view: 'saved' };
+                            }
+                            if (!savedStoriesOnThisShelf) setActiveShelfId('all');
+                            chooseView('saved');
+                        }}>{savedStoriesAction}</button> : <a href="/category">Find your next story</a>}</div></section>}
                     </>}
                 </main>
             </div>
