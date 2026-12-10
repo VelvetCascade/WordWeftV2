@@ -1121,7 +1121,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount} of {book.chapters.length} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input ref={chapterSearchInput} type="search" aria-label="Search chapters" placeholder="Search by title or chapter number" value={chapterSearchDraft ?? chapterSearch}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" placeholder="Search by title or chapter number" value={chapterSearchDraft ?? chapterSearch}
                             onCompositionStart={event => {
                                 composingChapterSearch.current = true;
                                 setChapterSearchDraft(event.currentTarget.value);
@@ -1135,7 +1135,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             onChange={event => {
                                 if (composingChapterSearch.current) setChapterSearchDraft(event.currentTarget.value);
                                 else changeChapterControls(event.currentTarget.value, chapterFilter);
-                            }} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                            }} />{chapterSearchDraft === null && chapterSearch && <button type="button" aria-label="Clear chapter search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                                changeChapterControls('', chapterFilter);
+                                chapterSearchInput.current?.focus();
+                            }}>Clear</button>}</div><label>Status<select aria-label="Chapter status"  value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
                         {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
                         {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? `Private draft created: “${copiedChapter.title}”.` : 'Private draft created.'}</p>{copiedChapter.chapterId && <a className="ww-studio-text-link" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">
