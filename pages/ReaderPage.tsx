@@ -76,8 +76,11 @@ interface ReaderPageProps {
 
 const MAX_READER_THREAD_INDENT = 3;
 
+const readerCommentTimestamp = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+
 function readerCommentDate(value: unknown): string {
-    const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    const timestamp = readerCommentTimestamp(value);
     return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'Date unavailable';
 }
 
@@ -123,7 +126,12 @@ const CommentItem: React.FC<{
     }, [isReplying]);
 
     const identity = readerCommentIdentity(comment);
-    const replies = allComments.filter(c => c.parentId === comment.id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    const replies = allComments.filter(c => c.parentId === comment.id).sort((a, b) => {
+        const left = readerCommentTimestamp(a.createdAt), right = readerCommentTimestamp(b.createdAt);
+        if (Number.isFinite(left) && Number.isFinite(right)) return left - right;
+        if (Number.isFinite(left)) return -1;
+        return Number.isFinite(right) ? 1 : 0;
+    });
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
