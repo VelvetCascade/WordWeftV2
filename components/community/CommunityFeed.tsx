@@ -112,11 +112,11 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     void recover();
     return () => controller.abort();
   }, [mode, circle, authorId, type, refreshKey, retry, viewerId, restricted, journeyKey]);
-  const loadMore = async (keyboardTrigger?: HTMLButtonElement) => {
+  const loadMore = async (keyboardTrigger?: HTMLButtonElement, retrying = false) => {
     if (!cursor || loadingMore) return;
     const current = generation.current;
     const requestEntryId = window.history.state?.wordWeftEntryId;
-    setLoadingMore(true); setError('');
+    setLoadingMore(true); if (!retrying) setError('');
     try {
       const page = await api.getFeed({ mode, circle, authorId, type, cursor });
       if (current === generation.current) {
@@ -132,6 +132,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         }
         setPosts(previous => mergeById(previous, pageItems));
         setCursor(page.nextCursor);
+        setError('');
         loadedPages.current++;
         if (journeyKey && requestEntryId && requestEntryId === window.history.state?.wordWeftEntryId &&
             window.location.pathname + window.location.search === entryPath) {
@@ -154,8 +155,12 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
         ? previous.map(item => item.id === updated.id ? updated : item)
         : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? 'Save a post to find it here later.' : mode === 'following' ? 'Follow readers and writers from their profiles to see their updates here.' : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
-    {error && <CommunityError message={error} onRetry={event => {
-      if (cursor) { void loadMore(); return; }
+    {error && <CommunityError message={error} retryPending={!!cursor && loadingMore} onRetry={event => {
+      if (cursor) {
+        const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined;
+        void loadMore(trigger, true);
+        return;
+      }
       if (event.detail === 0 && document.activeElement === event.currentTarget) {
         initialRetryGeneration.current = generation.current + 1;
         feed.current?.focus({ preventScroll: true });
