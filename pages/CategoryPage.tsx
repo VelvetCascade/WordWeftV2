@@ -332,6 +332,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Loading genres…</p>
       : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">No genres match.</p> : null;
   const clearGenreButton = (mobile: boolean) => (mobile ? draftGenreSearch : genreSearch) && <button className="ww-recovery-action shrink-0" type="button" aria-label="Clear genre search" onClick={() => {
+    if (composingGenreSearch.current === mobile) {
+      composingGenreSearch.current = null;
+      setGenreComposition(null);
+    }
     if (mobile) {
       setDraftGenreSearch('');
       draftGenreSearchRef.current?.focus({ preventScroll: true });
@@ -340,18 +344,40 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       sidebarGenreSearchRef.current?.focus({ preventScroll: true });
     }
   }}>Clear</button>;
+  const [genreComposition, setGenreComposition] = useState<{ mobile: boolean; value: string } | null>(null);
+  const composingGenreSearch = useRef<boolean | null>(null);
+  const visibleGenreQuery = (mobile: boolean) => genreComposition?.mobile === mobile
+    ? genreComposition.value : mobile ? draftGenreSearch : genreSearch;
+  const changeGenreSearch = (value: string, mobile: boolean) => {
+    if (composingGenreSearch.current === mobile) setGenreComposition({ mobile, value });
+    else if (mobile) setDraftGenreSearch(value);
+    else setGenreSearch(value);
+  };
+  const beginGenreComposition = (value: string, mobile: boolean) => {
+    composingGenreSearch.current = mobile;
+    setGenreComposition({ mobile, value });
+  };
+  const finishGenreComposition = (value: string, mobile: boolean) => {
+    if (composingGenreSearch.current !== mobile) return;
+    composingGenreSearch.current = null;
+    setGenreComposition(null);
+    changeGenreSearch(value, mobile);
+  };
   const clearGenreSearchOnEscape = (event: React.KeyboardEvent<HTMLInputElement>, mobile = false) => {
-    if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
-        !(mobile ? draftGenreSearch : genreSearch)) return;
+    if (event.key !== 'Escape') return;
+    if (composingGenreSearch.current === mobile || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      event.stopPropagation();
+      return;
+    }
+    if (!(mobile ? draftGenreSearch : genreSearch)) return;
     event.preventDefault();
     event.stopPropagation();
-    if (mobile) setDraftGenreSearch('');
-    else setGenreSearch('');
+    changeGenreSearch('', mobile);
   };
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
   const storyCountLabel = `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
-  const openFilters = () => { setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); };
+  const openFilters = () => { if (composingGenreSearch.current === true) { composingGenreSearch.current = null; setGenreComposition(null); } setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); };
 
   const handleLibrarySearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -383,8 +409,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             aria-keyshortcuts={draftGenreSearch ? 'Escape' : undefined}
             onKeyDown={event => clearGenreSearchOnEscape(event, true)}
             ref={draftGenreSearchRef}
-            value={draftGenreSearch}
-            onChange={e => setDraftGenreSearch(e.target.value)}
+            value={visibleGenreQuery(true)}
+            onCompositionStart={event => beginGenreComposition(event.currentTarget.value, true)}
+            onCompositionEnd={event => finishGenreComposition(event.currentTarget.value, true)}
+            onChange={event => changeGenreSearch(event.currentTarget.value, true)}
             className="w-full min-w-0 h-11 px-4 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
           />
             {clearGenreButton(true)}
@@ -451,7 +479,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <div className="v2-browse-layout">
           <aside className="v2-browse-filters" aria-label="Story filters">
-            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" aria-label="Search genres" aria-keyshortcuts={genreSearch ? 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={genreSearch} onChange={event => setGenreSearch(event.target.value)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
+            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" aria-label="Search genres" aria-keyshortcuts={genreSearch ? 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget.value, false)} onChange={event => changeGenreSearch(event.currentTarget.value, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
               const count = genreCount(item);
               return <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{count !== undefined && <GenreStoryCount count={count} />}</label>;
             })}{genreFeedback(filteredGenres.length)}</fieldset>
