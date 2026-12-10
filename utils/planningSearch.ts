@@ -42,6 +42,10 @@ export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: 
         return ordinalOnly ? linked.index + 1 === Number(ordinalOnly[1]) : matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
     });
 }
+export const normalizeNoteSearchText = (text: string) => text.normalize('NFC').toLocaleLowerCase();
+
 export function filterPlanningNotes(notes: Note[], query: string, chapterId?: string) {
-    return notes.filter(note => (chapterId ? note.chapterId === chapterId : !note.chapterId) && matches(query, [note.title, note.content]));
+    const needle = normalizeNoteSearchText(query.trim());
+    return notes.filter(note => (chapterId ? note.chapterId === chapterId : !note.chapterId)
+        && normalizeNoteSearchText([note.title, note.content].filter(Boolean).join(' ')).includes(needle));
 }
