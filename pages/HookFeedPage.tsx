@@ -222,6 +222,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         try {
             const result = await api.getHookFeed(resume ? excluded.filter(id => id !== resume.card.bookId) : excluded, requestedTaste, 10);
             if (generation !== feedGenerationRef.current) return;
+            if (!Array.isArray(result?.items) || result.items.some(card =>
+                !card || typeof card.bookId !== 'string' || !card.bookId.trim()
+                || typeof card.chapterId !== 'string' || !card.chapterId.trim())) {
+                throw new Error('Openings couldn’t be loaded. Try again to refresh the feed.');
+            }
             let opening = resume && result.items.find(card => card.bookId === resume.card.bookId && card.chapterId === resume.card.chapterId);
             if (resume && !opening) {
                 // The ranking can change after sign-in. Verify the original story
