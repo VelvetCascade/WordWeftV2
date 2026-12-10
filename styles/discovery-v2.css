@@ -85,3 +85,8 @@ html .ww-app .v2-home-search .hero-search-wrapper:focus-within{border-color:var(
 /* Keep stories beneath the autocomplete from showing through its results. */
 .ww-app .v2-discovery .hero-search-dropdown { background: #fff; }
 html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
+
+@media (max-width: 360px) {
+  .ww-app .v2-home-search .hero-search-input-row { gap: 5px; padding-inline: 8px; }
+  .ww-app .v2-home-search .hero-search-icon { width: 17px; height: 17px; }
+}
