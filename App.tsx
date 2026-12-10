@@ -63,7 +63,7 @@ const DiscoveryLandingPage = lazy(() => import('./pages/DiscoveryLandingPage').t
 const NotFoundPage = lazy(() => import('./pages/DiscoveryLandingPage').then(m => ({ default: m.NotFoundPage })));
 const PublicCatalogPage = lazy(() => import('./pages/PublicCatalogPage').then(m => ({ default: m.PublicCatalogPage })));
 import { communityReturnLink } from './utils/community';
-import { markReaderAuthComplete, readReaderAuthIntent, type ReaderAuthView } from './utils/readerAuthIntent';
+import { clearReaderAuthIntent, markReaderAuthComplete, readReaderAuthIntent, readerChapterPath, type ReaderAuthView } from './utils/readerAuthIntent';
 
 export type Page =
   | { name: 'home' }
@@ -249,6 +249,24 @@ const App: React.FC = () => {
     protectedSignIn.current = null;
     const destination = guarded && guarded.entryId === window.history.state?.wordWeftEntryId
       ? guarded.destination : intendedPage;
+
+    // The lightweight HTML chapter gate has no script available to save a
+    // reader intent. Only accept an exact, canonical chapter on this site.
+    const authChapterPath = page.name === 'auth' && window.location.pathname === '/auth' && !window.location.hash
+      ? new URLSearchParams(window.location.search).get('returnChapter') : null;
+    if (authChapterPath?.startsWith('/book/')) {
+      const route = parseRoute(authChapterPath);
+      if (route.kind === 'chapter' && route.id && route.chapterId
+        && authChapterPath === readerChapterPath(route.id, route.chapterId)) {
+        clearReaderAuthIntent();
+        if (!readOptionalValue('ww_welcomeJourneyCompleted')) {
+          writeOptionalValue('ww_welcomeJourneyPending', 'true');
+        }
+        setIntendedPage(null);
+        navigatePath(authChapterPath, true);
+        return;
+      }
+    }
 
     const readerIntent = markReaderAuthComplete();
     if (readerIntent) {
