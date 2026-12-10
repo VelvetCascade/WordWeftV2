@@ -5,7 +5,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle } from '../seo/metadata.mjs';
+import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, catalogStoryRows } from '../seo/metadata.mjs';
 import '../styles/support-v2.css';
 
 function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
@@ -61,9 +61,12 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             .then(result => {
                 if (controller.signal.aborted) return;
                 if (!Array.isArray(result?.books)) throw new Error('Stories could not be loaded. Please try again.');
-                setData(result);
-                const meta = metadataFor(route, result);
-                if (route.filter === 'tag' && route.page === 1 && result.books.length < 3) meta.index = false;
+                const books = catalogStoryRows(result.books);
+                if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
+                const visible = { ...result, books, incompleteStories: books.length !== result.books.length };
+                setData(visible);
+                const meta = metadataFor(route, visible);
+                if (route.filter === 'tag' && route.page === 1 && books.length < 3) meta.index = false;
                 applyMetadata(meta);
             }).catch(() => { if (!controller.signal.aborted) setError(true); });
         return () => controller.abort();
@@ -78,6 +81,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>Try loading this page again. You’ll stay in the same collection.</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
+                {data.incompleteStories && <p className="wv-hint" role="status">Some stories on this page could not be shown.</p>}
                 <div className="wv-catalog-grid">{data.books.map(book => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     const entryId = readHistoryState().wordWeftEntryId;
