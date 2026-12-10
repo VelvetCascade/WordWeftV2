@@ -2024,7 +2024,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }}
             >
                 <div className="reader-chapter-intro">
-                    <span>{book.genres[0] && `${book.genres[0]} · `}Chapter {currentChapterIndex + 1}{chapterContent.access !== 'AUTH_REQUIRED' && ` · ${readingEstimateLabel}`}</span>
+                    <span>{book.genres[0] && `${book.genres[0]} · `}Chapter {currentChapterIndex + 1}</span>
                     <h1 dir="auto" ref={chapterHeadingRef} data-reader-skip-target={chapterContent.access !== 'AUTH_REQUIRED' || undefined} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }}>{chapterDisplayTitle}</h1>
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
