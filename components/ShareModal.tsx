@@ -754,6 +754,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     };
 
     const handleDownloadCanvas = async (canvas: HTMLCanvasElement | null, filenamePrefix: string) => {
+        if (isGenerating) return;
         setImageExportError('');
         setImageExportNotice('');
         const attempt = ++imageExportAttempt.current;
@@ -1018,8 +1019,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             {imageExportError && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
                             <button
                                 onClick={() => handleDownloadCanvas(quoteCanvasRef.current, 'quote')}
-                                disabled={isGenerating}
-                                className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
+                                aria-disabled={isGenerating || undefined}
+                                aria-busy={isGenerating || undefined}
+                                className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl aria-disabled:opacity-50 aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex items-center justify-center gap-2"
                             >
                                 {isGenerating ? 'Generating...' : 'Download Quote Card'}
                             </button>
