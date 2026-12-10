@@ -1,3 +1,4 @@
+import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { storyUnpublishScheduleNotice } from '../utils/publishing';
 import { ReleaseImpactDialog } from '../components/ReleaseImpactDialog';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -793,14 +794,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
-    const chapterNumberQuery = /^(?:chapter\s+|#\s*)?(\p{Decimal_Number}+)$/u.exec(chapterQuery);
-    const searchedChapterNumber = chapterNumberQuery ? Number(Array.from(chapterNumberQuery[1], digit => {
-        const point = digit.codePointAt(0)!;
-        let first = point;
-        while (/\p{Decimal_Number}/u.test(String.fromCodePoint(first - 1))) first -= 1;
-        // Adjacent decimal blocks contain multiple sets of ten.
-        return (point - first) % 10;
-    }).join('')) : NaN;
+    const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const chaptersMatchingSearch = (book?.chapters || []).filter((chapter, index) =>
         chapterRowTitle(chapter, index).toLocaleLowerCase().includes(chapterQuery) || searchedChapterNumber === index + 1);
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapter.status === chapterFilter);

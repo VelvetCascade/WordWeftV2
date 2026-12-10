@@ -1,3 +1,4 @@
+import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import type { User, Character, ContentWarning, Chapter } from '../types';
 import { ArrowLeftIcon, EyeIcon, XMarkIcon, ShareIcon, CheckCircleIcon } from '../components/icons/Icons';
@@ -994,11 +995,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     </div>;
     const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{wordCount.toLocaleString()} words · {Math.max(1, Math.ceil(wordCount / 220))} min read</span><span><LockKeyhole size={14} />{chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
     const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
-    const chapterNumberQuery = /^chapter\s+(\d+)$/.exec(chapterQuery);
+    const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
-        !chapterQuery || (chapterNumberQuery
-            ? Number(chapterNumberQuery[1]) === index + 1 || Boolean(item.title?.toLocaleLowerCase().includes(chapterQuery))
-            : (item.title || `Chapter ${index + 1}`).toLocaleLowerCase().includes(chapterQuery));
+        !chapterQuery || searchedChapterNumber === index + 1 ||
+        (item.title || `Chapter ${index + 1}`).toLocaleLowerCase().includes(chapterQuery);
     const manuscriptChapters = book.chapters.map(item =>
         item.id === chapterId && !isNewChapter && !isLoadingContent && !contentLoadError
             ? { ...item, title: title.trim() }
