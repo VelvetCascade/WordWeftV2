@@ -11,7 +11,7 @@ import { ResilientImage } from '../ResilientImage';
 
 const POST_TITLE_LIMIT = 140;
 
-interface Props { circles: Circle[]; directoryState?: 'loading' | 'ready' | 'error'; onRetryDirectory?: () => void; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost) => void }
+interface Props { circles: Circle[]; directoryState?: 'loading' | 'ready' | 'error'; onRetryDirectory?: () => void; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost, keyboard: boolean) => void }
 export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = 'ready', onRetryDirectory, initialCircleId, initialType = 'UPDATE', bookId, chapterId, editing, onClose, onSaved }) => {
   const { user } = useCommunitySession();
   const initialDraft: PostDraft = { ...composerDefaults(circles, editing?.circle.id || initialCircleId, editing?.type || initialType), title: editing?.title || '', body: editing?.body || '', contentWarnings: editing?.contentWarnings || [], pollOptions: ['', ''], chapterId };
@@ -160,6 +160,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   }, [query, draft.type, bookId, editing, lookupAttempt, lookupOverLimit]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (pending || draftCircleBlocked) return;
+    const keyboard = (event.nativeEvent as SubmitEvent).submitter?.matches(':focus-visible') ?? false;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
     if (!editing && !allowed.includes(draft.type)) validation.type = 'Choose a format supported by this circle.';
     setErrors(validation); setError('');
@@ -176,7 +177,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           ? 'WordWeft didn’t confirm these edits. Your draft is still here. Check the post before trying again.'
           : 'WordWeft didn’t confirm this post. Your draft is still here. Check the circle before trying again.');
       }
-      recovery.clear(); onSaved(post); onClose();
+      recovery.clear(); onSaved(post, keyboard); onClose();
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
   return <CommunityModal title={editing ? 'Edit your post' : 'Create a post'} onClose={onClose} busy={pending}>
