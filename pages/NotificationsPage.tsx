@@ -401,6 +401,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             const discussionHref = target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)
                                 ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}` : undefined;
                             const notificationHref = !n.read ? undefined
+                                : target?.name === 'author' && target.authorId ? `/author/${encodeURIComponent(target.authorId)}`
                                 : discussionHref ? discussionHref
                                 : n.type === 'AUTHOR_NEW_CHAPTER' && target?.name === 'reader' && target.chapterId
                                     ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
