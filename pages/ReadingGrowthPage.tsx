@@ -368,7 +368,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 <a href={matchingDrafts.length === 1 ? `/write/book/${encodeURIComponent(matchingDrafts[0].id)}/manage` : '/write'} className="wv-button wv-button-plain">
                                     {matchingDrafts.length === 1 ? 'Open matching draft in Studio' : 'Open Studio'} <ArrowRight size={17} aria-hidden="true" />
                                 </a>
-                            </> : <p>{`Publish a story in ${event.genre} to submit it here.`}</p>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
+                            </> : <><p>{`Publish a story in ${event.genre} to submit it here.`}</p><a href="/write/book/create" className="wv-button wv-button-plain">Start a new story in Studio <ArrowRight size={17} aria-hidden="true" /></a></>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
                                 <p>Already submitted to this event</p>
                                 <ul className="mt-2 space-y-1">
                                     {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
