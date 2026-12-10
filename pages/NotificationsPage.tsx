@@ -112,6 +112,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const [view, setView] = useState(() => restoreNotificationView(viewerId));
     const currentView = view.userId === viewerId ? view : restoreNotificationView(viewerId);
     const { filter: activeFilter, query: searchQuery } = currentView;
+    const [composingSearch, setComposingSearch] = useState<{ viewerId: string | undefined; text: string } | null>(null);
+    const composingCurrentSearch = composingSearch?.viewerId === viewerId ? composingSearch : null;
     const setActiveFilter = (filter: string) => setView(previous => ({
         ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), filter,
     }));
@@ -120,6 +122,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     }));
     useEffect(() => {
         if (view.userId !== viewerId) {
+            setComposingSearch(null);
             setView(restoreNotificationView(viewerId));
             return;
         }
@@ -337,10 +340,18 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 <div className="ww-notification-search-row mb-4 flex items-center gap-2">
                     <input
                         type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        value={composingCurrentSearch?.text ?? searchQuery}
+                        onCompositionStart={event => setComposingSearch({ viewerId, text: event.currentTarget.value })}
+                        onCompositionEnd={event => {
+                            setComposingSearch(null);
+                            setSearchQuery(event.currentTarget.value);
+                        }}
+                        onChange={event => {
+                            if (composingCurrentSearch) setComposingSearch({ viewerId, text: event.currentTarget.value });
+                            else setSearchQuery(event.currentTarget.value);
+                        }}
                         onKeyDown={event => {
-                            if (event.key !== 'Escape' || !searchQuery || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                            if (event.key !== 'Escape' || !searchQuery || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                             event.preventDefault();
                             event.stopPropagation();
                             setSearchQuery('');
@@ -351,7 +362,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         ref={notificationSearch}
                         className="min-w-0 flex-1 px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
                     />
-                    {searchQuery && <button type="button" className="ww-notification-clear-search shrink-0" onClick={() => {
+                    {searchQuery && !composingCurrentSearch && <button type="button" className="ww-notification-clear-search shrink-0" onClick={() => {
                         setSearchQuery('');
                         notificationSearch.current?.focus();
                     }}>Clear search</button>}
