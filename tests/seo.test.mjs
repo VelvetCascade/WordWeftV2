@@ -126,7 +126,11 @@ test('pagination has self canonical URLs and real next/previous links', async ()
 });
 test('thin tags remain browsable but cannot be indexed', async () => {
   assert.match((await response('/tag/found%20family')).headers['X-Robots-Tag'], /noindex/);
-  assert.equal((await response('/tag/found%20family', { fetchJson: async () => ({ books: [book, book, book], hasMore: false }) })).headers['X-Robots-Tag'], undefined);
+  const repeated = await response('/tag/found%20family', { fetchJson: async () => ({ books: [book, book, book], hasMore: false }) });
+  assert.match(repeated.headers['X-Robots-Tag'], /noindex/);
+  assert.equal((repeated.body.match(/href="\/book\/story"/g) || []).length, 1);
+  const distinct = ['story', 'another-story', 'third-story'].map(id => ({ ...book, id }));
+  assert.equal((await response('/tag/found%20family', { fetchJson: async () => ({ books: distinct, hasMore: false }) })).headers['X-Robots-Tag'], undefined);
 });
 test('sitemap index partitions content, contains clean URLs and escapes XML', async () => {
   const index = await response('/sitemap.xml', { fetchJson: async () => ({ books: 1001, chapters: 2000, authors: 1, tags: 0, genres: 1 }) });
