@@ -478,9 +478,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           {selectedGenres.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-3">
               {selectedGenres.map(g => (
-                <div key={g} className="flex items-center gap-1 bg-accent/10 text-accent text-sm font-medium px-2 py-1 rounded-full">
-                  <span>{g}</span>
-                  <button type="button" aria-label={`Remove ${g} filter`} onClick={event => {
+                <div key={g} className="flex min-w-0 max-w-full items-center gap-1 bg-accent/10 text-accent text-sm font-medium px-2 py-1 rounded-full">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{g}</span>
+                  <button type="button" className="shrink-0" aria-label={`Remove ${g} filter`} onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) catalogSummary.current?.focus({ preventScroll: true });
                     toggleGenre(g);
                   }}><XMarkIcon className="w-4 h-4" /></button>
@@ -490,7 +490,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           )}
         </div>
 
-        <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
         {/* Books Display */}
         {isLoading ? (
           <CatalogPlaceholder view={viewMode} />
