@@ -694,7 +694,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const getShareText = () => {
         if (shareTextOverride) return shareTextOverride;
         if (quoteText && activeTab === 'quote') {
-            return `"${quoteText.slice(0, 200)}${quoteText.length > 200 ? '...' : ''}" — ${book.title} by ${authorName} #WordWeft #BookQuotes`;
+            const quoteCharacters = canvasCharacters(quoteText);
+            const excerpt = quoteCharacters.slice(0, 200).join('');
+            return `"${excerpt}${quoteCharacters.length > 200 ? '...' : ''}" — ${book.title} by ${authorName} #WordWeft #BookQuotes`;
         }
         if (chapter) {
             const chapterIndex = book.chapters.findIndex(c => c.id === chapter.id);
