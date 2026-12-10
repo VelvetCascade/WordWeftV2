@@ -136,7 +136,7 @@ export const ReaderPassageTools: React.FC<{
             .find(button => button.dataset.savedPassageOpen === target.next);
         (rowButton ?? savedPassagesHeading.current)?.focus();
     }, [bookmarks, bookmarkContext, open, ref]);
-    const bookmarkRead = useRef<{ context: string; saves: Map<string, PassageBookmark> } | null>(null);
+    const bookmarkRead = useRef<{ context: string; saves: Map<string, PassageBookmark>; removals: Set<string> } | null>(null);
     const draftKey = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
     const draftVersion = useRef({ key: draftKey, version: 0 });
     if (draftVersion.current.key !== draftKey) draftVersion.current = { key: draftKey, version: draftVersion.current.version + 1 };
@@ -144,11 +144,11 @@ export const ReaderPassageTools: React.FC<{
     useEffect(() => {
         if (!open || !userId) return;
         let active = true; setLoading(true);
-        const read = { context: bookmarkContext, saves: new Map<string, PassageBookmark>() };
+        const read = { context: bookmarkContext, saves: new Map<string, PassageBookmark>(), removals: new Set<string>() };
         bookmarkRead.current = read;
         api.getPassageBookmarks(bookId).then(items => {
             if (active) {
-                setBookmarks([...Array.from(read.saves.values()).reverse(), ...items.filter(item => !read.saves.has(item.id))]);
+                setBookmarks([...Array.from(read.saves.values()).reverse(), ...items.filter(item => !read.saves.has(item.id) && !read.removals.has(item.id))]);
                 setLoadedBookmarkContext(bookmarkContext);
                 setLoadError(false);
             }
@@ -215,7 +215,10 @@ export const ReaderPassageTools: React.FC<{
                 throw new Error('Private passage save was not confirmed');
             }
             const inFlightRead = bookmarkRead.current;
-            if (inFlightRead?.context === bookmarkContext) inFlightRead.saves.set(saved.id, saved);
+            if (inFlightRead?.context === bookmarkContext) {
+                inFlightRead.removals.delete(saved.id);
+                inFlightRead.saves.set(saved.id, saved);
+            }
             const unchanged = draftVersion.current.key === draftKey && draftVersion.current.version === submittedVersion;
             if (unchanged) unsavedNotes.delete(draftKey);
             setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id)]);
@@ -241,6 +244,11 @@ export const ReaderPassageTools: React.FC<{
         try {
             await api.deletePassageBookmark(bookmark.id);
             if (bookmarkContextRef.current !== bookmarkContext) return;
+            const inFlightRead = bookmarkRead.current;
+            if (inFlightRead?.context === bookmarkContext) {
+                inFlightRead.saves.delete(bookmark.id);
+                inFlightRead.removals.add(bookmark.id);
+            }
             if (keyboardTrigger && document.activeElement === keyboardTrigger) {
                 const index = bookmarks.findIndex(item => item.id === bookmark.id);
                 pendingRemovalFocus.current = { removed: bookmark.id, next: (bookmarks[index + 1] ?? bookmarks[index - 1])?.id, context: bookmarkContext };
