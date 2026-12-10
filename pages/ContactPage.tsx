@@ -62,12 +62,23 @@ const SUPPORT_EMAIL = 'wordweftstudio@gmail.com';
 export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void }> = ({ currentUser, onSignIn }) => {
     const { trackEvent } = useAnalytics();
     const [emailCopyStatus, setEmailCopyStatus] = useState<'idle' | 'copied' | 'unavailable'>('idle');
+    const copyTrigger = useRef<HTMLButtonElement>(null);
+    const manualCopyInput = useRef<HTMLInputElement>(null);
+    const selectManualEmail = () => {
+        if (document.activeElement !== copyTrigger.current && document.activeElement !== manualCopyInput.current) return;
+        manualCopyInput.current?.focus();
+        manualCopyInput.current?.select();
+    };
+    useEffect(() => {
+        if (emailCopyStatus === 'unavailable') selectManualEmail();
+    }, [emailCopyStatus]);
     const copySupportEmail = async () => {
         try {
             await navigator.clipboard.writeText(SUPPORT_EMAIL);
             setEmailCopyStatus('copied');
         } catch {
-            setEmailCopyStatus('unavailable');
+            if (emailCopyStatus === 'unavailable') selectManualEmail();
+            else setEmailCopyStatus('unavailable');
         }
     };
     const noteHeading = useRef<HTMLHeadingElement>(null);
@@ -232,7 +243,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <div role="status"><h3>No matching help topics</h3><p>Try another word, or get help from WordWeft.</p></div>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
                         </div>}</div>
-                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p><button type="button" className="wv-button mt-3" onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p>Couldn’t copy automatically. You can select and copy the address above.</p> : null}</div></div></aside>
+                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p><button ref={copyTrigger} type="button" className="wv-button mt-3" onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <input ref={manualCopyInput} readOnly aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 min-h-11 w-full min-w-0 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} />}</div></aside>
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>
                     <section className="wv-contact-form" aria-labelledby="help-note">
