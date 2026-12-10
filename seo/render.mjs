@@ -9,7 +9,7 @@ const links = (values, kind) => (values || []).filter(Boolean).map(value => `<a 
 const cardByline = author => {
   const id = typeof author?.id === 'string' ? author.id.trim() : '';
   const name = typeof author?.name === 'string' && author.name.trim() ? author.name : 'WordWeft writer';
-  return id ? `<a href="${authorPath(id)}">${h(name)}</a>` : `<span>${h(name)}</span>`;
+  return id ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name)}</span>`;
 };
 const storyByline = (book, prefix = 'By ') => {
   const author = publicBookAuthor(book);
