@@ -284,11 +284,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     aria-describedby={preferenceError?.key === key ? `notification-pref-error-${key}` : undefined}
                                     aria-busy={pendingPreference === key}
                                     aria-disabled={pendingPreference !== null || undefined}
-                                    className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-60 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}
+                                    className="grid h-11 w-11 shrink-0 place-items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-60 md:h-6"
                                 >
-                                    <span
-                                        className={`absolute top-0.5 left-0.5 bg-white w-5 h-5 rounded-full shadow transition-transform duration-200 transform ${preferences[key] ? 'translate-x-5' : 'translate-x-0'}`}
-                                    />
+                                    <span aria-hidden="true" className={`ww-notification-switch-track relative block h-6 w-11 rounded-full transition-colors duration-200 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}>
+                                        <span className={`absolute top-0.5 left-0.5 bg-white w-5 h-5 rounded-full shadow transition-transform duration-200 transform ${preferences[key] ? 'translate-x-5' : 'translate-x-0'}`} />
+                                    </span>
                                 </button>
                             </div>
                         ))}
