@@ -425,9 +425,15 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     );
 };
 
-const MetricCard: React.FC<{ label: string; value: string; note: string }> = ({ label, value, note }) => (
-    <article><span>{label}</span><strong>{value}</strong><small>{note}</small></article>
-);
+const MetricCard: React.FC<{ label: string; value: string; note: string }> = ({ label, value, note }) => {
+    const characters = Array.from(value).length;
+    const largeCount = (value.match(/\p{Nd}/gu)?.length ?? 0) >= 7;
+    return <article style={largeCount ? { containerType: 'inline-size' } : undefined}>
+        <span>{label}</span>
+        <strong style={largeCount ? { fontSize: `clamp(0.875rem, ${140 / characters}cqi, 1.75rem)`, overflowWrap: 'anywhere' } : undefined}>{value}</strong>
+        <small>{note}</small>
+    </article>;
+};
 
 function formatCountLabel(count: number, label: string): string {
     return `${count.toLocaleString()} ${label}${count === 1 ? '' : 's'}`;
