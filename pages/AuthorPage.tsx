@@ -391,20 +391,20 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             )}
 
                             {/* Followers / Following section */}
-                            <div className="flex items-center justify-center md:justify-start gap-6 mt-6">
+                            <div className="flex items-center justify-center md:justify-start gap-6 mt-6 max-[480px]:gap-3">
                                 <button 
                                     onClick={() => setConnectionModalType('followers')}
-                                    className="flex items-center gap-2 group"
+                                    className="flex items-center gap-2 group max-[480px]:min-w-0 max-[480px]:flex-col max-[480px]:gap-0"
                                 >
-                                    <span className="font-extrabold text-2xl text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors">{author.followersCount || 0}</span>
+                                    <span className="font-extrabold text-2xl text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors">{(author.followersCount ?? 0).toLocaleString()}</span>
                                     <span className="text-sm text-gray-500 group-hover:text-accent transition-colors">{(author.followersCount || 0) === 1 ? 'Follower' : 'Followers'}</span>
                                 </button>
                                 <div className="w-px h-6 bg-gray-200 dark:bg-dark-border" />
                                 <button 
                                     onClick={() => setConnectionModalType('following')}
-                                    className="flex items-center gap-2 group"
+                                    className="flex items-center gap-2 group max-[480px]:min-w-0 max-[480px]:flex-col max-[480px]:gap-0"
                                 >
-                                    <span className="font-extrabold text-2xl text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors">{author.followingCount || 0}</span>
+                                    <span className="font-extrabold text-2xl text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors">{(author.followingCount ?? 0).toLocaleString()}</span>
                                     <span className="text-sm text-gray-500 group-hover:text-accent transition-colors">Following</span>
                                 </button>
                             </div>
