@@ -1589,7 +1589,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             };
                             const label = <>
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong dir="auto">{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
                             return <li key={chap.id}>{released ? (
@@ -2141,7 +2141,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <nav ref={outlineChapterList} aria-label="Chapter outline">{book.chapters.map((item, index) => {
                     const released = item.status === 'published';
                     const current = index === currentChapterIndex ? 'page' : undefined;
-                    const row = <><span>CHAPTER {index + 1}{!released ? ' · NOT RELEASED' : item.accessLabel === 'SIGN_IN' ? ' · SIGN IN TO READ' : ''}</span><strong>{item.title}</strong></>;
+                    const row = <><span>CHAPTER {index + 1}{!released ? ' · NOT RELEASED' : item.accessLabel === 'SIGN_IN' ? ' · SIGN IN TO READ' : ''}</span><strong dir="auto">{item.title}</strong></>;
                     return released ? <a key={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {
                         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                         event.preventDefault();
