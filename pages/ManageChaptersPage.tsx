@@ -529,7 +529,7 @@ const PublishStoryDialog: React.FC<{
                                 />
                                 <span className="min-w-0">
                                     <strong className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{index + 1}. {chapter.title || 'Untitled chapter'}</strong>
-                                    <small className="text-gray-500">{complete ? `${chapter.wordCount.toLocaleString()} words · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : 'Add a title and content before publishing'}</small>
+                                    <small className="text-gray-500">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : 'Add a title and content before publishing'}</small>
                                     {complete && !prefixComplete && <small className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">Finish Chapter {firstIncompleteIndex + 1} before including this one.</small>}
                                 </span>
                             </label>
@@ -634,6 +634,13 @@ const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value 
     })}</time>;
 };
 
+const isChapterMetric = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const chapterWords = (count: unknown) => isChapterMetric(count)
+    ? `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}` : 'Word count unavailable';
+const chapterReads = (count: unknown) => isChapterMetric(count)
+    ? `${count.toLocaleString()} ${count === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
+
 const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, rowActionError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, rowActionError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
@@ -644,14 +651,14 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status}
                     </span>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapter.wordCount.toLocaleString()} words</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapterWords(chapter.wordCount)}</p>
                     {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
                     {chapter.hasUnpublishedChanges && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>
                 {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionError}</p>}
             </div>
         </div>
-        <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? `${chapter.viewCount.toLocaleString()} reads` : 'Private'}</span>
+        <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : 'Private'}</span>
         <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index)}`}>
             <button
                 onClick={() => window.location.hash = `/write/book/${bookId}/chapter/${chapter.id}/edit`}
@@ -818,7 +825,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         chapterRowTitle(chapter, index).toLocaleLowerCase().includes(chapterQuery) || searchedChapterNumber === index + 1);
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapter.status === chapterFilter);
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
-    const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
+    const countedChapters = book?.chapters.filter(chapter => isChapterMetric(chapter.wordCount)) ?? [];
+    const totalWords = countedChapters.reduce((sum, chapter) => sum + chapter.wordCount, 0);
+    const wordTotalLabel = countedChapters.length === (book?.chapters.length ?? 0) ? chapterWords(totalWords)
+        : countedChapters.length ? `${chapterWords(totalWords)} counted · Some word counts unavailable` : 'Word counts unavailable';
 
     const performChapterPublishToggle = async (chapterId: string) => {
         const action = `chapter-status:${chapterId}`;
@@ -1093,7 +1103,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const scheduledChapterCount = book.chapters.filter(chapter => chapter.status === 'scheduled').length;
     const workspaceTitle = { chapters: book.title, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
     const workspaceDescription = {
-        chapters: `${publishedChapterCount} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount} scheduled` : ''} · ${totalWords.toLocaleString()} words`,
+        chapters: `${publishedChapterCount} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount} scheduled` : ''} · ${wordTotalLabel}`,
         characters: 'Build your cast and link character details to your manuscript.',
         scenes: 'Connect your chapters, scenes, and story chronology.',
         bible: 'Build a living world, with chapter-aware reveals for your readers.',
