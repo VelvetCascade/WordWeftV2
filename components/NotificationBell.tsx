@@ -8,7 +8,7 @@ import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
-import { futureNotificationTime, notificationCopy } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy } from '../utils/notificationPresentation';
 import '../styles/notifications-v2.css';
 
 const getNotificationIcon = (type: string) => {
@@ -41,19 +41,20 @@ const NoticeTime = ({ value }: { value: string }) => {
 
 const getNotificationTarget = (notification: AppNotification): Page | null => {
     const communityTarget = communityNotificationPostTarget(notification);
+    const entityId = notificationEntityId(notification.entityId);
     if (communityTarget) return communityTarget;
     switch (notification.type) {
-        case 'NEW_FOLLOWER': return { name: 'author', authorId: notification.entityId };
+        case 'NEW_FOLLOWER': return entityId ? { name: 'author', authorId: entityId } : null;
         case 'NEW_COMMENT':
         case 'COMMENT_REPLY':
         case 'AUTHOR_NEW_CHAPTER': {
-            const bookId = notification.metadata?.bookId;
+            const bookId = notificationEntityId(notification.metadata?.bookId);
             if (!bookId) return null;
-            const chapterId = notification.metadata?.chapterId || (notification.type === 'AUTHOR_NEW_CHAPTER' ? notification.entityId : '');
+            const chapterId = notificationEntityId(notification.metadata?.chapterId) || (notification.type === 'AUTHOR_NEW_CHAPTER' ? entityId : undefined);
             return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
         }
         case 'AUTHOR_NEW_STORY':
-        case 'BOOK_UPDATE': return { name: 'book-details', bookId: notification.entityId };
+        case 'BOOK_UPDATE': return entityId ? { name: 'book-details', bookId: entityId } : null;
         default: return null;
     }
 };
@@ -191,7 +192,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 }
                             } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={notification.metadata.actorName || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
-                                <span className="v2-notification-copy"><span>{copy.actor && <strong>{copy.actor} </strong>}{copy.message}</span><NoticeTime value={notification.createdAt} /></span>
+                                <span className="v2-notification-copy"><span>{copy.actor && <strong>{copy.actor} </strong>}{copy.message}</span><NoticeTime value={notification.createdAt} />{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
                                 {!notification.read && <span className="v2-notification-unread" aria-label="Unread" />}
                             </Row>;
                         })}
