@@ -1123,7 +1123,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             </header>
             {saveError && <div className="ww-editor-save-error" role="alert"><span>{saveError}</span>{saveError.includes('date of birth') ? <button onClick={() => void leaveEditor('/edit-profile')}>Open Profile Settings</button> : <button onClick={() => handleSave('preserve', content, title)} disabled={saveState === 'saving'}>Retry save</button>}</div>}
             {keptDeviceCopy && <div className="ww-editor-session-notice"><span role="status">Your previous version is kept on this device.</span><button type="button" onClick={() => exportDraft('html', keptDeviceCopy)}>Download previous device copy</button></div>}
-            {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}{serverDraftError && <small className="block" role="alert">{serverDraftError}</small>}</span><button ref={compareDraftTrigger} disabled={readingServerDraft} onClick={event => {
+            {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}{serverDraftError && <small className="block" role="alert">{serverDraftError}</small>}</span><button type="button" ref={compareDraftTrigger} aria-disabled={readingServerDraft || undefined} aria-busy={readingServerDraft || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                if (readingServerDraft) return;
                 keyboardComparison.current = event.detail === 0 && event.currentTarget === document.activeElement;
                 void compareServerDraft();
             }}>{readingServerDraft ? 'Opening comparison…' : serverDraftError ? 'Retry server comparison' : 'Compare server draft'}</button><button onClick={() => exportDraft()}>Export my draft</button></div>}
