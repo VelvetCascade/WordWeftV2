@@ -313,6 +313,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 <div className="ww-notification-workspace"><div className="ww-notification-filters">
                 {/* Filter Tabs */}
                 <div role="tablist" aria-label="Notification filters" aria-orientation={verticalFilters ? 'vertical' : 'horizontal'} onKeyDown={event => {
+                    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
                     // Only arrows along the tablist axis switch filters. On phones, leave Up/Down for page scrolling.
                     const arrows = verticalFilters ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
                     if (event.key !== 'Home' && event.key !== 'End' && !arrows.includes(event.key)) return;
