@@ -63,3 +63,15 @@ export function resolvePassageIndex(blocks: string[], index: number, quote: stri
 export function privateCharacterPreview<T extends {description?: string; goal?: string; descriptionVisibility?: string; goalVisibility?: string}>(character: T): T {
     return { ...character, description: character.descriptionVisibility === 'PRIVATE' ? '' : character.description, goal: character.goalVisibility === 'PUBLIC' ? character.goal : '' };
 }
+
+const excerptSegments = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+export const readerPassageExcerpt = (quote: string, limit: number) => {
+    if (quote.length <= limit) return quote;
+    const boundary = excerptSegments?.segment(quote).containing(limit)?.index ?? limit;
+    // Older browsers may not have grapheme segmentation. Don’t split a surrogate pair.
+    const safeBoundary = /[\uD800-\uDBFF]/.test(quote.charAt(boundary - 1)) ? boundary - 1 : boundary;
+    return `${quote.slice(0, safeBoundary)}…`;
+};
+

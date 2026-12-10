@@ -40,7 +40,7 @@ import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { ReaderTable } from '../components/ReaderTable';
-import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
+import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 type ContentTheme = 'light' | 'dark' | 'sepia';
@@ -403,7 +403,7 @@ const CommentDrawer: React.FC<{
                 <div ref={discussionResultsRef} tabIndex={-1} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                     {paragraphText && (
                         <div className="reader-passage-context p-3 rounded-lg border-l-4 text-sm italic mb-6">
-                            "{paragraphText.substring(0, 150)}{paragraphText.length > 150 ? '...' : ''}"
+                            "{readerPassageExcerpt(paragraphText, 150)}"
                         </div>
                     )}
 

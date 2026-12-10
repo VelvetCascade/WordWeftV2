@@ -1,4 +1,4 @@
-import { HIDDEN_SPOILER_MARKER, normalizePassage, type AuthoredPassage } from '../utils/readingTools';
+import { HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, type AuthoredPassage } from '../utils/readingTools';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Chapter, PassageBookmark } from '../types';
@@ -12,16 +12,7 @@ const FIND_PAGE_SIZE = 50;
 const PRIVATE_NOTE_LIMIT = 4000;
 const FIND_EXCERPT_LENGTH = 180;
 const SAVED_EXCERPT_LIMIT = 180;
-const excerptSegments = typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-    : null;
-const savedPassageExcerpt = (quote: string) => {
-    if (quote.length <= SAVED_EXCERPT_LIMIT) return quote;
-    const boundary = excerptSegments?.segment(quote).containing(SAVED_EXCERPT_LIMIT)?.index ?? SAVED_EXCERPT_LIMIT;
-    // Older browsers may not have grapheme segmentation. Don’t split a surrogate pair.
-    const safeBoundary = /[\uD800-\uDBFF]/.test(quote.charAt(boundary - 1)) ? boundary - 1 : boundary;
-    return `${quote.slice(0, safeBoundary)}…`;
-};
+const savedPassageExcerpt = (quote: string) => readerPassageExcerpt(quote, SAVED_EXCERPT_LIMIT);
 
 const renderHiddenSpoilers = (text: string) => text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]');
 // Fold Latin accents for matching while retaining UTF-16 positions in the manuscript.
