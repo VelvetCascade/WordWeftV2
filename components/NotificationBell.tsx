@@ -78,6 +78,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
+    const [keepMarkAllResult, setKeepMarkAllResult] = useState(false);
     const confirmedUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
     const hasKnownUnread = confirmedUnreadCount > 0 || notifications.some(notification => !notification.read);
     const present = usePresence(isOpen);
@@ -131,7 +132,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     }, []);
 
     return <>
-        <button className="v2-icon-button v2-notifications-trigger" onClick={() => setIsOpen(true)}
+        <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setIsOpen(true); }}
             aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="notification-preview">
             <Bell size={20} aria-hidden="true" />
             {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{unreadCountStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? '99+' : confirmedUnreadCount}</span>}
@@ -147,7 +148,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <div><small>YOUR READING & WRITING</small><h2 ref={previewHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
-                    {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable') && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${confirmedUnreadCount} unread` : 'Unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead) && <button disabled={isLoading || isMarkingAllRead} aria-busy={isMarkingAllRead || undefined} onClick={onMarkAllRead}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : 'Mark all read'}</button>}</div>}
+                    {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable' || keepMarkAllResult) && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' || keepMarkAllResult ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${confirmedUnreadCount} unread` : hasKnownUnread ? 'Unread notifications' : 'No unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead || keepMarkAllResult) && <button type="button" aria-disabled={isLoading || isMarkingAllRead || !hasKnownUnread || undefined} aria-busy={isMarkingAllRead || undefined} tabIndex={!hasKnownUnread && !isMarkingAllRead ? -1 : 0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-75" onClick={event => {
+                        if (isLoading || isMarkingAllRead || !hasKnownUnread) return;
+                        if (event.detail === 0 && document.activeElement === event.currentTarget) setKeepMarkAllResult(true);
+                        onMarkAllRead();
+                    }}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : hasKnownUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : 'Read status unavailable'}</button>}</div>}
                     {error && <div className="v2-notifications-error" role="alert"><p>{error}</p>{onRetry && <button type="button" data-notice-retry onClick={event => {
                         keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
                         if (keyboardRetry.current) previewHeading.current?.focus({ preventScroll: true });
