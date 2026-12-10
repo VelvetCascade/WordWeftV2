@@ -507,6 +507,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const chapterRetryButton = useRef<HTMLButtonElement>(null);
     const [unavailableChapter, setUnavailableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
+    const restrictedChapterHeading = useRef<HTMLHeadingElement>(null);
     const unavailableChapterHeading = useRef<HTMLHeadingElement>(null);
     const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
@@ -1713,6 +1714,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [book?.id, isLoading, isChapterLoading, unavailableChapter]);
 
     useLayoutEffect(() => {
+        if (isLoading || isChapterLoading || !restrictedChapterId || restrictedChapterId !== keyboardChapterTarget.current) return;
+        keyboardChapterTarget.current = null;
+        if (document.activeElement === document.body) restrictedChapterHeading.current?.focus();
+    }, [isLoading, isChapterLoading, restrictedChapterId]);
+
+    useLayoutEffect(() => {
         if (!isLoading && !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable
             && bookRetryFocus.current === bookId && document.activeElement === document.body) {
             bookRetryButton.current?.focus();
@@ -1752,9 +1759,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (!chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
     if (!chapterContent && restrictedChapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
-            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title">
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title" key="restricted-chapter">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title} · {chapterDisplayTitle}</p>
-                <h1 id="restricted-chapter-title">This chapter isn’t available to you</h1>
+                <h1 id="restricted-chapter-title" ref={restrictedChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter isn’t available to you</h1>
                 <p role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
                 <div className="reader-sign-in-gate-actions">
                     <button type="button" className="reader-sign-in-primary" onClick={handleReturnToStory}>Back to story</button>
