@@ -602,7 +602,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                     <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
                     <p>{preview.chapters.length} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {preview.chapters.reduce((sum, chapter) => sum + chapter.wordCount, 0).toLocaleString()} words{preview.embeddedImages ? ` · ${preview.embeddedImages} embedded images` : ''}</p>
                     <p>These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p>
-                    {preview.warnings.length > 0 && <ul className="ww-import-preview-warnings">{preview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
+                    {preview.warnings.length > 0 && <ul className="ww-import-preview-warnings [overflow-wrap:anywhere]">{preview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
                     <ol className="ww-import-preview-chapters">{preview.chapters.map((chapter, index) => <li key={index}><span>{index + 1}. {chapter.title}</span><small>{chapter.wordCount.toLocaleString()} words</small></li>)}</ol>
                     <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>
                 </>}
