@@ -604,7 +604,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                         (genreRemovalButtons.current.get(neighbor) ?? fallback)?.focus();
                       }
                       toggleGenre(genre);
-                    }} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-sans font-medium bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors shadow-sm">
+                    }} className="inline-flex items-center gap-1 px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-sm font-sans font-medium bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors shadow-sm">
                       {genre} <XMarkIcon className="h-3.5 w-3.5" />
                     </button>
                   ))}
@@ -627,7 +627,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     type="button"
                     onClick={() => toggleGenre(genre)}
                     aria-pressed={selectedGenres.includes(genre)}
-                    className={`px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-all ${selectedGenres.includes(genre)
+                    className={`px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-sm font-sans font-medium transition-all ${selectedGenres.includes(genre)
                         ? 'bg-primary text-white shadow-md'
                         : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
                       }`}
