@@ -176,6 +176,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const shelfSelectorRef = React.useRef<HTMLSelectElement>(null);
     const [newShelfVisibility, setNewShelfVisibility] = useState<'PRIVATE'|'PUBLIC'>('PRIVATE');
     const [shelfQuery, setShelfQuery] = useState(entry?.shelfQuery ?? '');
+    const [shelfQueryDraft, setShelfQueryDraft] = useState<string | null>(null);
+    const shelfQueryComposing = React.useRef(false);
+    const resetShelfSearch = () => {
+        shelfQueryComposing.current = false;
+        setShelfQueryDraft(null);
+        setShelfQuery('');
+    };
     useEffect(() => {
         if (window.location.pathname !== '/library') return;
         updateHistoryState({ wordWeftLibrary: { userId: user.id, shelfId: activeShelfId, view: activeView, query, sort, shelfQuery, visibleCount: visibleBookCount } });
@@ -582,8 +589,20 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 </p>}
                 {customShelves.length > 6 && <>
                     <div className="flex flex-wrap items-end gap-2">
-                        <label className="ww-library-shelf-search min-w-0 max-[420px]:flex-1">Find a shelf<input ref={shelfSearchRef} type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} placeholder="Search shelf names" className="[&::-webkit-search-cancel-button]:hidden" /></label>
-                        {shelfQuery && <button type="button" aria-label="Clear shelf search" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { setShelfQuery(''); shelfSearchRef.current?.focus(); }}>Clear</button>}
+                        <label className="ww-library-shelf-search min-w-0 max-[420px]:flex-1">Find a shelf<input ref={shelfSearchRef} type="search" value={shelfQueryDraft ?? shelfQuery}
+                            onCompositionStart={event => { shelfQueryComposing.current = true; setShelfQueryDraft(event.currentTarget.value); }}
+                            onCompositionEnd={event => {
+                                if (!shelfQueryComposing.current) return;
+                                shelfQueryComposing.current = false;
+                                setShelfQueryDraft(null);
+                                setShelfQuery(event.currentTarget.value);
+                            }}
+                            onChange={event => {
+                                if (shelfQueryComposing.current) setShelfQueryDraft(event.currentTarget.value);
+                                else setShelfQuery(event.currentTarget.value);
+                            }}
+                            placeholder="Search shelf names" className="[&::-webkit-search-cancel-button]:hidden" /></label>
+                        {(shelfQueryDraft ?? shelfQuery) && <button type="button" aria-label="Clear shelf search" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { resetShelfSearch(); shelfSearchRef.current?.focus(); }}>Clear</button>}
                     </div>
                     {hasNoShelfMatches && <div className="ww-library-shelf-no-match">
                         <p role="status">No shelves match your search. Your current shelf hasn’t changed.</p>
@@ -599,7 +618,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {actionStatus && <div className="ww-library-action-status"><p ref={actionStatusRef} role="status" tabIndex={-1} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 max-w-full text-start font-semibold underline [overflow-wrap:anywhere]" onClick={event => {
                     setActiveShelfId(createdShelf.id);
                     chooseView('all');
-                    setShelfQuery('');
+                    resetShelfSearch();
                     setQuery('');
                     setCreatedShelf(null);
                     if (event.detail === 0) shelfSelectorRef.current?.focus();
