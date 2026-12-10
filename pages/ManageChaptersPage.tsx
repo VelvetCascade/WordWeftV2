@@ -623,7 +623,7 @@ const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value 
     })}</time>;
 };
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, moveError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: () => void, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, moveError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, moveError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, moveError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{index + 1}</span>
@@ -735,6 +735,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     useEffect(() => { setChapterMoveError(null); }, [bookId, currentUser.id, activeTab]);
     const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; text: string } | null>(null);
     const [copiedChapter, setCopiedChapter] = useState<{ bookId: string; chapterId: string | null; title?: string } | null>(null);
+    const copiedChapterLink = useRef<HTMLAnchorElement>(null);
+    const pendingCopyFocus = useRef<{ ownerId: string; bookId: string; chapterId: string; origin: HTMLElement } | null>(null);
+    React.useLayoutEffect(() => {
+        const pending = pendingCopyFocus.current;
+        if (!pending || pending.ownerId !== currentUser.id || copiedChapter?.bookId !== pending.bookId || copiedChapter.chapterId !== pending.chapterId) return;
+        pendingCopyFocus.current = null;
+        if (document.activeElement === pending.origin || document.activeElement === document.body) copiedChapterLink.current?.focus();
+    }, [copiedChapter, currentUser.id]);
     const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
     const chapterSearchInput = useRef<HTMLInputElement>(null);
     const composingChapterSearch = useRef(false);
@@ -959,7 +967,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     };
     const cancelPreflight = () => { preflightSequence.current++; setStagedImport(null); };
     useEffect(() => () => { preflightSequence.current++; }, [bookId]);
-    const performChapterAction = async (chapterId: string, direction?: -1 | 1) => {
+    const performChapterAction = async (chapterId: string, direction?: -1 | 1, keyboardOrigin?: HTMLElement | null) => {
         if (!book || pendingAction) return;
         const chapterIds = direction ? movePrivateChapter(book.chapters, chapterId, direction) : null;
         if (direction && !chapterIds) return;
@@ -979,6 +987,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 }
             } else if (duplicate) {
                 const copy = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.find(chapter => chapter.id === duplicate.chapterId && chapter.status === 'draft');
+                pendingCopyFocus.current = copy?.id && keyboardOrigin ? { ownerId: currentUser.id, bookId, chapterId: copy.id, origin: keyboardOrigin } : null;
                 setCopiedChapter({ bookId, chapterId: copy?.id ?? null, title: copy?.title || '' });
             }
             onUserUpdate(updatedUser);
@@ -1136,7 +1145,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
                         {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
-                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? `Private draft created: “${copiedChapter.title}”.` : 'Private draft created.'}</p>{copiedChapter.chapterId && <a className="ww-studio-text-link" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
+                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? `Private draft created: “${copiedChapter.title}”.` : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
                                 <ChapterListItem
@@ -1153,7 +1162,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                             : chapter.publishedAt || chapter.status === 'published' || chapter.commentCount > 0 ? 'previous' : 'none',
                                     }); }}
                                     onShare={() => setShareChapter(chapter)}
-                                    onDuplicate={() => performChapterAction(chapter.id)}
+                                    onDuplicate={event => performChapterAction(chapter.id, undefined, event.detail === 0 ? event.currentTarget.closest('details')?.querySelector('summary') : undefined)}
                                     onMove={direction => performChapterAction(chapter.id, direction)}
                                     chapterCount={book.chapters.length}
                                     canMoveUp={!!movePrivateChapter(book.chapters, chapter.id, -1)}
