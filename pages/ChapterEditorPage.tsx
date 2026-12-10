@@ -111,6 +111,17 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
 
     const options = {
         replace: (domNode: any) => {
+            if (domNode.type === 'tag' && domNode.name === 'p') {
+                // Match Reader: infer direction only where the draft has not set it.
+                let directedAncestor = domNode;
+                while (directedAncestor && !directedAncestor.attribs?.dir &&
+                    !/(?:^|;)\s*direction\s*:/i.test(directedAncestor.attribs?.style ?? '')) {
+                    directedAncestor = directedAncestor.parent;
+                }
+                if (!directedAncestor) {
+                    return <p {...attributesToProps(domNode.attribs)} dir="auto">{domToReact(domNode.children, options)}</p>;
+                }
+            }
             if (domNode.type === 'tag' && domNode.name === 'a' && typeof domNode.attribs?.href === 'string') {
                 const href = domNode.attribs.href.trim();
                 if (!href) return;
