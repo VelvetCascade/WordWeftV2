@@ -12,6 +12,7 @@ const analyticsCountLabel = (value: unknown) => isAnalyticsCount(value) ? value.
 const isAnalyticsRate = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
 
+const compactChartCount = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 0 });
 const oneDecimalPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 
 const displayCompletion = (rate: number, oneDecimal = false): string => {
@@ -337,7 +338,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                         <div className="ww-trend-bars" aria-label={`${point.date}: ${formatCountLabel(point.readers, 'reader')} and ${formatCountLabel(point.views, 'view')}`}>
                                             <i title={`${formatCountLabel(point.readers, 'reader')}`} style={{ height: `${point.readers / axisMax * 100}%` }} />
                                             <i title={`${formatCountLabel(point.views, 'view')}`} style={{ height: `${point.views / axisMax * 100}%` }} />
-                                            <span className="ww-trend-value" aria-hidden="true">{point.views}</span>
+                                            <span className="ww-trend-value" aria-hidden="true">{compactChartCount.format(point.views)}</span>
                                             {releases.length > 0 && <b title={`Released: ${releases.join(', ')}`} aria-hidden="true" />}
                                         </div>
                                         <span>{index % 2 === 0 || index === trend.length - 1 ? new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }) : ''}</span>
