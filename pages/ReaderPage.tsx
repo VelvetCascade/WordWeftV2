@@ -2065,7 +2065,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div className="reader-end-secondary-actions">
                         <button onClick={handleToggleLike} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${chapter.isLiked ? 'active' : ''}`}>
                             {chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}
-                            <span>{!currentUser ? 'Sign in to like chapter' : chapter.isLiked ? 'Liked' : 'Like chapter'}</span><small>{chapter.likesCount}</small>
+                            <span>{!currentUser ? 'Sign in to like chapter' : chapter.isLiked ? 'Liked' : 'Like chapter'}</span><small>{chapter.likesCount?.toLocaleString()}</small>
                         </button>
                         <button onClick={openChapterShare}><ShareIcon className="w-5 h-5" /><span>Share</span></button>
                         <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" /><span>Discuss</span>{discussionCount !== null && <small>{discussionCount}</small>}</button>
