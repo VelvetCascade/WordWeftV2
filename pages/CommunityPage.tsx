@@ -47,6 +47,19 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const journeyPathRef = useRef(communityJourneyPath());
   const [composer, setComposer] = useState(false);
   const [publishedPostId, setPublishedPostId] = useState<string | null>(null);
+  const publishOpener = useRef<HTMLElement | null>(null);
+  const publishedReceipt = useRef<HTMLParagraphElement>(null);
+  const focusPublishedReceipt = useRef(false);
+  useEffect(() => {
+    if (!publishedPostId || !focusPublishedReceipt.current) return;
+    focusPublishedReceipt.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body || document.activeElement === publishOpener.current) {
+        publishedReceipt.current?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [publishedPostId]);
   const [settings, setSettings] = useState(false);
   const viewerId = user?.id;
   const directoryConfirmed = directoryViewer === (viewerId ?? null) && !loadingCircles && !error;
@@ -133,6 +146,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const compose = () => {
     if (!canComposeInContext) return;
     if (!user) { window.location.hash = communityComposeLink(circleSlug, query); requireAuth(); return; }
+    publishOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setComposer(true);
   };
   const navigateFeed = (nextMode: FeedMode) => { changeDesk(false); window.location.hash = communityFeedLink(nextMode); };
@@ -164,7 +178,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           <div className="community-feed-tabs" aria-label="Community feeds">{MODES.map(item => <button key={item.mode} aria-pressed={mode === item.mode && !moderating && !circleSlug} onClick={() => navigateFeed(item.mode)}>{item.label}</button>)}</div>
           {canComposeInContext && <button className="community-compose-invitation" onClick={compose}><span className="community-compose-avatar">{user ? <ResilientImage src={user.avatarUrl} alt="" fallbackLabel={user.name} className="community-avatar-image" /> : <Feather size={22} />}</span><span><strong>What are you reading or writing?</strong><small>Share an update, ask a question, or recommend a story.</small></span><span className="community-compose-post">Post <Plus size={18} /></span></button>}
           {publishedPostId && <div className="community-welcome-note mb-4" role="status">
-            <p>Your post was published.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPostId)}`}>View published post</a>
+            <p ref={publishedReceipt} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your post was published.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPostId)}`}>View published post</a>
           </div>}
           <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} disabled={meLoading} aria-describedby={meError ? 'community-interests-load-error' : undefined} onClick={() => { if (requireAuth()) { if (me) setSettings(true); else if (meError) setMeRetry(value => value + 1); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
           {meError && <div className="community-error" id="community-interests-load-error"><p role="alert">{meError}</p><button type="button" className="community-button" onClick={() => setMeRetry(value => value + 1)}>Retry interests</button></div>}
@@ -177,7 +191,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         {!circle && circles.slice(0, 3).map(item => <div key={item.id} className="community-suggested-circle"><div><a href={`/community/circle/${encodeURIComponent(item.slug)}`}>{item.name}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} className="community-error" role="alert">{membershipErrors[item.id]}</p>}</div><button className="community-button" disabled={joining.includes(item.id)} aria-describedby={membershipErrors[item.id] ? `suggested-circle-error-${item.id}` : undefined} aria-pressed={item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? '…' : item.joined ? 'Joined' : 'Join'}</button></div>)}
       </aside>
     </div>
-    {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={post => { setPublishedPostId(post.id); setRefreshKey(value => value + 1); changeDesk(false); }} />}
+    {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => { focusPublishedReceipt.current = keyboard; setPublishedPostId(post.id); setRefreshKey(value => value + 1); changeDesk(false); }} />}
     {settings && me && <CommunitySettings me={me} onSaved={setMe} onClose={() => setSettings(false)} />}
   </div>;
 };
