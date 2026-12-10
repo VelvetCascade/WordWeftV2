@@ -422,6 +422,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
 
   const filteredGenres = searchGenreCatalog(allGenres, [], genreSearch, { foldLatinAccents: true });
+  const favoritesFull = selectedGenres.length >= MAX_FAVORITE_GENRES;
   const showNewPasswordRequirements = isNewPasswordFocused || newPassword.length > 0;
 
 
@@ -662,14 +663,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   genreSearchInput.current?.focus({ preventScroll: true });
                 }}>Clear</button>}
               </div>
+              {favoritesFull && <p id="favorite-genre-limit" role="status" className="mb-2 text-xs font-medium text-text-body dark:text-dark-text-body">{selectedGenres.length} of {MAX_FAVORITE_GENRES} favorites selected. Remove one to add another.</p>}
               <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
                 {filteredGenres.map(genre => (
                   <button
                     key={genre}
                     type="button"
-                    onClick={() => toggleGenre(genre)}
+                    onClick={() => { if (!favoritesFull || selectedGenres.includes(genre)) toggleGenre(genre); }}
                     aria-pressed={selectedGenres.includes(genre)}
-                    className={`max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-left text-sm font-sans font-medium transition-all ${selectedGenres.includes(genre)
+                    aria-disabled={favoritesFull && !selectedGenres.includes(genre) || undefined}
+                    aria-describedby={favoritesFull && !selectedGenres.includes(genre) ? 'favorite-genre-limit' : undefined}
+                    className={`max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-left text-sm font-sans font-medium transition-all aria-disabled:cursor-not-allowed aria-disabled:opacity-70 ${selectedGenres.includes(genre)
                         ? 'bg-primary text-white shadow-md'
                         : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
                       }`}
