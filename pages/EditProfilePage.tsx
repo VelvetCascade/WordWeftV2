@@ -247,9 +247,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const validateUrl = (url: string, type: 'twitter' | 'instagram' | 'threads') => {
     if (!url) return '';
     const patterns = {
-      twitter: /^https?:\/\/(www\.)?(twitter|x)\.com\/[a-zA-Z0-9_]{1,15}\/?$/,
-      instagram: /^https?:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9_.]+\/?$/,
-      threads: /^https?:\/\/(www\.)?threads\.net\/@[a-zA-Z0-9_.]+\/?$/
+      twitter: /^https?:\/\/(www\.)?(twitter|x)\.com\/[a-zA-Z0-9_]{1,15}\/?$/i,
+      instagram: /^https?:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9_.]+\/?$/i,
+      threads: /^https?:\/\/(www\.)?threads\.net\/@[a-zA-Z0-9_.]+\/?$/i
     };
 
     const examples = {
