@@ -168,6 +168,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const previewOpeningGenres = openingGenres(current?.genres).slice(0, 3);
     const openingAuthor = typeof current?.authorName === 'string' && current.authorName.trim() ? current.authorName : null;
     const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId : null;
+    const openingTitle = typeof current?.title === 'string' && current.title.trim() ? current.title : 'Untitled story';
+    const openingChapterTitle = typeof current?.chapterTitle === 'string' && current.chapterTitle.trim() ? current.chapterTitle : 'Untitled chapter';
     const openingExcerpt = typeof current?.excerpt === 'string' && current.excerpt.trim() ? current.excerpt : null;
     const openingLikeCount = current && isHookLikeCount(current.likesCount) ? current.likesCount.toLocaleString() : null;
     const openingReadingTime = current && Number.isFinite(current.readingMinutes) && current.readingMinutes >= 0
@@ -522,11 +524,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
                     void loadFeed();
                 }}>Try again</button></div>}
-                {loading ? <section className="wv-hook-loading" role="status"><p>{likingOpeningKey ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${current.title}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
-                    <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${current.title}`} fallbackLabel={current.title} variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
+                {loading ? <section className="wv-hook-loading" role="status"><p>{likingOpeningKey ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${openingTitle}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
+                    <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${openingTitle}`} fallbackLabel={openingTitle} variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
-                        <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{current.chapterTitle}</span><span>{openingReadingTime}</span></div>
-                        <h2>{current.title}</h2>{openingAuthor && openingAuthorId
+                        <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{openingChapterTitle}</span><span>{openingReadingTime}</span></div>
+                        <h2>{openingTitle}</h2>{openingAuthor && openingAuthorId
                             ? <a className="wv-hook-author" href={`/author/${encodeURIComponent(openingAuthorId)}`}>by {openingAuthor}</a>
                             : <span className="wv-hook-author">{openingAuthor ? `by ${openingAuthor}` : 'Author unavailable'}</span>}</div>
                         {matchedOpeningGenres.length > 0 && <p className="wv-hook-match">Matched to {matchedOpeningGenres.join(' + ')}</p>}
