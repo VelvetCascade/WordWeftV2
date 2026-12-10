@@ -28,6 +28,32 @@ const EMPTY_ANALYTICS: WriterAnalytics = {
 
 const storyLabelKey = (label: string | undefined) => (label || '').trim().normalize('NFC').toLocaleLowerCase();
 
+const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) => {
+    const region = React.useRef<HTMLDivElement>(null);
+    const [hasOverflow, setHasOverflow] = useState(false);
+    useEffect(() => {
+        const element = region.current;
+        const table = element?.querySelector('table');
+        if (!element || !table) return;
+        const measure = () => setHasOverflow(element.scrollWidth > element.clientWidth + 1);
+        measure();
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', measure);
+            return () => window.removeEventListener('resize', measure);
+        }
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        observer.observe(table);
+        return () => observer.disconnect();
+    }, []);
+    return <>
+        {hasOverflow && <p id="ww-funnel-scroll-hint" className="mb-2 text-xs text-text-body dark:text-dark-text-body">Scroll sideways to see more columns.</p>}
+        <div ref={region} className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={0}>
+            {children}
+        </div>
+    </>;
+};
+
 export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBooks }) => {
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
@@ -279,7 +305,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         <section className="ww-analytics-panel ww-funnel-panel">
                             <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2>How far readers reach</h2></div></div>
                             {analytics.chapterFunnel.length ? (
-                                <div className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" tabIndex={0}>
+                                <ChapterFunnelScroll>
                                     <table className="ww-funnel-table">
                                         <thead><tr><th scope="col">Chapter</th><th scope="col">Reached</th><th scope="col">Views</th><th scope="col">Finished</th><th scope="col">Next-chapter reach</th><th scope="col">Signals</th></tr></thead>
                                         <tbody>
@@ -295,7 +321,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                             ))}
                                         </tbody>
                                     </table>
-                                </div>
+                                </ChapterFunnelScroll>
                             ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
                             {analytics.chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Finished means no recorded readers reached that chapter. Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.</p>}
                         </section>
