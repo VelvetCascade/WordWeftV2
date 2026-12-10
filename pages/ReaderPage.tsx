@@ -1,3 +1,4 @@
+import { publicBookTitle } from '../seo/metadata.mjs';
 import { useReleaseClock } from '../hooks/useReleaseClock';
 import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, chapterPath } from '../seo/metadata.mjs';
@@ -815,6 +816,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const { triggerFeedback, startReadingTimer, checkReadingDuration } = useFeedback();
     const { trackEvent } = useAnalytics();
 
+    const storyDisplayTitle = publicBookTitle(book);
     const chapter = book?.chapters[currentChapterIndex];
     const chapterDisplayTitle = chapter?.title?.trim() ? chapter.title
         : (chapter && chapterContent?.chapterId === chapter.id && chapterContent.chapterTitle?.trim())
@@ -1347,7 +1349,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const handleReportChapter = () => {
         if (!book || !chapter || (currentUser?.id && currentUser.id === book.author?.id)) return;
         if (!currentUser) { handleAuthenticate('login'); return; }
-        setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${book.title} — ${chapterDisplayTitle}` });
+        setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${storyDisplayTitle} — ${chapterDisplayTitle}` });
     };
 
     const handleReturnToStory = () => {
@@ -1562,7 +1564,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 >
                     <div className="reader-toc-header">
                         <div>
-                            <span className="block [overflow-wrap:anywhere]">{book.title}</span>
+                            <span className="block [overflow-wrap:anywhere]">{storyDisplayTitle}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
                             <p>{!currentUser ? 'Sign in to track finished chapters' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters} finished`} · {book.chapters.length > 12
                                 ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {currentChapterIndex + 1}</button>
@@ -1739,7 +1741,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading">
-                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle}</p>
                 <h1 id="missing-chapter-heading">This chapter isn’t available</h1>
                 <p>This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
                 <div className="reader-sign-in-gate-actions">
@@ -1768,7 +1770,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (!chapterContent && restrictedChapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title" key="restricted-chapter">
-                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title} · {chapterDisplayTitle}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle} · {chapterDisplayTitle}</p>
                 <h1 id="restricted-chapter-title" ref={restrictedChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter isn’t available to you</h1>
                 <p role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
                 <div className="reader-sign-in-gate-actions">
@@ -1780,7 +1782,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (showChapterRetry) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
-                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title} · {chapterDisplayTitle}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle} · {chapterDisplayTitle}</p>
                 <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
                 <p role="status">{isChapterLoading ? 'Loading this chapter again. You can still go back to the story.' : 'Try loading this chapter again, or go back to the story.'}</p>
                 <div className="reader-sign-in-gate-actions">
@@ -1798,7 +1800,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (!chapterContent && unavailableChapter?.bookId === book.id && unavailableChapter.chapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="unavailable-chapter-title">
-                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle}</p>
                 <h1 id="unavailable-chapter-title" ref={unavailableChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter is no longer available</h1>
                 <p>It may have moved or been unpublished. You can still open the story and check its released chapters.</p>
                 <div className="reader-sign-in-gate-actions">
@@ -2029,9 +2031,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
                         event.preventDefault();
                         handleReturnToStory();
-                    }} className="reader-back-button" aria-label={`Back to ${book.title}`}>
+                    }} className="reader-back-button" aria-label={`Back to ${storyDisplayTitle}`}>
                         <ChevronLeftIcon className="w-5 h-5" />
-                        <span><small>Back to story</small><strong>{book.title}</strong></span>
+                        <span><small>Back to story</small><strong>{storyDisplayTitle}</strong></span>
                     </a></div>
                     <div className="reader-header-chapter">
                         <span>Chapter {currentChapterIndex + 1}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length}` : ` · ${releasedChapters.length} released`}</span>
@@ -2123,11 +2125,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} bookTitle={book.title} onAuthenticate={handleAuthenticate} />
+                    <ReaderSignInGate locked={false} bookTitle={storyDisplayTitle} onAuthenticate={handleAuthenticate} />
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
                         locked
-                        bookTitle={book.title}
+                        bookTitle={storyDisplayTitle}
                         onAuthenticate={handleAuthenticate}
                         preview={availablePreview && previewChapterIndex >= 0 ? {
                             href: readerChapterPath(book.id, availablePreview.id),
@@ -2139,7 +2141,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 {/* A calm chapter ending: react, continue, or return to the story. */}
                 {chapterContent.access === 'FULL' ? <section className="reader-chapter-end">
                     <span className="reader-end-kicker">{nextReleasedIndex >= 0 ? 'End of chapter' : storyComplete ? 'Story complete' : allReleasedRead ? 'Up to date' : 'End of chapter'}</span>
-                    <h2 dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? book.chapters[nextReleasedIndex].title?.trim() || `Chapter ${nextReleasedIndex + 1}` : storyComplete ? `You finished ${book.title}` : allReleasedRead ? `You're caught up with ${book.title}` : 'The final released chapter'}</h2>
+                    <h2 dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? book.chapters[nextReleasedIndex].title?.trim() || `Chapter ${nextReleasedIndex + 1}` : storyComplete ? `You finished ${storyDisplayTitle}` : allReleasedRead ? `You're caught up with ${storyDisplayTitle}` : 'The final released chapter'}</h2>
                     <p>{nextReleasedIndex >= 0 ? (nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : 'The next chapter is ready when you are.') : storyComplete ? (writerName ? `You reached the final page of ${writerName}'s story.` : 'You reached the final page of this story.') : allReleasedRead ? 'Your place is here when the next chapter arrives.' : earlierUnfinished ? 'You have an earlier chapter in progress.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
                     <div className="reader-end-primary-actions">
                         {nextReleasedIndex >= 0 ? (
@@ -2191,7 +2193,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             </main>
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser ? !!chapter.isLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
-                <div><span>YOUR CURRENT READ</span><h2>{book.title}</h2></div>
+                <div><span>YOUR CURRENT READ</span><h2>{storyDisplayTitle}</h2></div>
                 <nav ref={outlineChapterList} aria-label="Chapter outline">{book.chapters.map((item, index) => {
                     const released = item.status === 'published';
                     const current = index === currentChapterIndex ? 'page' : undefined;
@@ -2454,7 +2456,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <div ref={readerLibraryRemovalDialog}>
                 <ConfirmDialog isOpen={readerLibraryRemoval?.bookId === book.id && readerLibraryRemoval.userId === currentUser?.id}
                     title="Remove this story from your Library?"
-                    message={`“${book.title}” will be removed from your Library and every shelf where you saved it.`}
+                    message={`“${storyDisplayTitle}” will be removed from your Library and every shelf where you saved it.`}
                     confirmLabel="Remove from Library" processingLabel="Removing…"
                     isProcessing={readerAccountAction === 'bookmark'} error={readerLibraryRemovalError}
                     onCancel={dismissReaderLibraryRemoval} onConfirm={() => void handleToggleBookmark(null, true)}
@@ -2482,7 +2484,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             />
             <ChapterDisclaimerModal
                 isOpen={isDisclaimerOpen}
-                storyTitle={book.title}
+                storyTitle={storyDisplayTitle}
                 chapterTitle={chapterDisplayTitle}
                 rating={book.ageRating}
                 warnings={[...(book.contentWarnings || []), ...(chapter.contentWarnings || [])].filter((warning, index, all) => all.indexOf(warning) === index)}
