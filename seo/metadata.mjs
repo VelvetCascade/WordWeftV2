@@ -9,6 +9,8 @@ export const segment = value => encodeURIComponent(String(value));
 export const bookPath = id => `/book/${segment(id)}`;
 export const chapterPath = (bookId, chapterId) => `${bookPath(bookId)}/chapter/${segment(chapterId)}`;
 export const authorPath = id => `/author/${segment(id)}`;
+export const catalogStoryRows = books =>
+  Array.isArray(books) ? books.filter(book => typeof book?.id === 'string' && book.id.trim()) : [];
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);
 export const publicChapters = book => (book?.chapters || []).filter(ch => ch.status === 'published');
 export const publicChapterTitle = (chapter, index) =>
