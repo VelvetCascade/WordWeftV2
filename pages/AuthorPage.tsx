@@ -72,9 +72,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const retryStoriesFocus = useRef<{ authorId: string; trigger: HTMLButtonElement } | null>(null);
     const retryStoriesButton = useRef<HTMLButtonElement>(null);
     const publishedPanel = useRef<HTMLDivElement>(null);
+    const storiesLoadingStatus = useRef<HTMLParagraphElement>(null);
     useEffect(() => {
         const retry = retryStoriesFocus.current;
-        if (booksLoading || !retry) return;
+        if (!retry) return;
+        if (booksLoading) {
+            if (retry.authorId === authorId && (document.activeElement === retry.trigger || document.activeElement === document.body)) {
+                storiesLoadingStatus.current?.focus({ preventScroll: true });
+            }
+            return;
+        }
         retryStoriesFocus.current = null;
         if (retry.authorId !== authorId || !publishedPanel.current) return;
         if (document.activeElement !== retry.trigger && document.activeElement !== document.body) return;
@@ -469,7 +476,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
 
                         {booksLoading ? (
-                            <p role="status" className="py-8 text-center text-text-body dark:text-dark-text-body">Loading published stories…</p>
+                            <p ref={storiesLoadingStatus} tabIndex={-1} role="status" className="py-8 text-center text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">Loading published stories…</p>
                         ) : booksLoadError ? (
                             <div className="ww-author-stories-error rounded-2xl border border-border px-6 py-8 text-center dark:border-dark-border">
                                 <p role="alert">Published stories could not be loaded.</p>
