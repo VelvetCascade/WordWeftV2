@@ -546,7 +546,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry sort</button></div>
         : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”. Still showing “{loadedOrder}”.</p>
         : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `All ${books.length === 1 ? '1 story' : `${books.length} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.` : `No stories are available for “${loadedOrder}”.`} Try another sort to see more.</p>}
-      <div className="v2-shelf-grid" aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+      <div className="v2-shelf-grid" aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
     {!availableShelves.length && (genreShelvesLoading || genreShelvesError) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
       <div className="v2-section-heading"><h2 id="home-genre-shelves-heading">Choose a shelf.</h2></div>
