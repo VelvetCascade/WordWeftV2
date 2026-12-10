@@ -51,7 +51,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     }, [path, retry]);
     return <div className="wv-support">
         <main ref={catalog} className="wv-support-shell wv-public-catalog">
-            <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? `${route.value} stories` : 'Stories and novels'}</h1><p className="wv-lead">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
+            <header className="wv-pagehead"><p className="wv-eyebrow">Read online{route.page > 1 && ` · Page ${route.page.toLocaleString()}`}</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? `${route.value} stories` : 'Stories and novels'}</h1><p className="wv-lead">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
             {route.page === 0 ? <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
