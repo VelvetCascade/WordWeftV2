@@ -1,4 +1,5 @@
 import type { Character, Chapter, Note, Scene } from '../types';
+import { chapterSearchNumber } from './chapterSearchNumber';
 
 export function parseCharacterAliases(value: string): string[] {
     const seen = new Set<string>();
@@ -30,7 +31,8 @@ export function planningSceneChapterLabel(chapter: Chapter, index: number) {
 }
 export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: string, characterId: string, chapters: Chapter[], characters: Character[]) {
     const chapterIndex = new Map(chapters.map((chapter, index) => [chapter.id, { chapter, index }]));
-    const ordinalOnly = /^chapter\s+(\d+)$/i.exec(query.trim());
+    const chapterQuery = query.trim().toLocaleLowerCase();
+    const ordinalOnly = /^(?:chapter\s+|#\s*)/.test(chapterQuery) ? chapterSearchNumber(chapterQuery) : NaN;
     return scenes.filter(scene => {
         if ((chapterId && (chapterId === 'unlinked' ? !!scene.chapterId : scene.chapterId !== chapterId))
             || (characterId && !scene.characterIds?.includes(characterId))) return false;
@@ -39,7 +41,7 @@ export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: 
             linked?.chapter.title, ...(scene.characterIds || []).map(id => characters.find(character => character.id === id)?.name)])) return true;
         if (!linked) return false;
         // A bare chapter-number search should not match a longer ordinal.
-        return ordinalOnly ? linked.index + 1 === Number(ordinalOnly[1]) : matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
+        return Number.isFinite(ordinalOnly) ? linked.index + 1 === ordinalOnly : matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
     });
 }
 export const normalizeNoteSearchText = (text: string) => text.normalize('NFC').toLocaleLowerCase();
