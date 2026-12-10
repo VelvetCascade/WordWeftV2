@@ -312,11 +312,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                             {analytics.chapterFunnel.map(row => (
                                                 <tr key={`${row.bookId}-${row.chapterId}`}>
                                                     <th scope="row"><small>{String(row.chapterNumber).padStart(2, '0')}</small><span className="ww-funnel-chapter"><strong title={row.title}>{row.title}</strong>{!selectedBookId && <small className="ww-funnel-story" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></th>
-                                                    <td>{row.reachedReaders}</td>
-                                                    <td>{row.views}</td>
+                                                    <td>{row.reachedReaders.toLocaleString()}</td>
+                                                    <td>{row.views.toLocaleString()}</td>
                                                     <td>{row.reachedReaders > 0 ? formatRate(row.completionRate) : '—'}</td>
                                                     <td>{row.reachedReaders > 0 && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber) && Number.isFinite(row.continuationRate) ? oneDecimalPercent.format(row.continuationRate / 100) : '—'}</td>
-                                                    <td>{row.likes} {row.likes === 1 ? 'like' : 'likes'} · {row.comments} {row.comments === 1 ? 'comment' : 'comments'}</td>
+                                                    <td>{row.likes.toLocaleString()} {row.likes === 1 ? 'like' : 'likes'} · {row.comments.toLocaleString()} {row.comments === 1 ? 'comment' : 'comments'}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
