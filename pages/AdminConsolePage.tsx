@@ -42,13 +42,17 @@ const Loading = () => <div className="ac-state" role="status"><RefreshCw classNa
 const ErrorState = ({ message, retry }: { message: string; retry: () => void }) =>
   <div className="ac-state" role="alert"><ShieldAlert size={25} /><h3>Couldn't load this section</h3><p>{message}</p><button onClick={retry} type="button">Try again</button></div>;
 const Badge = ({ text, tone }: { text: string; tone?: string }) => <span className={`ac-badge ${tone || text.toLowerCase()}`}>{text}</span>;
-const Pager = ({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (value: number) => void }) => (
-  <nav className="ac-pager" aria-label="Table pages">
-    <span>{total === 0 ? 'No results' : `${page * size + 1}–${Math.min((page + 1) * size, total)} of ${number(total)}`}</span>
+const isPastLastAdminPage = (page: number, size: number, total: number) => page > 0 && page * size >= total;
+
+const Pager = ({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (value: number) => void }) => {
+  const pastLastPage = isPastLastAdminPage(page, size, total);
+  return <nav className="ac-pager" aria-label="Table pages">
+    <span>{pastLastPage ? 'No results on this page' : total === 0 ? 'No results' : `${page * size + 1}–${Math.min((page + 1) * size, total)} of ${number(total)}`}</span>
+    {pastLastPage && <button type="button" onClick={() => onChange(0)}>First page</button>}
     <button type="button" disabled={page === 0} onClick={() => onChange(page - 1)}>Previous</button>
     <button type="button" disabled={(page + 1) * size >= total} onClick={() => onChange(page + 1)}>Next</button>
-  </nav>
-);
+  </nav>;
+};
 
 const Metric = ({ label, value, detail }: { label: string; value: number; detail: string }) => (
   <div className="ac-metric">
@@ -115,6 +119,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
   const searchRef = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const [draftQuery, setDraftQuery] = useState<string | null>(null);
+  const pastLastPage = pageData && isPastLastAdminPage(page, pageData.size, pageData.total);
   const filteredEmpty = pageData?.total === 0 && (query.trim() !== '' || filter !== 'ALL');
   const clearFilters = () => {
     composing.current = false;
@@ -142,7 +147,12 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
       <label className="ac-select"><span>Filter</span><select value={filter} onChange={event => onFilter(event.target.value)}>{filterOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
     {draftQuery !== null ? <div className="ac-state" role="status"><p>Finish typing to update search results.</p></div>
-      : searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : filteredEmpty ? (
+      : searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : pastLastPage ? (
+      <div className="ac-directory-empty">
+        <p>The list has changed. Go to the first page without changing your search or filters.</p>
+        <Pager page={page} total={pageData.total} size={pageData.size} onChange={onPage} />
+      </div>
+    ) : filteredEmpty ? (
       <div className="ac-directory-empty">
         <p>No results match this search or filter.</p>
         <button type="button" className="ac-outline" onClick={clearFilters}>Clear search and filters</button>
