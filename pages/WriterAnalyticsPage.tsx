@@ -14,6 +14,14 @@ const isAnalyticsRate = (value: unknown): value is number =>
 
 const oneDecimalPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 
+const displayCompletion = (rate: number, oneDecimal = false): string => {
+    const step = oneDecimal ? 0.1 : 1;
+    const edge = (value: number) => (oneDecimal ? oneDecimalPercent.format(value / 100) : formatRate(value));
+    if (rate > 0 && rate < step / 2) return `Less than ${edge(step)}`;
+    if (rate < 100 && rate >= 100 - step / 2) return `More than ${edge(100 - step)}`;
+    return edge(rate);
+};
+
 const EMPTY_ANALYTICS: WriterAnalytics = {
     summary: {
         uniqueReaders: 0,
@@ -307,7 +315,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     <section className="ww-analytics-summary" aria-label="Analytics summary">
                         <MetricCard label="Unique readers" value={analyticsCountLabel(summary.uniqueReaders)} note="distinct readers in the last 400 days, plus saved progress" />
                         <MetricCard label="Chapter views" value={analyticsCountLabel(summary.views)} note="all-time chapter opens" />
-                        <MetricCard label="Completion" value={readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.completionRate) ? formatRate(summary.completionRate) : 'Unavailable'} note={completionNote} />
+                        <MetricCard label="Completion" value={readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.completionRate) ? displayCompletion(summary.completionRate) : 'Unavailable'} note={completionNote} />
                         <MetricCard label="Returning readers" value={analyticsCountLabel(summary.returningReaders)} note="reached two or more chapters" />
                     </section>
 
@@ -377,7 +385,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <th scope="row"><small>{hasNumber ? String(row.chapterNumber).padStart(2, '0') : '—'}</small><span className="ww-funnel-chapter"><strong title={title}>{title}</strong>{!selectedBookId && <small className="ww-funnel-story" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></th>
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
-                                                    <td>{reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.completionRate) ? formatRate(row.completionRate) : 'Unavailable'}</td>
+                                                    <td>{reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
                                                     <td>{!hasNext || reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.continuationRate) ? oneDecimalPercent.format(row.continuationRate / 100) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
@@ -401,7 +409,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             <section className="ww-analytics-panel ww-engagement-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Engagement</span><h2>Story response</h2></div></div>
                                 <div>
-                                    <strong>{readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.averageCompletion) ? oneDecimalPercent.format(summary.averageCompletion / 100) : 'Unavailable'}</strong>
+                                    <strong>{readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.averageCompletion) ? displayCompletion(summary.averageCompletion, true) : 'Unavailable'}</strong>
                                     <span>average completion</span>
                                     {readerCount === 0 && <small>No recorded readers yet.</small>}
                                 </div>
