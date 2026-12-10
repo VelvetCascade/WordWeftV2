@@ -436,9 +436,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 composingLibraryEnter.current = composingLibrarySearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
                 if (composingLibraryEnter.current) composingLibraryTimer.current = window.setTimeout(() => { composingLibraryEnter.current = false; }, 0);
               }}
-              onChange={event => { setLibraryQuery(event.target.value); setLibrarySearchError(''); }} placeholder="Search titles, genres, tags or summaries…" aria-label="Search the library" aria-describedby={librarySearchError ? 'catalog-search-hint' : undefined} />
+              onChange={event => { setLibraryQuery(event.target.value); setLibrarySearchError(''); }} placeholder="Search stories" aria-label="Search the library" aria-describedby={librarySearchError ? 'catalog-search-hint catalog-search-fields' : 'catalog-search-fields'} />
             <button type="submit">Search</button>
           </form>
+          <p id="catalog-search-fields" className="mt-2 text-xs text-text-body dark:text-dark-text-body">Search by title, genre, tag, or summary.</p>
           {librarySearchError && <p id="catalog-search-hint" role="status" className="text-sm text-accent mt-2">{librarySearchError}</p>}
           {quickGenres.length > 0 && (
             <div className="ww-library-quick-genres">
