@@ -5,7 +5,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, catalogStoryRows } from '../seo/metadata.mjs';
+import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows } from '../seo/metadata.mjs';
 import '../styles/support-v2.css';
 
 function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
@@ -13,9 +13,10 @@ function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
     return typeof book.description === 'string' ? excerpt(book.description) : '';
 }
 
-function CatalogByline({ author }: { author?: { id?: unknown; name?: unknown } | null }) {
-    const id = typeof author?.id === 'string' ? author.id.trim() : '';
-    const name = typeof author?.name === 'string' && author.name.trim() ? author.name : 'WordWeft writer';
+function CatalogByline({ book }: { book: { author?: { id?: unknown; name?: unknown } | null; authorId?: unknown } }) {
+    const author = publicBookAuthor(book);
+    const id = author?.id;
+    const name = author?.name || 'WordWeft writer';
     return id ? <a dir="auto" className="wv-catalog-author" href={authorPath(id)}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
 }
 
@@ -87,7 +88,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     const entryId = readHistoryState().wordWeftEntryId;
                     updateHistoryState({ wordWeftCatalogReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId
                         ? { entryId, path, bookId: book.id } : null });
-                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{publicBookTitle(book)}</h2></a><CatalogByline author={book.author} /><p dir="auto" className="[unicode-bidi:plaintext]">{catalogSynopsis(book)}</p></article>)}</div>
+                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{publicBookTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="[unicode-bidi:plaintext]">{catalogSynopsis(book)}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
