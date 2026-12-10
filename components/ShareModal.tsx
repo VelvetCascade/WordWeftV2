@@ -1037,16 +1037,19 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             </p>
 
                             {/* Theme Picker */}
-                            <div className="flex gap-2 mb-4 flex-wrap justify-center">
+                            <div role="group" aria-label="Quote card theme" className="flex gap-2 mb-4 flex-wrap justify-center">
                                 {THEME_KEYS.map(tk => (
                                     <button
                                         key={tk}
+                                        type="button"
+                                        aria-pressed={posterTheme === tk}
                                         onClick={() => setPosterTheme(tk)}
-                                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${posterTheme === tk
+                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${posterTheme === tk
                                             ? 'bg-accent text-white shadow-md scale-105'
                                             : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
                                         }`}
                                     >
+                                        {posterTheme === tk && <CheckCircleIcon aria-hidden="true" className="h-3.5 w-3.5" />}
                                         {POSTER_THEMES[tk].label}
                                     </button>
                                 ))}
