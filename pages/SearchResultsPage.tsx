@@ -213,6 +213,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const hasMoreBooks = (results.books?.page ?? 0) < (results.books?.totalPages ?? 0) - 1;
     const hasMoreAuthors = (results.authors?.page ?? 0) < (results.authors?.totalPages ?? 0) - 1;
     const hasMore = activeTab === 'books' ? hasMoreBooks : activeTab === 'authors' ? hasMoreAuthors : (hasMoreBooks || hasMoreAuthors);
+    const bookPreviewHasMore = hasMoreBooks || bookResults.length > BOOK_PREVIEW_LIMIT || totalBooks > bookResults.length;
+    const authorPreviewHasMore = hasMoreAuthors || authorResults.length > USER_PREVIEW_LIMIT || totalAuthors > authorResults.length;
+    const bookPreviewTotal = Number.isSafeInteger(totalBooks) && totalBooks >= Math.max(bookResults.length, Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) + 1)
+        ? ` ${totalBooks.toLocaleString()}` : '';
+    const authorPreviewTotal = Number.isSafeInteger(totalAuthors) && totalAuthors >= Math.max(authorResults.length, Math.min(authorResults.length, USER_PREVIEW_LIMIT) + 1)
+        ? ` ${totalAuthors.toLocaleString()}` : '';
 
     useEffect(() => {
         const pending = loadMoreFocusRef.current;
@@ -383,9 +389,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 {activeTab === 'all' && (
                                     <div className="search-results-section-header">
                                         <h2>Books</h2>
-                                        {totalBooks > Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) && (
+                                        {bookPreviewHasMore && (
                                             <button type="button" onClick={event => openPreviewScope('books', event)} className="search-results-see-all">
-                                                See all {totalBooks.toLocaleString()} books →
+                                                See all{bookPreviewTotal} books →
                                             </button>
                                         )}
                                     </div>
@@ -404,9 +410,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 {activeTab === 'all' && (
                                     <div className="search-results-section-header">
                                         <h2>Users</h2>
-                                        {totalAuthors > Math.min(authorResults.length, USER_PREVIEW_LIMIT) && (
+                                        {authorPreviewHasMore && (
                                             <button type="button" onClick={event => openPreviewScope('authors', event)} className="search-results-see-all">
-                                                See all {totalAuthors.toLocaleString()} users →
+                                                See all{authorPreviewTotal} users →
                                             </button>
                                         )}
                                     </div>
