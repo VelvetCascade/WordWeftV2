@@ -11,6 +11,8 @@ import '../styles/discovery-controls.css';
 import { X } from 'lucide-react';
 import { ResilientImage } from './ResilientImage';
 
+const QUICK_SEARCH_LIMIT = 200;
+
 interface SearchOverlayProps {
     isOpen: boolean;
     onClose: () => void;
@@ -25,6 +27,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const present = usePresence(isOpen);
     const showLoading = useDelayedFlag(isLoading);
     const [searchError, setSearchError] = useState('');
+    const [pasteWarning, setPasteWarning] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(-1);
     const [selectedByKeyboard, setSelectedByKeyboard] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +48,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
             // Keep the current query and suggestions when closing or visiting a story.
             setSelectedIndex(-1);
             setSelectedByKeyboard(false);
+            setPasteWarning(false);
             setSearchError('');
         } else {
             requestGateRef.current?.invalidate();
@@ -88,6 +92,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
+        setPasteWarning(false);
         requestGateRef.current?.invalidate();
         setQuery(val);
         if (val.trim().length < 2) { setBooks([]); setAuthors([]); }
@@ -186,7 +191,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                         ref={inputRef}
                         type="search"
                         enterKeyHint="search"
-                        maxLength={200}
+                        maxLength={QUICK_SEARCH_LIMIT}
+                        aria-describedby={pasteWarning ? 'quick-search-paste-warning' : undefined}
+                        onPaste={event => {
+                            const field = event.currentTarget;
+                            const inserted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                            const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                            const exceedsLimit = field.value.length - selected + inserted.length > QUICK_SEARCH_LIMIT;
+                            setPasteWarning(exceedsLimit);
+                            if (exceedsLimit) event.preventDefault();
+                        }}
                         value={query}
                         onChange={handleInputChange}
                         onKeyDown={handleKeyDown}
@@ -203,6 +217,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                     </button>
                     <button type="submit" className="ww-overlay-submit" disabled={query.trim().length < 2}>Search</button>
                 </form>
+                {pasteWarning && <p id="quick-search-paste-warning" role="status" className="px-4 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Quick Search accepts up to {QUICK_SEARCH_LIMIT} characters.</p>}
                 <p className="ww-search-scope">Quick suggestions: story titles and usernames. Full search also checks genres, tags, summaries and descriptions, plus people’s bios.</p>
                 <div className="ww-search-progress" role="status">{showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span>Searching…</span></>}</div>
 
