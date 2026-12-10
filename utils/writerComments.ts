@@ -10,10 +10,16 @@ export interface ChapterCommentTarget {
 }
 
 export function writerCommentTargets(books: readonly Book[]): ChapterCommentTarget[] {
+    const label = (value: unknown, fallback: string) =>
+        typeof value === 'string' && value.trim() ? value : fallback;
     return books.filter(book => book.publicationStatus === 'published').flatMap(book =>
-        book.chapters.filter(chapter => chapter.status === 'published' && chapter.commentCount > 0).map(chapter => ({
-            bookId: book.id, bookTitle: book.title, chapterId: chapter.id, chapterTitle: chapter.title, commentCount: chapter.commentCount,
-        })),
+        book.chapters.flatMap((chapter, index) => chapter.status === 'published' && chapter.commentCount > 0 ? [{
+            bookId: book.id,
+            bookTitle: label(book.title, 'Untitled story'),
+            chapterId: chapter.id,
+            chapterTitle: label(chapter.title, `Chapter ${index + 1}`),
+            commentCount: chapter.commentCount,
+        }] : []),
     );
 }
 
