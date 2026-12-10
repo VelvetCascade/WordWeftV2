@@ -225,13 +225,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     analytics.trackEvent('founding_writers', 'submit_attempt', 'Application');
 
     try {
-      await submitFoundingWriterApplication({
+      const result = await submitFoundingWriterApplication({
         ...form,
         chaptersConfirmed: chapterFileConfirmed,
         expectedCompletionPeriod: form.expectedCompletionPeriod as FoundingWriterCompletionPeriod,
         draftedChapterCount: Number(form.draftedChapterCount),
         plannedChapterCount: Number(form.plannedChapterCount),
       }, chapterFile, setUploadPercent);
+      if (result?.success !== true) {
+        const reason = typeof result?.message === 'string' ? result.message.trim() : '';
+        throw new Error(reason || 'The application was not accepted. Your draft and manuscript are still here.');
+      }
       analytics.trackEvent('founding_writers', 'submit_success', 'Application');
       recovery.clear();
       setSubmitted(true);
