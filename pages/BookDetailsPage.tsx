@@ -30,10 +30,16 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
+const isStoryCounter = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending, currentChapterLinkRef }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
+    const likeCount = isStoryCounter(chapter.likesCount) ? chapter.likesCount.toLocaleString() : null;
+    const viewCount = isStoryCounter(chapter.viewCount) ? chapter.viewCount : null;
+    const commentCount = isStoryCounter(chapter.commentCount) ? chapter.commentCount : null;
     const chapterProgressText = progress > 0 && progress < 1 ? 'Less than 1% read' : `${Math.round(progress)}% read`;
     const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? chapterProgressText : index === 0 ? 'Start here' : 'Unread';
     return (
@@ -43,10 +49,10 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
                 <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
                 <h4 className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-chapter-read={chapter.id} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0 && document.activeElement === event.currentTarget); } }}><bdi>{chapterName}</bdi></a> : <bdi>{chapterName}</bdi>}</h4>
                 <div className="ww-chapter-timeline-stats">
-                    {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
-                        : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" /><span className="sr-only">Likes: </span>{chapter.likesCount.toLocaleString()}</span>}
-                    <span><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" />{chapter.viewCount.toLocaleString()} {chapter.viewCount === 1 ? 'view' : 'views'}</span>
-                    <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" aria-hidden="true" />{chapter.commentCount.toLocaleString()} {chapter.commentCount === 1 ? 'comment' : 'comments'}</span>
+                    {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{likeCount ?? (chapter.isLiked ? 'Liked' : 'Like')}</button>
+                        : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" />{likeCount === null ? 'Likes unavailable' : <><span className="sr-only">Likes: </span>{likeCount}</>}</span>}
+                    <span><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" />{viewCount === null ? 'Views unavailable' : `${viewCount.toLocaleString()} ${viewCount === 1 ? 'view' : 'views'}`}</span>
+                    <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" aria-hidden="true" />{commentCount === null ? 'Comments unavailable' : `${commentCount.toLocaleString()} ${commentCount === 1 ? 'comment' : 'comments'}`}</span>
                     {!!chapter.wordCount && <span>· {Math.max(1, Math.ceil(chapter.wordCount / 230))} min</span>}
                 </div>
                 {progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, progress))} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
@@ -943,14 +949,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 if (!currentChapter) return current;
                 return {
                     ...current,
-                    likesCount: Math.max(0, current.likesCount + likesCount - currentChapter.likesCount),
+                    likesCount: isStoryCounter(current.likesCount) && isStoryCounter(likesCount) && isStoryCounter(currentChapter.likesCount)
+                        ? Math.max(0, current.likesCount + likesCount - currentChapter.likesCount) : current.likesCount,
                     chapters: current.chapters.map(item => item.id === chapterId ? { ...item, isLiked, likesCount } : item),
                 };
             });
         };
         setPendingChapterLikes(previous => new Set(previous).add(chapterId));
         setActionError(null);
-        updateChapterLike(!prevIsLiked, Math.max(0, prevCount + (prevIsLiked ? -1 : 1)));
+        updateChapterLike(!prevIsLiked, isStoryCounter(prevCount) ? Math.max(0, prevCount + (prevIsLiked ? -1 : 1)) : prevCount);
 
         try {
             const updatedBook = await api.toggleChapterLike(book.id, chapterId);
