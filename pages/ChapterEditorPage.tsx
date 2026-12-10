@@ -1,3 +1,4 @@
+import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { ReaderTable } from '../components/ReaderTable';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
@@ -112,6 +113,9 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
 
     const options = {
         replace: (domNode: any) => {
+            if (domNode.type === 'tag' && domNode.name === 'pre') {
+                return <ReaderCodeBlock {...attributesToProps(domNode.attribs)}>{domToReact(domNode.children, options)}</ReaderCodeBlock>;
+            }
             if (domNode.type === 'tag' && domNode.name === 'table') {
                 return <ReaderTable {...attributesToProps(domNode.attribs)}>{domToReact(domNode.children, options)}</ReaderTable>;
             }
