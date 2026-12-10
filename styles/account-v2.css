@@ -196,3 +196,7 @@
 
 .account-v2-welcome .wj-theme-buttons { flex-wrap: wrap; }
 .account-v2-welcome .wj-theme-btn { min-height: 44px; }
+
+.account-v2-welcome .wj-world-sidebar-demo { background: var(--account-panel, var(--account-paper)); border-color: var(--account-line); }
+.account-v2-welcome :is(.wj-world-header-demo, .wj-world-item-demo) { color: var(--account-ink); }
+.account-v2-welcome .wj-world-tab-demo { color: var(--account-ink); }
