@@ -3,7 +3,7 @@ import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRou
 
 const navigation = `<nav class="seo-public-nav" aria-label="Main navigation"><a href="/">WordWeft</a><a href="/category">Browse stories</a><a href="/writing-tools">Writing tools</a><a href="/features">Features</a><a href="/auth">Sign in</a></nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
-export const wrapPublic = body => navigation + `<main class="seo-landing">${body}</main>` + footer;
+export const wrapPublic = body => `<a class="seo-skip-link" href="#main-content">Skip to main content</a>` + navigation + `<main id="main-content" tabindex="-1" class="seo-landing">${body}</main>` + footer;
 const paragraphs = (text, { preserveLines = false } = {}) => {
   const source = String(text || '');
   if (preserveLines && !/<\/?[a-z][^>]*>/i.test(source)) {
