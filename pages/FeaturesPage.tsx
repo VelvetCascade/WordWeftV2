@@ -31,8 +31,14 @@ const MoodDemo = () => {
     }, []);
     useEffect(() => {
         if (!playing || reducedMotion) return;
+        const pauseIfHidden = () => { if (document.hidden) setPlaying(false); };
+        document.addEventListener('visibilitychange', pauseIfHidden);
+        pauseIfHidden();
         const timer = window.setInterval(() => setActive(value => (value + 1) % atmospheres.length), 5200);
-        return () => window.clearInterval(timer);
+        return () => {
+            document.removeEventListener('visibilitychange', pauseIfHidden);
+            window.clearInterval(timer);
+        };
     }, [playing, reducedMotion]);
     return <div className="wv-feature-demo wv-atmosphere-demo" data-atmosphere={preset.id}>
         <div className="wv-demo-topline"><span>Reading demonstration</span>{reducedMotion ? <span>Autoplay off for reduced motion</span> : <button type="button" className="wv-demo-control" aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15} /> : <Play size={15} />}{playing ? 'Pause' : 'Play'}</button>}</div>
