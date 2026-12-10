@@ -4,7 +4,15 @@ import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRou
 const navigation = `<nav class="seo-public-nav" aria-label="Main navigation"><a href="/">WordWeft</a><a href="/category">Browse stories</a><a href="/writing-tools">Writing tools</a><a href="/features">Features</a><a href="/auth">Sign in</a></nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
 export const wrapPublic = body => navigation + `<main class="seo-landing">${body}</main>` + footer;
-const paragraphs = text => String(text || '').split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${h(line)}</p>`).join('');
+const paragraphs = (text, { preserveLines = false } = {}) => {
+  const source = String(text || '');
+  if (preserveLines && !/<\/?[a-z][^>]*>/i.test(source)) {
+    return source.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/)
+      .map(part => part.trim().split('\n').map(line => h(plainText(line))).join('<br>'))
+      .filter(Boolean).map(part => `<p dir="auto">${part}</p>`).join('');
+  }
+  return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${h(line)}</p>`).join('');
+};
 const links = (values, kind) => catalogTextValues(values).map(value => `<a href="/${kind}/${segment(value)}">${h(value)}</a>`).join(' ');
 const cardByline = book => {
   const author = publicBookAuthor(book);
@@ -45,7 +53,7 @@ export function renderPublicBody(route, data) {
       const target = chapters[position];
       return target ? `<a href="${chapterPath(book.id, target.id)}">${label}: <bdi dir="auto">${h(publicChapterTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</a>` : '';
     };
-    return wrapPublic(`<a href="${bookPath(book.id)}">${h(publicBookTitle(book))}</a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1>${h(publicChapterTitle(chapter, index))}</h1></header>${warnings.length ? `<aside>Content notes: ${h(warnings.join(', '))}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${paragraphs(chapter.content)}</article>` : ''}${readerGate(book, chapters, chapter, !preview)}<nav class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
+    return wrapPublic(`<a href="${bookPath(book.id)}">${h(publicBookTitle(book))}</a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1>${h(publicChapterTitle(chapter, index))}</h1></header>${warnings.length ? `<aside>Content notes: ${h(warnings.join(', '))}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${paragraphs(chapter.content, { preserveLines: true })}</article>` : ''}${readerGate(book, chapters, chapter, !preview)}<nav class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
   }
   return wrapPublic(`<header class="seo-book-header"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="240" height="360"><div><p class="ww-page-eyebrow">${h(book.category || 'Original fiction')}</p><h1>${h(publicBookTitle(book))}</h1><p>${storyByline(book)}</p><p>${h(book.readingStatus || 'Ongoing')} · ${chapters.length} published ${chapters.length === 1 ? 'chapter' : 'chapters'}</p><p>${h(book.ageRating || 'ALL_AGES').replaceAll('_', ' ')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div><p>${h(book.summary)}</p>${chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}">Start reading →</a>` : ''}</div></header><section><h2>About this story</h2>${paragraphs(book.description || book.summary)}</section>${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2>Published chapters</h2><ol class="seo-chapters">${chapters.map((ch, index) => `<li><a href="${chapterPath(book.id, ch.id)}">${h(publicChapterTitle(ch, index))}</a> <span>${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</ol></section>`);
 }
