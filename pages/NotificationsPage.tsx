@@ -53,7 +53,8 @@ const restoreNotificationView = (userId: string | undefined) => {
     };
 };
 
-const getNotificationIcon = (type: string): React.ReactNode => {
+const getNotificationIcon = (rawType: unknown): React.ReactNode => {
+    const type = typeof rawType === 'string' ? rawType : '';
     const Icon = type.includes('REPLY') ? CornerDownRight : type.includes('COMMENT') ? MessageCircle : type === 'NEW_FOLLOWER' ? UserPlus : type.includes('CHAPTER') || type.includes('STORY') || type.includes('RELEASE') ? BookOpen : type === 'SYSTEM_UPDATE' ? Settings2 : Bell;
     return <Icon size={19} strokeWidth={1.6} aria-hidden="true" />;
 };
@@ -81,7 +82,8 @@ const NotificationTimestamp = ({ value }: { value: unknown }) => {
     return <time className={className} dateTime={date.toISOString()}>{getTimeAgo(date)}</time>;
 };
 
-const getTypeCategory = (type: string): string => {
+const getTypeCategory = (rawType: unknown): string => {
+    const type = typeof rawType === 'string' ? rawType : '';
     if (type.startsWith('COMMUNITY_')) return 'COMMUNITY';
     if (['NEW_FOLLOWER', 'NEW_COMMENT', 'COMMENT_REPLY'].includes(type)) return 'SOCIAL';
     if (['AUTHOR_NEW_CHAPTER', 'AUTHOR_NEW_STORY', 'BOOK_UPDATE'].includes(type)) return 'STORIES';
