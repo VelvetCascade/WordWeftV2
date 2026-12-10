@@ -39,8 +39,8 @@ const FILTER_TABS = [
     { key: 'SYSTEM', label: 'System' },
 ];
 
-// Ignore accents on Latin letters without erasing marks in other writing systems.
-const normalizeNotificationSearch = (value: string) => value.toLocaleLowerCase().normalize('NFD')
+// Match width variants while keeping meaningful accents outside Latin lettering.
+const normalizeNotificationSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
 
 const restoreNotificationView = (userId: string | undefined) => {
