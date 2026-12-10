@@ -191,6 +191,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const keyboardSubmit = useRef(false);
     const resetFocusTrigger = useRef<Element | null>(null);
     const verificationFocusTrigger = useRef<Element | null>(null);
+    const signInRetryTrigger = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        if (isLoading) return;
+        const trigger = signInRetryTrigger.current;
+        signInRetryTrigger.current = null;
+        if (view === 'login' && error && trigger?.isConnected &&
+            (document.activeElement === document.body || document.activeElement === trigger)) {
+            trigger.focus();
+        }
+    }, [error, isLoading, view]);
     useEffect(() => {
         const trigger = verificationFocusTrigger.current;
         if (isLoading || view !== 'otp' || !trigger) return;
@@ -512,6 +522,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                  verificationFocusTrigger.current = submitTrigger;
                  setView('otp');
                  setSuccessMsg("Please check your email for the verification code. You can request a new one below.");
+             } else if (view === 'login' && submitTrigger instanceof HTMLElement) {
+                 signInRetryTrigger.current = submitTrigger;
              }
         } finally {
             setIsLoading(false);
@@ -806,7 +818,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         {error && <p role="alert" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
                         {successMsg && (view !== 'forgot' || resetRequested) && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
 
-                        <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100">
+                        <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             {isLoading ? 'Processing...' : (
                                 view === 'login' ? 'Sign In' :
                                     view === 'signup' ? 'Create an account' :
