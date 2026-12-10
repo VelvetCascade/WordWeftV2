@@ -100,6 +100,39 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const pageBooks = useMemo(() => listedBooks.slice((page - 1) * pageSize, page * pageSize), [listedBooks, page]);
     const hasNextPage = listedBooks.length > page * pageSize;
 
+    const publishedPageHeading = useRef<HTMLHeadingElement>(null);
+    const paginationTrigger = useRef<HTMLAnchorElement | null>(null);
+    const onStoryPage = (event: React.MouseEvent<HTMLAnchorElement>, destinationPage: number) => {
+        if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey ||
+            event.metaKey || event.shiftKey || document.activeElement !== event.currentTarget) return;
+        const destination = event.currentTarget.getAttribute('href');
+        if (!destination) return;
+        event.preventDefault();
+        paginationTrigger.current = event.currentTarget;
+        navigatePath(destination);
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (entryId && window.location.pathname + window.location.search === destination) {
+            updateHistoryState({ wordWeftAuthorPageFocus: { authorId, entryId, page: destinationPage } });
+        }
+    };
+    useEffect(() => {
+        if (isLoading || booksLoading || activeTab !== 'published') return;
+        const state = readHistoryState();
+        const destination = state.wordWeftAuthorPageFocus;
+        if (!destination || destination.authorId !== authorId || destination.page !== page ||
+            destination.entryId !== state.wordWeftEntryId) return;
+        const target = publishedPageHeading.current ?? publishedPanel.current;
+        if (!target) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftAuthorPageFocus: null });
+            if (!target.isConnected || (document.activeElement !== document.body &&
+                document.activeElement !== authorResultHeading.current && document.activeElement !== paginationTrigger.current)) return;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [activeTab, authorId, booksLoading, isLoading, page]);
+
     useEffect(() => {
         let active = true;
         setIsLoading(true);
@@ -455,7 +488,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by {author.name}.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
                 {selectedTab === 'published' && (
                     <>
-                        {(page > 1 || hasNextPage) && <h2 className="mb-4 text-sm font-semibold text-text-body dark:text-dark-text-body">Published stories · Page {page}</h2>}
+                        {(page > 1 || hasNextPage) && <h2 ref={publishedPageHeading} tabIndex={-1} className="mb-4 text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories · Page {page}</h2>}
                         {/* Genre tags for the author's works */}
                         {bookStats.genres.length > 0 && (
                             <div className="flex flex-wrap gap-2 mb-8">
@@ -509,9 +542,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             </div>
                         )}
                         {(page > 1 || (!booksLoading && !booksLoadError && hasNextPage)) && <nav className="seo-pagination" aria-label="Published stories pagination">
-                            {page > 1 && <a rel="prev" href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
+                            {page > 1 && <a rel="prev" onClick={event => onStoryPage(event, page - 1)} href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
                             <span>Page {page}</span>
-                            {!booksLoading && !booksLoadError && hasNextPage && <a rel="next" href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
+                            {!booksLoading && !booksLoadError && hasNextPage && <a rel="next" onClick={event => onStoryPage(event, page + 1)} href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
                         </nav>}
                     </>
                 )}
