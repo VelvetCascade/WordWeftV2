@@ -16,7 +16,7 @@ function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
 function CatalogByline({ author }: { author?: { id?: unknown; name?: unknown } | null }) {
     const id = typeof author?.id === 'string' ? author.id.trim() : '';
     const name = typeof author?.name === 'string' && author.name.trim() ? author.name : 'WordWeft writer';
-    return id ? <a className="wv-catalog-author" href={authorPath(id)}>{name}</a> : <span className="wv-catalog-author">{name}</span>;
+    return id ? <a dir="auto" className="wv-catalog-author" href={authorPath(id)}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
 }
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
