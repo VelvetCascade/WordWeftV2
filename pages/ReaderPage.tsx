@@ -186,7 +186,12 @@ const CommentItem: React.FC<{
                     {(!viewerId || (comment.userId !== viewerId && comment.user?.id !== viewerId)) && <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>}
                     <button
                         ref={replyTriggerRef}
-                        onClick={onSignInToReply ? () => onSignInToReply(comment.id) : () => { setReplyPosted(false); setIsReplying(!isReplying); }}
+                        aria-disabled={isSubmitting || undefined}
+                        onClick={onSignInToReply ? () => onSignInToReply(comment.id) : () => {
+                            if (isSubmitting) return;
+                            setReplyPosted(false);
+                            setIsReplying(!isReplying);
+                        }}
                         className="text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-accent dark:hover:text-accent flex items-center gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                         <ArrowUturnLeftIcon className="w-3 h-3" /> {onSignInToReply ? 'Sign in to reply' : 'Reply'}
@@ -211,10 +216,10 @@ const CommentItem: React.FC<{
                         />
                         <ReaderCommentCount id={`reply-length-${comment.id}`} value={replyContent} />
                         <div className="flex justify-end gap-2">
-                            <button type="button" onClick={event => {
+                            <button type="button" disabled={isSubmitting} onClick={event => {
                                 restoreReplyFocus.current = event.detail === 0;
                                 setIsReplying(false);
-                            }} className="text-xs px-3 py-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border rounded">Cancel</button>
+                            }} className="text-xs px-3 py-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border rounded disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
                             <button
                                 type="submit"
                                 ref={submitReplyRef}
