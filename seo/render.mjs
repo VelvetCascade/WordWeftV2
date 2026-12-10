@@ -16,7 +16,7 @@ const storyByline = (book, prefix = 'By ') => {
   if (!author) return 'Author unavailable';
   return prefix + (author.id ? `<a href="${authorPath(author.id)}">${h(author.name)}</a>` : h(author.name));
 };
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${book.title}`)}" width="200" height="300" loading="lazy"><h2>${h(book.title)}</h2></a>${cardByline(book.author)}<p>${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${book.title}`)}" width="200" height="300" loading="lazy"><h2 dir="auto">${h(book.title)}</h2></a>${cardByline(book.author)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => `<nav class="seo-pagination" aria-label="Pagination">${route.page > 1 ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : ''}${data.hasMore ? `<a rel="next" href="${h(route.path)}?page=${route.page + 1}">Next page</a>` : ''}</nav>`;
 const readerGate = (book, chapters, chapter, locked) => {
   const returnQuery = new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
