@@ -26,7 +26,7 @@ type StoryStatusFilter = typeof storyStatusFilters[number];
 function InboxCommentDate({ value }: { value: string | null | undefined }) {
     const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
     return Number.isFinite(timestamp)
-        ? <time dateTime={value ?? undefined}>{new Date(timestamp).toLocaleDateString()}</time>
+        ? <time dateTime={value ?? undefined}>{new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</time>
         : <span className="ww-studio-comment-date">Date unavailable</span>;
 }
 const inboxLabels: Record<WriterInboxFilter, string> = { all: 'All comments', new: 'New', unanswered: 'Unanswered', replied: 'Replied' };
