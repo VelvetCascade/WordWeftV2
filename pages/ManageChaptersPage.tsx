@@ -435,14 +435,15 @@ const ConfirmDialog: React.FC<{
     onCancel: () => void;
 }> = ({ isOpen, title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', error, onConfirm, onCancel }) => {
     const dialogRef = useDialog(isOpen, onCancel, !isProcessing);
+    const descriptionId = React.useId();
     if (!isOpen) return null;
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isProcessing) onCancel(); }}>
-            <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-modal="true" aria-busy={isProcessing}>
+            <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-describedby={descriptionId} aria-modal="true" aria-busy={isProcessing}>
                 <h3 className="text-lg font-bold text-text-rich dark:text-dark-text-rich mb-2">{title}</h3>
-                <p className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
+                <p id={descriptionId} className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
                 {error && <p role="alert" className="ww-studio-alert">{error}</p>}
-                <div className="flex justify-end gap-3">
+                <div className="sticky bottom-0 z-10 flex justify-end gap-3 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface">
                     <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">{cancelLabel}</button>
                     <button
                         onClick={onConfirm}
