@@ -402,7 +402,7 @@ const CommentDrawer: React.FC<{
                 <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{commentsConfirmed ? ` (${discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length.toLocaleString()})` : ''}</button>)}</nav>
                 <div ref={discussionResultsRef} tabIndex={-1} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                     {paragraphText && (
-                        <div className="reader-passage-context p-3 rounded-lg border-l-4 text-sm italic mb-6">
+                        <div dir="auto" className="reader-passage-context mb-6 rounded-lg border-s-4 p-3 text-start text-sm italic [overflow-wrap:anywhere]">
                             "{readerPassageExcerpt(paragraphText, 150)}"
                         </div>
                     )}
