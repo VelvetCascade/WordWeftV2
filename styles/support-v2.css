@@ -175,6 +175,7 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-demo-search { display:flex; gap:12px; align-items:center; margin-top:18px; padding:12px 14px; border:1px solid #d9d3c9; border-radius:8px; color:#6b432f; }
 .wv-demo-search input { min-width:0; width:100%; background:transparent; font-size:13px; border:0; outline:none; color:#191c1c; }
 .wv-demo-search:focus-within { outline:2px solid #28675e; outline-offset:3px; }
+.dark .wv-demo-search:focus-within { outline-color:var(--ww-brand); }
 .wv-demo-search input:focus-visible { outline:none; }
 .wv-demo-link { display:inline-flex; align-items:center; gap:8px; margin-top:15px; min-height:44px; color:#6b432f; font-size:12px; }
 .wv-feature-end { margin-top:46px; padding:36px; background:#edf2ec; border-radius:10px; }
