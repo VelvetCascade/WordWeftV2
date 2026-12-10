@@ -108,6 +108,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [loading, setLoading] = useState(true);
     const [savingTaste, setSavingTaste] = useState(false);
     const [error, setError] = useState('');
+    const [feedIncomplete, setFeedIncomplete] = useState(false);
     const [tasteError, setTasteError] = useState('');
     const [liked, setLiked] = useState<Set<string>>(new Set());
     const [likingOpeningKey, setLikingOpeningKey] = useState<string | null>(null);
@@ -226,15 +227,17 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         const generation = ++feedGenerationRef.current;
         setLoading(true);
         setError('');
+        setFeedIncomplete(false);
         try {
             const result = await api.getHookFeed(resume ? excluded.filter(id => id !== resume.card.bookId) : excluded, requestedTaste, 10);
             if (generation !== feedGenerationRef.current) return;
-            if (!Array.isArray(result?.items) || result.items.some(card =>
-                !card || typeof card.bookId !== 'string' || !card.bookId.trim()
-                || typeof card.chapterId !== 'string' || !card.chapterId.trim())) {
+            if (!Array.isArray(result?.items)) throw new Error('Openings couldn’t be loaded. Try again to refresh the feed.');
+            const available = result.items.filter(card => card && typeof card.bookId === 'string' && card.bookId.trim()
+                && typeof card.chapterId === 'string' && card.chapterId.trim());
+            if (result.items.length > 0 && available.length === 0) {
                 throw new Error('Openings couldn’t be loaded. Try again to refresh the feed.');
             }
-            let opening = resume && result.items.find(card => card.bookId === resume.card.bookId && card.chapterId === resume.card.chapterId);
+            let opening = resume && available.find(card => card.bookId === resume.card.bookId && card.chapterId === resume.card.chapterId);
             if (resume && !opening) {
                 // The ranking can change after sign-in. Verify the original story
                 // and chapter before retaining its already public excerpt.
@@ -249,9 +252,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 }
                 opening = { ...resume.card, title: book.title, chapterTitle: chapter.title, authorId: book.author.id, authorName: book.author.name, coverUrl: book.coverUrl, genres: book.genres, matchedGenres: book.genres.filter(genre => requestedTaste.some(tasteGenre => tasteGenre.toLowerCase() === genre.toLowerCase())), likesCount: chapter.likesCount, liked: chapter.isLiked };
             }
-            const items = opening ? [opening, ...result.items.filter(card => hookOpeningKey(card) !== hookOpeningKey(opening!))] : result.items;
+            const items = opening ? [opening, ...available.filter(card => hookOpeningKey(card) !== hookOpeningKey(opening!))] : available;
+            setFeedIncomplete(available.length < result.items.length);
             setCards(items);
-            setLiked(new Set(result.items.filter(card => card.liked).map(hookOpeningKey)));
+            setLiked(new Set(available.filter(card => card.liked).map(hookOpeningKey)));
             if (opening?.liked) setLiked(previous => new Set(previous).add(hookOpeningKey(opening!)));
             setIndex(0);
             if (resume?.pendingLike && currentUser && opening) {
@@ -527,6 +531,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
                     void loadFeed();
                 }}>Try again</button></div>}
+                {feedIncomplete && !loading && !error && current && <p className="wv-hint" role="status">Some openings couldn’t load. You can still read these.</p>}
                 {loading ? <section className="wv-hook-loading" role="status"><p>{likingOpeningKey ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${openingTitle}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${openingTitle}`} fallbackLabel={openingTitle} variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
