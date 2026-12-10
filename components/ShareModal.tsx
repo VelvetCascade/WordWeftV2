@@ -827,7 +827,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         <ShareIcon className="w-5 h-5 text-accent" />
                         {chapter ? 'Share Chapter' : 'Share Book'}
                     </h3>
-                    <button onClick={onClose} aria-label="Close share dialog" className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500">
+                    <button onClick={onClose} aria-label="Close share dialog" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500">
                         <XMarkIcon className="w-6 h-6" />
                     </button>
                 </div>
