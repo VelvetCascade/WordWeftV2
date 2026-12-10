@@ -627,14 +627,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const reviewDialogRef = useDialog(isReviewComposeOpen, () => setIsReviewComposeOpen(false), pendingAction !== 'save-review');
     const ownReviewHeading = useRef<HTMLHeadingElement>(null);
     const keyboardReviewSubmission = useRef(false);
-    const confirmReviewFocus = useRef<{ bookId: string; userId: string; reviewId: string } | null>(null);
+    const reviewComposerTrigger = useRef<HTMLButtonElement | null>(null);
+    const confirmReviewFocus = useRef<{ bookId: string; userId: string; reviewId: string; trigger: HTMLButtonElement | null } | null>(null);
     useEffect(() => {
         const target = confirmReviewFocus.current;
         if (!target || isReviewComposeOpen) return;
         confirmReviewFocus.current = null;
         if (target.bookId !== bookId || target.userId !== currentUser?.id || target.reviewId !== currentUserReview?.id) return;
         const heading = ownReviewHeading.current;
-        if (document.activeElement === document.body && heading) heading.focus({ preventScroll: true });
+        if (heading && (document.activeElement === document.body || document.activeElement === target.trigger)) heading.focus({ preventScroll: true });
     }, [bookId, currentUser?.id, currentUserReview?.id, isReviewComposeOpen]);
     const shelvesDialogRef = useDialog(isManageShelvesModalOpen, () => setIsManageShelvesModalOpen(false), !isSavingShelves);
 
@@ -854,7 +855,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         openReaderFromStory(book.id, chapterIndex, chapterId);
     }
 
-    const openReviewComposer = (editing: boolean) => {
+    const openReviewComposer = (editing: boolean, trigger: HTMLButtonElement) => {
+        reviewComposerTrigger.current = trigger;
         setActionError(null);
         setReviewError(null);
         setUpdatedReviewReceipt(null);
@@ -892,8 +894,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         try {
             const updatedReviews = await api.submitReview(currentUser.id, bookId, userRating, submittedReviewText);
             const created = updatedReviews.find(review => review.userId === currentUser.id);
-            if (keyboard && newReview && created && (document.activeElement === submitter || document.activeElement === document.body)) {
-                confirmReviewFocus.current = { bookId, userId: currentUser.id, reviewId: created.id };
+            if (keyboard && created && (document.activeElement === submitter || document.activeElement === document.body)) {
+                confirmReviewFocus.current = { bookId, userId: currentUser.id, reviewId: created.id, trigger: reviewComposerTrigger.current };
             }
             trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: reviewCharacterCount });
             applyConfirmedReviewList(updatedReviews);
@@ -1269,7 +1271,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">No reviews yet. Be the first to share what you thought of this story.</p>
                             )}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={() => openReviewComposer(true)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment}</p>
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment}</p>
                                     {updatedReviewReceipt?.bookId === bookId && updatedReviewReceipt.reviewerId === currentUser?.id && updatedReviewReceipt.reviewId === currentUserReview.id && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Your review was updated.</p>}
                                     {currentUserReview.replies && currentUserReview.replies.length > 0 && (
                                         <details className="ww-story-own-review-replies">
@@ -1277,7 +1279,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             <ReviewReplies replies={currentUserReview.replies} />
                                         </details>
                                     )}
-                                </div> : <div><p>What stayed with you?</p><button onClick={() => openReviewComposer(false)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
+                                </div> : <div><p>What stayed with you?</p><button onClick={event => openReviewComposer(false, event.currentTarget)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
                             </div>}
 
                             {/* Other Reviews */}
