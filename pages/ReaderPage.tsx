@@ -1534,7 +1534,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div>
                             <span className="block [overflow-wrap:anywhere]">{book.title}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p>{savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters} finished`} · {book.chapters.length > 12
+                            <p>{!currentUser ? 'Sign in to track finished chapters' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters} finished`} · {book.chapters.length > 12
                                 ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {currentChapterIndex + 1}</button>
                                 : <>Chapter {currentChapterIndex + 1} now</>}</p>
                         </div>
@@ -1558,7 +1558,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         </div>
                         {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}</p>}
                     </div>}
-                    <div className="reader-toc-overall"><span style={{ width: `${readingProgress?.overallProgress ?? 0}%` }} /></div>
+                    {currentUser && <div className="reader-toc-overall"><span style={{ width: `${readingProgress?.overallProgress ?? 0}%` }} /></div>}
                     <ul id="reader-contents-chapter-list" className="reader-toc-list">
                         {entries.map(({chapter: chap, index}) => {
                             const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
@@ -1575,7 +1575,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             };
                             const label = <>
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
                             return <li key={chap.id}>{released ? (
