@@ -75,6 +75,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const loadingRef = React.useRef(false);
     const resultsContainerRef = React.useRef<HTMLDivElement>(null);
     const loadMoreButtonRef = React.useRef<HTMLButtonElement>(null);
+    const [emptyFinalPage, setEmptyFinalPage] = useState(false);
+    const searchEndNotice = React.useRef<HTMLParagraphElement>(null);
     const loadMoreFocusRef = React.useRef<{ tab: 'books' | 'authors'; nextIndex: number } | null>(null);
 
     useEffect(() => { journeyPathRef.current = window.location.href; if (query !== searchQuery) { setQuery(searchQuery); setInputValue(searchQuery); setSearchPasteWarning(false); } }, [searchQuery]);
@@ -94,7 +96,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
         if (q.trim().length < 2) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
-        if (page === 0) loadMoreFocusRef.current = null;
+        if (page === 0) {
+            loadMoreFocusRef.current = null;
+            setEmptyFinalPage(false);
+        }
         const requestId = requestGateRef.current.begin();
         loadingRef.current = true;
         setLoadingPage(page);
@@ -132,6 +137,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             if (page === 0) {
                 setResults(data);
             } else {
+                const nextPage = tab === 'books' ? data.books : tab === 'authors' ? data.authors : undefined;
+                setEmptyFinalPage(!!nextPage && nextPage.items.length === 0
+                    && Number.isSafeInteger(nextPage.page) && Number.isSafeInteger(nextPage.totalPages)
+                    && nextPage.page >= nextPage.totalPages - 1);
                 // Append results for "load more"
                 setResults(prev => ({
                     books: data.books ? {
@@ -239,9 +248,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const cards = resultsContainerRef.current?.querySelectorAll<HTMLElement>(selector);
         const firstNewCard = cards?.[pending.nextIndex];
         if (firstNewCard) { firstNewCard.focus(); return; }
+        if (emptyFinalPage && searchEndNotice.current) { searchEndNotice.current.focus(); return; }
         if (button) { button.focus({ preventScroll: true }); return; }
         resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${pending.tab}"]`)?.focus();
-    }, [isLoading]);
+    }, [isLoading, emptyFinalPage]);
 
     React.useLayoutEffect(() => {
         const retry = searchRetryFocus.current;
@@ -480,6 +490,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             </div>
                         )}
 
+                        {activeTab !== 'all' && emptyFinalPage && !emptyResults && query.trim().length >= 2
+                            && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these search results.</p>}
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
