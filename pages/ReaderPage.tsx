@@ -480,6 +480,8 @@ const CommentDrawer: React.FC<{
     );
 };
 
+const compactPassageCommentCount = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+
 export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, chapterId, currentUser, onUserUpdate }) => {
     const { theme: globalTheme } = useTheme();
     const [initialReaderPreferences] = useState(() => {
@@ -1858,6 +1860,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (domNode.type === 'tag' && ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'pre'].includes(domNode.name)) {
                 const index = blockIndex++;
                 const count = paragraphCommentCount(index);
+                const discussionLabel = count > 0 ? `Open ${count.toLocaleString()} paragraph ${count === 1 ? 'comment' : 'comments'}` : 'Comment on this paragraph';
                 const blockProps = attributesToProps(domNode.attribs);
                 // Set direction on prose itself, not on the surrounding controls.
                 // Existing explicit direction on a paragraph or its authored parent still wins.
@@ -1889,12 +1892,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <><button type="button" className="reader-passage-bookmark" aria-label={`Save passage ${index + 1} or add a private note`} onClick={event => { event.stopPropagation(); setPassageIndex(index); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-4 h-4" /></button><button
                                 onClick={(event) => { event.stopPropagation(); setRevealedCommentIndex(null); openCommentDrawer(index); }}
                                 className={`reader-comment-button absolute top-0 p-2 rounded-full transition-all duration-200 z-20 ${count > 0 ? 'has-comments text-accent bg-accent/10' : 'text-gray-400 hover:text-accent hover:bg-gray-100 dark:hover:bg-dark-surface-alt'}`}
-                                title="Add comment"
-                                aria-label={count > 0 ? `Open ${count} paragraph comments` : 'Comment on this paragraph'}
+                                title={discussionLabel}
+                                aria-label={discussionLabel}
                             >
                                 <div className="relative">
                                     <ChatBubbleLeftIcon className="w-4 h-4" />
-                                    {count > 0 && <span className="absolute -top-2 -right-2 bg-accent text-white text-[10px] font-bold px-1.5 rounded-full min-w-[16px] text-center">{count}</span>}
+                                    {count > 0 && <span className="absolute -top-2 -right-2 bg-accent text-white text-[10px] font-bold px-1.5 rounded-full min-w-[16px] text-center" aria-hidden="true">{count >= 1000 ? compactPassageCommentCount.format(count) : count.toLocaleString()}</span>}
                                 </div>
                             </button></>
                         ) : null}
