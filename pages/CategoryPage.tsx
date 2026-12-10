@@ -68,10 +68,14 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2">by <a href={`/author/${encodeURIComponent(book.author.id)}`} className="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.author.name}</a></p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
-        <StarIcon className="w-4 h-4 text-amber-600 mr-1" />
-        <span>{book.rating}</span>
-        <span className="mx-2">·</span>
-        <span>{book.reviewsCount.toLocaleString()} reviews</span>
+        {book.reviewsCount === 0 ? <span>No ratings yet</span> : <>
+          {Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && <>
+            <StarIcon className="w-4 h-4 text-amber-600 mr-1" aria-hidden="true" />
+            <span>{book.rating}</span>
+            {book.reviewsCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}
+          </>}
+          {book.reviewsCount > 0 && <span>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</span>}
+        </>}
       </div>
       <p className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4">{book.summary}</p>
       <button type="button" tabIndex={-1} onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
