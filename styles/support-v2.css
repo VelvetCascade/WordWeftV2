@@ -168,6 +168,8 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-character-card h4 { font:600 16px/1.4 'WordWeft Serif',serif; }
 .wv-character-card span { font-size:10px; color:#28675e; }
 .wv-character-card p { font-size:12px; color:#636960; line-height:1.8; margin-top:10px; }
+.dark .wv-character-card span { color:var(--ww-teal); }
+.dark .wv-character-card svg { color:var(--ww-brand); }
 .wv-world-list { display:grid; gap:0; margin-top:20px; }
 .wv-world-list > div { padding:16px 0; border-top:1px solid #e2ded6; }
 .wv-world-list h4 { font:600 17px/1.4 'WordWeft Serif',serif; margin-bottom:6px; }
