@@ -2474,7 +2474,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 chapterTitle={chapterDisplayTitle}
                 rating={book.ageRating}
                 warnings={[...(book.contentWarnings || []), ...(chapter.contentWarnings || [])].filter((warning, index, all) => all.indexOf(warning) === index)}
-                note={chapter.disclaimerNote || book.customDisclaimer}
+                storyNote={book.customDisclaimer}
+                chapterNote={chapter.disclaimerNote}
                 onContinue={withKeyboard => {
                     writeOptionalSessionValue(disclaimerKey, 'accepted');
                     setIsDisclaimerOpen(false);
