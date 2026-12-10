@@ -122,6 +122,9 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       if (current === generation.current) {
         const pageItems = mode === 'saved' ? page.items.filter(post => !confirmedRemovals.current.has(post.id)) : page.items;
         const hasNewPosts = pageItems.some(post => !renderedPosts.current.some(existing => existing.id === post.id));
+        if (!hasNewPosts && page.nextCursor === cursor) {
+          throw new Error('The next page of conversations didn’t load. The conversations already here haven’t changed.');
+        }
         const reachedEnd = !page.nextCursor && !hasNewPosts && renderedPosts.current.length > 0;
         setEmptyEnd(reachedEnd);
         if (keyboardTrigger && (hasNewPosts || reachedEnd)) {
