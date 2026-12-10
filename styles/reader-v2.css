@@ -54,6 +54,7 @@
 .ww-story-page.ww-story-v2 .ww-story-art-caption { margin-top: 20px; }
 .ww-story-page.ww-story-v2 .ww-story-art-caption p { font: 400 20px/1.5 'WordWeft Serif', Georgia, serif; color: var(--reading-umber); margin-top: 12px; }
 .ww-story-page.ww-story-v2 .ww-story-genre-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 24px; }
+.ww-story-page.ww-story-v2 .ww-story-genre-tags > a { max-inline-size: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
 .ww-story-page.ww-story-v2 .ww-story-genre-tags > a,
 .ww-story-page.ww-story-v2 .ww-story-genre-tags > span { padding: 7px 10px; font-size: 10px; border-radius: 30px; }
 .ww-story-page.ww-story-v2 .ww-story-genre-tags > a,
