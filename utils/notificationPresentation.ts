@@ -30,7 +30,8 @@ export function groupNotificationDays<T extends {createdAt: string}>(notificatio
     }
     return [...groups].map(([day, items]) => ({day, items}));
 }
-export function notificationAction(type: string): string {
+export function notificationAction(rawType: unknown): string {
+    const type = typeof rawType === 'string' ? rawType : '';
     if (type.startsWith('COMMUNITY_')) return 'View thread';
     if (type.includes('COMMENT') || type.includes('REPLY')) return 'View discussion';
     if (type === 'AUTHOR_NEW_CHAPTER') return 'Read chapter';
