@@ -591,23 +591,36 @@ async function drawQuoteCard(
 
     // --- Book / Chapter info ---
     let infoY = divY + 36;
+    const creditWidth = W - 160;
+    const drawCredit = (text: string, weight: number, initialSize: number, spacing: number, color: string) => {
+        let size = initialSize;
+        const setFont = () => { ctx.font = `${weight} ${size}px "Inter", sans-serif`; };
+        setFont();
+        let lines = wrapText(ctx, text, creditWidth);
+        while (lines.length > 2 && size > 22) {
+            size -= 2;
+            setFont();
+            lines = wrapText(ctx, text, creditWidth);
+        }
+        const visible = lines.slice(0, 2);
+        if (lines.length > 2) {
+            const tail = Array.from(visible[1].trimEnd());
+            while (tail.length && ctx.measureText(tail.join('') + '…').width > creditWidth) tail.pop();
+            visible[1] = tail.join('').trimEnd() + '…';
+        }
+        ctx.fillStyle = color;
+        visible.forEach(line => {
+            ctx.fillText(line, W / 2, infoY);
+            infoY += spacing;
+        });
+    };
     if (chapter) {
-        ctx.font = '600 32px "Inter", sans-serif';
-        ctx.fillStyle = t.subtext;
-        ctx.fillText(chapter.title, W / 2, infoY);
-        infoY += 42;
-        ctx.font = '500 28px "Inter", sans-serif';
-        ctx.fillText(`from "${book.title}"`, W / 2, infoY);
-        infoY += 38;
+        drawCredit(chapter.title, 600, 32, 42, t.subtext);
+        drawCredit(`from "${book.title}"`, 500, 28, 38, t.subtext);
     } else {
-        ctx.font = '600 34px "Inter", sans-serif';
-        ctx.fillStyle = t.text;
-        ctx.fillText(book.title, W / 2, infoY);
-        infoY += 42;
+        drawCredit(book.title, 600, 34, 42, t.text);
     }
-    ctx.font = '500 28px "Inter", sans-serif';
-    ctx.fillStyle = t.subtext;
-    ctx.fillText(`by ${book.author?.name || 'Unknown Author'}`, W / 2, infoY);
+    drawCredit(`by ${book.author?.name || 'Unknown Author'}`, 500, 28, 35, t.subtext);
 
     // --- Footer branding ---
     const brandText = 'WORDWEFT';
