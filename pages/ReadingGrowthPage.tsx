@@ -345,7 +345,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
-                        const earlierSubmitted = currentUser && (timing === 'ended' || (open && eligible.length > 0))
+                        const earlierSubmitted = currentUser && (timing === 'ended' || (open && (eligible.length > 0 || receipt)))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
                         return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 tabIndex={-1} data-event-recovery-target ref={node => {
