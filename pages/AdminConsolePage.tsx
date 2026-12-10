@@ -63,7 +63,13 @@ const Metric = ({ label, value, detail }: { label: string; value: number; detail
 );
 
 function Overview({ data, navigate }: { data: AdminOverview; navigate: (section: Section) => void }) {
-  const maximum = Math.max(1, ...data.activity.map(item => Math.max(item.signups, item.stories)));
+  const rawActivity = Array.isArray(data.activity) ? data.activity : null;
+  const activity = rawActivity?.filter(item =>
+    item && typeof item.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.day)
+    && recordedDate(item.day + 'T12:00:00')
+    && Number.isSafeInteger(item.signups) && item.signups >= 0
+    && Number.isSafeInteger(item.stories) && item.stories >= 0) ?? [];
+  const maximum = activity.reduce((max, item) => Math.max(max, item.signups, item.stories), 1);
   return <>
     <div className="ac-metrics">
       <Metric label="Total members" value={data.users} detail={`+${number(data.newUsers7d)} in the last 7 days`} />
@@ -76,16 +82,19 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
     <div className="ac-panels">
       <section className="ac-panel ac-activity">
         <div className="ac-panel-heading"><div><span className="ac-kicker">Last seven days</span><h2>Platform activity</h2></div><Activity size={19} /></div>
-        <div className="ac-chart-legend"><span><i className="ac-dot signups" /> Signups</span><span><i className="ac-dot stories" /> New stories</span></div>
-        <div className="ac-chart" role="img" aria-label={data.activity.map(item => `${item.day}: ${item.signups} signups, ${item.stories} stories`).join('; ')}>
-          {data.activity.map(item => <div className="ac-chart-day" key={item.day}>
-            <div className="ac-chart-bars">
-              <div className="ac-bar signups" style={{ height: `${Math.max(3, item.signups / maximum * 100)}%` }} title={`${item.signups} signups`} />
-              <div className="ac-bar stories" style={{ height: `${Math.max(3, item.stories / maximum * 100)}%` }} title={`${item.stories} stories`} />
-            </div>
-            <span>{new Date(item.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })}</span>
-          </div>)}
-        </div>
+        {activity.length === 0 ? <p className="ac-muted" role="status">{rawActivity?.length === 0 ? 'No daily activity has been recorded.' : 'Activity chart unavailable.'}</p> : <>
+          <div className="ac-chart-legend"><span><i className="ac-dot signups" /> Signups</span><span><i className="ac-dot stories" /> New stories</span></div>
+          {rawActivity && activity.length < rawActivity.length && <p className="ac-muted">Some days could not be shown.</p>}
+          <div className="ac-chart" role="img" aria-label={activity.map(item => `${item.day}: ${item.signups} signups, ${item.stories} stories`).join('; ')}>
+            {activity.map(item => <div className="ac-chart-day" key={item.day}>
+              <div className="ac-chart-bars">
+                <div className="ac-bar signups" style={{ height: `${item.signups === 0 ? 0 : Math.max(3, item.signups / maximum * 100)}%`, minHeight: item.signups === 0 ? 0 : undefined }} title={`${item.signups} signups`} />
+                <div className="ac-bar stories" style={{ height: `${item.stories === 0 ? 0 : Math.max(3, item.stories / maximum * 100)}%`, minHeight: item.stories === 0 ? 0 : undefined }} title={`${item.stories} stories`} />
+              </div>
+              <span>{recordedDate(item.day + 'T12:00:00')?.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+            </div>)}
+          </div>
+        </>}
       </section>
       <section className="ac-panel">
         <div className="ac-panel-heading"><div><span className="ac-kicker">Action required</span><h2>Review queue</h2></div><ClipboardList size={19} /></div>
