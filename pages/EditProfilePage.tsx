@@ -351,6 +351,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
 
   const passwordFormRef = useRef<HTMLFormElement>(null);
+  const passwordSubmitRef = useRef<HTMLButtonElement>(null);
   function showPasswordFieldError(field: 'currentPassword' | 'newPassword' | 'confirmPassword', message: string) {
     setPasswordFieldError({ field, message });
     passwordFormRef.current?.querySelector<HTMLInputElement>(`#${field}`)?.focus();
@@ -387,6 +388,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }
 
     try {
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement && passwordFormRef.current?.contains(active)) {
+        passwordSubmitRef.current?.focus({ preventScroll: true });
+      }
       setIsPasswordSaving(true);
       await onChangePassword(currentPassword, newPassword);
       setPasswordSuccess("Password updated successfully!");
@@ -811,9 +816,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <div className="flex flex-col items-end gap-2">
               {isPasswordSaving && <p className="text-sm text-text-muted dark:text-dark-text-muted" role="status">Updating your password. The fields will unlock if it doesn’t go through.</p>}
               <button
+                ref={passwordSubmitRef}
                 type="submit"
-                disabled={isPasswordSaving}
-                className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-disabled={isPasswordSaving || undefined}
+                aria-busy={isPasswordSaving || undefined}
+                className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors aria-disabled:opacity-50 aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {isPasswordSaving ? 'Updating…' : 'Update Password'}
               </button>
