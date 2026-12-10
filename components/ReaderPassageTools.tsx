@@ -61,6 +61,7 @@ export const ReaderPassageTools: React.FC<{
     const [note, setNote] = useState('');
     const [query, setQuery] = useState('');
     const [findPage, setFindPage] = useState(0);
+    const findInputRef = useRef<HTMLInputElement>(null);
     const findResultsRef = useRef<HTMLDivElement>(null);
     const [loadError, setLoadError] = useState(false);
     const [error, setError] = useState('');
@@ -222,7 +223,10 @@ export const ReaderPassageTools: React.FC<{
     return <div className="reader-tools-overlay" onClick={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
         <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
             <header><div><span className="ww-page-eyebrow">Your reading space</span><h2 id="passage-tools-title">Passages & find</h2></div><button type="button" onClick={onClose} disabled={busy} aria-label="Close passage tools"><XMarkIcon className="w-5 h-5" /></button></header>
-            <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><input id="reader-find" aria-describedby={isPreview ? 'reader-find-preview-help' : undefined} type="search" value={query} onChange={event => { setQuery(event.target.value); setFindPage(0); }} placeholder="A name, phrase, or word" />
+            <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2">
+                <input ref={findInputRef} id="reader-find" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={isPreview ? 'reader-find-preview-help' : undefined} type="search" value={query} onChange={event => { setQuery(event.target.value); setFindPage(0); }} placeholder="A name, phrase, or word" />
+                {query.length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { setQuery(''); setFindPage(0); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
+            </div>
             {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
             {query.trim() && <>
                 <p role="status">
