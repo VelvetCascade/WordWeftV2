@@ -393,7 +393,7 @@ const CommentDrawer: React.FC<{
                     <button ref={discussionCloseButton} className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
-                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length})</button>)}</nav>
+                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{commentsConfirmed ? ` (${discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length.toLocaleString()})` : ''}</button>)}</nav>
                 <div ref={discussionResultsRef} tabIndex={-1} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                     {paragraphText && (
                         <div className="reader-passage-context p-3 rounded-lg border-l-4 text-sm italic mb-6">
