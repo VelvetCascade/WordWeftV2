@@ -37,3 +37,9 @@ export function notificationAction(type: string): string {
     if (type === 'NEW_FOLLOWER') return 'View profile';
     return 'View story';
 }
+
+export const notificationEntityId = (value: unknown): string | undefined =>
+    typeof value === 'string' && value.trim() ? value : undefined;
+
+export const notificationDestinationExpected = (type: string): boolean =>
+    ['NEW_FOLLOWER', 'NEW_COMMENT', 'COMMENT_REPLY', 'AUTHOR_NEW_CHAPTER', 'AUTHOR_NEW_STORY', 'BOOK_UPDATE'].includes(type);
