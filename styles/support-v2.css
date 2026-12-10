@@ -316,8 +316,9 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 .wv-event-card { border:1px solid var(--support-line); border-radius:10px; background:#fff; overflow:hidden; }
 .wv-event-card > header { padding:30px; }
 .wv-event-meta { display:flex; gap:15px; flex-wrap:wrap; align-items:center; font-size:11px; color:#636960; }
+.wv-event-meta > span { min-width:0; overflow-wrap:anywhere; }
 .wv-event-meta > span:first-child { color:#6b432f; background:#f2eee7; padding:5px 10px; border-radius:5px; }
-.wv-event-card h3 { font:600 30px/1.3 'WordWeft Serif',serif; margin:20px 0 16px; }
+.wv-event-card h3 { overflow-wrap:anywhere; font:600 30px/1.3 'WordWeft Serif',serif; margin:20px 0 16px; }
 .wv-event-card blockquote { overflow-wrap:anywhere; font:400 22px/1.6 'WordWeft Serif',serif; border-left:2px solid #b88a43; padding-left:18px; margin:16px 0; }
 .wv-event-card header > p { overflow-wrap:anywhere; font-size:14px; color:#636960; line-height:1.8; max-width:880px; }
 .wv-event-stories { padding:24px 30px; border-top:1px solid var(--support-line); }
