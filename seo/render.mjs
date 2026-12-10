@@ -76,9 +76,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
   const error = (status, title, message) => {
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter'].includes(route.kind);
-    const retryPath = canRetry ? route.path + (route.page > 1 ? `?page=${route.page}` : '') : '';
-    const retryLink = retryPath ? `<p><a class="seo-cta" href="${h(retryPath)}">Try again</a></p>` : '';
-    return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${retryLink}<a href="/category">Browse stories</a>`), { noindex: true, persistNoindex: noindex }) };
+    const invalidCatalogPage = status === 404 && route.kind === 'catalog' && route.page === 0;
+    const actionPath = canRetry ? route.path + (route.page > 1 ? `?page=${route.page}` : '') : invalidCatalogPage ? route.path : '';
+    const actionLabel = invalidCatalogPage ? 'Go to first page' : 'Try again';
+    const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${actionLabel}</a></p>` : '';
+    return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}<a href="/category">Browse stories</a>`), { noindex: true, persistNoindex: noindex }) };
   };
   if (!['http:', 'https:'].includes(url.protocol)) return error(404, 'Page not found', 'This address is unavailable.');
   if (host === 'wordweftstudio.com') return redirect(SITE_ORIGIN + url.pathname + url.search);
@@ -102,6 +104,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (!entries?.length) return error(404, 'Sitemap not found', 'This sitemap page does not exist.');
       return { status: 200, headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' }, body: xml(entries) };
     }
+    if (route.kind === 'catalog' && route.page === 0) return error(404, 'This catalogue page number is invalid.', 'Open the first page to browse this collection.');
     if (route.kind === 'missing' || route.page === 0) return error(404, 'Page not found', 'This page is unavailable.');
     if (route.kind === 'static' && route.path === '/' && renderHome) {
       let groups = { stories: [], novels: [], poems: [] };
