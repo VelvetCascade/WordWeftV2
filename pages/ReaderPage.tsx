@@ -2211,12 +2211,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                 className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer"
                                             />
                                         </a>
-                                        <div className="flex-1">
-                                            <div className="flex items-baseline justify-between">
-                                                <h4 className="reader-discussion-author font-sans font-bold">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-baseline justify-between gap-2">
+                                                <h4 className="reader-discussion-author min-w-0 [overflow-wrap:anywhere] font-sans font-bold">
                                                     <a href={`/author/${encodeURIComponent(comment.user.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{comment.user.name}</a>
                                                 </h4>
-                                                <span className="reader-discussion-date text-xs">{readerCommentDate(comment.createdAt)}</span>
+                                                <span className="reader-discussion-date shrink-0 text-xs">{readerCommentDate(comment.createdAt)}</span>
                                             </div>
 
                                             {comment.paragraphIndex !== null && (
@@ -2243,7 +2243,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                             {unavailableDiscussionPassage?.bookId === book.id && unavailableDiscussionPassage.chapterId === chapter.id && unavailableDiscussionPassage.commentId === comment.id && (
                                                 <p role="alert" className="reader-thread-error">This passage is no longer available. You can still open its discussion below.</p>
                                             )}
-                                            <p dir="auto" className="reader-discussion-copy mt-2 leading-relaxed text-start">{comment.content}</p>
+                                            <p dir="auto" className="reader-discussion-copy mt-2 [overflow-wrap:anywhere] leading-relaxed text-start">{comment.content}</p>
 
                                             {comments.filter(r => r.parentId === comment.id).length > 0 && (
                                                 <div className="reader-discussion-replies mt-3 text-xs font-semibold flex items-center gap-1">
