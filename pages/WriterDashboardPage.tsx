@@ -60,7 +60,8 @@ const storyShelfState = (ownerId: string): { filter: StoryStatusFilter; search: 
         search: typeof saved.search === 'string' ? saved.search : '',
     };
 };
-const normalizeStorySearch = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase();
+// Ignore Latin accents without collapsing distinct spellings in other scripts.
+const normalizeStorySearch = (text: string) => text.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
 const studioPath = (book: Book) => `/write/book/${book.id}/manage`;
 const editPath = (book: Book, chapter?: Chapter) => `/write/book/${book.id}/chapter/${chapter?.id || 'new'}/edit`;
 
