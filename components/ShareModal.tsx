@@ -564,6 +564,10 @@ async function drawQuoteCard(
     ctx.fillText('\u201C', W / 2, 65);
 
     // --- Quote text ---
+    const firstLetter = quoteText.match(/\p{Letter}/u)?.[0] ?? '';
+    const rtlQuote = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u.test(firstLetter);
+    ctx.save();
+    ctx.direction = rtlQuote ? 'rtl' : 'ltr';
     const maxQuoteLines = 7;
     const quoteWidth = W - 200;
     let quoteFontSize = 46;
@@ -589,6 +593,8 @@ async function drawQuoteCard(
     displayedQuote.forEach((line, i) => {
         ctx.fillText(line, W / 2, quoteStartY + i * lineHeight);
     });
+
+    ctx.restore();
 
     // --- Divider line ---
     const divY = quoteStartY + displayedQuote.length * lineHeight + 44;
