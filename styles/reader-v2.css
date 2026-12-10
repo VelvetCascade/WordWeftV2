@@ -48,6 +48,7 @@
 .ww-story-page.ww-story-v2 .ww-story-report { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
 .ww-story-page.ww-story-v2 .ww-story-back { min-height: 44px; color: var(--reading-muted); font-size: 12px; }
 .ww-story-page.ww-story-v2 .ww-story-breadcrumb { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--reading-muted); font-size: 11px; margin: 0 0 30px; }
+.ww-story-page.ww-story-v2 .ww-story-breadcrumb > :is(a, span) { max-inline-size: 100%; overflow-wrap: anywhere; }
 .ww-story-page.ww-story-v2 .ww-story-breadcrumb a:hover { color: var(--reading-umber); }
 .ww-story-page.ww-story-v2 .ww-story-hero-v2 { display: grid; grid-template-columns: 230px minmax(0, 1fr) 330px; gap: 32px; align-items: start; margin-bottom: 54px; }
 .ww-story-page.ww-story-v2 .ww-story-art { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px !important; box-shadow: none !important; }
