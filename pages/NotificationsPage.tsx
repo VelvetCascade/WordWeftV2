@@ -7,7 +7,7 @@ import { communityNotificationPostTarget } from '../utils/community';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
@@ -90,21 +90,22 @@ const getTypeCategory = (type: string): string => {
 
 const getNotificationTarget = (n: AppNotification): Page | null => {
     const communityTarget = communityNotificationPostTarget(n);
+    const entityId = notificationEntityId(n.entityId);
     if (communityTarget) return communityTarget;
     switch (n.type) {
         case 'NEW_FOLLOWER':
-            return { name: 'author', authorId: n.entityId };
+            return entityId ? { name: 'author', authorId: entityId } : null;
         case 'NEW_COMMENT':
         case 'COMMENT_REPLY':
         case 'AUTHOR_NEW_CHAPTER': {
-            const bookId = n.metadata?.bookId;
+            const bookId = notificationEntityId(n.metadata?.bookId);
             if (!bookId) return null;
-            const chapterId = n.metadata?.chapterId || (n.entityType === 'CHAPTER' || n.type === 'AUTHOR_NEW_CHAPTER' ? n.entityId : '');
+            const chapterId = notificationEntityId(n.metadata?.chapterId) || (n.entityType === 'CHAPTER' || n.type === 'AUTHOR_NEW_CHAPTER' ? entityId : undefined);
             return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
         }
         case 'AUTHOR_NEW_STORY':
         case 'BOOK_UPDATE':
-            return { name: 'book-details', bookId: n.entityId };
+            return entityId ? { name: 'book-details', bookId: entityId } : null;
         default:
             return null;
     }
@@ -469,7 +470,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                         </p>
                                     )}
                                     <NotificationTimestamp value={n.createdAt} />
-                                    {target ? <span className="ww-notification-action">{notificationAction(n.type)} →</span> : !n.read && <span className="ww-notification-action">Mark as read</span>}
+                                    {target ? <span className="ww-notification-action">{notificationAction(n.type)} →</span> : <>
+                                        {notificationDestinationExpected(n.type) && <span className="ww-notification-time block">Destination unavailable</span>}
+                                        {!n.read && <span className="ww-notification-action">Mark as read</span>}
+                                    </>}
                                 </div>
                                 {/* Unread dot */}
                                 {!n.read && (
