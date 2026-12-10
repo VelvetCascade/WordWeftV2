@@ -33,6 +33,9 @@ function readSeenStories(key: string): string[] {
 
 const isHookLikeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const openingGenres = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((genre): genre is string => typeof genre === 'string' && genre.trim().length > 0) : [];
+
 const hookOpeningKey = (opening: Pick<HookCard, 'bookId' | 'chapterId'>) => JSON.stringify([opening.bookId, opening.chapterId]);
 
 const sameTaste = (left: string[], right: string[]) => left.length === right.length && left.every(genre => right.includes(genre));
@@ -159,6 +162,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         });
         return () => cancelAnimationFrame(frame);
     }, [current, loading, viewerId]);
+    const matchedOpeningGenres = openingGenres(current?.matchedGenres);
+    const previewOpeningGenres = openingGenres(current?.genres).slice(0, 3);
     const openingLikeCount = current && isHookLikeCount(current.likesCount) ? current.likesCount.toLocaleString() : null;
     const openingReadingTime = current && Number.isFinite(current.readingMinutes) && current.readingMinutes >= 0
         ? `${current.readingMinutes.toLocaleString()} min chapter` : 'Reading time unavailable';
@@ -506,9 +511,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <div className="wv-hook-reading">
                         <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{current.chapterTitle}</span><span>{openingReadingTime}</span></div>
                         <h2>{current.title}</h2><a className="wv-hook-author" href={`/author/${current.authorId}`}>by {current.authorName}</a></div>
-                        {current.matchedGenres.length > 0 && <p className="wv-hook-match">Matched to {current.matchedGenres.join(' + ')}</p>}
+                        {matchedOpeningGenres.length > 0 && <p className="wv-hook-match">Matched to {matchedOpeningGenres.join(' + ')}</p>}
                         <HookExcerpt key={currentOpeningKey} text={current.excerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
-                        <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={liked.has(currentOpeningKey)} aria-label={liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={openingLikeCount === null ? 'Like total unavailable' : `${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {openingLikeCount ?? (liked.has(currentOpeningKey) ? 'Liked' : 'Like')}{currentLikePending && <span>Saving…</span>}</button></div>
+                        <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{previewOpeningGenres.map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={liked.has(currentOpeningKey)} aria-label={liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={openingLikeCount === null ? 'Like total unavailable' : `${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {openingLikeCount ?? (liked.has(currentOpeningKey) ? 'Liked' : 'Like')}{currentLikePending && <span>Saving…</span>}</button></div>
                             {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p className="wv-error" role="alert">{reactionError.message}</p>}
                             <div className="wv-hook-actions"><button type="button" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) restoreOpeningFocus.current = event.currentTarget;
