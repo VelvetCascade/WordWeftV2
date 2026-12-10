@@ -14,8 +14,11 @@ const isChallengeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const hasJoinedChallenge = (challenge: ReadingChallenge) => challenge.joined === true || challenge.completed === true;
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
-    const unit = challenge.metric === 'minutes' ? 'estimated reading minute' : challenge.metric === 'chapters' ? 'chapter' : 'book';
-    const quantity = (value: number) => `${value.toLocaleString()} ${value === 1 ? unit : unit + 's'}`;
+    const unit = challenge.metric === 'minutes' ? 'estimated reading minute'
+        : challenge.metric === 'chapters' ? 'chapter' : challenge.metric === 'books' ? 'book' : null;
+    const quantity = (value: number) => unit
+        ? `${value.toLocaleString()} ${value === 1 ? unit : unit + 's'}`
+        : `${value.toLocaleString()} · Unit unavailable`;
     const goal = isChallengeCount(challenge.target) && challenge.target > 0 ? quantity(challenge.target) : null;
     if (!hasJoinedChallenge(challenge)) return goal ? `Goal: ${goal}` : 'Goal unavailable';
     if (!isChallengeCount(challenge.progress)) return goal ? `Progress unavailable · Goal: ${goal}` : 'Progress and goal unavailable';
@@ -385,7 +388,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const percent = challenge.progressPercent;
                         const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100;
                         return <article key={challenge.id} className="wv-challenge-card">
-                        <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
+                        <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
                         }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3><p>{challenge.metric === 'minutes'
