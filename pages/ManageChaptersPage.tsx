@@ -446,9 +446,11 @@ const ConfirmDialog: React.FC<{
                 <div className="sticky bottom-0 z-10 flex justify-end gap-3 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface">
                     <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">{cancelLabel}</button>
                     <button
-                        onClick={onConfirm}
-                        disabled={isProcessing}
-                        className={`min-w-28 rounded-lg px-4 py-2 text-sm font-bold text-white transition-colors disabled:cursor-wait disabled:opacity-70 ${
+                        type="button"
+                        onClick={() => { if (!isProcessing) onConfirm(); }}
+                        aria-disabled={isProcessing || undefined}
+                        aria-busy={isProcessing || undefined}
+                        className={`min-w-28 rounded-lg px-4 py-2 text-sm font-bold text-white transition-colors aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
                             tone === 'primary'
                                 ? 'bg-primary hover:bg-primary/90'
                                 : tone === 'warning'
