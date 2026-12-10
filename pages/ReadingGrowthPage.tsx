@@ -297,7 +297,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         setJoinErrors(previous => ({ ...previous, [challengeId]: '' }));
         try {
             const updated = await api.joinReadingChallenge(challengeId);
-            if (!updated.joined && keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
+            if (updated?.id !== challengeId || updated.joined !== true) {
+                if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
+                setJoinErrors(previous => ({ ...previous, [challengeId]: 'WordWeft couldn’t confirm you joined. You can try again.' }));
+                return;
+            }
             setChallenges(previous => previous.map(item => item.id === updated.id ? updated : item));
         } catch {
             if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
