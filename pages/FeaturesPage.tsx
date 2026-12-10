@@ -4,6 +4,7 @@ import { Footer } from '../components/Footer';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { WritingDemoModal } from '../components/WritingDemoModal';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/support-v2.css';
 
 const atmospheres = [
@@ -121,15 +122,30 @@ const SearchDemo = () => {
 
 const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2 id={`feature-${id}-heading`} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
 
+const featureLinks = [['reader', 'Reading'], ['worldbuilding', 'Writing'], ['characters', 'Characters'], ['spoiler', 'Spoilers'], ['mood', 'Atmosphere'], ['search', 'Search']] as const;
+
 export const FeaturesPage: React.FC = () => {
     const [demoOpen, setDemoOpen] = useState(false);
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'features_view'); }, []);
+    useEffect(() => {
+        const fragment = window.location.hash.slice(1);
+        if (!featureLinks.some(([id]) => id === fragment) || isCurrentHistoryTraversal()) return;
+        const frame = requestAnimationFrame(() => {
+            if (window.location.hash !== `#${fragment}`) return;
+            const section = document.getElementById(fragment);
+            const heading = document.getElementById(`feature-${fragment}-heading`);
+            if (!section || !heading) return;
+            const top = heading.getBoundingClientRect().top;
+            if (top < 65 || top > window.innerHeight - 80) section.scrollIntoView({ block: 'start', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, []);
     return <div className="wv-support wv-features">
         <WritingDemoModal isOpen={demoOpen} onClose={() => setDemoOpen(false)} onStartWriting={() => { setDemoOpen(false); window.location.hash = '/write'; }} />
         <main className="wv-support-shell">
             <header className="wv-feature-hero"><div className="wv-pagehead"><p className="wv-eyebrow">Read. Write. Return.</p><h1>Stories worth reading.<br />Tools for making yours.</h1><p className="wv-lead">Discover original fiction, follow writers, and draft your own work with chapters, characters and notes in one place.</p><div className="wv-actions"><button type="button" onClick={() => setDemoOpen(true)} className="wv-button wv-button-primary"><PenLine size={17} /> See the writing workspace</button><a href="/category" className="wv-button"><BookOpen size={17} /> Browse stories</a></div><p className="wv-feature-note">Free to begin. You keep ownership of your work.</p></div><img src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-feature-art" /></header>
-            <nav className="wv-feature-nav" aria-label="Explore features">{[['reader', 'Reading'], ['worldbuilding', 'Writing'], ['characters', 'Characters'], ['spoiler', 'Spoilers'], ['mood', 'Atmosphere'], ['search', 'Search']].map(([id, label]) => <a href={`#${id}`} key={id} onClick={event => {
+            <nav className="wv-feature-nav" aria-label="Explore features">{featureLinks.map(([id, label]) => <a href={`#${id}`} key={id} onClick={event => {
                 if (event.detail !== 0 || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                 requestAnimationFrame(() => {
                     if (window.location.hash === `#${id}`) document.getElementById(`feature-${id}-heading`)?.focus({ preventScroll: true });
