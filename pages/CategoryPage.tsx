@@ -104,6 +104,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [draftGenreSearch, setDraftGenreSearch] = useState('');
   const [libraryQuery, setLibraryQuery] = useState(journey.libraryQuery);
   const composingLibrarySearch = useRef(false);
+  const librarySearchInput = useRef<HTMLInputElement>(null);
   const composingLibraryEnter = useRef(false);
   const composingLibraryTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(composingLibraryTimer.current), []);
@@ -344,6 +345,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     if (composingLibrarySearch.current || composingLibraryEnter.current) return;
     if (libraryQuery.trim().length < 2) {
       setLibrarySearchError('Enter at least two characters to search.');
+      librarySearchInput.current?.focus();
       return;
     }
     setLibrarySearchError('');
@@ -407,7 +409,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         <div className="ww-library-discovery">
           <form onSubmit={handleLibrarySearch} className="ww-library-search">
             <SearchIcon className="w-5 h-5" />
-            <input value={libraryQuery} enterKeyHint="search"
+            <input ref={librarySearchInput} value={libraryQuery} enterKeyHint="search" aria-invalid={!!librarySearchError || undefined}
               onCompositionStart={() => { composingLibrarySearch.current = true; }}
               onCompositionEnd={() => { composingLibrarySearch.current = false; }}
               onKeyDown={event => {
