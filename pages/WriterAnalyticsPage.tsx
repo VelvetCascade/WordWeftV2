@@ -151,7 +151,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return () => { active = false; };
     }, [selectedBookId, refreshKey]);
 
-    const trend = useMemo(() => normalizeDailyTrend(analytics.dailyTrend, 14), [analytics.dailyTrend]);
+    const trendAvailable = Array.isArray(analytics.dailyTrend) && analytics.dailyTrend.every(point =>
+        point && typeof point.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(point.date)
+        && Number.isFinite(Date.parse(`${point.date}T00:00:00Z`)) && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views));
+    const trend = useMemo(() => trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [], [analytics.dailyTrend, trendAvailable]);
     const trendSpansYears = trend[0]?.date.slice(0, 4) !== trend[trend.length - 1]?.date.slice(0, 4);
     const lastChapterNumberByBook = useMemo(() => {
         const finalChapters = new Map<string, number>();
@@ -168,7 +171,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const releasesByDate = useMemo(() => {
         const releases = new Map<string, string[]>();
         const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
-        analytics.releaseMarkers.forEach(marker => {
+        (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
+            if (!marker) return;
             const stamp = typeof marker.publishedAt === 'string' ? marker.publishedAt.trim() : '';
             if (!stamp) return;
             // Unqualified analytics timestamps already represent UTC.
@@ -291,8 +295,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     <section className="ww-analytics-panel ww-trend-panel">
                         <div className="ww-analytics-panel-head">
                             <div><span>Last 14 days · UTC</span><h2>Reader momentum</h2></div>
-                            <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>
+                            {trendAvailable && <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>}
                         </div>
+                        {trendAvailable ? <>
                         <div className="ww-trend-chart-frame">
                         <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value}>{value.toLocaleString()}</span>)}</div>
                         <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${formatCountLabel(trendViewCount, 'chapter view')}. Daily values are in the table below.`}>
@@ -331,6 +336,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         {!trend.some(point => point.readers > 0 || point.views > 0) && (
                             <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last 14 days.</p>
                         )}
+                        </> : <p className="ww-analytics-honest-empty" role="status">Daily reader activity unavailable. Other statistics are still shown.</p>}
                     </section>
 
                     <div className="ww-analytics-grid">
