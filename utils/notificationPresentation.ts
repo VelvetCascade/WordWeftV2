@@ -1,5 +1,3 @@
-import type { AppNotification } from '../types';
-
 /** Show the recorded time rather than claiming a future-dated notice happened just now. */
 export function futureNotificationTime(date: Date, now = Date.now()): string | null {
     return date.getTime() > now + 60_000
@@ -8,10 +6,12 @@ export function futureNotificationTime(date: Date, now = Date.now()): string | n
 }
 
 /** Older notifications include the actor in the message; newer ones send it as metadata. */
-export function notificationCopy(notification: Pick<AppNotification, 'message' | 'metadata'>) {
-    const actor = notification.metadata?.actorName?.trim() || '';
-    const message = notification.message?.trim() || '';
-    const alreadyNamed = actor && message.toLocaleLowerCase().startsWith(`${actor.toLocaleLowerCase()} `);
+export function notificationCopy(notification: { message?: unknown; metadata?: { actorName?: unknown } | null }) {
+    const rawActor = notification.metadata?.actorName;
+    const actor = typeof rawActor === 'string' ? rawActor.trim() : '';
+    const text = typeof notification.message === 'string' ? notification.message.trim() : '';
+    const message = text || 'Notification details unavailable';
+    const alreadyNamed = actor && text.toLocaleLowerCase().startsWith(`${actor.toLocaleLowerCase()} `);
     return { actor, message: alreadyNamed ? message.slice(actor.length).trimStart() : message };
 }
 
