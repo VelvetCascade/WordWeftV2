@@ -103,7 +103,7 @@ html .reader-experience.reader-v2 .reader-conversation-rail { right: 24px; width
   .reader-outline-rail nav { overflow-y: auto; min-height: 0; flex: 1; }
   .reader-outline-rail nav :is(a, button) { display: block; width: 100%; text-align: left; padding: 12px 8px; min-height: 64px; border-radius: 6px; color: var(--reader-copy); }
   .reader-outline-rail nav :is(a, button) span { display: block; font-size: 10px; color: var(--reader-muted); }
-  .reader-outline-rail nav :is(a, button) strong { display: block; font-size: 13px; font-weight: 500; margin-top: 4px; }
+  .reader-outline-rail nav :is(a, button) strong { display: block; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; margin-top: 4px; }
   .reader-outline-rail nav :is(a, button):hover, .reader-outline-rail nav :is(a, button)[aria-current=page] { background: var(--reader-accent-soft); color: var(--reader-accent); }
   .reader-outline-rail nav a:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: 3px; }
   .reader-outline-rail nav button:disabled { opacity: .5; cursor: not-allowed; }
