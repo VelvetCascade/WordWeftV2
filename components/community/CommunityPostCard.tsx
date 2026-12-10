@@ -88,6 +88,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       else onUpdate(updated, reactionCommentCount);
     } catch (err) { onUpdate(post, reactionCommentCount); setError(communityError(err)); } finally { setPending(false); }
   };
+  const [pendingVoteId, setPendingVoteId] = useState<string | null>(null);
   const voteSummary = useRef<HTMLElement>(null);
   const keyboardVoteTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -98,7 +99,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   }, [post.votedOptionId]);
   const vote = async (optionId: string, keyboardTrigger: HTMLButtonElement | null) => {
     if (!requireAuth() || pending) return;
-    setPending(true); setError('');
+    setPending(true); setPendingVoteId(optionId); setError('');
     try {
       const updated = await api.vote(post.id, optionId);
       if (!updated || updated.id !== post.id || updated.votedOptionId !== optionId
@@ -108,7 +109,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       }
       keyboardVoteTrigger.current = keyboardTrigger;
       onUpdate(updated);
-    } catch (err) { setError(communityError(err)); } finally { setPending(false); }
+    } catch (err) { setError(communityError(err)); } finally { setPendingVoteId(null); setPending(false); }
   };
   const [manualShareUrl, setManualShareUrl] = useState('');
   const manualShareLink = useRef<HTMLInputElement>(null);
@@ -191,7 +192,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
             <span>{option.text}{post.votedOptionId === option.id && <Check size={15} aria-label="Your vote" />}</span>
             <strong>{percentageLabel === null ? <small>{optionCount === null ? 'Votes unavailable' : pollCountLabel(optionCount)}</small>
               : <>{percentageLabel} <small>({optionCount?.toLocaleString()})</small></>}</strong>
-          </div> : <button key={option.id} className="community-poll-option" disabled={pending || own || post.locked} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}>{option.text}</button>;
+          </div> : <button key={option.id} className="community-poll-option aria-disabled:opacity-70" disabled={own || post.locked || (pending && pendingVoteId !== option.id)} aria-disabled={pendingVoteId === option.id || undefined} aria-busy={pendingVoteId === option.id || undefined} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}>{option.text}</button>;
         })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? `${isPollCount(post.voteCount) ? pollCountLabel(post.voteCount) : 'Vote total unavailable'}${post.votedOptionId ? ` · Your vote: ${post.pollOptions.find(option => option.id === post.votedOptionId)?.text || 'Recorded'}` : ' · Results'}` : post.locked ? 'Voting is closed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
       {active && <footer className="community-post-actions"><button aria-label={post.liked ? 'Unlike post' : 'Like post'} aria-pressed={post.liked} disabled={pending || own} onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /><span>{post.likeCount}</span></button>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{post.commentCount} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></span> : <a href={detail ? '#community-conversation' : href} onClick={detail ? event => {
