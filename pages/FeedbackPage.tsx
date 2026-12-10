@@ -25,6 +25,8 @@ const Options: React.FC<{ name: string; choices: Array<[string, string]>; value:
 const CheckOption: React.FC<{ label: string; checked: boolean; onChange: (value: boolean) => void }> = ({ label, checked, onChange }) => <label className={`wv-feedback-check ${checked ? 'is-selected' : ''}`}><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} /><span>{label}</span></label>;
 const Group: React.FC<{ number: number; title: string; subtitle?: string; children: React.ReactNode }> = ({ number, title, subtitle, children }) => <fieldset className="wv-feedback-group"><legend><span>{String(number).padStart(2, '0')}</span>{title}</legend>{subtitle && <p className="wv-hint">{subtitle}</p>}<div className="wv-feedback-group-fields">{children}</div></fieldset>;
 
+const ideaKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
+
 const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; input: string; setInput: (value: string) => void; missingIdea: boolean }> = ({ tags, onChange, input, setInput, missingIdea }) => {
     const [alreadyAdded, setAlreadyAdded] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -36,7 +38,7 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         }
         onChange(tags.filter(item => item !== tag));
     };
-    const matchesExistingTag = tags.some(tag => tag.toLowerCase() === input.trim().toLowerCase());
+    const matchesExistingTag = tags.some(tag => ideaKey(tag) === ideaKey(input));
     const add = (returnToInput = false) => {
         const value = input.trim();
         if (!value) return;
@@ -167,7 +169,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
         event.preventDefault();
         if (isSubmitting || (receiptKey && feedbackReceipts.get(receiptKey) === 'pending')) return;
         const typedIdea = featureIdea.trim();
-        if (typedIdea && !missingFeatures.some(idea => idea.toLowerCase() === typedIdea.toLowerCase())) {
+        if (typedIdea && !missingFeatures.some(idea => ideaKey(idea) === ideaKey(typedIdea))) {
             setMissingIdea(true);
             const field = document.getElementById('feedback-feature');
             field?.focus({ preventScroll: true });
