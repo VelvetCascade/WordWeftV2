@@ -30,10 +30,14 @@ const indexFindText = (value: string) => {
     // Most keyboards enter straight quotes; keep the authored punctuation in the displayed passage.
     return { text: folded.toLocaleLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
 };
+const findExcerptSegments = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
 const findExcerpt = (text: string, matchOffset: number) => {
-    const start = Math.max(0, matchOffset - 40);
-    const end = Math.min(text.length, start + FIND_EXCERPT_LENGTH);
-    return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+    const desiredStart = Math.max(0, matchOffset - 40);
+    const safeStart = findExcerptSegments?.segment(text).containing(desiredStart)?.index
+        ?? (desiredStart > 0 && /[\uDC00-\uDFFF]/.test(text.charAt(desiredStart)) ? desiredStart - 1 : desiredStart);
+    return `${safeStart > 0 ? '…' : ''}${readerPassageExcerpt(text.slice(safeStart), FIND_EXCERPT_LENGTH)}`;
 };
 
 export const ReaderPassageTools: React.FC<{
