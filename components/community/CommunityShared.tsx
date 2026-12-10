@@ -34,6 +34,6 @@ export const CommunityAuthor: React.FC<{ author: AuthorSummary; date?: string }>
     : <span className="community-muted text-xs">Date unavailable</span>)}
 </div>;
 };
-export const CommunityEmpty: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => <div className="community-empty"><MessageCircle size={30} strokeWidth={1.3} aria-hidden="true" /><h3>{title}</h3><p>{children}</p></div>;
+export const CommunityEmpty: React.FC<{ title: string; children: React.ReactNode; headingRef?: React.Ref<HTMLHeadingElement> }> = ({ title, children, headingRef }) => <div className="community-empty"><MessageCircle size={30} strokeWidth={1.3} aria-hidden="true" /><h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={headingRef ? "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" : undefined}>{title}</h3><p>{children}</p></div>;
 export const CommunityLoading = () => <div className="community-loading" role="status" aria-label="Loading community"><span /><span /><span /><p>Gathering the conversation…</p></div>;
 export const CommunityError: React.FC<{ message: string; onRetry?: React.MouseEventHandler<HTMLButtonElement> }> = ({ message, onRetry }) => <div className="community-error" role="alert"><p>{message}</p>{onRetry && <button className="community-button" onClick={onRetry}>Try again</button>}</div>;

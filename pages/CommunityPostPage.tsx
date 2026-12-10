@@ -17,6 +17,10 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const [retry, setRetry] = useState(0);
   const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
   const detail = useRef<HTMLDivElement>(null);
+  const deletedReceiptHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (postDeleted && document.activeElement === document.body) deletedReceiptHeading.current?.focus();
+  }, [postDeleted]);
   const loadingFocus = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ postId: string; viewerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
   useLayoutEffect(() => {
@@ -78,7 +82,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2>{post.circle.name}</h2><p>{post.circle.description}</p><a className="community-button" href={`#/community/circle/${encodeURIComponent(post.circle.slug)}`}>Explore circle</a>
           {post.circle.rules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2><ol>{post.circle.rules.map((rule, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span><p>{rule}</p></li>)}</ol></section>}
         </aside>
-      </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted.">
+      </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted." headingRef={deletedReceiptHeading}>
         This post is no longer visible in the community. <a className="community-button" href="/community">Browse discussions</a>
       </CommunityEmpty></div> : <CommunityEmpty title="This conversation is no longer available.">Visit the community to find another conversation.</CommunityEmpty>}
     </div>
