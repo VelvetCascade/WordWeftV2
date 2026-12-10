@@ -617,7 +617,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [unavailableDiscussionPassage, setUnavailableDiscussionPassage] = useState<{ bookId: string; chapterId: string; commentId: string } | null>(null);
     const [discussionScope, setDiscussionScope] = useState<DiscussionScope>('all');
     const [isPassageToolsOpen, setIsPassageToolsOpen] = useState(false);
-    const [preferPassageFindFocus, setPreferPassageFindFocus] = useState(false);
+    const [preferPassageInputFocus, setPreferPassageInputFocus] = useState(false);
     const [passageIndex, setPassageIndex] = useState<number | null>(null);
     const pendingPassageRef = useRef<{ bookmark: PassageBookmark; userId?: string } | null>(null);
     const [failedCrossChapterPassage, setFailedCrossChapterPassage] = useState<string | null>(null);
@@ -1366,7 +1366,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const openPassageFind = (event: React.MouseEvent<HTMLButtonElement>) => {
-        setPreferPassageFindFocus(event.detail === 0);
+        setPreferPassageInputFocus(event.detail === 0);
         setPassageIndex(null);
         setIsPassageToolsOpen(true);
     };
@@ -1925,7 +1925,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             domToReact(domNode.children, parseOptions)
                         )}
                         {chapterContent.access === 'FULL' ? (
-                            <><button type="button" className="reader-passage-bookmark" aria-label={`Save passage ${index + 1} or add a private note`} onClick={event => { event.stopPropagation(); setPassageIndex(index); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-4 h-4" /></button><button
+                            <><button type="button" className="reader-passage-bookmark" aria-label={`Save passage ${index + 1} or add a private note`} onClick={event => { event.stopPropagation(); setPreferPassageInputFocus(event.detail === 0); setPassageIndex(index); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-4 h-4" /></button><button
                                 onClick={(event) => { event.stopPropagation(); setRevealedCommentIndex(null); openCommentDrawer(index); }}
                                 className={`reader-comment-button absolute top-0 p-2 rounded-full transition-all duration-200 z-20 ${count > 0 ? 'has-comments text-accent bg-accent/10' : 'text-gray-400 hover:text-accent hover:bg-gray-100 dark:hover:bg-dark-surface-alt'}`}
                                 title={discussionLabel}
@@ -2387,7 +2387,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 
-            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} preferFindFocus={preferPassageFindFocus} onClose={() => { setIsPassageToolsOpen(false); setFailedCrossChapterPassage(null); }} recoveredBookmarkId={failedCrossChapterPassage} isPreview={chapterContent.access === 'PREVIEW'} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
+            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} preferFindFocus={preferPassageInputFocus && passageIndex === null} preferNoteFocus={preferPassageInputFocus && passageIndex !== null} onClose={() => { setIsPassageToolsOpen(false); setFailedCrossChapterPassage(null); }} recoveredBookmarkId={failedCrossChapterPassage} isPreview={chapterContent.access === 'PREVIEW'} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
                 const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published');
                 if (index < 0) { finish('This saved chapter is no longer released. Your saved excerpt stays here.'); return; }
                 if (index === currentChapterIndex) {
