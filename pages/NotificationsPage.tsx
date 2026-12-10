@@ -306,7 +306,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) notificationSearch.current?.focus();
                             onRetry();
-                        }} className="font-bold underline">Try again</button>
+                        }} className="font-bold underline max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center max-[640px]:rounded-md max-[640px]:px-2">Try again</button>
                     </div>
                 )}
 
