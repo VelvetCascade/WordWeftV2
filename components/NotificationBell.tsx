@@ -84,6 +84,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const dialogRef = useDialog(isOpen, () => setIsOpen(false));
     const keyboardReadRow = useRef<string | null>(null);
     const keyboardRetry = useRef<HTMLButtonElement | null>(null);
+    const previewHeading = useRef<HTMLHeadingElement>(null);
     const keyboardLoad = useRef<{ trigger: HTMLButtonElement; lastId: string; previousIds: Set<string> } | null>(null);
     useLayoutEffect(() => {
         const requested = keyboardLoad.current;
@@ -108,7 +109,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         if (!isOpen) { keyboardRetry.current = null; return; }
         if (!trigger || isLoading) return;
         keyboardRetry.current = null;
-        if (document.activeElement !== document.body && document.activeElement !== trigger) return;
+        if (document.activeElement !== document.body && document.activeElement !== trigger && document.activeElement !== previewHeading.current) return;
         dialogRef.current?.querySelector<HTMLElement>(error ? '[data-notice-retry]' : '[data-notice-row], [data-notice-empty]')?.focus();
     }, [dialogRef, error, isLoading, isOpen, notifications]);
     useLayoutEffect(() => {
@@ -143,12 +144,13 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         if ((event.target as HTMLElement).closest('[data-notice-row]')?.getAttribute('data-notice-row') !== keyboardReadRow.current) keyboardReadRow.current = null;
                     }}>
                     <header className="v2-notifications-heading">
-                        <div><small>YOUR READING & WRITING</small><h2>Notifications</h2></div>
+                        <div><small>YOUR READING & WRITING</small><h2 ref={previewHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
                     {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable') && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${confirmedUnreadCount} unread` : 'Unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead) && <button disabled={isLoading || isMarkingAllRead} aria-busy={isMarkingAllRead || undefined} onClick={onMarkAllRead}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : 'Mark all read'}</button>}</div>}
                     {error && <div className="v2-notifications-error" role="alert"><p>{error}</p>{onRetry && <button type="button" data-notice-retry onClick={event => {
-                        keyboardRetry.current = event.detail === 0 ? event.currentTarget : null;
+                        keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+                        if (keyboardRetry.current) previewHeading.current?.focus({ preventScroll: true });
                         onRetry();
                     }} disabled={isLoading}>Try again</button>}</div>}
                     <div className="v2-notifications-list" aria-busy={isLoading}>
