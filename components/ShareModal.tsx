@@ -1055,6 +1055,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 ))}
                             </div>
 
+                            <details className="mb-4 w-full rounded-xl border border-border px-3 py-2 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                                <summary className="cursor-pointer py-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Read selected passage</summary>
+                                <blockquote dir="auto" className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{quoteText}</blockquote>
+                            </details>
+
                             {quoteCardTruncated && <p role="status" className="mb-3 w-full rounded-lg border border-border p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">This quote is shortened on the card. Select a shorter passage to include it all.</p>}
                             {/* Canvas Preview */}
                             <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-square"
