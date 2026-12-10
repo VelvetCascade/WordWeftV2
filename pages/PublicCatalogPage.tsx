@@ -83,7 +83,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     const entryId = readHistoryState().wordWeftEntryId;
                     updateHistoryState({ wordWeftCatalogReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId
                         ? { entryId, path, bookId: book.id } : null });
-                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={book.title} variant="cover" width={200} height={300} loading="lazy" /></span><h2>{book.title}</h2></a><CatalogByline author={book.author} /><p>{catalogSynopsis(book)}</p></article>)}</div>
+                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={book.title} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{book.title}</h2></a><CatalogByline author={book.author} /><p dir="auto" className="[unicode-bidi:plaintext]">{catalogSynopsis(book)}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
