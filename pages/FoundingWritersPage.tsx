@@ -28,6 +28,8 @@ const eligibility = [
   'You genuinely intend to complete the story and provide honest feedback about publishing on WordWeft.',
 ];
 
+const STORY_TITLE_LIMIT = 200;
+
 const genres = [
   'Fantasy', 'Romance', 'Mystery', 'Thriller', 'Science Fiction', 'Horror',
   'Historical Fiction', 'Contemporary Fiction', 'Adventure', 'Young Adult',
@@ -128,6 +130,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     }
   }, [error, submitting]);
   const [plannedChapterCountError, setPlannedChapterCountError] = useState(false);
+  const [storyTitlePasteBlocked, setStoryTitlePasteBlocked] = useState(false);
   const [blankField, setBlankField] = useState<RequiredTextField | null>(null);
   const blankText = (field: RequiredTextField) => blankField === field && <span id={`fw-${field}-blank`} className="fw-form-error fw-field-error" role="alert">Enter a {textFieldLabels[field]}, not just spaces.</span>;
   const blankProps = (field: RequiredTextField) => ({
@@ -142,6 +145,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     setReviewing(false);
     if (error) setError('');
     if (blankField === field) setBlankField(null);
+    if (field === 'storyTitle') setStoryTitlePasteBlocked(false);
     if (field === 'draftedChapterCount' || field === 'plannedChapterCount') setPlannedChapterCountError(false);
   };
 
@@ -355,7 +359,19 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <legend>Story information</legend>
                   <div className="fw-field-grid">
                     <label className="fw-field">Primary genre <b>*</b><select required value={form.genre} onChange={event => setField('genre', event.target.value)}><option value="">Choose a genre</option>{genres.map(genre => <option key={genre}>{genre}</option>)}</select></label>
-                    <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} required maxLength={200} value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)} />{blankText('storyTitle')}</label>
+                    <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} required maxLength={STORY_TITLE_LIMIT}
+                      aria-describedby={['fw-story-title-length', storyTitlePasteBlocked ? 'fw-story-title-paste' : '', blankField === 'storyTitle' ? 'fw-storyTitle-blank' : ''].filter(Boolean).join(' ')}
+                      value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)}
+                      onPaste={event => {
+                        const field = event.currentTarget;
+                        const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                        if (field.value.length - ((field.selectionEnd ?? 0) - (field.selectionStart ?? 0)) + pasted.length <= STORY_TITLE_LIMIT) return;
+                        event.preventDefault();
+                        setStoryTitlePasteBlocked(true);
+                      }} />
+                      <em id="fw-story-title-length">{form.storyTitle.length.toLocaleString()} / {STORY_TITLE_LIMIT.toLocaleString()} characters</em>
+                      {storyTitlePasteBlocked && <span id="fw-story-title-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Story titles can be up to 200 characters.</span>}
+                      {blankText('storyTitle')}</label>
                     <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} required rows={5} aria-invalid={synopsisTooLong || blankField === 'storyDescription' || undefined} aria-describedby={['fw-synopsis-length', synopsisTooLong ? 'fw-synopsis-overflow' : '', blankField === 'storyDescription' ? 'fw-storyDescription-blank' : ''].filter(Boolean).join(' ')} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em id="fw-synopsis-length">{form.storyDescription.length.toLocaleString()} / {synopsisLimit.toLocaleString()} characters</em>{synopsisTooLong && <span id="fw-synopsis-overflow" className="fw-form-error fw-field-error" role="status">Your full synopsis is still here. Shorten it to 1,000 characters before reviewing.</span>}{blankText('storyDescription')}</label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
@@ -417,8 +433,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   changeChapterConfirmation(null);
                   setReviewing(false);
                   setPlannedChapterCountError(false);
+                  setStoryTitlePasteBlocked(false);
                   setBlankField(null);
-                }} onDiscard={() => { recovery.discard(); setChapterFile(null); setConfirmedFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setBlankField(null); }} guest={!currentUser} />
+                }} onDiscard={() => { recovery.discard(); setChapterFile(null); setConfirmedFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setStoryTitlePasteBlocked(false); setBlankField(null); }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
                   <h3 id="fw-review-heading">Review your application</h3>
                   <dl><dt>Writer</dt><dd>{form.fullName}{form.penName ? ` · ${form.penName}` : ''}</dd><dt>Reply email</dt><dd>{form.email}</dd>
