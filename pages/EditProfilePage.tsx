@@ -102,6 +102,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [birthDateError, setBirthDateError] = useState(false);
   const birthDateInput = useRef<HTMLInputElement>(null);
   const [allowMatureContent, setAllowMatureContent] = useState(draft?.allowMatureContent ?? user.allowMatureContent ?? false);
+  const [maturePreferenceReset, setMaturePreferenceReset] = useState(false);
 
   const [publicReadingStats, setPublicReadingStats] = useState(draft?.publicReadingStats ?? user.publicReadingStats ?? false);
 
@@ -319,6 +320,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         catch { return JSON.stringify({ ...savedDraft, ...submitted }); }
       });
       setSaveSucceeded(section);
+      if (section === 'preferences') setMaturePreferenceReset(false);
     } catch (err: any) {
       setSaveFailure({ section, message: err.message || "Could not save these settings." });
     } finally {
@@ -697,7 +699,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <h3 className="font-sans font-bold text-text-rich dark:text-dark-text-rich">Content preferences</h3>
               <p className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
-              <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'future-birthday-error' : birthDateError ? 'saved-birthday-error' : undefined} onChange={e => { setDateOfBirth(e.target.value); setBirthDateError(false); setAllowMatureContent(false); }} className="w-full h-11 px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
+              <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'future-birthday-error' : birthDateError ? 'saved-birthday-error' : undefined} onChange={e => {
+                if (allowMatureContent && e.target.value !== dateOfBirth) setMaturePreferenceReset(true);
+                setDateOfBirth(e.target.value);
+                setBirthDateError(false);
+                setAllowMatureContent(false);
+              }} className="w-full h-11 px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
               {futureBirthday && <p id="future-birthday-error" role="alert" className="mt-2 text-sm text-danger">Date of birth can’t be in the future.</p>}
               {birthDateError && <div className="mt-2 text-sm"><p id="saved-birthday-error" role="alert" className="text-danger">You can correct your saved date of birth, but this form can’t remove it. Enter a date or use the saved one.</p><button type="button" className="min-h-11 font-semibold text-accent underline" onClick={() => {
                 setDateOfBirth(savedDraft.dateOfBirth);
@@ -705,9 +712,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 birthDateInput.current?.focus();
               }}>Use saved date</button></div>}
               <label className="mt-4 flex items-start gap-3 cursor-pointer">
-                <input type="checkbox" className="mt-1" checked={allowMatureContent} disabled={canChooseMatureStories !== true} aria-describedby={canChooseMatureStories !== true ? 'mature-preference-eligibility' : undefined} onChange={e => setAllowMatureContent(e.target.checked)} />
+                <input type="checkbox" className="mt-1" checked={allowMatureContent} disabled={canChooseMatureStories !== true} aria-describedby={canChooseMatureStories !== true ? 'mature-preference-eligibility' : maturePreferenceReset ? 'mature-preference-reset' : undefined} onChange={e => { setAllowMatureContent(e.target.checked); setMaturePreferenceReset(false); }} />
                 <span><strong className="block text-sm text-text-rich dark:text-dark-text-rich">Include mature stories</strong><small className="text-xs text-text-body dark:text-dark-text-body">Show 18+/21+ stories in discovery when your age permits. You’ll still see chapter-specific warnings.</small></span>
               </label>
+              {canChooseMatureStories === true && maturePreferenceReset && <p id="mature-preference-reset" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Changing your date of birth turned this off. Turn it on again if you still want to include mature stories.</p>}
               {canChooseMatureStories !== true && <p id="mature-preference-eligibility" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{canChooseMatureStories === null ? 'Enter a valid date of birth to check this setting.' : 'Available from your 18th birthday.'}</p>}
             </section>
             </>}
