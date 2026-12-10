@@ -34,8 +34,10 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     target?.focus();
   }, [loading, error, posts]);
   const renderedPosts = useRef(posts);
+  const [emptyEnd, setEmptyEnd] = useState(false);
+  const endOfFeed = useRef<HTMLParagraphElement>(null);
   const confirmedRemovals = useRef(new Set<string>());
-  const pendingMoreFocus = useRef<{ index: number; trigger: HTMLButtonElement; generation: number } | null>(null);
+  const pendingMoreFocus = useRef<{ index: number | null; trigger: HTMLButtonElement; generation: number } | null>(null);
   useLayoutEffect(() => {
     renderedPosts.current = posts;
     const next = pendingMoreFocus.current;
@@ -43,6 +45,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     pendingMoreFocus.current = null;
     if (next.generation !== generation.current ||
       (document.activeElement !== next.trigger && document.activeElement !== document.body)) return;
+    if (next.index === null) { endOfFeed.current?.focus(); return; }
     const card = feed.current?.querySelectorAll<HTMLElement>(':scope > .community-post')[next.index];
     (card?.querySelector<HTMLElement>('.community-post-title a, .community-warning-gate button, .community-post-actions a'))?.focus();
   }, [posts]);
@@ -72,6 +75,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     const controller = new AbortController();
     generation.current += 1;
     confirmedRemovals.current.clear();
+    setEmptyEnd(false);
     pendingUnsaveFocus.current = null;
     pendingMoreFocus.current = null;
     setPosts([]); setCursor(null); setError(''); setLoadingMore(false);
@@ -117,8 +121,11 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       const page = await api.getFeed({ mode, circle, authorId, type, cursor });
       if (current === generation.current) {
         const pageItems = mode === 'saved' ? page.items.filter(post => !confirmedRemovals.current.has(post.id)) : page.items;
-        if (keyboardTrigger && pageItems.some(post => !renderedPosts.current.some(existing => existing.id === post.id))) {
-          pendingMoreFocus.current = { index: renderedPosts.current.length, trigger: keyboardTrigger, generation: current };
+        const hasNewPosts = pageItems.some(post => !renderedPosts.current.some(existing => existing.id === post.id));
+        const reachedEnd = !page.nextCursor && !hasNewPosts && renderedPosts.current.length > 0;
+        setEmptyEnd(reachedEnd);
+        if (keyboardTrigger && (hasNewPosts || reachedEnd)) {
+          pendingMoreFocus.current = { index: hasNewPosts ? renderedPosts.current.length : null, trigger: keyboardTrigger, generation: current };
         }
         setPosts(previous => mergeById(previous, pageItems));
         setCursor(page.nextCursor);
@@ -152,6 +159,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       }
       setRetry(value => value + 1);
     }} />}
+    {emptyEnd && <p ref={endOfFeed} tabIndex={-1} role="status" className="community-muted mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these conversations.</p>}
     {cursor && !error && <button className="community-button community-load-more" disabled={loadingMore} onClick={event => void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}>{loadingMore ? 'Loading conversations…' : 'More conversations'}</button>}
   </div>;
 };
