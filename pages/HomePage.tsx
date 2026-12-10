@@ -146,6 +146,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // IME uses Enter and arrows to pick a candidate before text is committed.
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) return;
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
