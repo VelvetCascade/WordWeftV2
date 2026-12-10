@@ -9,6 +9,8 @@ export const segment = value => encodeURIComponent(String(value));
 export const bookPath = id => `/book/${segment(id)}`;
 export const chapterPath = (bookId, chapterId) => `${bookPath(bookId)}/chapter/${segment(chapterId)}`;
 export const authorPath = id => `/author/${segment(id)}`;
+export const catalogTextValues = values =>
+  (Array.isArray(values) ? values : [values]).filter(value => typeof value === 'string' && value.trim()).map(value => value.trim());
 export const catalogStoryRows = books =>
   Array.isArray(books) ? books.filter(book => typeof book?.id === 'string' && book.id.trim()) : [];
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);
@@ -70,7 +72,7 @@ export function metadataFor(route, data = null) {
     title = `${storyTitle}${authorSuffix} | WordWeft`;
     description = excerpt(book.summary || book.description || `Read ${storyTitle}${authorSuffix} on WordWeft.`);
     image = safeImage(book.coverUrl); type = 'book'; index = isPublicBook(book) && publicChapters(book).length > 0;
-    const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: storyTitle, description, url: SITE_ORIGIN + bookPath(book.id), image, ...(author ? { author: { '@type': 'Person', name: author.name, ...(author.id ? { url: SITE_ORIGIN + authorPath(author.id) } : {}) } } : {}), genre: book.genres || [], keywords: (book.tags || []).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
+    const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: storyTitle, description, url: SITE_ORIGIN + bookPath(book.id), image, ...(author ? { author: { '@type': 'Person', name: author.name, ...(author.id ? { url: SITE_ORIGIN + authorPath(author.id) } : {}) } } : {}), genre: catalogTextValues(book.genres), keywords: catalogTextValues(book.tags).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
     const crumbs = [['Home', '/'], ['Stories', '/category'], [storyTitle, bookPath(book.id)]];
     if (route.kind === 'chapter') {
       const chapters = publicChapters(book);
