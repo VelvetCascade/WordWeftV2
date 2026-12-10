@@ -112,7 +112,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteTrigger = useRef<HTMLButtonElement>(null);
     const tasteReturnFocus = useRef<HTMLButtonElement | null>(null);
     const cardRef = useRef<HTMLElement>(null);
-    const restoreOpeningFocus = useRef(false);
+    const restoreOpeningFocus = useRef<boolean | HTMLButtonElement>(false);
     const feedRecoveryTrigger = useRef<HTMLButtonElement | null>(null);
     const retryOpeningButton = useRef<HTMLButtonElement>(null);
     const emptyOpeningsHeading = useRef<HTMLHeadingElement>(null);
@@ -151,9 +151,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     }, [current?.chapterId]);
 
     useEffect(() => {
-        if (loading || !restoreOpeningFocus.current) return;
+        const origin = restoreOpeningFocus.current;
+        if (loading || !origin) return;
         restoreOpeningFocus.current = false;
-        if (document.activeElement !== document.body) return;
+        if (document.activeElement !== document.body && document.activeElement !== origin) return;
         if (error) retryOpeningButton.current?.focus();
         else if (current) cardRef.current?.focus({ preventScroll: true });
         else emptyOpeningsHeading.current?.focus();
@@ -470,7 +471,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(current.chapterId) ? 'is-liked' : ''}`} aria-pressed={liked.has(current.chapterId)} aria-label={liked.has(current.chapterId) ? 'Unlike this opening' : 'Like this opening'} aria-description={`${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(current.chapterId) ? 'currentColor' : 'none'} /> {openingLikeCount}{currentLikePending && <span>Saving…</span>}</button></div>
                             {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p className="wv-error" role="alert">{reactionError.message}</p>}
                             <div className="wv-hook-actions"><button type="button" onClick={event => {
-                                if (event.detail === 0 && remaining === 1) restoreOpeningFocus.current = true;
+                                if (event.detail === 0 && document.activeElement === event.currentTarget) restoreOpeningFocus.current = event.currentTarget;
                                 advance();
                             }} className="wv-button"><X size={16} /> Not for me</button><a href={`/book/${encodeURIComponent(current.bookId)}`} onClick={event => {
                                 if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) rememberSeen(current.bookId);
