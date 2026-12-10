@@ -610,7 +610,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     </div>}
                 </>}
                 <details className="ww-library-section-tools group/shelf-tools"><summary>Shelf tools{isOrganizing && <span className="ml-2 font-semibold group-open/shelf-tools:hidden">{" · "}{selectedBooks.size ? `${selectedBooks.size.toLocaleString()} selected` : 'Organizing'}</span>}</summary>
-                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" disabled={bulkBusy} onClick={() => {
+                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" aria-disabled={bulkBusy || undefined} aria-busy={bulkAction?.shelfId === activeShelf.id && (bulkAction.kind === 'PUBLIC' || bulkAction.kind === 'PRIVATE') || undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                    if (bulkBusy) return;
                     if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE');
                     else { setPublicShelfError(''); setPendingPublicShelfId(activeShelf.id); }
                 }}>{bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PRIVATE' ? 'Making private…' : bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PUBLIC' ? 'Making public…' : activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
