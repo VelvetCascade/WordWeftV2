@@ -50,7 +50,7 @@ const getNotificationTarget = (notification: AppNotification): Page | null => {
         case 'AUTHOR_NEW_CHAPTER': {
             const bookId = notificationEntityId(notification.metadata?.bookId);
             if (!bookId) return null;
-            const chapterId = notificationEntityId(notification.metadata?.chapterId) || (notification.type === 'AUTHOR_NEW_CHAPTER' ? entityId : undefined);
+            const chapterId = notificationEntityId(notification.metadata?.chapterId) || (notification.entityType === 'CHAPTER' || notification.type === 'AUTHOR_NEW_CHAPTER' ? entityId : undefined);
             return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
         }
         case 'AUTHOR_NEW_STORY':
