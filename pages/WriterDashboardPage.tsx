@@ -20,6 +20,8 @@ import '../styles/writer-experience.css';
 import { readerConversationStats } from '../utils/writerExperience';
 
 interface WriterDashboardProps { currentUser: User; onUserUpdate: (user: User) => void; }
+import { readerPassageExcerpt } from '../utils/readingTools';
+
 type StudioView = 'overview' | 'stories' | 'comments';
 const storyStatusFilters = ['all', 'published', 'draft'] as const;
 type StoryStatusFilter = typeof storyStatusFilters[number];
@@ -362,7 +364,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                         overviewConversationHeadingRef.current?.focus({ preventScroll: true });
                     }
                     setCommentsRefresh(value => value + 1);
-                }}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered', '', null, repliesByThread).slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={comment.id}><small>{comment.user.name} · {comment.bookTitle}</small><p>{comment.content.length > 140 ? `${comment.content.slice(0, 140)}…` : comment.content}</p><a href={`/write?view=comments&thread=${encodeURIComponent(comment.id)}`} className="ww-studio-text-link">Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{drafts.length} private {drafts.length === 1 ? 'story' : 'stories'} · {published.length} published</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
+                }}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered', '', null, repliesByThread).slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={comment.id}><small>{comment.user.name} · {comment.bookTitle}</small><p>{readerPassageExcerpt(comment.content, 140)}</p><a href={`/write?view=comments&thread=${encodeURIComponent(comment.id)}`} className="ww-studio-text-link">Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{drafts.length} private {drafts.length === 1 ? 'story' : 'stories'} · {published.length} published</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
                 <div className="ww-studio-quickstart"><WriterQuickStart currentUser={currentUser} /></div>
             </>}
 
