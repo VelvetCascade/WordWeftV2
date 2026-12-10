@@ -1,3 +1,4 @@
+import { publicBookTitle } from '../seo/metadata.mjs';
 import { useReleaseClock } from '../hooks/useReleaseClock';
 
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
@@ -995,6 +996,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         return <section className="v2-load-state ww-error-recovery"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This story is unavailable</h1><p>It may have been removed or made private. Your other stories are still waiting for you.</p><div className="v2-hero-actions"><a href="/category" className="v2-button">Browse stories</a><button className="v2-button secondary" onClick={retryStory}>Check again</button></div></section>;
     }
 
+    const storyDisplayTitle = publicBookTitle(book);
     const hasStartedReading = Boolean(
         readingProgress
         && book.chapters.some(chapter => chapter.status === 'published' && (readingProgress.chapters?.[chapter.id]?.progress ?? 0) > 0),
@@ -1061,7 +1063,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <ArrowLeftIcon className="w-5 h-5" /> Back
                     </button>
                     <div className="flex-1 min-w-0 text-center px-4 flex items-center justify-center">
-                        <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{book.title}</h2>
+                        <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{storyDisplayTitle}</h2>
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
                         {!isStoryAuthor && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : signInFromActiveStoryTab()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
@@ -1080,16 +1082,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             </div>
 
             <div className="container mx-auto px-4 sm:px-6 py-12">
-                <nav className="ww-story-breadcrumb" aria-label="Breadcrumb"><a href="/category">Read</a><span>›</span>{book.genres[0] && <><a href={`/genre/${encodeURIComponent(book.genres[0])}`}>{book.genres[0]}</a><span>›</span></>}<span>{book.title}</span></nav>
+                <nav className="ww-story-breadcrumb" aria-label="Breadcrumb"><a href="/category">Read</a><span>›</span>{book.genres[0] && <><a href={`/genre/${encodeURIComponent(book.genres[0])}`}>{book.genres[0]}</a><span>›</span></>}<span>{storyDisplayTitle}</span></nav>
                 <section className="ww-story-hero-v2">
                     <div className="ww-story-art-column">
-                        <ResilientImage src={book.coverUrl} alt={book.title} fallbackLabel={book.title} variant="cover" className="ww-story-art" />
+                        <ResilientImage src={book.coverUrl} alt={storyDisplayTitle} fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
                         <div className="ww-story-art-caption"><span className="ww-page-eyebrow">The story at a glance</span></div>
                         <div className="ww-story-genre-tags"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated && <AIBadge />}{book.genres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`}>{genre}</a>)}<span>{book.readingStatus}</span></div>
                     </div>
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
-                        <h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi>{book.title}</bdi></h1>
+                        <h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi>{storyDisplayTitle}</bdi></h1>
                         {storyAuthor?.id && storyAuthorName ? <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(storyAuthor.id)}`}><ResilientImage src={storyAuthor.avatarUrl} alt="" fallbackLabel={storyAuthorName} className="w-11 h-11 rounded-full" /><span><strong><bdi>{storyAuthorName}</bdi></strong><small>Writer</small></span></a>
                             : <div className="ww-story-author-v2"><span><strong>{storyAuthorName || 'Author unavailable'}</strong></span></div>}
                         <div className="ww-story-actions-v2">{guestPreviewHref ? <a className="ww-story-read-action" href={guestPreviewHref} onClick={event => {
@@ -1318,7 +1320,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 )}
             </div>
 
-            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p className="[overflow-wrap:anywhere]">{book.title}{storyAuthorName ? ` by ${storyAuthorName}` : ''}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={setUserRating} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review'} /><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" readOnly={pendingAction === 'save-review'} aria-describedby="story-review-count" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => setUserComment(event.target.value)} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ' · Shorten your review before posting.' : ''}</p>{pendingAction === 'save-review' && <p role="status">Saving this rating and review. You can edit them again if saving fails.</p>}{reviewError && <p className="ww-review-compose-error" role="alert">{reviewError}</p>}{reviewHasUnsavedChanges && pendingAction !== 'save-review' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">Closing keeps these edits on this page. <button type="button" className="min-h-8 font-semibold underline" onClick={discardReviewEdits}>Discard changes</button></p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>{reviewHasUnsavedChanges ? 'Keep draft' : 'Cancel'}</button><button type="submit" onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!userRating || !submittedReviewText || reviewOverLimit || pendingAction === 'save-review'}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
+            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p className="[overflow-wrap:anywhere]">{storyDisplayTitle}{storyAuthorName ? ` by ${storyAuthorName}` : ''}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={setUserRating} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review'} /><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" readOnly={pendingAction === 'save-review'} aria-describedby="story-review-count" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => setUserComment(event.target.value)} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ' · Shorten your review before posting.' : ''}</p>{pendingAction === 'save-review' && <p role="status">Saving this rating and review. You can edit them again if saving fails.</p>}{reviewError && <p className="ww-review-compose-error" role="alert">{reviewError}</p>}{reviewHasUnsavedChanges && pendingAction !== 'save-review' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">Closing keeps these edits on this page. <button type="button" className="min-h-8 font-semibold underline" onClick={discardReviewEdits}>Discard changes</button></p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>{reviewHasUnsavedChanges ? 'Keep draft' : 'Cancel'}</button><button type="submit" onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!userRating || !submittedReviewText || reviewOverLimit || pendingAction === 'save-review'}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
 
             {/* Manage Shelves Modal */}
             {isManageShelvesModalOpen && (
@@ -1391,13 +1393,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 onClose={() => setIsShareModalOpen(false)} 
                 book={book} 
             />
-            <ReportModal isOpen={isReportModalOpen} onClose={() => setIsReportModalOpen(false)} targetType="BOOK" targetId={book.id} targetTitle={book.title} />
+            <ReportModal isOpen={isReportModalOpen} onClose={() => setIsReportModalOpen(false)} targetType="BOOK" targetId={book.id} targetTitle={storyDisplayTitle} />
             <ConfirmDialog
                 isOpen={confirmation !== null}
                 title={confirmation === 'review' ? 'Delete your review?' : 'Remove from library?'}
                 message={confirmation === 'review'
                     ? 'Your rating and review text will be permanently removed.'
-                    : `“${book.title}” will be removed from every shelf. Your reading progress will remain available if you add it again.`}
+                    : `“${storyDisplayTitle}” will be removed from every shelf. Your reading progress will remain available if you add it again.`}
                 error={(confirmation === 'review' ? deleteReviewError : libraryRemovalError) ?? undefined}
                 confirmLabel={confirmation === 'review' ? 'Delete review' : 'Remove story'}
                 processingLabel={confirmation === 'review' ? 'Deleting…' : 'Removing…'}
@@ -1412,7 +1414,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <CheckCircleIcon className="w-6 h-6 text-success flex-shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm text-text-rich dark:text-dark-text-rich">Your review is live!</p>
-                        <p className="text-xs text-text-body dark:text-dark-text-body mt-0.5">Help {book.title} reach more readers.</p>
+                        <p className="text-xs text-text-body dark:text-dark-text-body mt-0.5">Help {storyDisplayTitle} reach more readers.</p>
                         <div className="flex gap-3 mt-2">
                             <button
                                 onClick={() => { setShowReviewShareNudge(false); setIsShareModalOpen(true); }}
