@@ -117,7 +117,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       const page = await api.getFeed({ mode, circle, authorId, type, cursor });
       if (current === generation.current) {
         const pageItems = mode === 'saved' ? page.items.filter(post => !confirmedRemovals.current.has(post.id)) : page.items;
-        if (!page.nextCursor && keyboardTrigger && pageItems.some(post => !renderedPosts.current.some(existing => existing.id === post.id))) {
+        if (keyboardTrigger && pageItems.some(post => !renderedPosts.current.some(existing => existing.id === post.id))) {
           pendingMoreFocus.current = { index: renderedPosts.current.length, trigger: keyboardTrigger, generation: current };
         }
         setPosts(previous => mergeById(previous, pageItems));
