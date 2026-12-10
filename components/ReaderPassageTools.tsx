@@ -54,10 +54,10 @@ const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number)
 };
 
 export const ReaderPassageTools: React.FC<{
-    open: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
+    open: boolean; preferFindFocus?: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
     userId?: string; paragraphIndex: number | null; isPreview?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
     onFind: (index: number) => void; findPassages: AuthoredPassage[]; onSignIn: () => void;
-}> = ({ open, onClose, bookId, chapterId, chapters, userId, paragraphIndex, isPreview = false, recoveredBookmarkId, onNavigate, onFind, findPassages, onSignIn }) => {
+}> = ({ open, preferFindFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, isPreview = false, recoveredBookmarkId, onNavigate, onFind, findPassages, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
     const [removeTarget, setRemoveTarget] = useState<PassageBookmark | null>(null);
     const [removeError, setRemoveError] = useState('');
@@ -248,7 +248,7 @@ export const ReaderPassageTools: React.FC<{
         <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
             <header><div><span className="ww-page-eyebrow">Your reading space</span><h2 id="passage-tools-title">Passages & find</h2></div><button type="button" onClick={onClose} disabled={busy} aria-label="Close passage tools"><XMarkIcon className="w-5 h-5" /></button></header>
             <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2">
-                <input ref={findInputRef} id="reader-find" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={isPreview ? 'reader-find-preview-help' : undefined} type="search" value={queryComposition ?? query}
+                <input ref={findInputRef} id="reader-find" data-dialog-focus={preferFindFocus && paragraphIndex === null && !recoveredBookmarkId || undefined} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={isPreview ? 'reader-find-preview-help' : undefined} type="search" value={queryComposition ?? query}
                     onCompositionStart={event => { composingQuery.current = true; setQueryComposition(event.currentTarget.value); }}
                     onCompositionEnd={event => {
                         if (!composingQuery.current) return;
