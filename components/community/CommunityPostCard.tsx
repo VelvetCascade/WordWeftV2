@@ -166,7 +166,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle" ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content · {post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(', ')}</button>}
         {detail && !post.title?.trim() && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
           ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : post.attachment?.title?.trim() ? `Recommendation: ${post.attachment.title.trim()}` : 'Reading recommendation'}</h1>
-          : post.title && (detail ? <h1 className="community-post-title">{post.title}</h1> : <h2 className="community-post-title"><a href={href}>{post.title}</a></h2>)}
+          : post.title && (detail ? <h1 dir="auto" className="community-post-title">{post.title}</h1> : <h2 dir="auto" className="community-post-title"><a href={href}>{post.title}</a></h2>)}
         <p className="community-post-body [unicode-bidi:plaintext]">{post.body}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
         {post.attachment && <a className="community-book-attachment" href={post.attachment.chapterId && !attachedChapterUnavailable ? chapterPath(post.attachment.bookId, post.attachment.chapterId) : bookPath(post.attachment.bookId)}>
