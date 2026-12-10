@@ -5,7 +5,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows } from '../seo/metadata.mjs';
+import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories } from '../seo/metadata.mjs';
 import '../styles/support-v2.css';
 
 function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
@@ -64,7 +64,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 if (!Array.isArray(result?.books)) throw new Error('Stories could not be loaded. Please try again.');
                 const books = catalogStoryRows(result.books);
                 if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
-                const visible = { ...result, books, incompleteStories: books.length !== result.books.length };
+                const visible = { ...result, books, incompleteStories: hasIncompleteCatalogStories(result.books) };
                 setData(visible);
                 const meta = metadataFor(route, visible);
                 if (route.filter === 'tag' && route.page === 1 && books.length < 3) meta.index = false;
