@@ -443,7 +443,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     <dt>Country</dt><dd>{form.country}</dd>
                     {form.instagramProfileUrl.trim() && <><dt>Public writing profile</dt><dd>{form.instagramProfileUrl}</dd></>}
                     {form.existingPublishingPlatform.trim() && <><dt>Current publishing platform</dt><dd>{form.existingPublishingPlatform}</dd></>}
-                    <dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Synopsis</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.storyDescription}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile?.name}</dd></dl>
+                    <dt>Story</dt><dd>{form.storyTitle} · {form.genre}</dd><dt>Synopsis</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.storyDescription}</dd><dt>Progress</dt><dd>{form.draftedChapterCount} of {form.plannedChapterCount} chapters drafted</dd><dt>Completion</dt><dd>{completionPeriods.find(period => period.value === form.expectedCompletionPeriod)?.label}</dd><dt>Manuscript</dt><dd>{chapterFile ? <><bdi>{chapterFile.name}</bdi> · {chapterFileSizeLabel(chapterFile.size)}</> : "No file selected"}</dd></dl>
                   <p>Your manuscript is private. Sending this application does not publish your story.</p>
                   <button type="button" className="fw-secondary-button" onClick={() => { setReviewing(false); requestAnimationFrame(() => {
                     applicantNameRef.current?.focus({ preventScroll: true });
