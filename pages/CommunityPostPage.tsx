@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { User } from '../types';
 import type { CommunityPost } from '../types/community';
@@ -17,15 +17,21 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const [retry, setRetry] = useState(0);
   const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
   const detail = useRef<HTMLDivElement>(null);
+  const loadingFocus = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ postId: string; viewerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pending = retryFocus.current;
     if (!pending) return;
     if (postId !== pending.postId || currentUser?.id !== pending.viewerId) {
       retryFocus.current = null;
       return;
     }
-    if (loading) return;
+    if (loading) {
+      if (document.activeElement === document.body || document.activeElement === pending.trigger) {
+        loadingFocus.current?.focus({ preventScroll: true });
+      }
+      return;
+    }
     retryFocus.current = null;
     if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
     const target = error
@@ -56,8 +62,8 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         event.preventDefault();
         back.onClick();
       }}><ArrowLeft size={17} aria-hidden="true" />{back.label}</a>
-      {loading ? <CommunityLoading /> : error ? <CommunityError message={error} onRetry={event => {
-        if (event.detail === 0) retryFocus.current = { postId, viewerId: currentUser?.id, trigger: event.currentTarget };
+      {loading ? <div ref={loadingFocus} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><CommunityLoading /></div> : error ? <CommunityError message={error} onRetry={event => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) retryFocus.current = { postId, viewerId: currentUser?.id, trigger: event.currentTarget };
         setRetry(value => value + 1);
       }} /> : post ? <div className="community-detail-layout">
         <main><CommunityPostCard key={post.id} post={post} detail onUpdate={(updated, reactionCommentCount) => setPost(previous => {
