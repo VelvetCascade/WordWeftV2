@@ -159,7 +159,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                     }}>
                                         <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />
                                         <div className="min-w-0">
-                                            <h4 className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}</h4>
+                                            <h4 dir="auto" className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}</h4>
                                             {user.bio && <p className="text-xs text-gray-500 line-clamp-2 max-w-[150px] [overflow-wrap:anywhere]">{user.bio}</p>}
                                         </div>
                                     </a>
