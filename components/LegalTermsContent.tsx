@@ -49,8 +49,14 @@ const Section: React.FC<{
             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
             const contents = document.getElementById(contentsId);
             const menu = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
-            if (menu) menu.open = true;
-            requestAnimationFrame(() => menu?.querySelector('summary')?.focus({ preventScroll: true }));
+            const mobile = !!menu?.getClientRects().length;
+            if (menu && mobile) menu.open = true;
+            requestAnimationFrame(() => {
+                const target = mobile ? menu?.querySelector('summary')
+                    : contents?.querySelector<HTMLAnchorElement>(`.wv-policy-desktop a[href="#terms-${CSS.escape(id)}"]`);
+                target?.focus({ preventScroll: true });
+                if (!mobile) target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            });
         }}>Back to contents</a>}
     </section>
     );
