@@ -62,6 +62,14 @@
   .ww-reading-preview-canvas.reader-experience.reader-v2 .reader-chapter-intro { margin-bottom: 32px; }
   .ww-reading-preview-canvas.reader-experience.reader-v2 .reader-chapter-intro h1 { font-size: 37px !important; margin: 22px 0 18px; }
   .ww-reading-preview-canvas.reader-experience.reader-v2 .reader-copy { font-size: 18px; padding-inline-end: 20px; }
+  .ww-reading-preview-canvas.reader-experience.reader-v2 .reader-copy table { display: block; max-width: 100%; overflow-x: auto; }
+  .ww-reading-preview-canvas.reader-experience.reader-v2 .reader-copy table :is(th, td) { min-inline-size: 5.5rem; overflow-wrap: normal; word-break: normal; }
+}
+.ww-reading-preview-canvas.reader-experience.reader-v2 .reader-copy > .reader-table-scroll-hint::first-letter {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font: inherit;
 }
 .ww-editor-publish-review { max-height: 90dvh; overflow: auto; }
 .ww-editor-chapter-search { display: flex; gap: 8px; align-items: center; border: 1px solid var(--studio-line); border-radius: 7px; margin-bottom: 14px; padding: 0 10px; color: var(--studio-muted); }

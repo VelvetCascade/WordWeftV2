@@ -1,3 +1,4 @@
+import { ReaderTable } from '../components/ReaderTable';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import type { User, Character, ContentWarning, Chapter } from '../types';
@@ -111,6 +112,9 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
 
     const options = {
         replace: (domNode: any) => {
+            if (domNode.type === 'tag' && domNode.name === 'table') {
+                return <ReaderTable {...attributesToProps(domNode.attribs)}>{domToReact(domNode.children, options)}</ReaderTable>;
+            }
             if (domNode.type === 'tag' && domNode.name === 'p') {
                 // Match Reader: infer direction only where the draft has not set it.
                 let directedAncestor = domNode;
