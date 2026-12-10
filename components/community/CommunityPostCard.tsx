@@ -145,7 +145,13 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       menuTrigger.current?.focus({ preventScroll: true });
     }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu">
       {post.canEdit && post.status === 'ACTIVE' && <><button onClick={() => { setMenuOpen(false); setEditing(true); }}>Edit post</button><button onClick={event => prepareAction('DELETE', event)}>Delete post</button></>}
-      {!own && post.status === 'ACTIVE' && <button onClick={() => { setMenuOpen(false); if (requireAuth()) setReporting(true); }}>Report post</button>}
+      {!own && post.status === 'ACTIVE' && <button onClick={event => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+          menuTrigger.current?.focus({ preventScroll: true });
+        }
+        setMenuOpen(false);
+        if (requireAuth()) setReporting(true);
+      }}>Report post</button>}
       {post.canModerate && <>{(post.status === 'ACTIVE' ? [post.pinned ? 'UNPIN' : 'PIN', post.locked ? 'UNLOCK' : 'LOCK', 'REMOVE'] : ['RESTORE']).map(value => <button key={value} disabled={pending} onClick={event => prepareAction(value as PostModerationAction, event)}>{value === 'PIN' ? 'Pin in circle' : value === 'UNPIN' ? 'Unpin post' : value === 'LOCK' ? 'Lock discussion' : value === 'UNLOCK' ? 'Unlock discussion' : value === 'REMOVE' ? 'Remove post' : 'Restore post'}</button>)}</>}
       <a href={href}>Open discussion</a>
     </div>}</div></header>
