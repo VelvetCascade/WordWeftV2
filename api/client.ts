@@ -1465,6 +1465,7 @@ function mapBackendBookToFrontend(backendBook: any): Book {
     if (!backendBook) return backendBook;
     return {
         ...backendBook,
+        genres: Array.isArray(backendBook.genres) ? backendBook.genres.filter((genre: unknown) => typeof genre === 'string' && genre.trim()) : [],
         isAIGenerated: backendBook.isAIGenerated ?? backendBook.aIGenerated ?? backendBook.aigenerated ?? backendBook.aiGenerated ?? false,
         isMature: backendBook.isMature ?? backendBook.mature ?? false,
         ageRating: backendBook.ageRating ?? ((backendBook.isMature ?? backendBook.mature) ? 'MATURE_18' : 'ALL_AGES'),
