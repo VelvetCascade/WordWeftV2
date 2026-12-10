@@ -64,6 +64,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const [searchError, setSearchError] = useState('');
     const [searchPasteWarning, setSearchPasteWarning] = useState(false);
     const resultsSearchInput = React.useRef<HTMLInputElement>(null);
+    const searchRetryButton = React.useRef<HTMLButtonElement>(null);
+    const searchRetryLoading = React.useRef<HTMLDivElement>(null);
+    const searchRetryFocus = React.useRef<{ query: string; tab: SearchTab; viewer: string | null; trigger: HTMLButtonElement } | null>(null);
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
     const resultsContainerRef = React.useRef<HTMLDivElement>(null);
@@ -236,6 +239,27 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${pending.tab}"]`)?.focus();
     }, [isLoading]);
 
+    React.useLayoutEffect(() => {
+        const retry = searchRetryFocus.current;
+        if (!retry) return;
+        if (retry.query !== query || retry.tab !== activeTab || retry.viewer !== viewerId) {
+            searchRetryFocus.current = null;
+            return;
+        }
+        const focused = document.activeElement;
+        const mayMove = focused === document.body || focused === retry.trigger || focused === searchRetryLoading.current;
+        if (isLoading) {
+            if (mayMove) searchRetryLoading.current?.focus({ preventScroll: true });
+            return;
+        }
+        searchRetryFocus.current = null;
+        if (!mayMove) return;
+        const target = searchError && loadingPage === 0 ? searchRetryButton.current
+            : resultsContainerRef.current?.querySelector<HTMLElement>('a[data-search-book-result], a.search-author-card, .search-results-empty h3');
+        if (target?.tagName === 'H3') target.tabIndex = -1;
+        target?.focus();
+    }, [isLoading, searchError, loadingPage, query, activeTab, viewerId]);
+
     const recovery = searchRecovery(query, genres);
     const emptyResults = activeTab === 'books' ? bookResults.length === 0
         : activeTab === 'authors' ? authorResults.length === 0
@@ -374,13 +398,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
                         <p className="text-text-body dark:text-dark-text-body">{searchError}</p>
-                        <button type="button" className="search-results-load-more-btn mt-5" onClick={event => {
-                            if (event.detail === 0 && document.activeElement === event.currentTarget) resultsSearchInput.current?.focus();
+                        <button type="button" ref={searchRetryButton} className="search-results-load-more-btn mt-5" onClick={event => {
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
+                            }
                             void fetchResults(query, activeTab, 0);
                         }}>Try again</button>
                     </div>
                 ) : isLoading && loadingPage === 0 ? (
-                    <div className="search-results-loading" role="status">
+                    <div ref={searchRetryLoading} tabIndex={-1} className="search-results-loading focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">
                         <div className="search-overlay-spinner" aria-hidden="true" />
                         <p className="max-w-full [overflow-wrap:anywhere]">Searching for "{query}"...</p>
                     </div>
