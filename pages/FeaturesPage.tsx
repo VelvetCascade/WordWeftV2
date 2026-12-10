@@ -67,9 +67,19 @@ const SpoilerDemo = () => {
         </button></p></article><p className="wv-demo-hint">Sensitive text stays hidden until a reader chooses to reveal it.</p></div>;
 };
 
+const readerDemoThemes = ['paper', 'sepia', 'night'] as const;
+type ReaderDemoTheme = typeof readerDemoThemes[number];
+
 const ReaderDemo = () => {
-    const [theme, setTheme] = useState('paper');
-    return <div className="wv-feature-demo wv-reader-demo" data-theme={theme}><div className="wv-demo-topline">Reader demonstration</div><article className="wv-demo-prose"><p className="wv-demo-chapter">Chapter 7 · The revelation</p><h4>A morning in the library</h4><p>The morning sun cast golden rays across the library floor. Elara traced her fingers along the spines of ancient tomes, each one whispering secrets of a forgotten age.</p></article><div className="wv-demo-choices" role="group" aria-label="Reading theme">{['paper', 'sepia', 'night'].map(value => <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div></div>;
+    const [theme, setTheme] = useState<ReaderDemoTheme>(() => {
+        const saved = readHistoryState().wordWeftFeaturesReadingTheme;
+        return saved === 'sepia' || saved === 'night' ? saved : 'paper';
+    });
+    const chooseTheme = (next: ReaderDemoTheme) => {
+        setTheme(next);
+        if (window.location.pathname === '/features') updateHistoryState({ wordWeftFeaturesReadingTheme: next });
+    };
+    return <div className="wv-feature-demo wv-reader-demo" data-theme={theme}><div className="wv-demo-topline">Reader demonstration</div><article className="wv-demo-prose"><p className="wv-demo-chapter">Chapter 7 · The revelation</p><h4>A morning in the library</h4><p>The morning sun cast golden rays across the library floor. Elara traced her fingers along the spines of ancient tomes, each one whispering secrets of a forgotten age.</p></article><div className="wv-demo-choices" role="group" aria-label="Reading theme">{readerDemoThemes.map(value => <button key={value} type="button" aria-pressed={theme === value} onClick={() => chooseTheme(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div></div>;
 };
 
 const CharacterDemo = () => {
