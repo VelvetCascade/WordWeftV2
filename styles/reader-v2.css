@@ -814,3 +814,7 @@
     pointer-events: auto;
   }
 }
+
+/* Match pointer labels for keyboard readers without requiring a mouse. */
+.reader-experience.reader-v2 .reader-dock button::after { font-size: .72rem; white-space: nowrap; }
+.reader-experience.reader-v2 .reader-dock button:focus-visible::after { transform: translate(-50%, 0); opacity: 1; }
