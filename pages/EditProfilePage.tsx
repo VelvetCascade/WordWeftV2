@@ -65,7 +65,7 @@ const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> =
   ];
 
   return (
-    <div className="absolute bottom-full mb-3 left-0 right-0 bg-white dark:bg-dark-surface p-4 rounded-xl shadow-xl border border-gray-200 dark:border-dark-border z-30 animate-slide-in-bottom">
+    <div id="new-password-requirements" className="mt-2 rounded-lg border border-gray-200 bg-surface-alt p-3 dark:border-dark-border dark:bg-dark-surface-alt">
       <h4 className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Password Requirements</h4>
       <ul className="space-y-1.5">
         {requirements.map((req, i) => (
@@ -416,6 +416,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
 
   const filteredGenres = searchGenreCatalog(allGenres, [], genreSearch, { foldLatinAccents: true });
+  const showNewPasswordRequirements = isNewPasswordFocused || newPassword.length > 0;
 
 
   return (
@@ -752,7 +753,6 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <label htmlFor="newPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
                   New Password
                 </label>
-                <PasswordRequirements password={newPassword} isVisible={isNewPasswordFocused} />
                 <div className="relative">
                   <input
                     type={showNewPassword ? "text" : "password"}
@@ -760,7 +760,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     value={newPassword}
                     onChange={e => { setNewPassword(e.target.value); clearPasswordFieldError('newPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'newPassword' || undefined}
-                    aria-describedby={passwordFieldError?.field === 'newPassword' ? 'newPassword-error' : undefined}
+                    aria-describedby={[
+                      passwordFieldError?.field === 'newPassword' ? 'newPassword-error' : '',
+                      showNewPasswordRequirements ? 'new-password-requirements' : '',
+                    ].filter(Boolean).join(' ') || undefined}
                     onFocus={() => setIsNewPasswordFocused(true)}
                     onBlur={() => setIsNewPasswordFocused(false)}
                     placeholder="Enter new password"
@@ -778,6 +781,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   </button>
                 </div>
                 {passwordFieldMessage('newPassword')}
+                <PasswordRequirements password={newPassword} isVisible={showNewPasswordRequirements} />
               </div>
               <div>
                 <label htmlFor="confirmPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
