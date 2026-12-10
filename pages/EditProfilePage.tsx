@@ -669,8 +669,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 </button>
                 <button
                   type="submit"
-                  disabled={!isDirty || isSaving || (activeSection === 'profile' && (isAvatarUploading || !!(socialErrors.twitter || socialErrors.instagram || socialErrors.threads)))}
-                  className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  aria-disabled={isSaving || undefined}
+                  aria-busy={isSaving || undefined}
+                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || !!(socialErrors.twitter || socialErrors.instagram || socialErrors.threads)))}
+                  className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:cursor-wait aria-disabled:opacity-70"
                 >
                   {activeSection === 'profile' && isAvatarUploading ? 'Uploading avatar…' : isSaving ? 'Saving…' : activeSection === 'preferences' ? 'Save story preferences' : 'Save Changes'}
                 </button>
