@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { ArrowRight, BookOpen, RefreshCw, Search, Sparkles } from 'lucide-react';
 import type { Book, Author, SearchBookResult, SearchAuthorResult } from '../types';
 import { BookCard, StoryCardRating } from '../components/BookCard';
@@ -359,6 +359,17 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const storiesHeading = useRef<HTMLHeadingElement>(null);
+  const initialRetryButton = useRef<HTMLButtonElement>(null);
+  const firstRecoveredStory = useRef<HTMLAnchorElement>(null);
+  const focusAfterInitialRetry = useRef(false);
+  useLayoutEffect(() => {
+    if (isLoading || !focusAfterInitialRetry.current) return;
+    focusAfterInitialRetry.current = false;
+    if (document.activeElement === storiesHeading.current) {
+      (loadError ? initialRetryButton.current : firstRecoveredStory.current)?.focus();
+    }
+  }, [isLoading, loadError, books]);
   const [activeShelf, setActiveShelf] = useState(() => {
     const saved = readHistoryState().wordWeftHomeShelf;
     return saved?.path === window.location.pathname + window.location.search && saved.viewerId === viewerId && typeof saved.genre === 'string' && saved.genre.length <= 120 ? saved.genre : '';
@@ -433,13 +444,17 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     <div className="v2-home-search"><HeroSearch onScrolledPast={() => {}} /></div>
     <nav className="ww-discovery-shortcuts" aria-label="More ways to discover"><a href="/hooks"><BookOpen size={17} />Find a story by its opening<ArrowRight size={16} /></a><a href="/events">Reading events & challenges<ArrowRight size={16} /></a></nav>
     <section className="v2-discovery-section" aria-labelledby="stories-heading">
-      <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2 id="stories-heading">Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories <ArrowRight size={18} /></a></div>
-      {loadError && !shelfSortAvailable ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p>{loadError}</p><button className="v2-button secondary" onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length && shelfSortAvailable ? null : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid">{books.slice(0,3).map((book,index) => {
+      <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2 id="stories-heading" ref={storiesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories <ArrowRight size={18} /></a></div>
+      {loadError && !shelfSortAvailable ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p>{loadError}</p><button type="button" ref={initialRetryButton} className="v2-button secondary" onClick={event => {
+        focusAfterInitialRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
+        if (focusAfterInitialRetry.current) storiesHeading.current?.focus({ preventScroll: true });
+        setAttempt(value => value + 1);
+      }}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length && shelfSortAvailable ? null : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid">{books.slice(0,3).map((book,index) => {
         const releasedCount = publicChapters(book).length;
         const chapterLabel = releasedCount === 0 ? 'No chapters released' : `${releasedCount} released ${releasedCount === 1 ? 'chapter' : 'chapters'}`;
         return <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
         <a className="v2-feature-cover" tabIndex={-1} href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Open ${book.title}`}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" /></a>
-        <div className="v2-feature-info"><p className="ww-page-eyebrow">{book.genres[0] || 'Original story'} · {book.readingStatus}</p><h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3><a className="v2-feature-author" href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a><p className="v2-feature-summary">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><StoryCardRating book={book} /><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-label={`Read ${book.title}`}>Read <ArrowRight size={16} /></a></div></div>
+        <div className="v2-feature-info"><p className="ww-page-eyebrow">{book.genres[0] || 'Original story'} · {book.readingStatus}</p><h3><a ref={index === 0 ? firstRecoveredStory : undefined} href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3><a className="v2-feature-author" href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a><p className="v2-feature-summary">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><StoryCardRating book={book} /><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-label={`Read ${book.title}`}>Read <ArrowRight size={16} /></a></div></div>
       </article>; })}</div>}
     </section>
     {(!!featuredGenres.length || !!rankedGenresError || rankedGenresLoading || genresAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="genres-heading" aria-busy={rankedGenresLoading}>
