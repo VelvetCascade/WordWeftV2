@@ -1240,7 +1240,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div ref={shelvesDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="manage-shelves-title" className="ww-story-shelves-panel bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6 transform transition-all scale-100">
                         <div className="flex justify-between items-center mb-6">
                             <h3 id="manage-shelves-title" className="text-xl font-bold font-sans text-text-rich dark:text-dark-text-rich">Manage shelves</h3>
-                            <button aria-label="Close manage shelves" disabled={isSavingShelves} onClick={() => setIsManageShelvesModalOpen(false)} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                            <button aria-label="Close manage shelves" disabled={isSavingShelves} onClick={() => setIsManageShelvesModalOpen(false)} className="inline-flex shrink-0 items-center justify-center rounded-lg max-[720px]:min-h-11 max-[720px]:min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
                                 <XMarkIcon className="w-6 h-6" />
                             </button>
                         </div>
