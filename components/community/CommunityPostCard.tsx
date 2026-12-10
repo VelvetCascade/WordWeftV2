@@ -116,6 +116,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   };
   const [manualShareUrl, setManualShareUrl] = useState('');
   const manualShareLink = useRef<HTMLInputElement>(null);
+  const shareButton = useRef<HTMLButtonElement>(null);
   const manualShareTrigger = useRef<HTMLButtonElement | null>(null);
   const shareAttempt = useRef(0);
   useLayoutEffect(() => {
@@ -205,12 +206,19 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         event.preventDefault();
         heading.focus({ preventScroll: true });
         heading.scrollIntoView({ block: 'start' });
-      } : undefined}><MessageCircle size={17} /><span>{post.commentCount} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a>}<button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button onClick={share} aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{shared ? 'Copied' : 'Share'}</span></button></footer>}
+      } : undefined}><MessageCircle size={17} /><span>{post.commentCount} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a>}<button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} onClick={share} aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{shared ? 'Copied' : 'Share'}</span></button></footer>}
     </>}
-    {manualShareUrl && <label className="community-field px-4 pb-4">
-      <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
-      <input ref={manualShareLink} aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
-    </label>}
+    {manualShareUrl && <div className="px-4 pb-4">
+      <label className="community-field">
+        <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
+        <input ref={manualShareLink} aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
+      </label>
+      <button type="button" className="community-button min-h-11" onClick={() => {
+        shareAttempt.current++;
+        setManualShareUrl('');
+        shareButton.current?.focus();
+      }}>Hide link</button>
+    </div>}
     {error && !action && <p className="community-error" role="alert">{error}</p>}
     {editing && <CommunityComposer circles={[post.circle]} editing={post} onClose={() => setEditing(false)} onSaved={updated => onUpdate(updated)} />}
     <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={post.title || `Post by ${post.author.name}`} />
