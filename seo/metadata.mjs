@@ -14,6 +14,13 @@ export const publicChapters = book => (book?.chapters || []).filter(ch => ch.sta
 export const publicChapterTitle = (chapter, index) =>
   typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title : `Chapter ${index + 1}`;
 
+export const publicBookAuthor = book => {
+    const name = typeof book?.author?.name === 'string' ? book.author.name.trim() : '';
+    if (!name) return null;
+    const id = [book.author.id, book.authorId].find(value => typeof value === 'string' && value.trim());
+    return { name, id: id?.trim() || null };
+};
+
 export function parseRoute(input) {
   try {
     const url = new URL(input, SITE_ORIGIN);
@@ -52,11 +59,12 @@ export function metadataFor(route, data = null) {
     ];
   } else if ((route.kind === 'book' || route.kind === 'chapter') && data) {
     const book = data;
-    const author = book.author || { name: 'WordWeft writer' };
-    title = `${book.title} by ${author.name} | WordWeft`;
-    description = excerpt(book.summary || book.description || `Read ${book.title} by ${author.name} on WordWeft.`);
+    const author = publicBookAuthor(book);
+    const authorSuffix = author ? ` by ${author.name}` : '';
+    title = `${book.title}${authorSuffix} | WordWeft`;
+    description = excerpt(book.summary || book.description || `Read ${book.title}${authorSuffix} on WordWeft.`);
     image = safeImage(book.coverUrl); type = 'book'; index = isPublicBook(book) && publicChapters(book).length > 0;
-    const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: book.title, description, url: SITE_ORIGIN + bookPath(book.id), image, author: { '@type': 'Person', name: author.name, url: SITE_ORIGIN + authorPath(author.id || book.authorId) }, genre: book.genres || [], keywords: (book.tags || []).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
+    const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: book.title, description, url: SITE_ORIGIN + bookPath(book.id), image, ...(author ? { author: { '@type': 'Person', name: author.name, ...(author.id ? { url: SITE_ORIGIN + authorPath(author.id) } : {}) } } : {}), genre: book.genres || [], keywords: (book.tags || []).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
     const crumbs = [['Home', '/'], ['Stories', '/category'], [book.title, bookPath(book.id)]];
     if (route.kind === 'chapter') {
       const chapters = publicChapters(book);
@@ -66,7 +74,7 @@ export function metadataFor(route, data = null) {
       const chapterTitle = publicChapterTitle(chapter, index);
       title = `${chapterTitle} — ${book.title} | WordWeft`;
       // Use the synopsis for snippets so chapter spoilers aren't used as the description.
-      description = excerpt(`Read ${chapterTitle} from ${book.title} by ${author.name}. ${plainText(book.summary)}`);
+      description = excerpt(`Read ${chapterTitle} from ${book.title}${authorSuffix}. ${plainText(book.summary)}`);
       type = 'article';
       graph = [{
         '@type': 'Chapter',
