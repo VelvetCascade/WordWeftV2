@@ -379,7 +379,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     changeGenreSearch('', mobile);
   };
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
-  const storyCountLabel = `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`;
+  const storyCountLabel = Number.isSafeInteger(totalBooks) && totalBooks >= 0
+    ? `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`
+    : `Showing ${books.length.toLocaleString()} ${books.length === 1 ? 'story' : 'stories'} · Total unavailable`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
   const openFilters = () => { if (composingGenreSearch.current === true) { composingGenreSearch.current = null; setGenreComposition(null); } setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); };
 
