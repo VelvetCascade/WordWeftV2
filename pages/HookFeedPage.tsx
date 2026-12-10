@@ -172,8 +172,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const openingChapterTitle = typeof current?.chapterTitle === 'string' && current.chapterTitle.trim() ? current.chapterTitle : 'Untitled chapter';
     const openingExcerpt = typeof current?.excerpt === 'string' && current.excerpt.trim() ? current.excerpt : null;
     const openingLikeCount = current && isHookLikeCount(current.likesCount) ? current.likesCount.toLocaleString() : null;
-    const openingReadingTime = current && Number.isFinite(current.readingMinutes) && current.readingMinutes >= 0
-        ? `${current.readingMinutes.toLocaleString()} min chapter` : 'Reading time unavailable';
+    const minutes = current?.readingMinutes;
+    const openingReadingTime = typeof minutes === 'number' && Number.isFinite(minutes) && minutes >= 0
+        ? minutes >= 1 ? `${Math.round(minutes).toLocaleString()} min chapter`
+            : minutes > 0 || openingExcerpt || (current?.wordCount ?? 0) > 0 ? 'Chapter takes under 1 min' : 'Reading time unavailable'
+        : 'Reading time unavailable';
     const currentLikePending = !!current && (likingOpeningKey === currentOpeningKey || pendingOpeningLikes.has(currentOpeningKey));
     const restoreExpanded = !!current && !!entryExpansion.current
         && entryExpansion.current.entryId === readHistoryState().wordWeftEntryId
