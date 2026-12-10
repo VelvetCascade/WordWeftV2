@@ -1145,7 +1145,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         onChange={event => {
                                             if (composingChapterSearch !== null) setComposingChapterSearch(event.currentTarget.value);
                                             else setChapterSearch(event.currentTarget.value);
-                                        }} placeholder="Chapter number or title" className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
+                                        }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-36 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
                                     {chapterSearch && composingChapterSearch === null && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
                                 {chapterQuery && <p className="mt-2 text-sm" role="status">{matchingChapters.length} {matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}</p>}
@@ -1171,6 +1171,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     )
                                 })}
                             </div>
+                            {showChapterFinder && matchingChapters.length > 12 && <button type="button" className="mt-4 min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold underline underline-offset-4 dark:border-dark-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onClick={() => {
+                                const search = chapterSearchRef.current;
+                                search?.focus({ preventScroll: true });
+                                search?.scrollIntoView({ block: 'start', behavior: 'instant' });
+                            }}>Back to chapter search</button>}
                         </section>
                     )}
 
