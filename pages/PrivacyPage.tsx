@@ -1,5 +1,5 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import AdUnit from '../components/AdUnit';
@@ -55,6 +55,13 @@ const SubSection: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
 );
 
 export const PrivacyPage: React.FC = () => {
+    const [sectionHash, setSectionHash] = useState('');
+    useEffect(() => {
+        const synchronizeSection = () => setSectionHash(window.location.hash);
+        synchronizeSection();
+        window.addEventListener('hashchange', synchronizeSection);
+        return () => window.removeEventListener('hashchange', synchronizeSection);
+    }, []);
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'policy_view', 'privacy'); }, []);
     return (
@@ -89,8 +96,8 @@ export const PrivacyPage: React.FC = () => {
             {/* Content */}
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="privacy-contents" className="wv-policy-nav scroll-mt-32">
-                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
+                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
+                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 
