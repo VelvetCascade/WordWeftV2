@@ -254,6 +254,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     // A manually focused tab is the one sequential stop while focus remains in the tablist.
     const tabStop = focusedTab && authorTabs.some(({ key }) => key === focusedTab) ? focusedTab : selectedTab;
     const navigateAuthorTabs = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
         const focused = tabs.findIndex(tab => tab === document.activeElement);
