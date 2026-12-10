@@ -18,13 +18,18 @@ export const ChapterDisclaimerModal: React.FC<{
     chapterTitle: string;
     rating: AgeRating;
     warnings: ContentWarning[];
-    note?: string;
+    storyNote?: string;
+    chapterNote?: string;
     onContinue: (withKeyboard: boolean) => void;
     onLeave: () => void;
-}> = ({ isOpen, storyTitle, chapterTitle, rating, warnings, note, onContinue, onLeave }) => {
+}> = ({ isOpen, storyTitle, chapterTitle, rating, warnings, storyNote, chapterNote, onContinue, onLeave }) => {
     // The warning can only be left or acknowledged using its explicit actions.
     const dialogRef = useDialog(isOpen, onLeave, false);
     if (!isOpen) return null;
+    const story = typeof storyNote === 'string' && storyNote.trim() ? storyNote : null;
+    const chapter = typeof chapterNote === 'string' && chapterNote.trim() ? chapterNote : null;
+    const distinctNotes = story && chapter && story.trim() !== chapter.trim();
+    const singleNote = chapter || story;
     return (
         <div className="content-disclaimer-backdrop" role="presentation">
             <section className="content-disclaimer-card" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="content-disclaimer-title">
@@ -35,7 +40,10 @@ export const ChapterDisclaimerModal: React.FC<{
                     <h2 id="content-disclaimer-title" tabIndex={-1} data-dialog-focus className="focus:outline focus:outline-2 focus:outline-offset-4">This chapter contains sensitive material.</h2>
                     <p className="content-disclaimer-context [overflow-wrap:anywhere]"><strong>{storyTitle}</strong> · {chapterTitle}</p>
                     {warnings.length > 0 && <div className="content-warning-list">{warnings.map(w => <span key={w}>{warningLabel(w)}</span>)}</div>}
-                    {note && <blockquote>{note}</blockquote>}
+                    {distinctNotes ? <div className="space-y-3">
+                        <div><p className="text-sm font-semibold">Story note</p><blockquote dir="auto">{story}</blockquote></div>
+                        <div><p className="text-sm font-semibold">Chapter note</p><blockquote dir="auto">{chapter}</blockquote></div>
+                    </div> : singleNote && <blockquote dir="auto">{singleNote}</blockquote>}
                     <p className="content-disclaimer-help">These labels are supplied by the author to help you make an informed reading choice.</p>
                 </div>
                 <div className="content-disclaimer-actions">
