@@ -14,6 +14,9 @@ export const publicChapters = book => (book?.chapters || []).filter(ch => ch.sta
 export const publicChapterTitle = (chapter, index) =>
   typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title : `Chapter ${index + 1}`;
 
+export const publicBookTitle = book =>
+    typeof book?.title === 'string' && book.title.trim() ? book.title : 'Untitled story';
+
 export const publicBookAuthor = book => {
     const name = typeof book?.author?.name === 'string' ? book.author.name.trim() : '';
     if (!name) return null;
