@@ -734,11 +734,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const restoringUnfilteredContents = useRef(false);
     const contentsSearchInput = useRef<HTMLInputElement>(null);
     const [contentsQuery, setContentsQuery] = useState('');
+    const composingContentsQuery = useRef(false);
+    const [contentsQueryDraft, setContentsQueryDraft] = useState<string | null>(null);
     const [contentsReturnedFromBible, setContentsReturnedFromBible] = useState(false);
     const openContents = (event: React.MouseEvent<HTMLButtonElement>) => {
         contentsTriggerRef.current = event.currentTarget;
         unfilteredContentsPlace.current = null;
         restoringUnfilteredContents.current = false;
+        composingContentsQuery.current = false;
+        setContentsQueryDraft(null);
         setContentsQuery('');
         setContentsReturnedFromBible(false);
         setIsTocVisible(true);
@@ -1519,7 +1523,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     {searchable && <div className="reader-toc-finder">
                         <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
-                        <div><input aria-controls="reader-contents-chapter-list" id="reader-toc-chapter-search" ref={contentsSearchInput} type="search" value={contentsQuery} onChange={event => updateContentsQuery(event.target.value)} placeholder="Title or chapter number" />
+                        <div><input aria-controls="reader-contents-chapter-list" id="reader-toc-chapter-search" ref={contentsSearchInput} type="search" value={contentsQueryDraft ?? contentsQuery}
+                            onCompositionStart={event => { composingContentsQuery.current = true; setContentsQueryDraft(event.currentTarget.value); }}
+                            onCompositionEnd={event => {
+                                if (!composingContentsQuery.current) return;
+                                composingContentsQuery.current = false;
+                                setContentsQueryDraft(null);
+                                updateContentsQuery(event.currentTarget.value);
+                            }}
+                            onChange={event => {
+                                if (composingContentsQuery.current) setContentsQueryDraft(event.currentTarget.value);
+                                else updateContentsQuery(event.currentTarget.value);
+                            }} placeholder="Title or chapter number" />
                             {contentsQuery && <button type="button" onClick={() => { updateContentsQuery(''); contentsSearchInput.current?.focus({ preventScroll: true }); }}>Clear search</button>}
                         </div>
                         {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}</p>}
