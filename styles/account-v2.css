@@ -185,3 +185,6 @@
 /* The tour card follows the account theme, not the old dark-only demo. */
 .account-v2-welcome .wj-spoiler-text { color: var(--account-ink); }
 .account-v2-welcome .wj-spoiler-revealed { color: var(--account-ink) !important; }
+
+.account-v2-welcome :is(.wj-char-text, .wj-char-mention, .wj-char-mention:hover) { color: var(--account-ink); }
+.account-v2-welcome .wj-char-hint { color: var(--account-copy); }
