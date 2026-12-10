@@ -221,7 +221,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         <MoodAtmosphere contentRef={previewProseRef} active={true} />
                         <main className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
                             <span>Chapter {chapterNumber}{chapterReadingTimeSuffix(wordCount)}</span>
-                            <h1>{title || 'Untitled Chapter'}</h1>
+                            <h1 dir="auto">{title || 'Untitled Chapter'}</h1>
                             <div className="reader-chapter-meta"><span>{wordCount.toLocaleString()} words</span></div>
                             </div>
                             {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
