@@ -186,6 +186,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const releasesByDate = useMemo(() => {
         const releases = new Map<string, string[]>();
         const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
+        const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
             if (!marker) return;
             const stamp = typeof marker.publishedAt === 'string' ? marker.publishedAt.trim() : '';
@@ -194,11 +195,15 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             const instant = new Date(/^\d{4}-\d{2}-\d{2}T/.test(stamp) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? `${stamp}Z` : stamp);
             if (!Number.isFinite(instant.getTime())) return;
             const date = instant.toISOString().slice(0, 10);
-            const label = selectedBookId ? marker.chapterTitle : `${storyTitles.get(marker.bookId) || 'Story unavailable'}: ${marker.chapterTitle}`;
+            const story = ownedById.get(marker.bookId);
+            const savedTitle = story?.chapters?.find(chapter => chapter.id === marker.chapterId)?.title?.trim();
+            const chapterTitle = (typeof marker.chapterTitle === 'string' && marker.chapterTitle.trim()) || savedTitle || 'Untitled chapter';
+            const storyTitle = storyTitles.get(marker.bookId) || story?.title?.trim() || 'Untitled story';
+            const label = selectedBookId ? chapterTitle : `${storyTitle}: ${chapterTitle}`;
             releases.set(date, [...(releases.get(date) || []), label]);
         });
         return releases;
-    }, [analytics.releaseMarkers, selectedBookId, storyOptions]);
+    }, [analytics.releaseMarkers, selectedBookId, storyOptions, ownedBooks]);
     const hasVisibleRelease = trend.some(point => releasesByDate.has(point.date));
 
     const storyOptionLabels = useMemo(() => {
