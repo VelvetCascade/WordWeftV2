@@ -117,3 +117,8 @@ html .ww-app .ww-library-page .ww-book-cover-wrap{max-height:280px}
 html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
 @media(max-width:600px){html .ww-app .wv-hooks .wv-hook-excerpt-wrap{margin:0}html .ww-app .wv-hooks .wv-hook-header{margin-bottom:10px}}
 @media(min-width:761px){html .ww-app .ww-library-page .ww-book-cover-wrap{width:100%;height:280px;aspect-ratio:auto}}
+
+@media (max-width:600px) {
+  .wv-taste-selected { max-height: 94px; }
+  .wv-taste-selected button { min-height: 44px; }
+}
