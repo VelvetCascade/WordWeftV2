@@ -85,6 +85,7 @@ export const ReaderPassageTools: React.FC<{
     const [error, setError] = useState('');
     const [status, setStatus] = useState('');
     const [busy, setBusy] = useState(false);
+    const [savingPassage, setSavingPassage] = useState(false);
     const [loading, setLoading] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement } | null>(null);
@@ -198,7 +199,7 @@ export const ReaderPassageTools: React.FC<{
         if (paragraphIndex === null || busy || (userId && note.length > PRIVATE_NOTE_LIMIT)) return;
         if (!userId) { onSignIn(); return; }
         const submittedNote = note, submittedVersion = draftVersion.current.version;
-        setBusy(true); setError(''); setStatus('Saving online…');
+        setBusy(true); setSavingPassage(true); setError(''); setStatus('Saving online…');
         try {
             const saved = await api.savePassageBookmark(bookId, chapterId, paragraphIndex, submittedNote);
             if (bookmarkContextRef.current !== bookmarkContext) return;
@@ -214,7 +215,7 @@ export const ReaderPassageTools: React.FC<{
                 setStatus('Not saved online');
             }
         }
-        finally { setBusy(false); }
+        finally { setSavingPassage(false); setBusy(false); }
     };
     const remove = async (bookmark: PassageBookmark, keyboardTrigger?: HTMLButtonElement) => {
         if (busy) return; setBusy(true); setError(''); setRemoveError('');
@@ -281,7 +282,7 @@ export const ReaderPassageTools: React.FC<{
                     </button>;
                 })}</div>
             </>}
-            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote className="[overflow-wrap:anywhere]">{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}<button type="button" className="reader-tools-primary aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!busy && !!userId && note.length > PRIVATE_NOTE_LIMIT} aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
+            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote className="[overflow-wrap:anywhere]">{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}<button type="button" className="reader-tools-primary aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!busy && !!userId && note.length > PRIVATE_NOTE_LIMIT} aria-disabled={busy || undefined} aria-busy={savingPassage || undefined} onClick={save}>{savingPassage ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
             {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
             <section><h3 ref={savedPassagesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loadError ? <div><p role={loading ? 'status' : 'alert'}>{loading ? 'Loading your private passages…' : 'Saved passages could not be loaded. Your unsaved note stays here.'}</p><button type="button" aria-disabled={loading || undefined} aria-busy={loading} className="aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                 if (loading) return;
