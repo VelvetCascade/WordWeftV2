@@ -193,12 +193,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const storyOptionLabels = useMemo(() => {
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         const titleGroups = new Map<string, WriterStoryAnalytics[]>();
+        const labels = new Map<string, string>();
         for (const story of storyOptions) {
-            const key = storyLabelKey(story.title);
-            if (!key) continue;
+            const title = story.title?.trim() || ownedById.get(story.bookId)?.title?.trim() || 'Untitled story';
+            labels.set(story.bookId, title);
+            const key = storyLabelKey(title);
             titleGroups.set(key, [...(titleGroups.get(key) || []), story]);
         }
-        const labels = new Map<string, string>();
         for (const group of titleGroups.values()) {
             if (group.length < 2) continue;
             const contextual = group.map(story => ({
@@ -213,7 +214,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             }
             contextual.forEach(({ story, opening }, index) => {
                 const needsNumber = !opening || (openingCounts.get(storyLabelKey(opening)) || 0) > 1;
-                labels.set(story.bookId, `${story.title}${opening ? ` · Opens with “${opening}”` : ''}${needsNumber ? ` · Story ${index + 1}` : ''}`);
+                labels.set(story.bookId, `${labels.get(story.bookId)}${opening ? ` · Opens with “${opening}”` : ''}${needsNumber ? ` · Story ${index + 1}` : ''}`);
             });
         }
         return labels;
