@@ -64,7 +64,7 @@ const warningLabels: Record<ContentWarning, string> = {
 const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'];
 
 const chapterReadingTimeSuffix = (wordCount: number) =>
-    wordCount > 0 ? ` · ${Math.ceil(wordCount / 220)} min read` : '';
+    wordCount > 0 ? ` · ${Math.ceil(wordCount / 230)} min read` : '';
 
 const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: '18+' | '21+' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, characters, passageIndex, notice, onCharacterClick }) => {
     const previewProseRef = React.useRef<HTMLDivElement>(null);
