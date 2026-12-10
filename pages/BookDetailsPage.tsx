@@ -694,14 +694,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setBook(fetchedBook);
             setLoadedBookAccessKey(bookAccessKey);
             if (fetchedBook) {
-                trackEvent('content', 'book_view', fetchedBook.title, undefined, { bookId, authorId: fetchedBook.author.id, genre: fetchedBook.genres[0] });
+                trackEvent('content', 'book_view', fetchedBook.title, undefined, { bookId, authorId: fetchedBook.author?.id, genre: fetchedBook.genres[0] });
             }
             setIsLoading(false);
         }).catch((error) => { if (active) { setBook(null); setLoadedBookAccessKey(bookAccessKey); setLoadError(error instanceof Error ? error.message : 'This story could not be loaded.'); setIsLoading(false); } });
         return () => { active = false; };
     }, [bookAccessKey, loadAttempt]);
 
-    const recommendationAuthorId = book?.author.id;
+    const recommendationAuthorId = book?.author?.id;
     useEffect(() => {
         if (!recommendationAuthorId) return;
         let active = true;
@@ -823,11 +823,6 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         } finally {
             setPendingAction(null);
         }
-    };
-
-    const handleAuthorClick = () => {
-        if (!book) return;
-        window.location.hash = `/author/${book.author.id}`;
     };
 
     const handleReadClick = () => {
@@ -1013,6 +1008,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const formattedRating = Number.isFinite(book.rating) && book.rating > 0 && book.rating <= 5
         ? book.rating.toFixed(1) : null;
     const formatMetric = (value: unknown) => isStoryCounter(value) ? value.toLocaleString() : 'Unavailable';
+    const storyAuthor = book.author;
+    const storyAuthorName = storyAuthor?.name?.trim();
+    const isStoryAuthor = Boolean(storyAuthor?.id && currentUser?.id === storyAuthor.id);
     const storySummary = book.description?.trim() || (book.summary?.trim() ? book.summary : '');
     const showChapterFinder = book.chapters.length > 12;
     // Fold Latin accents without merging distinct letters in other scripts.
@@ -1048,7 +1046,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{book.title}</h2>
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
-                        {currentUser?.id !== book.author.id && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : signInFromActiveStoryTab()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
+                        {!isStoryAuthor && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : signInFromActiveStoryTab()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
                         {!storyIsPrivateDraft && <button className="ww-story-header-icon" aria-label="Share this book" onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>}
@@ -1074,7 +1072,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi>{book.title}</bdi></h1>
-                        <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(book.author.id)}`}><ResilientImage src={book.author.avatarUrl} alt="" fallbackLabel={book.author.name} className="w-11 h-11 rounded-full" /><span><strong>{book.author.name}</strong><small>Writer</small></span></a>
+                        {storyAuthor?.id && storyAuthorName ? <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(storyAuthor.id)}`}><ResilientImage src={storyAuthor.avatarUrl} alt="" fallbackLabel={storyAuthorName} className="w-11 h-11 rounded-full" /><span><strong><bdi>{storyAuthorName}</bdi></strong><small>Writer</small></span></a>
+                            : <div className="ww-story-author-v2"><span><strong>{storyAuthorName || 'Author unavailable'}</strong></span></div>}
                         <div className="ww-story-actions-v2">{guestPreviewHref ? <a className="ww-story-read-action" href={guestPreviewHref} onClick={event => {
                             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                             event.preventDefault();
@@ -1102,7 +1101,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             <div><dt>Comments</dt><dd>{formatMetric(book.commentCount)}</dd></div>
                         </dl>
                         <p className="ww-story-publication-meta">{releasedChapterLabel} · {book.readingStatus}</p>
-                        {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time> : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? `Scheduled by ${book.author.name}` : 'You can check whether a new chapter has been released.'}</small></div>}
+                        {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time> : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? (storyAuthorName ? `Scheduled by ${storyAuthorName}` : 'Scheduled chapter release') : 'You can check whether a new chapter has been released.'}</small></div>}
                         {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || currentReleaseCheck) && <div className="mb-4">
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
                             <p className="mt-2 text-sm" role="status">{currentReleaseCheck === 'pending' ? 'Checking the latest chapter list.' : currentReleaseCheck === 'failed' ? 'Couldn’t check for new chapters. Your previous chapter list is still shown.' : currentReleaseCheck === 'new' ? 'The chapter list now includes a new release.' : currentReleaseCheck === 'checked' ? 'Chapter list checked. No new release was found.' : ''}</p>
@@ -1113,7 +1112,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             }}>Read new chapter {firstNewChapterIndex + 1}{firstNewChapter.title?.trim() ? `: ${firstNewChapter.title.trim()}` : ''}</a>}
                         </div>}
                         {(book.contentWarnings?.length > 0 || book.customDisclaimer) && <div className="book-content-guidance"><strong>Content guidance</strong>{book.contentWarnings?.length > 0 && <div className="content-warning-list">{book.contentWarnings.map(warning => <span key={warning}>{warningLabel(warning)}</span>)}</div>}{book.customDisclaimer && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{book.customDisclaimer}</p>}</div>}
-                        <a href={discussLink(book.id, null, currentUser?.id === book.author.id)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
+                        <a href={discussLink(book.id, null, isStoryAuthor)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
                         {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
@@ -1281,9 +1280,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <AdUnit format="article" />
 
                 {/* More from author */}
-                {(authorBooks.length > 0 || authorBooksStatus !== 'idle' || retriedAuthorBooksScope === bookAccessKey) && (
+                {recommendationAuthorId && (authorBooks.length > 0 || authorBooksStatus !== 'idle' || retriedAuthorBooksScope === bookAccessKey) && (
                     <section ref={otherStoriesShelf} className="ww-more-from-author max-w-6xl mx-auto">
-                        <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {book.author.name}</h3>
+                        <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {storyAuthorName || 'this writer'}</h3>
                         {authorBooksStatus === 'loading' && <p role="status">Loading more stories…</p>}
                         {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p>More stories from this author could not be loaded.</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" onClick={event => {
                             authorRetryDestination.current = event.detail === 0 && document.activeElement === event.currentTarget
@@ -1301,7 +1300,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 )}
             </div>
 
-            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p className="[overflow-wrap:anywhere]">{book.title} by {book.author.name}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={setUserRating} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review'} /><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" readOnly={pendingAction === 'save-review'} aria-describedby="story-review-count" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => setUserComment(event.target.value)} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ' · Shorten your review before posting.' : ''}</p>{pendingAction === 'save-review' && <p role="status">Saving this rating and review. You can edit them again if saving fails.</p>}{reviewError && <p className="ww-review-compose-error" role="alert">{reviewError}</p>}{reviewHasUnsavedChanges && pendingAction !== 'save-review' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">Closing keeps these edits on this page. <button type="button" className="min-h-8 font-semibold underline" onClick={discardReviewEdits}>Discard changes</button></p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>{reviewHasUnsavedChanges ? 'Keep draft' : 'Cancel'}</button><button type="submit" onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!userRating || !submittedReviewText || reviewOverLimit || pendingAction === 'save-review'}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
+            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p className="[overflow-wrap:anywhere]">{book.title}{storyAuthorName ? ` by ${storyAuthorName}` : ''}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={setUserRating} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review'} /><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" readOnly={pendingAction === 'save-review'} aria-describedby="story-review-count" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => setUserComment(event.target.value)} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ' · Shorten your review before posting.' : ''}</p>{pendingAction === 'save-review' && <p role="status">Saving this rating and review. You can edit them again if saving fails.</p>}{reviewError && <p className="ww-review-compose-error" role="alert">{reviewError}</p>}{reviewHasUnsavedChanges && pendingAction !== 'save-review' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">Closing keeps these edits on this page. <button type="button" className="min-h-8 font-semibold underline" onClick={discardReviewEdits}>Discard changes</button></p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>{reviewHasUnsavedChanges ? 'Keep draft' : 'Cancel'}</button><button type="submit" onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!userRating || !submittedReviewText || reviewOverLimit || pendingAction === 'save-review'}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
 
             {/* Manage Shelves Modal */}
             {isManageShelvesModalOpen && (
