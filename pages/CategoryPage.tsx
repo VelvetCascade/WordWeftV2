@@ -127,7 +127,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     if (!requested) return;
     keyboardCatalogRetry.current = null;
     if (requested.filter !== selectedGenres[0] || requested.sort !== sortOption) return;
-    if (document.activeElement !== requested.trigger && document.activeElement !== document.body) return;
+    if (document.activeElement !== requested.trigger && document.activeElement !== catalogSummary.current) return;
     const destination = loadError ? retryCatalogButton.current
       : catalogResults.current?.querySelector<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') ?? emptyCatalogHeading.current;
     destination?.focus();
@@ -138,7 +138,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const requested = keyboardAppend.current;
     if (!requested) return;
     keyboardAppend.current = null;
-    if (document.activeElement !== requested.trigger && document.activeElement !== document.body) return;
+    if (document.activeElement !== requested.trigger && document.activeElement !== catalogSummary.current) return;
     const href = '/book/' + encodeURIComponent(requested.bookId);
     const destination = Array.from(catalogResults.current?.querySelectorAll<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') || [])
       .find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
@@ -499,6 +499,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{loadError}</p>
             <button ref={retryCatalogButton} onClick={event => {
               keyboardCatalogRetry.current = event.detail === 0 ? { filter: selectedGenres[0], sort: sortOption, trigger: event.currentTarget } : null;
+              if (keyboardCatalogRetry.current && document.activeElement === event.currentTarget) catalogSummary.current?.focus();
               setLoadAttempt(value => value + 1);
             }} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Try again</button>
           </div>
