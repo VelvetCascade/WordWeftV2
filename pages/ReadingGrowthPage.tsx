@@ -176,6 +176,15 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     }, [events, eventClock, loadingEvents, eventError, openingStatuses, loadedOpeningScope, openingDirectoryScope]);
     const challengeSection = useRef<HTMLElement>(null);
     const challengeHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (!ownerId || loadingChallenges || readHistoryState().wordWeftChallengeSignIn !== true) return;
+        updateHistoryState({ wordWeftChallengeSignIn: undefined });
+        const heading = challengeHeading.current;
+        if (document.activeElement === document.body || document.activeElement?.matches('.wv-reading-growth h1')) {
+            heading?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            heading?.focus({ preventScroll: true });
+        }
+    }, [ownerId, loadingChallenges]);
     const keyboardChallengeRetry = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
     useEffect(() => {
         const requested = keyboardChallengeRetry.current;

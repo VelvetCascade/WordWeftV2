@@ -80,7 +80,7 @@ export type Page =
   | { name: 'writer-analytics' }
   | { name: 'writer-settings' }
   | { name: 'hook-feed' }
-  | { name: 'reading-growth'; eventId?: string }
+  | { name: 'reading-growth'; eventId?: string; returnToChallenges?: boolean }
   | { name: 'profile' }
   | { name: 'library' }
   | { name: 'auth' }
@@ -188,9 +188,9 @@ const App: React.FC = () => {
       case 'admin-console': window.location.hash = '/admin'; break;
       case 'hook-feed': window.location.hash = '/hooks'; break;
       case 'reading-growth':
-        if (!target.eventId) { window.location.hash = '/events'; break; }
+        if (!target.eventId && !target.returnToChallenges) { window.location.hash = '/events'; break; }
         navigatePath('/events');
-        if (window.location.pathname === '/events') updateHistoryState({ wordWeftEventSignIn: target.eventId });
+        if (window.location.pathname === '/events') updateHistoryState({ wordWeftEventSignIn: target.eventId, wordWeftChallengeSignIn: target.returnToChallenges });
         break;
       default: window.location.hash = '/'; break;
     }
@@ -580,7 +580,7 @@ const App: React.FC = () => {
       case 'hook-feed':
         return <HookFeedPage currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'reading-growth':
-        return <ReadingGrowthPage currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }}
+        return <ReadingGrowthPage currentUser={currentUser} onSignIn={() => { setIntendedPage({ name: 'reading-growth', returnToChallenges: true }); window.location.hash = '/auth'; }}
           onSignInToEvent={eventId => { setIntendedPage({ name: 'reading-growth', eventId }); window.location.hash = '/auth'; }} />;
       case 'profile':
         return <ProfilePage user={currentUser!} onOwnUnfollow={targetId => {
