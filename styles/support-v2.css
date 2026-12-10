@@ -158,6 +158,12 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-atmosphere-demo[data-atmosphere=triumphant] { background:#f8f3e7; }
 .wv-atmosphere-demo[data-atmosphere=eerie] { background:#f0eef2; }
 .wv-atmosphere-demo[data-atmosphere=serene] { background:#eef3eb; }
+.dark .wv-support .wv-atmosphere-demo[data-atmosphere=romantic] { background:#382a29; }
+.dark .wv-support .wv-atmosphere-demo[data-atmosphere=tense] { background:#2c322e; }
+.dark .wv-support .wv-atmosphere-demo[data-atmosphere=melancholy] { background:#25343b; }
+.dark .wv-support .wv-atmosphere-demo[data-atmosphere=triumphant] { background:#393222; }
+.dark .wv-support .wv-atmosphere-demo[data-atmosphere=eerie] { background:#322b3b; }
+.dark .wv-support .wv-atmosphere-demo[data-atmosphere=serene] { background:#293a2d; }
 .wv-spoiler { position:relative; display:inline-block; font:inherit; padding:3px 9px; margin:4px 0; border:1px dashed #d8cbbf; border-radius:5px; background:#ede7df; }
 .wv-spoiler:not(.is-revealed) > span:first-child { filter:blur(6px); user-select:none; }
 .wv-spoiler-label { position:absolute; inset:0; display:flex; justify-content:center; align-items:center; background:#ede7dff0; font:500 12px 'Rubik',sans-serif; color:#6b432f; }
