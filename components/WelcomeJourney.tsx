@@ -1,7 +1,7 @@
 import '../styles/account-v2.css';
 import { BookOpen, Feather, Library, Palette, EyeOff, Users, Drama, Map, CheckCircle, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { firstRoleStep, onboardingSteps } from '../utils/onboarding';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
@@ -502,6 +502,9 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     };
 
     const dialogRef = useDialog(isVisible, handleComplete);
+    useLayoutEffect(() => {
+        if (journeyContent.current) journeyContent.current.scrollTop = 0;
+    }, [step]);
     useEffect(() => {
         const content = journeyContent.current;
         const pending = stepFocus.current;

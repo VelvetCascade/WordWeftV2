@@ -188,3 +188,8 @@
 
 .account-v2-welcome :is(.wj-char-text, .wj-char-mention, .wj-char-mention:hover) { color: var(--account-ink); }
 .account-v2-welcome .wj-char-hint { color: var(--account-copy); }
+
+@media (max-height: 650px) {
+  .account-v2-welcome .wj-content { min-height: 0; overflow-y: auto; align-items: safe center; scrollbar-width: thin; }
+  .account-v2-welcome .wj-nav { flex-shrink: 0; }
+}
