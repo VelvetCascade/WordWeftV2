@@ -188,7 +188,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     catch { return JSON.parse(initialProfileState) as ProfileDraft; }
   }, [lastSavedState, initialProfileState]);
   const sectionChanged = (fields: Partial<ProfileDraft>) => (Object.keys(fields) as Array<keyof ProfileDraft>).some(key => JSON.stringify(fields[key]) !== JSON.stringify(savedDraft[key]));
-  const isDirty = activeSection === 'preferences' ? sectionChanged(preferenceFields) : sectionChanged(profileFields);
+  const profileDirty = sectionChanged(profileFields);
+  const preferencesDirty = sectionChanged(preferenceFields);
+  const isDirty = activeSection === 'preferences' ? preferencesDirty : profileDirty;
+  const otherUnsavedSections = [
+    activeSection !== 'profile' && profileDirty ? 'Public profile' : '',
+    activeSection !== 'preferences' && preferencesDirty ? 'Story preferences' : '',
+    activeSection !== 'security' && visibilityDirty ? 'Privacy and security' : '',
+  ].filter(Boolean);
   const saveError = saveFailure?.section === activeSection ? saveFailure.message : null;
   const saveSuccess = saveSucceeded === activeSection ? isDirty ? 'Earlier changes saved. You still have unsaved edits.' : activeSection === 'preferences' ? 'Story preferences saved.' : 'Profile updated successfully!' : '';
   useEffect(() => {
@@ -413,6 +420,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         </div>
         <p className="ml-14 mb-7 text-sm text-text-body dark:text-dark-text-body">{activeSection === 'profile' ? 'Choose how you appear to readers and writers.' : activeSection === 'preferences' ? 'Choose the stories you find and the content you see.' : 'Manage sign-in details and account access.'}</p>
 
+          {otherUnsavedSections.length > 0 && <p role="status" className="mb-5 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">
+            <strong>Unsaved changes in {otherUnsavedSections.join(' and ')}.</strong>{' '}Saving in this section won’t save those edits.
+          </p>}
+
         <div className="ww-settings-layout" data-section={activeSection}>
           <nav className="ww-settings-nav" aria-label="Profile settings">
             {([
@@ -429,6 +440,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </nav>
 
         <div className="ww-settings-panel bg-white dark:bg-dark-surface rounded-2xl border dark:border-dark-border">
+
+
 
           {activeSection !== 'security' && <form onSubmit={handleSave} className={`space-y-6 ${activeSection === 'profile' ? 'ww-settings-profile-form' : ''}`}>
             <header className="ww-settings-panel-head">
