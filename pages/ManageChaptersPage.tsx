@@ -598,6 +598,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
                 {error && <p role="alert">{error} <button type="button" className="ww-studio-text-link" onClick={needsAnotherFile ? onChooseFile : onRetry}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
+                    <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
                     <p>{preview.chapters.length} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {preview.chapters.reduce((sum, chapter) => sum + chapter.wordCount, 0).toLocaleString()} words{preview.embeddedImages ? ` · ${preview.embeddedImages} embedded images` : ''}</p>
                     <p>These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p>
                     {preview.warnings.length > 0 && <ul className="ww-import-preview-warnings">{preview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
