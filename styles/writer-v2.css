@@ -389,7 +389,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-studio-metrics article { gap: 10px; padding: 15px 11px; min-width: 0; }
   .ww-studio-metrics article > svg { position: static; width: 17px; height: 17px; }
   .ww-studio-metrics span { font-size: 11px; line-height: 1.6; }
-  .ww-studio-metrics strong { font-size: 26px; }
+  .ww-studio-metrics strong { min-width: 0; overflow-wrap: anywhere; font-size: clamp(18px, 6vw, 26px); }
   .ww-studio-metrics small, .ww-studio-metrics a { font-size: 10px; line-height: 1.6; }
   .ww-studio-metrics a svg { display: none; }
   .ww-studio-stories > header { margin-bottom: 12px; }
