@@ -10,7 +10,18 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import AdUnit from '../components/AdUnit';
 import '../styles/support-v2.css';
 
-const Options: React.FC<{ name: string; choices: Array<[string, string]>; value: string; onChange: (value: string) => void }> = ({ name, choices, value, onChange }) => <div className="wv-feedback-options">{choices.map(([id, label]) => <label key={id} className={value === id ? 'is-selected' : ''}><input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} /><span>{label}</span></label>)}</div>;
+const Options: React.FC<{ name: string; choices: Array<[string, string]>; value: string; onChange: (value: string) => void }> = ({ name, choices, value, onChange }) => {
+    const choicesRef = useRef<HTMLDivElement>(null);
+    return <>
+        <div ref={choicesRef} className="wv-feedback-options">{choices.map(([id, label]) => <label key={id} className={value === id ? 'is-selected' : ''}><input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} /><span>{label}</span></label>)}</div>
+        {value && <button type="button" className="wv-button justify-self-start" onClick={event => {
+            if (document.activeElement === event.currentTarget) {
+                choicesRef.current?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
+            }
+            onChange('');
+        }}>Clear answer</button>}
+    </>;
+};
 const CheckOption: React.FC<{ label: string; checked: boolean; onChange: (value: boolean) => void }> = ({ label, checked, onChange }) => <label className={`wv-feedback-check ${checked ? 'is-selected' : ''}`}><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} /><span>{label}</span></label>;
 const Group: React.FC<{ number: number; title: string; subtitle?: string; children: React.ReactNode }> = ({ number, title, subtitle, children }) => <fieldset className="wv-feedback-group"><legend><span>{String(number).padStart(2, '0')}</span>{title}</legend>{subtitle && <p className="wv-hint">{subtitle}</p>}<div className="wv-feedback-group-fields">{children}</div></fieldset>;
 
