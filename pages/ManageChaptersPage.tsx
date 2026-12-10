@@ -793,11 +793,18 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
-    const chapterNumberQuery = /^(?:chapter\s+|#\s*)?(\d+)$/.exec(chapterQuery);
+    const chapterNumberQuery = /^(?:chapter\s+|#\s*)?(\p{Decimal_Number}+)$/u.exec(chapterQuery);
+    const searchedChapterNumber = chapterNumberQuery ? Number(Array.from(chapterNumberQuery[1], digit => {
+        const point = digit.codePointAt(0)!;
+        let first = point;
+        while (/\p{Decimal_Number}/u.test(String.fromCodePoint(first - 1))) first -= 1;
+        // Adjacent decimal blocks contain multiple sets of ten.
+        return (point - first) % 10;
+    }).join('')) : NaN;
     const visibleChapters = (book?.chapters || []).filter((chapter, index) =>
         (chapterFilter === 'all' || chapter.status === chapterFilter)
         && (chapterRowTitle(chapter, index).toLocaleLowerCase().includes(chapterQuery)
-            || (chapterNumberQuery !== null && Number(chapterNumberQuery[1]) === index + 1)));
+            || searchedChapterNumber === index + 1));
     const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
 
     const performChapterPublishToggle = async (chapterId: string) => {
