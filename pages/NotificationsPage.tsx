@@ -58,9 +58,7 @@ const getNotificationIcon = (type: string): React.ReactNode => {
     return <Icon size={19} strokeWidth={1.6} aria-hidden="true" />;
 };
 
-const getTimeAgo = (dateStr: string): string => {
-    const date = new Date(dateStr);
-    if (!Number.isFinite(date.getTime())) return 'Date unavailable';
+const getTimeAgo = (date: Date): string => {
     const now = new Date();
     const recordedTime = futureNotificationTime(date, now.getTime());
     if (recordedTime) return recordedTime;
@@ -73,6 +71,14 @@ const getTimeAgo = (dateStr: string): string => {
     const diffDays = Math.floor(diffHours / 24);
     if (diffDays < 7) return `${diffDays}d ago`;
     return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+};
+
+const NotificationTimestamp = ({ value }: { value: unknown }) => {
+    const className = 'ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block';
+    const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
+    const date = new Date(timestamp);
+    return <time className={className} dateTime={date.toISOString()}>{getTimeAgo(date)}</time>;
 };
 
 const getTypeCategory = (type: string): string => {
@@ -462,9 +468,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                             <BookOpen size={14} aria-hidden="true" /> {n.metadata.bookTitle}
                                         </p>
                                     )}
-                                    <span className="ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block">
-                                        {getTimeAgo(n.createdAt)}
-                                    </span>
+                                    <NotificationTimestamp value={n.createdAt} />
                                     {target ? <span className="ww-notification-action">{notificationAction(n.type)} →</span> : !n.read && <span className="ww-notification-action">Mark as read</span>}
                                 </div>
                                 {/* Unread dot */}
