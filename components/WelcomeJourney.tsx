@@ -565,13 +565,16 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
 
                 {/* Navigation */}
                 <div className="wj-nav">
-                    <div className="wj-nav-dots">
-                        {stepSequence.map((s, i) => (
-                            <span
-                                key={s}
-                                className={`wj-nav-dot ${i === currentStepInSequence ? 'wj-nav-dot-active' : ''} ${i < currentStepInSequence ? 'wj-nav-dot-done' : ''}`}
-                            />
-                        ))}
+                    <div className="wj-nav-progress flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium" style={{ color: 'var(--account-ink)' }}>
+                        <span aria-live="polite" aria-atomic="true">Step {currentStepInSequence + 1}{step >= 2 ? ` of ${stepSequence.length}` : ''}</span>
+                        <div className="wj-nav-dots" aria-hidden="true">
+                            {stepSequence.map((s, i) => (
+                                <span
+                                    key={s}
+                                    className={`wj-nav-dot ${i === currentStepInSequence ? 'wj-nav-dot-active' : ''} ${i < currentStepInSequence ? 'wj-nav-dot-done' : ''}`}
+                                />
+                            ))}
+                        </div>
                     </div>
                     <div className="wj-nav-buttons">
                         {step !== 1 && (
