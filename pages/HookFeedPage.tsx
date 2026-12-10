@@ -39,6 +39,18 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
     const [expanded, setExpanded] = useState(restoredExpansion);
     const [hasMore, setHasMore] = useState(false);
     const excerptRef = useRef<HTMLQuoteElement>(null);
+    const expandControl = useRef<HTMLButtonElement>(null);
+    const restoreCollapsedControl = useRef(false);
+    useLayoutEffect(() => {
+        if (expanded || !restoreCollapsedControl.current) return;
+        restoreCollapsedControl.current = false;
+        const control = expandControl.current;
+        if (!control) return;
+        const rect = control.getBoundingClientRect();
+        if (rect.top < 80 || rect.bottom > window.innerHeight - 70) {
+            control.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+    }, [expanded]);
     useEffect(() => {
         const element = excerptRef.current;
         if (!element) return;
@@ -51,7 +63,7 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
     }, [text, expanded]);
     return <div className="wv-hook-excerpt-wrap">
         <blockquote id="hook-opening" dir="auto" ref={excerptRef} className={`hook-feed-excerpt ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
-        {(expanded || hasMore) && <button type="button" className="wv-hook-expand" onClick={() => { setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
+        {(expanded || hasMore) && <button type="button" className="wv-hook-expand" ref={expandControl} onClick={() => { restoreCollapsedControl.current = expanded; setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
     </div>;
 };
 
