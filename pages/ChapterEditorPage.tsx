@@ -1006,7 +1006,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     );
     const newChapterTitle = title || 'Untitled chapter';
     const newChapterMatches = isNewChapter && matchesChapterSearch({ title: newChapterTitle }, chapterNumber - 1);
-    const chapterNavigation = <><span className="ww-studio-eyebrow">{book.title}</span><h2>Manuscript</h2><label className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" /><input type="search" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} aria-label="Search manuscript chapters" placeholder="Find a chapter" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
+    const chapterNavigation = <><span className="ww-studio-eyebrow">{book.title}</span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} aria-label="Search manuscript chapters" placeholder="Find a chapter" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} />{chapterSearch && <button type="button" aria-label="Clear manuscript chapter search" className="min-h-11 min-w-11 shrink-0 rounded px-1 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+        setChapterSearch('');
+        event.currentTarget.parentElement?.querySelector('input')?.focus({ preventScroll: true });
+    }}>Clear</button>}</div><nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
         const active = item.id === chapterId;
         const busy = saveState === 'saving' || isLoadingContent;
         const hidden = !matchesChapterSearch(item, index);
