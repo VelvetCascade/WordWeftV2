@@ -395,7 +395,12 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     {confirmations.map(([field, label]) => (
                       <label key={field} className={form[field] ? 'is-checked' : ''}><input required type="checkbox" checked={form[field]} onChange={event => setField(field, event.target.checked)} /><span>{label}</span></label>
                     ))}
-                    <label className={form.termsConfirmed ? 'is-checked' : ''}><input required type="checkbox" checked={form.termsConfirmed} onChange={event => setField('termsConfirmed', event.target.checked)} /><span>I agree to the WordWeft <a href="/terms" target="_blank" rel="noreferrer">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a> and <a href="/safety" target="_blank" rel="noreferrer">Safety &amp; Content Rules</a>.</span></label>
+                    <label className={form.termsConfirmed ? 'is-checked' : ''}><input required type="checkbox" checked={form.termsConfirmed} onChange={event => setField('termsConfirmed', event.target.checked)} /><span>I agree to the WordWeft Terms of Service, Privacy Policy and Safety &amp; Content Rules.</span></label>
+                    <nav aria-label="Application policies" className="ml-7 flex flex-wrap gap-x-4 gap-y-1">
+                      {[['/terms', 'Terms of Service'], ['/privacy', 'Privacy Policy'], ['/safety', 'Safety & Content Rules']].map(([href, name]) => (
+                        <a key={href} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-sm text-xs font-semibold text-text-body focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body">{name}</a>
+                      ))}
+                    </nav>
                   </div>
                 </fieldset>
 
