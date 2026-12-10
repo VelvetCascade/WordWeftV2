@@ -14,6 +14,7 @@ import { Search, ArrowRight, X } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { countLabel } from '../utils/profilePresentation';
+import { readerPassageExcerpt } from '../utils/readingTools';
 import { plainText } from '../seo/metadata.mjs';
 
 type SearchTab = 'all' | 'books' | 'authors';
@@ -481,7 +482,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
 
 function authorSearchExcerpt(author: SearchAuthorResult, query: string): string {
     const bio = author.bio || '';
-    const fallback = bio.length > 100 ? bio.slice(0, 100) + '…' : bio;
+    const fallback = readerPassageExcerpt(bio, 100);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
     const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
@@ -489,8 +490,8 @@ function authorSearchExcerpt(author: SearchAuthorResult, query: string): string 
     const match = literal.exec(bio);
     if (!match) return fallback;
     const start = Math.max(0, match.index - Math.min(24, 100 - match[0].length));
-    const end = start + 100;
-    return `${start ? '…' : ''}${bio.slice(start, end).trim()}${end < bio.length ? '…' : ''}`;
+    const safeStart = /[\uDC00-\uDFFF]/.test(bio.charAt(start)) ? start - 1 : start;
+    return `${safeStart ? '…' : ''}${readerPassageExcerpt(bio.slice(Math.max(0, safeStart)).trimStart(), 100)}`;
 }
 
 const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; query: string }> = ({ author, index, query }) => (
