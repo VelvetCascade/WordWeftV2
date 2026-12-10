@@ -122,7 +122,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   // Genres
   const [selectedGenres, setSelectedGenres] = useState<string[]>(draft?.selectedGenres ?? user.favoriteGenres ?? []);
   const [allGenres, setAllGenres] = useState<string[]>([]);
-  const [genreLoad, setGenreLoad] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [genreLoad, setGenreLoad] = useState<'loading' | 'ready' | 'partial' | 'error'>('loading');
+  const genreChoicesReady = genreLoad === 'ready' || genreLoad === 'partial';
   const [genreLoadAttempt, setGenreLoadAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(savedSettings?.genreSearch ?? '');
   const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
@@ -137,7 +138,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (!pendingGenreFocus.current || genreLoad === 'loading') return;
     pendingGenreFocus.current = false;
     if (!genreHeading.current || document.activeElement !== genreHeading.current) return;
-    (genreLoad === 'ready' ? genreSearchInput.current : genreRetryButton.current)?.focus();
+    (genreChoicesReady ? genreSearchInput.current : genreRetryButton.current)?.focus();
   }, [genreLoad]);
 
 
@@ -236,8 +237,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setGenreLoad('loading');
     api.getGenres().then(genres => {
       if (!active) return;
-      setAllGenres(genres);
-      setGenreLoad('ready');
+      const readable = genres.filter((genre): genre is string => typeof genre === 'string' && genre.trim().length > 0);
+      setAllGenres(readable);
+      setGenreLoad(readable.length === genres.length ? 'ready' : readable.length ? 'partial' : 'error');
     }).catch(() => { if (active) setGenreLoad('error'); });
     return () => { active = false; };
   }, [genreLoadAttempt]);
@@ -627,7 +629,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     }} onClick={event => {
                       if (event.detail === 0 && document.activeElement === event.currentTarget) {
                         const neighbor = selectedGenres[index + 1] ?? selectedGenres[index - 1];
-                        const fallback = genreLoad === 'ready' ? genreSearchInput.current : genreRetryButton.current ?? genreHeading.current;
+                        const fallback = genreChoicesReady ? genreSearchInput.current : genreRetryButton.current ?? genreHeading.current;
                         (genreRemovalButtons.current.get(neighbor) ?? fallback)?.focus();
                       }
                       toggleGenre(genre);
@@ -644,7 +646,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   aria-label="Search favorite genres"
                   placeholder="Search genres..."
                   value={genreSearchDraft ?? genreSearch}
-                  disabled={genreLoad !== 'ready'}
+                  disabled={!genreChoicesReady}
                   onCompositionStart={event => { genreSearchComposing.current = true; setGenreSearchDraft(event.currentTarget.value); }}
                   onCompositionEnd={event => {
                     if (!genreSearchComposing.current) return;
@@ -658,7 +660,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   }}
                   className="min-w-0 flex-1 h-10 px-4 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich [&::-webkit-search-cancel-button]:appearance-none"
                 />
-                {genreLoad === 'ready' && (genreSearchDraft ?? genreSearch) && <button type="button" aria-label="Clear genre search" className="min-h-11 shrink-0 rounded-md px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                {genreChoicesReady && (genreSearchDraft ?? genreSearch) && <button type="button" aria-label="Clear genre search" className="min-h-11 shrink-0 rounded-md px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
                   genreSearchComposing.current = false;
                   setGenreSearchDraft(null);
                   setGenreSearch('');
@@ -684,14 +686,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   </button>
                 ))}
                 {genreLoad === 'loading' && <p role="status" className="text-sm py-2">Loading genres…</p>}
-                {genreLoad === 'error' && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p role="alert" className="text-danger">Genres could not be loaded.</p><button type="button" className="font-semibold text-accent underline" ref={genreRetryButton} onClick={event => {
+                {(genreLoad === 'error' || genreLoad === 'partial') && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p role="alert" className="text-danger">{genreLoad === 'partial' ? 'Some genres are unavailable. You can keep using the choices shown here.' : 'Genres could not be loaded.'}</p><button type="button" className="font-semibold text-accent underline" ref={genreRetryButton} onClick={event => {
                   if (event.detail === 0 && document.activeElement === event.currentTarget) {
                     pendingGenreFocus.current = true;
                     genreHeading.current?.focus({ preventScroll: true });
                   }
                   setGenreLoadAttempt(attempt => attempt + 1);
                 }}>Retry genres</button></div>}
-                {genreLoad === 'ready' && filteredGenres.length === 0 && <p role="status" className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>}
+                {genreChoicesReady && filteredGenres.length === 0 && <p role="status" className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>}
               </div>
             </div>
 
