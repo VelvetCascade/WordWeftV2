@@ -1009,6 +1009,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : 'Read from beginning';
     const showContinueChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading && !isFinished && resumeIndex !== null && resumeIndex >= contentsPreviewLimit;
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
+    const reviewTotal = isStoryCounter(book.reviewsCount) ? book.reviewsCount : null;
+    const formattedRating = Number.isFinite(book.rating) && book.rating > 0 && book.rating <= 5
+        ? book.rating.toFixed(1) : null;
+    const formatMetric = (value: unknown) => isStoryCounter(value) ? value.toLocaleString() : 'Unavailable';
     const storySummary = book.description?.trim() || (book.summary?.trim() ? book.summary : '');
     const showChapterFinder = book.chapters.length > 12;
     // Fold Latin accents without merging distinct letters in other scripts.
@@ -1086,7 +1090,17 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {book.tags?.filter(tag => !book.genres.includes(tag)).length > 0 && <div className="ww-story-tag-list">{book.tags.filter(tag => !book.genres.includes(tag)).map(tag => <a key={tag} href={`/tag/${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>}
                         {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{Math.round(readingProgress.overallProgress) === 0 ? 'Less than 1%' : readingProgress.overallProgress >= 99.5 && readingProgress.overallProgress < 100 ? 'More than 99%' : `${Math.round(readingProgress.overallProgress)}%`}</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, readingProgress.overallProgress)}%` }} /></div><p>{completedChapterCount(book.chapters, readingProgress)} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : resumeIndex !== null ? ` · Continue with chapter ${resumeIndex + 1}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p></div>}
 
-                        <dl className="ww-story-stats-v2"><div><dt>Reader rating</dt><dd>{book.reviewsCount === 0 ? <small>No ratings yet</small> : <><StarIcon className="w-4 h-4" aria-hidden="true" /><span><span aria-hidden="true">{book.rating.toFixed(1)} / 5</span><span className="sr-only">Reader rating: {book.rating.toFixed(1)} out of 5</span></span><small>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</small></>}</dd></div><div><dt>Reads</dt><dd>{book.viewCount.toLocaleString()}</dd></div><div><dt>Likes</dt><dd>{book.likesCount.toLocaleString()}</dd></div><div><dt>Comments</dt><dd>{book.commentCount.toLocaleString()}</dd></div></dl>
+                        <dl className="ww-story-stats-v2">
+                            <div><dt>Reader rating</dt><dd>
+                                {reviewTotal === 0 ? <small>No ratings yet</small> : <>
+                                    {formattedRating ? <><StarIcon className="w-4 h-4" aria-hidden="true" /><span><span aria-hidden="true">{formattedRating} / 5</span><span className="sr-only">Reader rating: {formattedRating} out of 5</span></span></> : <small>Rating unavailable</small>}
+                                    {reviewTotal !== null && <small>{reviewTotal.toLocaleString()} {reviewTotal === 1 ? 'review' : 'reviews'}</small>}
+                                </>}
+                            </dd></div>
+                            <div><dt>Reads</dt><dd>{formatMetric(book.viewCount)}</dd></div>
+                            <div><dt>Likes</dt><dd>{formatMetric(book.likesCount)}</dd></div>
+                            <div><dt>Comments</dt><dd>{formatMetric(book.commentCount)}</dd></div>
+                        </dl>
                         <p className="ww-story-publication-meta">{releasedChapterLabel} · {book.readingStatus}</p>
                         {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time> : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? `Scheduled by ${book.author.name}` : 'You can check whether a new chapter has been released.'}</small></div>}
                         {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || currentReleaseCheck) && <div className="mb-4">
