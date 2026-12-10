@@ -21,9 +21,20 @@ const sections: { key: Section; label: string; icon: typeof LayoutDashboard }[] 
 ];
 
 const number = (value: number | null | undefined) => new Intl.NumberFormat('en-US').format(value ?? 0);
-const date = (value?: string | null) => value
-  ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-  : 'Not recorded';
+const recordedDate = (value: unknown) => {
+  const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+  return Number.isFinite(timestamp) ? new Date(timestamp) : null;
+};
+const date = (value?: string | null) =>
+  recordedDate(value)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) ?? 'Not recorded';
+
+const AuditTime = ({ value }: { value: string }) => {
+  const timestamp = recordedDate(value);
+  if (!timestamp) return <>Not recorded</>;
+  return <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleString(undefined, {
+    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'longOffset',
+  })}</time>;
+};
 
 const Loading = () => <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} /><p>Loading live data…</p></div>;
 const ErrorState = ({ message, retry }: { message: string; retry: () => void }) =>
@@ -298,7 +309,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
 
         {section === 'audit' && <section className="ac-panel ac-directory"><div className="ac-panel-heading"><div><span className="ac-kicker">Accountability</span><h2>Moderation history</h2><p>Staff actions recorded in the existing moderation audit collection. Decisions include the acting admin ID, time and reason.</p></div><span className="ac-count">{number(audit?.total)}</span></div>
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : <><div className="ac-table-scroll"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
-            {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td>{date(row.createdAt)}</td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td className="ac-audit-reason">{row.reason}</td></tr>)}
+            {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td><AuditTime value={row.createdAt} /></td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td className="ac-audit-reason">{row.reason}</td></tr>)}
             {!audit?.items.length && <tr><td colSpan={5} className="ac-empty">No moderation actions recorded.</td></tr>}
           </tbody></table></div>
           {audit && <Pager page={page} total={audit.total} size={30} onChange={setPage} />}
