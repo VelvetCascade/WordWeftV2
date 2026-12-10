@@ -282,7 +282,7 @@ export const ReaderPassageTools: React.FC<{
                     const excerpt = findExcerpt(match.text, match.offset, match.lastOffset);
                     return <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}>
                         <strong>Passage {match.index + 1}</strong>
-                        <span>{excerpt.prefix}{renderHiddenSpoilers(excerpt.before)}<mark className="rounded-sm bg-[var(--reader-accent-soft)] font-semibold text-[var(--reader-ink)]">{renderHiddenSpoilers(excerpt.highlighted)}</mark>{renderHiddenSpoilers(excerpt.after)}</span>
+                        <span dir="auto" className="text-start">{excerpt.prefix}{renderHiddenSpoilers(excerpt.before)}<mark className="rounded-sm bg-[var(--reader-accent-soft)] font-semibold text-[var(--reader-ink)]">{renderHiddenSpoilers(excerpt.highlighted)}</mark>{renderHiddenSpoilers(excerpt.after)}</span>
                     </button>;
                 })}</div>
             </>}
