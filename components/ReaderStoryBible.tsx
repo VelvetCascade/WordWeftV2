@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import * as api from '../api/client';
 import type { StoryBibleEntry, Chapter, Character } from '../types';
@@ -12,9 +12,36 @@ import '../styles/story-planning.css';
 export function ReaderStoryBible({ bookId, chapterId, characterId, characters, chapters = [], refreshKey = '' }: { bookId: string; chapterId?: string; characterId?: string; characters?: Character[]; chapters?: Chapter[]; refreshKey?: string }) {
     const collection = usePlanningCollection<StoryBibleEntry>(`${bookId}:${chapterId || ''}:${characterId || ''}:${refreshKey}`, useCallback(() => api.getStoryBibleEntries(bookId, { chapterId, characterId, readerView: true }), [bookId, chapterId, characterId, refreshKey]));
     const cast = usePlanningCollection<Character>(`${bookId}:${refreshKey}`, useCallback(() => characters ? Promise.resolve(characters) : api.getCharactersByBookId(bookId, chapterId), [bookId, chapterId, refreshKey, characters]));
+    const retry = useRef<{ trigger: HTMLButtonElement; keyboard: boolean; started: boolean } | null>(null);
+    const detailsHeading = useRef<HTMLHeadingElement>(null);
+    useLayoutEffect(() => {
+        const pending = retry.current;
+        if (!pending) return;
+        if (collection.loading) {
+            pending.started = true;
+            return;
+        }
+        if (!pending.started) return;
+        retry.current = null;
+        if (!collection.loadError && pending.keyboard &&
+            (document.activeElement === pending.trigger || document.activeElement === document.body)) {
+            detailsHeading.current?.focus();
+        }
+    }, [collection.loading, collection.loadError]);
     return <section className="ww-bible-reader" aria-label="Known story details">
+        <h3 ref={detailsHeading} tabIndex={-1} className="font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Story details</h3>
         <p className="ww-bible-help">Starting details and reveals from chapters you’ve completed. Future reveals stay hidden.</p>
-        <PlanningLoadState loading={collection.loading} error={collection.loadError} retry={collection.retry} label="story details" />
+        {collection.loading && <p role="status" className="ww-planning-load">Loading story details…</p>}
+        {(collection.loadError || (collection.loading && retry.current)) && (
+            <div className="ww-studio-alert ww-planning-load">
+                {collection.loadError && <p role="alert">{collection.loadError}</p>}
+                <button type="button" aria-disabled={collection.loading || undefined} onClick={event => {
+                    if (collection.loading || retry.current) return;
+                    retry.current = { trigger: event.currentTarget, keyboard: event.detail === 0, started: false };
+                    collection.retry();
+                }}>{collection.loading ? 'Retrying…' : 'Try again'}</button>
+            </div>
+        )}
         {!collection.loading && !collection.loadError && collection.data.length === 0 && <p className="ww-bible-help">No new story details here yet. They’ll appear as the writer adds them and you complete their chapters.</p>}
         {cast.loadError && <PlanningLoadState loading={false} error={cast.loadError} retry={cast.retry} label="character links" />}
         <StoryBibleEntries entries={collection.data} characters={cast.data} chapters={chapters} />
