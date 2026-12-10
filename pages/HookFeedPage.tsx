@@ -41,6 +41,7 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
     const excerptRef = useRef<HTMLQuoteElement>(null);
     const expandControl = useRef<HTMLButtonElement>(null);
     const restoreCollapsedControl = useRef(false);
+    const keyboardCollapse = useRef<HTMLButtonElement | null>(null);
     useLayoutEffect(() => {
         if (expanded || !restoreCollapsedControl.current) return;
         restoreCollapsedControl.current = false;
@@ -55,15 +56,23 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
         const element = excerptRef.current;
         if (!element) return;
         if (expanded) return;
-        const measure = () => setHasMore(element.scrollHeight > element.clientHeight + 1);
+        const measure = () => {
+            const clipped = element.scrollHeight > element.clientHeight + 1;
+            const trigger = keyboardCollapse.current;
+            keyboardCollapse.current = null;
+            if (!clipped && trigger && (document.activeElement === trigger || document.activeElement === document.body)) {
+                element.focus({ preventScroll: true });
+            }
+            setHasMore(clipped);
+        };
         const observer = new ResizeObserver(measure);
         observer.observe(element);
         measure();
         return () => observer.disconnect();
     }, [text, expanded]);
     return <div className="wv-hook-excerpt-wrap">
-        <blockquote id="hook-opening" dir="auto" ref={excerptRef} className={`hook-feed-excerpt ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
-        {(expanded || hasMore) && <button type="button" className="wv-hook-expand" ref={expandControl} onClick={() => { restoreCollapsedControl.current = expanded; setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
+        <blockquote id="hook-opening" dir="auto" tabIndex={-1} ref={excerptRef} className={`hook-feed-excerpt focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
+        {(expanded || hasMore) && <button type="button" className="wv-hook-expand" ref={expandControl} onClick={event => { restoreCollapsedControl.current = expanded; keyboardCollapse.current = expanded && event.detail === 0 ? event.currentTarget : null; setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
     </div>;
 };
 
