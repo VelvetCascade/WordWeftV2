@@ -120,17 +120,23 @@ const formatReviewDate = (value: unknown, long = false): string | null => {
         : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
+const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: string; className: string }> = ({ user, fallback, className }) => {
+    const name = typeof user?.name === 'string' && user.name.trim() ? user.name : null;
+    const id = typeof user?.id === 'string' && user.id.trim() ? user.id : null;
+    return name && id
+        ? <a href={`/author/${encodeURIComponent(id)}`} className={`${className} hover:text-accent`}>{name}</a>
+        : <span className={className}>{name || fallback}</span>;
+};
+
 const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
     <div className="mt-4 space-y-4 pl-4 sm:pl-8 max-[420px]:ps-2 border-l-2 border-gray-100 dark:border-dark-border/50">
         {replies.map(reply => (
             <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
                 <div className="ww-story-review-reply-byline relative flex items-center gap-2 mb-2">
                     <span aria-hidden="true" className="ww-review-reply-avatar inline-grid h-6 w-6 shrink-0">
-                        <ResilientImage src={reply.user.avatarUrl} fallbackLabel={reply.user.name} className="h-6 w-6 rounded-full" />
+                        <ResilientImage src={reply.user?.avatarUrl} fallbackLabel={reply.user?.name || "Reader"} className="h-6 w-6 rounded-full" />
                     </span>
-                    <a href={`/author/${encodeURIComponent(reply.user.id)}`} className="ww-review-reply-profile-link min-w-0 [overflow-wrap:anywhere] font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent focus-visible:outline-accent">
-                        {reply.user.name}
-                    </a>
+                    <ReviewAuthorName user={reply.user} fallback="Reply author unavailable" className="ww-review-reply-profile-link min-w-0 [overflow-wrap:anywhere] font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich focus-visible:outline-accent" />
                     <span className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(reply.timestamp) ?? 'Date unavailable'}</span>
                 </div>
                 <p className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere]">{reply.content}</p>
@@ -190,14 +196,12 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
         <div className="ww-story-review-item ww-arrive-quiet bg-surface dark:bg-dark-surface p-6 rounded-2xl border border-gray-200/80 dark:border-dark-border">
             <div className="relative flex items-start gap-4">
                 <span aria-hidden="true" className="inline-grid h-12 w-12 shrink-0">
-                    <ResilientImage src={review.user.avatarUrl} fallbackLabel={review.user.name} className="h-12 w-12 rounded-full" />
+                    <ResilientImage src={review.user?.avatarUrl} fallbackLabel={review.user?.name || "Reader"} className="h-12 w-12 rounded-full" />
                 </span>
                 <div className="flex-1 min-w-0">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3 mb-1">
                         <h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">
-                            <a className="ww-review-profile-link [overflow-wrap:anywhere] hover:text-accent" href={`/author/${encodeURIComponent(review.user.id)}`}>
-                                {review.user.name}
-                            </a>
+                            <ReviewAuthorName user={review.user} fallback="Reviewer unavailable" className="ww-review-profile-link [overflow-wrap:anywhere]" />
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
                             {postedDate ? `Posted on ${postedDate}` : 'Date unavailable'}
