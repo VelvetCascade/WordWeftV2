@@ -628,16 +628,22 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   ))}
                 </div>
               )}
-              <input
-                type="search"
-                ref={genreSearchInput}
-                aria-label="Search favorite genres"
-                placeholder="Search genres..."
-                value={genreSearch}
-                disabled={genreLoad !== 'ready'}
-                onChange={e => setGenreSearch(e.target.value)}
-                className="w-full h-10 px-4 mb-2 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
-              />
+              <div className="mb-2 flex min-w-0 items-center gap-2">
+                <input
+                  type="search"
+                  ref={genreSearchInput}
+                  aria-label="Search favorite genres"
+                  placeholder="Search genres..."
+                  value={genreSearch}
+                  disabled={genreLoad !== 'ready'}
+                  onChange={e => setGenreSearch(e.target.value)}
+                  className="min-w-0 flex-1 h-10 px-4 rounded-xl text-sm font-sans border-gray-300 shadow-sm focus:ring-accent focus:border-accent dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich [&::-webkit-search-cancel-button]:appearance-none"
+                />
+                {genreLoad === 'ready' && genreSearch && <button type="button" aria-label="Clear genre search" className="min-h-11 shrink-0 rounded-md px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                  setGenreSearch('');
+                  genreSearchInput.current?.focus({ preventScroll: true });
+                }}>Clear</button>}
+              </div>
               <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
                 {filteredGenres.map(genre => (
                   <button
