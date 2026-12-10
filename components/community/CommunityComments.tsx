@@ -142,11 +142,11 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     };
   }, [post.id, retry, user?.id]);
   const pagedFocus = useRef<{ trigger: HTMLButtonElement; ids: string[]; failed: boolean } | null>(null);
-  const loadMore = async (keyboardTrigger?: HTMLButtonElement) => {
+  const loadMore = async (keyboardTrigger?: HTMLButtonElement, retrying = false) => {
     if (!cursor || more) return;
     const current = generation.current;
     const known = new Set(comments.map(comment => comment.id));
-    setMore(true); setError('');
+    setMore(true); if (!retrying) setError('');
     try {
       const page = await api.getComments(post.id, cursor);
       if (current !== generation.current) return;
@@ -157,6 +157,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: newIds, failed: false };
       setComments(previous => mergeById(previous, page.items));
       setCursor(page.nextCursor);
+      setError('');
     } catch (err) {
       if (current === generation.current) {
         if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: [], failed: true };
@@ -249,8 +250,12 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
         ? <p className="community-muted">No comments have been posted.</p>
         : <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>
     )}
-    {error && <CommunityError message={error} onRetry={event => {
-      if (cursor) { void loadMore(); return; }
+    {error && <CommunityError message={error} retryPending={!!cursor && more} onRetry={event => {
+      if (cursor) {
+        const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined;
+        void loadMore(trigger, true);
+        return;
+      }
       if (event.detail === 0 && document.activeElement === event.currentTarget) {
         firstRetryFocus.current = { trigger: event.currentTarget, postId: post.id, userId: user?.id };
       }
