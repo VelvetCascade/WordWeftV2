@@ -76,8 +76,7 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-policy-nav h2,.wv-policy-mobile summary { font:600 13px/1.5 'Rubik',sans-serif; margin:0 0 18px; letter-spacing:0; }
 .wv-policy-nav ol { display:grid; gap:4px; padding:0; margin:0; list-style:none; }
 .wv-policy-nav a { display:block; padding:7px 0; font:400 12px/1.6 'Rubik',sans-serif; color:#424b44; }
-.wv-terms-return { display:none; }
-@media(max-width:900px) { .wv-terms-return { display:inline-flex; min-height:44px; margin-top:12px; align-items:center; font-weight:600; text-decoration:underline; } }
+.wv-terms-return { display:inline-flex; min-height:44px; margin-top:12px; align-items:center; font-weight:600; text-decoration:underline; } 
 .wv-policy-nav a:hover { color:#28675e; text-decoration:underline; text-underline-offset:3px; }
 .wv-policy-mobile { display:none; }
 .wv-policy-prose { min-width:0; }
