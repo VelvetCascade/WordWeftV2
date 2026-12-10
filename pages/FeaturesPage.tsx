@@ -68,7 +68,7 @@ const WorldBuildingDemo = () => {
         scenes: [['The Crimson Library', 'Act I, Ch. 3 · Beneath the castle'], ['Battle of Windhollow', 'Act II, Ch. 7 · The army clashes at dawn']],
         notes: [['Magic system rules', 'Lore · Three tiers of elemental magic'], ['Timeline of Eldoria', 'Reference · Key historical dates']],
     };
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Story guide demonstration</div><div className="wv-demo-choices" role="group" aria-label="Story guide section">{(['characters', 'scenes', 'notes'] as const).map(value => <button type="button" key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div><div className="wv-world-list">{content[tab].map(([title, detail]) => <div key={title}><h4>{title}</h4><p>{detail}</p></div>)}</div></div>;
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Story guide demonstration</div><div className="wv-demo-choices" role="group" aria-label="Story guide section">{(['characters', 'scenes', 'notes'] as const).map(value => <button type="button" key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div><p role="status" aria-atomic="true" className="wv-demo-hint">Showing {content[tab].length} {tab}</p><div className="wv-world-list">{content[tab].map(([title, detail]) => <div key={title}><h4>{title}</h4><p>{detail}</p></div>)}</div></div>;
 };
 
 const SearchDemo = () => {
