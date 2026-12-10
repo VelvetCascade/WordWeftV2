@@ -178,7 +178,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         {pendingUsers.has(user.id) ? 'Updating…' : user.isFollowing ? 'Following' : 'Follow'}
                                     </button>}
                                 </div>
-                                {followErrors[user.id] && <p id={`follow-error-${user.id}`} role="alert" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{followErrors[user.id]}</p>}
+                                {followErrors[user.id] && <p id={`follow-error-${user.id}`} role="alert" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{followErrors[user.id]}</p>}
                                 </React.Fragment>
                             ))}
                         </div>
