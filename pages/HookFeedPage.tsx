@@ -121,6 +121,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteTrigger = useRef<HTMLButtonElement>(null);
     const tasteReturnFocus = useRef<HTMLButtonElement | null>(null);
     const cardRef = useRef<HTMLElement>(null);
+    const openStoryLink = useRef<HTMLAnchorElement>(null);
     const restoreOpeningFocus = useRef<boolean | HTMLButtonElement>(false);
     const feedRecoveryTrigger = useRef<HTMLButtonElement | null>(null);
     const retryOpeningButton = useRef<HTMLButtonElement>(null);
@@ -131,6 +132,29 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const current = cards[index];
     const currentOpeningKey = current ? JSON.stringify([current.bookId, current.chapterId]) : '';
+    const saveOpeningReturn = useCallback((target?: 'card' | 'link') => {
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftHookReturn: target && current && entryId
+            ? { entryId, viewerId, bookId: current.bookId, chapterId: current.chapterId, target }
+            : undefined });
+    }, [current, viewerId]);
+    useEffect(() => {
+        if (loading || !current || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const destination = state.wordWeftHookReturn;
+        if (!destination || destination.entryId !== state.wordWeftEntryId || destination.viewerId !== viewerId ||
+            destination.bookId !== current.bookId || destination.chapterId !== current.chapterId) return;
+        const control = destination.target === 'link' ? openStoryLink.current : cardRef.current;
+        if (!control) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftHookReturn: undefined });
+            if (!control.isConnected || document.activeElement !== document.body) return;
+            control.focus({ preventScroll: true });
+            const rect = control.getBoundingClientRect();
+            if (rect.top < 80 || rect.bottom > window.innerHeight - 70) control.scrollIntoView({ block: 'center' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [current, loading, viewerId]);
     const openingLikeCount = current?.likesCount.toLocaleString();
     const currentLikePending = !!current && (likingChapterId === current.chapterId || pendingOpeningLikes.has(currentOpeningKey));
     const restoreExpanded = !!current && !!entryExpansion.current
@@ -293,9 +317,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const openStory = useCallback(() => {
         if (!current) return;
+        saveOpeningReturn('card');
         rememberSeen(current.bookId);
         navigatePath(`/book/${current.bookId}`);
-    }, [current, rememberSeen]);
+    }, [current, rememberSeen, saveOpeningReturn]);
 
     const handleOpeningKey = (event: React.KeyboardEvent<HTMLElement>) => {
         if (event.target !== event.currentTarget || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || editingTaste) return;
@@ -482,8 +507,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             <div className="wv-hook-actions"><button type="button" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) restoreOpeningFocus.current = event.currentTarget;
                                 advance();
-                            }} className="wv-button"><X size={16} /> Not for me</button><a href={`/book/${encodeURIComponent(current.bookId)}`} onClick={event => {
-                                if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) rememberSeen(current.bookId);
+                            }} className="wv-button"><X size={16} /> Not for me</button><a ref={openStoryLink} href={`/book/${encodeURIComponent(current.bookId)}`} onClick={event => {
+                                if (event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                                    saveOpeningReturn(event.detail === 0 && document.activeElement === event.currentTarget ? 'link' : undefined);
+                                    rememberSeen(current.bookId);
+                                }
                             }} className="wv-button wv-button-primary">Open story <ArrowRight size={18} /></a></div><p id="hook-keys" className="wv-hook-keyboard">When the opening is focused: ← skip · → open</p>
                         </div>
                     </div>
