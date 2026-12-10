@@ -14,3 +14,10 @@
   color: inherit;
   font: inherit;
 }
+
+/* The quote accent belongs where an explicitly right-to-left quote starts. */
+.reader-experience.reader-v2 .reader-copy blockquote:dir(rtl) {
+  border-left: 0;
+  border-inline-start: 4px solid #8D6E63;
+  border-radius: 8px 0 0 8px;
+}
