@@ -141,7 +141,14 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     setJoining(previous => [...previous, target.id]);
     setMembershipErrors(previous => ({ ...previous, [target.id]: '' }));
     setCircles(previous => previous.map(item => item.id === target.id ? { ...item, joined, memberCount: hasCircleMemberCount(item.memberCount) ? Math.max(0, item.memberCount + (joined ? 1 : -1)) : item.memberCount } : item));
-    try { const updated = await api.setMembership(target.id, joined); setCircles(previous => previous.map(item => item.id === updated.id ? updated : item)); setRefreshKey(value => value + 1); } catch (err) { setCircles(previous => previous.map(item => item.id === target.id ? target : item)); setMembershipErrors(previous => ({ ...previous, [target.id]: communityError(err) })); } finally { setJoining(previous => previous.filter(id => id !== target.id)); }
+    try {
+      const updated = await api.setMembership(target.id, joined);
+      if (!updated || updated.id !== target.id || updated.joined !== joined) {
+        throw new Error('WordWeft didn’t confirm this membership change. Refresh the circle to check before trying again.');
+      }
+      setCircles(previous => previous.map(item => item.id === target.id ? { ...item, ...updated } : item));
+      setRefreshKey(value => value + 1);
+    } catch (err) { setCircles(previous => previous.map(item => item.id === target.id ? target : item)); setMembershipErrors(previous => ({ ...previous, [target.id]: communityError(err) })); } finally { setJoining(previous => previous.filter(id => id !== target.id)); }
   };
   const compose = () => {
     if (!canComposeInContext) return;
