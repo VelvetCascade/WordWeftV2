@@ -32,7 +32,16 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comme
     pendingSubmit.current = true;
     setPending(true);
     onPendingChange?.(true);
-    try { const comment = await api.addComment(postId, body.trim(), parentId); onAdded(comment); setBody(''); onCancel?.(); } catch (err) { setError(communityError(err)); } finally { pendingSubmit.current = false; setPending(false); onPendingChange?.(false); }
+    try {
+      const comment = await api.addComment(postId, body.trim(), parentId);
+      if (!comment || typeof comment.id !== 'string' || !comment.id.trim() || comment.postId !== postId
+          || (comment.parentCommentId ?? undefined) !== parentId || typeof comment.body !== 'string'
+          || typeof comment.author?.id !== 'string' || typeof comment.author.name !== 'string'
+          || !Array.isArray(comment.author.badges) || !comment.author.badges.every(badge => typeof badge === 'string')) {
+        throw new Error('WordWeft didn’t confirm this comment. Your draft is still here. Check the discussion before trying again.');
+      }
+      onAdded(comment); setBody(''); onCancel?.();
+    } catch (err) { setError(communityError(err)); } finally { pendingSubmit.current = false; setPending(false); onPendingChange?.(false); }
   };
   if (!user) return <button className="community-sign-in-comment community-button" onClick={requireAuth}>Sign in to join the conversation</button>;
   return <form className="community-comment-form" onSubmit={submit} aria-busy={pending}><label className="community-field">{parentId ? 'Your reply' : 'Add your voice'}<textarea dir="auto" ref={field} rows={3} readOnly={pending} aria-invalid={overflow > 0 || !!validationError || undefined} aria-describedby={[countId, pending && postingId, validationError && validationId].filter(Boolean).join(' ')} value={body} onChange={event => {
