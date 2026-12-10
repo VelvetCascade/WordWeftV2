@@ -167,6 +167,15 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     setPending(true);
     try {
       const post = editing ? await api.editPost(editing.id, { title: draft.title?.trim() || undefined, body: draft.body.trim(), contentWarnings: draft.contentWarnings }) : await api.createPost(postPayload(draft));
+      if (!post || typeof post.id !== 'string' || !post.id.trim() || (editing && post.id !== editing.id)
+          || post.circle?.id !== (editing?.circle.id ?? draft.circleId) || post.type !== draft.type
+          || typeof post.body !== 'string' || post.status !== 'ACTIVE'
+          || typeof post.author?.id !== 'string' || typeof post.author?.name !== 'string'
+          || !Array.isArray(post.author.badges) || !Array.isArray(post.contentWarnings) || !Array.isArray(post.pollOptions)) {
+        throw new Error(editing
+          ? 'WordWeft didn’t confirm these edits. Your draft is still here. Check the post before trying again.'
+          : 'WordWeft didn’t confirm this post. Your draft is still here. Check the circle before trying again.');
+      }
       recovery.clear(); onSaved(post); onClose();
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
