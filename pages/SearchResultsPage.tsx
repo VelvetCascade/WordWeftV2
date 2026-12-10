@@ -32,6 +32,10 @@ async function loadSearchPage(query: string, scope: SearchTab, page: number): Pr
     if (scope === 'books' ? !books : scope === 'authors' ? !authors : (!books && !authors)) {
         throw new Error('The search response couldn’t be read. Please try again.');
     }
+    const scopedPage = scope === 'books' ? books : scope === 'authors' ? authors : undefined;
+    if (page > 0 && scopedPage && Number.isSafeInteger(scopedPage.page) && scopedPage.page < page) {
+        throw new Error('WordWeft received an older search page instead of the next one.');
+    }
     const unavailable = scope === 'all' && data?.books !== undefined && !books ? 'books'
         : scope === 'all' && data?.authors !== undefined && !authors ? 'authors' : undefined;
     return { books, authors, unavailable };
