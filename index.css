@@ -51,6 +51,8 @@
     .seo-pagination[aria-label="Chapters"] { flex-wrap:wrap; gap:.5rem 1rem; }
     .seo-pagination[aria-label="Chapters"] > a { display:block; min-height:44px; min-width:44px; max-width:100%; padding:.625rem .25rem; overflow-wrap:anywhere; }
 }
+.seo-story-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; margin-top:1.5rem; }
+.seo-story-actions .seo-cta { margin-top:0; }
 .seo-chapter-jump { display:inline-flex; min-height:44px; align-items:center; text-decoration:underline; text-underline-offset:.2em; }
 .seo-manuscript { max-width:760px; margin:2rem auto; font-size:1.125rem; overflow-wrap:anywhere; }
 .seo-landing .reader-sign-in-gate > p:has(> a) { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
