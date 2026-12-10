@@ -4,7 +4,7 @@ import { navigatePath } from '../utils/navigation';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from '../utils/discoveryFilters';
 import type { Book } from '../types';
-import { BookCard } from '../components/BookCard';
+import { BookCard, StoryCardAuthor } from '../components/BookCard';
 import { CatalogPlaceholder } from '../components/ContentPlaceholder';
 import { Footer } from '../components/Footer';
 import { Squares2X2Icon, Bars3Icon, ChevronDownIcon, FunnelIcon, XMarkIcon, StarIcon, SearchIcon } from '../components/icons/Icons';
@@ -66,7 +66,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
         {book.genres.map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} className="text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{g}</a>)}
       </div>
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</a></h3>
-      <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2">by <a href={`/author/${encodeURIComponent(book.author.id)}`} className="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.author.name}</a></p>
+      <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
         {book.reviewsCount === 0 ? <span>No ratings yet</span> : <>
           {Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && <>
