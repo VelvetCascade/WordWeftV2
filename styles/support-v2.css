@@ -152,6 +152,8 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-reader-demo[data-theme=night] .wv-demo-topline,.wv-reader-demo[data-theme=night] .wv-demo-chapter { color:#b3bdb4; }
 .wv-reader-demo[data-theme=night] .wv-demo-choices button { color:#e6e7dc; background:#293631; border-color:#455650; }
 .wv-reader-demo[data-theme=night] .wv-demo-choices button[aria-pressed=true] { border-color:#c2c6ad; background:#39483e; }
+.wv-reader-demo .wv-demo-choices button:focus-visible { outline-color:#28675e; }
+.wv-reader-demo[data-theme=night] .wv-demo-choices button:focus-visible { outline-color:#c2c6ad; }
 .wv-atmosphere-demo[data-atmosphere=romantic] { background:#f7f0ed; }
 .wv-atmosphere-demo[data-atmosphere=tense] { background:#eef0ed; }
 .wv-atmosphere-demo[data-atmosphere=melancholy] { background:#eef2f2; }
