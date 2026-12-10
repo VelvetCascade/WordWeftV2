@@ -89,6 +89,12 @@ const SearchDemo = () => {
         setQuery(value);
         if (window.location.pathname === '/features') updateHistoryState({ wordWeftFeaturesSearch: value });
     };
+    const resetSample = (value: string) => {
+        composing.current = false;
+        setComposition(null);
+        changeQuery(value);
+        demoInput.current?.focus();
+    };
     const liveQuery = query.trim();
     const liveSearchUrl = liveQuery.length >= 2 ? `/search?${new URLSearchParams({ q: liveQuery })}` : '/search';
     const examples: [title: string, type: string, author?: string][] = [
@@ -99,7 +105,7 @@ const SearchDemo = () => {
     const needle = liveQuery.toLowerCase();
     const matches = needle ? examples.filter(([title, , author]) =>
         title.toLowerCase().includes(needle) || author?.toLowerCase().includes(needle)) : [];
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><label className="wv-demo-search"><Search size={18} /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} value={composition ?? query} onCompositionStart={event => {
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><div className="wv-demo-search"><label className="flex min-w-0 flex-1 items-center gap-2"><Search size={18} className="shrink-0" aria-hidden="true" /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} value={composition ?? query} onCompositionStart={event => {
         composing.current = true;
         setComposition(event.currentTarget.value);
     }} onCompositionEnd={event => {
@@ -110,7 +116,7 @@ const SearchDemo = () => {
     }} onChange={event => {
         if (composing.current) setComposition(event.currentTarget.value);
         else changeQuery(event.currentTarget.value);
-    }} placeholder="Try midnight" /></label><div className="wv-world-list" aria-live="polite">{matches.map(([title, type, author]) => <div key={title}><h4>{title}</h4><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No sample results for that term.' : 'Type a title or writer name.'}</p>}</div>{!matches.length && <button type="button" className="wv-demo-control min-h-11" onClick={() => { composing.current = false; setComposition(null); changeQuery('midnight'); demoInput.current?.focus(); }}>Show sample results</button>}<a className="wv-demo-link" href={liveSearchUrl}>{liveQuery.length >= 2 ? 'Search WordWeft for this term' : 'Open WordWeft search'} <ArrowRight size={15} /></a></div>;
+    }} placeholder="Try midnight" /></label>{(composition ?? query) && <button type="button" aria-label="Clear sample search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={() => resetSample('')}>Clear</button>}</div><div className="wv-world-list" aria-live="polite">{matches.map(([title, type, author]) => <div key={title}><h4>{title}</h4><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No sample results for that term.' : 'Type a title or writer name.'}</p>}</div>{!matches.length && <button type="button" className="wv-demo-control min-h-11" onClick={() => resetSample('midnight')}>Show sample results</button>}<a className="wv-demo-link" href={liveSearchUrl}>{liveQuery.length >= 2 ? 'Search WordWeft for this term' : 'Open WordWeft search'} <ArrowRight size={15} /></a></div>;
 };
 
 const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2 id={`feature-${id}-heading`} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
