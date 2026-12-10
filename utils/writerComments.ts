@@ -38,7 +38,13 @@ export async function loadWriterComments(
             const index = next++;
             const target = targets[index];
             try {
-                results[index] = (await read(target.bookId, target.chapterId)).map(comment => ({ ...comment, bookTitle: target.bookTitle, chapterTitle: target.chapterTitle }));
+                results[index] = (await read(target.bookId, target.chapterId)).map(comment => ({
+                    ...comment,
+                    bookId: typeof comment.bookId === 'string' && comment.bookId.trim() ? comment.bookId : target.bookId,
+                    chapterId: typeof comment.chapterId === 'string' && comment.chapterId.trim() ? comment.chapterId : target.chapterId,
+                    bookTitle: target.bookTitle,
+                    chapterTitle: target.chapterTitle,
+                }));
             } catch {
                 partialFailure = true;
             }
