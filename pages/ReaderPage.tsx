@@ -514,6 +514,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
     const [resumeAnnouncement, setResumeAnnouncement] = useState('');
     const [fontSize, setFontSize] = useState(initialReaderPreferences.fontSize);
+    const [singleKeyShortcuts, setSingleKeyShortcuts] = useState(() => {
+        try { return localStorage.getItem('ww_reader_single_key_shortcuts') !== 'off'; }
+        catch { return true; }
+    });
+    const [canSaveSingleKeyShortcuts, setCanSaveSingleKeyShortcuts] = useState(true);
+    const changeSingleKeyShortcuts = (enabled: boolean) => {
+        setSingleKeyShortcuts(enabled);
+        try {
+            localStorage.setItem('ww_reader_single_key_shortcuts', enabled ? 'on' : 'off');
+            setCanSaveSingleKeyShortcuts(true);
+        } catch { setCanSaveSingleKeyShortcuts(false); }
+    };
     const [atmosphereIntensity, setAtmosphereIntensity] = useState<AtmosphereIntensity>(() => { try { return readAtmosphereIntensity(localStorage.getItem('ww_reader_atmosphere')); } catch { return 'full'; } });
     const [canSaveAtmosphere, setCanSaveAtmosphere] = useState(true);
     useEffect(() => {
@@ -1234,6 +1246,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const isAppearanceSizeShortcut = dialog === preferencesDialogRef.current && (event.key === '[' || event.key === ']');
             if (dialog && !isAppearanceSizeShortcut) return;
 
+            if ((!singleKeyShortcuts || event.isComposing) && ['f', '[', ']'].includes(event.key.toLowerCase())) return;
+
             if (event.key.toLowerCase() === 'f') {
                 if (event.repeat) return;
                 if (!isFocusMode && target instanceof HTMLElement &&
@@ -1267,7 +1281,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
         window.addEventListener('keydown', handleReaderShortcuts);
         return () => window.removeEventListener('keydown', handleReaderShortcuts);
-    }, [changeAppearance, isFocusMode]);
+    }, [changeAppearance, isFocusMode, singleKeyShortcuts]);
 
     useEffect(() => {
         if (!isTocVisible || !currentUser) return;
@@ -2299,7 +2313,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div className="reader-segmented"><button onClick={() => changeAppearance(() => setLineHeight(1.65))} aria-pressed={lineHeight === 1.65} className={lineHeight === 1.65 ? 'active' : ''}>Compact</button><button onClick={() => changeAppearance(() => setLineHeight(1.85))} aria-pressed={lineHeight === 1.85} className={lineHeight === 1.85 ? 'active' : ''}>Comfortable</button><button onClick={() => changeAppearance(() => setLineHeight(2.05))} aria-pressed={lineHeight === 2.05} className={lineHeight === 2.05 ? 'active' : ''}>Airy</button></div>
                     </div>
                 </div>
-                <div className="reader-shortcuts"><span><kbd>F</kbd> Focus</span><span><kbd>[</kbd><kbd>]</kbd> Text size</span><span><kbd>Esc</kbd> Close panels</span></div>
+                <div className="reader-setting-group mt-5">
+                    <label><input type="checkbox" checked={singleKeyShortcuts} aria-describedby="reader-shortcut-help" onChange={event => changeSingleKeyShortcuts(event.currentTarget.checked)} /> Single-key shortcuts</label>
+                    <p id="reader-shortcut-help">Turn off shortcuts for focus mode and text size. Escape still closes panels.</p>
+                    {!canSaveSingleKeyShortcuts && <p role="status">This change works here, but the browser couldn’t save it.</p>}
+                </div>
+                <div className="reader-shortcuts">{singleKeyShortcuts && <><span><kbd>F</kbd> Focus</span><span><kbd>[</kbd><kbd>]</kbd> Text size</span></>}<span><kbd>Esc</kbd> Close panels</span></div>
             </div></div>}
 
             {/* Keep the primary authentication actions unobstructed on a locked chapter. */}
