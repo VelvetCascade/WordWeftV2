@@ -605,8 +605,8 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                     <ol className="ww-import-preview-chapters">{preview.chapters.map((chapter, index) => <li key={index}><span>{index + 1}. {chapter.title}</span><small>{chapter.wordCount.toLocaleString()} words</small></li>)}</ol>
                     <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>
                 </>}
-                <div className="flex justify-end gap-3 mt-6">
-                    <button className="px-4 py-2" onClick={onClose}>Cancel import</button>
+                <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-white py-3 dark:border-dark-border dark:bg-dark-surface">
+                    <button className="min-h-11 px-4 py-2" onClick={onClose}>Cancel import</button>
                     <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} onClick={onConfirm}>Import private drafts</button>
                 </div>
             </div>
