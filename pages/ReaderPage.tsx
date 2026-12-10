@@ -1724,11 +1724,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading">
-                <p className="reader-sign-in-gate-kicker">{book.title}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title}</p>
                 <h1 id="missing-chapter-heading">This chapter isn’t available</h1>
                 <p>This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
                 <div className="reader-sign-in-gate-actions">
-                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold">Back to {book.title}</a>
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold">Back to story</a>
                 </div>
             </section>
         </main>
@@ -1753,7 +1753,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (!chapterContent && restrictedChapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title">
-                <p className="reader-sign-in-gate-kicker">{book.title} · {chapterDisplayTitle}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title} · {chapterDisplayTitle}</p>
                 <h1 id="restricted-chapter-title">This chapter isn’t available to you</h1>
                 <p role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
                 <div className="reader-sign-in-gate-actions">
@@ -1765,7 +1765,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (showChapterRetry) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
-                <p className="reader-sign-in-gate-kicker">{book.title} · {chapterDisplayTitle}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title} · {chapterDisplayTitle}</p>
                 <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
                 <p role="status">{isChapterLoading ? 'Loading this chapter again. You can still go back to the story.' : 'Try loading this chapter again, or go back to the story.'}</p>
                 <div className="reader-sign-in-gate-actions">
@@ -1783,7 +1783,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (!chapterContent && unavailableChapter?.bookId === book.id && unavailableChapter.chapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="unavailable-chapter-title">
-                <p className="reader-sign-in-gate-kicker">{book.title}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{book.title}</p>
                 <h1 id="unavailable-chapter-title" ref={unavailableChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter is no longer available</h1>
                 <p>It may have moved or been unpublished. You can still open the story and check its released chapters.</p>
                 <div className="reader-sign-in-gate-actions">
