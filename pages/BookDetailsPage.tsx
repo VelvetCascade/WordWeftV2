@@ -500,13 +500,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }, [activeTab, bookId, reviewsError, reviewsLoading, storyViewerId]);
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
     const fullChapterListRef = useRef<HTMLDivElement>(null);
+    const chapterRailRef = useRef<HTMLElement>(null);
     useEffect(() => {
-        if (!isCurrentHistoryTraversal() || activeTab !== 'Chapters' || isLoading || loadedBookAccessKey !== bookAccessKey) return;
+        if (!isCurrentHistoryTraversal() || isLoading || loadedBookAccessKey !== bookAccessKey) return;
         const state = readHistoryState();
         const destination = state.wordWeftChapterReturn;
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.bookId !== bookId ||
             destination.viewerId !== storyViewerId || typeof destination.chapterId !== 'string') return;
-        const target = fullChapterListRef.current?.querySelector<HTMLAnchorElement>(`a[data-chapter-read="${CSS.escape(destination.chapterId)}"]`);
+        if (destination.origin !== 'rail' && activeTab !== 'Chapters') return;
+        const originList = destination.origin === 'rail' ? chapterRailRef.current : fullChapterListRef.current;
+        const target = originList?.querySelector<HTMLAnchorElement>(`a[data-chapter-read="${CSS.escape(destination.chapterId)}"]`);
         if (!target) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftChapterReturn: null });
@@ -829,12 +832,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         openReaderFromStory(book.id, startChapter, book.chapters[startChapter]?.id);
     };
 
-    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false) => {
+    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false, origin: 'full' | 'rail' = 'full') => {
         if (!book) return;
         const chapterId = book.chapters[chapterIndex]?.id;
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftChapterReturn: retainKeyboardFocus && chapterId && entryId
-            ? { entryId, bookId: book.id, viewerId: storyViewerId, chapterId } : null });
+            ? { entryId, bookId: book.id, viewerId: storyViewerId, chapterId, origin } : null });
         openReaderFromStory(book.id, chapterIndex, chapterId);
     }
 
@@ -1093,7 +1096,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
                         {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
-                    <aside className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={() => handleReadChapterClick(index)} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
+                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
                         requestAnimationFrame(() => {
                             const heading = chapterListHeadingRef.current;
