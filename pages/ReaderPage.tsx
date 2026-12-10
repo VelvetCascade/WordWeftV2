@@ -1994,7 +1994,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
                     ) : (
-                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{isPreview ? `${previewWords.toLocaleString()} of ${wordCount.toLocaleString()}` : wordCount.toLocaleString()} words</span><i /><span>{isPreview ? 'Preview' : `${Math.round(scrollProgress)}% complete`}</span></div>
+                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{isPreview ? `${previewWords.toLocaleString()} of ${wordCount.toLocaleString()}` : wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}</span><i /><span>{isPreview ? 'Preview' : `${Math.round(scrollProgress)}% complete`}</span></div>
                     )}
                 </div>
                 {chapterContent.access !== 'AUTH_REQUIRED' && characterLoadIssue?.context === characterContext &&
