@@ -181,3 +181,7 @@
 }
 
 .v2-route-surface :is(h1,h2)[data-profile-retry-focus="true"][tabindex="-1"]:focus{outline:2px solid var(--account-teal, #28675e);outline-offset:4px;border-radius:3px}
+
+/* The tour card follows the account theme, not the old dark-only demo. */
+.account-v2-welcome .wj-spoiler-text { color: var(--account-ink); }
+.account-v2-welcome .wj-spoiler-revealed { color: var(--account-ink) !important; }
