@@ -10,7 +10,7 @@ function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: Diff
         if (focusRow === undefined || !open) return;
         details.current?.querySelector<HTMLElement>('.ww-diff-row[tabindex="-1"]')?.focus();
     }, [focusRow]);
-    return <details ref={details} className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)}><summary>Show {rows.length} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
+    return <details ref={details} className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)}><summary>Show {rows.length.toLocaleString()} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
         {open && <>{render(rows.slice(0, limit), focusRow)}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={event => { if (event.detail === 0) setFocusRow(limit); setLimit(value => value + 100); }}>Show next {Math.min(100, rows.length - limit)} unchanged lines</button>}</>}
     </details>;
 }
@@ -48,7 +48,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
         </div>
     </div>);
     return <section className="ww-chapter-diff" aria-label="Chapter differences">
-        <header className="ww-diff-heading"><div><strong>{beforeLabel}</strong><span aria-hidden="true"> → </span><strong>{afterLabel}</strong></div><div className="ww-diff-counts"><span className="ww-diff-added">+{diff.added} added</span><span className="ww-diff-deleted">−{diff.deleted} deleted</span></div></header>
+        <header className="ww-diff-heading"><div><strong>{beforeLabel}</strong><span aria-hidden="true"> → </span><strong>{afterLabel}</strong></div><div className="ww-diff-counts"><span className="ww-diff-added">+{diff.added.toLocaleString()} added</span><span className="ww-diff-deleted">−{diff.deleted.toLocaleString()} deleted</span></div></header>
         <p className="ww-diff-help">Paragraphs and story elements are numbered as lines. Formatting changes appear beside the passage.</p>
         {metadata.length > 0 && <details className="ww-diff-details" open={!diff.added && !diff.deleted}><summary>{metadata.length} chapter {metadata.length === 1 ? 'detail' : 'details'} changed · {metadata.map(change => change.label.toLowerCase()).join(', ')}</summary><dl className="ww-diff-metadata">{metadata.map(change => <div key={change.label}><dt>{change.label}</dt><dd>{before && <div className="ww-diff-delete"><span className="ww-diff-sign" aria-label="Deleted">−</span><span>{change.before}</span></div>}<div className="ww-diff-add"><span className="ww-diff-sign" aria-label="Added">+</span><span>{change.after}</span></div></dd></div>)}</dl></details>}
         {!diff.added && !diff.deleted && <p className="ww-diff-empty">{metadata.length ? 'Chapter text and formatting are unchanged.' : compareReaderDetails ? 'No changes between these versions.' : 'No title or manuscript changes between these versions.'}</p>}
