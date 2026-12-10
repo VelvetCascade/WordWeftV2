@@ -124,7 +124,10 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
         confirmationHeading.current?.focus();
     }, [submitted, draftOwner, receiptKey]);
     const [incidentId] = useState(latestSupportIncident);
-    const [includeIncident, setIncludeIncident] = useState(false);
+    const [incidentChoice, setIncidentChoice] = useState<{ owner: string | null; id: string } | null>(() =>
+        draftOwner && incidentId && initialDraft.includedIncidentId === incidentId ? { owner: draftOwner, id: incidentId } : null);
+    const includeIncident = incidentChoice?.owner === draftOwner && incidentChoice?.id === incidentId;
+    const setIncludeIncident = (selected: boolean) => setIncidentChoice(selected && incidentId ? { owner: draftOwner, id: incidentId } : null);
     const [error, setError] = useState('');
     const [showMinimumResponse, setShowMinimumResponse] = useState(false);
     const minimumResponseNotice = useRef<HTMLParagraphElement>(null);
@@ -161,14 +164,14 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
 
     useEffect(() => {
         if (window.location.pathname !== '/feedback' || submitted) return;
-        const form = { userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail };
+        const form = { userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, includedIncidentId: draftOwner && includeIncident ? incidentId : undefined };
         const snapshot = JSON.stringify(form);
         if (!initialSnapshot.current) initialSnapshot.current = snapshot;
         const saved = readHistoryState().wordWeftFeedback;
         // Viewing this entry as someone else must not replace its draft with a blank form.
         if (saved?.owner !== draftOwner && snapshot === initialSnapshot.current) return;
         updateHistoryState({ wordWeftFeedback: { owner: draftOwner, form } });
-    }, [draftOwner, userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted]);
+    }, [draftOwner, userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted, includeIncident, incidentId]);
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
