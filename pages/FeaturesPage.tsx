@@ -46,7 +46,7 @@ const SpoilerDemo = () => {
     const [revealed, setRevealed] = useState(false);
     const spoiler = 'He was the villain all along.';
     return <div className="wv-feature-demo"><div className="wv-demo-topline">Spoiler demonstration</div><article className="wv-demo-prose"><p>The hero walked to the edge of the cliff. <span id="feature-spoiler-line" aria-live="polite">{revealed && <span className="wv-spoiler is-revealed">{spoiler}</span>}</span>{' '}
-        <button type="button" className={revealed ? 'wv-demo-control' : 'wv-spoiler'} aria-label={revealed ? 'Hide spoiler' : 'Reveal spoiler'} aria-expanded={revealed} aria-controls="feature-spoiler-line" onClick={() => setRevealed(value => !value)}>
+        <button type="button" className={`${revealed ? 'wv-demo-control' : 'wv-spoiler'} [@media(pointer:coarse)]:min-h-11`} aria-label={revealed ? 'Hide spoiler' : 'Reveal spoiler'} aria-expanded={revealed} aria-controls="feature-spoiler-line" onClick={() => setRevealed(value => !value)}>
             {revealed ? 'Hide spoiler' : <><span aria-hidden="true">Hidden story passage.</span><span className="wv-spoiler-label">Reveal spoiler</span></>}
         </button></p></article><p className="wv-demo-hint">Sensitive text stays hidden until a reader chooses to reveal it.</p></div>;
 };
