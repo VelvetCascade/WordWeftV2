@@ -167,7 +167,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [isCreateShelfOpen, setIsCreateShelfOpen] = useState(false);
     const [newShelfName, setNewShelfName] = useState('');
     const [isCreatingShelf, setIsCreatingShelf] = useState(false);
-    const [actionError, setActionError] = useState('');
+    const [actionError, setActionErrorMessage] = useState('');
+    const actionErrorOrigin = React.useRef<{ userId: string; shelfId: string; trigger: HTMLButtonElement } | null>(null);
+    const setActionError = (message: string, origin: typeof actionErrorOrigin.current = null) => {
+        actionErrorOrigin.current = origin;
+        setActionErrorMessage(message);
+    };
     const [createShelfError, setCreateShelfError] = useState('');
     const [actionStatus, setActionStatus] = useState('');
     const actionStatusRef = React.useRef<HTMLParagraphElement>(null);
@@ -251,7 +256,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             void organizeSelected('ADD', undefined, event.detail === 0 ? event.currentTarget : undefined);
         }
     };
-    const changeShelfVisibility = async (shelfId: string, visibility: 'PUBLIC' | 'PRIVATE') => {
+    const changeShelfVisibility = async (shelfId: string, visibility: 'PUBLIC' | 'PRIVATE', trigger?: HTMLButtonElement) => {
         if (bulkBusy || !customShelves.some(shelf => shelf.id === shelfId)) return;
         setBulkAction({ kind: visibility, shelfId }); setActionError(''); setPublicShelfError('');
         try {
@@ -265,7 +270,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         } catch {
             const message = 'Shelf visibility could not be changed. Your existing privacy choice remains in place.';
             if (visibility === 'PUBLIC') setPublicShelfError(message);
-            else setActionError(message);
+            else setActionError(message, trigger ? { userId: user.id, shelfId, trigger } : null);
         } finally { setBulkAction(null); }
     };
     const [libraryAction, setLibraryAction] = useState<{ kind: 'remove' | 'restart'; bookId: string } | null>(null);
@@ -570,7 +575,17 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     setIsProgressLoading(true);
                     setLoadAttempt(attempt => attempt + 1);
                 }}>Retry</button></div>}
-                {actionError && <div role="alert" className="ww-library-error"><span>{actionError}</span><button type="button" onClick={() => setActionError('')}>Dismiss</button></div>}
+                {actionError && <div role="alert" className="ww-library-error"><span>{actionError}</span><button type="button" onClick={event => {
+                    const origin = actionErrorOrigin.current;
+                    const keyboard = event.detail === 0 && event.currentTarget === document.activeElement;
+                    setActionError('');
+                    if (!keyboard) return;
+                    if (origin?.userId === user.id && origin.shelfId === activeShelfId && origin.trigger.isConnected && origin.trigger.getClientRects().length) {
+                        origin.trigger.focus();
+                    } else {
+                        statusTabs.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+                    }
+                }}>Dismiss</button></div>}
                 <nav ref={statusTabs} className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span aria-label={view.id !== 'all' && loadError ? "Count unavailable" : undefined}>{view.id === 'all' ? view.count : loadError ? '–' : isProgressLoading ? '…' : view.count}</span></button>)}</nav>
                 <div className="ww-library-tools-v2"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input type="search" className="[&::-webkit-search-cancel-button]:appearance-none" ref={bookSearchInputRef} value={composingQuery ?? query} onCompositionStart={event => setComposingQuery(event.currentTarget.value)} onCompositionEnd={event => {
                     setQuery(event.currentTarget.value);
@@ -614,9 +629,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     </div>}
                 </>}
                 <details className="ww-library-section-tools group/shelf-tools"><summary>Shelf tools{isOrganizing && <span className="ml-2 font-semibold group-open/shelf-tools:hidden">{" · "}{selectedBooks.size ? `${selectedBooks.size.toLocaleString()} selected` : 'Organizing'}</span>}</summary>
-                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" aria-disabled={bulkBusy || undefined} aria-busy={bulkAction?.shelfId === activeShelf.id && (bulkAction.kind === 'PUBLIC' || bulkAction.kind === 'PRIVATE') || undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" aria-disabled={bulkBusy || undefined} aria-busy={bulkAction?.shelfId === activeShelf.id && (bulkAction.kind === 'PUBLIC' || bulkAction.kind === 'PRIVATE') || undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                     if (bulkBusy) return;
-                    if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE');
+                    if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE', event.currentTarget);
                     else { setPublicShelfError(''); setPendingPublicShelfId(activeShelf.id); }
                 }}>{bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PRIVATE' ? 'Making private…' : bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PUBLIC' ? 'Making public…' : activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
                 <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} outside this view` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT}`}</span><label>Shelf<select value={bulkShelfId} disabled={bulkBusy} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label>{bulkShelf && <p role="status" className="w-full text-sm font-medium [overflow-wrap:anywhere]">{bulkShelf.visibility === 'PUBLIC' ? 'Public shelf' : 'Private shelf'} · <bdi>{bulkShelf.name}</bdi></p>}<button type="button" disabled={!addableSelected.length || !bulkShelfId} aria-disabled={bulkBusy || undefined} aria-busy={bulkAction?.kind === 'ADD' || undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={addSelectionToShelf}>{bulkAction?.kind === 'ADD' ? 'Adding to shelf…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId || bulkBusy} onClick={removeSelectionFromShelf}>{bulkAction?.kind === 'REMOVE' ? 'Removing from shelf…' : 'Remove from shelf'}</button>{bulkShelfId && selectedBooks.size > 0 && addableSelected.length === 0 && <p className="w-full text-sm">All selected stories are already on this shelf.</p>}{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
