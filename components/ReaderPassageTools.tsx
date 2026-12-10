@@ -28,7 +28,7 @@ const indexFindText = (value: string) => {
         for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);
     }
     // Most keyboards enter straight quotes; keep the authored punctuation in the displayed passage.
-    return { text: folded.toLocaleLowerCase().replace(/ς/g, "σ").replace(/[‐‑]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
+    return { text: folded.toLocaleLowerCase().replace(/[\uFF01-\uFF5E]/g, character => String.fromCharCode(character.charCodeAt(0) - 0xFEE0)).replace(/ς/g, "σ").replace(/[‐‑]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
 };
 const findExcerptSegments = typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
