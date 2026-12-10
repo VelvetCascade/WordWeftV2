@@ -190,10 +190,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     const keyboardSubmit = useRef(false);
     const resetFocusTrigger = useRef<Element | null>(null);
-    const focusResetEntry = useRef(false);
+    const focusAuthEntry = useRef<'forgot' | 'login' | null>(null);
     useEffect(() => {
-        if (view !== 'forgot' || !focusResetEntry.current) return;
-        focusResetEntry.current = false;
+        if (view !== focusAuthEntry.current) return;
+        focusAuthEntry.current = null;
         confirmationHeading.current?.focus();
     }, [view]);
     const verificationFocusTrigger = useRef<Element | null>(null);
@@ -637,7 +637,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setResetCooldown(0);
         setError(null);
         setSuccessMsg(null);
-        if (!(view === 'login' && newView === 'forgot')) setEmail('');
+        if (!(view === 'login' && newView === 'forgot') && !(view === 'otp' && newView === 'login')) setEmail('');
+        if (view === 'otp') setOtp('');
         setPassword('');
         setConfirmPassword('');
         setShowPassword(false);
@@ -678,13 +679,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         <XMarkIcon className="w-6 h-6" />
                     </button>
 
-                    {view === 'forgot' && (
-                        <button type="button" disabled={isLoading} onClick={() => resetForm('login')} className="ww-auth-back disabled:opacity-60 absolute top-4 left-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors" aria-label="Back to sign in">
+                    {(view === 'forgot' || view === 'otp') && (
+                        <button type="button" disabled={isLoading || resendingOtp} onClick={event => {
+                            if (view === 'otp' && event.detail === 0) focusAuthEntry.current = 'login';
+                            resetForm('login');
+                        }} className="ww-auth-back disabled:opacity-60 absolute top-4 left-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors" aria-label="Back to sign in">
                             <ArrowLeftIcon className="w-5 h-5" /><span>Back to sign in</span>
                         </button>
                     )}
 
-                    <h1 ref={confirmationHeading} tabIndex={view === 'otp' || view === 'forgot' ? -1 : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans ${view === 'otp' || view === 'forgot' ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
+                    <h1 ref={confirmationHeading} tabIndex={-1} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${view === 'otp' || view === 'forgot' ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
                         {view === 'login' && 'Welcome back'}
                         {view === 'signup' && 'Create an account'}
                         {view === 'forgot' && (resetRequested ? 'Check your inbox' : 'Reset your password')}
@@ -786,7 +790,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
                         {view === 'login' && (
                             <div className="flex justify-end">
-                                <button type="button" onClick={event => { focusResetEntry.current = event.detail === 0; resetForm('forgot'); }} className="text-xs font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center">
+                                <button type="button" onClick={event => { focusAuthEntry.current = event.detail === 0 ? 'forgot' : null; resetForm('forgot'); }} className="text-xs font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center">
                                     Forgot password?
                                 </button>
                             </div>
