@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 /**
  * A beautiful, consistent character avatar component used across the app.
@@ -73,25 +73,19 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
     square = false,
 }) => {
     const sizeConfig = SIZE_MAP[size];
+    const [failedSource, setFailedSource] = useState<string | undefined>();
     const rounding = square ? 'rounded-2xl' : 'rounded-full';
     const initial = name ? name.charAt(0).toUpperCase() : '?';
     const palette = PALETTE[getColorIndex(name || '')];
 
     // Has a valid image URL
-    if (imageUrl) {
+    if (imageUrl && imageUrl !== failedSource) {
         return (
             <img
                 src={imageUrl}
                 alt={name}
                 className={`${sizeConfig.container} ${rounding} object-cover bg-gray-200 dark:bg-dark-surface-alt ${className}`}
-                onError={(e) => {
-                    // If image fails to load, swap to the placeholder
-                    const target = e.currentTarget;
-                    target.style.display = 'none';
-                    if (target.nextElementSibling) {
-                        (target.nextElementSibling as HTMLElement).style.display = 'flex';
-                    }
-                }}
+                onError={() => setFailedSource(imageUrl)}
             />
         );
     }
@@ -101,6 +95,8 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
         <div
             className={`${sizeConfig.container} ${rounding} bg-gradient-to-br ${palette.bg} flex items-center justify-center relative overflow-hidden flex-shrink-0 ${className}`}
             title={name}
+            role="img"
+            aria-label={name}
         >
             {/* Decorative silhouette in background */}
             <div className="absolute inset-0 flex items-end justify-center">
