@@ -906,7 +906,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const hasStoryNote = typeof book?.customDisclaimer === 'string' && book.customDisclaimer.trim();
     const hasChapterNote = typeof chapter?.disclaimerNote === 'string' && chapter.disclaimerNote.trim();
     const disclaimerRequired = !!(book && chapter && ((book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21') || book.contentWarnings?.length || chapter.contentWarnings?.length || hasStoryNote || hasChapterNote));
-    const disclaimerKey = chapter ? `ww_disclaimer_${bookId}_${chapter.id}` : '';
+    const disclaimerKey = useMemo(() => {
+        if (!chapter) return '';
+        const warnings = [...new Set([...(book?.contentWarnings || []), ...(chapter.contentWarnings || [])])].sort();
+        const guidance = JSON.stringify([book?.ageRating ?? null, warnings, hasStoryNote || '', hasChapterNote || '']);
+        // Keep only a version marker in session storage, not the author’s notes.
+        let version = 2166136261;
+        for (let index = 0; index < guidance.length; index++) {
+            version = Math.imul(version ^ guidance.charCodeAt(index), 16777619);
+        }
+        return `ww_disclaimer_v2_${bookId}_${chapter.id}_${(version >>> 0).toString(36)}`;
+    }, [bookId, book?.ageRating, book?.contentWarnings, chapter?.id, chapter?.contentWarnings, hasStoryNote, hasChapterNote]);
 
     const contentThemeClasses: Record<ContentTheme, string> = {
         light: 'reader-theme-light',
