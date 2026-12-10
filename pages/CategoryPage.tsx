@@ -384,7 +384,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
           <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
             {filteredDraftGenres.map(g => (
-              <button type="button" key={g} aria-pressed={draftGenre.includes(g)} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${draftGenre.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
+              <button type="button" key={g} aria-pressed={draftGenre.includes(g)} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${draftGenre.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
                 {g}
               </button>
             ))}
@@ -392,7 +392,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           {genreFeedback(filteredDraftGenres.length, true)}
           {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong>{draftGenre[0]}</strong></p>
-            <button type="button" className="text-sm text-accent hover:underline" onClick={event => {
+            <button type="button" className="min-h-11 rounded px-2 text-sm text-accent hover:underline" onClick={event => {
               if (event.detail === 0 && document.activeElement === event.currentTarget) draftGenreSearchRef.current?.focus({ preventScroll: true });
               setDraftGenre([]);
             }}>Clear genre filter</button>
@@ -400,7 +400,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         </div>
         <div className="mt-5">
           <h4 className="font-sans font-semibold mb-3 dark:text-dark-text-rich">Sort stories</h4>
-          <div className="flex flex-wrap gap-2">{SORT_OPTIONS.map(([value, label]) => <button type="button" key={value} aria-pressed={draftSort === value} onClick={() => setDraftSort(value)} className={`px-3 py-1.5 rounded-full text-sm font-sans font-medium ${draftSort === value ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>{label}</button>)}</div>
+          <div className="flex flex-wrap gap-2">{SORT_OPTIONS.map(([value, label]) => <button type="button" key={value} aria-pressed={draftSort === value} onClick={() => setDraftSort(value)} className={`min-h-11 min-w-11 px-3 py-1.5 rounded-full text-sm font-sans font-medium ${draftSort === value ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>{label}</button>)}</div>
         </div>
         <button onClick={() => { setSelectedGenres(draftGenre); setSortOption(draftSort); setIsFilterOpen(false); }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl">Apply Filters</button>
       </div>
