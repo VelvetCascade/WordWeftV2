@@ -738,6 +738,14 @@
   .reader-experience.reader-v2 .reader-comment-block.is-comment-revealed { padding-right: 0; }
 }
 
+/* Reserve the action group’s full width on tablet-sized Reader layouts.
+   Long chapter names can use remaining space without covering the controls. */
+@media (min-width: 768px) and (max-width: 1120px) {
+  .reader-experience.reader-v2 .reader-header-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) max-content; }
+  .reader-experience.reader-v2 .reader-header-chapter { min-width: 0; }
+  .reader-experience.reader-v2 .reader-header-chapter strong { max-width: min(100%, 310px); }
+}
+
 /* Keep overflow actions available throughout the compact tablet band. */
 @media (min-width: 721px) and (max-width: 767px) {
   .reader-experience.reader-v2 .reader-header-inner { grid-template-columns: minmax(0, 1fr) auto; }
