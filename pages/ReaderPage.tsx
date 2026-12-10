@@ -82,6 +82,10 @@ function readerCommentDate(value: unknown): string {
 }
 
 
+// Legacy chapter-level comments may omit the passage index entirely.
+const normalizeReaderComment = (comment: Comment): Comment =>
+    comment.paragraphIndex == null ? { ...comment, paragraphIndex: null } : comment;
+
 const readerCommentIdentity = (comment: Comment) => {
     const name = typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name : null;
     const id = typeof comment.user?.id === 'string' && comment.user.id.trim() ? comment.user.id : null;
@@ -1041,7 +1045,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 // Keep comments posted while this older server snapshot was in flight.
                 const returnedIds = new Set(result.map(item => item.id));
 
-                setComments([...request.additions.filter(item => !returnedIds.has(item.id)), ...result]);
+                setComments([...request.additions.filter(item => !returnedIds.has(item.id)), ...result.map(normalizeReaderComment)]);
                 setConfirmedCommentsScope(commentsScope);
                 const pending = pendingDiscussionResume.current;
                 if (pending?.chapterId === chapter.id) {
@@ -1391,7 +1395,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const handleAddComment = async (content: string, parentId: string | null = null) => {
         if (!book || !chapter) return;
-        const newComment = await api.addChapterComment(bookId, chapter.id, activeParagraphIndex, content, parentId);
+        const newComment = normalizeReaderComment(await api.addChapterComment(bookId, chapter.id, activeParagraphIndex, content, parentId));
         if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
             if (commentsRequestRef.current?.chapterId === chapter.id) commentsRequestRef.current.additions.unshift(newComment);
             setComments(prev => [newComment, ...prev]);
