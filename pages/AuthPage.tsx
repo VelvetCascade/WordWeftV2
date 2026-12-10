@@ -854,7 +854,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </button>
                         </fieldset>
                     </form>
-                    {view === 'forgot' && resetRequested && <button type="button" disabled={isLoading} onClick={() => resetForm('login')} className="mt-4 text-accent underline disabled:opacity-60">Return to sign in</button>}
+                    {view === 'forgot' && resetRequested && <button type="button" disabled={isLoading} onClick={event => {
+                        if (event.detail === 0) focusAuthEntry.current = 'login';
+                        resetForm('login');
+                    }} className="mt-4 text-accent underline disabled:opacity-60">Return to sign in</button>}
                     {view === 'otp' && <p className="ww-account-private-note">Sent to {email}. Your email stays private.</p>}
 
                     {(view === 'login' || view === 'signup') && (
