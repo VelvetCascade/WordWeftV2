@@ -30,7 +30,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
-const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: () => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending, currentChapterLinkRef }) => {
+const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending, currentChapterLinkRef }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
@@ -40,7 +40,7 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : index + 1}</span>
             <div className="ww-chapter-timeline-content">
                 <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
-                <h4 className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(); } }}>{chapterName}</a> : chapterName}</h4>
+                <h4 className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-chapter-read={chapter.id} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0 && document.activeElement === event.currentTarget); } }}>{chapterName}</a> : chapterName}</h4>
                 <div className="ww-chapter-timeline-stats">
                     {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
                         : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" /><span className="sr-only">Likes: </span>{chapter.likesCount.toLocaleString()}</span>}
@@ -498,6 +498,26 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     }, [activeTab, bookId, reviewsError, reviewsLoading, storyViewerId]);
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
+    const fullChapterListRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!isCurrentHistoryTraversal() || activeTab !== 'Chapters' || isLoading || loadedBookAccessKey !== bookAccessKey) return;
+        const state = readHistoryState();
+        const destination = state.wordWeftChapterReturn;
+        if (!destination || destination.entryId !== state.wordWeftEntryId || destination.bookId !== bookId ||
+            destination.viewerId !== storyViewerId || typeof destination.chapterId !== 'string') return;
+        const target = fullChapterListRef.current?.querySelector<HTMLAnchorElement>(`a[data-chapter-read="${CSS.escape(destination.chapterId)}"]`);
+        if (!target) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftChapterReturn: null });
+            if (!target.isConnected || document.activeElement !== document.body) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.bottom > window.innerHeight) {
+                target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [activeTab, bookAccessKey, isLoading, loadedBookAccessKey, storyViewerId, bookId, chapterSearch]);
     const currentChapterLinkRef = useRef<HTMLAnchorElement>(null);
     const reviewEntryScrolled = useRef<string | null>(null);
     useEffect(() => {
@@ -808,9 +828,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         openReaderFromStory(book.id, startChapter, book.chapters[startChapter]?.id);
     };
 
-    const handleReadChapterClick = (chapterIndex: number) => {
+    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false) => {
         if (!book) return;
-        openReaderFromStory(book.id, chapterIndex, book.chapters[chapterIndex]?.id);
+        const chapterId = book.chapters[chapterIndex]?.id;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftChapterReturn: retainKeyboardFocus && chapterId && entryId
+            ? { entryId, bookId: book.id, viewerId: storyViewerId, chapterId } : null });
+        openReaderFromStory(book.id, chapterIndex, chapterId);
     }
 
     const openReviewComposer = (editing: boolean) => {
@@ -1151,7 +1175,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 </div>
                                 {chapterQuery && <p className="mt-2 text-sm" role="status">{matchingChapters.length} {matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}</p>}
                             </div>}
-                            <div className="ww-story-full-contents">
+                            <div ref={fullChapterListRef} className="ww-story-full-contents">
                                 {book.chapters.length === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.</p>}
                                 {chapterQuery && matchingChapters.length === 0 && <p>No chapters match that title or number.</p>}
                                 {matchingChapters.map(({ chapter, index: i }) => {
@@ -1165,7 +1189,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             progress={chapterProgress}
                                             current={hasStartedReading && !isFinished && resumeIndex === i}
                                             currentChapterLinkRef={showContinueChapter && resumeIndex === i ? currentChapterLinkRef : undefined}
-                                            onRead={() => handleReadChapterClick(i)}
+                                            onRead={keyboard => handleReadChapterClick(i, keyboard)}
                                             onToggleLike={handleToggleChapterLike}
                                             isLikePending={pendingChapterLikes.has(chapter.id)}
                                         />
