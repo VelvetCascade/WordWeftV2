@@ -154,6 +154,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const allFilter = useRef<HTMLButtonElement>(null);
     const unreadFilter = useRef<HTMLButtonElement>(null);
     const [showSettings, setShowSettings] = useState(false);
+    const preferencesToggle = useRef<HTMLButtonElement>(null);
     const [preferences, setPreferences] = useState<NotificationPreferences>({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
     });
@@ -285,6 +286,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 <CheckCheck size={17} aria-hidden="true" /> {isMarkingAllRead ? 'Marking as read…' : hasConfirmedUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
                             </button>
                         <button
+                            ref={preferencesToggle}
                             onClick={() => setShowSettings(!showSettings)}
                             aria-expanded={showSettings}
                             aria-controls="notification-preferences"
@@ -297,7 +299,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                 {/* Settings Panel */}
                 {showSettings && (
-                    <div id="notification-preferences" className="ww-notification-preferences bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border shadow-sm p-5 mb-5 animate-fade-in">
+                    <div id="notification-preferences" onKeyDown={event => {
+                        if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setShowSettings(false);
+                        preferencesToggle.current?.focus();
+                    }} className="ww-notification-preferences bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border shadow-sm p-5 mb-5 animate-fade-in">
                         <h3 className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich">
                             Notification Preferences
                         </h3>
