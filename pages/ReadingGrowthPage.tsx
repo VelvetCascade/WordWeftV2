@@ -104,6 +104,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [loadingChallenges, setLoadingChallenges] = useState(true);
     const [loadingEvents, setLoadingEvents] = useState(true);
     const [challengeError, setChallengeError] = useState(false);
+    const [challengeIncomplete, setChallengeIncomplete] = useState(false);
     const [eventError, setEventError] = useState(false);
     const [challengeReload, setChallengeReload] = useState(0);
     const [eventReload, setEventReload] = useState(0);
@@ -288,10 +289,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         let active = true;
         setLoadingChallenges(!!ownerId);
         setChallengeError(false);
+        setChallengeIncomplete(false);
         if (ownerId) api.getReadingChallenges().then(items => {
             if (!active) return;
-            if (!isDirectoryResponse(items)) { setChallengeError(true); return; }
-            setChallenges(items);
+            if (!Array.isArray(items)) { setChallengeError(true); return; }
+            const available = items.filter(item => item && typeof item.id === 'string' && item.id.trim());
+            if (items.length && !available.length) { setChallengeError(true); return; }
+            setChallengeIncomplete(available.length < items.length);
+            setChallenges(available);
         })
             .catch(() => { if (active) setChallengeError(true); })
             .finally(() => { if (active) setLoadingChallenges(false); });
@@ -369,6 +374,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 <nav className="wv-growth-nav" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 ref={challengeHeading} id="challenges-title" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
+                    {currentUser && !loadingChallenges && !challengeError && challengeIncomplete && <p role="status" className="wv-hint">Some reading challenges couldn’t load.</p>}
                     {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p>Reading challenges could not be loaded.</p><button type="button" className="wv-button" data-challenge-recovery-target onClick={click => {
                         keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardChallengeRetry.current) challengeHeading.current?.focus({ preventScroll: true });
