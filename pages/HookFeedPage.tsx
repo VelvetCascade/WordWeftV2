@@ -31,6 +31,8 @@ function readSeenStories(key: string): string[] {
     }
 }
 
+const isHookLikeCount = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const hookOpeningKey = (opening: Pick<HookCard, 'bookId' | 'chapterId'>) => JSON.stringify([opening.bookId, opening.chapterId]);
 
 const sameTaste = (left: string[], right: string[]) => left.length === right.length && left.every(genre => right.includes(genre));
@@ -157,7 +159,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         });
         return () => cancelAnimationFrame(frame);
     }, [current, loading, viewerId]);
-    const openingLikeCount = current?.likesCount.toLocaleString();
+    const openingLikeCount = current && isHookLikeCount(current.likesCount) ? current.likesCount.toLocaleString() : null;
+    const openingReadingTime = current && Number.isFinite(current.readingMinutes) && current.readingMinutes >= 0
+        ? `${current.readingMinutes.toLocaleString()} min chapter` : 'Reading time unavailable';
     const currentLikePending = !!current && (likingOpeningKey === currentOpeningKey || pendingOpeningLikes.has(currentOpeningKey));
     const restoreExpanded = !!current && !!entryExpansion.current
         && entryExpansion.current.entryId === readHistoryState().wordWeftEntryId
@@ -392,7 +396,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             return next;
         });
         setCards(previous => previous.map(card => hookOpeningKey(card) === currentOpeningKey
-            ? { ...card, likesCount: Math.max(0, card.likesCount + (wasLiked ? -1 : 1)) }
+            ? { ...card, likesCount: isHookLikeCount(card.likesCount) ? Math.max(0, card.likesCount + (wasLiked ? -1 : 1)) : card.likesCount }
             : card));
         try {
             const updated = await api.toggleChapterLike(current.bookId, current.chapterId);
@@ -500,11 +504,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 {loading ? <section className="wv-hook-loading" role="status"><p>{likingOpeningKey ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${current.title}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${current.title}`} fallbackLabel={current.title} variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
-                        <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{current.chapterTitle}</span><span>{current.readingMinutes} min chapter</span></div>
+                        <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{current.chapterTitle}</span><span>{openingReadingTime}</span></div>
                         <h2>{current.title}</h2><a className="wv-hook-author" href={`/author/${current.authorId}`}>by {current.authorName}</a></div>
                         {current.matchedGenres.length > 0 && <p className="wv-hook-match">Matched to {current.matchedGenres.join(' + ')}</p>}
                         <HookExcerpt key={currentOpeningKey} text={current.excerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
-                        <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={liked.has(currentOpeningKey)} aria-label={liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={`${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {openingLikeCount}{currentLikePending && <span>Saving…</span>}</button></div>
+                        <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={liked.has(currentOpeningKey)} aria-label={liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={openingLikeCount === null ? 'Like total unavailable' : `${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {openingLikeCount ?? (liked.has(currentOpeningKey) ? 'Liked' : 'Like')}{currentLikePending && <span>Saving…</span>}</button></div>
                             {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p className="wv-error" role="alert">{reactionError.message}</p>}
                             <div className="wv-hook-actions"><button type="button" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) restoreOpeningFocus.current = event.currentTarget;
