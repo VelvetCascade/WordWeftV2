@@ -11,8 +11,17 @@ export const chapterPath = (bookId, chapterId) => `${bookPath(bookId)}/chapter/$
 export const authorPath = id => `/author/${segment(id)}`;
 export const catalogTextValues = values =>
   (Array.isArray(values) ? values : [values]).filter(value => typeof value === 'string' && value.trim()).map(value => value.trim());
-export const catalogStoryRows = books =>
-  Array.isArray(books) ? books.filter(book => typeof book?.id === 'string' && book.id.trim()) : [];
+const validCatalogStory = book => typeof book?.id === 'string' && Boolean(book.id.trim());
+export const hasIncompleteCatalogStories = books => Array.isArray(books) && books.some(book => !validCatalogStory(book));
+export const catalogStoryRows = books => {
+  if (!Array.isArray(books)) return [];
+  const seen = new Set();
+  return books.filter(book => {
+    if (!validCatalogStory(book) || seen.has(book.id)) return false;
+    seen.add(book.id);
+    return true;
+  });
+};
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);
 export const publicChapters = book => (book?.chapters || []).filter(ch => ch.status === 'published');
 export const publicChapterTitle = (chapter, index) =>
