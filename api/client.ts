@@ -1471,7 +1471,7 @@ function mapBackendBookToFrontend(backendBook: any): Book {
         ageRating: backendBook.ageRating ?? ((backendBook.isMature ?? backendBook.mature) ? 'MATURE_18' : 'ALL_AGES'),
         readingStatus: backendBook.readingStatus || 'Ongoing',
         contentWarnings: backendBook.contentWarnings || [],
-        chapters: (backendBook.chapters || []).map((chapter: any) => ({
+        chapters: (backendBook.chapters || []).filter((chapter: unknown) => chapter != null).map((chapter: any) => ({
             ...chapter,
             content: chapter.content || '',
             contentWarnings: chapter.contentWarnings || [],
