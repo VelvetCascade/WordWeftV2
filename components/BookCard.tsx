@@ -22,14 +22,23 @@ export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rati
   </>;
 }
 
+export function StoryCardAuthor({ author, prefix = false, linkClassName }: { author?: Book['author'] | null; prefix?: boolean; linkClassName?: string }) {
+  const name = author?.name?.trim();
+  if (!name) return <>Author unavailable</>;
+  return <>{prefix && 'by '}{author?.id
+    ? <a href={`/author/${encodeURIComponent(author.id)}`} className={linkClassName}><bdi>{name}</bdi></a>
+    : <bdi>{name}</bdi>}</>;
+}
+
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true }) => {
   const primaryGenre = book.genres?.[0];
+  const authorName = book.author?.name?.trim();
 
   return (
     <div
       className="ww-book-card ww-arrive group"
       onClick={event => { if (!(event.target instanceof Element && event.target.closest('a,button'))) onClick(); }}
-      aria-label={`Open ${book.title} by ${book.author.name}`}
+      aria-label={`Open ${book.title}${authorName ? ` by ${authorName}` : ''}`}
     >
       <div className="ww-book-cover-wrap">
         <a href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Read about ${book.title}`} tabIndex={coverTabStop ? undefined : -1} aria-hidden={coverTabStop ? undefined : true}><ResilientImage
@@ -51,7 +60,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
 
       <div className="ww-book-info">
         <h3><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{book.title}</bdi></a></h3>
-        <p><a href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a></p>
+        <p><StoryCardAuthor author={book.author} /></p>
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
           <span title="Views"><EyeIcon className="w-3.5 h-3.5" /> {(book.viewCount || 0).toLocaleString()}</span>
