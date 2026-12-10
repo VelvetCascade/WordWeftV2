@@ -193,7 +193,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const maxTrendValue = Math.max(1, ...trend.map(point => Math.max(point.readers, point.views)));
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
     const releasesByDate = useMemo(() => {
-        const releases = new Map<string, string[]>();
+        const releases = new Map<string, { storyTitle?: string; chapterTitle: string }[]>();
         const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
@@ -208,8 +208,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             const savedTitle = story?.chapters?.find(chapter => chapter.id === marker.chapterId)?.title?.trim();
             const chapterTitle = (typeof marker.chapterTitle === 'string' && marker.chapterTitle.trim()) || savedTitle || 'Untitled chapter';
             const storyTitle = storyTitles.get(marker.bookId) || story?.title?.trim() || 'Untitled story';
-            const label = selectedBookId ? chapterTitle : `${storyTitle}: ${chapterTitle}`;
-            releases.set(date, [...(releases.get(date) || []), label]);
+            const release = { storyTitle: selectedBookId ? undefined : storyTitle, chapterTitle };
+            releases.set(date, [...(releases.get(date) || []), release]);
         });
         return releases;
     }, [analytics.releaseMarkers, selectedBookId, storyOptions, ownedBooks]);
@@ -339,7 +339,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                             <i title={`${formatCountLabel(point.readers, 'reader')}`} style={{ height: `${point.readers / axisMax * 100}%` }} />
                                             <i title={`${formatCountLabel(point.views, 'view')}`} style={{ height: `${point.views / axisMax * 100}%` }} />
                                             <span className="ww-trend-value" aria-hidden="true">{compactChartCount.format(point.views)}</span>
-                                            {releases.length > 0 && <b title={`Released: ${releases.join(', ')}`} aria-hidden="true" />}
+                                            {releases.length > 0 && <b title={`Released: ${releases.map(({ storyTitle, chapterTitle }) => storyTitle ? `${storyTitle}: ${chapterTitle}` : chapterTitle).join(', ')}`} aria-hidden="true" />}
                                         </div>
                                         <span>{index % 2 === 0 || index === trend.length - 1 ? new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }) : ''}</span>
                                     </div>
@@ -358,7 +358,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                         <th scope="row">{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { year: trendSpansYears ? 'numeric' : undefined, month: 'short', day: 'numeric', timeZone: 'UTC' })}</th>
                                         <td>{point.readers.toLocaleString()}</td>
                                         <td>{point.views.toLocaleString()}</td>
-                                        <td>{releases.length ? <ul className="m-0 list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">{releases.map((release, index) => <li key={index}>{release}</li>)}</ul> : '—'}</td>
+                                        <td>{releases.length ? <ul className="m-0 list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">{releases.map((release, index) => <li key={index}>{release.storyTitle && <><bdi dir="auto">{release.storyTitle}</bdi>: </>}<bdi dir="auto">{release.chapterTitle}</bdi></li>)}</ul> : '—'}</td>
                                     </tr>;
                                 })}</tbody>
                             </table>
