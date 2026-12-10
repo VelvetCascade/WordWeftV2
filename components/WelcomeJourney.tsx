@@ -1,5 +1,5 @@
 import '../styles/account-v2.css';
-import { BookOpen, Feather, Library, Palette, EyeOff, Users, Drama, Map, CheckCircle, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
+import { BookOpen, Feather, Library, Palette, EyeOff, Users, Drama, Map, Check, CheckCircle, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
@@ -384,10 +384,13 @@ const ReaderThemeDemo: React.FC = () => {
                 {themes.map((t, i) => (
                     <button
                         key={t.name}
-                        className={`wj-theme-btn ${i === active ? 'wj-theme-btn-active' : ''}`}
+                        type="button"
+                        className={`wj-theme-btn inline-flex items-center justify-center gap-1 !px-2.5 ${i === active ? 'wj-theme-btn-active' : ''}`}
+                        aria-pressed={i === active}
                         style={{ background: t.bg, color: t.text }}
                         onClick={() => setActive(i)}
                     >
+                        <Check size={12} aria-hidden="true" className={i === active ? 'shrink-0' : 'invisible shrink-0'} />
                         {t.name}
                     </button>
                 ))}
