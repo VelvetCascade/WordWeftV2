@@ -52,6 +52,13 @@
 [data-server-rendered] .ft-hero,[data-server-rendered] .ft-section,[data-server-rendered] .ft-upcoming-card { opacity:1!important; transform:none!important; }
 @media(max-width:700px) { .seo-sections,.seo-criteria { grid-template-columns:1fr; } .seo-sections section { padding:1.5rem; } .seo-criteria dl div { grid-template-columns:1fr; gap:.35rem; } .seo-book-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; } .seo-book-header { flex-direction:column; gap:1.5rem; } .seo-landing { padding-top:1rem; } .seo-hero { padding-top:1rem; } }
 
+/* On the lightweight locked chapter, leave room for the sign-in choices. */
+@media (max-width:700px) and (max-height:760px) {
+    .seo-landing:has(> .reader-sign-in-gate):not(:has(> .seo-manuscript)) > .seo-hero { padding-block:1rem 0; }
+    .seo-landing:has(> .reader-sign-in-gate):not(:has(> .seo-manuscript)) > .seo-hero > h1 { margin-bottom:.5rem; }
+    .seo-landing:has(> .reader-sign-in-gate):not(:has(> .seo-manuscript)) > .reader-sign-in-gate { margin-top:1rem; padding-block:1rem; }
+}
+
 /* WordWeft 2026 visual system — shared application shell */
 :root {
     --ww-canvas: #f7f2eb;
