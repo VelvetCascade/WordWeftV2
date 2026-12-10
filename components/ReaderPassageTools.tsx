@@ -41,14 +41,15 @@ const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number)
     const remainder = text.slice(safeStart);
     const excerpt = readerPassageExcerpt(remainder, FIND_EXCERPT_LENGTH);
     const visibleEnd = excerpt.length - (excerpt === remainder ? 0 : 1);
+    const matchStart = segments?.containing(matchOffset)?.index ?? matchOffset;
     const lastMatchGrapheme = segments?.containing(lastMatchOffset);
     const matchEnd = lastMatchGrapheme
         ? lastMatchGrapheme.index + lastMatchGrapheme.segment.length
         : lastMatchOffset + ((text.codePointAt(lastMatchOffset) ?? 0) > 0xffff ? 2 : 1);
     return {
         prefix: safeStart > 0 ? '…' : '',
-        before: excerpt.slice(0, matchOffset - safeStart),
-        highlighted: excerpt.slice(matchOffset - safeStart, Math.min(visibleEnd, matchEnd - safeStart)),
+        before: excerpt.slice(0, matchStart - safeStart),
+        highlighted: excerpt.slice(matchStart - safeStart, Math.min(visibleEnd, matchEnd - safeStart)),
         after: excerpt.slice(Math.min(visibleEnd, matchEnd - safeStart)),
     };
 };
