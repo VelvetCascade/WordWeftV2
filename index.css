@@ -40,7 +40,8 @@
 .seo-book-grid p { font-size:.875rem; margin-top:.75rem; }
 .seo-book-header { display:flex; gap:3rem; padding:2rem 0 3rem; align-items:flex-start; }
 .seo-book-header img { width:240px; height:360px; object-fit:cover; border-radius:16px; }
-.seo-book-header h1 { font-size:clamp(2rem,4vw,3.5rem); }
+.seo-book-header > div { min-width:0; max-width:100%; }
+.seo-book-header h1 { font-size:clamp(2rem,4vw,3.5rem); overflow-wrap:anywhere; }
 .seo-tags { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin:1rem 0; font-size:.875rem; }
 .seo-tags h2 { flex-basis:100%; }
 .seo-pagination { display:flex; justify-content:space-between; gap:1.5rem; padding:2rem 0; font:600 .95rem Rubik,sans-serif; }
