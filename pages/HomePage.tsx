@@ -177,6 +177,14 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
   return (
     <section className="hero-search-section" ref={containerRef} onBlur={event => {
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
+    }} onKeyDown={event => {
+      if (event.defaultPrevented || event.key !== 'Escape' || !showDropdown ||
+        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+        !suggestionsRef.current?.contains(event.target as Node)) return;
+      event.preventDefault();
+      inputRef.current?.focus({ preventScroll: true });
+      setIsFocused(false);
+      setSelectedIndex(-1);
     }}>
       <div className="container mx-auto px-6">
         <div className="hero-search-wrapper">
