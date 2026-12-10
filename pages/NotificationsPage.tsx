@@ -213,7 +213,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const shownUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
     const hasConfirmedUnread = shownUnreadCount > 0 || notifications.some(notification => !notification.read);
     const unreadListIncomplete = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && shownUnreadCount > 0;
-    const allLoadedAndRead = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0;
+    const noUnreadToFind = activeFilter === 'UNREAD' && unreadCountStatus === 'known' && !hasConfirmedUnread;
+    const canLoadMoreInView = hasMore && !noUnreadToFind;
+    const allLoadedAndRead = noUnreadToFind || (activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0);
     const categoryIsEmpty = !hasMore && !normalizedSearch && notifications.length > 0 && activeFilter !== 'ALL' && activeFilter !== 'UNREAD';
 
     return (
@@ -379,10 +381,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : categoryIsEmpty ? 'No notifications in this category' : 'No notifications yet'}
+                                {unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : categoryIsEmpty ? 'No notifications in this category' : 'No notifications yet'}
                             </p>
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : unreadListIncomplete ? 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
+                                {unreadListIncomplete ? 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
                             </p>
                             {unreadListIncomplete && <button type="button" className="ww-notification-clear-search" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) unreadFilter.current?.focus();
@@ -472,8 +474,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     )}
 
                     {/* Load More */}
-                    {loadMoreError && <p role="alert" className="border-t border-danger/30 bg-danger/5 px-4 py-3 text-center text-sm text-danger">Older notifications could not be loaded. Your search and filters are unchanged.</p>}
-                    {hasMore && (
+                    {loadMoreError && !noUnreadToFind && <p role="alert" className="border-t border-danger/30 bg-danger/5 px-4 py-3 text-center text-sm text-danger">Older notifications could not be loaded. Your search and filters are unchanged.</p>}
+                    {canLoadMoreInView && (
                         <button
                             onClick={event => {
                                 if (isLoading) return;
