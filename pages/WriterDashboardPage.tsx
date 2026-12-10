@@ -102,6 +102,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const { trackEvent } = useAnalytics();
     const allBooks = currentUser.writtenBooks || [];
     const published = allBooks.filter(book => book.publicationStatus === 'published');
+    const inboxStoryTitle = published.find(book => book.id === inboxBookId)?.title?.trim();
     const commentTargets = writerCommentTargets(allBooks);
     const commentsSourceKey = JSON.stringify([currentUser.id, commentTargets]);
     const drafts = allBooks.filter(book => book.publicationStatus === 'draft');
@@ -311,6 +312,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     const description = commentsLoading ? 'Loading conversations' : commentsError ? count ? `At least ${count} ${count === 1 ? 'conversation' : 'conversations'} loaded` : 'Count unavailable' : `${count} ${count === 1 ? 'conversation' : 'conversations'}`;
                     return <button key={value} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2" data-writer-inbox-filter={value} aria-label={inboxLabels[value]} aria-describedby={`writer-inbox-count-${value}`} aria-pressed={inboxFilter===value} onClick={()=>{keepChosenInboxFocus();setInboxFilter(value);}}>{inboxLabels[value]} <small id={`writer-inbox-count-${value}`}><span aria-hidden="true">{badge}</span><span className="sr-only">{description}</span></small></button>;
                 })}</nav></div>
+                {inboxStoryTitle && <p role="status" className="mb-2 text-sm font-medium text-[var(--studio-ink)] [overflow-wrap:anywhere]">Showing comments for: <bdi>{inboxStoryTitle}</bdi></p>}
                 <p className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
                 {commentsError&&<div role="alert" className="ww-studio-alert">{commentsError}<button type="button" onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) inboxHeading.current?.focus();
