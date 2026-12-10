@@ -204,3 +204,7 @@
 .account-v2-welcome .wj-mini-editor { background: var(--account-paper); color: var(--account-ink); }
 .account-v2-welcome .wj-mention-text { color: var(--account-ink); }
 .account-v2-welcome .wj-mention-item small { color: #ded2ca; }
+
+.account-v2-welcome .wj-mood-pill { color: var(--account-ink); background: var(--account-paper); border-color: var(--account-line); }
+.account-v2-welcome .wj-mood-pill:hover { border-color: var(--account-copy); }
+.account-v2-welcome .wj-mood-pill.wj-mood-pill-active { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
