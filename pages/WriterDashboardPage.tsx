@@ -221,6 +221,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const emptyStatusFilter = !storySearchQuery && filter !== 'all' && allBooks.length > 0;
 
     const handleStoryStatusKey = (event: React.KeyboardEvent<HTMLButtonElement>, current: StoryStatusFilter) => {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const index = storyStatusFilters.indexOf(current);
         const length = storyStatusFilters.length;
         const nextIndex = event.key === 'ArrowRight' ? (index + 1) % length
