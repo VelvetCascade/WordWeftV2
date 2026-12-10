@@ -63,6 +63,8 @@ const warningLabels: Record<ContentWarning, string> = {
 };
 const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'];
 
+const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`;
+
 const chapterReadingTimeSuffix = (wordCount: number) =>
     wordCount > 0 ? ` · ${Math.ceil(wordCount / 230)} min read` : '';
 
@@ -253,7 +255,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         <main className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
                             <span>Chapter {chapterNumber}{chapterReadingTimeSuffix(wordCount)}</span>
                             <h1 dir="auto">{title || 'Untitled Chapter'}</h1>
-                            <div className="reader-chapter-meta"><span>{wordCount.toLocaleString()} words</span></div>
+                            <div className="reader-chapter-meta"><span>{chapterWordCountLabel(wordCount)}</span></div>
                             </div>
                             {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
                                 <p className="font-semibold">Reader notice preview</p>
@@ -1038,7 +1040,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         <textarea ref={attachTitleField} rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); document.querySelector<HTMLElement>('.ProseMirror')?.focus(); } }} placeholder="Untitled chapter" aria-label="Chapter title" disabled={isLoadingContent || !!contentLoadError} />
         {publishNeedsText && <p id="empty-chapter-publish-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Add chapter text before publishing.</p>}
     </div>;
-    const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{wordCount.toLocaleString()} words{chapterReadingTimeSuffix(wordCount)}</span><span><LockKeyhole size={14} />{chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
+    const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{chapterWordCountLabel(wordCount)}{chapterReadingTimeSuffix(wordCount)}</span><span><LockKeyhole size={14} />{chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
     const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
