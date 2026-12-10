@@ -196,7 +196,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const { actor, message } = notificationCopy(n);
         const visibleText = [actor, message].filter(Boolean).join(' ');
         return normalizeNotificationSearch(visibleText).includes(normalizedSearch)
-            || normalizeNotificationSearch(n.metadata?.bookTitle || '').includes(normalizedSearch);
+            || (typeof n.metadata?.bookTitle === 'string' && normalizeNotificationSearch(n.metadata.bookTitle).includes(normalizedSearch));
     });
 
     useEffect(() => {
@@ -408,6 +408,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => {
                             const target = getNotificationTarget(n);
+                            const copy = notificationCopy(n);
+                            const bookTitle = typeof n.metadata?.bookTitle === 'string' ? n.metadata.bookTitle.trim() : '';
                             const discussionHref = target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)
                                 ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}` : undefined;
                             const notificationHref = !n.read ? undefined
@@ -451,7 +453,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             >
                                 {/* Icon / Avatar */}
                                 {n.metadata?.actorAvatar ? (
-                                    <ResilientImage src={n.metadata.actorAvatar} alt={n.metadata.actorName || 'Notification sender'} fallbackLabel={n.metadata.actorName} className="w-10 h-10 rounded-full object-cover flex-shrink-0 shadow-sm" />
+                                    <ResilientImage src={n.metadata.actorAvatar} alt={copy.actor || 'Notification sender'} fallbackLabel={copy.actor} className="w-10 h-10 rounded-full object-cover flex-shrink-0 shadow-sm" />
                                 ) : (
                                     <div className="ww-notification-symbol w-10 h-10 rounded-full bg-gray-100 dark:bg-dark-surface-alt flex items-center justify-center flex-shrink-0 text-xl shadow-inner text-gray-700 dark:text-gray-300">
                                         {getNotificationIcon(n.type)}
@@ -461,14 +463,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 {/* Content */}
                                 <div className="ww-notification-copy flex-1 min-w-0 font-sans">
                                     <p className={`m-0 text-sm leading-relaxed ${!n.read ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
-                                        {n.metadata?.actorName && (
-                                            <bdi dir="auto" className="font-bold text-accent dark:text-accent mr-1">{n.metadata.actorName}</bdi>
+                                        {copy.actor && (
+                                            <bdi dir="auto" className="font-bold text-accent dark:text-accent mr-1">{copy.actor}</bdi>
                                         )}
-                                        {notificationCopy(n).message}
+                                        {copy.message}
                                     </p>
-                                    {n.metadata?.bookTitle && (
+                                    {bookTitle && (
                                         <p className="ww-notification-book font-sans m-0 mt-1 text-xs font-semibold text-accent">
-                                            <BookOpen size={14} aria-hidden="true" /> <bdi dir="auto">{n.metadata.bookTitle}</bdi>
+                                            <BookOpen size={14} aria-hidden="true" /> <bdi dir="auto">{bookTitle}</bdi>
                                         </p>
                                     )}
                                     <NotificationTimestamp value={n.createdAt} />
