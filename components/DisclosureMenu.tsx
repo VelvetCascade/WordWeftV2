@@ -64,7 +64,11 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
         }}><MoreHorizontal size={21} /></summary>
         <div ref={content} className={contentClassName} data-placement={placement} style={{ maxHeight }} onClickCapture={event => {
             const action = (event.target as HTMLElement).closest('a[href],button:not(:disabled)');
-            if (action) close(true);
+            if (!action) return;
+            // Native new-tab or saved-link gestures should leave this menu alone.
+            if (action instanceof HTMLAnchorElement &&
+                (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+            close(true);
         }}>{children}</div>
     </details>;
 };
