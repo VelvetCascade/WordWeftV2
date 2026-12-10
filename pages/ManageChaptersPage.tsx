@@ -1121,7 +1121,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount} of {book.chapters.length} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" placeholder="Search by title or chapter number" value={chapterSearchDraft ?? chapterSearch}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
                             onCompositionStart={event => {
                                 composingChapterSearch.current = true;
                                 setChapterSearchDraft(event.currentTarget.value);
