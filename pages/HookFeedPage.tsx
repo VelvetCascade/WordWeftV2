@@ -33,6 +33,8 @@ function readSeenStories(key: string): string[] {
 
 const isHookLikeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const shortGenreList = ['Fantasy', 'Romance', 'Mystery', 'Thriller', 'Science Fiction', 'Horror', 'Adventure', 'Literary Fiction'];
+
 const openingGenres = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((genre): genre is string => typeof genre === 'string' && genre.trim().length > 0) : [];
 
@@ -286,10 +288,16 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         let active = true;
         setGenresPending(true);
         setGenresFailed(false);
-        api.getGenres().then(items => { if (active) setGenres(items); }).catch(() => {
+        api.getGenres().then(items => {
+            if (!active) return;
+            const readable = openingGenres(items);
+            const incomplete = readable.length !== items.length;
+            setGenresFailed(incomplete);
+            setGenres(incomplete && !readable.length ? shortGenreList : readable);
+        }).catch(() => {
             if (!active) return;
             setGenresFailed(true);
-            setGenres(['Fantasy', 'Romance', 'Mystery', 'Thriller', 'Science Fiction', 'Horror', 'Adventure', 'Literary Fiction']);
+            setGenres(shortGenreList);
         }).finally(() => { if (active) setGenresPending(false); });
         return () => { active = false; };
     }, [genresAttempt]);
@@ -499,7 +507,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             setTaste(previous => toggleTasteGenre(previous, genre));
                         }} aria-label={`Remove ${genre}`}>{genre} <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60">{genre}</button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
                         {genresFailed && <div role="status" className="wv-error">
-                            <p>Only the short genre list is available. Some genres may be missing.</p>
+                            <p>The full genre list couldn’t be loaded. You can still use the genres shown here.</p>
                             <button type="button" className="wv-button" disabled={savingTaste} onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) tasteSearch.current?.focus();
                                 setGenresAttempt(value => value + 1);
