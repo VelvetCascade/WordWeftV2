@@ -23,7 +23,7 @@ export const catalogStoryRows = books => {
   });
 };
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);
-export const publicChapters = book => (book?.chapters || []).filter(ch => ch.status === 'published');
+export const publicChapters = book => (book?.chapters || []).filter(ch => ch?.status === 'published');
 export const publicChapterTitle = (chapter, index) =>
   typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title : `Chapter ${index + 1}`;
 
