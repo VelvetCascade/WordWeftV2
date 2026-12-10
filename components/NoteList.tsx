@@ -75,6 +75,8 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     useEffect(() => { setPasteWarning(false); setTitlePasteWarning(false); }, [editing]);
     const [success, setSuccess] = useState('');
     const [query, setQuery] = useState('');
+    const [compositionDraft, setCompositionDraft] = useState<string | null>(null);
+    const composingNotesSearch = useRef(false);
     const noteSearch = useRef<HTMLInputElement>(null);
     const [expanded, setExpanded] = useState(false);
     const expandedRef = useDialog(expanded, () => setExpanded(false), !busyAction);
@@ -87,9 +89,9 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         if (expanded && error && document.activeElement === expandedHeading.current) expandedSaveError.current?.focus();
     }, [busyAction, error, expanded]);
     const prefix = useId();
-    useEffect(() => { setEditing(null); setDeleteTarget(null); setDeleteError(''); setExpanded(false); setError(''); setSuccess(''); setQuery(''); }, [bookId, chapterId, ownerId]);
+    useEffect(() => { setEditing(null); setDeleteTarget(null); setDeleteError(''); setExpanded(false); setError(''); setSuccess(''); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); }, [bookId, chapterId, ownerId]);
     useEffect(() => { if (!availableChapterId) setScope('story'); }, [availableChapterId]);
-    const changeScope = (next: 'story' | 'chapter') => { setScope(next); setQuery(''); setSuccess(''); onScopeChange?.(next); };
+    const changeScope = (next: 'story' | 'chapter') => { setScope(next); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); setSuccess(''); onScopeChange?.(next); };
     const closeEditor = () => { setEditing(null); setExpanded(false); setError(''); };
     const save = async (draft: typeof emptyNote, clear: () => void, event: React.MouseEvent<HTMLButtonElement>) => {
         if (!draft.content.trim() || busyAction || !editing) return;
@@ -145,7 +147,18 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             </>}</PlanningDraftForm>
         </div>}
         {!editing && !loading && !loadError && !scopedNotes.length && <div className="ww-tool-empty"><span>{scopedChapterId ? 'Chapter notebook' : 'Story notebook'}</span><h4>Save the thought before it disappears.</h4><p>Keep a fragment, research link, or future plot turn beside the story.</p><button onClick={() => setEditing('new')}>Write the first note →</button></div>}
-        {!!scopedNotes.length && <div className="ww-planning-controls"><label className={query && visibleNotes.length ? '!basis-0' : undefined} htmlFor={`${prefix}-search`}>Search notes<input ref={noteSearch} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-search-cancel-button]:appearance-none" id={`${prefix}-search`} type="search" value={query} placeholder="Title or content" onChange={event => setQuery(event.target.value)} /></label>{query && visibleNotes.length > 0 && <button type="button" aria-label="Clear notes search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-4" onClick={() => {
+        {!!scopedNotes.length && <div className="ww-planning-controls"><label className={compositionDraft === null && query && visibleNotes.length ? '!basis-0' : undefined} htmlFor={`${prefix}-search`}>Search notes<input ref={noteSearch} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-search-cancel-button]:appearance-none" id={`${prefix}-search`} type="search" value={compositionDraft ?? query} placeholder="Title or content"
+            onCompositionStart={event => { composingNotesSearch.current = true; setCompositionDraft(event.currentTarget.value); }}
+            onCompositionEnd={event => {
+                if (!composingNotesSearch.current) return;
+                composingNotesSearch.current = false;
+                setCompositionDraft(null);
+                setQuery(event.currentTarget.value);
+            }}
+            onChange={event => {
+                if (composingNotesSearch.current) setCompositionDraft(event.currentTarget.value);
+                else setQuery(event.currentTarget.value);
+            }} /></label>{compositionDraft === null && query && visibleNotes.length > 0 && <button type="button" aria-label="Clear notes search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-4" onClick={() => {
             setQuery('');
             noteSearch.current?.focus();
         }}>Clear</button>}</div>}
