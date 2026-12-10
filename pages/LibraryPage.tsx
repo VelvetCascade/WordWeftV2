@@ -19,6 +19,7 @@ import { hasNewReleasedChapter, nextUnreadChapterIndex, readingTimestamp } from 
 import { useDialog } from '../hooks/useDialog';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
+const libraryShelfName = (name: unknown) => typeof name === 'string' && name.trim() ? name.trim() : 'Untitled shelf';
 const knownLibraryTitle = (title: unknown) => typeof title === 'string' ? title.trim() : '';
 const libraryStoryTitle = (title: unknown) => knownLibraryTitle(title) || 'Untitled saved story';
 
@@ -212,7 +213,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [shelfRemovalError, setShelfRemovalError] = useState('');
     const [pendingPublicShelfId, setPendingPublicShelfId] = useState<string | null>(null);
     const [publicShelfError, setPublicShelfError] = useState('');
-    const customShelves = (user.library ?? []).filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List').sort((a,b) => a.name.localeCompare(b.name));
+    const customShelves = (user.library ?? []).filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List').map(shelf => ({ ...shelf, name: libraryShelfName(shelf.name) })).sort((a,b) => a.name.localeCompare(b.name));
     const pendingPublicShelf = customShelves.find(shelf => shelf.id === pendingPublicShelfId);
     const pendingPublicBookCount = pendingPublicShelf?.books.length ?? 0;
     const bulkShelf = customShelves.find(shelf => shelf.id === bulkShelfId);
@@ -377,6 +378,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         .filter(shelf => shelf.id !== '1' && shelf.name !== 'My List')
         .map(shelf => ({
             ...shelf,
+            name: libraryShelfName(shelf.name),
             books: shelf.books
                 .filter(book => matureContentAllowed || !isMatureBook(book))
                 .map(book => ({
