@@ -93,6 +93,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         return saved?.userId === (currentUser?.id || 'guest') ? saved : undefined;
     });
     const [query, setQuery] = useState(initialDraft?.query || '');
+    const [queryComposition, setQueryComposition] = useState<string | null>(null);
+    const composingHelp = useRef(false);
     const helpViewer = currentUser?.id ?? null;
     const helpPath = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '';
     const [helpExpansion, setHelpExpansion] = useState(() => {
@@ -232,7 +234,15 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
                 <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
-                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" aria-label="Search help topics" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{query && <button type="button" aria-label="Clear help search" className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { setQuery(''); helpSearch.current?.focus(); }}>Clear</button>}</div>
+                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" aria-label="Search help topics" value={queryComposition ?? query}
+                    onCompositionStart={event => { composingHelp.current = true; setQueryComposition(event.currentTarget.value); }}
+                    onCompositionEnd={event => {
+                        if (!composingHelp.current) return;
+                        composingHelp.current = false;
+                        setQueryComposition(null);
+                        setQuery(event.currentTarget.value);
+                    }}
+                    onChange={event => { if (composingHelp.current) setQueryComposition(event.currentTarget.value); else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { composingHelp.current = false; setQueryComposition(null); setQuery(''); helpSearch.current?.focus(); }}>Clear</button>}</div>
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
