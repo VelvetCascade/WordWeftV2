@@ -26,7 +26,7 @@ const normalizeLibrarySearch = (value: string) => value
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
 
 const bookMatchesLibrarySearch = (book: LibraryBook, words: string[]) => {
-    const searchable = normalizeLibrarySearch([book.title, book.author.name, ...(book.genres ?? [])].join(' '));
+    const searchable = normalizeLibrarySearch([book.title, book.author?.name ?? '', ...(book.genres ?? [])].join(' '));
     return words.every(word => searchable.includes(word));
 };
 
@@ -56,7 +56,7 @@ const isMatureBook = (book: LibraryBook | Book) => (
 );
 
 const isUnavailableSavedDraft = (book: LibraryBook, viewerId: string) =>
-    book.publicationStatus === 'draft' && !!book.author.id && book.author.id !== viewerId;
+    book.publicationStatus === 'draft' && book.author?.id !== viewerId;
 
 // The service rounds overall progress down to a whole percent. A long story
 // can have a real reading place before that aggregate reaches 1%.
@@ -101,11 +101,11 @@ const LibraryBookCard: React.FC<{
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
             {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {book.title}</span></label>}
             {storyUnavailable
-                ? <div className="ww-library-book-cover"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></div>
+                ? <div className="ww-library-book-cover flex items-center justify-center" aria-hidden="true"><BookOpenIcon className="w-7 h-7" /></div>
                 : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></a>}
-            <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres[0] || 'A WordWeft story'}</span>{storyUnavailable
+            <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres?.[0] || 'A WordWeft story'}</span>{storyUnavailable
                 ? <div className="ww-library-book-title"><h3 tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</h3></div>
-                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3>{book.title}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary [overflow-wrap:anywhere]">{book.summary || book.description}</p>
+                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3>{book.title}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]">{book.author?.name?.trim() || 'Author unavailable'} · {book.readingStatus}</p>{!storyUnavailable && <p className="ww-library-book-summary [overflow-wrap:anywhere]">{book.summary || book.description}</p>}
                 {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `${hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} ${chapterIndex + 1}${chapter.title?.trim() ? `: ${chapter.title}` : ''}` : 'Reading in progress'} · {libraryProgressLabel(book.progress)} read</p></div> : <p className="ww-library-book-chapters">{publishedCount ? `${publishedCount} published ${publishedCount === 1 ? 'chapter' : 'chapters'}` : 'Chapters coming soon'} · {readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
             </div>
             {!storyUnavailable && !readingPlaceUnavailable && hasNewReleasedChapter(book.chapters, progressInfo) && <span className="ww-library-update-badge">New chapter released</span>}
