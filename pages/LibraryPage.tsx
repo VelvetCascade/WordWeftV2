@@ -19,8 +19,10 @@ import { hasNewReleasedChapter, nextUnreadChapterIndex, readingTimestamp } from 
 import { useDialog } from '../hooks/useDialog';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
-// Library's local book filter should find Latin titles even without typed accents.
-const normalizeLibrarySearch = (value: string) => value.toLocaleLowerCase().normalize('NFD')
+// Fold width variants for Japanese input without changing the displayed title.
+const normalizeLibrarySearch = (value: string) => value
+    .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
+    .toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
 
 const bookMatchesLibrarySearch = (book: LibraryBook, words: string[]) => {
