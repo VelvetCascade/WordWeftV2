@@ -34,6 +34,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     target?.focus();
   }, [loading, error, posts]);
   const renderedPosts = useRef(posts);
+  const confirmedRemovals = useRef(new Set<string>());
   const pendingMoreFocus = useRef<{ index: number; trigger: HTMLButtonElement; generation: number } | null>(null);
   useLayoutEffect(() => {
     renderedPosts.current = posts;
@@ -70,6 +71,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   useEffect(() => {
     const controller = new AbortController();
     generation.current += 1;
+    confirmedRemovals.current.clear();
     pendingUnsaveFocus.current = null;
     pendingMoreFocus.current = null;
     setPosts([]); setCursor(null); setError(''); setLoadingMore(false);
@@ -114,10 +116,11 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     try {
       const page = await api.getFeed({ mode, circle, authorId, type, cursor });
       if (current === generation.current) {
-        if (!page.nextCursor && keyboardTrigger && page.items.some(post => !renderedPosts.current.some(existing => existing.id === post.id))) {
+        const pageItems = mode === 'saved' ? page.items.filter(post => !confirmedRemovals.current.has(post.id)) : page.items;
+        if (!page.nextCursor && keyboardTrigger && pageItems.some(post => !renderedPosts.current.some(existing => existing.id === post.id))) {
           pendingMoreFocus.current = { index: renderedPosts.current.length, trigger: keyboardTrigger, generation: current };
         }
-        setPosts(previous => mergeById(previous, page.items));
+        setPosts(previous => mergeById(previous, pageItems));
         setCursor(page.nextCursor);
         loadedPages.current++;
         if (journeyKey && requestEntryId && requestEntryId === window.history.state?.wordWeftEntryId &&
@@ -132,6 +135,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     if (generation.current !== currentGeneration) return;
     const index = posts.findIndex(post => post.id === id);
     if (index < 0) return;
+    confirmedRemovals.current.add(id);
     if (trigger) pendingUnsaveFocus.current = { index, trigger, generation: currentGeneration };
     setPosts(previous => previous.filter(post => post.id !== id));
   };
