@@ -50,7 +50,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
       </div>
 
       <div className="ww-book-info">
-        <h3><a href={`/book/${encodeURIComponent(book.id)}`}>{book.title}</a></h3>
+        <h3><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{book.title}</bdi></a></h3>
         <p><a href={`/author/${encodeURIComponent(book.author.id)}`}>{book.author.name}</a></p>
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
