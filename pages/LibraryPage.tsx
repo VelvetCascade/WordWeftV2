@@ -560,10 +560,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     {sort === 'progress' ? 'Reading progress is unavailable. Showing Recently added until progress loads.' : 'Sorting by reading progress is currently unavailable.'}
                 </p>}
                 {customShelves.length > 6 && <>
-                    <label className="ww-library-shelf-search">Find a shelf<input ref={shelfSearchRef} type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} placeholder="Search shelf names" /></label>
+                    <div className="flex flex-wrap items-end gap-2">
+                        <label className="ww-library-shelf-search min-w-0 max-[420px]:flex-1">Find a shelf<input ref={shelfSearchRef} type="search" value={shelfQuery} onChange={event => setShelfQuery(event.target.value)} placeholder="Search shelf names" className="[&::-webkit-search-cancel-button]:hidden" /></label>
+                        {shelfQuery && <button type="button" aria-label="Clear shelf search" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { setShelfQuery(''); shelfSearchRef.current?.focus(); }}>Clear</button>}
+                    </div>
                     {hasNoShelfMatches && <div className="ww-library-shelf-no-match">
                         <p role="status">No shelves match your search. Your current shelf hasn’t changed.</p>
-                        <button type="button" onClick={() => { setShelfQuery(''); shelfSearchRef.current?.focus(); }}>Clear shelf search</button>
                     </div>}
                 </>}
                 <details className="ww-library-section-tools group/shelf-tools"><summary>Shelf tools{isOrganizing && <span className="ml-2 font-semibold group-open/shelf-tools:hidden">{" · "}{selectedBooks.size ? `${selectedBooks.size.toLocaleString()} selected` : 'Organizing'}</span>}</summary>
