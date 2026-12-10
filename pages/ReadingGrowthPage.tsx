@@ -321,12 +321,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         setSubmissionErrors(previous => ({ ...previous, [event.id]: '' }));
         try {
             const updated = await api.submitStoryToGenreEvent(event.id, bookId);
+            if (updated?.id !== event.id || !knownEventStories(updated)?.some(story => story.bookId === bookId)) {
+                throw new Error('WordWeft couldn’t confirm your submission. Your selected story is still here.');
+            }
             setEvents(previous => previous.map(item => item.id === updated.id ? updated : item));
             setSelectedStories(previous => ({ ...previous, [event.id]: '' }));
-            if (knownEventStories(updated)?.some(story => story.bookId === bookId)) {
-                setSubmissionReceipts(previous => ({ ...previous, [event.id]: { bookId, title: displayEventStoryTitle(selectedBook.title) } }));
-            }
-            else keyboardSubmission.current.delete(event.id);
+            setSubmissionReceipts(previous => ({ ...previous, [event.id]: { bookId, title: displayEventStoryTitle(selectedBook.title) } }));
         } catch (submitError) {
             keyboardSubmission.current.delete(event.id);
             setSubmissionErrors(previous => ({ ...previous, [event.id]: submitError instanceof Error ? submitError.message : 'Could not submit this story.' }));
