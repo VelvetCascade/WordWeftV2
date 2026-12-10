@@ -1440,7 +1440,7 @@ function mapBackendUserToFrontend(backendData: any): User {
         communityBadges: backendData.communityBadges || [],
         following: backendData.following || [], // Should be list of IDs
         followersCount: backendData.followersCount ?? undefined,
-        followingCount: backendData.followingCount || 0,
+        followingCount: backendData.followingCount ?? undefined,
         library: (backendData.library || []).map((shelf: any) => ({
             ...shelf,
             books: (shelf.books || []).map((book: any) => {
