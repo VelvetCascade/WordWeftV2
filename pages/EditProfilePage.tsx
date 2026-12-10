@@ -260,6 +260,18 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     return patterns[type].test(url) ? '' : examples[type];
   };
 
+  const socialFields = useRef<Record<'twitter' | 'instagram' | 'threads', HTMLInputElement | null>>({
+    twitter: null, instagram: null, threads: null,
+  });
+  const focusSocialError = (errors: Partial<Record<'twitter' | 'instagram' | 'threads', string>>) => {
+    const first = (['twitter', 'instagram', 'threads'] as const).find(field => errors[field]);
+    if (!first) return;
+    const field = socialFields.current[first];
+    field?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    field?.focus({ preventScroll: true });
+  };
+  const profileHasLinkErrors = activeSection === 'profile' && Boolean(socialErrors.twitter || socialErrors.instagram || socialErrors.threads);
+
   const handleSocialChange = (val: string, type: 'twitter' | 'instagram' | 'threads') => {
     if (type === 'twitter') setTwitter(val);
     if (type === 'instagram') setInstagram(val);
@@ -306,7 +318,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }
 
     if (section === 'profile' && (twErr || igErr || thErr)) {
-      setSocialErrors({ twitter: twErr, instagram: igErr, threads: thErr });
+      const errors = { twitter: twErr, instagram: igErr, threads: thErr };
+      setSocialErrors(errors);
+      focusSocialError(errors);
       return;
     }
 
@@ -564,6 +578,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   </div>
                   <input
                     id="ww-settings-social-twitter"
+                    ref={field => { socialFields.current.twitter = field; }}
                     aria-label="X or Twitter profile URL"
                     type="url"
                     aria-invalid={!!socialErrors.twitter || undefined}
@@ -582,6 +597,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   </div>
                   <input
                     id="ww-settings-social-instagram"
+                    ref={field => { socialFields.current.instagram = field; }}
                     aria-label="Instagram profile URL"
                     type="url"
                     aria-invalid={!!socialErrors.instagram || undefined}
@@ -600,6 +616,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   </div>
                   <input
                     id="ww-settings-social-threads"
+                    ref={field => { socialFields.current.threads = field; }}
                     aria-label="Threads profile URL"
                     type="url"
                     aria-invalid={!!socialErrors.threads || undefined}
@@ -725,6 +742,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <div className={`ww-settings-savebar flex justify-between items-center w-full ${isDirty ? 'is-dirty' : ''}`}>
               <div>
                 {isDirty && !saveError && !saveSuccess && <p>{activeSection === 'preferences' ? 'Unsaved story preferences' : 'Unsaved profile changes'}</p>}
+                {profileHasLinkErrors && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => focusSocialError(socialErrors)}>Review link errors</button>}
                 {saveError && <p role="alert" className="text-sm text-danger font-sans">{saveError}</p>}
                 {saveSuccess && <p role="status" className="text-sm text-success font-sans">{saveSuccess}</p>}
               </div>
@@ -740,7 +758,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type="submit"
                   aria-disabled={isSaving || undefined}
                   aria-busy={isSaving || undefined}
-                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || !!(socialErrors.twitter || socialErrors.instagram || socialErrors.threads)))}
+                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors))}
                   className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:cursor-wait aria-disabled:opacity-70"
                 >
                   {activeSection === 'profile' && isAvatarUploading ? 'Uploading avatar…' : isSaving ? 'Saving…' : activeSection === 'preferences' ? 'Save story preferences' : 'Save Changes'}
