@@ -421,7 +421,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" disabled={savingTaste} onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
-                        <input ref={tasteSearch} type="search" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreQuery} onChange={event => setGenreQuery(event.target.value)} /><div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map((genre, index) => <button type="button" key={genre} disabled={savingTaste} onClick={event => {
+                        <input ref={tasteSearch} type="search" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreQuery} onChange={event => setGenreQuery(event.target.value)} />{genreQuery && <button type="button" disabled={savingTaste} className="wv-button mt-2 min-h-11" onClick={event => {
+                            setGenreQuery('');
+                            if (event.detail === 0) tasteSearch.current?.focus({ preventScroll: true });
+                        }}>Clear genre search</button>}<div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map((genre, index) => <button type="button" key={genre} disabled={savingTaste} onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) removedTasteChip.current = { index, trigger: event.currentTarget };
                             setTaste(previous => toggleTasteGenre(previous, genre));
                         }} aria-label={`Remove ${genre}`}>{genre} <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60">{genre}</button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
@@ -432,13 +435,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                                 setGenresAttempt(value => value + 1);
                             }}>Retry full genre list</button>
                         </div>}
-                        {!genresPending && !genresFailed && catalog.length === 0 && <>
-                            <p role="status">No genres match. Try another name.</p>
-                            {genreQuery.trim() && <button type="button" disabled={savingTaste} className="wv-button" onClick={event => {
-                                setGenreQuery('');
-                                if (event.detail === 0) tasteSearch.current?.focus({ preventScroll: true });
-                            }}>Clear genre search</button>}
-                        </>}
+                        {!genresPending && !genresFailed && catalog.length === 0 && <p role="status">No genres match. Try another name.</p>}
                         <div className="wv-taste-footer"><span role="status">{savingTaste && <span className="mb-1 block">Wait for your genres to save before making more changes.</span>}{taste.length}/{MAX_FAVORITE_GENRES} selected{tasteLimitReached && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}{!tasteChanged && !savingTaste && <span className="mt-1 block">No genre changes to save.</span>}</span><button type="button" disabled={!tasteChanged || savingTaste} onClick={() => void saveTaste()} className="wv-button wv-button-primary">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
                         {tasteError && <p className="wv-error" role="alert">{tasteError}</p>}
                     </section>
