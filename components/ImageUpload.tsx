@@ -213,7 +213,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             aria-label={cropShape === 'circle' ? (uploading ? 'Processing portrait' : 'Choose portrait image') : (uploading ? 'Processing image' : 'Choose story cover image')}
                             onClick={() => fileInputRef.current?.click()}
                             ref={chooseImageButton}
-                            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:opacity-50"
+                            className={`inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:opacity-50 ${cropShape === 'circle' ? '[@media(pointer:coarse)]:min-h-11' : ''}`}
                         >
                             {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4" />}
                             {uploading ? 'Processing...' : 'Choose Image'}
