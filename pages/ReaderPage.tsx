@@ -178,7 +178,7 @@ const CommentItem: React.FC<{
                             <span className="shrink-0 whitespace-nowrap text-[10px] text-gray-400">{readerCommentDate(comment.createdAt)}</span>
                         </div>
                         {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
-                        <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words text-start">{comment.content}</p>
+                        <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words text-start [unicode-bidi:plaintext]">{comment.content}</p>
                     </div>
                 </div>
 
@@ -2298,7 +2298,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                             {unavailableDiscussionPassage?.bookId === book.id && unavailableDiscussionPassage.chapterId === chapter.id && unavailableDiscussionPassage.commentId === comment.id && (
                                                 <p role="alert" className="reader-thread-error">This passage is no longer available. You can still open its discussion below.</p>
                                             )}
-                                            <p dir="auto" className="reader-discussion-copy mt-2 [overflow-wrap:anywhere] leading-relaxed text-start whitespace-pre-line">{comment.content}</p>
+                                            <p dir="auto" className="reader-discussion-copy mt-2 [overflow-wrap:anywhere] leading-relaxed text-start whitespace-pre-line [unicode-bidi:plaintext]">{comment.content}</p>
 
                                             {comments.filter(r => r.parentId === comment.id).length > 0 && (
                                                 <div className="reader-discussion-replies mt-3 text-xs font-semibold flex items-center gap-1">
