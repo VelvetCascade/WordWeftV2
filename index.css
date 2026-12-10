@@ -45,6 +45,10 @@
 .seo-tags h2 { flex-basis:100%; }
 .seo-pagination { display:flex; justify-content:space-between; gap:1.5rem; padding:2rem 0; font:600 .95rem Rubik,sans-serif; }
 .seo-manuscript { max-width:760px; margin:2rem auto; font-size:1.125rem; }
+.seo-landing .reader-sign-in-gate > p:has(> a) { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
+.seo-landing .reader-sign-in-gate > p > a { display:inline-flex; min-height:44px; min-width:44px; align-items:center; justify-content:center; padding:.35rem .65rem; border:1px solid var(--ww-line); border-radius:.5rem; color:var(--ww-brand-strong); font-weight:700; }
+.seo-landing .reader-sign-in-gate > p > a:first-child { background:var(--ww-brand-strong); color:var(--ww-on-brand); border-color:var(--ww-brand-strong); }
+.seo-landing .reader-sign-in-gate > p > a:focus-visible { outline:2px solid var(--ww-brand-strong); outline-offset:2px; }
 [data-server-rendered] .ft-hero,[data-server-rendered] .ft-section,[data-server-rendered] .ft-upcoming-card { opacity:1!important; transform:none!important; }
 @media(max-width:700px) { .seo-sections,.seo-criteria { grid-template-columns:1fr; } .seo-sections section { padding:1.5rem; } .seo-criteria dl div { grid-template-columns:1fr; gap:.35rem; } .seo-book-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; } .seo-book-header { flex-direction:column; gap:1.5rem; } .seo-landing { padding-top:1rem; } .seo-hero { padding-top:1rem; } }
 
