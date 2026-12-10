@@ -50,7 +50,7 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
         return () => observer.disconnect();
     }, [text, expanded]);
     return <div className="wv-hook-excerpt-wrap">
-        <blockquote id="hook-opening" ref={excerptRef} className={`hook-feed-excerpt ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
+        <blockquote id="hook-opening" dir="auto" ref={excerptRef} className={`hook-feed-excerpt ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
         {(expanded || hasMore) && <button type="button" className="wv-hook-expand" onClick={() => { setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
     </div>;
 };
