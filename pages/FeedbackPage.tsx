@@ -116,6 +116,11 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
         if (feedbackReceiptKey(draftOwner) === receiptKey && readHistoryState().wordWeftFeedback?.owner === draftOwner) {
             updateHistoryState({ wordWeftFeedback: undefined });
         }
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active !== document.body && !active.closest('main.wv-support-shell')) {
+            active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            return;
+        }
         confirmationHeading.current?.focus();
     }, [submitted, draftOwner, receiptKey]);
     const [incidentId] = useState(latestSupportIncident);
@@ -199,9 +204,6 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             }
             if (receiptKey) updateFeedbackReceipt(receiptKey, 'sent');
             else setLocalSubmitted(true);
-            if (feedbackReceiptKey(draftOwner) === receiptKey) {
-                window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-            }
         } catch (failure) {
             if (receiptKey) updateFeedbackReceipt(receiptKey, 'failed');
             focusError.current = trigger;
