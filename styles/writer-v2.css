@@ -158,8 +158,9 @@
 .ww-writer-v2 .ww-manage-book-page { padding: 46px 52px 70px; min-height: calc(100dvh - 136px); }
 .ww-writer-v2 .ww-manage-workspace { width: 100%; max-width: none; padding: 0; }
 .ww-writer-v2 .ww-manage-tabs { width: 100%; flex-wrap: nowrap; margin: 0 0 22px; padding: 0 !important; display: flex !important; align-items: center; gap: 27px; overflow-x: auto !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--studio-line) !important; border-radius: 0 !important; box-shadow: none !important; scroll-padding-inline: 4px; }
-.ww-writer-v2 .ww-manage-tabs button { flex: 0 0 auto; min-width: max-content !important; min-height: 50px; padding: 0 !important; background: transparent !important; border: 0; border-bottom: 2px solid transparent; border-radius: 0 !important; font-size: 14px; font-weight: 400; color: var(--studio-muted); white-space: nowrap; text-transform: capitalize; }
-.ww-writer-v2 .ww-manage-tabs button.active { color: var(--studio-ink); border-color: var(--studio-ink); font-weight: 600; }
+.ww-writer-v2 .ww-manage-tabs :is(button, a) { flex: 0 0 auto; min-width: max-content !important; min-height: 50px; padding: 0 !important; background: transparent !important; border: 0; border-bottom: 2px solid transparent; border-radius: 0 !important; font-size: 14px; font-weight: 400; color: var(--studio-muted); white-space: nowrap; text-transform: capitalize; }
+.ww-writer-v2 .ww-manage-tabs :is(button, a).active { color: var(--studio-ink); border-color: var(--studio-ink); font-weight: 600; }
+.ww-writer-v2 .ww-manage-tabs a { display: inline-flex; align-items: center; text-decoration: none; }
 .ww-writer-v2 .ww-manage-tabs small { display: inline; min-width: 0; height: auto; background: none; color: inherit; font-size: 14px; margin-left: 5px; }
 .ww-manage-workspace-toolbar { display: flex; align-items: center; gap: 20px; margin-bottom: 25px; }
 .ww-manage-workspace-toolbar .ww-studio-story-menu { margin-left: auto; }
@@ -423,7 +424,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-writer-v2 .ww-create-actions { grid-column: 1; }
   .ww-writer-v2 .ww-create-disclosure, .ww-writer-v2 .ww-create-preview-note { max-width: none; }
   .ww-writer-v2 .ww-manage-tabs { gap: 24px; margin-bottom: 12px; }
-  .ww-writer-v2 .ww-manage-tabs button { min-height: 48px; font-size: 13px; }
+  .ww-writer-v2 .ww-manage-tabs :is(button, a) { min-height: 48px; font-size: 13px; }
   .ww-manage-workspace-toolbar { gap: 14px; margin-bottom: 18px; }
   .ww-writer-v2 .ww-manage-chapter-card { padding: 14px 10px; gap: 3px; flex-wrap: nowrap; min-height: 87px; }
   .ww-writer-v2 .ww-manage-chapter-main { gap: 9px !important; }

@@ -1105,13 +1105,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <div className="ww-manage-workspace">
                 <nav className="ww-manage-tabs" aria-label="Story workspace">
                     {(['chapters', 'characters', 'bible', 'scenes', 'notes'] as Tab[]).map((tab) => (
-                        <button key={tab} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => { setActiveTab(tab); navigatePath(`/write/book/${bookId}/manage${tab === 'chapters' ? '' : `?tab=${tab}`}`); }} className={activeTab === tab ? 'active' : ''}>
+                        <a key={tab} aria-current={activeTab === tab ? 'page' : undefined} href={`/write/book/${encodeURIComponent(bookId)}/manage${tab === 'chapters' ? '' : `?tab=${tab}`}`} className={activeTab === tab ? 'active' : ''}>
                             <span>{tab === 'notes' ? 'Private notes' : tab === 'bible' ? 'Story Bible' : tab === 'scenes' ? 'Scenes & timeline' : tab.charAt(0).toUpperCase() + tab.slice(1)}</span>
                             {tab === 'chapters' && <small>{book.chapters.length}</small>}
-                        </button>
+                        </a>
                     ))}
                     <button onClick={() => setIsEditModalOpen(true)}>Story details</button>
-                    <button onClick={() => navigatePath(`/write/analytics?book=${bookId}`)}>Statistics</button>
+                    <a href={`/write/analytics?book=${encodeURIComponent(bookId)}`}>Statistics</a>
                 </nav>
                 <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${book.publicationStatus}`}>{isBookPublished ? 'Published' : 'Private story'}</span><a className="ww-studio-text-link" href={`/book/${book.id}`}>{isBookPublished ? 'Preview story' : 'Preview private story'} <ExternalLink size={16} /></a><DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => { setResumeReleaseSelection(undefined); setShowPublishStoryDialog(true); }} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button><button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button><button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => setShowDeleteBookConfirm(true)} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" tabIndex={-1} aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
                 {activeTab !== 'chapters' && <div className="ww-manage-guide-note">Private notes stay visible only to you. Public character fields linked in your manuscript appear in the reader’s story guide. Private fields stay hidden; spoiler details follow their reveal rules.</div>}
