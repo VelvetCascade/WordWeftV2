@@ -60,7 +60,6 @@ const storyShelfState = (ownerId: string): { filter: StoryStatusFilter; search: 
         search: typeof saved.search === 'string' ? saved.search : '',
     };
 };
-// Ignore Latin accents without collapsing distinct spellings in other scripts.
 const studioReaderName = (comment: ReaderComment): string =>
     typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name.trim() : 'Reader unavailable';
 
@@ -70,6 +69,7 @@ const studioReaderInitials = (comment: ReaderComment): string => {
 };
 
 const studioStoryTitle = (title: unknown) => typeof title === 'string' && title.trim() ? title.trim() : 'Untitled story';
+// Ignore Latin accents without collapsing distinct spellings in other scripts.
 const normalizeStorySearch = (text: string) => text.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
 const studioPath = (book: Book) => `/write/book/${book.id}/manage`;
 const editPath = (book: Book, chapter?: Chapter) => `/write/book/${book.id}/chapter/${chapter?.id || 'new'}/edit`;
@@ -144,7 +144,8 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const { trackEvent } = useAnalytics();
     const allBooks = currentUser.writtenBooks || [];
     const published = allBooks.filter(book => book.publicationStatus === 'published');
-    const inboxStoryTitle = published.find(book => book.id === inboxBookId)?.title?.trim();
+    const inboxStory = published.find(book => book.id === inboxBookId);
+    const inboxStoryTitle = inboxStory ? studioStoryTitle(inboxStory.title) : null;
     const commentTargets = writerCommentTargets(allBooks);
     const commentsSourceKey = JSON.stringify([currentUser.id, commentTargets]);
     const drafts = allBooks.filter(book => book.publicationStatus === 'draft');
