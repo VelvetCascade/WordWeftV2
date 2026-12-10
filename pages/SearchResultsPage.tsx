@@ -20,6 +20,7 @@ import { plainText } from '../seo/metadata.mjs';
 type SearchTab = 'all' | 'books' | 'authors';
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
+const SEARCH_QUERY_LIMIT = 200;
 
 async function loadSearchPage(query: string, scope: SearchTab, page: number): Promise<SearchFullResponse> {
     const data = await api.searchFull(query, scope, page, 12);
@@ -59,6 +60,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const [currentPage, setCurrentPage] = useState(0);
     const [inputValue, setInputValue] = useState(typeof journey?.input === 'string' ? journey.input : searchQuery);
     const [searchError, setSearchError] = useState('');
+    const [searchPasteWarning, setSearchPasteWarning] = useState(false);
     const resultsSearchInput = React.useRef<HTMLInputElement>(null);
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
@@ -66,7 +68,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const loadMoreButtonRef = React.useRef<HTMLButtonElement>(null);
     const loadMoreFocusRef = React.useRef<{ tab: 'books' | 'authors'; nextIndex: number } | null>(null);
 
-    useEffect(() => { journeyPathRef.current = window.location.href; if (query !== searchQuery) { setQuery(searchQuery); setInputValue(searchQuery); } }, [searchQuery]);
+    useEffect(() => { journeyPathRef.current = window.location.href; if (query !== searchQuery) { setQuery(searchQuery); setInputValue(searchQuery); setSearchPasteWarning(false); } }, [searchQuery]);
     useEffect(() => { let active = true; api.getGenresRanked().then(value => { if (active) setGenres(value); }).catch(() => {}); return () => { active = false; }; }, []);
 
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
@@ -260,10 +262,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         <input
                             type="search"
                             enterKeyHint="search"
-                            maxLength={200}
+                            maxLength={SEARCH_QUERY_LIMIT}
                             ref={resultsSearchInput}
                             aria-label="Search books and users"
-                            aria-describedby={draftIsTooShort ? "search-draft-hint" : undefined}
+                            aria-describedby={[draftIsTooShort && "search-draft-hint", searchPasteWarning && "search-paste-warning"].filter(Boolean).join(" ") || undefined}
                             onCompositionStart={() => { composingSearch.current = true; }}
                             onCompositionEnd={() => { composingSearch.current = false; }}
                             onKeyDown={event => {
@@ -274,18 +276,28 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 if (composingSearchEnter.current) composingSearchTimer.current = window.setTimeout(() => { composingSearchEnter.current = false; }, 0);
                             }}
                             value={inputValue}
-                            onChange={(e) => setInputValue(e.target.value)}
+                            onChange={event => { setSearchPasteWarning(false); setInputValue(event.currentTarget.value); }}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                const tooLong = field.value.length - selected + pasted.length > SEARCH_QUERY_LIMIT;
+                                if (tooLong) event.preventDefault();
+                                setSearchPasteWarning(tooLong);
+                            }}
                             placeholder="Search titles, genres, tags or people…"
                             className="search-results-bar-input min-w-0 [&::-webkit-search-cancel-button]:hidden"
                         />
                         {inputValue && <button type="button" aria-label="Clear search field" className="inline-grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
                             setInputValue('');
+                            setSearchPasteWarning(false);
                             resultsSearchInput.current?.focus();
                         }}><X size={18} aria-hidden="true" /></button>}
                     </div>
                     <button type="submit" className="search-results-bar-btn">Search</button>
                 </form>
 
+                {searchPasteWarning && <p id="search-paste-warning" className="wv-hint mb-4" role="status">Nothing was pasted. Search text can be up to 200 characters.</p>}
                 {(draftDiffers || draftIsTooShort) && <p id="search-draft-hint" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
                     {draftDiffers && <>{showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong>“{submittedTerm}”</strong>.{' '}</>}
                     {draftIsTooShort ? 'Enter at least two characters to run a new search.'
