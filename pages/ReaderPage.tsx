@@ -77,7 +77,7 @@ const MAX_READER_THREAD_INDENT = 3;
 
 function readerCommentDate(value: unknown): string {
     const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
-    return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleDateString() : 'Date unavailable';
+    return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'Date unavailable';
 }
 
 
