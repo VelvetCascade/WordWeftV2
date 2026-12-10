@@ -1352,12 +1352,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         triggerFeedback('COMMENT_SYSTEM', 3000);
     };
 
+    const findHighlightedParagraph = useRef<HTMLElement | null>(null);
     const scrollToParagraph = (index: number) => {
         const el = document.getElementById(`paragraph-${index}`);
         if (el) {
             el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
             el.tabIndex = -1; window.requestAnimationFrame(() => { if (el.isConnected) el.focus({ preventScroll: true }); });
-            el.classList.remove('highlight-animation');
+            findHighlightedParagraph.current?.classList.remove('highlight-animation');
+            findHighlightedParagraph.current = el;
             void el.offsetWidth;
             el.classList.add('highlight-animation');
         }
