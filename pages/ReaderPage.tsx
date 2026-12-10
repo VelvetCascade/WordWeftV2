@@ -82,6 +82,12 @@ function readerCommentDate(value: unknown): string {
 }
 
 
+const readerCommentIdentity = (comment: Comment) => {
+    const name = typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name : null;
+    const id = typeof comment.user?.id === 'string' && comment.user.id.trim() ? comment.user.id : null;
+    return { name: name || 'Reader unavailable', href: name && id ? `/author/${encodeURIComponent(id)}` : null };
+};
+
 const CommentItem: React.FC<{
     comment: Comment;
     allComments: Comment[];
@@ -112,6 +118,7 @@ const CommentItem: React.FC<{
         }
     }, [isReplying]);
 
+    const identity = readerCommentIdentity(comment);
     const replies = allComments.filter(c => c.parentId === comment.id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
     const handleSubmitReply = async (e: React.FormEvent) => {
@@ -144,19 +151,18 @@ const CommentItem: React.FC<{
                 <div className="relative flex items-start gap-2 mb-1">
                     <div className="reader-comment-avatar w-6 h-6 flex-shrink-0" aria-hidden="true">
                         <ResilientImage
-                            src={comment.user.avatarUrl}
-                            fallbackLabel={comment.user.name}
+                            src={comment.user?.avatarUrl}
+                            fallbackLabel={identity.name}
                             className="w-6 h-6 rounded-full"
                         />
                     </div>
                     <div className="flex-1 min-w-0">
                         <div className="flex items-baseline justify-between gap-2">
-                            <a
+                            {identity.href ? <a
                                 className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent"
-                                href={`/author/${encodeURIComponent(comment.user.id)}`}
-                            >
-                                <span className="block [overflow-wrap:anywhere]">{comment.user.name}</span>
-                            </a>
+                                href={identity.href}
+                            ><span className="block [overflow-wrap:anywhere]">{identity.name}</span></a>
+                                : <span className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{identity.name}</span>}
                             <span className="shrink-0 whitespace-nowrap text-[10px] text-gray-400">{readerCommentDate(comment.createdAt)}</span>
                         </div>
                         {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
@@ -165,7 +171,7 @@ const CommentItem: React.FC<{
                 </div>
 
                 <div className="flex justify-end gap-3 mt-2">
-                    {(!viewerId || comment.user.id !== viewerId) && <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>}
+                    {(!viewerId || (comment.userId !== viewerId && comment.user?.id !== viewerId)) && <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>}
                     <button
                         ref={replyTriggerRef}
                         onClick={onSignInToReply ? () => onSignInToReply(comment.id) : () => { setReplyPosted(false); setIsReplying(!isReplying); }}
@@ -179,14 +185,14 @@ const CommentItem: React.FC<{
                 {isReplying && !onSignInToReply && (
                     <form onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
                         {replyError && <p role="alert" className="reader-thread-error">{replyError}</p>}
-                        <label className="sr-only" htmlFor={`reply-${comment.id}`}>Reply to {comment.user.name}</label>
+                        <label className="sr-only" htmlFor={`reply-${comment.id}`}>Reply to {identity.name}</label>
                         <textarea
                             id={`reply-${comment.id}`}
                             dir="auto"
                             aria-describedby={`reply-length-${comment.id}`}
                             value={replyContent}
                             onChange={e => onReplyDraftChange(comment.id, e.target.value)}
-                            placeholder={`Replying to ${comment.user.name}...`}
+                            placeholder={`Replying to ${identity.name}...`}
                             className="w-full p-2 text-xs rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={2}
                             autoFocus
@@ -226,7 +232,7 @@ const CommentItem: React.FC<{
                         viewerId={viewerId}
                         onSignInToReply={onSignInToReply}
                         depth={depth + 1}
-                        parentName={comment.user.name}
+                        parentName={identity.name}
                     />
                 ))}
             </div>
@@ -2229,6 +2235,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <p className="text-center text-gray-500 py-8">No discussions yet.</p>
                     ) : (
                         comments.filter(c => !c.parentId).slice(0, 3).map(comment => {
+                            const identity = readerCommentIdentity(comment);
+                            const portrait = <ResilientImage src={comment.user?.avatarUrl} alt="" fallbackLabel={identity.name} className="w-10 h-10 rounded-full flex-shrink-0" />;
                             return (
                                 <div
                                     key={comment.id}
@@ -2239,18 +2247,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     }}
                                 >
                                     <div className="flex items-start gap-4">
-                                        <a href={`/author/${encodeURIComponent(comment.user.id)}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
-                                            <ResilientImage
-                                                src={comment.user.avatarUrl}
-                                                alt=""
-                                                fallbackLabel={comment.user.name}
-                                                className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer"
-                                            />
-                                        </a>
+                                        {identity.href ? <a href={identity.href} tabIndex={-1} aria-hidden="true" className="shrink-0">{portrait}</a>
+                                            : <span className="shrink-0" aria-hidden="true">{portrait}</span>}
                                         <div className="min-w-0 flex-1">
                                             <div className="flex items-baseline justify-between gap-2">
                                                 <h4 className="reader-discussion-author min-w-0 [overflow-wrap:anywhere] font-sans font-bold">
-                                                    <a href={`/author/${encodeURIComponent(comment.user.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{comment.user.name}</a>
+                                                    {identity.href ? <a href={identity.href} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{identity.name}</a> : identity.name}
                                                 </h4>
                                                 <span className="reader-discussion-date shrink-0 text-xs">{readerCommentDate(comment.createdAt)}</span>
                                             </div>
@@ -2419,7 +2421,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 paragraphText={activeParagraphIndex !== null ? maskedPassages[activeParagraphIndex]?.text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
                 onSignInToComment={currentUser ? undefined : commentId => handleAuthenticate('login', commentId)}
-                onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : handleAuthenticate('login', comment.id)}
+                onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${readerCommentIdentity(comment).name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 
             {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} preferFindFocus={preferPassageInputFocus && passageIndex === null} preferNoteFocus={preferPassageInputFocus && passageIndex !== null} onClose={() => { setIsPassageToolsOpen(false); setFailedCrossChapterPassage(null); }} recoveredBookmarkId={failedCrossChapterPassage} isPreview={chapterContent.access === 'PREVIEW'} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
