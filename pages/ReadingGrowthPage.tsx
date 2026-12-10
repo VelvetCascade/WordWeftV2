@@ -341,7 +341,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const choiceLabels = eventStoryLabels(eligible);
                         const selectedStoryId = selectedStories[event.id];
                         const selectedStory = eligible.find(book => book.id === selectedStoryId);
-                        const alreadySubmitted = matching.filter(book => submittedIds.has(book.id));
+                        const alreadySubmitted = writtenBooks.filter(book => book.publicationStatus === 'published' && submittedIds.has(book.id));
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
