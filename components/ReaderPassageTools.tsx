@@ -51,6 +51,16 @@ export const ReaderPassageTools: React.FC<{
     }, [open]);
     const [note, setNote] = useState('');
     const [query, setQuery] = useState('');
+    const [queryComposition, setQueryComposition] = useState<string | null>(null);
+    const composingQuery = useRef(false);
+    const updateQuery = (value: string) => {
+        setQuery(value);
+        setFindPage(0);
+    };
+    const resetQueryComposition = () => {
+        composingQuery.current = false;
+        setQueryComposition(null);
+    };
     const [findPage, setFindPage] = useState(0);
     const findInputRef = useRef<HTMLInputElement>(null);
     const findResultsRef = useRef<HTMLDivElement>(null);
@@ -158,7 +168,8 @@ export const ReaderPassageTools: React.FC<{
     const activeFindPage = Math.min(findPage, maxFindPage);
     const firstMatch = activeFindPage * FIND_PAGE_SIZE;
     const lastMatch = Math.min(firstMatch + FIND_PAGE_SIZE, matches.length);
-    useEffect(() => { setFindPage(0); }, [chapterId]);
+    useEffect(() => { setFindPage(0); resetQueryComposition(); }, [chapterId]);
+    useEffect(() => { if (!open) resetQueryComposition(); }, [open]);
     useEffect(() => { if (findResultsRef.current) findResultsRef.current.scrollTop = 0; }, [query, activeFindPage]);
     if (!open) return null;
     const save = async () => {
@@ -215,8 +226,19 @@ export const ReaderPassageTools: React.FC<{
         <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
             <header><div><span className="ww-page-eyebrow">Your reading space</span><h2 id="passage-tools-title">Passages & find</h2></div><button type="button" onClick={onClose} disabled={busy} aria-label="Close passage tools"><XMarkIcon className="w-5 h-5" /></button></header>
             <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2">
-                <input ref={findInputRef} id="reader-find" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={isPreview ? 'reader-find-preview-help' : undefined} type="search" value={query} onChange={event => { setQuery(event.target.value); setFindPage(0); }} placeholder="A name, phrase, or word" />
-                {query.length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { setQuery(''); setFindPage(0); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
+                <input ref={findInputRef} id="reader-find" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={isPreview ? 'reader-find-preview-help' : undefined} type="search" value={queryComposition ?? query}
+                    onCompositionStart={event => { composingQuery.current = true; setQueryComposition(event.currentTarget.value); }}
+                    onCompositionEnd={event => {
+                        if (!composingQuery.current) return;
+                        resetQueryComposition();
+                        updateQuery(event.currentTarget.value);
+                    }}
+                    onChange={event => {
+                        if (composingQuery.current) setQueryComposition(event.currentTarget.value);
+                        else updateQuery(event.currentTarget.value);
+                    }}
+                    placeholder="A name, phrase, or word" />
+                {(queryComposition ?? query).length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetQueryComposition(); updateQuery(''); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
             </div>
             {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
             {query.trim() && <>
