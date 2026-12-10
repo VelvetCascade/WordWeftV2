@@ -566,7 +566,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         <button type="button" onClick={() => { setShelfQuery(''); shelfSearchRef.current?.focus(); }}>Clear shelf search</button>
                     </div>}
                 </>}
-                <details className="ww-library-section-tools"><summary>Shelf tools</summary>
+                <details className="ww-library-section-tools group/shelf-tools"><summary>Shelf tools{isOrganizing && <span className="ml-2 font-semibold group-open/shelf-tools:hidden">{" · "}{selectedBooks.size ? `${selectedBooks.size.toLocaleString()} selected` : 'Organizing'}</span>}</summary>
                 {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : 'Private shelf · Visible only to you.'}</p><button type="button" disabled={bulkBusy} onClick={() => {
                     if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE');
                     else { setPublicShelfError(''); setPendingPublicShelfId(activeShelf.id); }
