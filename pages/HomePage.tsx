@@ -257,7 +257,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
                         className="hero-search-item-cover"
                       />
                       <div className="hero-search-item-info">
-                        <div className="hero-search-item-title">{book.title}</div>
+                        <div className="hero-search-item-title line-clamp-2 !whitespace-normal [overflow-wrap:anywhere]">{book.title}</div>
                         <div className="hero-search-item-meta">
                           {book.author?.name && <span>by {book.author.name}</span>}
                           {book.rating > 0 && (
