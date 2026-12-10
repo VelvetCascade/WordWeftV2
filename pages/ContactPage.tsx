@@ -138,12 +138,15 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const isSubmitting = receiptKey ? receipt === 'pending' : localSending;
     const submitted = receiptKey ? receipt === 'sent' : localSent;
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
+    const contactSection = useRef<HTMLElement>(null);
     useEffect(() => {
         if (!submitted) return;
         if (receiptKey && contactReceiptKey(receiptViewer) === receiptKey
             && readHistoryState().wordWeftContact?.userId === receiptViewer) {
             updateHistoryState({ wordWeftContact: undefined });
         }
+        const active = document.activeElement;
+        if (active && active !== document.body && !contactSection.current?.contains(active)) return;
         confirmationHeading.current?.focus({ preventScroll: true });
         confirmationHeading.current?.scrollIntoView({ block: 'center' });
     }, [submitted, receiptKey, receiptViewer]);
@@ -276,7 +279,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         }}>Hide manual email field</button></>}</div></aside>
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>
-                    <section className="wv-contact-form" aria-labelledby="help-note">
+                    <section ref={contactSection} className="wv-contact-form" aria-labelledby="help-note">
                         <h2 id="help-note" ref={noteHeading} tabIndex={-1}>Send us a note</h2>
                         {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>Sign in to use this form, or send your message by email.</p><div className="flex flex-wrap gap-2"><a href="/auth" onClick={event => {
                         if (!onSignIn || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
