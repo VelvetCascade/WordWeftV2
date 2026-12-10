@@ -210,6 +210,10 @@ export const ReaderPassageTools: React.FC<{
         try {
             const saved = await api.savePassageBookmark(bookId, chapterId, paragraphIndex, submittedNote);
             if (bookmarkContextRef.current !== bookmarkContext) return;
+            if (!saved || typeof saved.id !== 'string' || !saved.id.trim() || saved.bookId !== bookId
+                || saved.chapterId !== chapterId || saved.paragraphIndex !== paragraphIndex || typeof saved.note !== 'string') {
+                throw new Error('Private passage save was not confirmed');
+            }
             const inFlightRead = bookmarkRead.current;
             if (inFlightRead?.context === bookmarkContext) inFlightRead.saves.set(saved.id, saved);
             const unchanged = draftVersion.current.key === draftKey && draftVersion.current.version === submittedVersion;
