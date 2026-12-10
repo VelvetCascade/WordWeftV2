@@ -549,11 +549,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               </label>
               <textarea
                 id="bio"
+                dir="auto"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Tell us a bit about yourself..."
                 rows={3}
-                className="w-full p-4 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich resize-none"
+                className="w-full p-4 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich resize-none text-start [unicode-bidi:plaintext]"
               />
             </div>
 
