@@ -2076,7 +2076,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 {/* A calm chapter ending: react, continue, or return to the story. */}
                 {chapterContent.access === 'FULL' ? <section className="reader-chapter-end">
                     <span className="reader-end-kicker">{nextReleasedIndex >= 0 ? 'End of chapter' : storyComplete ? 'Story complete' : allReleasedRead ? 'Up to date' : 'End of chapter'}</span>
-                    <h2>{nextReleasedIndex >= 0 ? book.chapters[nextReleasedIndex].title?.trim() || `Chapter ${nextReleasedIndex + 1}` : storyComplete ? `You finished ${book.title}` : allReleasedRead ? `You're caught up with ${book.title}` : 'The final released chapter'}</h2>
+                    <h2 dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? book.chapters[nextReleasedIndex].title?.trim() || `Chapter ${nextReleasedIndex + 1}` : storyComplete ? `You finished ${book.title}` : allReleasedRead ? `You're caught up with ${book.title}` : 'The final released chapter'}</h2>
                     <p>{nextReleasedIndex >= 0 ? (nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : 'The next chapter is ready when you are.') : storyComplete ? `You reached the final page of ${book.author.name}'s story.` : allReleasedRead ? 'Your place is here when the next chapter arrives.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
                     <div className="reader-end-primary-actions">
                         {nextReleasedIndex >= 0 ? (
