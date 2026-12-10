@@ -12,7 +12,7 @@ import {
     XMarkIcon,
 } from '../components/icons/Icons';
 import * as api from '../api/client';
-import { navigatePath, openReaderFromStory } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath, openReaderFromStory } from '../utils/navigation';
 import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { hasNewReleasedChapter, nextUnreadChapterIndex, readingTimestamp } from '../utils/readingTools';
@@ -105,7 +105,7 @@ const LibraryBookCard: React.FC<{
                 : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="w-full h-full object-cover" /></a>}
             <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres[0] || 'A WordWeft story'}</span>{storyUnavailable
                 ? <div className="ww-library-book-title"><h3 tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</h3></div>
-                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} href={href} onClick={event => openLibraryStory(event, open)}><h3>{book.title}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary [overflow-wrap:anywhere]">{book.summary || book.description}</p>
+                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3>{book.title}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]">{book.author.name} · {book.readingStatus}</p><p className="ww-library-book-summary [overflow-wrap:anywhere]">{book.summary || book.description}</p>
                 {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{book.readingStatus === 'Completed' ? 'Finished story' : 'Caught up · Ongoing story'}</span> : hasStarted ? <div className="ww-library-book-progress"><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, book.progress)}%` }} /></div><p>{chapter ? `${hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} ${chapterIndex + 1}${chapter.title?.trim() ? `: ${chapter.title}` : ''}` : 'Reading in progress'} · {libraryProgressLabel(book.progress)} read</p></div> : <p className="ww-library-book-chapters">{publishedCount ? `${publishedCount} published ${publishedCount === 1 ? 'chapter' : 'chapters'}` : 'Chapters coming soon'} · {readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
             </div>
             {!storyUnavailable && !readingPlaceUnavailable && hasNewReleasedChapter(book.chapters, progressInfo) && <span className="ww-library-update-badge">New chapter released</span>}
@@ -548,6 +548,34 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
     }, [activeView, activeShelf.id, query]);
     const renderedShelfBooks = shelfBooks.slice(0, visibleBookCount);
+    const rememberShelfStory = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-library-story]') : null;
+        const bookId = link?.dataset.libraryStory;
+        if (!bookId) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftLibraryReturn: event.detail === 0 && document.activeElement === link && entryId
+            ? { entryId, userId: user.id, bookId, shelfId: activeShelf.id, view: activeView, query } : null });
+    };
+    useEffect(() => {
+        if (isProgressLoading || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const destination = state.wordWeftLibraryReturn;
+        if (!destination || destination.entryId !== state.wordWeftEntryId || destination.userId !== user.id ||
+            destination.shelfId !== activeShelf.id || destination.view !== activeView || destination.query !== query ||
+            typeof destination.bookId !== 'string') return;
+        const target = libraryBookListRef.current?.querySelector<HTMLAnchorElement>(`a[data-library-story="${CSS.escape(destination.bookId)}"]`);
+        if (!target) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftLibraryReturn: null });
+            if (!target.isConnected || document.activeElement !== document.body) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.bottom > window.innerHeight) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [renderedShelfBooks, activeShelf.id, activeView, query, user.id, isProgressLoading]);
+
     const shelfStatusEmptyState = activeShelf.books.length > 0
         ? activeView === 'updates'
             ? { title: 'No new chapters on this shelf.', detail: 'When a story here releases a new chapter after your last visit, it will show up here.' }
@@ -658,7 +686,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         }}>Show all stories</button></div>
                     </section> : <>
 
-                        {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2 ref={shelfResultsHeading} tabIndex={-1} className="min-w-0 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeView === 'caughtup' ? 'Stories you’re caught up on' : activeView === 'updates' ? 'Stories with new chapters' : activeShelf?.name ?? 'All stories'}</h2><span role="status" className="ml-3 shrink-0 whitespace-nowrap">{shelfBooks.length.toLocaleString()} {hasSearchQuery ? 'matching ' : ''}{shelfBooks.length === 1 ? 'story' : 'stories'}</span></div><div ref={libraryBookListRef} className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{renderedShelfBooks.map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} readingPlaceUnavailable={!!loadError} storyUnavailable={isUnavailableSavedDraft(book, user.id)} onOpen={openBook} onRemove={bookId => openLibraryAction('remove', bookId)} onRestart={bookId => openLibraryAction('restart', bookId)} selecting={isOrganizing} selected={selectedBooks.has(book.id)} selectionBusy={bulkBusy || (selectionLimitReached && !selectedBooks.has(book.id))} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={event => {
+                        {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2 ref={shelfResultsHeading} tabIndex={-1} className="min-w-0 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeView === 'caughtup' ? 'Stories you’re caught up on' : activeView === 'updates' ? 'Stories with new chapters' : activeShelf?.name ?? 'All stories'}</h2><span role="status" className="ml-3 shrink-0 whitespace-nowrap">{shelfBooks.length.toLocaleString()} {hasSearchQuery ? 'matching ' : ''}{shelfBooks.length === 1 ? 'story' : 'stories'}</span></div><div ref={libraryBookListRef} onClickCapture={rememberShelfStory} className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{renderedShelfBooks.map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} readingPlaceUnavailable={!!loadError} storyUnavailable={isUnavailableSavedDraft(book, user.id)} onOpen={openBook} onRemove={bookId => openLibraryAction('remove', bookId)} onRestart={bookId => openLibraryAction('restart', bookId)} selecting={isOrganizing} selected={selectedBooks.has(book.id)} selectionBusy={bulkBusy || (selectionLimitReached && !selectedBooks.has(book.id))} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={event => {
                             if (event.detail === 0) nextFocusedBookIndex.current = visibleBookCount;
                             setVisibleBookCount(count => count + LIBRARY_BATCH_SIZE);
                         }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount)} more</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${hasSearchQuery ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2 ref={shelfResultsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{hasSearchQuery ? searchMatchesOtherStatuses ? 'No matches in this reading view.' : searchMatchesAllShelves ? 'No matches on this shelf.' : 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : shelfStatusEmptyState ? shelfStatusEmptyState.title : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{hasSearchQuery ? searchMatchesOtherStatuses ? 'Your search matches saved stories on this shelf under another reading status.' : searchMatchesAllShelves ? 'Your search matches stories elsewhere in your library.' : 'Try a different title, author, or genre.' : shelfStatusEmptyState ? shelfStatusEmptyState.detail : activeView === 'reading' && hasSavedStories ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{hasSearchQuery ? <div className="flex flex-wrap gap-2">{searchMatchesOtherStatuses && <button type="button" onClick={event => {
