@@ -17,6 +17,7 @@ const atmospheres = [
 ] as const;
 
 const MoodDemo = () => {
+    const demoArea = useRef<HTMLDivElement>(null);
     const [active, setActive] = useState(0);
     const [playing, setPlaying] = useState(false);
     const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -35,13 +36,21 @@ const MoodDemo = () => {
         const pauseIfHidden = () => { if (document.hidden) setPlaying(false); };
         document.addEventListener('visibilitychange', pauseIfHidden);
         pauseIfHidden();
+        const demo = demoArea.current;
+        const observer = demo && typeof IntersectionObserver !== 'undefined'
+            ? new IntersectionObserver(entries => {
+                if (entries.some(entry => !entry.isIntersecting)) setPlaying(false);
+            })
+            : null;
+        if (observer && demo) observer.observe(demo);
         const timer = window.setInterval(() => setActive(value => (value + 1) % atmospheres.length), 5200);
         return () => {
             document.removeEventListener('visibilitychange', pauseIfHidden);
+            observer?.disconnect();
             window.clearInterval(timer);
         };
     }, [playing, reducedMotion]);
-    return <div className="wv-feature-demo wv-atmosphere-demo" data-atmosphere={preset.id}>
+    return <div ref={demoArea} className="wv-feature-demo wv-atmosphere-demo" data-atmosphere={preset.id}>
         <div className="wv-demo-topline"><span>Reading demonstration</span>{reducedMotion ? <span>Autoplay off for reduced motion</span> : <button type="button" className="wv-demo-control" aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15} /> : <Play size={15} />}{playing ? 'Pause' : 'Play'}</button>}</div>
         <article className="wv-demo-prose"><h4>{preset.title}</h4><p>{preset.excerpt}</p></article>
         <p className="wv-demo-hint">Atmosphere: {preset.name}</p>
