@@ -125,14 +125,14 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const feedRecoveryTrigger = useRef<HTMLButtonElement | null>(null);
     const retryOpeningButton = useRef<HTMLButtonElement>(null);
     const emptyOpeningsHeading = useRef<HTMLHeadingElement>(null);
-    const previousChapter = useRef<string | undefined>(undefined);
+    const previousOpening = useRef<string | undefined>(undefined);
     const journeyRef = useRef<HookFeedJourney | null>(initialJourney);
     const feedGenerationRef = useRef(0);
 
     const current = cards[index];
-    const currentLikeKey = current ? JSON.stringify([current.bookId, current.chapterId]) : '';
+    const currentOpeningKey = current ? JSON.stringify([current.bookId, current.chapterId]) : '';
     const openingLikeCount = current?.likesCount.toLocaleString();
-    const currentLikePending = !!current && (likingChapterId === current.chapterId || pendingOpeningLikes.has(currentLikeKey));
+    const currentLikePending = !!current && (likingChapterId === current.chapterId || pendingOpeningLikes.has(currentOpeningKey));
     const restoreExpanded = !!current && !!entryExpansion.current
         && entryExpansion.current.entryId === readHistoryState().wordWeftEntryId
         && entryExpansion.current.viewerId === viewerId
@@ -152,12 +152,12 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const clearingTaste = taste.length === 0 && appliedTaste.length > 0;
     const tasteChanged = !sameTaste(taste, appliedTaste);
     useEffect(() => {
-        if (!current) return;
-        if (previousChapter.current && previousChapter.current !== current.chapterId) {
+        if (!currentOpeningKey) return;
+        if (previousOpening.current && previousOpening.current !== currentOpeningKey) {
             cardRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
         }
-        previousChapter.current = current.chapterId;
-    }, [current?.chapterId]);
+        previousOpening.current = currentOpeningKey;
+    }, [currentOpeningKey]);
 
     useEffect(() => {
         const origin = restoreOpeningFocus.current;
@@ -348,7 +348,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     };
 
     const toggleLike = async () => {
-        if (!current || likingChapterId === current.chapterId || pendingOpeningLikesRef.current.has(currentLikeKey)) return;
+        if (!current || likingChapterId === current.chapterId || pendingOpeningLikesRef.current.has(currentOpeningKey)) return;
         if (!currentUser) {
             journeyRef.current = writeHookFeedJourney({ card: current, taste: appliedTaste, pendingLike: true });
             onSignIn();
@@ -357,7 +357,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         const wasLiked = liked.has(current.chapterId);
         const previousCount = current.likesCount;
         setReactionError(null);
-        pendingOpeningLikesRef.current.add(currentLikeKey);
+        pendingOpeningLikesRef.current.add(currentOpeningKey);
         setPendingOpeningLikes(new Set(pendingOpeningLikesRef.current));
         setLiked(previous => {
             const next = new Set(previous);
@@ -396,7 +396,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 message: likeError instanceof Error ? likeError.message : 'Your reaction could not be confirmed.',
             });
         } finally {
-            pendingOpeningLikesRef.current.delete(currentLikeKey);
+            pendingOpeningLikesRef.current.delete(currentOpeningKey);
             setPendingOpeningLikes(new Set(pendingOpeningLikesRef.current));
         }
     };
@@ -476,7 +476,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{current.chapterTitle}</span><span>{current.readingMinutes} min chapter</span></div>
                         <h2>{current.title}</h2><a className="wv-hook-author" href={`/author/${current.authorId}`}>by {current.authorName}</a></div>
                         {current.matchedGenres.length > 0 && <p className="wv-hook-match">Matched to {current.matchedGenres.join(' + ')}</p>}
-                        <HookExcerpt key={current.chapterId} text={current.excerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
+                        <HookExcerpt key={currentOpeningKey} text={current.excerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{current.genres.slice(0, 3).map(genre => <span key={genre}>{genre}</span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(current.chapterId) ? 'is-liked' : ''}`} aria-pressed={liked.has(current.chapterId)} aria-label={liked.has(current.chapterId) ? 'Unlike this opening' : 'Like this opening'} aria-description={`${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(current.chapterId) ? 'currentColor' : 'none'} /> {openingLikeCount}{currentLikePending && <span>Saving…</span>}</button></div>
                             {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p className="wv-error" role="alert">{reactionError.message}</p>}
                             <div className="wv-hook-actions"><button type="button" onClick={event => {
