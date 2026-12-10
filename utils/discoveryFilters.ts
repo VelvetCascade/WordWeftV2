@@ -40,6 +40,6 @@ export function searchRecovery(query: string, rows: AvailableGenre[]): { genres:
     const relevant = rows.filter(row => row.bookCount > 0 && (normalize(row.name).includes(value) ||
         value.includes(normalize(row.name)) || (value.length >= 4 && editDistance(value, normalize(row.name)) <= 2)));
     const genres = availableGenreShortcuts(relevant.length ? relevant : rows, [], 3);
-    const queries = [...new Set(value.split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 3 && word !== value))].slice(0, 3);
+    const queries = [...new Set(value.split(/[^\p{L}\p{M}\p{N}\u200c\u200d]+/u).filter(word => word.length >= 3 && /[\p{L}\p{N}]/u.test(word) && word !== value))].slice(0, 3);
     return { genres, queries };
 }
