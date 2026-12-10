@@ -6,9 +6,10 @@ const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => 
 export const wrapPublic = body => navigation + `<main class="seo-landing">${body}</main>` + footer;
 const paragraphs = text => String(text || '').split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${h(line)}</p>`).join('');
 const links = (values, kind) => (values || []).filter(Boolean).map(value => `<a href="/${kind}/${segment(value)}">${h(value)}</a>`).join(' ');
-const cardByline = author => {
-  const id = typeof author?.id === 'string' ? author.id.trim() : '';
-  const name = typeof author?.name === 'string' && author.name.trim() ? author.name : 'WordWeft writer';
+const cardByline = book => {
+  const author = publicBookAuthor(book);
+  const id = author?.id;
+  const name = author?.name || 'WordWeft writer';
   return id ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name)}</span>`;
 };
 const storyByline = (book, prefix = 'By ') => {
@@ -16,7 +17,7 @@ const storyByline = (book, prefix = 'By ') => {
   if (!author) return 'Author unavailable';
   return prefix + (author.id ? `<a href="${authorPath(author.id)}">${h(author.name)}</a>` : h(author.name));
 };
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="200" height="300" loading="lazy"><h2 dir="auto">${h(publicBookTitle(book))}</h2></a>${cardByline(book.author)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="200" height="300" loading="lazy"><h2 dir="auto">${h(publicBookTitle(book))}</h2></a>${cardByline(book)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => `<nav class="seo-pagination" aria-label="Pagination">${route.page > 1 ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : ''}${data.hasMore ? `<a rel="next" href="${h(route.path)}?page=${route.page + 1}">Next page</a>` : ''}</nav>`;
 const readerGate = (book, chapters, chapter, locked) => {
   const returnQuery = new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
