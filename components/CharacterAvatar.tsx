@@ -39,6 +39,16 @@ function getColorIndex(name: string): number {
     return Math.abs(hash) % PALETTE.length;
 }
 
+const avatarInitialSegmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : undefined;
+
+function characterInitial(name: string): string {
+    const trimmed = name.trim();
+    const first = avatarInitialSegmenter?.segment(trimmed).containing(0)?.segment ?? Array.from(trimmed)[0];
+    return first?.toUpperCase() || '?';
+}
+
 const SIZE_MAP = {
     xs: { container: 'w-8 h-8', initial: 'text-xs', icon: 16 },
     sm: { container: 'w-10 h-10', initial: 'text-sm', icon: 18 },
@@ -75,7 +85,7 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
     const sizeConfig = SIZE_MAP[size];
     const [failedSource, setFailedSource] = useState<string | undefined>();
     const rounding = square ? 'rounded-2xl' : 'rounded-full';
-    const initial = name ? name.charAt(0).toUpperCase() : '?';
+    const initial = characterInitial(name);
     const palette = PALETTE[getColorIndex(name || '')];
 
     // Has a valid image URL
@@ -122,7 +132,7 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
  */
 export const CharacterHeroPlaceholder: React.FC<{ name: string; imageUrl?: string }> = ({ name, imageUrl }) => {
     const palette = PALETTE[getColorIndex(name || '')];
-    const initial = name ? name.charAt(0).toUpperCase() : '?';
+    const initial = characterInitial(name);
 
     if (imageUrl) {
         return (
