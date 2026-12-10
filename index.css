@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 /* Public reading and writing pages share the application's visual language. */
+.seo-skip-link { position:absolute; top:.75rem; left:1rem; z-index:10; transform:translateY(calc(-100% - 1rem)); padding:.75rem 1rem; border-radius:.5rem; color:var(--ww-on-brand,#fff); background:var(--ww-brand-strong,#513827); }
+.seo-skip-link:focus { transform:none; outline:2px solid currentColor; outline-offset:-4px; }
 .seo-public-nav { display:flex; align-items:center; flex-wrap:wrap; gap:1rem 2rem; padding:1.25rem max(5vw, 1rem); background:var(--ww-paper); border-bottom:1px solid var(--ww-line); font:600 .9rem Rubik,sans-serif; }
 .seo-public-nav a:first-child { font-size:1.4rem; margin-right:auto; color:var(--ww-ink); }
 .seo-landing { max-width:1120px; margin:auto; padding:3rem 1.5rem 5rem; color:var(--ww-copy); }
