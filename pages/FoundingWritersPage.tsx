@@ -398,7 +398,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                         changeChapterConfirmation(null);
                       }} /></label>
                       {chapterFileError && <p id="fw-upload-error" className="fw-form-error fw-field-error" role="alert">{chapterFileError}</p>}
-                      <p id="fw-upload-help" role="status">{chapterFile ? `${chapterFile.name} · ${chapterFileSizeLabel(chapterFile.size)} selected. Uploaded when you submit.` : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
+                      <p id="fw-upload-help" role="status">{chapterFile ? <><bdi className="fw-upload-filename">{chapterFile.name}</bdi> · {chapterFileSizeLabel(chapterFile.size)} selected. Uploaded when you submit.</> : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
                       {chapterFile && <button type="button" className="fw-secondary-button w-fit" onClick={event => {
                         setChapterFile(null);
                         setChapterFileError('');
