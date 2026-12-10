@@ -530,10 +530,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 {loading ? <section className="wv-hook-loading" role="status"><p>{likingOpeningKey ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${openingTitle}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${openingTitle}`} fallbackLabel={openingTitle} variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
-                        <div className="wv-hook-identity"><div className="wv-hook-meta"><span>{openingChapterTitle}</span><span>{openingReadingTime}</span></div>
-                        <h2>{openingTitle}</h2>{openingAuthor && openingAuthorId
-                            ? <a className="wv-hook-author" href={`/author/${encodeURIComponent(openingAuthorId)}`}>by {openingAuthor}</a>
-                            : <span className="wv-hook-author">{openingAuthor ? `by ${openingAuthor}` : 'Author unavailable'}</span>}</div>
+                        <div className="wv-hook-identity"><div className="wv-hook-meta"><span dir="auto">{openingChapterTitle}</span><span>{openingReadingTime}</span></div>
+                        <h2 dir="auto">{openingTitle}</h2>{openingAuthor && openingAuthorId
+                            ? <a className="wv-hook-author" href={`/author/${encodeURIComponent(openingAuthorId)}`}>by <bdi dir="auto">{openingAuthor}</bdi></a>
+                            : <span className="wv-hook-author">{openingAuthor ? <>by <bdi dir="auto">{openingAuthor}</bdi></> : 'Author unavailable'}</span>}</div>
                         {matchedOpeningGenres.length > 0 && <p className="wv-hook-match">Matched to {matchedOpeningGenres.join(' + ')}</p>}
                         {openingExcerpt
                             ? <HookExcerpt key={currentOpeningKey} text={openingExcerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
