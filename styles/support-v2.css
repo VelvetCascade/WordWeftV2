@@ -291,10 +291,10 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 .wv-challenge-card > p { flex:1; color:#636960; font-size:13px; line-height:1.8; }
 .wv-challenge-progress { margin-top:22px; }
 .wv-challenge-progress > div { display:flex; justify-content:space-between; gap:14px; color:#636960; font-size:11px; }
-.wv-challenge-progress progress { display:block; width:100%; height:6px; margin-top:12px; border:0; border-radius:4px; background:#e9ece6; overflow:hidden; accent-color:#b88a43; }
+.wv-challenge-progress progress { display:block; width:100%; height:6px; margin-top:12px; border:0; border-radius:4px; background:#e9ece6; overflow:hidden; accent-color:#986a34; }
 .wv-challenge-progress progress::-webkit-progress-bar { background:#e9ece6; }
-.wv-challenge-progress progress::-webkit-progress-value { background:#b88a43; border-radius:4px; }
-.wv-challenge-progress progress::-moz-progress-bar { background:#b88a43; border-radius:4px; }
+.wv-challenge-progress progress::-webkit-progress-value { background:#986a34; border-radius:4px; }
+.wv-challenge-progress progress::-moz-progress-bar { background:#986a34; border-radius:4px; }
 .wv-challenge-card > .wv-button { margin-top:22px; }
 .wv-challenge-loading > p { font-size:13px; color:#636960; margin-bottom:18px; }
 .wv-challenge-loading .wv-challenge-grid > div { height:250px; border-radius:9px; background:#e9ece6; }
