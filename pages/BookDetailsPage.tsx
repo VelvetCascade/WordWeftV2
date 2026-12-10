@@ -990,6 +990,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         readingProgress
         && book.chapters.some(chapter => chapter.status === 'published' && (readingProgress.chapters?.[chapter.id]?.progress ?? 0) > 0),
     );
+    const storyProgressPercent = readingProgress?.overallProgress;
+    const hasStoryProgressPercent = typeof storyProgressPercent === 'number' && Number.isFinite(storyProgressPercent)
+        && storyProgressPercent >= 0 && storyProgressPercent <= 100;
+    const storyProgressLabel = !hasStoryProgressPercent ? 'Overall progress unavailable'
+        : Math.round(storyProgressPercent) === 0 ? 'Less than 1%'
+            : storyProgressPercent >= 99.5 && storyProgressPercent < 100 ? 'More than 99%'
+                : `${Math.round(storyProgressPercent)}%`;
     const isFinished = isReadingFinished(book.chapters, readingProgress);
     const resumeIndex = resumeChapterIndex(book.chapters, readingProgress);
     const openingChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
@@ -1089,7 +1096,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         {storySummary && <StorySynopsis summary={storySummary} />}
                         {book.tags?.filter(tag => !book.genres.includes(tag)).length > 0 && <div className="ww-story-tag-list">{book.tags.filter(tag => !book.genres.includes(tag)).map(tag => <a key={tag} href={`/tag/${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>}
-                        {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{Math.round(readingProgress.overallProgress) === 0 ? 'Less than 1%' : readingProgress.overallProgress >= 99.5 && readingProgress.overallProgress < 100 ? 'More than 99%' : `${Math.round(readingProgress.overallProgress)}%`}</strong></div><div className="ww-reading-progress-track"><span style={{ width: `${Math.min(100, readingProgress.overallProgress)}%` }} /></div><p>{completedChapterCount(book.chapters, readingProgress)} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : resumeIndex !== null ? ` · Continue with chapter ${resumeIndex + 1}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p></div>}
+                        {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{storyProgressLabel}</strong></div>{hasStoryProgressPercent && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={storyProgressPercent} aria-valuetext={storyProgressLabel}><span style={{ width: `${storyProgressPercent}%` }} /></div>}<p>{completedChapterCount(book.chapters, readingProgress)} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : resumeIndex !== null ? ` · Continue with chapter ${resumeIndex + 1}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p></div>}
 
                         <dl className="ww-story-stats-v2">
                             <div><dt>Reader rating</dt><dd>
