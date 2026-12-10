@@ -79,6 +79,8 @@ const WorldBuildingDemo = () => {
 
 const SearchDemo = () => {
     const demoInput = useRef<HTMLInputElement>(null);
+    const composing = useRef(false);
+    const [composition, setComposition] = useState<string | null>(null);
     const [query, setQuery] = useState(() => {
         const saved = readHistoryState().wordWeftFeaturesSearch;
         return typeof saved === 'string' ? saved : 'midnight';
@@ -97,7 +99,18 @@ const SearchDemo = () => {
     const needle = liveQuery.toLowerCase();
     const matches = needle ? examples.filter(([title, , author]) =>
         title.toLowerCase().includes(needle) || author?.toLowerCase().includes(needle)) : [];
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><label className="wv-demo-search"><Search size={18} /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} value={query} onChange={event => changeQuery(event.target.value)} placeholder="Try midnight" /></label><div className="wv-world-list" aria-live="polite">{matches.map(([title, type, author]) => <div key={title}><h4>{title}</h4><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No sample results for that term.' : 'Type a title or writer name.'}</p>}</div>{!matches.length && <button type="button" className="wv-demo-control min-h-11" onClick={() => { changeQuery('midnight'); demoInput.current?.focus(); }}>Show sample results</button>}<a className="wv-demo-link" href={liveSearchUrl}>{liveQuery.length >= 2 ? 'Search WordWeft for this term' : 'Open WordWeft search'} <ArrowRight size={15} /></a></div>;
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><label className="wv-demo-search"><Search size={18} /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} value={composition ?? query} onCompositionStart={event => {
+        composing.current = true;
+        setComposition(event.currentTarget.value);
+    }} onCompositionEnd={event => {
+        if (!composing.current) return;
+        composing.current = false;
+        setComposition(null);
+        changeQuery(event.currentTarget.value);
+    }} onChange={event => {
+        if (composing.current) setComposition(event.currentTarget.value);
+        else changeQuery(event.currentTarget.value);
+    }} placeholder="Try midnight" /></label><div className="wv-world-list" aria-live="polite">{matches.map(([title, type, author]) => <div key={title}><h4>{title}</h4><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No sample results for that term.' : 'Type a title or writer name.'}</p>}</div>{!matches.length && <button type="button" className="wv-demo-control min-h-11" onClick={() => { composing.current = false; setComposition(null); changeQuery('midnight'); demoInput.current?.focus(); }}>Show sample results</button>}<a className="wv-demo-link" href={liveSearchUrl}>{liveQuery.length >= 2 ? 'Search WordWeft for this term' : 'Open WordWeft search'} <ArrowRight size={15} /></a></div>;
 };
 
 const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2 id={`feature-${id}-heading`} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
