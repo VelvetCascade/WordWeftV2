@@ -467,8 +467,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     }, [bookId, chapterId, contentLoadAttempt]);
     const [isPreviewOpen, setIsPreviewOpen] = useState(false);
     const [previewPassageIndex, setPreviewPassageIndex] = useState<number | undefined>();
-    const previewPlaceRef = useRef<{ range: Range | null; x: number; y: number; stageTop: number } | null>(null);
-    const openPreview = () => {
+    const previewPlaceRef = useRef<{ range: Range | null; x: number; y: number; stageTop: number; keyboardTrigger?: HTMLButtonElement } | null>(null);
+    const openPreview = (event?: React.MouseEvent<HTMLButtonElement>) => {
         const selection = window.getSelection();
         const prose = document.querySelector('.rte-content');
         const anchor = selection?.anchorNode;
@@ -476,7 +476,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const passages = Array.from(prose?.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr') || []);
         const visible = passages.findIndex(element => element.getBoundingClientRect().bottom > 160);
         setPreviewPassageIndex(current && prose?.contains(current) ? passages.indexOf(current) : visible >= 0 ? visible : undefined);
-        previewPlaceRef.current = { range: selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null, x: window.scrollX, y: window.scrollY, stageTop: document.querySelector('.ww-editor-stage')?.scrollTop || 0 };
+        previewPlaceRef.current = { range: selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null, x: window.scrollX, y: window.scrollY, stageTop: document.querySelector('.ww-editor-stage')?.scrollTop || 0, keyboardTrigger: event?.detail === 0 && event.currentTarget === document.activeElement ? event.currentTarget : undefined };
         setIsPreviewOpen(true);
     };
     const closePreview = () => {
@@ -489,6 +489,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             const place = previewPlaceRef.current; if (!place) return;
             window.scrollTo(place.x, place.y); const stage = document.querySelector('.ww-editor-stage'); if (stage) stage.scrollTop = place.stageTop;
             try { if (place.range?.startContainer.isConnected) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(place.range); } } catch {}
+            if (place.keyboardTrigger?.isConnected) place.keyboardTrigger.focus({ preventScroll: true });
         });
     };
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
