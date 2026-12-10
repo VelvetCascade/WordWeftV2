@@ -178,6 +178,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         setPreferences(newPrefs);
         try {
             const saved = await api.updateNotificationPreferences(newPrefs);
+            const preferenceKeys: Array<keyof NotificationPreferences> = ['follows', 'comments', 'storyUpdates', 'systemAnnouncements'];
+            if (!saved || !preferenceKeys.every(preference => typeof saved[preference] === 'boolean') || saved[key] !== newPrefs[key]) {
+                throw new Error('Notification preference change was not confirmed.');
+            }
             setPreferences(saved);
             onPreferencesChange?.(saved);
         } catch (e) {
