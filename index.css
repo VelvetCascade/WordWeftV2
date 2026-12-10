@@ -2314,8 +2314,8 @@ body[data-active-mood="serene"] .ww-prose {
     padding: 8px 20px;
     border: none;
     border-radius: 10px;
-    background: linear-gradient(135deg, var(--ww-brand), var(--ww-brand-strong));
-    color: white;
+    background: var(--ww-brand);
+    color: var(--ww-on-brand);
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
@@ -6881,8 +6881,7 @@ body[data-active-mood="serene"] .ww-prose {
 .dark .search-overlay-genre-pill { color: var(--ww-brand); background: rgba(141, 110, 99, .12); }
 .search-overlay-spinner { border-color: rgba(141, 110, 99, .18); border-top-color: var(--ww-brand); }
 .search-navbar-btn:hover { border-color: rgba(141, 110, 99, .35); background: rgba(141, 110, 99, .06); box-shadow: 0 0 0 3px rgba(141, 110, 99, .08); }
-.search-mobile-fab,
-.search-results-bar-btn { background: linear-gradient(135deg, var(--ww-brand), var(--ww-brand-strong)); box-shadow: 0 6px 20px rgba(73, 44, 34, .28); }
+.search-mobile-fab { background: linear-gradient(135deg, var(--ww-brand), var(--ww-brand-strong)); box-shadow: 0 6px 20px rgba(73, 44, 34, .28); }
 .search-results-bar:focus-within { border-color: rgba(141, 110, 99, .45); box-shadow: 0 0 0 4px rgba(141, 110, 99, .1); }
 .search-results-tab:hover,
 .search-results-tab-active,
