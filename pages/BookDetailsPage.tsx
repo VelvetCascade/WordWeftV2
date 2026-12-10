@@ -414,8 +414,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
     const [chapterSearch, updateChapterSearch] = useState(() => restoreChapterSearch(bookId, chapterSearchViewer));
     const chapterSearchRef = useRef<HTMLInputElement>(null);
-    useEffect(() => { updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
+    const [composingChapterSearch, setComposingChapterSearch] = useState<string | null>(null);
+    useEffect(() => { setComposingChapterSearch(null); updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
     const setChapterSearch = (query: string) => {
+        setComposingChapterSearch(null);
         updateChapterSearch(query);
         if (window.location.pathname === `/book/${encodeURIComponent(bookId)}`) {
             updateHistoryState({ wordWeftChapterSearch: { bookId, viewerId: chapterSearchViewer, query } });
@@ -1137,8 +1139,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             {showChapterFinder && <div className="mb-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-border">
                                 <label className="block text-sm font-semibold" htmlFor="story-chapter-search">Find a chapter</label>
                                 <div className="mt-2 flex flex-wrap items-center gap-2 max-[420px]:flex-col max-[420px]:items-stretch">
-                                    <input ref={chapterSearchRef} id="story-chapter-search" type="search" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} placeholder="Chapter number or title" className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
-                                    {chapterSearch && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
+                                    <input ref={chapterSearchRef} id="story-chapter-search" type="search" value={composingChapterSearch ?? chapterSearch}
+                                        onCompositionStart={event => setComposingChapterSearch(event.currentTarget.value)}
+                                        onCompositionEnd={event => setChapterSearch(event.currentTarget.value)}
+                                        onChange={event => {
+                                            if (composingChapterSearch !== null) setComposingChapterSearch(event.currentTarget.value);
+                                            else setChapterSearch(event.currentTarget.value);
+                                        }} placeholder="Chapter number or title" className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
+                                    {chapterSearch && composingChapterSearch === null && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
                                 {chapterQuery && <p className="mt-2 text-sm" role="status">{matchingChapters.length} {matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}</p>}
                             </div>}
