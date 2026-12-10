@@ -126,6 +126,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const chooseView = (view: LibraryView) => { viewChosen.current = true; setActiveView(view); };
     const [isProgressLoading, setIsProgressLoading] = useState(true);
     const [query, setQuery] = useState(entry?.query ?? '');
+    const [composingQuery, setComposingQuery] = useState<string | null>(null);
     const bookSearchInputRef = React.useRef<HTMLInputElement>(null);
     const [sort, setSort] = useState<LibrarySort>(entry?.sort ?? 'recent');
     const [visibleBookCount, setVisibleBookCount] = useState(entry?.visibleCount ?? LIBRARY_BATCH_SIZE);
@@ -537,12 +538,18 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 }}>Retry</button></div>}
                 {actionError && <div role="alert" className="ww-library-error"><span>{actionError}</span><button type="button" onClick={() => setActionError('')}>Dismiss</button></div>}
                 <nav ref={statusTabs} className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span aria-label={view.id !== 'all' && loadError ? "Count unavailable" : undefined}>{view.id === 'all' ? view.count : loadError ? '–' : isProgressLoading ? '…' : view.count}</span></button>)}</nav>
-                <div className="ww-library-tools-v2"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input ref={bookSearchInputRef} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
-                    if (event.key !== 'Escape' || !query || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                <div className="ww-library-tools-v2"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input ref={bookSearchInputRef} value={composingQuery ?? query} onCompositionStart={event => setComposingQuery(event.currentTarget.value)} onCompositionEnd={event => {
+                    setQuery(event.currentTarget.value);
+                    setComposingQuery(null);
+                }} onChange={event => {
+                    if (composingQuery !== null) setComposingQuery(event.currentTarget.value);
+                    else setQuery(event.currentTarget.value);
+                }} onKeyDown={event => {
+                    if (event.key !== 'Escape' || !query || composingQuery !== null || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                     event.preventDefault();
                     setQuery('');
                 }} placeholder="Search your library" aria-label="Search your library" />
-                    {query && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
+                    {query && composingQuery === null && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
                         setQuery('');
                         bookSearchInputRef.current?.focus();
                     }}><XMarkIcon className="h-4 w-4" aria-hidden="true" /></button>}
