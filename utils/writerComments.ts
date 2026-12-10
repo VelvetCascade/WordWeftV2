@@ -98,9 +98,12 @@ export function filterWriterComments(comments: readonly ReaderComment[], writerI
         return true;
     });
 }
+export const isWriterCommentPassage = (index: unknown): index is number =>
+    typeof index === 'number' && Number.isSafeInteger(index) && index >= 0;
+
 export function writerCommentPath(comment: Pick<ReaderComment, 'id' | 'bookId' | 'chapterId' | 'paragraphIndex'>): string {
     const query = new URLSearchParams();
-    if (comment.paragraphIndex != null) query.set('paragraph', String(comment.paragraphIndex));
+    if (isWriterCommentPassage(comment.paragraphIndex)) query.set('paragraph', String(comment.paragraphIndex));
     query.set('discussion', 'all');
     query.set('comment', comment.id);
     return `/book/${encodeURIComponent(comment.bookId)}/chapter/${encodeURIComponent(comment.chapterId)}?${query}`;
