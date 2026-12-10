@@ -51,8 +51,11 @@ const StatCard: React.FC<{
         : <div className={className}>{content}</div>;
 };
 
-const formatReadingTime = (minutes: number) => {
-    if (!minutes) return '0m';
+const formatReadingTime = (rawMinutes: unknown) => {
+    if (typeof rawMinutes !== 'number' || !Number.isFinite(rawMinutes) || rawMinutes < 0 || rawMinutes > Number.MAX_SAFE_INTEGER) return 'Unavailable';
+    if (rawMinutes > 0 && rawMinutes < 1) return 'Less than 1 min';
+    const minutes = Math.floor(rawMinutes);
+    if (minutes === 0) return '0m';
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
     return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
@@ -179,7 +182,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
 
                     <div className="ww-profile-stats mt-12 grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
                         <StatCard icon={<TrophyIcon className="h-6 w-6" />} value={user.stats?.readerLevel || 'Novice'} label="Reader rank" subLabel="Based on words read" />
-                        <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes || 0)} label="Time reading" />
+                        <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes)} label="Time reading" />
                         <StatCard icon={<DocumentPlusIcon className="h-6 w-6" />} value={(user.stats?.totalWordsRead || 0).toLocaleString()} label="Words read" />
                         <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={user.followersCount || 0} label={(user.followersCount || 0) === 1 ? "Follower" : "Followers"} buttonRef={followersTrigger} onClick={() => setConnectionModalType('followers')} />
                         <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={user.followingCount || 0} label="Following" buttonRef={followingTrigger} onClick={() => setConnectionModalType('following')} />
