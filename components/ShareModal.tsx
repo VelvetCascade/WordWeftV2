@@ -136,12 +136,22 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.closePath();
 }
 
+const canvasTextSegmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : undefined;
+
+function canvasCharacters(text: string): string[] {
+    return canvasTextSegmenter
+        ? Array.from(canvasTextSegmenter.segment(text), ({ segment }) => segment)
+        : Array.from(text);
+}
+
 /** Wrap text to fit within a max width, returns array of lines */
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
     const lines: string[] = [];
     let currentLine = '';
     
-    const chars = text.split('');
+    const chars = canvasCharacters(text.replace(/\r\n?/g, '\n'));
     for (let i = 0; i < chars.length; i++) {
         const char = chars[i];
         
@@ -568,7 +578,7 @@ async function drawQuoteCard(
     const truncated = quoteLines.length > maxQuoteLines;
     const displayedQuote = quoteLines.slice(0, maxQuoteLines);
     if (truncated) {
-        const ending = Array.from(displayedQuote[maxQuoteLines - 1].trimEnd());
+        const ending = canvasCharacters(displayedQuote[maxQuoteLines - 1].trimEnd());
         while (ending.length && ctx.measureText(ending.join('') + '…').width > quoteWidth) ending.pop();
         displayedQuote[maxQuoteLines - 1] = ending.join('').trimEnd() + '…';
     }
@@ -604,7 +614,7 @@ async function drawQuoteCard(
         }
         const visible = lines.slice(0, 2);
         if (lines.length > 2) {
-            const tail = Array.from(visible[1].trimEnd());
+            const tail = canvasCharacters(visible[1].trimEnd());
             while (tail.length && ctx.measureText(tail.join('') + '…').width > creditWidth) tail.pop();
             visible[1] = tail.join('').trimEnd() + '…';
         }
