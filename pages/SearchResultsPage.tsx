@@ -69,7 +69,18 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const loadMoreFocusRef = React.useRef<{ tab: 'books' | 'authors'; nextIndex: number } | null>(null);
 
     useEffect(() => { journeyPathRef.current = window.location.href; if (query !== searchQuery) { setQuery(searchQuery); setInputValue(searchQuery); setSearchPasteWarning(false); } }, [searchQuery]);
-    useEffect(() => { let active = true; api.getGenresRanked().then(value => { if (active) setGenres(value); }).catch(() => {}); return () => { active = false; }; }, []);
+    useEffect(() => {
+        let active = true;
+        api.getGenresRanked().then(value => {
+            if (!active || !Array.isArray(value)) return;
+            setGenres(value.flatMap(item => {
+                if (!item || typeof item.name !== 'string' || !item.name.trim() || !Number.isSafeInteger(item.bookCount) || item.bookCount <= 0) return [];
+                const readCount = Number.isSafeInteger(item.readCount) && item.readCount >= 0 ? item.readCount : 0;
+                return [{ name: item.name, bookCount: item.bookCount, readCount }];
+            }));
+        }).catch(() => {});
+        return () => { active = false; };
+    }, []);
 
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
         if (q.trim().length < 2) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
