@@ -71,6 +71,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous page</a>}
                     <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}</span>
                     {!error && data?.hasMore && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next page <ArrowRight size={16} /></a>}
+                    {route.page > 2 && data?.books.length > 0 && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
                 </nav>
             )}
         </main><Footer />
