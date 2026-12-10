@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostId } from '../utils/community';
-import { notificationCopy } from '../utils/notificationPresentation';
+import { navigatePath } from '../utils/navigation';
+import { notificationCopy, notificationEntityId } from '../utils/notificationPresentation';
 import '../styles/notification-toast.css';
 
 interface NotificationToastProps {
@@ -58,8 +59,13 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                     : { name: 'book-details', bookId };
             }
             case 'NEW_COMMENT':
-            case 'COMMENT_REPLY':
-                return notification.metadata?.bookId ? { name: 'book-details', bookId: notification.metadata.bookId } : null;
+            case 'COMMENT_REPLY': {
+                const bookId = notificationEntityId(notification.metadata?.bookId);
+                if (!bookId) return null;
+                const chapterId = notificationEntityId(notification.metadata?.chapterId)
+                    || (notification.entityType === 'CHAPTER' ? notificationEntityId(notification.entityId) : undefined);
+                return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
+            }
             case 'AUTHOR_NEW_STORY':
             case 'BOOK_UPDATE':
                 return notification.entityId ? { name: 'book-details', bookId: notification.entityId } : null;
@@ -74,7 +80,15 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
             <div className="ww-notification-toast" data-visible={isVisible}>
             <Body type={target ? 'button' : undefined} className="ww-notification-toast-open"
                 aria-label={target ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : undefined}
-                onClick={target ? () => { onDismiss(); onNavigate(target); } : undefined}
+                onClick={target ? () => {
+                    onDismiss();
+                    if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
+                        const params = new URLSearchParams({ discussion: 'all' });
+                        const commentId = notificationEntityId(notification.metadata?.commentId);
+                        if (commentId) params.set('comment', commentId);
+                        navigatePath(`/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}?${params}`);
+                    } else onNavigate(target);
+                } : undefined}
             >
                 {/* Icon / Avatar */}
                 {notification.metadata?.actorAvatar ? (
