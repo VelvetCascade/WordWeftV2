@@ -760,7 +760,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     aria-disabled={resendingOtp || undefined}
                                     aria-busy={resendingOtp}
                                     onClick={event => void handleResendOtp(event.detail === 0 ? event.currentTarget : null)}
-                                    className={`text-sm font-semibold transition-colors ${otpResendCooldown > 0 || resendingOtp ? 'text-gray-500 cursor-not-allowed' : 'text-accent hover:underline'}`}
+                                    className={`text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center ${otpResendCooldown > 0 || resendingOtp ? 'text-gray-500 cursor-not-allowed' : 'text-accent hover:underline'}`}
                                 >
                                     {resendingOtp ? 'Sending a new code…' : otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown}s` : 'Resend Code'}
                                 </button>
