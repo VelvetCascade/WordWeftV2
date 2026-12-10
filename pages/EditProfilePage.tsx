@@ -297,6 +297,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }
   };
 
+  const nameField = useRef<HTMLInputElement>(null);
+  const [nameError, setNameError] = useState(false);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (activeSection === 'security' || !isDirty || isSaving || (activeSection === 'profile' && isAvatarUploading)) return;
@@ -314,6 +317,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (section === 'preferences' && savedDraft.dateOfBirth && !dateOfBirth) {
       setBirthDateError(true);
       birthDateInput.current?.focus();
+      return;
+    }
+
+    if (section === 'profile' && !name.trim()) {
+      setNameError(true);
+      nameField.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      nameField.current?.focus({ preventScroll: true });
       return;
     }
 
@@ -517,12 +527,20 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <input
                 type="text"
                 id="name"
+                ref={nameField}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                aria-invalid={nameError || undefined}
+                aria-describedby={nameError ? 'ww-settings-name-error' : undefined}
+                onInvalid={() => setNameError(true)}
+                onChange={e => {
+                  setName(e.target.value);
+                  if (e.target.value.trim()) setNameError(false);
+                }}
                 placeholder="Your display name"
                 className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                 required
               />
+              {nameError && <p id="ww-settings-name-error" role="alert" className="mt-1 text-sm text-danger">Enter a display name.</p>}
             </div>
 
             <div>
