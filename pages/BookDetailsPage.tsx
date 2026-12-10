@@ -44,8 +44,8 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
                 <div className="ww-chapter-timeline-stats">
                     {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{chapter.likesCount.toLocaleString()}</button>
                         : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" /><span className="sr-only">Likes: </span>{chapter.likesCount.toLocaleString()}</span>}
-                    <span><EyeIcon className="w-3.5 h-3.5" />{chapter.viewCount.toLocaleString()}</span>
-                    <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" />{chapter.commentCount.toLocaleString()}</span>
+                    <span><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" />{chapter.viewCount.toLocaleString()} {chapter.viewCount === 1 ? 'view' : 'views'}</span>
+                    <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" aria-hidden="true" />{chapter.commentCount.toLocaleString()} {chapter.commentCount === 1 ? 'comment' : 'comments'}</span>
                     {!!chapter.wordCount && <span>· {Math.max(1, Math.ceil(chapter.wordCount / 230))} min</span>}
                 </div>
                 {progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, progress))}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
