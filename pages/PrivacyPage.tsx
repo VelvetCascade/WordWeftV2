@@ -79,9 +79,9 @@ export const PrivacyPage: React.FC = () => {
                             <span>Last Updated: </span>
                             <span className="font-semibold text-text-rich dark:text-dark-text-rich">February 15, 2026</span>
                         </div>
-                        <div className="ww-policy-badge bg-gray-100 dark:bg-dark-surface-alt px-4 py-2 rounded-full">
-                            Contact: <a href="mailto:wordweftstudio@gmail.com" className="text-accent font-semibold hover:underline">wordweftstudio@gmail.com</a>
-                        </div>
+                        <a href="mailto:wordweftstudio@gmail.com" className="ww-policy-badge inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-x-1 rounded-full bg-gray-100 px-4 py-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-dark-surface-alt">
+                            <span>Contact:</span> <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">wordweftstudio@gmail.com</span>
+                        </a>
                     </div>
                 </div>
             </div>
