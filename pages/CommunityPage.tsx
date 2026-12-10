@@ -48,6 +48,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [composer, setComposer] = useState(false);
   const [publishedPostId, setPublishedPostId] = useState<string | null>(null);
   const publishOpener = useRef<HTMLElement | null>(null);
+  const exploreCircles = useRef<HTMLElement>(null);
   const publishedReceipt = useRef<HTMLParagraphElement>(null);
   const focusPublishedReceipt = useRef(false);
   useEffect(() => {
@@ -170,10 +171,14 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         {user && <><div className="community-side-heading"><h2>Your circles</h2>{directoryConfirmed && <span>{circles.filter(item => item.joined).length}</span>}</div>
         <nav className="community-circle-nav" aria-label="Your circles">{directoryConfirmed && circles.filter(item => item.joined).map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span>{item.name}<small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}{directoryConfirmed && !circles.some(item => item.joined) && <p className="community-muted">Join a circle to make its conversations part of your feed.</p>}</nav></>}
         <div className="community-side-heading"><h2>Explore circles</h2>{directoryConfirmed && <span>{circles.filter(item => !item.joined).length}</span>}</div>
-        <nav className="community-circle-nav" aria-label="Explore circles">{!directoryConfirmed ? <p className="community-muted">{error ? 'Circle list unavailable. Use Try again beside the feed.' : 'Loading circles…'}</p>
+        <nav ref={exploreCircles} tabIndex={-1} className="community-circle-nav focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore circles">{!directoryConfirmed ? <p className="community-muted">{error ? 'Circle list unavailable. Use Try again beside the feed.' : 'Loading circles…'}</p>
           : circles.length === 0 ? <p className="community-muted">No circles are listed yet.</p>
           : circles.filter(item => !item.joined).map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span>{item.name}<small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}</nav>
-        <div className="community-sidebar-footer"><button type="button" onClick={() => { document.querySelector('[aria-label="Explore circles"]')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); }}>Explore circles <ArrowUpRight size={15} /></button><a href="/safety">Community guidelines <ArrowUpRight size={13} /></a><p>A little kindness makes a better story.</p></div>
+        <div className="community-sidebar-footer"><button type="button" onClick={event => {
+          const list = exploreCircles.current;
+          if (event.detail === 0) list?.focus({ preventScroll: true });
+          list?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+        }}>Explore circles <ArrowUpRight size={15} /></button><a href="/safety">Community guidelines <ArrowUpRight size={13} /></a><p>A little kindness makes a better story.</p></div>
       </aside>
       <div className="community-main">
         <div className="community-mobile-circles"><label>Explore a circle<select value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : 'Circle unavailable'}</option>}{circles.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label></div>
