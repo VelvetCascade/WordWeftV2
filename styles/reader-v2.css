@@ -534,7 +534,7 @@
 .ww-story-page.ww-story-v2 .ww-review-compose-panel > p { font: 400 12px/1.65 Rubik, sans-serif; color: var(--reading-muted); margin: 8px 0 28px; }
 .ww-story-page.ww-story-v2 .ww-review-compose-panel label { display: block; font: 500 12px Rubik, sans-serif; margin: 24px 0 9px; }
 .ww-story-page.ww-story-v2 .ww-review-compose-panel textarea { width: 100%; padding: 13px; border: 1px solid var(--reading-line); border-radius: 7px; background: var(--reading-paper); color: var(--reading-ink); font: 400 13px/1.75 Rubik, sans-serif; resize: vertical; }
-.ww-story-page.ww-story-v2 .ww-review-compose-panel .ww-review-compose-error { color: #A5403B; margin-top: 12px; font: 400 12px/1.5 Rubik, sans-serif; }
+.ww-story-page.ww-story-v2 .ww-review-compose-panel .ww-review-compose-error { color: #A5403B; margin-top: 12px; font: 400 12px/1.5 Rubik, sans-serif; overflow-wrap: anywhere; }
 .ww-story-page.ww-story-v2 .ww-review-compose-actions { display: flex; justify-content: end; gap: 12px; margin-top: 26px; }
 .ww-story-page.ww-story-v2 .ww-review-compose-actions button { min-height: 44px; padding: 10px 17px; font: 500 12px Rubik, sans-serif; border: 1px solid var(--reading-line); border-radius: 7px; }
 .ww-story-page.ww-story-v2 .ww-review-compose-actions button[type='submit'] { background: #6B432F; border-color: #6B432F; color: white; }
