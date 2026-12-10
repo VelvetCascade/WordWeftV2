@@ -6,6 +6,9 @@ import { Footer } from '../components/Footer';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/support-v2.css';
 
+const isDirectoryResponse = (value: unknown) =>
+    Array.isArray(value) && value.every(row => row && typeof row.id === 'string' && row.id.trim());
+
 const isChallengeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
@@ -156,7 +159,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         try {
             const latest = await api.getGenreEvents();
             if (openingRequest.current !== request) return;
-            if (!Array.isArray(latest)) throw new Error('Invalid event list');
+            if (!isDirectoryResponse(latest)) throw new Error('Invalid event list');
             const keyboardEventId = keyboardTrigger && targets[0]?.id;
             if (keyboardTrigger && keyboardEventId && document.activeElement === keyboardTrigger
                 && latest.some(item => item.id === keyboardEventId && (item.timing === 'active' || item.timing === 'ended'))) {
@@ -246,7 +249,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         let active = true;
         setLoadingEvents(true);
         setEventError(false);
-        api.getGenreEvents().then(items => { if (active) { setEvents(items); setEventClock(Date.now()); setLoadedOpeningScope(openingDirectoryScope); } })
+        api.getGenreEvents().then(items => {
+            if (!active) return;
+            if (!isDirectoryResponse(items)) { setEventError(true); return; }
+            setEvents(items);
+            setEventClock(Date.now());
+            setLoadedOpeningScope(openingDirectoryScope);
+        })
             .catch(() => { if (active) setEventError(true); })
             .finally(() => { if (active) setLoadingEvents(false); });
         return () => { active = false; };
@@ -256,7 +265,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         let active = true;
         setLoadingChallenges(!!ownerId);
         setChallengeError(false);
-        if (ownerId) api.getReadingChallenges().then(items => { if (active) setChallenges(items); })
+        if (ownerId) api.getReadingChallenges().then(items => {
+            if (!active) return;
+            if (!isDirectoryResponse(items)) { setChallengeError(true); return; }
+            setChallenges(items);
+        })
             .catch(() => { if (active) setChallengeError(true); })
             .finally(() => { if (active) setLoadingChallenges(false); });
         else setChallenges([]);
