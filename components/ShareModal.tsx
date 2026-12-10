@@ -822,6 +822,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             link.download = `wordweft-${book.title.replace(/\s+/g, '-').toLowerCase()}-${filenamePrefix}.png`;
             link.href = dataUrl;
             link.click();
+            if (filenamePrefix === 'quote') setImageExportNotice('Quote card download started. Check your browser’s downloads.');
         } catch (error) {
             console.error('Error generating image:', error);
             if (attempt === imageExportAttempt.current) setImageExportError('The quote card couldn’t be downloaded. Try again.');
