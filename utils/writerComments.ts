@@ -51,7 +51,16 @@ export async function loadWriterComments(
         }
     };
     await Promise.all(Array.from({ length: Math.min(4, targets.length) }, worker));
-    return { comments: results.flat().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)), partialFailure };
+    const newestFirst = results.flat().map(comment => ({
+        comment,
+        timestamp: typeof comment.createdAt === 'string' ? Date.parse(comment.createdAt) : NaN,
+    })).sort((a, b) => {
+        const leftKnown = Number.isFinite(a.timestamp);
+        const rightKnown = Number.isFinite(b.timestamp);
+        if (leftKnown && rightKnown) return b.timestamp - a.timestamp;
+        return Number(rightKnown) - Number(leftKnown);
+    });
+    return { comments: newestFirst.map(entry => entry.comment), partialFailure };
 }
 
 export type WriterInboxFilter = 'all' | 'new' | 'unanswered' | 'replied';
