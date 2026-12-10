@@ -101,7 +101,12 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     setPending(true); setError('');
     try {
       const updated = await api.vote(post.id, optionId);
-      keyboardVoteTrigger.current = updated.votedOptionId ? keyboardTrigger : null;
+      if (!updated || updated.id !== post.id || updated.votedOptionId !== optionId
+          || !Array.isArray(updated.pollOptions) || !updated.pollOptions.some(option => option?.id === optionId)
+          || !updated.pollOptions.every(option => option && typeof option.id === 'string' && typeof option.text === 'string')) {
+        throw new Error('WordWeft didn’t confirm this vote. Check the poll before trying again.');
+      }
+      keyboardVoteTrigger.current = keyboardTrigger;
       onUpdate(updated);
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };
