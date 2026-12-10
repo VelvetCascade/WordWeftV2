@@ -146,6 +146,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         }
         return finalChapters;
     }, [analytics.chapterFunnel]);
+    const trendViewCount = trend.reduce((sum, point) => sum + point.views, 0);
+    const trendViewsLabel = formatCountLabel(trendViewCount, 'view');
     const maxTrendValue = Math.max(1, ...trend.map(point => Math.max(point.readers, point.views)));
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
     const releasesByDate = useMemo(() => {
@@ -278,14 +280,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         </div>
                         <div className="ww-trend-chart-frame">
                         <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value}>{value.toLocaleString()}</span>)}</div>
-                        <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${trend.reduce((sum, point) => sum + point.views, 0).toLocaleString()} chapter views. Daily values are in the table below.`}>
+                        <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${formatCountLabel(trendViewCount, 'chapter view')}. Daily values are in the table below.`}>
                             {trend.map((point, index) => {
                                 const releases = releasesByDate.get(point.date) || [];
                                 return (
                                     <div className="ww-trend-day" key={point.date}>
-                                        <div className="ww-trend-bars" aria-label={`${point.date}: ${point.readers} readers and ${point.views} views`}>
-                                            <i title={`${point.readers} readers`} style={{ height: `${point.readers / axisMax * 100}%` }} />
-                                            <i title={`${point.views} views`} style={{ height: `${point.views / axisMax * 100}%` }} />
+                                        <div className="ww-trend-bars" aria-label={`${point.date}: ${formatCountLabel(point.readers, 'reader')} and ${formatCountLabel(point.views, 'view')}`}>
+                                            <i title={`${formatCountLabel(point.readers, 'reader')}`} style={{ height: `${point.readers / axisMax * 100}%` }} />
+                                            <i title={`${formatCountLabel(point.views, 'view')}`} style={{ height: `${point.views / axisMax * 100}%` }} />
                                             <span className="ww-trend-value" aria-hidden="true">{point.views}</span>
                                             {releases.length > 0 && <b title={`Released: ${releases.join(', ')}`} aria-hidden="true" />}
                                         </div>
@@ -295,7 +297,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             })}
                         </div>
                         </div>
-                        <details className="ww-trend-data"><summary>View daily data · {trend.reduce((sum, point) => sum + point.views, 0).toLocaleString()} views in this period</summary><table><caption className="sr-only">Reader activity in the last fourteen days</caption><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead><tbody>{trend.map(point => <tr key={point.date}><th scope="row">{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</th><td>{point.readers.toLocaleString()}</td><td>{point.views.toLocaleString()}</td><td>{(releasesByDate.get(point.date) || []).join(', ') || '—'}</td></tr>)}</tbody></table></details>
+                        <details className="ww-trend-data"><summary>View daily data · {trendViewsLabel} in this period</summary><table><caption className="sr-only">Reader activity in the last fourteen days</caption><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead><tbody>{trend.map(point => <tr key={point.date}><th scope="row">{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</th><td>{point.readers.toLocaleString()}</td><td>{point.views.toLocaleString()}</td><td>{(releasesByDate.get(point.date) || []).join(', ') || '—'}</td></tr>)}</tbody></table></details>
                         {!trend.some(point => point.readers > 0 || point.views > 0) && (
                             <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last 14 days.</p>
                         )}
@@ -356,6 +358,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
 const MetricCard: React.FC<{ label: string; value: string; note: string }> = ({ label, value, note }) => (
     <article><span>{label}</span><strong>{value}</strong><small>{note}</small></article>
 );
+
+function formatCountLabel(count: number, label: string): string {
+    return `${count.toLocaleString()} ${label}${count === 1 ? '' : 's'}`;
+}
 
 function sourceLabel(source: string): string {
     if (source === 'direct') return 'Direct or private link';
