@@ -12,6 +12,7 @@ import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, isPublicBook, publicChapters } from '../seo/metadata.mjs';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
+import { navigatePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
@@ -22,10 +23,15 @@ import '../styles/discovery-v2.css';
 
 interface HeroSearchProps {
   onScrolledPast: (past: boolean) => void;
+  viewerId: string | null;
 }
 
-const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
-  const [query, setQuery] = useState('');
+const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => {
+  const [query, setQuery] = useState(() => {
+    const saved = readHistoryState().wordWeftHomeSearch;
+    return saved?.path === window.location.pathname + window.location.search && saved.viewerId === viewerId &&
+      typeof saved.query === 'string' ? saved.query : '';
+  });
   const [books, setBooks] = useState<SearchBookResult[]>([]);
   const [authors, setAuthors] = useState<SearchAuthorResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -101,6 +107,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
   const updateQuery = (val: string) => {
     requestGateRef.current.invalidate();
     setQuery(val);
+    updateHistoryState({ wordWeftHomeSearch: val ? { path: window.location.pathname + window.location.search, viewerId, query: val } : undefined });
     setSelectedIndex(-1);
     setSearchError('');
     const canSearch = val.trim().length >= 2;
@@ -112,12 +119,12 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
   const navigateToBook = (bookId: string) => {
     setIsFocused(false);
-    window.location.hash = `/book/${bookId}`;
+    navigatePath(`/book/${encodeURIComponent(bookId)}`);
   };
 
   const navigateToAuthor = (authorId: string) => {
     setIsFocused(false);
-    window.location.hash = `/author/${authorId}`;
+    navigatePath(`/author/${encodeURIComponent(authorId)}`);
   };
 
   const followSuggestion = (event: React.MouseEvent<HTMLAnchorElement>, navigate: () => void) => {
@@ -129,7 +136,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
   const navigateToFullSearch = () => {
     if (query.trim().length >= 2) {
       setIsFocused(false);
-      window.location.hash = `/search?q=${encodeURIComponent(query.trim())}`;
+      navigatePath(`/search?q=${encodeURIComponent(query.trim())}`);
     }
   };
 
@@ -247,7 +254,10 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
               aria-label="Search books, writers, or genres"
               value={query}
               onChange={event => { setIsFocused(true); updateQuery(event.target.value); }}
-              onFocus={() => setIsFocused(true)}
+              onFocus={() => {
+                setIsFocused(true);
+                if (!isLoading && query.trim().length >= 2 && resultQuery !== query.trim()) updateQuery(query);
+              }}
               onKeyDown={handleKeyDown}
               placeholder="Search for books, users, or genres..."
               className="hero-search-input"
@@ -496,7 +506,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const featuredArtwork = featuredGenres.map(genre => getGenreArtwork(genre.name)).filter(Boolean);
   return <div className="v2-discovery">
     <DiscoveryHero groups={heroGroups} isLoading={heroLoading} loadError={heroError} onRetry={() => setHeroAttempt(value => value + 1)} onRead={() => trackEvent('navigation', 'hero_cta_click', 'Start Reading')} onWrite={() => trackEvent('navigation', 'hero_cta_click', 'Start Writing')} />
-    <div className="v2-home-search"><HeroSearch onScrolledPast={() => {}} /></div>
+    <div className="v2-home-search"><HeroSearch key={viewerId || 'guest'} viewerId={viewerId} onScrolledPast={() => {}} /></div>
     <nav className="ww-discovery-shortcuts" aria-label="More ways to discover"><a href="/hooks"><BookOpen size={17} />Find a story by its opening<ArrowRight size={16} /></a><a href="/events">Reading events & challenges<ArrowRight size={16} /></a></nav>
     <section className="v2-discovery-section" aria-labelledby="stories-heading">
       <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2 id="stories-heading" ref={storiesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories <ArrowRight size={18} /></a></div>
