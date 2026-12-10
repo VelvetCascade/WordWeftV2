@@ -716,8 +716,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
               <label htmlFor="email" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Email</label>
-              <input type="email" id="email" value={user.email} disabled className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-not-allowed" />
-              <p className="mt-1.5 text-xs text-gray-500">Your email is tied to this account and cannot be edited here.</p>
+              <input type="email" id="email" value={user.email} readOnly aria-describedby="settings-email-note" className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
+              <p id="settings-email-note" className="mt-1.5 text-xs text-gray-500">You can copy this email, but you can’t change it here.</p>
             </div>
             <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
             <fieldset aria-label="Password fields" disabled={isPasswordSaving} className="m-0 min-w-0 space-y-6 border-0 p-0 disabled:opacity-70">
