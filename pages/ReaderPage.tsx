@@ -1455,8 +1455,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const searchable = book.chapters.length > 12;
         const normalize = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
         const query = searchable ? normalize(contentsQuery) : '';
-        const ordinal = query.match(/^(chapter\s+)?(\d+)$/);
-        const chapterNumber = Number(ordinal?.[2]);
+        const ordinal = query.match(/^(chapter\s+)?(\p{Decimal_Number}+)$/u);
+        const chapterNumber = ordinal ? Number(Array.from(ordinal[2], digit => {
+            const point = digit.codePointAt(0)!;
+            let first = point;
+            while (/\p{Decimal_Number}/u.test(String.fromCodePoint(first - 1))) first -= 1;
+            // Unicode decimal digits occur in ordered sets of ten, sometimes adjacent.
+            return (point - first) % 10;
+        }).join('')) : NaN;
         const exactOrdinal = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
         const entries = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
             if (!query) return true;
