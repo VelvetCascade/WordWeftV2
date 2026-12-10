@@ -4,6 +4,12 @@
         overflow-y: auto !important;
     }
 
+    .ww-app .ww-library-page .ww-catalog-filter-sheet > .ww-catalog-apply {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+    }
+
     .ww-app .ww-library-page .ww-catalog-filter-sheet > div:nth-child(2) {
         flex-shrink: 0;
         overflow-y: visible;
