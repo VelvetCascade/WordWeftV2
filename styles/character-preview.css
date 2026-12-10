@@ -1,7 +1,7 @@
 /* Character previews appear in both Studio and reader routes. */
 .ww-character-preview-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: #191C1C40; font-family: Rubik, sans-serif; }
 .ww-character-preview-panel { width: min(490px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 28px; border: 1px solid var(--reader-line, #E6E0D7); border-radius: 14px; background: var(--reader-panel-solid, #FFFEFC); color: var(--reader-ink, #191C1C); }
-.ww-character-preview-panel > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.ww-character-preview-panel > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; position: sticky; top: 0; z-index: 2; margin-inline: -28px; padding-inline: 28px; background: var(--reader-panel-solid, #FFFEFC); }
 .ww-character-preview-panel > header > span,
 .ww-character-preview-identity > div > span { font: 500 10px Rubik, sans-serif; text-transform: uppercase; letter-spacing: .12em; color: var(--reader-accent, #6B432F); }
 .ww-character-preview-panel > header > button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--reader-muted, #77736D); }
@@ -15,6 +15,7 @@
 .ww-character-preview-empty { margin-top: 28px; }
 @media (max-width: 720px) {
   .ww-character-preview-overlay { padding: 0; place-items: end center; }
+  .ww-character-preview-panel > header { margin-inline: -24px; padding-inline: 24px; }
   .ww-character-preview-panel { width: 100%; max-height: 85dvh; padding: 24px 24px max(24px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
 }
 
