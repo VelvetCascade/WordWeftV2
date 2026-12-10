@@ -554,21 +554,34 @@ async function drawQuoteCard(
     ctx.fillText('\u201C', W / 2, 65);
 
     // --- Quote text ---
-    ctx.font = 'italic 46px "Newsreader", "Literata", Georgia, serif';
-    ctx.fillStyle = t.text;
-    const quoteLines = wrapText(ctx, quoteText, W - 200);
     const maxQuoteLines = 7;
-    const lineHeight = 62;
-    const totalQuoteHeight = Math.min(quoteLines.length, maxQuoteLines) * lineHeight;
-    let quoteStartY = (H / 2) - (totalQuoteHeight / 2) - 30;
-    if (quoteStartY < 240) quoteStartY = 240;
-
-    quoteLines.slice(0, maxQuoteLines).forEach((line, i) => {
+    const quoteWidth = W - 200;
+    let quoteFontSize = 46;
+    const setQuoteFont = () => { ctx.font = `italic ${quoteFontSize}px "Newsreader", "Literata", Georgia, serif`; };
+    setQuoteFont();
+    let quoteLines = wrapText(ctx, quoteText, quoteWidth);
+    while (quoteLines.length > maxQuoteLines && quoteFontSize > 36) {
+        quoteFontSize -= 2;
+        setQuoteFont();
+        quoteLines = wrapText(ctx, quoteText, quoteWidth);
+    }
+    const truncated = quoteLines.length > maxQuoteLines;
+    const displayedQuote = quoteLines.slice(0, maxQuoteLines);
+    if (truncated) {
+        const ending = Array.from(displayedQuote[maxQuoteLines - 1].trimEnd());
+        while (ending.length && ctx.measureText(ending.join('') + '…').width > quoteWidth) ending.pop();
+        displayedQuote[maxQuoteLines - 1] = ending.join('').trimEnd() + '…';
+    }
+    ctx.fillStyle = t.text;
+    const lineHeight = Math.round(quoteFontSize * 62 / 46);
+    const totalQuoteHeight = displayedQuote.length * lineHeight;
+    const quoteStartY = Math.max(240, (H / 2) - (totalQuoteHeight / 2) - 30);
+    displayedQuote.forEach((line, i) => {
         ctx.fillText(line, W / 2, quoteStartY + i * lineHeight);
     });
 
     // --- Divider line ---
-    const divY = quoteStartY + Math.min(quoteLines.length, maxQuoteLines) * lineHeight + 44;
+    const divY = quoteStartY + displayedQuote.length * lineHeight + 44;
     ctx.beginPath();
     ctx.moveTo(W / 2 - 60, divY);
     ctx.lineTo(W / 2 + 60, divY);
@@ -610,6 +623,7 @@ async function drawQuoteCard(
     ctx.fillStyle = t.text;
     ctx.textBaseline = 'middle';
     ctx.fillText(brandText, W / 2, pY + pH / 2);
+    return truncated;
 }
 
 
@@ -632,6 +646,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const [isGenerating, setIsGenerating] = useState(false);
     const [imageExportError, setImageExportError] = useState('');
     const [imageExportNotice, setImageExportNotice] = useState('');
+    const [quoteCardTruncated, setQuoteCardTruncated] = useState(false);
     const imageExportAttempt = useRef(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -672,6 +687,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             setCopyError('');
             setImageExportError('');
             setImageExportNotice('');
+            setQuoteCardTruncated(false);
             setIsGenerating(false);
             setNativeShareError('');
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
@@ -688,7 +704,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
     const drawQuote = useCallback(async () => {
         if (!quoteCanvasRef.current || activeTab !== 'quote' || !quoteText) return;
-        await drawQuoteCard(quoteCanvasRef.current, quoteText, book, chapter, posterTheme);
+        setQuoteCardTruncated(await drawQuoteCard(quoteCanvasRef.current, quoteText, book, chapter, posterTheme));
     }, [book, chapter, posterTheme, activeTab, quoteText]);
 
     useEffect(() => {
@@ -1004,6 +1020,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 ))}
                             </div>
 
+                            {quoteCardTruncated && <p role="status" className="mb-3 w-full rounded-lg border border-border p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">This quote is shortened on the card. Select a shorter passage to include it all.</p>}
                             {/* Canvas Preview */}
                             <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-square"
                                 style={{ backgroundColor: POSTER_THEMES[posterTheme].previewBg }}
