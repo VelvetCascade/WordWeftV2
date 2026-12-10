@@ -62,22 +62,23 @@ export function metadataFor(route, data = null) {
     ];
   } else if ((route.kind === 'book' || route.kind === 'chapter') && data) {
     const book = data;
+    const storyTitle = publicBookTitle(book);
     const author = publicBookAuthor(book);
     const authorSuffix = author ? ` by ${author.name}` : '';
-    title = `${book.title}${authorSuffix} | WordWeft`;
-    description = excerpt(book.summary || book.description || `Read ${book.title}${authorSuffix} on WordWeft.`);
+    title = `${storyTitle}${authorSuffix} | WordWeft`;
+    description = excerpt(book.summary || book.description || `Read ${storyTitle}${authorSuffix} on WordWeft.`);
     image = safeImage(book.coverUrl); type = 'book'; index = isPublicBook(book) && publicChapters(book).length > 0;
-    const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: book.title, description, url: SITE_ORIGIN + bookPath(book.id), image, ...(author ? { author: { '@type': 'Person', name: author.name, ...(author.id ? { url: SITE_ORIGIN + authorPath(author.id) } : {}) } } : {}), genre: book.genres || [], keywords: (book.tags || []).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
-    const crumbs = [['Home', '/'], ['Stories', '/category'], [book.title, bookPath(book.id)]];
+    const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: storyTitle, description, url: SITE_ORIGIN + bookPath(book.id), image, ...(author ? { author: { '@type': 'Person', name: author.name, ...(author.id ? { url: SITE_ORIGIN + authorPath(author.id) } : {}) } } : {}), genre: book.genres || [], keywords: (book.tags || []).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
+    const crumbs = [['Home', '/'], ['Stories', '/category'], [storyTitle, bookPath(book.id)]];
     if (route.kind === 'chapter') {
       const chapters = publicChapters(book);
       const index = chapters.findIndex(ch => ch.id === route.chapterId);
       if (index < 0) return metadataFor({ kind: 'missing', path });
       const chapter = chapters[index];
       const chapterTitle = publicChapterTitle(chapter, index);
-      title = `${chapterTitle} — ${book.title} | WordWeft`;
+      title = `${chapterTitle} — ${storyTitle} | WordWeft`;
       // Use the synopsis for snippets so chapter spoilers aren't used as the description.
-      description = excerpt(`Read ${chapterTitle} from ${book.title}${authorSuffix}. ${plainText(book.summary)}`);
+      description = excerpt(`Read ${chapterTitle} from ${storyTitle}${authorSuffix}. ${plainText(book.summary)}`);
       type = 'article';
       graph = [{
         '@type': 'Chapter',
@@ -104,7 +105,7 @@ export function metadataFor(route, data = null) {
     title = route.value ? `${label} Stories & Novels to Read Online | WordWeft` : route.path === '/home' ? 'Discover Stories & Independent Writers | WordWeft' : 'Browse Stories & Novels by Genre | WordWeft';
     description = route.filter === 'tag' ? `Explore published stories tagged ${label} on WordWeft. Browse book descriptions, meet their authors, and open a chapter to start reading.` : `Read ${label.toLowerCase()} stories online on WordWeft. Discover novels and fiction from independent writers and explore their published chapters.`;
     index = !!data?.books?.length;
-    graph = [{ '@type': 'CollectionPage', name: title, url: SITE_ORIGIN + path, mainEntity: { '@type': 'ItemList', itemListElement: (data?.books || []).map((book, i) => ({ '@type': 'ListItem', position: (route.page - 1) * 24 + i + 1, url: SITE_ORIGIN + bookPath(book.id), name: book.title })) } }, breadcrumbs([['Home', '/'], [route.value || 'Stories', route.path]])];
+    graph = [{ '@type': 'CollectionPage', name: title, url: SITE_ORIGIN + path, mainEntity: { '@type': 'ItemList', itemListElement: (data?.books || []).map((book, i) => ({ '@type': 'ListItem', position: (route.page - 1) * 24 + i + 1, url: SITE_ORIGIN + bookPath(book.id), name: publicBookTitle(book) })) } }, breadcrumbs([['Home', '/'], [route.value || 'Stories', route.path]])];
   } else {
     index = false;
     title = route.kind === 'missing' ? 'Page Not Found | WordWeft' : route.path.startsWith('/search') ? 'Search Stories & Authors | WordWeft' : route.path.startsWith('/write') ? 'Writing Studio | WordWeft' : 'Your WordWeft';
