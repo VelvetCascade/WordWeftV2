@@ -255,9 +255,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (bulkBusy || !customShelves.some(shelf => shelf.id === shelfId)) return;
         setBulkAction({ kind: visibility, shelfId }); setActionError(''); setPublicShelfError('');
         try {
-            onUserUpdate(await api.toggleShelfVisibility(shelfId, visibility));
+            const updatedUser = await api.toggleShelfVisibility(shelfId, visibility);
+            const confirmedShelf = updatedUser.library?.find(shelf => shelf.id === shelfId);
+            onUserUpdate(updatedUser);
             setPendingPublicShelfId(null);
-            setActionStatus('Shelf visibility saved online.');
+            setActionStatus(confirmedShelf?.visibility === visibility
+                ? `“${confirmedShelf.name}” is now ${visibility === 'PUBLIC' ? 'public. It appears on your public profile.' : 'private. Only you can see it.'} Saved online.`
+                : 'Shelf updated online. Check its current visibility in Shelf tools.');
         } catch {
             const message = 'Shelf visibility could not be changed. Your existing privacy choice remains in place.';
             if (visibility === 'PUBLIC') setPublicShelfError(message);
