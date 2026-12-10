@@ -437,7 +437,15 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 if (!!a !== !!b) return a ? -1 : 1;
                 return a.localeCompare(b);
             }
-            if (displaySort === 'progress') return right.progress - left.progress;
+            if (displaySort === 'progress') {
+                const progressFor = (book: LibraryBook) => {
+                    const saved = allProgress[book.id];
+                    return !saved || isUnavailableSavedDraft(book, user.id) ? 0 : knownLibraryProgress(saved.overallProgress);
+                };
+                const a = progressFor(left), b = progressFor(right);
+                if ((a === null) !== (b === null)) return a === null ? 1 : -1;
+                return (b ?? 0) - (a ?? 0);
+            }
             const leftAdded = new Date(left.addedDate ?? '').getTime();
             const rightAdded = new Date(right.addedDate ?? '').getTime();
             const leftKnown = Number.isFinite(leftAdded);
@@ -445,7 +453,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
             return leftKnown && rightKnown ? rightAdded - leftAdded : 0;
         });
-    }, [booksByView, activeView, matchingShelfIds, displaySort]);
+    }, [booksByView, activeView, matchingShelfIds, displaySort, allProgress, user.id]);
+    const hasUnknownSortedProgress = displaySort === 'progress' && filteredBooks.some(book =>
+        !isUnavailableSavedDraft(book, user.id) && allProgress[book.id] && knownLibraryProgress(allProgress[book.id].overallProgress) === null);
 
     const listFilters = JSON.stringify([activeShelfId, activeView, query, sort]);
     const previousListFilters = React.useRef(listFilters);
@@ -648,6 +658,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     }}><XMarkIcon className="h-4 w-4" aria-hidden="true" /></button>}
                 </div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} ({shelf.books.length}){customShelves.some(item => item.id === shelf.id) ? shelf.visibility === 'PUBLIC' ? ' · Public' : ' · Private' : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={sort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={loadError ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>Reading progress</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
                 {activeShelf && customShelves.some(shelf => shelf.id === activeShelf.id) && <p role="status" className="mb-3 text-sm font-medium [overflow-wrap:anywhere]">Viewing: <bdi>{activeShelf.name}</bdi> · {activeShelf.visibility === 'PUBLIC' ? 'Public shelf' : 'Private shelf'}</p>}
+                {hasUnknownSortedProgress && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">Stories with unknown overall progress are listed last.</p>}
                 {loadError && <p id="library-progress-sort-status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
                     {sort === 'progress' ? 'Reading progress is unavailable. Showing Recently added until progress loads.' : 'Sorting by reading progress is currently unavailable.'}
                 </p>}
