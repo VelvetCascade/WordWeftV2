@@ -386,13 +386,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const handleLibrarySearch = (event: React.FormEvent) => {
     event.preventDefault();
     if (composingLibrarySearch.current || composingLibraryEnter.current) return;
-    if (libraryQuery.trim().length < 2) {
-      setLibrarySearchError('Enter at least two characters to search.');
+    const query = libraryQuery.trim();
+    if (query.length < 2 || query.length > 200) {
+      setLibrarySearchError(query.length < 2 ? 'Enter at least two characters to search.' : 'Use 200 characters or fewer to search.');
       librarySearchInput.current?.focus();
       return;
     }
     setLibrarySearchError('');
-    navigatePath(`/search?q=${encodeURIComponent(libraryQuery.trim())}`);
+    navigatePath(`/search?q=${encodeURIComponent(query)}`);
   };
 
   const filterDrawer = (
