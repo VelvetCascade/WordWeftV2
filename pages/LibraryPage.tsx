@@ -201,15 +201,21 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const addableSelected = [...selectedBooks].filter(id => !targetShelfBooks.has(id));
     const removableSelected = [...selectedBooks].filter(id => targetShelfBooks.has(id));
     const toggleSelectedBook = (id: string) => { if (!bulkBusy) setSelectedBooks(ids => { const next = new Set(ids); if (next.has(id)) next.delete(id); else if (next.size < LIBRARY_SELECTION_LIMIT) next.add(id); return next; }); };
-    const organizeSelected = async (operation: 'ADD'|'REMOVE', confirmed?: Pick<PendingPublicAdd, 'shelfId' | 'bookIds'>) => {
+    const organizeSelected = async (operation: 'ADD'|'REMOVE', confirmed?: Pick<PendingPublicAdd, 'shelfId' | 'bookIds'>, keyboardTrigger?: HTMLButtonElement) => {
         const shelfId = confirmed?.shelfId ?? bulkShelfId;
+        const shelfName = customShelves.find(shelf => shelf.id === shelfId)?.name;
         const bookIds = confirmed?.bookIds ?? (operation === 'REMOVE' ? removableSelected : addableSelected);
         if (!bookIds.length || !shelfId || bulkBusy) return;
         setBulkAction({ kind: operation, shelfId }); setActionError(''); setPublicAddError(''); setShelfRemovalError(''); setActionStatus('Saving shelf choices…');
         try {
-            onUserUpdate(await api.organizeLibraryBooks(bookIds, shelfId, operation));
-            setActionStatus(`${bookIds.length} ${bookIds.length === 1 ? 'story' : 'stories'} ${operation === 'ADD' ? 'added to shelf' : 'removed from shelf'}. Saved online.`);
+            const updatedUser = await api.organizeLibraryBooks(bookIds, shelfId, operation);
+            const focusReceipt = keyboardTrigger && document.activeElement === keyboardTrigger;
+            onUserUpdate(updatedUser);
+            setActionStatus(`${bookIds.length} ${bookIds.length === 1 ? 'story' : 'stories'} ${operation === 'ADD' ? 'added to' : 'removed from'} ${shelfName ? `“${shelfName}”` : 'shelf'}. Saved online.`);
             setSelectedBooks(new Set());
+            if (focusReceipt) requestAnimationFrame(() => {
+                if (document.activeElement === document.body || document.activeElement === keyboardTrigger) actionStatusRef.current?.focus();
+            });
             setPendingPublicAdd(null);
             setPendingShelfRemoval(null);
         } catch {
@@ -227,7 +233,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         setShelfRemovalError('');
         setPendingShelfRemoval({ shelfId: shelf.id, shelfName: shelf.name, bookIds: removableSelected });
     };
-    const addSelectionToShelf = () => {
+    const addSelectionToShelf = (event: React.MouseEvent<HTMLButtonElement>) => {
         const shelf = customShelves.find(item => item.id === bulkShelfId);
         const newCount = addableSelected.length;
         if (!shelf || newCount === 0 || bulkBusy) return;
@@ -235,7 +241,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             setPublicAddError('');
             setPendingPublicAdd({ shelfId: shelf.id, shelfName: shelf.name, bookIds: addableSelected, newCount });
         } else {
-            void organizeSelected('ADD');
+            void organizeSelected('ADD', undefined, event.detail === 0 ? event.currentTarget : undefined);
         }
     };
     const changeShelfVisibility = async (shelfId: string, visibility: 'PUBLIC' | 'PRIVATE') => {
@@ -590,7 +596,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 }}>{bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PRIVATE' ? 'Making private…' : bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PUBLIC' ? 'Making public…' : activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button></div>}
                 <div className="ww-library-organize"><button type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} outside this view` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT}`}</span><label>Shelf<select value={bulkShelfId} disabled={bulkBusy} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.name} · {shelf.visibility === 'PUBLIC' ? 'Public' : 'Private'}</option>)}</select></label>{bulkShelf && <p role="status" className="w-full text-sm font-medium [overflow-wrap:anywhere]">{bulkShelf.visibility === 'PUBLIC' ? 'Public shelf' : 'Private shelf'} · <bdi>{bulkShelf.name}</bdi></p>}<button type="button" disabled={!addableSelected.length || !bulkShelfId} aria-disabled={bulkBusy || undefined} aria-busy={bulkAction?.kind === 'ADD' || undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={addSelectionToShelf}>{bulkAction?.kind === 'ADD' ? 'Adding to shelf…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId || bulkBusy} onClick={removeSelectionFromShelf}>{bulkAction?.kind === 'REMOVE' ? 'Removing from shelf…' : 'Remove from shelf'}</button>{bulkShelfId && selectedBooks.size > 0 && addableSelected.length === 0 && <p className="w-full text-sm">All selected stories are already on this shelf.</p>}{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
                 </details>
-                {actionStatus && <div className="ww-library-action-status"><p ref={actionStatusRef} role="status" tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 max-w-full text-start font-semibold underline [overflow-wrap:anywhere]" onClick={event => {
+                {actionStatus && <div className="ww-library-action-status"><p ref={actionStatusRef} role="status" tabIndex={-1} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 max-w-full text-start font-semibold underline [overflow-wrap:anywhere]" onClick={event => {
                     setActiveShelfId(createdShelf.id);
                     chooseView('all');
                     setShelfQuery('');
