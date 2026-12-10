@@ -26,6 +26,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const showLoading = useDelayedFlag(isLoading);
     const [searchError, setSearchError] = useState('');
     const [selectedIndex, setSelectedIndex] = useState(-1);
+    const [selectedByKeyboard, setSelectedByKeyboard] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
     const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const overlayRef = useDialog(isOpen, onClose);
@@ -34,12 +35,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
     const totalResults = books.length + authors.length;
     const suggestionsPending = isLoading || resultQuery !== query.trim();
+    const selectedLabel = !suggestionsPending && selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
+        ? (selectedIndex < books.length ? `Story: ${books[selectedIndex].title}` : `Writer: ${authors[selectedIndex - books.length].name}`) : '';
+
 
     // Focus input when overlay opens
     useEffect(() => {
         if (isOpen) {
             // Keep the current query and suggestions when closing or visiting a story.
             setSelectedIndex(-1);
+            setSelectedByKeyboard(false);
             setSearchError('');
         } else {
             requestGateRef.current?.invalidate();
@@ -89,6 +94,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         setSearchError('');
         setIsLoading(val.trim().length >= 2);
         setSelectedIndex(-1);
+        setSelectedByKeyboard(false);
         if (debounceTimer.current) clearTimeout(debounceTimer.current);
         if (val.trim().length >= 2) debounceTimer.current = setTimeout(() => fetchAutocomplete(val), 250);
     };
@@ -121,6 +127,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     };
 
     const moveKeyboardSelection = (index: number) => {
+        setSelectedByKeyboard(true);
         setSelectedIndex(index);
         const results = overlayRef.current?.querySelector<HTMLElement>('.search-overlay-results');
         const option = results?.querySelectorAll<HTMLElement>('.search-overlay-item')[index];
@@ -199,6 +206,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 <p className="ww-search-scope">Quick suggestions: story titles and usernames. Full search also checks genres, tags, summaries and descriptions, plus people’s bios.</p>
                 <div className="ww-search-progress" role="status">{showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span>Searching…</span></>}</div>
 
+                <p role="status" aria-atomic="true" className="px-4 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{selectedLabel && `${selectedIndex + 1} of ${totalResults} · ${selectedLabel}`}</p>
+
                 {/* Results */}
                 {!searchError && (books.length > 0 || authors.length > 0 || isLoading) && (
                     <div className="search-overlay-results" id="search-overlay-results" aria-busy={isLoading}>
@@ -219,7 +228,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                         aria-disabled={suggestionsPending || undefined}
                                         className={`search-overlay-item aria-disabled:cursor-wait ${selectedIndex === i ? 'search-overlay-item-active' : ''}`}
                                         onClick={handleSuggestionLink}
-                                        onMouseMove={() => { if (!suggestionsPending) setSelectedIndex(i); }}
+                                        onMouseMove={() => { if (!suggestionsPending) { setSelectedByKeyboard(false); setSelectedIndex(i); } }}
                                     >
                                         <ResilientImage
                                             src={book.coverUrl}
@@ -274,7 +283,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             aria-disabled={suggestionsPending || undefined}
                                             className={`search-overlay-item aria-disabled:cursor-wait ${selectedIndex === idx ? 'search-overlay-item-active' : ''}`}
                                             onClick={handleSuggestionLink}
-                                            onMouseMove={() => { if (!suggestionsPending) setSelectedIndex(idx); }}
+                                            onMouseMove={() => { if (!suggestionsPending) { setSelectedByKeyboard(false); setSelectedIndex(idx); } }}
                                         >
                                             <ResilientImage
                                                 src={author.avatarUrl}
