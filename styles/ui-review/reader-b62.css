@@ -3,6 +3,7 @@
 @media (max-width: 600px) and (max-height: 620px) {
   html .ww-story-page.ww-story-v2 .ww-review-compose-panel {
     padding-top: 0;
+    scroll-padding-block: 72px 88px;
   }
 
   html .ww-story-page.ww-story-v2 .ww-review-compose-heading {
@@ -13,5 +14,15 @@
     padding: 12px 24px;
     background: var(--reading-panel);
     border-bottom: 1px solid var(--reading-line);
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-review-compose-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-inline: -24px;
+    padding: .625rem 24px;
+    border-top: 1px solid var(--reading-line);
+    background: var(--reading-panel);
   }
 }
