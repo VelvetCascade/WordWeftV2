@@ -877,7 +877,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const applyConfirmedReviewList = (reviews: Review[]) => {
         setAllReviews(reviews);
         const reviewsCount = reviews.length;
-        const average = reviewsCount ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviewsCount : 0;
+        const knownRatings = reviews.map(review => review.rating).filter(value => Number.isInteger(value) && value >= 1 && value <= 5);
+        const average = knownRatings.length ? knownRatings.reduce((sum, value) => sum + value, 0) / knownRatings.length : 0;
         const rating = Math.round(average * 10) / 10;
         setBook(previous => previous?.id === bookId ? { ...previous, rating, reviewsCount } : previous);
     };
