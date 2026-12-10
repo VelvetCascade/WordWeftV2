@@ -118,12 +118,27 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const generation = useRef(0);
+  const initialRead = useRef<{ postId: string; viewerId?: string; added: Map<string, CommunityComment> } | null>(null);
   const { user } = useCommunitySession();
   useEffect(() => {
     const controller = new AbortController(); generation.current += 1;
+    const request = { postId: post.id, viewerId: user?.id, added: new Map<string, CommunityComment>() };
+    initialRead.current = request;
     setLoading(true); setError(''); setComments([]); setCursor(null); setMore(false);
-    api.getComments(post.id, undefined, controller.signal).then(page => { setComments(page.items); setCursor(page.nextCursor); }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    api.getComments(post.id, undefined, controller.signal).then(page => {
+      if (controller.signal.aborted) return;
+      setComments(mergeById(page.items, [...request.added.values()]));
+      setCursor(page.nextCursor);
+    }).catch(err => {
+      if (!controller.signal.aborted) setError(communityError(err));
+    }).finally(() => {
+      if (initialRead.current === request) initialRead.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => {
+      controller.abort();
+      if (initialRead.current === request) initialRead.current = null;
+    };
   }, [post.id, retry, user?.id]);
   const pagedFocus = useRef<{ trigger: HTMLButtonElement; ids: string[]; failed: boolean } | null>(null);
   const loadMore = async (keyboardTrigger?: HTMLButtonElement) => {
@@ -145,6 +160,8 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     } finally { if (current === generation.current) setMore(false); }
   };
   const added = (comment: CommunityComment) => {
+    const request = initialRead.current;
+    if (request && request.postId === post.id && request.viewerId === user?.id) request.added.set(comment.id, comment);
     const delta = commentVisibilityDelta(comments.find(item => item.id === comment.id), comment);
     setComments(previous => mergeById(previous, [comment]));
     if (delta) onCountChange(delta);
