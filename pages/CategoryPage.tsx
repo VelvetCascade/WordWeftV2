@@ -63,7 +63,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     </a>
     <div className="flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
-        {book.genres.map(g => <button type="button" key={g} onClick={event => { event.stopPropagation(); navigatePath(`/genre/${encodeURIComponent(g)}`); }} className="text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20">{g}</button>)}
+        {book.genres.map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} className="text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{g}</a>)}
       </div>
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2">by <a href={`/author/${encodeURIComponent(book.author.id)}`} className="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.author.name}</a></p>
