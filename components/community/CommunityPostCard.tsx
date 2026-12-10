@@ -163,7 +163,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         {detail && !post.title?.trim() && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
           ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : post.attachment?.title?.trim() ? `Recommendation: ${post.attachment.title.trim()}` : 'Reading recommendation'}</h1>
           : post.title && (detail ? <h1 className="community-post-title">{post.title}</h1> : <h2 className="community-post-title"><a href={href}>{post.title}</a></h2>)}
-        <p className="community-post-body">{post.body}</p>
+        <p className="community-post-body [unicode-bidi:plaintext]">{post.body}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
         {post.attachment && <a className="community-book-attachment" href={post.attachment.chapterId && !attachedChapterUnavailable ? chapterPath(post.attachment.bookId, post.attachment.chapterId) : bookPath(post.attachment.bookId)}>
           <ResilientImage src={post.attachment.coverUrl} alt="" fallbackLabel={post.attachment.title} variant="cover" className="community-book-placeholder" />
