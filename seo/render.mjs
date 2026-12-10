@@ -39,7 +39,7 @@ export function renderPublicBody(route, data) {
   const book = data, chapters = publicChapters(book);
   if (route.kind === 'chapter') {
     const chapter = chapters.find(ch => ch.id === route.chapterId), index = chapters.indexOf(chapter);
-    const warnings = [...(book.contentWarnings || []), ...(chapter.contentWarnings || [])];
+    const warnings = [...new Set([...catalogTextValues(book.contentWarnings), ...catalogTextValues(chapter.contentWarnings)])];
     const preview = chapter.access === 'PREVIEW';
     const jump = (position, label) => {
       const target = chapters[position];
