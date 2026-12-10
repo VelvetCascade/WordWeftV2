@@ -174,6 +174,49 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
   const showDropdown = isFocused && query.trim().length >= 2;
 
+  const [suggestionPlacement, setSuggestionPlacement] = useState<{ above: boolean; room: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!showDropdown) return;
+    const anchor = inputRef.current?.closest<HTMLElement>('.hero-search-wrapper');
+    if (!anchor) return;
+    const viewport = window.visualViewport;
+    const header = document.querySelector<HTMLElement>('.v2-nav-wrap');
+    const dock = document.querySelector<HTMLElement>('.v2-bottom-nav');
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const field = anchor.getBoundingClientRect();
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + (viewport?.height ?? innerHeight);
+      const nav = header?.getBoundingClientRect();
+      const bottomNav = dock?.getBoundingClientRect();
+      const top = nav?.height && nav.top < field.top && nav.bottom > viewportTop
+        ? Math.max(viewportTop, nav.bottom) : viewportTop;
+      const bottom = bottomNav?.height ? Math.min(viewportBottom, bottomNav.top) : viewportBottom;
+      const aboveRoom = field.top - top - 16;
+      const belowRoom = bottom - field.bottom - 16;
+      const above = belowRoom < 160 && aboveRoom > belowRoom;
+      const room = Math.max(0, Math.floor(above ? aboveRoom : belowRoom));
+      setSuggestionPlacement(previous => previous?.above === above && previous.room === room ? previous : { above, room });
+    };
+    const queueMeasure = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    measure();
+    window.addEventListener('scroll', queueMeasure, { passive: true });
+    window.addEventListener('resize', queueMeasure);
+    viewport?.addEventListener('resize', queueMeasure);
+    viewport?.addEventListener('scroll', queueMeasure);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(queueMeasure) : null;
+    observer?.observe(anchor);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', queueMeasure);
+      window.removeEventListener('resize', queueMeasure);
+      viewport?.removeEventListener('resize', queueMeasure);
+      viewport?.removeEventListener('scroll', queueMeasure);
+      observer?.disconnect();
+    };
+  }, [showDropdown]);
+
   return (
     <section className="hero-search-section" ref={containerRef} onBlur={event => {
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
@@ -226,7 +269,9 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast }) => {
 
           {/* Inline Autocomplete Dropdown */}
           {showDropdown && (
-            <div className="hero-search-dropdown" ref={suggestionsRef}>
+            <div className="hero-search-dropdown" ref={suggestionsRef}
+              data-hero-placement={suggestionPlacement ? (suggestionPlacement.above ? 'above' : 'below') : undefined}
+              style={suggestionPlacement ? { '--hero-suggestion-room': suggestionPlacement.room + 'px' } as React.CSSProperties : undefined}>
               {isLoading && (
                 <div className="hero-search-loading" role="status">
                   <div className="search-overlay-spinner" />

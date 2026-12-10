@@ -90,3 +90,16 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
   .ww-app .v2-home-search .hero-search-input-row { gap: 5px; padding-inline: 8px; }
   .ww-app .v2-home-search .hero-search-icon { width: 17px; height: 17px; }
 }
+
+.ww-app .v2-discovery .hero-search-dropdown[data-hero-placement] {
+  max-height: min(440px, var(--hero-suggestion-room));
+}
+.ww-app .v2-discovery .hero-search-dropdown[data-hero-placement="above"] {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+@media (max-width: 768px) {
+  .ww-app .v2-discovery .hero-search-dropdown[data-hero-placement] {
+    max-height: min(360px, var(--hero-suggestion-room));
+  }
+}
