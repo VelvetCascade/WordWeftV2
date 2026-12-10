@@ -568,7 +568,7 @@ export async function submitFoundingWriterApplication(
     data: FoundingWriterApplicationSubmission,
     file: File,
     onProgress?: (percent: number) => void
-): Promise<{ success: true; message: string }> {
+): Promise<{ success: boolean; message?: string }> {
     return new Promise((resolve, reject) => {
         const body = new FormData();
         body.append('application', new Blob([JSON.stringify(data)], { type: 'application/json' }));
@@ -594,7 +594,10 @@ export async function submitFoundingWriterApplication(
             } catch {}
 
             if (xhr.status >= 200 && xhr.status < 300) {
-                resolve(result || { success: true, message: 'Your application has been received.' });
+                resolve({
+                    success: result?.success === true,
+                    message: typeof result?.message === 'string' ? result.message : undefined,
+                });
             } else {
                 let errMsg = result?.message || result?.error;
                 if (!errMsg && result && typeof result === 'object') {
