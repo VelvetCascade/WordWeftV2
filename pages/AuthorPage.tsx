@@ -469,7 +469,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                             event.preventDefault();
                                             navigatePath(event.currentTarget.getAttribute('href')!);
                                         }}
-                                        className="text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
+                                        className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
                                     >
                                         {g}
                                     </a>
