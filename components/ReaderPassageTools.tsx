@@ -22,7 +22,7 @@ const indexFindText = (value: string) => {
     let folded = '';
     for (const part of value.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
         const slice = part[0];
-        const normalized = /^\p{Script=Latin}/u.test(slice) ? slice.normalize('NFD').replace(/\p{M}/gu, '') : slice;
+        const normalized = /^\p{Script=Latin}/u.test(slice) ? slice.normalize('NFD').replace(/\p{M}/gu, '') : slice.normalize('NFC');
         folded += normalized;
         const length = normalized.toLocaleLowerCase().length;
         for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);
