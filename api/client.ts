@@ -1602,10 +1602,20 @@ const normalizeSearchBookDisplay = <T extends { title: string; rating: number }>
     return { ...book, title, rating: Number.isFinite(value) && value >= 0 && value <= 5 ? value : 0 };
 };
 
+const normalizeSearchAuthorDisplay = <T extends { name: string }>(author: T) => ({
+    ...author,
+    name: typeof author.name === 'string' && author.name.trim() ? author.name : 'Unnamed author',
+});
+
 export const searchAutocomplete = async (query: string): Promise<SearchAutocompleteResponse> => {
     const response = await fetch(`${API_BASE_URL}/search/autocomplete?q=${encodeURIComponent(query)}`, { headers: getHeaders(), cache: 'no-store' });
     const result: SearchAutocompleteResponse = await handleResponse(response);
-    return Array.isArray(result?.books) ? { ...result, books: result.books.map(normalizeSearchBookDisplay) } : result;
+    if (!result) return result;
+    return {
+        ...result,
+        ...(Array.isArray(result?.books) ? { books: result.books.map(normalizeSearchBookDisplay) } : {}),
+        ...(Array.isArray(result?.authors) ? { authors: result.authors.map(normalizeSearchAuthorDisplay) } : {}),
+    };
 };
 
 export const searchFull = async (
@@ -1622,8 +1632,12 @@ export const searchFull = async (
     });
     const response = await fetch(`${API_BASE_URL}/search?${params}`, { headers: getHeaders(), cache: 'no-store' });
     const result: SearchFullResponse = await handleResponse(response);
-    return Array.isArray(result?.books?.items)
-        ? { ...result, books: { ...result.books, items: result.books.items.map(normalizeSearchBookDisplay) } } : result;
+    if (!result) return result;
+    return {
+        ...result,
+        ...(Array.isArray(result?.books?.items) ? { books: { ...result.books, items: result.books.items.map(normalizeSearchBookDisplay) } } : {}),
+        ...(Array.isArray(result?.authors?.items) ? { authors: { ...result.authors, items: result.authors.items.map(normalizeSearchAuthorDisplay) } } : {}),
+    };
 };
 
 
