@@ -4,6 +4,7 @@ import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
 import { Footer } from '../components/Footer';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/support-v2.css';
 
 const isDirectoryResponse = (value: unknown) =>
@@ -205,6 +206,27 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         challengeSection.current?.querySelector<HTMLElement>('[data-challenge-recovery-target]')?.focus();
     }, [loadingChallenges, challengeError, challenges, ownerId]);
     const eventSection = useRef<HTMLElement>(null);
+    const initialSectionHandled = useRef(false);
+    useEffect(() => {
+        if (initialSectionHandled.current || loadingChallenges || loadingEvents) return;
+        const fragment = window.location.hash;
+        if (fragment !== '#events-title' && fragment !== '#challenges-title') {
+            initialSectionHandled.current = true;
+            return;
+        }
+        if (isCurrentHistoryTraversal()) return;
+        const frame = requestAnimationFrame(() => {
+            initialSectionHandled.current = true;
+            if (window.location.hash !== fragment) return;
+            const heading = document.getElementById(fragment.slice(1));
+            if (!heading) return;
+            const top = heading.getBoundingClientRect().top;
+            if (window.scrollY === 0 && (top < 65 || top > window.innerHeight - 80)) {
+                heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [loadingChallenges, loadingEvents]);
     const eventHeading = useRef<HTMLHeadingElement>(null);
     const returnedEventHeading = useRef(new Map<string, HTMLHeadingElement>());
     useLayoutEffect(() => {
