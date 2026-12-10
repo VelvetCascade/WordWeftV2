@@ -538,7 +538,7 @@
 .ww-story-page.ww-story-v2 .ww-review-compose-actions { display: flex; justify-content: end; gap: 12px; margin-top: 26px; }
 .ww-story-page.ww-story-v2 .ww-review-compose-actions button { min-height: 44px; padding: 10px 17px; font: 500 12px Rubik, sans-serif; border: 1px solid var(--reading-line); border-radius: 7px; }
 .ww-story-page.ww-story-v2 .ww-review-compose-actions button[type='submit'] { background: #6B432F; border-color: #6B432F; color: white; }
-.ww-story-page.ww-story-v2 .ww-review-compose-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.ww-story-page.ww-story-v2 .ww-review-compose-actions button:is(:disabled, [aria-disabled="true"]) { opacity: .5; cursor: not-allowed; }
 .ww-story-page.ww-story-v2 .ww-story-shelves-panel { background: var(--reading-panel) !important; color: var(--reading-ink); border: 1px solid var(--reading-line); border-radius: 12px !important; }
 .reader-experience.reader-v2 .reader-header-actions .reader-more-button { display: none; }
 .reader-experience.reader-v2 .reader-more-overlay { position: fixed; inset: 0; z-index: 45; background: #191C1C45; display: grid; place-items: center; padding: 24px; }
