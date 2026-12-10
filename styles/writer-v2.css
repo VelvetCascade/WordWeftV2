@@ -325,6 +325,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-trend-axis { position: absolute; inset: 0 auto 27px 0; display: flex; flex-direction: column; justify-content: space-between; color: var(--studio-muted, var(--ww-muted)); font-size: 11px; }
 .ww-trend-data { margin-top: 18px; color: var(--studio-muted); font-size: 13px; }
 .ww-trend-data summary { cursor: pointer; min-height: 36px; }
+@media (max-width: 720px) { .ww-trend-data summary { min-height:44px; padding-block:6px; } }
 .ww-trend-data table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
 .ww-trend-data th, .ww-trend-data td { padding: 10px 12px; border-bottom: 1px solid var(--studio-line); text-align: left; }
 .ww-trend-data thead { background: var(--studio-blue-soft); }
