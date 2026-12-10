@@ -539,6 +539,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, []);
     const [lineHeight, setLineHeight] = useState(initialReaderPreferences.lineHeight);
     const [scrollProgress, setScrollProgress] = useState(0);
+    const displayScrollProgress = Math.min(scrollProgress < 100 ? 99 : 100, Math.round(scrollProgress));
     const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
     const [isStoryBibleOpen, setIsStoryBibleOpen] = useState(false);
     const [confirmedBibleChapters, setConfirmedBibleChapters] = useState('');
@@ -1564,7 +1565,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             };
                             const label = <>
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress}% read` : completed ? 'Finished' : chapterProgress > 0 ? `${Math.max(1, Math.round(chapterProgress))}% read` : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
                             return <li key={chap.id}>{released ? (
@@ -2017,7 +2018,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
                     ) : (
-                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{isPreview ? `${previewWords.toLocaleString()} of ${wordCount.toLocaleString()}` : wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}</span><i /><span>{isPreview ? 'Preview' : `${Math.round(scrollProgress)}% complete`}</span></div>
+                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{isPreview ? `${previewWords.toLocaleString()} of ${wordCount.toLocaleString()}` : wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}</span><i /><span>{isPreview ? 'Preview' : `${displayScrollProgress}% complete`}</span></div>
                     )}
                 </div>
                 {chapterContent.access !== 'AUTH_REQUIRED' && characterLoadIssue?.context === characterContext &&
@@ -2121,9 +2122,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         goToChapter(index, event.detail === 0);
                     }}>{row}</a> : <button key={item.id} type="button" disabled aria-current={current}>{row}</button>;
                 })}</nav>
-                <footer>{chapterContent.access === 'FULL' ? <><span>{Math.round(scrollProgress)}% of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
+                <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollProgress}% of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
             </aside>
-            {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span>{Math.round(scrollProgress)}%</span><i><span style={{ height: `${scrollProgress}%` }} /></i><small>{readingMinutes} min</small></>}</aside>}
+            {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span>{displayScrollProgress}%</span><i><span style={{ height: `${scrollProgress}%` }} /></i><small>{readingMinutes} min</small></>}</aside>}
 
             {/* Discussion Section (Bottom) */}
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
@@ -2295,7 +2296,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <span className="reader-dock-divider" />
                 <button aria-label="Previous chapter" onClick={event => goToChapter(previousReleasedIndex, event.detail === 0)} disabled={previousReleasedIndex < 0} data-label="Previous"><ChevronLeftIcon className="w-5 h-5" /></button>
                 {isPreview ? <span className="reader-dock-progress" aria-label={`Preview of chapter ${dockChapterPosition} of ${dockChapterTotal}`} role="img"><strong className="col-span-3">Preview</strong></span>
-                    : <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPosition} of ${dockChapterTotal}; ${Math.round(scrollProgress)}% read in this chapter`}><strong>{dockChapterPosition}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotal}</small></span>}
+                    : <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPosition} of ${dockChapterTotal}; ${displayScrollProgress}% read in this chapter`}><strong>{dockChapterPosition}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotal}</small></span>}
                 <button aria-label="Next chapter" onClick={event => goToChapter(nextReleasedIndex, event.detail === 0)} disabled={nextReleasedIndex < 0} data-label="Next"><ChevronRightIcon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
                 <button aria-label="Open reading appearance settings" onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
