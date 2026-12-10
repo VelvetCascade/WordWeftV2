@@ -71,6 +71,7 @@
   color: inherit;
   font: inherit;
 }
+.ww-reading-preview-canvas [data-preview-anchor-focus]:focus-visible { outline: 2px solid var(--reader-accent); outline-offset: 3px; }
 .ww-editor-publish-review { max-height: 90dvh; overflow: auto; }
 .ww-editor-chapter-search { display: flex; gap: 8px; align-items: center; border: 1px solid var(--studio-line); border-radius: 7px; margin-bottom: 14px; padding: 0 10px; color: var(--studio-muted); }
 .ww-editor-chapter-search input { width: 100%; min-width: 0; min-height: 40px; background: transparent; color: var(--studio-ink); font-size: 13px; }

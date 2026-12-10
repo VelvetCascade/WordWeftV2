@@ -147,6 +147,18 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         if (!canvas || !target || !target.getClientRects().length) return;
                         event.preventDefault();
                         canvas.scrollTop += target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientTop;
+                        if (event.detail === 0 && target instanceof HTMLElement) {
+                            const temporaryTabStop = !target.hasAttribute('tabindex');
+                            if (temporaryTabStop) target.tabIndex = -1;
+                            target.dataset.previewAnchorFocus = 'true';
+                            const clearFocusTarget = () => {
+                                delete target.dataset.previewAnchorFocus;
+                                if (temporaryTabStop) target.removeAttribute('tabindex');
+                            };
+                            target.focus({ preventScroll: true });
+                            if (document.activeElement === target) target.addEventListener('blur', clearFocusTarget, { once: true });
+                            else clearFocusTarget();
+                        }
                     }}>{domToReact(domNode.children, options)}</a>;
                 }
                 let destination: URL;
