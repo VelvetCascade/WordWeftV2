@@ -903,7 +903,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const bookmarkPendingLabel = readerAccountAction === 'bookmark'
         ? isBookmarked ? 'Saving to library…' : 'Removing from library…'
         : undefined;
-    const disclaimerRequired = !!(book && chapter && ((book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21') || book.contentWarnings?.length || chapter.contentWarnings?.length || book.customDisclaimer || chapter.disclaimerNote));
+    const hasStoryNote = typeof book?.customDisclaimer === 'string' && book.customDisclaimer.trim();
+    const hasChapterNote = typeof chapter?.disclaimerNote === 'string' && chapter.disclaimerNote.trim();
+    const disclaimerRequired = !!(book && chapter && ((book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21') || book.contentWarnings?.length || chapter.contentWarnings?.length || hasStoryNote || hasChapterNote));
     const disclaimerKey = chapter ? `ww_disclaimer_${bookId}_${chapter.id}` : '';
 
     const contentThemeClasses: Record<ContentTheme, string> = {
