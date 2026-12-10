@@ -42,11 +42,14 @@ const knownEventStories = (event: GenreEvent): GenreEvent['stories'] | null =>
     Array.isArray(event.stories) && event.stories.every(story => story && typeof story.bookId === 'string' && story.bookId.trim())
         ? event.stories : null;
 
+const displayEventStoryTitle = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value : 'Untitled story';
+
 const eventStoryTitleKey = (value: string) => value.trim().normalize('NFC').toLowerCase();
 const eventStoryLabels = (books: Book[]) => {
     const groups = new Map<string, Book[]>();
     for (const book of books) {
-        const key = eventStoryTitleKey(book.title);
+        const key = eventStoryTitleKey(displayEventStoryTitle(book.title));
         groups.set(key, [...(groups.get(key) ?? []), book]);
     }
     const labels = new Map<string, string>();
@@ -57,7 +60,7 @@ const eventStoryLabels = (books: Book[]) => {
         ordered.forEach((book, index) => {
             const opening = openings[index];
             const unique = opening && openings.filter(other => eventStoryTitleKey(other) === eventStoryTitleKey(opening)).length === 1;
-            labels.set(book.id, unique ? `${book.title} · Opens with “${opening}”` : `${book.title} · Story ${index + 1}`);
+            labels.set(book.id, unique ? `${displayEventStoryTitle(book.title)} · Opens with “${opening}”` : `${displayEventStoryTitle(book.title)} · Story ${index + 1}`);
         });
     }
     return labels;
@@ -307,7 +310,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             setEvents(previous => previous.map(item => item.id === updated.id ? updated : item));
             setSelectedStories(previous => ({ ...previous, [event.id]: '' }));
             if (knownEventStories(updated)?.some(story => story.bookId === bookId)) {
-                setSubmissionReceipts(previous => ({ ...previous, [event.id]: { bookId, title: selectedBook.title } }));
+                setSubmissionReceipts(previous => ({ ...previous, [event.id]: { bookId, title: displayEventStoryTitle(selectedBook.title) } }));
             }
             else keyboardSubmission.current.delete(event.id);
         } catch (submitError) {
@@ -376,7 +379,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
                         }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
-                            {!stories && <p className="wv-hint">The story list is unavailable.</p>}{stories && stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5>{story.title}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
+                            {!stories && <p className="wv-hint">The story list is unavailable.</p>}{stories && stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5>{displayEventStoryTitle(story.title)}</h5><p>{story.authorName}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
@@ -389,13 +392,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser ? <button type="button" onClick={() => onSignInToEvent(event.id)} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div><label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
                                 setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }));
                                 setSubmissionErrors(previous => previous[event.id] ? { ...previous, [event.id]: '' } : previous);
-                            }}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{choiceLabels.get(book.id) ?? book.title}</option>)}</select><button type="button" disabled={!eligible.some(book => book.id === selectedStories[event.id])} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : submissionErrors[event.id] ? 'Retry submission' : 'Submit story'}</button></div>{selectedStory && <div className="mt-2">
-                                <p className="[overflow-wrap:anywhere]">Selected story: <strong>{choiceLabels.get(selectedStory.id) ?? selectedStory.title}</strong></p>
+                            }}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{choiceLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</option>)}</select><button type="button" disabled={!eligible.some(book => book.id === selectedStories[event.id])} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : submissionErrors[event.id] ? 'Retry submission' : 'Submit story'}</button></div>{selectedStory && <div className="mt-2">
+                                <p className="[overflow-wrap:anywhere]">Selected story: <strong>{choiceLabels.get(selectedStory.id) ?? displayEventStoryTitle(selectedStory.title)}</strong></p>
                                 <a href={`/book/${encodeURIComponent(selectedStory.id)}`} target="_blank" rel="noopener" className="wv-button wv-button-plain">Check selected story (opens in a new tab) <ArrowRight size={15} aria-hidden="true" /></a>
                             </div>}</div> : receipt ? null : alreadySubmitted.length > 0 ? <>
                                 <p>{alreadySubmitted.length === 1 ? 'Your story is already in this event.' : 'Your stories are already in this event.'}</p>
                                 {alreadySubmitted.length === 1 ? <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a> : <ul className="mt-2 space-y-1" aria-label="Your submitted stories">
-                                    {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
+                                    {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>}
                             </> : matchingDrafts.length > 0 ? <>
                                 <p>{matchingDrafts.length === 1
@@ -407,7 +410,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             </> : <><p>{`Publish a story in ${event.genre} to submit it here.`}</p><a href="/write/book/create" className="wv-button wv-button-plain">Start a new story in Studio <ArrowRight size={17} aria-hidden="true" /></a></>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
                                 <p>Already submitted to this event</p>
                                 <ul className="mt-2 space-y-1">
-                                    {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{book.title}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
+                                    {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>
                             </section>}{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</footer>
                         </article>;
