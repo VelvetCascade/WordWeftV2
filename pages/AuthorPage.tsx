@@ -557,7 +557,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About {author.name}</span>
                                 </h3>
-                                <p className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line [overflow-wrap:anywhere]">
+                                <p dir="auto" className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
                                     {author.bio}
                                 </p>
                             </div>
