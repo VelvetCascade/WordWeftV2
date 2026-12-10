@@ -10,7 +10,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { StarIcon } from '../components/icons/Icons';
 import AdUnit from '../components/AdUnit';
 import { Footer } from '../components/Footer';
-import { Search, ArrowRight } from 'lucide-react';
+import { Search, ArrowRight, X } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { countLabel } from '../utils/profilePresentation';
@@ -255,27 +255,33 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.35-4.35" />
                     </svg>
-                    <input
-                        type="search"
-                        enterKeyHint="search"
-                        maxLength={200}
-                        ref={resultsSearchInput}
-                        aria-label="Search books and users"
-                        aria-describedby={draftIsTooShort ? "search-draft-hint" : undefined}
-                        onCompositionStart={() => { composingSearch.current = true; }}
-                        onCompositionEnd={() => { composingSearch.current = false; }}
-                        onKeyDown={event => {
-                            if (event.key !== 'Enter') return;
-                            window.clearTimeout(composingSearchTimer.current);
-                            // Ignore the implicit form submit without canceling the IME's own Enter.
-                            composingSearchEnter.current = composingSearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
-                            if (composingSearchEnter.current) composingSearchTimer.current = window.setTimeout(() => { composingSearchEnter.current = false; }, 0);
-                        }}
-                        value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
-                        placeholder="Search titles, genres, tags or people…"
-                        className="search-results-bar-input"
-                    />
+                    <div className="flex min-w-0 flex-1 items-center gap-1">
+                        <input
+                            type="search"
+                            enterKeyHint="search"
+                            maxLength={200}
+                            ref={resultsSearchInput}
+                            aria-label="Search books and users"
+                            aria-describedby={draftIsTooShort ? "search-draft-hint" : undefined}
+                            onCompositionStart={() => { composingSearch.current = true; }}
+                            onCompositionEnd={() => { composingSearch.current = false; }}
+                            onKeyDown={event => {
+                                if (event.key !== 'Enter') return;
+                                window.clearTimeout(composingSearchTimer.current);
+                                // Ignore the implicit form submit without canceling the IME's own Enter.
+                                composingSearchEnter.current = composingSearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+                                if (composingSearchEnter.current) composingSearchTimer.current = window.setTimeout(() => { composingSearchEnter.current = false; }, 0);
+                            }}
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                            placeholder="Search titles, genres, tags or people…"
+                            className="search-results-bar-input min-w-0 [&::-webkit-search-cancel-button]:hidden"
+                        />
+                        {inputValue && <button type="button" aria-label="Clear search field" className="inline-grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
+                            setInputValue('');
+                            resultsSearchInput.current?.focus();
+                        }}><X size={18} aria-hidden="true" /></button>}
+                    </div>
                     <button type="submit" className="search-results-bar-btn">Search</button>
                 </form>
 
