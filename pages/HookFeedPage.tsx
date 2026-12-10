@@ -289,6 +289,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const handleOpeningKey = (event: React.KeyboardEvent<HTMLElement>) => {
         if (event.target !== event.currentTarget || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || editingTaste) return;
+        if (event.repeat && ['ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) {
+            event.preventDefault();
+            return;
+        }
         if (event.key === 'ArrowLeft') {
             event.preventDefault();
             if (remaining === 1) restoreOpeningFocus.current = true;
