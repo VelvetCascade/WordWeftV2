@@ -801,10 +801,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         // Adjacent decimal blocks contain multiple sets of ten.
         return (point - first) % 10;
     }).join('')) : NaN;
-    const visibleChapters = (book?.chapters || []).filter((chapter, index) =>
-        (chapterFilter === 'all' || chapter.status === chapterFilter)
-        && (chapterRowTitle(chapter, index).toLocaleLowerCase().includes(chapterQuery)
-            || searchedChapterNumber === index + 1));
+    const chaptersMatchingSearch = (book?.chapters || []).filter((chapter, index) =>
+        chapterRowTitle(chapter, index).toLocaleLowerCase().includes(chapterQuery) || searchedChapterNumber === index + 1);
+    const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapter.status === chapterFilter);
+    const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
     const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
 
     const performChapterPublishToggle = async (chapterId: string) => {
@@ -1174,10 +1174,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button type="button" onClick={event => {
-                            changeChapterControls('', 'all');
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : 'Try another title, chapter number, or status.'}</p><button type="button" onClick={event => {
+                            changeChapterControls(canExpandChapterSearch ? chapterSearch : '', 'all');
                             if (event.detail === 0 && document.activeElement === event.currentTarget) chapterSearchInput.current?.focus();
-                        }}>Show all chapters</button></div>}
+                        }}>{canExpandChapterSearch ? 'Search all statuses' : 'Show all chapters'}</button></div>}
                     </section>
                 )}
 
