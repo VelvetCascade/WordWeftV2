@@ -153,10 +153,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const today = new Date();
   const localDateMaximum = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const futureBirthday = dateOfBirth > localDateMaximum;
+  const settingsSectionHeading = useRef<HTMLHeadingElement>(null);
+  const focusNewSection = useRef(false);
   const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
     const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
     return section === 'security' ? 'security' : savedSettings?.activeSection ?? 'profile';
   });
+  useLayoutEffect(() => {
+    if (!focusNewSection.current) return;
+    focusNewSection.current = false;
+    settingsSectionHeading.current?.focus();
+  }, [activeSection]);
   useEffect(() => {
     if (activeSection === 'security') return;
     setCurrentPassword('');
@@ -432,7 +439,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               ['preferences', 'Story preferences', 'Genres and content access'],
               ['security', 'Privacy and security', 'Email and password'],
             ] as const).map(([id, label, description]) => (
-              <button type="button" key={id} aria-label={label} onClick={() => setActiveSection(id)} className={activeSection === id ? 'active' : ''}>
+              <button type="button" key={id} aria-label={label} aria-current={activeSection === id ? 'true' : undefined} onClick={event => {
+                if (activeSection === id) return;
+                focusNewSection.current = event.detail === 0;
+                setActiveSection(id);
+              }} className={activeSection === id ? 'active' : ''}>
                 <strong>{id === 'profile' ? 'Profile' : id === 'preferences' ? 'Stories' : label}</strong><span>{description}</span>
               </button>
             ))}
@@ -446,7 +457,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
           {activeSection !== 'security' && <form onSubmit={handleSave} className={`space-y-6 ${activeSection === 'profile' ? 'ww-settings-profile-form' : ''}`}>
             <header className="ww-settings-panel-head">
-              <div><h2>{activeSection === 'profile' ? 'Public profile' : 'Story preferences'}</h2><p>{activeSection === 'profile' ? 'This is how your author portfolio appears to readers.' : 'Choose what helps WordWeft shape your library.'}</p></div>
+              <div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{activeSection === 'profile' ? 'Public profile' : 'Story preferences'}</h2><p>{activeSection === 'profile' ? 'This is how your author portfolio appears to readers.' : 'Choose what helps WordWeft shape your library.'}</p></div>
               {isDirty && <span>Unsaved changes</span>}
             </header>
             {activeSection === 'profile' && <>
@@ -694,7 +705,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </div>
           </form>}
 
-          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2>Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header><label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} disabled={isSaving} onChange={event => { setPublicReadingStats(event.target.checked); setVisibilityError(''); setVisibilitySaved(false); }} className="mt-1" /><span><strong>Show reading statistics on my public profile</strong><span className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="text-accent underline">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} className="block text-accent underline">Preview saved public profile →</a><p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityError && <p role="alert" className="text-danger">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p role="status">Profile visibility saved.</p>}<button type="submit" className="bg-accent text-white px-5 py-3 rounded-xl" disabled={!visibilityDirty || isSaving}>{isSaving ? 'Saving…' : 'Save visibility'}</button></form>}
+          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header><label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} disabled={isSaving} onChange={event => { setPublicReadingStats(event.target.checked); setVisibilityError(''); setVisibilitySaved(false); }} className="mt-1" /><span><strong>Show reading statistics on my public profile</strong><span className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="text-accent underline">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} className="block text-accent underline">Preview saved public profile →</a><p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityError && <p role="alert" className="text-danger">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p role="status">Profile visibility saved.</p>}<button type="submit" className="bg-accent text-white px-5 py-3 rounded-xl" disabled={!visibilityDirty || isSaving}>{isSaving ? 'Saving…' : 'Save visibility'}</button></form>}
           {activeSection === 'security' && <form ref={passwordFormRef} onSubmit={handlePasswordChange} className="space-y-6">
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
