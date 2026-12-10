@@ -1000,6 +1000,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }
 
     const storyDisplayTitle = publicBookTitle(book);
+    const contentNote = typeof book.customDisclaimer === 'string' && book.customDisclaimer.trim() ? book.customDisclaimer : null;
     const tagKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
     const shownTagKeys = new Set(book.genres.map(tagKey));
     const displayTags = (Array.isArray(book.tags) ? book.tags : [book.tags])
@@ -1149,7 +1150,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 handleReadChapterClick(firstNewChapterIndex);
                             }}>Read new chapter {firstNewChapterIndex + 1}{firstNewChapter.title?.trim() ? `: ${firstNewChapter.title.trim()}` : ''}</a>}
                         </div>}
-                        {(book.contentWarnings?.length > 0 || book.customDisclaimer) && <div className="book-content-guidance"><strong>Content guidance</strong>{book.contentWarnings?.length > 0 && <div className="content-warning-list">{book.contentWarnings.map(warning => <span key={warning}>{warningLabel(warning)}</span>)}</div>}{book.customDisclaimer && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{book.customDisclaimer}</p>}</div>}
+                        {(book.contentWarnings?.length > 0 || contentNote) && <div className="book-content-guidance"><strong>Content guidance</strong>{book.contentWarnings?.length > 0 && <div className="content-warning-list">{book.contentWarnings.map(warning => <span key={warning}>{warningLabel(warning)}</span>)}</div>}{contentNote && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}</div>}
                         <a href={discussLink(book.id, null, isStoryAuthor)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
                         {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
