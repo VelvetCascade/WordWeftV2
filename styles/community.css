@@ -104,7 +104,7 @@
 .community-rules ol { list-style: none; padding: 0; display: grid; gap: 13px; }
 .community-rules li { display: flex; gap: 12px; align-items: flex-start; }
 .community-rules li > span { color: var(--ww-gold); font-family: 'WordWeft Serif', Georgia, serif; font-size: 17px; }
-.community-rules li p { font-size: 12px; line-height: 1.6; }
+.community-rules li p { font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
 .community-rules > a { display: flex; gap: 5px; align-items: center; margin-top: 19px; font-size: 11px; font-weight: 600; color: var(--ww-brand); }
 .community-suggested-circle { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--ww-line); padding: 15px 3px; }
 .community-suggested-circle a { font-size: 12px; font-weight: 600; color: var(--ww-ink); }
