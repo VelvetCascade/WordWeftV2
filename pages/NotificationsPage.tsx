@@ -9,7 +9,8 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
 import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../utils/navigation';
 
 interface NotificationsPageProps {
     currentUser: User | null;
@@ -221,6 +222,25 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
     const shownUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
     const hasConfirmedUnread = shownUnreadCount > 0 || notifications.some(notification => !notification.read);
+    useEffect(() => {
+        if (!viewerId || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftNotificationReturn;
+        if (saved?.viewerId !== viewerId || saved.entryId !== state.wordWeftEntryId || typeof saved.id !== 'string') return;
+        const row = document.getElementById(`notification-${saved.id}`);
+        if (!row?.matches('.ww-notification-row:is(button,a[href])')) return;
+        const frame = requestAnimationFrame(() => {
+            if (!row.isConnected) return;
+            updateHistoryState({ wordWeftNotificationReturn: undefined });
+            const active = document.activeElement;
+            if (active !== document.body && active?.id !== 'main-content') return;
+            row.focus({ preventScroll: true });
+            const bounds = row.getBoundingClientRect();
+            if (bounds.top < 70 || bounds.top > window.innerHeight - 80) row.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [viewerId, filtered]);
+
     const unreadListIncomplete = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && shownUnreadCount > 0;
     const noUnreadToFind = activeFilter === 'UNREAD' && unreadCountStatus === 'known' && !hasConfirmedUnread;
     const canLoadMoreInView = hasMore && !noUnreadToFind;
@@ -444,6 +464,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                             const next = nextRowId ? document.getElementById(nextRowId) : null;
                                             (current ?? (moveWithinUnread ? next ?? unreadFilter.current : null))?.focus({ preventScroll: true });
                                         });
+                                    }
+                                    if (target && viewerId && event.detail === 0 && document.activeElement === event.currentTarget) {
+                                        const entryId = readHistoryState().wordWeftEntryId;
+                                        if (entryId) {
+                                            updateHistoryState({ wordWeftNotificationReturn: { viewerId, id: n.id, entryId } });
+                                            flushHistoryState();
+                                        }
                                     }
                                     if (discussionHref) {
                                         window.location.hash = discussionHref;
