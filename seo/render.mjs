@@ -1,5 +1,5 @@
 import { SITE_ORIGIN, staticPages, primaryDiscoveryLinks } from './content.mjs';
-import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRoute, metadataFor, renderHead, bookPath, chapterPath, authorPath, segment, isPublicBook, publicChapters, publicChapterTitle, publicBookAuthor, publicBookTitle } from './metadata.mjs';
+import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRoute, metadataFor, renderHead, bookPath, chapterPath, authorPath, segment, isPublicBook, publicChapters, publicChapterTitle, publicBookAuthor, publicBookTitle, catalogStoryRows } from './metadata.mjs';
 
 const navigation = `<nav class="seo-public-nav" aria-label="Main navigation"><a href="/">WordWeft</a><a href="/category">Browse stories</a><a href="/writing-tools">Writing tools</a><a href="/features">Features</a><a href="/auth">Sign in</a></nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
@@ -30,7 +30,7 @@ const readerGate = (book, chapters, chapter, locked) => {
 export function renderPublicBody(route, data) {
   if (route.kind === 'catalog') {
     const label = route.value ? `${route.value} stories` : 'Stories and novels';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${h(label)}</h1><p>${h(metadataFor(route, data).description)}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${h(label)}</h1><p>${h(metadataFor(route, data).description)}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${data.incompleteStories ? '<p role="status">Some stories on this page could not be shown.</p>' : ''}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
   }
   if (route.kind === 'author') {
     return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1>${h(data.author.name)}</h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${bookCards(data.books)}${pagination(route, data)}`);
@@ -108,7 +108,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (!data || (route.page > 1 && !data.books?.length)) return error(404, 'Author page unavailable', 'This author page is unavailable.');
     } else {
       data = await fetchJson(`/catalog?page=${route.page}${route.filter ? `&${route.filter}=${segment(route.value)}` : ''}`);
-      if (!data || (!data.books?.length && (route.value || route.page > 1))) return error(404, 'No stories at this address', 'Explore the library to find published stories.');
+      if (data && !Array.isArray(data.books)) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
+      if (!data || (!data.books.length && (route.value || route.page > 1))) return error(404, 'No stories at this address', 'Explore the library to find published stories.');
+      const books = catalogStoryRows(data.books);
+      if (data.books.length && !books.length) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
+      data = { ...data, books, incompleteStories: books.length !== data.books.length };
     }
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.
