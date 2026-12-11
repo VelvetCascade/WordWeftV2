@@ -32,7 +32,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const [page, setPage] = useState(0);
     const [toastNotification, setToastNotification] = useState<AppNotification | null>(null);
     const eventSourceRef = useRef<EventSource | null>(null);
-    const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const streamedNotices = useRef(new Map<string, { notice: AppNotification; version: number }>());
+    const streamVersion = useRef(0);
     const notificationsRequestRef = useRef(false);
     const notificationsRef = useRef(notifications);
     notificationsRef.current = notifications;
@@ -73,13 +74,29 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         setError('');
         setLoadMoreError(false);
         try {
+            const streamVersionAtRequest = streamVersion.current;
             const data = await api.getNotifications(pageNum, 20);
             if (generation !== generationRef.current) return;
             if (!Array.isArray(data?.notifications)) throw new Error('Unexpected notification list format.');
             if (append) {
-                setNotifications(prev => [...prev, ...data.notifications]);
+                setNotifications(prev => {
+                    const seen = new Set(prev.map(notification => notification.id));
+                    const older = data.notifications.filter(notification => {
+                        if (seen.has(notification.id)) return false;
+                        seen.add(notification.id);
+                        return true;
+                    });
+                    return [...prev, ...older];
+                });
             } else {
-                setNotifications(data.notifications);
+                const returned = new Set(data.notifications.map(notification => notification.id));
+                const newer = [...streamedNotices.current.values()]
+                    .filter(item => item.version > streamVersionAtRequest && !returned.has(item.notice.id))
+                    .reverse();
+                setNotifications(previous => [
+                    ...newer.map(({ notice }) => previous.find(item => item.id === notice.id) ?? notice),
+                    ...data.notifications,
+                ]);
             }
             setHasMore(data.hasNext);
             setPage(pageNum);
@@ -96,6 +113,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     // Initial load
     useEffect(() => {
         stateOwnerRef.current = identity;
+        streamedNotices.current.clear(); streamVersion.current = 0;
         notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
         setLoadMoreError(false);
         setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setUnreadCountStatus('loading'); setPage(0); setHasMore(true); setToastNotification(null); setError('');
@@ -126,15 +144,19 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 if (generation !== generationRef.current) return;
                 try {
                     const notification: AppNotification = JSON.parse(event.data);
+                    if (typeof notification?.id !== 'string' || !notification.id.trim()) return;
+                    const seen = streamedNotices.current;
+                    if (seen.has(notification.id) || notificationsRef.current.some(item => item.id === notification.id)) return;
+                    seen.set(notification.id, { notice: notification, version: ++streamVersion.current });
+                    if (seen.size > 500) {
+                        const oldest = seen.keys().next().value;
+                        if (oldest !== undefined) seen.delete(oldest);
+                    }
                     setNotifications(prev => [notification, ...prev]);
                     setUnreadCount(prev => prev + 1);
 
                     // Show toast
                     setToastNotification(notification);
-                    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-                    toastTimeoutRef.current = setTimeout(() => {
-                        setToastNotification(null);
-                    }, 5000);
                 } catch (e) {
                     // Silently fail
                 }
@@ -167,9 +189,6 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             if (eventSourceRef.current) {
                 eventSourceRef.current.close();
                 eventSourceRef.current = null;
-            }
-            if (toastTimeoutRef.current) {
-                clearTimeout(toastTimeoutRef.current);
             }
         };
     }, [isLoggedIn, ownerId]);
@@ -226,7 +245,6 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
 
     const dismissToast = useCallback(() => {
         setToastNotification(null);
-        if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     }, []);
 
     const refresh = useCallback(() => {
