@@ -500,6 +500,9 @@ export async function getAuthorById(id: string): Promise<Author | null> {
     const data = await handleResponse(response);
     if (!data) return null;
 
+    const knownConnectionCount = (value: unknown): number | undefined =>
+        typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+
     // Map backend fields to the Author type (backend sends `username`, not `name`)
     let safeJoinDate = data.joinDate;
     if (Array.isArray(safeJoinDate)) {
@@ -523,8 +526,8 @@ export async function getAuthorById(id: string): Promise<Author | null> {
         })) : [],
         socials: data.socials || {},
         favoriteGenres: data.favoriteGenres || [],
-        followersCount: data.followersCount || 0,
-        followingCount: data.followingCount || 0,
+        followersCount: knownConnectionCount(data.followersCount),
+        followingCount: knownConnectionCount(data.followingCount),
         isFollowing: data.isFollowing ?? false,
         communityInterests: data.communityInterests || [],
         communityBadges: data.communityBadges || [],
