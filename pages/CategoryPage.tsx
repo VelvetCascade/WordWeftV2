@@ -236,7 +236,12 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
       if (!Array.isArray(res?.content)) throw new Error("Stories could not be loaded. Please try again.");
-      let content = res.content;
+      const firstPageIds = new Set<string>();
+      let content = res.content.filter(book => {
+        if (firstPageIds.has(book.id)) return false;
+        firstPageIds.add(book.id);
+        return true;
+      });
       let loadedPage = 0;
       while (loadedPage < restorePage && res.hasMore === true && active && requestSequence === requestSequenceRef.current) {
         try {
@@ -288,9 +293,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       const response = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: nextPage, size: 20 });
       if (!Array.isArray(response?.content)) throw new Error("This page of stories could not be loaded.");
       if (requestSequence !== requestSequenceRef.current) return;
+      const currentIds = new Set(books.map(book => book.id));
+      const appended = response.content.find(book => !currentIds.has(book.id));
+      if (!appended && response.hasMore === true) throw new Error("The next page didn’t add any stories.");
       if (keyboardTrigger) {
-        const currentIds = new Set(books.map(book => book.id));
-        const appended = response.content.find(book => !currentIds.has(book.id));
         if (appended || response.hasMore !== true) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
       }
       setBooks(current => {
@@ -437,6 +443,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="mb-3 flex items-center gap-2">
           <input
             type="text"
+            dir="auto"
             placeholder="Search genres..."
             aria-label="Search genres"
             data-dialog-focus
@@ -517,7 +524,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <div className="v2-browse-layout">
           <aside className="v2-browse-filters" aria-label="Story filters">
-            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" aria-label="Search genres" aria-keyshortcuts={genreSearch ? 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget.value, false)} onChange={event => changeGenreSearch(event.currentTarget.value, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
+            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" dir="auto" aria-label="Search genres" aria-keyshortcuts={genreSearch ? 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget.value, false)} onChange={event => changeGenreSearch(event.currentTarget.value, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
               const count = genreCount(item);
               return <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{count !== undefined && <GenreStoryCount count={count} />}</label>;
             })}{genreFeedback(filteredGenres.length)}</fieldset>
