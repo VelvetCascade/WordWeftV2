@@ -104,6 +104,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const resultsContainerRef = React.useRef<HTMLDivElement>(null);
     const loadMoreButtonRef = React.useRef<HTMLButtonElement>(null);
     const [emptyFinalPage, setEmptyFinalPage] = useState(false);
+    const [newPageCount, setNewPageCount] = useState<{ tab: 'books' | 'authors'; count: number } | null>(null);
     const searchEndNotice = React.useRef<HTMLParagraphElement>(null);
     const loadMoreFocusRef = React.useRef<{ tab: 'books' | 'authors'; nextIndex: number } | null>(null);
 
@@ -133,6 +134,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number, keepReadable = false) => {
         setInlineRetry(keepReadable);
+        setNewPageCount(null);
         if (!canRunSearch(q)) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
         if (page === 0) {
@@ -191,7 +193,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 const nextPage = tab === 'books' ? data.books : tab === 'authors' ? data.authors : undefined;
                 const priorItems = tab === 'books' ? displayedResults.current.books?.items : displayedResults.current.authors?.items;
                 const priorIds = new Set(priorItems?.map(item => item.id) ?? []);
-                const newItems = nextPage?.items.some(item => !priorIds.has(item.id));
+                const additions = nextPage ? new Set(nextPage.items.filter(item => !priorIds.has(item.id)).map(item => item.id)).size : 0;
+                const newItems = additions > 0;
+                if (newItems && tab !== 'all') setNewPageCount({ tab, count: additions });
                 setEmptyFinalPage(!!nextPage && !newItems
                     && Number.isSafeInteger(nextPage.page) && Number.isSafeInteger(nextPage.totalPages)
                     && nextPage.page >= nextPage.totalPages - 1);
@@ -438,7 +442,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 if (event.key !== 'Enter') return;
                                 window.clearTimeout(composingSearchTimer.current);
                                 // Ignore the implicit form submit without canceling the IME's own Enter.
-                                composingSearchEnter.current = composingSearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+                                composingSearchEnter.current = composingSearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
                                 if (composingSearchEnter.current) composingSearchTimer.current = window.setTimeout(() => { composingSearchEnter.current = false; }, 0);
                             }}
                             value={inputValue}
@@ -638,10 +642,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             search?.focus({ preventScroll: true });
                             search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                         }}>Back to search field</button>}
-                        {activeTab !== 'all' && emptyFinalPage && !emptyResults && canRunSearch(query)
+                        {activeTab !== 'all' && (emptyFinalPage || currentPage > 0 && !hasMore && !isLoading && !searchError) && !emptyResults && canRunSearch(query)
                             && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(activeTab === 'books' ? results.books?.incompleteItems : results.authors?.incompleteItems)
                                 ? 'Some results couldn’t be shown. There are no more result pages to load.'
                                 : 'You’ve reached the end of these search results.'}</p>}
+                        {newPageCount?.tab === activeTab && <p role="status" className="wv-hint mt-3">{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</p>}
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
