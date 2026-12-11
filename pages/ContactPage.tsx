@@ -64,9 +64,9 @@ const SUPPORT_EMAIL = 'wordweftstudio@gmail.com';
 
 export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void }> = ({ currentUser, onSignIn }) => {
     const { trackEvent } = useAnalytics();
-    const [emailCopyStatus, setEmailCopyStatus] = useState<'idle' | 'copied' | 'unavailable'>('idle');
+    const [emailCopyStatus, setEmailCopyStatus] = useState<'idle' | 'copying' | 'copied' | 'unavailable'>('idle');
     const copyTrigger = useRef<HTMLButtonElement>(null);
-    const copyAttempt = useRef(0);
+    const emailCopyInFlight = useRef(false);
     const manualCopyInput = useRef<HTMLInputElement>(null);
     const selectManualEmail = () => {
         if (document.activeElement !== copyTrigger.current && document.activeElement !== manualCopyInput.current) return;
@@ -77,14 +77,16 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         if (emailCopyStatus === 'unavailable') selectManualEmail();
     }, [emailCopyStatus]);
     const copySupportEmail = async () => {
-        const attempt = ++copyAttempt.current;
+        if (emailCopyInFlight.current) return;
+        emailCopyInFlight.current = true;
+        setEmailCopyStatus('copying');
         try {
             await navigator.clipboard.writeText(SUPPORT_EMAIL);
-            if (attempt === copyAttempt.current) setEmailCopyStatus('copied');
+            setEmailCopyStatus('copied');
         } catch {
-            if (attempt !== copyAttempt.current) return;
-            if (emailCopyStatus === 'unavailable') selectManualEmail();
-            else setEmailCopyStatus('unavailable');
+            setEmailCopyStatus('unavailable');
+        } finally {
+            emailCopyInFlight.current = false;
         }
     };
     const noteHeading = useRef<HTMLHeadingElement>(null);
@@ -145,6 +147,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const submitted = receiptKey ? receipt === 'sent' : localSent;
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     const [referenceCopy, setReferenceCopy] = useState<{ reference: string; success: boolean } | null>(null);
+    const referenceCopyRequest = useRef<{ reference: string } | null>(null);
+    const [copyingReference, setCopyingReference] = useState<string | null>(null);
     const referenceCopyButton = useRef<HTMLButtonElement>(null);
     const manualReferenceField = useRef<HTMLInputElement>(null);
     useEffect(() => {
@@ -154,11 +158,21 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         manualReferenceField.current?.select();
     }, [referenceCopy, contactReference]);
     const copyReference = async (reference: string) => {
+        if (referenceCopyRequest.current?.reference === reference) return;
+        const request = { reference };
+        referenceCopyRequest.current = request;
+        setCopyingReference(reference);
+        setReferenceCopy(null);
         try {
             await navigator.clipboard.writeText(reference);
-            setReferenceCopy({ reference, success: true });
+            if (referenceCopyRequest.current === request) setReferenceCopy({ reference, success: true });
         } catch {
-            setReferenceCopy({ reference, success: false });
+            if (referenceCopyRequest.current === request) setReferenceCopy({ reference, success: false });
+        } finally {
+            if (referenceCopyRequest.current === request) {
+                referenceCopyRequest.current = null;
+                setCopyingReference(null);
+            }
         }
     };
     const contactSection = useRef<HTMLElement>(null);
@@ -295,7 +309,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         first.focus();
                     }}
                     onChange={event => { if (composingHelp.current) setQueryComposition(event.currentTarget.value); else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" onKeyDown={event => {
-                    if (event.key !== 'Escape') return;
+                    if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                        || event.nativeEvent.isComposing || composingHelp.current) return;
                     event.preventDefault();
                     composingHelp.current = false;
                     setQueryComposition(null);
@@ -317,12 +332,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             rememberHelpQuestion(question, false);
                             event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
                         }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined}>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-accent underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
-                            <div role="status"><h3 ref={noHelpResults} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No matching help topics</h3><p>Try another word, or get help from WordWeft.</p></div>
+                            <div role="status"><h3 ref={noHelpResults} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No matching help topics</h3><p className="[overflow-wrap:anywhere]">No help topics matched <q><bdi>{query.trim()}</bdi></q>. Try another word, or get help from WordWeft.</p></div>
                             <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
                         </div>}</div>
-                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p><button ref={copyTrigger} type="button" className="wv-button mt-3" onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <><input ref={manualCopyInput} readOnly aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 min-h-11 w-full min-w-0 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} /><button type="button" className="wv-button mt-2 min-h-11" onClick={() => {
-                            copyAttempt.current++;
+                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p><button ref={copyTrigger} type="button" className="wv-button mt-3" aria-disabled={emailCopyStatus === 'copying' || undefined} onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copying' ? <p>Copying email address…</p> : emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <><input ref={manualCopyInput} readOnly aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 min-h-11 w-full min-w-0 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} /><button type="button" className="wv-button mt-2 min-h-11" onClick={() => {
                             setEmailCopyStatus('idle');
                             copyTrigger.current?.focus();
                         }}>Hide manual email field</button></>}</div></aside>
@@ -336,13 +350,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         onSignIn();
                     }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button">Email support instead</a></div></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1}>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p>{contactReference && <div>
                             <p className="[overflow-wrap:anywhere]">Reference: {contactReference}</p>
-                            <button ref={referenceCopyButton} type="button" className="wv-button mt-2 min-h-11" onClick={() => void copyReference(contactReference)}>Copy reference</button>
+                            <button ref={referenceCopyButton} type="button" className="wv-button mt-2 min-h-11" aria-disabled={copyingReference === contactReference || undefined} onClick={() => void copyReference(contactReference)}>Copy reference</button>
+                            {copyingReference === contactReference && <p role="status">Copying reference…</p>}
                             {referenceCopy?.reference === contactReference && (referenceCopy.success
                                 ? <p role="status">Reference copied.</p>
                                 : <label className="wv-field mt-2">Copy the reference from this field
                                     <input ref={manualReferenceField} readOnly value={contactReference} onFocus={event => event.currentTarget.select()} />
                                   </label>)}
-                        </div>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                        </div>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
