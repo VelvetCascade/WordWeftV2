@@ -529,6 +529,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     setIsLoading(true); setLoadError('');
     api.getBooks({ sort: sortMode, page: 0, size: 7 }).then(response => {
       if (!active) return;
+      if (!Array.isArray(response?.content)) throw new Error("Stories could not be loaded. Please try again.");
       setBooks(response.content);
       if (response.content.length > 3) setShelfSortAvailable(true);
       setLoadedSortMode(sortMode);
@@ -541,7 +542,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     let active = true;
     setRankedGenresLoading(true);
     setRankedGenresError('');
-    api.getGenresRanked().then(value => { if (active) setRankedGenres(value); })
+    api.getGenresRanked().then(value => { if (active) setRankedGenres(value.filter(item => typeof item?.name === "string" && item.name.trim())); })
       .catch(error => { if (active) setRankedGenresError(error instanceof Error ? error.message : 'Genres could not be loaded.'); })
       .finally(() => { if (active) setRankedGenresLoading(false); });
     return () => { active = false; };
@@ -579,6 +580,19 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   }, [heroAttempt]);
   const availableShelves = Object.keys(genreBooks);
   const selectedShelf = genreBooks[activeShelf]?.length ? activeShelf : availableShelves[0];
+  const shelfScroller = useRef<HTMLDivElement>(null);
+  const [shelfClips, setShelfClips] = useState(false);
+  useEffect(() => {
+    const rail = shelfScroller.current;
+    if (!rail) { setShelfClips(false); return; }
+    const update = () => setShelfClips(rail.scrollWidth > rail.clientWidth + 1);
+    update();
+    const watcher = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    watcher?.observe(rail);
+    Array.from(rail.children).forEach(child => watcher?.observe(child));
+    window.addEventListener('resize', update);
+    return () => { watcher?.disconnect(); window.removeEventListener('resize', update); };
+  }, [selectedShelf, genreBooks]);
   const featuredGenres = rankedGenres.slice(0, 8);
   const loadedOrder = SORT_OPTIONS.find(option => option.value === loadedSortMode)?.label;
   const requestedOrder = SORT_OPTIONS.find(option => option.value === sortMode)?.label;
@@ -637,7 +651,8 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore genre <ArrowRight size={18} /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} onClick={() => {
       setActiveShelf(genre);
       updateHistoryState({ wordWeftHomeShelf: { path: window.location.pathname + window.location.search, viewerId, genre } });
-    }}>{genre}</button>)}</div><div className="v2-scroll-shelf" key={selectedShelf}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+    }}>{genre}</button>)}</div>{shelfClips && <p id="home-shelf-scroll-hint" className="wv-hint mb-2">Swipe or scroll for more stories.</p>}<div ref={shelfScroller} className="v2-scroll-shelf focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" key={selectedShelf}
+      tabIndex={shelfClips ? 0 : undefined} role={shelfClips ? "region" : undefined} aria-label={shelfClips ? "Stories on this genre shelf" : undefined} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     {books[0]?.author && <section className="v2-author-spotlight"><ResilientImage src={books[0].author.avatarUrl} alt={books[0].author.name} fallbackLabel={books[0].author.name} /><div className="min-w-0 [overflow-wrap:anywhere]"><p className="ww-page-eyebrow">Meet a storyteller</p><h2>{books[0].author.name}</h2>{books[0].author.bio && <p>{books[0].author.bio}</p>}<a href={`/author/${encodeURIComponent(books[0].author.id)}`}>Visit their writing room <ArrowRight size={16} /></a></div></section>}
     <Footer />
   </div>;
