@@ -10,6 +10,7 @@ import { useDialog } from '../hooks/useDialog';
 interface ChapterScannerModalProps {
     isOpen: boolean;
     htmlContent: string;
+    chapterTitle?: string;
     existingCharacters: Character[];
     castAvailability: 'loading' | 'ready' | 'failed';
     onRetryCast: () => void;
@@ -18,7 +19,7 @@ interface ChapterScannerModalProps {
     onApplyReplacedHtml: (newHtml: string) => void;
 }
 
-export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen, htmlContent, existingCharacters, castAvailability, onRetryCast, onClose, onAddCharacters, onApplyReplacedHtml }) => {
+export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen, htmlContent, chapterTitle, existingCharacters, castAvailability, onRetryCast, onClose, onAddCharacters, onApplyReplacedHtml }) => {
     const [step, setStep] = useState<1 | 2>(1);
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState('');
@@ -81,12 +82,14 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
 
     return (
         <div className="ww-editor-scanner-backdrop" onMouseDown={event => event.target === event.currentTarget && !isProcessing && onClose()}>
-            <div className="ww-editor-scanner" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="character-scan-title" tabIndex={-1}>
+            <div className="ww-editor-scanner" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="character-scan-title" aria-describedby="character-scan-chapter" tabIndex={-1}>
                 <header><div><span className="ww-studio-eyebrow">YOUR CHAPTER’S CAST</span><h2 id="character-scan-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><Search size={22} aria-hidden="true" />Scan for characters</h2></div><button type="button" onClick={onClose} disabled={isProcessing} aria-label="Close character scan"><X size={21} aria-hidden="true" /></button></header>
                 <div ref={stepContent} className="ww-editor-scanner-content">
+                    <p id="character-scan-chapter" className="mb-2 text-sm [overflow-wrap:anywhere]">Chapter: <bdi dir="auto">{chapterTitle?.trim() || 'Untitled chapter'}</bdi></p>
                     <span className="ww-editor-scanner-step">Step {step.toLocaleString()} of {(2).toLocaleString()}</span>
                     <h3 ref={stepHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{step === 1 ? 'Review suggested characters' : 'Link character names'}</h3>
-                    {error && <p className="ww-editor-scanner-error" role="alert"><AlertTriangle size={18} aria-hidden="true" />{error}</p>}
+                    {isProcessing && <p role="status" className="my-2 text-sm font-semibold">Waiting for WordWeft to confirm the selected characters.</p>}
+                    {error && <p id="character-scan-add-error" className="ww-editor-scanner-error [overflow-wrap:anywhere]" role="alert"><AlertTriangle size={18} aria-hidden="true" />{error}</p>}
                     {(castAvailability === 'failed' || retryingCast) && <div className="ww-editor-scanner-empty">
                         {retryingCast ? <p role="status">Loading this story’s cast…</p> : <p role="alert">Could not load this story’s cast. Retry before adding or linking characters.</p>}
                         <button type="button" aria-disabled={retryingCast || undefined} aria-busy={retryingCast || undefined}
@@ -101,15 +104,16 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
                     {step === 1 ? <>
                         <p>Review names found in dialogue and character actions. Only likely matches start selected; check the passage and identity before adding them.</p>
                         {castAvailability !== 'ready' ? null : status === 'scanning' ? <p role="status">Looking for character names…</p> : status === 'failed' ? <div className="ww-editor-scanner-empty" role="alert">The scan could not finish. Your chapter is unchanged. <button type="button" onClick={retry}>Try scanning again</button></div> : candidates.length ? <CharacterSuggestionList candidates={candidates} selectedNames={selectedNames} disabled={isProcessing} onToggle={name => { setError(""); toggle(name); }} /> : <div className="ww-editor-scanner-empty">No new character names found with enough context. You can still link your existing cast, or add a character in the story guide.</div>}
+                        {castAvailability === 'ready' && status === 'ready' && candidates.length > 0 && <p className="mt-3 text-sm font-semibold" role="status" aria-atomic="true">{selected.length.toLocaleString()} of {candidates.length.toLocaleString()} {candidates.length === 1 ? 'suggestion' : 'suggestions'} selected</p>}
                         <div role="status" aria-atomic="true">{selectionNeeded && <p className="mt-3 text-sm font-semibold text-text-body dark:text-dark-text-body">Select a suggested character to add, or skip to linking your existing cast.</p>}</div>
                         <small>Characters are added to this story’s guide. Nothing is linked in your text until you choose the next step.</small>
                     </> : <>
                         <p>Turn plain character names in this chapter into profiles readers can open. Newly added characters are included.</p>
                         {castAvailability === 'ready' && linkResult.occurrences.length > 0 && <ul className="ww-character-scan-occurrences" aria-label="Names to link">{linkResult.occurrences.map(occurrence => <li key={`${occurrence.name}:${occurrence.label}`}><strong><bdi dir="auto">{occurrence.label}</bdi></strong><span>{occurrence.label !== occurrence.name && <> → <bdi dir="auto">{occurrence.name}</bdi> · </>}{occurrence.count.toLocaleString()} {occurrence.count === 1 ? 'occurrence' : 'occurrences'}</span></li>)}</ul>}
-                        {castAvailability === 'ready' && <div className="ww-editor-scanner-result"><Link2 size={27} aria-hidden="true" /><strong>{linkResult.count.toLocaleString()} {linkResult.count === 1 ? 'mention' : 'mentions'} ready to link</strong><p>{linkResult.count ? 'Existing mentions and code stay as they are. Linking changes this draft and saves automatically.' : 'There are no plain names matching your cast. Done closes this scan without changing your draft. Add characters in the story guide or type @ to insert a mention yourself.'}</p></div>}
+                        {castAvailability === 'ready' && <div className="ww-editor-scanner-result"><Link2 size={27} aria-hidden="true" /><strong>{linkResult.count.toLocaleString()} {linkResult.count === 1 ? 'mention' : 'mentions'} ready to link</strong><p>{linkResult.count ? 'Existing mentions and code stay as they are. Linking saves these changes to your draft. It does not publish the chapter.' : 'There are no plain names matching your cast. Done closes this scan without changing your draft. Add characters in the story guide or type @ to insert a mention yourself.'}</p></div>}
                     </>}
                 </div>
-                <footer>{step === 1 ? <><button type="button" disabled={isProcessing} onClick={() => { changeStep(2); setError(''); }}>Skip to linking</button><button type="button" className="ww-editor-scanner-primary aria-disabled:opacity-70" disabled={!isProcessing && (castAvailability !== 'ready' || status !== 'ready' || selectionNeeded)} aria-disabled={isProcessing || undefined} aria-busy={isProcessing || undefined} onClick={addCharacters}>{isProcessing ? 'Adding…' : selected.length ? `Add ${selected.length.toLocaleString()} ${selected.length === 1 ? 'character' : 'characters'}` : 'Continue'}<ArrowRight size={17} aria-hidden="true" /></button></> : <><button type="button" onClick={() => changeStep(1)}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-editor-scanner-primary" disabled={castAvailability !== 'ready'} onClick={() => { if (castAvailability !== 'ready') return; if (linkResult.count) onApplyReplacedHtml(linkResult.newHtml); onClose(); }}>{castAvailability !== 'ready' ? 'Link characters' : linkResult.count ? `Link ${linkResult.count.toLocaleString()} ${linkResult.count === 1 ? 'mention' : 'mentions'}` : 'Done'}{linkResult.count > 0 && <Link2 size={17} aria-hidden="true" />}</button></>}</footer>
+                <footer>{step === 1 ? <><button type="button" disabled={isProcessing} onClick={() => { changeStep(2); setError(''); }}>Skip to linking</button><button type="button" className="ww-editor-scanner-primary aria-disabled:opacity-70" disabled={!isProcessing && (castAvailability !== 'ready' || status !== 'ready' || selectionNeeded)} aria-disabled={isProcessing || undefined} aria-busy={isProcessing || undefined} aria-describedby={error ? 'character-scan-add-error' : undefined} onClick={addCharacters}>{isProcessing ? 'Adding…' : selected.length ? `${error ? 'Retry adding' : 'Add'} ${selected.length.toLocaleString()} ${selected.length === 1 ? 'character' : 'characters'}` : 'Continue'}<ArrowRight size={17} aria-hidden="true" /></button></> : <><button type="button" onClick={() => changeStep(1)}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-editor-scanner-primary" disabled={castAvailability !== 'ready'} onClick={() => { if (castAvailability !== 'ready') return; if (linkResult.count) onApplyReplacedHtml(linkResult.newHtml); onClose(); }}>{castAvailability !== 'ready' ? 'Link characters' : linkResult.count ? `Link ${linkResult.count.toLocaleString()} ${linkResult.count === 1 ? 'mention' : 'mentions'}` : 'Done'}{linkResult.count > 0 && <Link2 size={17} aria-hidden="true" />}</button></>}</footer>
             </div>
         </div>
     );
