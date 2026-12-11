@@ -425,7 +425,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
                         const percent = challenge.progressPercent;
-                        const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100;
+                        const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && (!challenge.completed || percent === 100);
                         return <article key={challenge.id} className="wv-challenge-card">
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
