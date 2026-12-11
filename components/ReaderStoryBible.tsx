@@ -30,8 +30,8 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
 
     const seenDetails = new Set<string>();
     const readableEntries = rawEntries.filter(entry => {
-        if (!entry || (typeof entry.bookId === 'string' && entry.bookId.trim() && entry.bookId.trim() !== bookId) || entry.visibility !== 'PUBLIC' || typeof entry.id !== 'string' || !entry.id.trim() || privateIds.has(entry.id.trim()) || seenDetails.has(entry.id)) return false;
-        seenDetails.add(entry.id);
+        if (!entry || (typeof entry.bookId === 'string' && entry.bookId.trim() && entry.bookId.trim() !== bookId) || entry.visibility !== 'PUBLIC' || typeof entry.id !== 'string' || !entry.id.trim() || privateIds.has(entry.id.trim()) || seenDetails.has(entry.id.trim())) return false;
+        seenDetails.add(entry.id.trim());
         return true;
     });
     const localCast = Array.isArray(cast.data) ? cast.data.filter(character => character && (typeof character.bookId !== 'string' || !character.bookId.trim() || character.bookId.trim() === bookId)) : [];
@@ -91,11 +91,11 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
         <StoryBibleEntries entries={readableEntries} characters={localCast} chapters={chapters} showUnavailableCast={!cast.loading && !cast.loadError} />
     </section>;
 }
-export function ReaderStoryBibleDialog({ onClose, isOpen, ...props }: React.ComponentProps<typeof ReaderStoryBible> & { isOpen: boolean; onClose: () => void }) {
+export function ReaderStoryBibleDialog({ onClose, isOpen, storyTitle, ...props }: React.ComponentProps<typeof ReaderStoryBible> & { isOpen: boolean; storyTitle?: string; onClose: () => void }) {
     const ref = useDialog(isOpen, onClose);
     const present = usePresence(isOpen);
     if (!present) return null;
     const currentIndex = props.chapters?.findIndex(chapter => chapter.id === props.chapterId && chapter.status === "published") ?? -1;
     const current = currentIndex < 0 ? undefined : props.chapters?.[currentIndex];
-    return <div className="ww-bible-overlay ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}><div ref={ref} className="ww-bible-panel" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-bible-title" aria-describedby={current ? "reader-bible-scope" : undefined}><header><h2 id="reader-bible-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Story Bible</h2><button type="button" aria-label="Close Story Bible" onClick={onClose}><X size={20}/></button></header>{current && <p id="reader-bible-scope" className="ww-bible-help [overflow-wrap:anywhere]">For chapter: <bdi dir="auto">{(typeof current.title === 'string' && current.title.trim()) || `Chapter ${(currentIndex + 1).toLocaleString()}`}</bdi></p>}<ReaderStoryBible {...props}/></div></div>;
+    return <div className="ww-bible-overlay ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}><div ref={ref} className="ww-bible-panel" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-bible-title" aria-describedby={[storyTitle && "reader-bible-story", current && "reader-bible-scope"].filter(Boolean).join(" ") || undefined}><header><h2 id="reader-bible-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Story Bible</h2><button type="button" aria-label="Close Story Bible" onClick={onClose}><X size={20}/></button></header>{storyTitle && <p id="reader-bible-story" className="ww-bible-help [overflow-wrap:anywhere]">Story: <bdi dir="auto">{storyTitle}</bdi></p>}{current && <p id="reader-bible-scope" className="ww-bible-help [overflow-wrap:anywhere]">For chapter: <bdi dir="auto">{(typeof current.title === 'string' && current.title.trim()) || `Chapter ${(currentIndex + 1).toLocaleString()}`}</bdi></p>}<ReaderStoryBible {...props}/></div></div>;
 }

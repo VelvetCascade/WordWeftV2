@@ -2766,7 +2766,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setResumedChapterId(bookmark.chapterId);
                 }
             }} />}
-            <ReaderStoryBibleDialog isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} refreshKey={knownBibleRevision} onClose={() => {
+            <ReaderStoryBibleDialog storyTitle={storyDisplayTitle} isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} refreshKey={knownBibleRevision} onClose={() => {
                 setIsStoryBibleOpen(false);
                 setContentsReturnedFromBible(true);
                 requestAnimationFrame(() => setIsTocVisible(true));
