@@ -543,6 +543,7 @@ export interface SearchAutocompleteResponse {
 
 export interface SearchPaginatedResult<T> {
   items: T[];
+  incompleteItems?: boolean;
   total: number;
   page: number;
   totalPages: number;
