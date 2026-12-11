@@ -86,6 +86,8 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
   const reviewCount = browseCount(book.reviewsCount);
   const numericRating = typeof rawRating === 'number' ? rawRating : typeof rawRating === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(rawRating) ? Number(rawRating) : NaN;
   const rating = Number.isFinite(numericRating) && numericRating >= 1 && numericRating <= 5 ? numericRating : null;
+  const ratingLabel = rating === null ? null : rating >= 4.995 && rating < 5
+    ? `Almost ${(5).toLocaleString()}` : rating.toLocaleString(undefined, { maximumFractionDigits: 2 });
   return (
   <div className="v2-story-list-item ww-arrive flex flex-col sm:flex-row gap-6 p-4 bg-white dark:bg-dark-surface rounded-2xl shadow-soft hover:shadow-lifted cursor-pointer transition-all duration-300 hover:-translate-y-1" onClick={event => {
     if (event.target instanceof Element && event.target.closest('a,button')) return;
@@ -104,11 +106,12 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
         {reviewCount === 0 ? <span>{rating !== null ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
           {rating !== null && <>
             <StarIcon className="w-4 h-4 text-amber-600 mr-1" aria-hidden="true" />
-            <span><span aria-hidden="true">{rating.toLocaleString()} / {(5).toLocaleString()}</span><span className="sr-only">Rated {rating.toLocaleString()} out of {(5).toLocaleString()}</span></span>
-            {reviewCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}
+            <span><span aria-hidden="true">{ratingLabel} / {(5).toLocaleString()}</span><span className="sr-only">Rated {ratingLabel} out of {(5).toLocaleString()}</span></span>
+            {reviewCount !== 0 && <span className="mx-2" aria-hidden="true">·</span>}
           </>}
-          {rating === null && <><span>Rating unavailable</span>{reviewCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}</>}
-          {reviewCount > 0 && <span>{reviewCount.toLocaleString()} {reviewCount === 1 ? 'review' : 'reviews'}</span>}
+          {rating === null && <><span>Rating unavailable</span>{reviewCount !== 0 && <span className="mx-2" aria-hidden="true">·</span>}</>}
+          {!Number.isSafeInteger(reviewCount) ? <span>Review count unavailable</span>
+            : reviewCount > 0 && <span>{reviewCount.toLocaleString()} {reviewCount === 1 ? 'review' : 'reviews'}</span>}
         </>}
       </div>
       <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].map(value => typeof value === "string" ? plainText(value) : "").find(Boolean) || "No synopsis available."}</p>
@@ -271,7 +274,16 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   useEffect(() => {
     let active = true;
-    api.getGenresRanked().then(value => { if (active) setRankedGenres(value.filter(item => typeof item?.name === "string" && item.name.trim() && Number.isSafeInteger(item.bookCount) && item.bookCount >= 0)); }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
+    api.getGenresRanked().then(value => {
+      if (!active) return;
+      setRankedGenres(value.flatMap(item => {
+        if (typeof item?.name !== 'string' || !item.name.trim()) return [];
+        const name = item.name.trim().normalize('NFC');
+        const bookCount = browseCount(item.bookCount);
+        const readCount = browseCount(item.readCount);
+        return Number.isSafeInteger(bookCount) ? [{ name, bookCount, readCount: Number.isSafeInteger(readCount) ? readCount : 0 }] : [];
+      }));
+    }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
     return () => { active = false; };
   }, []);
 
@@ -524,8 +536,12 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     changeGenreSearch('', mobile);
   };
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
-  const storyCountLabel = !catalogPartial && Number.isSafeInteger(totalBooks) && totalBooks >= books.length
-    ? `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`
+  const reportedCountMismatch = !hasMore && !pagingUnconfirmed && Number.isSafeInteger(totalBooks) && totalBooks > books.length;
+  const hasIncompleteCatalog = catalogPartial || reportedCountMismatch;
+  const storyCountLabel = reportedCountMismatch
+    ? `Showing ${books.length.toLocaleString()} of ${totalBooks.toLocaleString()} reported stories`
+    : !catalogPartial && Number.isSafeInteger(totalBooks) && totalBooks >= books.length
+      ? `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`
     : `Showing ${books.length.toLocaleString()} ${books.length === 1 ? 'story' : 'stories'} · Total unavailable`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
   const openFilters = () => { if (composingGenreSearch.current === true) { composingGenreSearch.current = null; setGenreComposition(null); } setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); };
@@ -666,7 +682,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           {quickGenres.length > 0 && (
             <div className="ww-library-quick-genres">
               <span>Start with</span>
-              {quickGenres.map(item => <button type="button" key={item.name} aria-pressed={selectedGenres.includes(item.name)} onClick={() => toggleGenre(item.name)} className={selectedGenres.includes(item.name) ? 'active' : ''}>{item.name} <GenreStoryCount count={item.bookCount} /></button>)}
+              {quickGenres.map(item => <button type="button" key={item.name} aria-pressed={selectedGenres.includes(item.name)} onClick={() => toggleGenre(item.name)} className={selectedGenres.includes(item.name) ? 'active' : ''}><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{item.name}</bdi> <GenreStoryCount count={item.bookCount} /></button>)}
             </div>
           )}
         </div>
@@ -737,8 +753,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         </div>
 
         <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] ? <bdi dir="auto">{selectedGenres[0]}</bdi> : "All genres"} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
-        {!isLoading && !loadError && catalogPartial && <div className="mb-3 text-sm">
-          <p id="browse-partial-status" role="status">{partialRetry === 'pending' ? 'Retrying missing stories. You can still open the available stories below.'
+        {!isLoading && !loadError && hasIncompleteCatalog && <div className="mb-3 text-sm">
+          <p id="browse-partial-status" role="status">{reportedCountMismatch && partialRetry !== 'pending' ? 'WordWeft reported more stories than it could show. The available stories are below.' : partialRetry === 'pending' ? 'Retrying missing stories. You can still open the available stories below.'
             : partialRetry === 'failed' ? 'The missing stories still couldn’t be loaded. Your earlier results are still below.'
             : partialRetry === 'still-incomplete' ? 'Some stories still couldn’t be shown after retrying. Your earlier results are still below.'
             : 'Some stories couldn’t be shown. The available stories are below.'}</p>
@@ -796,7 +812,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : pagingUnconfirmed ? 'Check for more stories' : 'Load more stories'}
               </button>
             ) : (
-              <p ref={endOfCatalog} tabIndex={-1} className="rounded-sm text-sm text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{catalogPartial ? "No more pages are available. Some stories couldn’t be shown." : "You’ve reached the end of this collection."}</p>
+              <p ref={endOfCatalog} tabIndex={-1} className="rounded-sm text-sm text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{hasIncompleteCatalog ? "No more pages are available. Some stories couldn’t be shown." : "You’ve reached the end of this collection."}</p>
             )}
           </div>
         )}
