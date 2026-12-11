@@ -297,13 +297,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const joinDate = formatJoinDate(author.joinDate);
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
+    const profileLocation = typeof author.location === 'string' ? author.location.trim() : '';
     const twitterLink = profileSocialLink('twitter', author.socials?.twitter);
     const instagramLink = profileSocialLink('instagram', author.socials?.instagram);
     const threadsLink = profileSocialLink('threads', author.socials?.threads);
     const hasSocials = Boolean(twitterLink || instagramLink || threadsLink);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
     const showReadingActivity = !!publicStats && (publicStats.booksRead > 0 || publicStats.totalWordsRead > 0);
-    const hasAboutContent = author.bio || joinDate || author.location || website || hasSocials || hasFavoriteGenres || showReadingActivity;
+    const hasAboutContent = author.bio || joinDate || profileLocation || website || hasSocials || hasFavoriteGenres || showReadingActivity;
     const selectedTab = activeTab === 'about' && !hasAboutContent ? 'published' : activeTab;
     const authorTabs: Array<{ key: typeof activeTab; label: string }> = [
         { key: 'published', label: 'Stories' }, { key: 'posts', label: 'Activity' },
@@ -405,10 +406,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         <CalendarIcon className="w-4 h-4" /> Joined {joinDate}
                                     </span>
                                 )}
-                                {author.location && (
+                                {profileLocation && (
                                     <span className="flex min-w-0 max-w-full items-start gap-1.5">
                                         <MapPinIcon className="w-4 h-4 shrink-0" />
-                                        <span className="min-w-0 [overflow-wrap:anywhere]">{author.location}</span>
+                                        <span className="min-w-0 [overflow-wrap:anywhere]">{profileLocation}</span>
                                     </span>
                                 )}
                                 {website && (
@@ -641,7 +642,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
 
                         {/* Details Card */}
-                        {(joinDate || author.location || website) && (
+                        {(joinDate || profileLocation || website) && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <UserGroupIcon className="w-5 h-5 text-accent" /> Details
@@ -653,10 +654,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                             <span>Member since <strong className="text-text-rich dark:text-dark-text-rich">{joinDate}</strong></span>
                                         </div>
                                     )}
-                                    {author.location && (
+                                    {profileLocation && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <MapPinIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                                            <span className="min-w-0 [overflow-wrap:anywhere]">{author.location}</span>
+                                            <span className="min-w-0 [overflow-wrap:anywhere]">{profileLocation}</span>
                                         </div>
                                     )}
                                     {website && (
