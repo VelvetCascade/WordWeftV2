@@ -233,6 +233,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     }
   };
 
+  const shortQuery = queryDraft === null && query.trim().length === 1;
   const showDropdown = isFocused && query.trim().length >= 2;
 
   const [suggestionPlacement, setSuggestionPlacement] = useState<{ above: boolean; room: number } | null>(null);
@@ -304,7 +305,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
             <input
               ref={inputRef}
               type="text"
-              dir="auto" aria-label="Search books, writers, or genres"
+              dir="auto" aria-label="Search books, writers, or genres" aria-describedby={shortQuery ? "home-query-length" : undefined}
               value={queryDraft ?? query}
               onCompositionStart={event => {
                 composingQuery.current = true;
@@ -344,6 +345,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               </button>
             )}
           </div>
+
+          {shortQuery && <p id="home-query-length" role="status" className="mx-3 my-2 text-sm text-text-body dark:text-dark-text-body">Enter at least two characters to search.</p>}
 
           {/* Inline Autocomplete Dropdown */}
           {showDropdown && (
