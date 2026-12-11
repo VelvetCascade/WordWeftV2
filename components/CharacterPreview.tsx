@@ -22,6 +22,7 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
     const dialogRef = useDialog(isOpen, onClose);
     const previewHeader = useRef<HTMLElement>(null);
     const identityHeading = useRef<HTMLHeadingElement>(null);
+    const backdropPress = useRef(false);
     const [showStickyName, setShowStickyName] = useState(false);
     useEffect(() => { setShowStickyName(false); }, [isOpen, character?.id]);
     const syncStickyName = () => {
@@ -40,10 +41,17 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
     const currentIndex = released.findIndex(chapter => chapter.id === previewChapterId);
     const spoilerPermitted = !character.spoilerChapterId || (revealIndex >= 0 && currentIndex >= revealIndex);
     return (
-        <div className="ww-character-preview-overlay" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+        <div className="ww-character-preview-overlay"
+            onPointerDown={event => { backdropPress.current = event.target === event.currentTarget; }}
+            onPointerCancel={() => { backdropPress.current = false; }}
+            onClick={event => {
+                const dismiss = backdropPress.current && event.target === event.currentTarget;
+                backdropPress.current = false;
+                if (dismiss) onClose();
+            }}>
             <div className="ww-character-preview-panel" ref={dialogRef} onScroll={syncStickyName} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="character-preview-name">
                 <header ref={previewHeader}><span className="min-w-0 truncate pe-2" aria-hidden={showStickyName || undefined}>{showStickyName ? <bdi dir="auto">{character.name}</bdi> : "Story guide"}</span><button type="button" onClick={onClose} className="shrink-0" aria-label="Close character guide"><XMarkIcon className="w-5 h-5" /></button></header>
-                <div className="ww-character-preview-identity"><ResilientImage src={character.imageUrl} alt={character.name} fallbackLabel={character.name} className="ww-character-preview-avatar" /><div>{character.role && <span><bdi dir="auto">{character.role}</bdi></span>}<h2 ref={identityHeading} id="character-preview-name" dir="auto" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{character.name}</h2></div></div>
+                <div className="ww-character-preview-identity"><ResilientImage src={character.imageUrl} alt="" aria-hidden="true" fallbackLabel={character.name} className="ww-character-preview-avatar" /><div>{character.role && <span><bdi dir="auto">{character.role}</bdi></span>}<h2 ref={identityHeading} id="character-preview-name" dir="auto" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{character.name}</h2></div></div>
                 {hasBackground && <section><h3>Background</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.description}</p></section>}
                 {hasGoal && <section className="ww-character-preview-goal"><h3>Current goal</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.goal}</p></section>}
                 {hasSpoiler && spoilerPermitted ? <section><details className="ww-character-preview-spoiler"><summary tabIndex={0} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p></details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>More details become available later in the story.</p></section> : null}
