@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, ChevronDown, Pause, PenLine, Play, Search, UserRound } from 'lucide-react';
 import { Footer } from '../components/Footer';
+import { ResilientImage } from '../components/ResilientImage';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { WritingDemoModal } from '../components/WritingDemoModal';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
@@ -138,7 +139,7 @@ const SearchDemo = () => {
     const needle = liveQuery.toLowerCase();
     const matches = needle ? examples.filter(([title, , author]) =>
         title.toLowerCase().includes(needle) || author?.toLowerCase().includes(needle)) : [];
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><div className="wv-demo-search"><label className="flex min-w-0 flex-1 items-center gap-2"><Search size={18} className="shrink-0" aria-hidden="true" /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} aria-invalid={liveQueryTooLong || undefined} aria-describedby={liveQueryTooLong ? "feature-live-search-limit" : undefined} value={composition ?? query} onCompositionStart={event => {
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><div className="wv-demo-search"><label className="flex min-w-0 flex-1 items-center gap-2"><Search size={18} className="shrink-0" aria-hidden="true" /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} dir="auto" className="text-start" aria-invalid={liveQueryTooLong || undefined} aria-describedby={liveQueryTooLong ? "feature-live-search-limit" : undefined} value={composition ?? query} onCompositionStart={event => {
         composing.current = true;
         setComposition(event.currentTarget.value);
     }} onCompositionEnd={event => {
@@ -194,8 +195,8 @@ export const FeaturesPage: React.FC = () => {
     return <div className="wv-support wv-features">
         <WritingDemoModal isOpen={demoOpen} onClose={() => setDemoOpen(false)} onStartWriting={() => { setDemoOpen(false); window.location.hash = '/write'; }} />
         <main className="wv-support-shell">
-            <header className="wv-feature-hero"><div className="wv-pagehead"><p className="wv-eyebrow">Read. Write. Return.</p><h1>Stories worth reading.<br />Tools for making yours.</h1><p className="wv-lead">Discover original fiction, follow writers, and draft your own work with chapters, characters and notes in one place.</p><div className="wv-actions"><button type="button" onClick={() => setDemoOpen(true)} className="wv-button wv-button-primary"><PenLine size={17} /> See the writing workspace</button><a href="/category" className="wv-button"><BookOpen size={17} /> Browse stories</a></div><p className="wv-feature-note">Free to begin. You keep ownership of your work.</p></div><img src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-feature-art" /></header>
-            <nav className="wv-feature-nav" aria-label="Explore features">{featureLinks.map(([id, label]) => <a href={`#${id}`} key={id} aria-current={id === currentFeature ? "location" : undefined} onClick={event => {
+            <header className="wv-feature-hero"><div className="wv-pagehead"><p className="wv-eyebrow">Read. Write. Return.</p><h1>Stories worth reading.<br />Tools for making yours.</h1><p className="wv-lead">Discover original fiction, follow writers, and draft your own work with chapters, characters and notes in one place.</p><div className="wv-actions"><button type="button" aria-haspopup="dialog" aria-expanded={demoOpen} onClick={() => setDemoOpen(true)} className="wv-button wv-button-primary"><PenLine size={17} /> See the writing workspace</button><a href="/category" className="wv-button"><BookOpen size={17} /> Browse stories</a></div><p className="wv-feature-note">Free to begin. You keep ownership of your work.</p></div><ResilientImage variant="cover" fallbackMessage="Artwork unavailable" src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-feature-art" /></header>
+            <nav id="feature-section-navigation" tabIndex={-1} className="wv-feature-nav scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore features">{featureLinks.map(([id, label]) => <a href={`#${id}`} key={id} aria-current={id === currentFeature ? "location" : undefined} onClick={event => {
                 if (event.detail !== 0 || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                 requestAnimationFrame(() => {
                     if (window.location.hash === `#${id}`) document.getElementById(`feature-${id}-heading`)?.focus({ preventScroll: true });
@@ -208,6 +209,11 @@ export const FeaturesPage: React.FC = () => {
             <Feature id="mood" eyebrow="Atmosphere" title="Give a passage its own feeling." description="Writers can tag passages with an atmosphere. Readers can explore the page’s mood while the words remain the focus." bullets={['Six atmosphere choices', 'Writers choose where an atmosphere begins', 'Reduced motion preferences are respected']}><MoodDemo /></Feature>
             <Feature id="search" eyebrow="Discovery" title="Find a story or its writer." description="Search by title or author, browse by genre, and use your library to keep the stories you want to return to." bullets={['Story and author search suggestions', 'Keyboard navigation and Ctrl+K search', 'Genres and a personal story library']}><SearchDemo /></Feature>
             <section className="wv-feature-end"><p className="wv-eyebrow">Start with a story</p><h2>Your next chapter is waiting.</h2><p>Find something to read, or begin a draft of your own.</p><div className="wv-actions"><a className="wv-button wv-button-primary" href="/write">Start writing <ArrowRight size={18} /></a><a className="wv-button" href="/category">Browse stories <ArrowRight size={18} /></a></div></section>
+            <button type="button" className="wv-button mt-4" onClick={() => {
+                const nav = document.getElementById('feature-section-navigation');
+                nav?.focus({ preventScroll: true });
+                nav?.scrollIntoView({ block: 'start' });
+            }}>Back to feature links</button>
         </main><Footer />
     </div>;
 };
