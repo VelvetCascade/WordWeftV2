@@ -10,6 +10,8 @@ import '../styles/support-v2.css';
 const isDirectoryResponse = (value: unknown) =>
     Array.isArray(value) && value.every(row => row && typeof row.id === 'string' && row.id.trim());
 
+const estimatedMinutesGuidance = 'Finish chapters to earn estimated reading minutes. WordWeft estimates from words in finished chapters, not time on the page.';
+
 const isChallengeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const hasJoinedChallenge = (challenge: ReadingChallenge) => challenge.joined === true || challenge.completed === true;
@@ -428,9 +430,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
-                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3><p dir="auto">{challenge.metric === 'minutes'
-                            ? 'Finish chapters to earn estimated reading minutes. WordWeft estimates from words in finished chapters, not time on the page.'
-                            : challenge.description}</p>
+                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
+                        {challenge.metric === 'minutes' && <div className="mt-2 text-xs leading-relaxed text-[var(--support-ink)]">{estimatedMinutesGuidance}</div>}
                         <div className="wv-challenge-progress">
                             <div><span>{challengeProgressLabel(challenge)}</span>{tracked && hasPercent && <span>{percent}%</span>}</div>
                             {tracked
