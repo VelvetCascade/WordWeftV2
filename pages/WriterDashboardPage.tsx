@@ -357,8 +357,12 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         target?.focus();
     }, [unpublishTarget, view, filter, visibleBooks, storySearchQuery, currentUser.id]);
 
+    const unpublishRequests = useRef(new Set<string>());
     const handleUnpublish = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!unpublishTarget || pendingBookId) return;
+        const targetKey = JSON.stringify([currentUser.id, unpublishTarget.id]);
+        if (unpublishRequests.current.has(targetKey)) return;
+        unpublishRequests.current.add(targetKey);
         setPendingBookId(unpublishTarget.id);
         setUnpublishError('');
         const index = filter === 'published' && event.detail === 0 && document.activeElement === event.currentTarget
@@ -366,12 +370,16 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         const focus = index < 0 ? null : { owner: currentUser.id, storyId: unpublishTarget.id, index, query: storySearchQuery, button: event.currentTarget };
         try {
             const updatedUser = await api.unpublishBook(currentUser.id, unpublishTarget.id);
+            const changedStory = updatedUser?.id === currentUser.id && updatedUser.writtenBooks?.find(item => item.id === unpublishTarget.id);
+            if (!changedStory || changedStory.publicationStatus !== 'draft') {
+                throw new Error('WordWeft didn’t confirm that this story returned to draft. Check its status before retrying.');
+            }
             unpublishFocus.current = focus;
             onUserUpdate(updatedUser);
             setUnpublishTarget(null);
         }
         catch (failure) { setUnpublishError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
-        finally { setPendingBookId(null); }
+        finally { unpublishRequests.current.delete(targetKey); setPendingBookId(null); }
     };
     const renderStory = (book: Book) => {
         const storyTitle = studioStoryTitle(book.title);
@@ -386,17 +394,18 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         const unpublishedEdits = lastEditedPublishedUpdate || latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges);
         return <article key={book.id} className="ww-studio-story-row ww-arrive">
         <a className="ww-studio-story-cover" href={studioPath(book)} tabIndex={-1} aria-hidden="true"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={storyTitle} variant="cover" className="ww-studio-row-cover" /></a>
-        <div className="ww-studio-story-copy"><a href={studioPath(book)}><h3 dir="auto">{storyTitle}</h3></a><p>{book.genres[0] || book.category || 'Story'} · {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
+        <div className="ww-studio-story-copy"><a href={studioPath(book)}><h3 dir="auto">{storyTitle}</h3></a><p><bdi dir="auto">{book.genres[0] || book.category || 'Story'}</bdi> · {book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
         <span className={`ww-studio-status ${book.publicationStatus}`}>{book.publicationStatus === 'published' ? 'Published' : 'Private draft'}</span>
         <DisclosureMenu label={`Actions for ${storyTitle}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a>{unpublishedEdits && <a href={editPath(book, unpublishedEdits)}><NotebookPen size={16} />Continue unpublished edits</a>}<a href={editPath(book, draft)}><Plus size={16} />{draft ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => { setUnpublishError(''); setUnpublishTarget(book); }} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
         </article>;
     };
 
+    const firstName = typeof currentUser.name === 'string' ? currentUser.name.trim().split(/\s+/u)[0] : '';
     return (
         <div className="ww-writer-dashboard" data-view={view}>
             <header className="ww-studio-pagehead">
                 <span className="ww-studio-eyebrow">{view === 'comments' ? 'Reader conversation' : 'Your writing'}</span>
-                <div><div><h1 ref={view === 'comments' ? inboxHeading : undefined} tabIndex={view === 'comments' ? -1 : undefined} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-4">{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p className="[overflow-wrap:anywhere]">{view === 'overview' ? `Welcome back, ${currentUser.name.split(' ')[0]}. Pick up your draft, or start something new.` : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
+                <div><div><h1 ref={view === 'comments' ? inboxHeading : undefined} tabIndex={view === 'comments' ? -1 : undefined} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-4">{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p className="[overflow-wrap:anywhere]">{view === 'overview' ? <>Welcome back{firstName ? <>, <bdi dir="auto">{firstName}</bdi></> : null}. Pick up your draft, or start something new.</> : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
             </header>
 
             {view === 'overview' && <>
