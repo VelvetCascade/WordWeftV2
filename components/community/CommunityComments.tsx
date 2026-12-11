@@ -86,11 +86,13 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
   const [action, setAction] = useState<'DELETE' | 'REMOVE' | 'RESTORE' | null>(null);
   const [reason, setReason] = useState('');
   const pendingReasonId = useId();
+  const actionErrorId = useId();
   const [actionError, setActionError] = useState('');
   const dismissAction = () => { setAction(null); setReason(''); setActionError(''); };
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const pendingLike = useRef(false);
+  const pendingReview = useRef(false);
   const likeCountId = useId();
   const likeErrorId = useId();
   const likes = readCommunityCount(comment.likeCount);
@@ -119,7 +121,8 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
     finally { pendingLike.current = false; setPending(false); }
   };
   const confirm = async (event: React.FormEvent) => {
-    event.preventDefault(); if (!action || pending) return;
+    event.preventDefault(); if (!action || pending || pendingReview.current || action === 'REMOVE' && !reason.trim()) return;
+    pendingReview.current = true;
     setPending(true); setActionError('');
     try {
       if (action === 'DELETE') { await api.deleteComment(comment.id); onUpdate({ ...comment, body: '', status: 'DELETED', canEdit: false }); }
@@ -131,7 +134,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
         onUpdate(updated);
       }
       dismissAction();
-    } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
+    } catch (err) { setActionError(communityError(err)); } finally { pendingReview.current = false; setPending(false); }
   };
   return <article className={`community-comment focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2${linked ? " outline outline-2 outline-offset-2 outline-accent" : ""}`} id={`comment-${comment.id}`} tabIndex={-1} aria-label={linked ? 'Linked comment' : undefined}>
     {orphan && <p className="community-muted">Reply to an earlier comment{parentLoaded ? <> · <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
@@ -152,7 +155,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       }}>Discard unsent reply</button>
     </div>}{reply && canReply && <div ref={replyComposer}><CommentForm key={user?.id || "guest"} replyDraft={ownDraft} onReplyDraftChange={text => setDraft({ viewerId: user?.id, text })} postId={post.id} parentId={communityReplyTargetId(comment)} replyAuthor={replyAuthorName} onAdded={onAdded} onCancel={closeReply} onPendingChange={setReplyPending} /></div>}
     <ReportModal isOpen={report} onClose={() => setReport(false)} targetType="COMMUNITY_COMMENT" targetId={comment.id} targetTitle={replyAuthorName ? `Comment by ${replyAuthorName}` : 'Community comment'} />
-    {action && <CommunityModal title={`${action === 'DELETE' ? 'Delete' : action === 'REMOVE' ? 'Remove' : 'Restore'} this comment?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirm}><p>{action === 'DELETE' ? 'The comment text will be deleted. Replies remain in the conversation.' : 'This moderation action changes visibility for everyone.'}</p>{action !== 'DELETE' && <><label className="community-field">Reason<textarea dir="auto" value={reason} readOnly={pending} aria-describedby={pending ? pendingReasonId : undefined} maxLength={1000} required={action === 'REMOVE'} onChange={event => setReason(event.target.value)} /></label>{pending && <small id={pendingReasonId} role="status">Sending this reason. You can edit it again if the request fails.</small>}</>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" disabled={pending} className="community-button" onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || action === 'REMOVE' && !reason.trim()}>{pending ? 'Saving…' : action === 'DELETE' ? 'Delete comment' : action === 'REMOVE' ? 'Remove comment' : 'Restore comment'}</button></div></form></CommunityModal>}
+    {action && <CommunityModal title={`${action === 'DELETE' ? 'Delete' : action === 'REMOVE' ? 'Remove' : 'Restore'} this comment?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirm}>{typeof comment.body === 'string' && comment.body.trim() && <blockquote className="border-s-2 border-accent ps-3 [overflow-wrap:anywhere] [unicode-bidi:plaintext]" dir="auto">{Array.from(comment.body.trim()).length > 240 ? `${Array.from(comment.body.trim()).slice(0, 240).join('')}…` : comment.body.trim()}</blockquote>}<p>{action === 'DELETE' ? 'The comment text will be deleted. Replies remain in the conversation.' : action === 'REMOVE' ? 'Readers will no longer see this comment. Moderators can still review it.' : 'Readers will be able to see this comment again.'}</p>{action !== 'DELETE' && <><label className="community-field">Reason<textarea dir="auto" value={reason} readOnly={pending} aria-describedby={pending ? pendingReasonId : undefined} maxLength={1000} required={action === 'REMOVE'} onChange={event => setReason(event.target.value)} /></label>{pending && <small id={pendingReasonId} role="status">Sending this reason. You can edit it again if the request fails.</small>}</>}{actionError && <p id={actionErrorId} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" disabled={pending} className="community-button" onClick={dismissAction}>Cancel</button><button className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={action === 'REMOVE' && !reason.trim()} aria-disabled={pending || undefined} aria-busy={pending || undefined} aria-describedby={actionError ? actionErrorId : undefined}>{pending ? 'Saving…' : actionError ? (action === 'DELETE' ? 'Retry deletion' : action === 'REMOVE' ? 'Retry removal' : 'Retry restoration') : action === 'DELETE' ? 'Delete comment' : action === 'REMOVE' ? 'Remove comment' : 'Restore comment'}</button></div></form></CommunityModal>}
   </article>;
 };
 export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (delta: number) => void }> = ({ post, onCountChange }) => {
