@@ -58,7 +58,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
             <div className="ww-diff-column-labels" aria-hidden="true"><span>Old</span><span>New</span><span /><span>Manuscript</span></div>
             {groups.map((group, index) => group.kind === 'context' ? <UnchangedLines key={index} rows={group.rows} render={renderRows} /> : <React.Fragment key={index}>{renderRows(group.rows)}</React.Fragment>)}
         </div>}
-        <details className="ww-diff-complete"><summary>Read complete versions</summary><div className="ww-diff-copies">{[{ value: before, label: beforeLabel }, { value: after, label: afterLabel }].map(({ value, label }) => <section key={label}><h4>{label}</h4><div role="region" aria-label={`${label} manuscript`} tabIndex={0}>{value ? (() => {
+        <details className="ww-diff-complete"><summary>Read complete versions</summary><div className="ww-diff-copies">{[{ value: before, label: beforeLabel }, { value: after, label: afterLabel }].map(({ value, label }) => <section key={label}><h4>{label}</h4><div role="region" aria-label={`${label} manuscript`} dir="auto" className="text-start" tabIndex={0}>{value ? (() => {
             const text = manuscriptLines(value.content).map(line => line.text).join('\n\n');
             return text.trim() ? text : 'No manuscript text in this version.';
         })() : 'Not previously published.'}</div></section>)}</div></details>
