@@ -1969,7 +1969,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const nextChapterIsPreview = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'PREVIEW';
     const chapterDestinationTitle = (index: number) => knownChapterTitle(book.chapters[index]?.title) || `Chapter ${(index + 1).toLocaleString()}`;
     const previousDockLabel = previousReleasedIndex < 0 ? 'Previous chapter' : `Previous chapter: ${chapterDestinationTitle(previousReleasedIndex)}`;
-    const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `${nextChapterIsPreview ? 'Next chapter preview' : 'Next chapter'}: ${chapterDestinationTitle(nextReleasedIndex)}`;
+    const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `${nextChapterIsPreview ? 'Next chapter preview' : 'Next chapter'}: ${chapterDestinationTitle(nextReleasedIndex)}${nextChapterRequiresSignIn ? ' (sign-in required)' : ''}`;
     const allReleasedRead = isReadingFinished(book.chapters, mergeReadingSnapshots(readingProgress, [{ chapterId: chapter.id, chapterIndex: currentChapterIndex, progress: Math.max(scrollProgress, observedProgressRef.current.get(chapter.id)?.progress ?? 0), scrollPosition: window.scrollY, timestamp: Date.now() }], book.chapters));
     const storyComplete = allReleasedRead && book.readingStatus === 'Completed';
     const earlierUnfinishedIndex = currentUser && nextReleasedIndex < 0 && !allReleasedRead
@@ -2269,11 +2269,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} bookTitle={storyDisplayTitle} onAuthenticate={handleAuthenticate} />
+                    <ReaderSignInGate locked={false} bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
                         locked
                         bookTitle={storyDisplayTitle}
+                        chapterTitle={chapterDisplayTitle}
                         onAuthenticate={handleAuthenticate}
                         preview={availablePreview && previewChapterIndex >= 0 ? {
                             href: readerChapterPath(book.id, availablePreview.id),
@@ -2319,7 +2320,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <span>{!currentUser ? 'Sign in to like chapter' : chapter.isLiked ? 'Liked' : 'Like chapter'}</span>{typeof chapter.likesCount === "number" && Number.isSafeInteger(chapter.likesCount) && chapter.likesCount >= 0 && <small>{chapter.likesCount.toLocaleString()}</small>}
                         </button>
                         <button onClick={openChapterShare}><ShareIcon className="w-5 h-5" /><span>Share</span></button>
-                        <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" /><span>Discuss</span>{discussionCount !== null && <small>{formattedDiscussionCount}</small>}</button>
+                        <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" aria-hidden="true" /><span>Discuss</span>{discussionCount !== null && <small>{formattedDiscussionCount} {discussionCount === 1 ? 'comment' : 'comments'}</small>}</button>
                     </div>
                     <p className="reader-copyright">{writerName ? <>© {new Date().getFullYear()} <bdi dir="auto" className="[overflow-wrap:anywhere]">{writerName}</bdi>.</> : 'Author unavailable.'} All rights reserved. Protected from unauthorized distribution and model training.</p>
                     <a href={discussLink(book.id, chapter.id, Boolean(writerId && currentUser?.id === writerId))} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline max-[720px]:min-h-11 max-[720px]:underline max-[720px]:underline-offset-4"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
