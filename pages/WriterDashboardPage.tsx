@@ -25,21 +25,26 @@ import { readerPassageExcerpt } from '../utils/readingTools';
 type StudioView = 'overview' | 'stories' | 'comments';
 const storyStatusFilters = ['all', 'published', 'draft'] as const;
 type StoryStatusFilter = typeof storyStatusFilters[number];
-function InboxReaderMessage({ text }: { text: string }) {
+function InboxReaderMessage({ text, context }: { text: string; context: string }) {
     const [expanded, setExpanded] = useState(false);
     const messageId = React.useId();
     const shortened = text.length > 1200;
     return <>
         <p id={messageId} dir="auto" className={`ww-studio-comment-content ${shortened && !expanded ? 'line-clamp-6' : ''}`}>{text}</p>
-        {shortened && <button type="button" aria-expanded={expanded} aria-controls={messageId} onClick={() => setExpanded(value => !value)} className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{expanded ? 'Show less of this comment' : 'Read full comment'}</button>}
+        {shortened && <button type="button" aria-expanded={expanded} aria-controls={messageId} aria-describedby={context} onClick={() => setExpanded(value => !value)} className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{expanded ? 'Show less of this comment' : 'Read full comment'}</button>}
     </>;
 }
 
 function InboxCommentDate({ value }: { value: string | null | undefined }) {
     const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
-    return Number.isFinite(timestamp)
-        ? <time dateTime={value ?? undefined}>{new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</time>
-        : <span className="ww-studio-comment-date">Date unavailable</span>;
+    if (!Number.isFinite(timestamp) || typeof value !== 'string') return <span className="ww-studio-comment-date">Date unavailable</span>;
+    const date = new Date(timestamp);
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+    const displayed = date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', ...(dateOnly ? { timeZone: 'UTC' } : {}) });
+    const exact = dateOnly ? undefined : date.toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+    });
+    return <time dateTime={value} title={exact}>{exact ? <><span aria-hidden="true">{displayed}</span><span className="sr-only">{exact}</span></> : displayed}</time>;
 }
 const inboxLabels: Record<WriterInboxFilter, string> = { all: 'All comments', new: 'New', unanswered: 'Unanswered', replied: 'Replied' };
 const readView = (): StudioView => {
@@ -103,6 +108,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [unpublishTarget, setUnpublishTarget] = useState<Book | null>(null);
     const [pendingBookId, setPendingBookId] = useState<string | null>(null);
     const [unpublishError, setUnpublishError] = useState('');
+    const [unpublishReceipt, setUnpublishReceipt] = useState<Book | null>(null);
     const storiesSection = useRef<HTMLElement>(null);
     const unpublishFocus = useRef<{ owner: string; storyId: string; index: number; query: string; button: HTMLButtonElement } | null>(null);
     const [comments, setComments] = useState<ReaderComment[]>([]);
@@ -389,6 +395,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         unpublishRequests.current.add(targetKey);
         setPendingBookId(unpublishTarget.id);
         setUnpublishError('');
+        setUnpublishReceipt(null);
         const index = filter === 'published' && event.detail === 0 && document.activeElement === event.currentTarget
             ? visibleBooks.findIndex(book => book.id === unpublishTarget.id) : -1;
         const focus = index < 0 ? null : { owner: currentUser.id, storyId: unpublishTarget.id, index, query: storySearchQuery, button: event.currentTarget };
@@ -399,6 +406,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 throw new Error('WordWeft didn’t confirm that this story returned to draft. Check its status before retrying.');
             }
             unpublishFocus.current = focus;
+            setUnpublishReceipt(changedStory);
             onUserUpdate(updatedUser);
             setUnpublishTarget(null);
         }
@@ -432,8 +440,12 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 <div><div><h1 ref={view === 'comments' ? inboxHeading : undefined} tabIndex={view === 'comments' ? -1 : undefined} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-4">{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p className="[overflow-wrap:anywhere]">{view === 'overview' ? <>Welcome back{firstName ? <>, <bdi dir="auto">{firstName}</bdi></> : null}. Pick up your draft, or start something new.</> : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
             </header>
 
+            {view !== 'comments' && unpublishReceipt && drafts.some(book => book.id === unpublishReceipt.id) && <div role="status" className="mb-5 rounded-lg border p-3 [overflow-wrap:anywhere]">
+                “<bdi dir="auto">{studioStoryTitle(unpublishReceipt.title)}</bdi>” is now a private draft.
+                {' '}<a href={studioPath(unpublishReceipt)} className="ww-studio-text-link">View private draft <ArrowRight size={16} aria-hidden="true" /></a>
+            </div>}
             {view === 'overview' && <>
-                {recentDraft ? <section className="ww-studio-resume" aria-label="Continue your draft"><ResilientImage src={recentDraft.book.coverUrl} alt="" fallbackLabel={studioStoryTitle(recentDraft.book.title)} variant="cover" className="ww-studio-resume-cover" loading="eager" /><div><span className="ww-studio-eyebrow">Continue your draft</span><h2 id="studio-resume-destination" dir="auto" className="text-start">{resumedChapterNumber ? resumedChapterTitle || `Chapter ${resumedChapterNumberLabel}` : studioStoryTitle(recentDraft.book.title)}</h2><p>{recentDraft.chapter ? <><bdi dir="auto">{studioStoryTitle(recentDraft.book.title)}</bdi>{`${resumedChapterTitle ? ` · Chapter ${resumedChapterNumberLabel}` : ''} · ${resumedWordLabel}`}</> : 'Ready for its first chapter'}</p><span className="ww-studio-private"><Cloud size={16} />{recentDraft.chapter?.status === 'published' ? 'New edits stay private until published' : recentDraft.chapter?.status === 'scheduled' ? resumeSchedulePassed ? 'Release time passed. Publication hasn’t been confirmed.' : 'Private until its scheduled release' : 'Private until you publish'}</span></div><a href={editPath(recentDraft.book, recentDraft.chapter)} aria-describedby="studio-resume-destination" className="ww-studio-primary">Continue writing <ArrowRight size={19} /></a></section> : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
+                {recentDraft ? <section className="ww-studio-resume" aria-label="Continue your draft"><ResilientImage src={recentDraft.book.coverUrl} alt="" fallbackLabel={studioStoryTitle(recentDraft.book.title)} variant="cover" className="ww-studio-resume-cover" loading="eager" /><div><span className="ww-studio-eyebrow">Continue your draft</span><h2 id="studio-resume-destination" dir="auto" className="text-start">{resumedChapterNumber ? resumedChapterTitle || `Chapter ${resumedChapterNumberLabel}` : studioStoryTitle(recentDraft.book.title)}</h2><p id="studio-resume-story-context">{recentDraft.chapter ? <><bdi dir="auto">{studioStoryTitle(recentDraft.book.title)}</bdi>{`${resumedChapterTitle ? ` · Chapter ${resumedChapterNumberLabel}` : ''} · ${resumedWordLabel}`}</> : 'Ready for its first chapter'}</p><span className="ww-studio-private"><Cloud size={16} />{recentDraft.chapter?.status === 'published' ? 'New edits stay private until published' : recentDraft.chapter?.status === 'scheduled' ? resumeSchedulePassed ? 'Release time passed. Publication hasn’t been confirmed.' : 'Private until its scheduled release' : 'Private until you publish'}</span></div><a href={editPath(recentDraft.book, recentDraft.chapter)} aria-describedby="studio-resume-destination studio-resume-story-context" className="ww-studio-primary">Continue writing <ArrowRight size={19} /></a></section> : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
                 <section className="ww-studio-metrics" aria-label="Writing overview"><article><BookOpen size={20} /><span>{incompleteViews && canShowTotalViews ? 'Known chapter views' : 'Chapter views'}</span><strong>{canShowTotalViews ? totalViews.toLocaleString() : 'Unavailable'}</strong><small>{incompleteViews ? 'Some story totals unavailable' : 'All-time opens'} · {publishedChapterCount.toLocaleString()} published {publishedChapterCount === 1 ? 'chapter' : 'chapters'}</small></article><article><Users size={20} /><span>Followers</span><strong>{followerCountLabel}</strong><small>Your writing community</small></article><article><MessageCircle size={20} /><span>Reader conversations</span><strong>{overviewConversationCount}</strong>{commentsError && !totalComments && <small>Count unavailable</small>}<a href="/write?view=comments">Open reader conversations <ArrowRight size={14} /></a></article></section>
                 <div className="ww-studio-overview-grid"><section className="ww-studio-stories"><header><h2>Your stories</h2><a href="/write?view=stories">View all <ArrowRight size={18} /></a></header>{allBooks.length ? allBooks.slice(0, 4).map(renderStory) : <div className="ww-studio-empty"><BookOpen size={30} /><h3>Your first story is waiting.</h3><p>Add a title, a little context, and the opening chapter.</p><a href="/write/book/create" className="ww-studio-text-link">Create your first story <ArrowRight size={17} /></a></div>}</section><aside className="ww-studio-conversation min-w-0"><span className="ww-studio-eyebrow">Reader conversation</span><h3 ref={overviewConversationHeadingRef} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-live="polite">{overviewConversationHeading}</h3>{!overviewConversationsLoading && (totalComments > 0 || !commentsError) && <p>{totalComments ? `${conversationStats.conversations.toLocaleString()} reader ${conversationStats.conversations === 1 ? 'thread' : 'threads'} · ${conversationStats.readerMessages.toLocaleString()} reader ${conversationStats.readerMessages === 1 ? 'message' : 'messages'}${commentsError ? ' loaded so far' : ''}. Your own replies are excluded.` : 'When readers respond to a published chapter, their comments will be here.'}</p>}<a href="/write?view=comments" className="ww-studio-text-link">Open comments <ArrowRight size={18} /></a>{commentsError && <p role="alert">{commentsError}<button type="button" ref={overviewRetryButton} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                     if (event.detail === 0 && event.currentTarget === document.activeElement) {
@@ -493,7 +505,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                         updateHistoryState({ wordWeftWriterInboxReturn: { ownerId: currentUser.id, path: writerCommentPath(comment) } });
                     }
                     flushHistoryState();
-                }}>{isWriterCommentPassage(comment.paragraphIndex)?`Open passage ${(comment.paragraphIndex + 1).toLocaleString()} thread`:'Open chapter thread'}</a></div><InboxCommentDate value={comment.createdAt} /></header><InboxReaderMessage text={comment.content} />{Boolean(repliesByThread.get(comment)?.length) && <details open className="ww-inbox-replies" onKeyDown={event => {
+                }}>{isWriterCommentPassage(comment.paragraphIndex)?`Open passage ${(comment.paragraphIndex + 1).toLocaleString()} thread`:'Open chapter thread'}</a></div><InboxCommentDate value={comment.createdAt} /></header><InboxReaderMessage text={comment.content} context={`inbox-reader-${encodeURIComponent(comment.id)} inbox-thread-destination-${encodeURIComponent(comment.id)}`} />{Boolean(repliesByThread.get(comment)?.length) && <details open className="ww-inbox-replies" onKeyDown={event => {
                     if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                     event.preventDefault();
                     event.currentTarget.open = false;
@@ -513,7 +525,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 }}>{inboxBookId && filterWriterComments(comments, currentUser.id, 'all', inboxBookId, lastInboxVisit, repliesByThread).length > 0 ? 'Show all comments for this story' : 'Show all comments'}</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
             </section>}
             {shareBook && <ShareModal isOpen onClose={() => setShareBook(null)} book={shareBook} shareTextOverride={`Read my story '${shareBook.title}' on WordWeft.`} />}
-            <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={`“${unpublishTarget?.title || 'This story'}” will be removed from public reading and return to your drafts. The manuscript stays saved, and you can publish it again. ${storyUnpublishScheduleNotice(unpublishTarget?.chapters)}`} confirmLabel="Unpublish story" processingLabel="Unpublishing…" isProcessing={!!pendingBookId} tone="warning" error={unpublishError} onCancel={() => { setUnpublishTarget(null); setUnpublishError(''); }} onConfirm={handleUnpublish} />
+            <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={<>“<bdi dir="auto">{unpublishTarget ? studioStoryTitle(unpublishTarget.title) : 'This story'}</bdi>” will be removed from public reading and return to your drafts. The manuscript stays saved, and you can publish it again. {storyUnpublishScheduleNotice(unpublishTarget?.chapters)}</>} confirmLabel="Unpublish story" processingLabel="Unpublishing…" isProcessing={!!pendingBookId} tone="warning" error={unpublishError} onCancel={() => { setUnpublishTarget(null); setUnpublishError(''); }} onConfirm={handleUnpublish} />
         </div>
     );
 };
