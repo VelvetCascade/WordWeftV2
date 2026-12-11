@@ -315,14 +315,14 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                         rows={2}
                                         autoFocus
                                     />
-                                    {replyError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{replyError}</p>}
+                                    {replyError && <p id={`${repliesId}-reply-error`} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{replyError}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
                                         <button type="button" disabled={isReplySending} onClick={event => {
                                             if (event.detail === 0 && document.activeElement === event.currentTarget) replyTrigger.current?.focus();
                                             setReplyError('');
                                             setIsReplying(false);
-                                        }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">Cancel</button>
-                                        <button type="submit" onClick={event => { replyKeyboardSubmit.current = event.detail === 0; }} disabled={!replyContent.trim()} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
+                                        }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">{replyContent.trim() ? "Keep draft" : "Cancel"}</button>
+                                        <button type="submit" onClick={event => { replyKeyboardSubmit.current = event.detail === 0; }} disabled={!replyContent.trim()} aria-describedby={replyError ? `${repliesId}-reply-error` : undefined} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
                                     </div>
                                 </div>
                             </div>
@@ -520,6 +520,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [allReviews, setAllReviews] = useState<Review[]>([]);
     const [reviewsLoading, setReviewsLoading] = useState(true);
     const [reviewsError, setReviewsError] = useState('');
+    const [partialReviews, setPartialReviews] = useState(false);
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
     const reviewRecoveryHeading = useRef<HTMLHeadingElement>(null);
     const reviewRetryButton = useRef<HTMLButtonElement>(null);
@@ -679,6 +680,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const shelfSearchTerm = normalizeShelfSearch(shelfQuery.trim());
     const matchesShelfQuery = (name: string) => normalizeShelfSearch(name).includes(shelfSearchTerm);
     const pickerShelves = customShelves.filter(shelf => matchesShelfQuery(shelf.name) || shelf.id === revealedCreatedShelfId).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
+    const selectedOutsideSearch = shelfSearchTerm ? customShelves.filter(shelf => selectedShelfIds.has(shelf.id) && !pickerShelves.some(visible => visible.id === shelf.id)).length : 0;
     const createShelfInline = async () => {
         if (!currentUser || !shelfNameLength || shelfNameTooLong || isSavingShelves) return;
         setIsSavingShelves(true); setShelfError('');
@@ -809,7 +811,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setAllReviews([]);
         setReviewsLoading(true);
         setReviewsError('');
-        api.getBookReviews(bookId).then(result => { if (active) setAllReviews(result); })
+        setPartialReviews(false);
+        api.getBookReviews(bookId).then(result => {
+            if (!active) return;
+            if (!Array.isArray(result)) throw new Error('Reviews could not be loaded.');
+            const readable = result.filter(review => review && typeof review.id === 'string' && review.id.trim() && typeof review.comment === 'string');
+            if (result.length > 0 && readable.length === 0) throw new Error('Reviews could not be loaded.');
+            setAllReviews(readable);
+            setPartialReviews(readable.length < result.length);
+        })
             .catch(error => { if (active) setReviewsError(error instanceof Error ? error.message : 'Reviews could not be loaded.'); })
             .finally(() => { if (active) setReviewsLoading(false); });
         return () => { active = false; };
@@ -1403,18 +1413,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 }
                                 setReviewsAttempt(value => value + 1);
                             }}>Retry reviews</button></div>}
+                            {!reviewsLoading && !reviewsError && partialReviews && <p role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">Some reviews couldn’t be shown.</p>}
                             {!reviewsLoading && !reviewsError && allReviews.length === 0 && (
                                 <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">No reviews yet. Be the first to share what you thought of this story.</p>
                             )}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
                                 {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment}</p>
                                     {updatedReviewReceipt?.bookId === bookId && updatedReviewReceipt.reviewerId === currentUser?.id && updatedReviewReceipt.reviewId === currentUserReview.id && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Your review was updated.</p>}
-                                    {currentUserReview.replies && currentUserReview.replies.length > 0 && (
-                                        <details className="ww-story-own-review-replies">
-                                            <summary>{currentUserReview.replies.length.toLocaleString()} {currentUserReview.replies.length === 1 ? 'reply' : 'replies'} to your review</summary>
-                                            <ReviewReplies replies={currentUserReview.replies} />
-                                        </details>
-                                    )}
+                                    {Array.isArray(currentUserReview.replies) && (() => {
+                                        const readable = readableReviewReplies(currentUserReview.replies);
+                                        return <>{readable.length > 0 && <details className="ww-story-own-review-replies">
+                                            <summary>{readable.length.toLocaleString()} {readable.length === 1 ? 'reply' : 'replies'} to your review</summary>
+                                            <ReviewReplies replies={readable} />
+                                        </details>}
+                                        {readable.length < currentUserReview.replies.length && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Some replies to your review couldn’t be shown.</p>}</>;
+                                    })()}
                                 </div> : <div><p>What stayed with you?</p><button onClick={event => openReviewComposer(false, event.currentTarget)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
                             </div>}
 
@@ -1482,6 +1495,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 if (composingShelfQuery.current || (event.nativeEvent as InputEvent).isComposing) setShelfQueryDraft(event.currentTarget.value);
                                 else { setShelfQuery(event.currentTarget.value); setRevealedCreatedShelfId(null); }
                             }} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
+                        {selectedOutsideSearch > 0 && <p role="status" className="ww-shelf-help">{selectedOutsideSearch.toLocaleString()} selected {selectedOutsideSearch === 1 ? 'shelf is' : 'shelves are'} hidden by this search. Your selections are kept.</p>}
                         <div className="space-y-3 max-h-60 overflow-y-auto mb-6 pr-2">
                             {!pickerShelves.length && (shelfSearchTerm && customShelves.length > 0
                                 ? <p role="status">No matching shelves.</p>
