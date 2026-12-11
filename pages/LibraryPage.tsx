@@ -231,6 +231,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         setBulkAction({ kind: operation, shelfId }); setActionError(''); setPublicAddError(''); setShelfRemovalError(''); setActionStatus('Saving shelf choices…');
         try {
             const updatedUser = await api.organizeLibraryBooks(bookIds, shelfId, operation);
+            const resultingShelf = updatedUser.library.find(shelf => shelf.id === shelfId);
+            const resultingIds = new Set(resultingShelf?.books.map(book => book.id) ?? []);
+            if (updatedUser.id !== user.id || !resultingShelf || !bookIds.every(id => resultingIds.has(id) === (operation === 'ADD'))) {
+                const message = 'WordWeft didn’t confirm every shelf change. Your selection is still here. Check the shelf before trying again.';
+                if (confirmed && operation === 'REMOVE') setShelfRemovalError(message);
+                else if (confirmed) setPublicAddError(message);
+                else setActionError(message);
+                setActionStatus('');
+                return;
+            }
             const focusReceipt = keyboardTrigger && document.activeElement === keyboardTrigger;
             onUserUpdate(updatedUser);
             setActionStatus(`${bookIds.length} ${bookIds.length === 1 ? 'story' : 'stories'} ${operation === 'ADD' ? 'added to' : 'removed from'} ${shelfName ? `“${shelfName}”` : 'shelf'}. Saved online.`);
