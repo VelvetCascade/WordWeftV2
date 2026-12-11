@@ -5,21 +5,27 @@ import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories, plainText } from '../seo/metadata.mjs';
+import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories } from '../seo/metadata.mjs';
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import '../styles/support-v2.css';
 
 function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
     const rawSummary = typeof book.summary === 'string' ? book.summary.trim() : '';
-    const summary = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawSummary) ? plainText(rawSummary) : rawSummary;
+    const summary = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawSummary) ? manuscriptPlainText(rawSummary)
+        : /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(rawSummary) ? manuscriptPlainText(rawSummary.replaceAll('<', '&lt;')) : rawSummary;
     if (summary) return summary;
     return typeof book.description === 'string' ? excerpt(book.description) : '';
+}
+
+function catalogDisplayTitle(book: { title?: unknown }) {
+    return manuscriptPlainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story';
 }
 
 function CatalogByline({ book }: { book: { author?: { id?: unknown; name?: unknown } | null; authorId?: unknown } }) {
     const author = publicBookAuthor(book);
     const id = author?.id;
-    const name = author?.name || 'Author unavailable';
+    const name = author?.name && manuscriptPlainText(author.name.replaceAll('<', '&lt;')) || 'Author unavailable';
     return id ? <a dir="auto" className="wv-catalog-author" href={authorPath(id)}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
 }
 
@@ -89,7 +95,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     if (!preserveCards) setWrongPage(true);
                     throw new Error('The response didn’t match the requested page.');
                 }
-                const books = catalogStoryRows(result.books);
+                const books = catalogStoryRows(result.books.map((book: any) =>
+                    typeof book?.id === 'string' && book.id !== book.id.trim() ? { ...book, id: book.id.trim() } : book));
                 if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
                 const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
                 const hasMore = result.hasMore === 'true' ? true : result.hasMore === 'false' ? false : result.hasMore;
@@ -139,7 +146,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     const entryId = readHistoryState().wordWeftEntryId;
                     updateHistoryState({ wordWeftCatalogReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId
                         ? { entryId, path, bookId: book.id, position } : null });
-                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{publicBookTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
+                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={catalogDisplayTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{catalogDisplayTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
