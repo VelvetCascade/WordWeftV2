@@ -2391,12 +2391,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <div ref={preferencesDialogRef} tabIndex={-1} className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
                 <div className="reader-settings-heading">
                     <div><span>Reading preferences</span><p role="status">{canSaveAppearance
-                        ? canSaveAtmosphere && canSaveQuietControls ? 'Saved automatically on this device' : 'Reading preferences apply right away.'
+                        ? canSaveAtmosphere && canSaveQuietControls && canSaveSingleKeyShortcuts ? 'Saved automatically on this device' : 'Reading preferences apply right away.'
                         : 'Appearance changes apply here, but this browser couldn’t save them.'}</p></div>
                     <button onClick={() => setIsSettingsPanelVisible(false)} aria-label="Close preferences"><XMarkIcon className="w-5 h-5" /></button>
                 </div>
                 <div className="reader-setting-grid">
-                    <div className="reader-setting-group reader-setting-group-wide"><label><input type="checkbox" checked={quietControls} onChange={event => setQuietControls(event.target.checked)} /> Quiet controls</label><p>Hide controls as you scroll down. Show reading controls or press any key to bring them back.</p>{!canSaveQuietControls && <p role="status">Quiet controls work while you read, but this browser couldn’t save that setting.</p>}</div>
+                    <div className="reader-setting-group reader-setting-group-wide"><label><input type="checkbox" checked={quietControls} aria-describedby="reader-quiet-controls-help" onChange={event => setQuietControls(event.target.checked)} /> Quiet controls</label><p id="reader-quiet-controls-help">Hide controls as you scroll down. Show reading controls or press any key to bring them back.</p>{!canSaveQuietControls && <p role="status">Quiet controls work while you read, but this browser couldn’t save that setting.</p>}</div>
                     <div className="reader-setting-group">
                         <label>Theme</label>
                         <div className="reader-theme-options" role="group" aria-label="Reading theme">
@@ -2416,15 +2416,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Passage atmospheres</label>
-                        <div className="reader-segmented" role="group" aria-label="Atmosphere intensity">{(['full', 'subtle', 'off'] as const).map(value => <button key={value} type="button" aria-pressed={atmosphereIntensity === value} className={atmosphereIntensity === value ? 'active' : ''} onClick={() => setAtmosphereIntensity(value)}>{value === 'full' ? 'Full' : value === 'subtle' ? 'Subtle' : 'Off'}</button>)}</div>
-                        <p>Follows the writer’s passage moods. Reduced motion keeps the atmosphere still.</p>
+                        <div className="reader-segmented" role="group" aria-label="Atmosphere intensity" aria-describedby="reader-atmosphere-help">{(['full', 'subtle', 'off'] as const).map(value => <button key={value} type="button" aria-pressed={atmosphereIntensity === value} className={atmosphereIntensity === value ? 'active' : ''} onClick={() => setAtmosphereIntensity(value)}>{value === 'full' ? 'Full' : value === 'subtle' ? 'Subtle' : 'Off'}</button>)}</div>
+                        <p id="reader-atmosphere-help">Follows the writer’s passage moods. Reduced motion keeps the atmosphere still.</p>
                         {!canSaveAtmosphere && <p role="status">Atmosphere changes apply here, but this browser couldn’t save that setting.</p>}
                     </div>
                     <div className="reader-setting-group">
                         <label>Type size</label>
                         <div className="reader-stepper" role="group" aria-label="Type size">
                             <button type="button" aria-label="Decrease text size" aria-disabled={fontSize <= MIN_READER_TEXT_SIZE || undefined} tabIndex={fontSize <= MIN_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize <= MIN_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1))); }}>A−</button>
-                            <strong aria-live="polite">{fontSize}px</strong>
+                            <strong aria-live="polite">{fontSize.toLocaleString()}px</strong>
                             <button type="button" aria-label="Increase text size" aria-disabled={fontSize >= MAX_READER_TEXT_SIZE || undefined} tabIndex={fontSize >= MAX_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize >= MAX_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1))); }}>A+</button>
                         </div>
                         {fontSize <= MIN_READER_TEXT_SIZE && <p>Minimum text size</p>}
@@ -2456,7 +2456,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <p id="reader-shortcut-help">Turn off shortcuts for focus mode and text size. Escape still closes panels.</p>
                     {!canSaveSingleKeyShortcuts && <p role="status">This change works here, but the browser couldn’t save it.</p>}
                 </div>
-                <div className="reader-shortcuts">{singleKeyShortcuts && <><span><kbd>F</kbd> Focus</span><span><kbd>[</kbd><kbd>]</kbd> Text size</span></>}<span><kbd>Esc</kbd> Close panels</span></div>
+                <div className="reader-shortcuts">{singleKeyShortcuts && <><span><kbd>F</kbd> Focus</span><span><kbd>[</kbd> Smaller text</span><span><kbd>]</kbd> Larger text</span></>}<span><kbd>Esc</kbd> Close panels</span></div>
             </div></div>}
 
             {/* Keep the primary authentication actions unobstructed on a locked chapter. */}
