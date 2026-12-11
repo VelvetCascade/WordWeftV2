@@ -1,5 +1,5 @@
 /* Touchscreen readers can't hover to find out which featured story they are opening. */
-@media (max-width: 600px) and (hover: none) {
+@media (hover: none) {
     .ww-app .v2-home-hero .v2-hero-book-caption {
         opacity: 1;
         transform: none;
