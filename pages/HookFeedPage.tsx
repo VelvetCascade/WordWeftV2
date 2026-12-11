@@ -12,6 +12,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import '../styles/support-v2.css';
 import '../styles/discovery-controls.css';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
+import { plainText } from '../seo/metadata.mjs';
 
 const SEEN_KEY = 'ww_hook_feed_seen';
 
@@ -181,10 +182,12 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const matchedOpeningGenres = displayOpeningGenres(current?.matchedGenres);
     const previewOpeningGenres = displayOpeningGenres(current?.genres).slice(0, 3);
     const openingAuthor = typeof current?.authorName === 'string' && current.authorName.trim() ? current.authorName : null;
-    const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId : null;
+    const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId.trim() : null;
     const openingTitle = typeof current?.title === 'string' && current.title.trim() ? current.title : 'Untitled story';
     const openingChapterTitle = typeof current?.chapterTitle === 'string' && current.chapterTitle.trim() ? current.chapterTitle : 'Untitled chapter';
-    const openingExcerpt = typeof current?.excerpt === 'string' && current.excerpt.trim() ? current.excerpt : null;
+    const rawOpeningExcerpt = typeof current?.excerpt === 'string' && current.excerpt.trim() ? current.excerpt : '';
+    const openingExcerpt = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawOpeningExcerpt)
+        ? plainText(rawOpeningExcerpt) : rawOpeningExcerpt;
     const openingLikeCount = current && isHookLikeCount(current.likesCount) ? current.likesCount.toLocaleString() : null;
     const minutes = current?.readingMinutes;
     const openingReadingTime = typeof minutes === 'number' && Number.isFinite(minutes) && minutes >= 0
@@ -536,7 +539,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" disabled={savingTaste} onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
-                        <input ref={tasteSearch} type="search" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreComposition ?? genreQuery}
+                        <input ref={tasteSearch} type="search" dir="auto" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreComposition ?? genreQuery}
                             onCompositionStart={event => { composingGenre.current = true; setGenreComposition(event.currentTarget.value); }}
                             onCompositionEnd={event => { composingGenre.current = false; setGenreQuery(event.currentTarget.value); setGenreComposition(null); }}
                             onChange={event => { if (composingGenre.current) setGenreComposition(event.currentTarget.value); else setGenreQuery(event.currentTarget.value); }} />{genreComposition === null && genreQuery && <button type="button" disabled={savingTaste} className="wv-button mt-2 min-h-11" onClick={event => {
