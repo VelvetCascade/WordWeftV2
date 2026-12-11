@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { readOptionalTip, writeOptionalTip } from '../utils/optionalStorage';
+import { canOfferOptionalPrompt } from '../utils/onboarding';
 import '../styles/optional-tips.css';
 
 interface CoachNudge {
@@ -102,16 +103,24 @@ function readDismissed(): Set<string> {
 interface ReaderDiscoveryCoachProps {
     hasMentions?: boolean;
     hasSpoilers?: boolean;
+    hasFullChapterActions?: boolean;
+    paused?: boolean;
 }
 
 export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
     hasMentions = false,
     hasSpoilers = false,
+    hasFullChapterActions = true,
+    paused = false,
 }) => {
     const [activeNudge, setActiveNudge] = useState<CoachNudge | null>(null);
     const session = useRef<number | null>(null);
+    const sessionNudges = useRef<CoachNudge[]>([]);
     const focusedTip = useRef<string | null>(null);
+    const focusBeforeTip = useRef<HTMLElement | null>(null);
     const expiredTips = useRef(new Set<string>());
+    const pausedRef = useRef(paused);
+    useEffect(() => { pausedRef.current = paused; }, [paused]);
     const dismissed = useRef<Set<string>>(new Set());
     const reduceMotion = useReducedMotion();
 
@@ -125,23 +134,29 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
         }
 
         // Filter nudges for current session
-        const sessionNudges = NUDGES.filter(n => {
+        sessionNudges.current = NUDGES.filter(n => {
             if (n.session !== session.current) return false;
             if (dismissed.current.has(n.id)) return false;
+            if (!hasFullChapterActions && (n.id === 'paragraph-comment' || n.id === 'chapter-like')) return false;
             if (n.requiresFeature === 'mentions' && !hasMentions) return false;
             if (n.requiresFeature === 'spoilers' && !hasSpoilers) return false;
             return true;
         });
 
-        if (sessionNudges.length === 0) return;
+        if (sessionNudges.current.length === 0) return;
 
         // Schedule nudges sequentially
         const timers: number[] = [];
-        sessionNudges.forEach((nudge) => {
-            const showTimer = window.setTimeout(() => {
-                if (!focusedTip.current && !dismissed.current.has(nudge.id)) setActiveNudge(nudge);
-            }, nudge.delayMs);
-            timers.push(showTimer);
+        sessionNudges.current.forEach((nudge) => {
+            const showWhenSafe = () => {
+                if (expiredTips.current.has(nudge.id) || dismissed.current.has(nudge.id)) return;
+                if (pausedRef.current || !canOfferOptionalPrompt() || focusedTip.current) {
+                    timers.push(window.setTimeout(showWhenSafe, 500));
+                    return;
+                }
+                setActiveNudge(nudge);
+            };
+            timers.push(window.setTimeout(showWhenSafe, nudge.delayMs));
 
             const hideTimer = window.setTimeout(() => {
                 expiredTips.current.add(nudge.id);
@@ -153,23 +168,34 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
         return () => timers.forEach(t => clearTimeout(t));
     }, []);
 
-    const handleDismiss = (nudgeId: string) => {
+    const handleDismiss = (nudgeId: string, isKeyboard: boolean) => {
         focusedTip.current = null;
         setActiveNudge(null);
         dismissed.current.add(nudgeId);
         writeOptionalTip(DISMISSED_KEY, JSON.stringify(Array.from(dismissed.current)));
+        if (isKeyboard) {
+            const target = focusBeforeTip.current?.isConnected ? focusBeforeTip.current : document.querySelector<HTMLElement>('.reader-experience h1');
+            target?.focus({ preventScroll: true });
+        }
+        focusBeforeTip.current = null;
     };
 
-    return (
+    return <>
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{!paused ? activeNudge?.message : null}</div>
         <AnimatePresence>
-            {activeNudge && (
+            {activeNudge && !paused && (
                 <motion.div
                     key={activeNudge.id}
                     initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.9 }}
                     animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.95 }}
                     transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 25, stiffness: 300 }}
-                    onFocus={() => { focusedTip.current = activeNudge.id; }}
+                    onFocus={event => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) {
+                            focusBeforeTip.current = event.relatedTarget instanceof HTMLElement && event.relatedTarget !== document.body ? event.relatedTarget : null;
+                        }
+                        focusedTip.current = activeNudge.id;
+                    }}
                     onBlur={event => {
                         if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
                         focusedTip.current = null;
@@ -187,7 +213,7 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
                         <button
                             type="button"
                             className="reader-coach-nudge-dismiss"
-                            onClick={() => handleDismiss(activeNudge.id)}
+                            onClick={event => handleDismiss(activeNudge.id, event.detail === 0)}
                             aria-label="Dismiss tip"
                         >
                             ✕
@@ -195,8 +221,8 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
                     </div>
 
                     {/* Progress dots */}
-                    <div className="reader-coach-progress">
-                        {NUDGES.filter(n => n.session === activeNudge.session).map(n => (
+                    <div className="reader-coach-progress" aria-hidden="true">
+                        {sessionNudges.current.map(n => (
                             <span
                                 key={n.id}
                                 className={`reader-coach-dot ${n.id === activeNudge.id ? 'reader-coach-dot-active' : ''}`}
@@ -206,5 +232,5 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
                 </motion.div>
             )}
         </AnimatePresence>
-    );
+    </>;
 };
