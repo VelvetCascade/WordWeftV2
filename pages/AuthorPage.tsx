@@ -20,7 +20,7 @@ import { ReturnNavigation } from '../components/ReturnNavigation';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
-import { authorRating, countLabel, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
+import { authorRating, countLabel, profileSocialLink, profileWebsiteLink, summarizeStoryCount } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
 
 // ── Helper Components ──
@@ -32,21 +32,6 @@ const StatPill: React.FC<{ icon: React.ReactNode; value: string | number; label:
         <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-0.5">{label}</span>
     </div>
 );
-
-const summarizeStoryCount = (books: Book[], key: 'viewCount' | 'likesCount') => {
-    let total = 0;
-    let reported = 0;
-    for (const book of books) {
-        const count = book[key];
-        if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) continue;
-        total += count;
-        reported++;
-    }
-    return {
-        value: reported && Number.isSafeInteger(total) ? total.toLocaleString() : 'Unavailable',
-        partial: reported > 0 && reported < books.length,
-    };
-};
 
 const isReadingMetric = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -782,6 +767,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     onClose={() => setIsShareOpen(false)}
                     author={authorName === author.name ? author : { ...author, name: authorName }}
                     authorBooks={authorBooks}
+                    authorBooksStatus={booksLoading ? "loading" : booksLoadError ? "error" : "ready"}
                 />
             )}
         </div>
