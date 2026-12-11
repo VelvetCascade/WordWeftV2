@@ -27,7 +27,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const { value: draft, setValue: setDraft } = recovery;
   const restoredCircleId = useRef(recovery.restored ? draft.circleId : null);
 
-  const [query, setQuery] = useState('');
+  const [query, setLookupQuery] = useState('');
   const [attachmentComposition, setAttachmentComposition] = useState<string | null>(null);
   const composingAttachmentQuery = useRef(false);
   const lookupLimit = 100;
@@ -65,6 +65,22 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const [lookupError, setLookupError] = useState('');
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [lookupFailed, setLookupFailed] = useState(false);
+  const [retryingLookup, setRetryingLookup] = useState(false);
+  const lookupRetryButton = useRef<HTMLButtonElement>(null);
+  const lookupEmpty = useRef<HTMLParagraphElement>(null);
+  const lookupRetryStarted = useRef(false);
+  const setQuery = (next: string) => {
+    if (next !== query) setRetryingLookup(false);
+    setLookupQuery(next);
+  };
+  useLayoutEffect(() => {
+    if (!retryingLookup || !lookupRetryStarted.current || lookupLoading) return;
+    lookupRetryStarted.current = false;
+    if (!lookupFailed && document.activeElement === lookupRetryButton.current) {
+      (attachmentOptions()[0] || lookupEmpty.current || attachmentSearch.current)?.focus();
+    }
+    setRetryingLookup(false);
+  }, [retryingLookup, lookupLoading, lookupFailed]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const pollOptionValues = new Set<string>();
   const invalidPollOption = errors.pollOptions ? draft.pollOptions?.findIndex(option => {
@@ -87,6 +103,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [formatHelp, setFormatHelp] = useState<PostType | null>(null);
+  const pendingFormatFocus = useRef<{ type: PostType; trigger: HTMLElement } | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingFormatFocus.current;
+    if (!pending || draft.type !== pending.type) return;
+    pendingFormatFocus.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
+    formRef.current?.querySelector<HTMLButtonElement>(`[data-post-format="${pending.type}"]`)?.focus();
+  }, [draft.type, draft.circleId]);
   const [linkedChoice, setLinkedChoice] = useState<{ choice: AttachmentChoice; type: PostType } | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState('');
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
@@ -158,7 +182,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             });
           } else setLookupError('This story is not available for this format. Choose another published story.');
         }
-      }).catch(err => { if (!controller.signal.aborted) { setLookupError(communityError(err)); setLookupFailed(true); } }).finally(() => { if (!controller.signal.aborted) setLookupLoading(false); });
+      }).catch(err => { if (!controller.signal.aborted) { setLookupError(communityError(err)); setLookupFailed(true); } }).finally(() => { if (!controller.signal.aborted) { lookupRetryStarted.current = true; setLookupLoading(false); } });
     }, query ? 300 : 0);
     return () => { controller.abort(); window.clearTimeout(timeout); };
   }, [query, draft.type, bookId, editing, lookupAttempt, lookupOverLimit]);
@@ -203,7 +227,12 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {draftCircleUnverified && directoryState === 'error' && onRetryDirectory && <button type="button" className="community-button" onClick={onRetryDirectory}>Retry circles</button>}
       </div>}
       {!editing && <><label className="community-field">Circle<select aria-label="Circle" aria-describedby={draftCircleBlocked ? draftCircleNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
-      <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" aria-pressed={draft.type === type} data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={() => { if (!allowed.includes(type)) { setFormatHelp(type); return; } setFormatHelp(null); changeFormat(type); }}>{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p>{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={() => { changeFormat(formatHelp, circle.id); setFormatHelp(null); }}>Use {circle.name}</button>)}</div></div>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
+      <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" data-post-format={type} aria-pressed={draft.type === type} data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={() => { if (!allowed.includes(type)) { setFormatHelp(type); return; } setFormatHelp(null); changeFormat(type); }}>{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p>{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={event => {
+          if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            pendingFormatFocus.current = { type: formatHelp, trigger: event.currentTarget };
+          }
+          changeFormat(formatHelp, circle.id); setFormatHelp(null);
+        }}>Use {circle.name}</button>)}</div></div>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
       <div className="community-field">
         <label htmlFor={titleInputId}>Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}</label>
         <input dir="auto" id={titleInputId} value={draft.title} maxLength={POST_TITLE_LIMIT}
@@ -266,7 +295,17 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {lookupOverLimit > 0 && <p id={lookupLimitId} role="status" className="community-field-error">
           Search is {lookupOverLimit} {lookupOverLimit === 1 ? 'character' : 'characters'} over the {lookupLimit}-character limit.
         </p>}
-        {!lookupOverLimit && lookupLoading && <p role="status">Looking up stories…</p>}{!lookupOverLimit && lookupError && <div className="community-field-error" role="alert"><p>{lookupError}</p>{lookupFailed && <button type="button" className="community-button" onClick={() => setLookupAttempt(value => value + 1)}>Retry story lookup</button>}</div>}
+        {!lookupOverLimit && lookupLoading && <p role="status">Looking up stories…</p>}
+        {!lookupOverLimit && (lookupError || retryingLookup) && <div className="community-field-error">
+          {lookupError && <p role="alert">{lookupError}</p>}
+          {(lookupFailed || retryingLookup) && <button type="button" ref={lookupRetryButton} className="community-button" aria-disabled={retryingLookup || undefined}
+            onClick={() => { if (!retryingLookup) { lookupRetryStarted.current = false; setRetryingLookup(true); setLookupAttempt(value => value + 1); } }}>
+            {retryingLookup ? 'Retrying story lookup…' : 'Retry story lookup'}
+          </button>}
+        </div>}
+        {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <p className="community-muted" role="status">
+          {new Intl.NumberFormat().format(choices.length)} {choices.length === 1 ? 'matching story' : 'matching stories'}
+        </p>}
         {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
           {choices.map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => {
             didChooseInitialAttachment.current = true;
@@ -281,7 +320,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>)}
         </div>}
-        {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted">No eligible published stories found.</p>}
+        {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted" ref={lookupEmpty} tabIndex={-1}>No eligible published stories found.</p>}
         {differingLinkedChoice && <div className="community-publish-audience" role="status">
           <p>This draft still attaches “{draft.attachment?.title}”. You opened it from “{differingLinkedChoice.title}”.</p>
           <button type="button" className="community-button" onClick={() => {
@@ -290,7 +329,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           }}>Use {differingLinkedChoice.title} instead</button>
         </div>}
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); }}>Remove</button></div>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
         {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => (
           <option key={chapter.id} value={chapter.id}>{typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${chapter.index + 1}` : 'Untitled chapter'}</option>
         ))}</select></label>}{errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
