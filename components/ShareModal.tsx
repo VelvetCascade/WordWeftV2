@@ -633,9 +633,9 @@ async function drawQuoteCard(
     };
     if (chapter) {
         drawCredit(chapter.title, 600, 32, 42, t.subtext);
-        drawCredit(`from "${book.title}"`, 500, 28, 38, t.subtext);
+        drawCredit(`from "${publicBookTitle(book)}"`, 500, 28, 38, t.subtext);
     } else {
-        drawCredit(book.title, 600, 34, 42, t.text);
+        drawCredit(publicBookTitle(book), 600, 34, 42, t.text);
     }
     drawCredit(`by ${book.author?.name || 'Unknown Author'}`, 500, 28, 35, t.subtext);
 
@@ -708,8 +708,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             return `"${excerpt}${quoteCharacters.length > 200 ? '...' : ''}" — ${storyTitle} by ${authorName} #WordWeft #BookQuotes`;
         }
         if (chapter) {
-            const chapterIndex = book.chapters.findIndex(c => c.id === chapter.id);
-            return `Reading Chapter ${chapterIndex + 1}: '${chapterTitle}' from '${storyTitle}'. #WordWeft`;
+            const chapterIndex = Array.isArray(book.chapters) ? book.chapters.findIndex(item => item?.id === chapter.id) : -1;
+            return chapterIndex < 0 ? `Reading '${chapterTitle}' from '${storyTitle}'. #WordWeft`
+                : `Reading Chapter ${(chapterIndex + 1).toLocaleString()}: '${chapterTitle}' from '${storyTitle}'. #WordWeft`;
         }
         const stats = [];
         if (Number.isFinite(book.rating) && book.rating > 0 && book.rating <= 5) stats.push(`${book.rating.toLocaleString()} out of ${(5).toLocaleString()} stars`);
@@ -859,7 +860,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             // A closed share dialog must not download a file on a late response.
             if (attempt !== imageExportAttempt.current) return;
             const link = document.createElement('a');
-            link.download = `wordweft-${book.title.replace(/\s+/g, '-').toLowerCase()}-${filenamePrefix}.png`;
+            link.download = `wordweft-${storyTitle.replace(/\s+/g, '-').toLowerCase()}-${filenamePrefix}.png`;
             link.href = dataUrl;
             link.click();
             if (filenamePrefix === 'quote') setImageExportNotice('Quote card download started. Check your browser’s downloads.');
@@ -1068,7 +1069,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                         type="button"
                                         aria-pressed={posterTheme === tk}
                                         onClick={() => setPosterTheme(tk)}
-                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${posterTheme === tk
+                                        className={`inline-flex min-h-11 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${posterTheme === tk
                                             ? 'bg-accent text-white shadow-md scale-105'
                                             : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
                                         }`}
