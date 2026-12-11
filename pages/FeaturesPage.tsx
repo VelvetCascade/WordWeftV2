@@ -1,3 +1,4 @@
+import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, ChevronDown, Pause, PenLine, Play, Search, UserRound } from 'lucide-react';
 import { Footer } from '../components/Footer';
@@ -70,6 +71,7 @@ const SpoilerDemo = () => {
 
 const readerDemoThemes = ['paper', 'sepia', 'night'] as const;
 type ReaderDemoTheme = typeof readerDemoThemes[number];
+const readerDemoThemeLabels: Record<ReaderDemoTheme, string> = { paper: 'Light', sepia: 'Sepia', night: 'Dark' };
 
 const ReaderDemo = () => {
     const [theme, setTheme] = useState<ReaderDemoTheme>(() => {
@@ -80,17 +82,18 @@ const ReaderDemo = () => {
         setTheme(next);
         if (window.location.pathname === '/features') updateHistoryState({ wordWeftFeaturesReadingTheme: next });
     };
-    return <div className="wv-feature-demo wv-reader-demo" data-theme={theme}><div className="wv-demo-topline">Reader demonstration</div><article className="wv-demo-prose"><p className="wv-demo-chapter">Chapter 7 · The revelation</p><h4>A morning in the library</h4><p>The morning sun cast golden rays across the library floor. Elara traced her fingers along the spines of ancient tomes, each one whispering secrets of a forgotten age.</p></article><p id="features-theme-demo-scope" className="wv-demo-hint">This changes only the sample, not your reading settings.</p><div className="wv-demo-choices" role="group" aria-label="Reading theme" aria-describedby="features-theme-demo-scope">{readerDemoThemes.map(value => <button key={value} type="button" aria-pressed={theme === value} onClick={() => chooseTheme(value)}><span className="inline-flex items-center justify-center gap-1.5">{value[0].toUpperCase() + value.slice(1)}<span className="inline-flex w-3.5 shrink-0" aria-hidden="true">{theme === value && <Check size={14} strokeWidth={2.5} />}</span></span></button>)}</div></div>;
+    return <div className="wv-feature-demo wv-reader-demo" data-theme={theme}><div className="wv-demo-topline">Reader demonstration</div><article className="wv-demo-prose"><p className="wv-demo-chapter">Chapter {(7).toLocaleString()} · The revelation</p><h4>A morning in the library</h4><p>The morning sun cast golden rays across the library floor. Elara traced her fingers along the spines of ancient tomes, each one whispering secrets of a forgotten age.</p></article><p id="features-theme-demo-scope" className="wv-demo-hint">This changes only the sample, not your reading settings.</p><div className="wv-demo-choices" role="group" aria-label="Reading theme" aria-describedby="features-theme-demo-scope">{readerDemoThemes.map(value => <button key={value} type="button" aria-pressed={theme === value} onClick={() => chooseTheme(value)}><span className="inline-flex items-center justify-center gap-1.5">{readerDemoThemeLabels[value]}<span className="inline-flex w-3.5 shrink-0" aria-hidden="true">{theme === value && <Check size={14} strokeWidth={2.5} />}</span></span></button>)}</div></div>;
 };
 
 const CharacterDemo = () => {
     const [open, setOpen] = useState(() => readHistoryState().wordWeftFeatureCharacterOpen === true);
+    const mentionButton = useRef<HTMLButtonElement>(null);
     const toggleCharacter = () => {
         const next = !open;
         setOpen(next);
         if (window.location.pathname === '/features') updateHistoryState({ wordWeftFeatureCharacterOpen: next });
     };
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Character demonstration</div><article className="wv-demo-prose"><p>“You can’t be serious,” said <button type="button" className="wv-character-mention inline-flex items-center [@media(pointer:coarse)]:min-h-11" aria-expanded={open} aria-controls="feature-character-card" onClick={toggleCharacter}>Elara Nightshade</button>. The map trembled in her hands.</p></article><div id="feature-character-card" hidden={!open}><div className="wv-character-card"><UserRound size={27} aria-hidden="true" /><div><h4>Elara Nightshade</h4><span>Protagonist</span><p>A scholar turned warrior, searching for the truth behind her family’s history.</p></div></div></div><p className="wv-demo-hint" role="status">{open ? 'Character note open. Select her name again to close it.' : 'Select the character’s name to open the writer’s character note.'}</p></div>;
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Character demonstration</div><article className="wv-demo-prose"><p>“You can’t be serious,” said <button type="button" className="wv-character-mention inline-flex items-center [@media(pointer:coarse)]:min-h-11" aria-expanded={open} aria-controls="feature-character-card" ref={mentionButton} onClick={toggleCharacter}>Elara Nightshade</button>. The map trembled in her hands.</p></article><div id="feature-character-card" hidden={!open}><div className="wv-character-card"><UserRound size={27} aria-hidden="true" /><div><h4>Elara Nightshade</h4><span>Protagonist</span><p>A scholar turned warrior, searching for the truth behind her family’s history.</p><button type="button" className="wv-demo-control min-h-11" onClick={() => { toggleCharacter(); mentionButton.current?.focus({ preventScroll: true }); mentionButton.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }}>Close character note</button></div></div></div><p className="wv-demo-hint" role="status">{open ? 'Character note open. Select her name again to close it.' : 'Select the character’s name to open the writer’s character note.'}</p></div>;
 };
 
 const WorldBuildingDemo = () => {
@@ -104,10 +107,10 @@ const WorldBuildingDemo = () => {
     };
     const content = {
         characters: [['Elara Nightshade', 'Protagonist · Scholar turned warrior'], ['Kael Ironfist', 'Antagonist · The exiled prince'], ['Mira Silverleaf', 'Ally · Elven healer and archivist']],
-        scenes: [['The Crimson Library', 'Act I, Ch. 3 · Beneath the castle'], ['Battle of Windhollow', 'Act II, Ch. 7 · The army clashes at dawn']],
+        scenes: [['The Crimson Library', `Act I, Ch. ${(3).toLocaleString()} · Beneath the castle`], ['Battle of Windhollow', `Act II, Ch. ${(7).toLocaleString()} · The army clashes at dawn`]],
         notes: [['Magic system rules', 'Lore · Three tiers of elemental magic'], ['Timeline of Eldoria', 'Reference · Key historical dates']],
     };
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Story guide demonstration</div><div className="wv-demo-choices" role="group" aria-label="Story guide section">{(['characters', 'scenes', 'notes'] as const).map(value => <button type="button" key={value} aria-pressed={tab === value} onClick={() => chooseTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div><p role="status" aria-atomic="true" className="wv-demo-hint">Showing {content[tab].length.toLocaleString()} {tab}</p><div className="wv-world-list">{content[tab].map(([title, detail]) => <div key={title}><h4>{title}</h4><p>{detail}</p></div>)}</div></div>;
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Story guide demonstration</div><div className="wv-demo-choices" role="group" aria-label="Story guide section">{(['characters', 'scenes', 'notes'] as const).map(value => <button type="button" key={value} aria-pressed={tab === value} aria-controls="features-story-guide-results" onClick={() => chooseTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div><p role="status" aria-atomic="true" className="wv-demo-hint">Showing {content[tab].length.toLocaleString()} {tab}</p><div id="features-story-guide-results" role="region" aria-label={`Sample ${tab}`} className="wv-world-list">{content[tab].map(([title, detail]) => <div key={title}><h4>{title}</h4><p>{detail}</p></div>)}</div></div>;
 };
 
 const SearchDemo = () => {
@@ -130,16 +133,23 @@ const SearchDemo = () => {
     };
     const liveQuery = query.trim();
     const liveQueryTooLong = liveQuery.length > 200;
-    const liveSearchUrl = liveQuery.length >= 2 ? `/search?${new URLSearchParams({ q: liveQuery })}` : '/search';
+    const canOpenLiveQuery = meetsMinimumSearchLength(liveQuery);
+    const liveSearchUrl = canOpenLiveQuery ? `/search?${new URLSearchParams({ q: liveQuery })}` : '/search';
     const examples: [title: string, type: string, author?: string][] = [
         ['Midnight Garden', 'Story', 'Luna Evergreen'],
         ['The Midnight Express', 'Story', 'Jack Thorne'],
         ['Midnight Quill', 'Writer'],
     ];
-    const needle = liveQuery.toLowerCase();
+    const sampleMatchText = (value: string) => value.replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC')).toLocaleLowerCase();
+    const needle = sampleMatchText(liveQuery);
     const matches = needle ? examples.filter(([title, , author]) =>
-        title.toLowerCase().includes(needle) || author?.toLowerCase().includes(needle)) : [];
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><div className="wv-demo-search"><label className="flex min-w-0 flex-1 items-center gap-2"><Search size={18} className="shrink-0" aria-hidden="true" /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} dir="auto" className="text-start" aria-invalid={liveQueryTooLong || undefined} aria-describedby={liveQueryTooLong ? "feature-live-search-limit" : undefined} value={composition ?? query} onCompositionStart={event => {
+        sampleMatchText(title).includes(needle) || (author ? sampleMatchText(author).includes(needle) : false)) : [];
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><div className="wv-demo-search"><label className="flex min-w-0 flex-1 items-center gap-2"><Search size={18} className="shrink-0" aria-hidden="true" /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} dir="auto" className="text-start" aria-invalid={liveQueryTooLong || undefined} aria-describedby={liveQueryTooLong ? "feature-live-search-limit" : undefined} value={composition ?? query} onKeyDown={event => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing && !composing.current && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && query) {
+            event.preventDefault();
+            resetSample('');
+        }
+    }} onCompositionStart={event => {
         composing.current = true;
         setComposition(event.currentTarget.value);
     }} onCompositionEnd={event => {
@@ -153,7 +163,7 @@ const SearchDemo = () => {
     }} placeholder="Try midnight" /></label>{(composition ?? query) && <button type="button" aria-label="Clear sample search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={() => resetSample('')}>Clear</button>}</div>{matches.length > 0 && <p role="status" className="wv-demo-hint">{matches.length.toLocaleString()} sample {matches.length === 1 ? 'match' : 'matches'}</p>}<div className="wv-world-list" aria-live={matches.length ? "off" : "polite"}>{matches.map(([title, type, author]) => <div key={title}><h4>{title}</h4><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No sample results for that term.' : 'Type a title or writer name.'}</p>}</div>{!matches.length && <div className="flex flex-wrap gap-2">{query.trim() && <button type="button" className="wv-demo-control min-h-11" onClick={() => {
         demoInput.current?.focus();
         demoInput.current?.select();
-    }}>Edit sample search</button>}<button type="button" className="wv-demo-control min-h-11" onClick={() => resetSample('midnight')}>Show sample results</button></div>}{composition !== null && <p role="status" className="wv-demo-hint">The sample and live search still use the last completed term while you type.</p>}{liveQueryTooLong ? <p id="feature-live-search-limit" role="status" className="wv-demo-hint">Shorten this to 200 characters or fewer to search WordWeft.</p> : <a className="wv-demo-link" href={liveSearchUrl}>{liveQuery.length >= 2 ? 'Search WordWeft for this term' : 'Open WordWeft search'} <ArrowRight size={15} /></a>}</div>;
+    }}>Edit sample search</button>}<button type="button" className="wv-demo-control min-h-11" onClick={() => resetSample('midnight')}>Show sample results</button></div>}{composition !== null && <p role="status" className="wv-demo-hint">The sample and live search still use the last completed term while you type.</p>}{liveQueryTooLong ? <p id="feature-live-search-limit" role="status" className="wv-demo-hint">Shorten this to 200 characters or fewer to search WordWeft.</p> : <a className="wv-demo-link" href={liveSearchUrl}>{canOpenLiveQuery ? <span className="min-w-0 [overflow-wrap:anywhere]">Search WordWeft for “<bdi dir="auto">{liveQuery}</bdi>”</span> : 'Open WordWeft search'} <ArrowRight size={15} /></a>}</div>;
 };
 
 const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2 id={`feature-${id}-heading`} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
