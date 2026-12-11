@@ -6,16 +6,18 @@ import { canShowCommunityContent, commentVisibilityDelta, communityError, commun
 import { ReportModal } from '../ReportModal';
 import { CommunityAuthor, CommunityEmpty, CommunityError, CommunityLoading, CommunityModal, useCommunitySession } from './CommunityShared';
 
-const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void }> = ({ postId, parentId, onAdded, onCancel, onPendingChange }) => {
+const COMMUNITY_COMMENT_LENGTH = 2000;
+
+const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void; replyDraft?: string; onReplyDraftChange?: (value: string) => void }> = ({ postId, parentId, onAdded, onCancel, onPendingChange, replyDraft = "", onReplyDraftChange }) => {
   const { user, requireAuth } = useCommunitySession();
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(replyDraft);
   const countId = useId();
   const postingId = useId();
   const validationId = useId();
   const [validationError, setValidationError] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const bodyLength = body.trim().length;
-  const overflow = Math.max(bodyLength - 2000, 0);
+  const overflow = Math.max(bodyLength - COMMUNITY_COMMENT_LENGTH, 0);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const pendingSubmit = useRef(false);
@@ -40,17 +42,17 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; onAdded: (comme
           || !Array.isArray(comment.author.badges) || !comment.author.badges.every(badge => typeof badge === 'string')) {
         throw new Error('WordWeft didn’t confirm this comment. Your draft is still here. Check the discussion before trying again.');
       }
-      onAdded(comment); setBody(''); onCancel?.();
+      onAdded(comment); setBody(''); onReplyDraftChange?.(''); onCancel?.();
     } catch (err) { setError(communityError(err)); } finally { pendingSubmit.current = false; setPending(false); onPendingChange?.(false); }
   };
   if (!user) return <button className="community-sign-in-comment community-button" onClick={requireAuth}>Sign in to join the conversation</button>;
   return <form className="community-comment-form" onSubmit={submit} aria-busy={pending}><label className="community-field">{parentId ? 'Your reply' : 'Add your voice'}<textarea dir="auto" ref={field} rows={3} readOnly={pending} aria-invalid={overflow > 0 || !!validationError || undefined} aria-describedby={[countId, pending && postingId, validationError && validationId].filter(Boolean).join(' ')} value={body} onChange={event => {
     const next = event.target.value;
-    setBody(next);
+    setBody(next); onReplyDraftChange?.(next);
     if (validationError && !validateComment(next)) setValidationError('');
-  }} placeholder="Be thoughtful. Be curious. Keep it about the story." /><small id={countId}>
-    {bodyLength.toLocaleString()}/2,000{overflow > 0 && <span className="community-field-error"> · Remove {overflow.toLocaleString()} {overflow === 1 ? 'character' : 'characters'} to post.</span>}
-  </small></label>{validationError && <p id={validationId} role="alert" className="community-error">{validationError}</p>}{pending && <p id={postingId} role="status" className="community-muted">Sending this text. You can edit it again if posting fails.</p>}{error && <p role="alert" className="community-error">{error}</p>}<div className="community-dialog-actions">{onCancel && <button type="button" className="community-button" disabled={pending} onClick={onCancel}>Cancel</button>}<button type="submit" className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-60" disabled={overflow > 0} aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? 'Posting…' : parentId ? 'Post reply' : 'Post comment'}</button></div></form>;
+  }} placeholder="Be thoughtful. Be curious. Keep it about the story." /></label><small id={countId} className="community-muted">
+    {bodyLength.toLocaleString()}/{COMMUNITY_COMMENT_LENGTH.toLocaleString()}{overflow > 0 && <span className="community-field-error"> · Remove {overflow.toLocaleString()} {overflow === 1 ? 'character' : 'characters'} to post.</span>}
+  </small>{validationError && <p id={validationId} role="alert" className="community-error">{validationError}</p>}{pending && <p id={postingId} role="status" className="community-muted">Sending this text. You can edit it again if posting fails.</p>}{error && <p role="alert" className="community-error">{error}</p>}<div className="community-dialog-actions">{onCancel && <button type="button" className="community-button" disabled={pending} onClick={onCancel}>{body.trim() && onReplyDraftChange ? "Keep draft" : "Cancel"}</button>}<button type="submit" className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-60" disabled={overflow > 0} aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? 'Posting…' : parentId ? 'Post reply' : 'Post comment'}</button></div></form>;
 };
 const readLinkedComment = () => {
   const prefix = '#comment-';
@@ -63,6 +65,8 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
   const { user, requireAuth } = useCommunitySession();
   const [reply, setReply] = useState(false);
   const [replyPending, setReplyPending] = useState(false);
+  const [draft, setDraft] = useState<{ viewerId?: string; text: string } | null>(null);
+  const ownDraft = draft?.viewerId === user?.id ? draft?.text || "" : "";
   const replyButton = useRef<HTMLButtonElement>(null);
   const replyComposer = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -126,7 +130,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
     {showContent ? <><CommunityAuthor author={comment.author} date={comment.createdAt} />{!active && <p className="community-moderation-preview">Removed comment · visible to moderators only</p>}<p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{comment.body}</p></> : <p className="community-tombstone">{comment.status === 'DELETED' ? 'This comment was deleted by its author.' : 'This comment was removed by moderation.'}</p>}
     <div className="community-comment-actions">{active && <><button aria-label={comment.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={comment.liked} aria-describedby={likeCountId} disabled={comment.author.id === user?.id} aria-disabled={pending || undefined} aria-busy={pending && pendingLike.current || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={like}><Heart size={14} fill={comment.liked ? 'currentColor' : 'none'} aria-hidden="true" />{formattedLikes ?? '—'}</button><span id={likeCountId} className="sr-only">{formattedLikes === null ? 'Like count unavailable' : `${formattedLikes} ${comment.likeCount === 1 ? 'like' : 'likes'}`}</span>{canReply && <button ref={replyButton} aria-expanded={reply} disabled={pending} aria-disabled={replyPending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={() => { if (!replyPending && requireAuth()) { if (reply) closeReply(); else setReply(true); } }}>Reply</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{comment.author.id !== user?.id && <button onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && comment.status !== 'DELETED' && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
     {error && !action && <p className="community-error" role="alert">{error}</p>}
-    {reply && canReply && <div ref={replyComposer}><CommentForm postId={post.id} parentId={communityReplyTargetId(comment)} onAdded={onAdded} onCancel={closeReply} onPendingChange={setReplyPending} /></div>}
+    {!reply && !!ownDraft.trim() && <p role="status" className="community-muted">Unsent reply kept on this page.</p>}{reply && canReply && <div ref={replyComposer}><CommentForm key={user?.id || "guest"} replyDraft={ownDraft} onReplyDraftChange={text => setDraft({ viewerId: user?.id, text })} postId={post.id} parentId={communityReplyTargetId(comment)} onAdded={onAdded} onCancel={closeReply} onPendingChange={setReplyPending} /></div>}
     <ReportModal isOpen={report} onClose={() => setReport(false)} targetType="COMMUNITY_COMMENT" targetId={comment.id} targetTitle={`Comment by ${comment.author.name}`} />
     {action && <CommunityModal title={`${action === 'DELETE' ? 'Delete' : action === 'REMOVE' ? 'Remove' : 'Restore'} this comment?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirm}><p>{action === 'DELETE' ? 'The comment text will be deleted. Replies remain in the conversation.' : 'This moderation action changes visibility for everyone.'}</p>{action !== 'DELETE' && <><label className="community-field">Reason<textarea value={reason} readOnly={pending} aria-describedby={pending ? pendingReasonId : undefined} maxLength={1000} required={action === 'REMOVE'} onChange={event => setReason(event.target.value)} /></label>{pending && <small id={pendingReasonId} role="status">Sending this reason. You can edit it again if the request fails.</small>}</>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" disabled={pending} className="community-button" onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || action === 'REMOVE' && !reason.trim()}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
   </article>;
