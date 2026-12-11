@@ -490,10 +490,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 };
                                 onRetry();
                             }}>Refresh notifications</button>}
+                            {normalizedSearch && <p className="mt-2 text-sm [overflow-wrap:anywhere]">No matches for <bdi dir="auto">“{searchQuery.trim()}”</bdi> in this view.</p>}
                             {normalizedSearch && !isLoading && <button type="button" className="ww-notification-clear-search min-h-11" onClick={() => {
                                 notificationSearch.current?.focus();
                                 notificationSearch.current?.select();
                             }}>Edit notification search</button>}
+                            {normalizedSearch && activeFilter !== 'ALL' && <button type="button" className="ww-notification-clear-search min-h-11" onClick={() => {
+                                setActiveFilter('ALL');
+                                allFilter.current?.focus({ preventScroll: true });
+                            }}>Search all activity</button>}
                             {(allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={() => {
                                 setActiveFilter('ALL');
                                 allFilter.current?.focus({ preventScroll: true });
@@ -590,6 +595,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         })}</section>)
                     )}
 
+                    {filtered.length > 10 && <button type="button" className="ww-notification-clear-search min-h-11" onClick={() => {
+                        const search = notificationSearch.current;
+                        search?.focus({ preventScroll: true });
+                        search?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    }}>Back to notification search</button>}
                     {/* Load More */}
                     {loadMoreError && !noUnreadToFind && <p id="notification-older-load-error" role="alert" className="border-t border-danger/30 bg-danger/5 px-4 py-3 text-center text-sm text-danger">Older notifications could not be loaded. Your search and filters are unchanged.</p>}
                     {canLoadMoreInView && (
