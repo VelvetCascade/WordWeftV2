@@ -178,9 +178,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return () => { active = false; };
     }, [selectedBookId, refreshKey]);
 
-    const trendAvailable = Array.isArray(analytics.dailyTrend) && analytics.dailyTrend.every(point =>
-        point && typeof point.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(point.date)
-        && Number.isFinite(Date.parse(`${point.date}T00:00:00Z`)) && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views));
+    const trendAvailable = Array.isArray(analytics.dailyTrend) && analytics.dailyTrend.every(point => {
+        if (!point || typeof point.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(point.date)) return false;
+        const day = new Date(`${point.date}T00:00:00Z`);
+        return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === point.date
+            && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views);
+    });
     const trend = useMemo(() => trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [], [analytics.dailyTrend, trendAvailable]);
     const trendSpansYears = trend[0]?.date.slice(0, 4) !== trend[trend.length - 1]?.date.slice(0, 4);
     const funnelAvailable = Array.isArray(analytics.chapterFunnel) && analytics.chapterFunnel.every(row => row && typeof row.bookId === 'string' && typeof row.chapterId === 'string');
