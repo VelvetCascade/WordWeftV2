@@ -90,14 +90,13 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
                         }}
                         onMouseEnter={() => { if (!disabled) setHoverRating(starValue); }}
                         className="ww-review-star-button rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                        aria-label={`Rate ${starValue} out of 5 stars`}
+                        aria-label={`Rate ${starValue.toLocaleString()} out of ${(5).toLocaleString()} stars`}
                         aria-checked={rating === starValue}
                     >
                         <StarIcon className={`w-6 h-6 transition-colors ${starValue <= ((!disabled && hoverRating) || rating) ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
                     </button>
                 );
             })}
-            {rating > 0 && <span className="ml-2 text-sm text-text-body dark:text-dark-text-body" aria-live="polite">{rating} of 5 stars</span>}
         </div>
     );
 };
@@ -262,15 +261,24 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                 onClick={() => { setAreRepliesExpanded(!areRepliesExpanded); rememberExpanded(review.id, !areRepliesExpanded); }}
                                 className="text-sm font-semibold text-accent hover:underline transition-colors"
                             >
-                                {areRepliesExpanded ? 'Hide' : 'Show'} {repliesCount} {repliesCount === 1 ? 'reply' : 'replies'}
+                                {areRepliesExpanded ? 'Hide' : 'Show'} {repliesCount.toLocaleString()} {repliesCount === 1 ? 'reply' : 'replies'}
                             </button>
                         )}
                     </div>
 
+                    {!isReplying && !!replyContent.trim() && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsent reply kept on this page.</p>}
+
                     {replyPosted && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Reply posted.</p>}
 
                     {isReplying && (
-                        <form id={`${repliesId}-composer`} onSubmit={handleSubmitReply} className="mt-4 animate-slide-in-bottom">
+                        <form id={`${repliesId}-composer`} onKeyDown={event => {
+                            if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isReplySending) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setReplyError('');
+                            setIsReplying(false);
+                            replyTrigger.current?.focus({ preventScroll: true });
+                        }} onSubmit={handleSubmitReply} className="mt-4 animate-slide-in-bottom">
                             <div className="flex gap-3">
                                 <span aria-hidden="true" className="hidden h-8 w-8 shrink-0 sm:inline-grid"><ResilientImage src={currentUser?.avatarUrl} fallbackLabel={currentUser?.name || "Reader"} alt="" className="h-8 w-8 rounded-full" loading="eager" /></span>
                                 <div className="flex-1">
@@ -1360,7 +1368,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     {updatedReviewReceipt?.bookId === bookId && updatedReviewReceipt.reviewerId === currentUser?.id && updatedReviewReceipt.reviewId === currentUserReview.id && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Your review was updated.</p>}
                                     {currentUserReview.replies && currentUserReview.replies.length > 0 && (
                                         <details className="ww-story-own-review-replies">
-                                            <summary>{currentUserReview.replies.length} {currentUserReview.replies.length === 1 ? 'reply' : 'replies'} to your review</summary>
+                                            <summary>{currentUserReview.replies.length.toLocaleString()} {currentUserReview.replies.length === 1 ? 'reply' : 'replies'} to your review</summary>
                                             <ReviewReplies replies={currentUserReview.replies} />
                                         </details>
                                     )}
@@ -1389,7 +1397,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 {/* More from author */}
                 {recommendationAuthorId && (authorBooks.length > 0 || authorBooksStatus !== 'idle' || retriedAuthorBooksScope === bookAccessKey) && (
                     <section ref={otherStoriesShelf} className="ww-more-from-author max-w-6xl mx-auto">
-                        <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {storyAuthorName || 'this writer'}</h3>
+                        <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {storyAuthorName ? <bdi dir="auto">{storyAuthorName}</bdi> : 'this writer'}</h3>
                         {authorBooksStatus === 'loading' && <p role="status">Loading more stories…</p>}
                         {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p>More stories from this author could not be loaded.</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" onClick={event => {
                             authorRetryDestination.current = event.detail === 0 && document.activeElement === event.currentTarget
