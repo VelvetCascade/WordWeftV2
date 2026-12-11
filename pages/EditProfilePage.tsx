@@ -522,6 +522,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               fallbackUrl="/logo.svg"
               label=""
               className="ww-settings-upload"
+              disclosePreviewFailure
               cropContextLabel="profile photo"
               aspectRatio={1}
               cropShape="circle"
