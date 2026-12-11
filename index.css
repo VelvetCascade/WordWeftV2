@@ -10595,8 +10595,8 @@ body {
 .writer-qs-next > div > span { color: #e4bda9; }
 .writer-qs-next h4 { margin: 6px 0 4px; color: #fff8f3; font-family: 'WordWeft Serif', serif; font-size: 1.38rem; font-weight: 650; line-height: 1.05; }
 .writer-qs-next p { color: rgba(255,248,243,0.66); font-family: 'Rubik', sans-serif; font-size: 0.63rem; line-height: 1.55; }
-.writer-qs-next > button { grid-column: 1 / -1; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 5px; padding: 0 13px; color: var(--ww-brand-strong); background: #fff9f5; border-radius: 11px; font-family: 'Rubik', sans-serif; font-size: 0.65rem; font-weight: 800; }
-.writer-qs-next > button svg { width: 15px; height: 15px; }
+.writer-qs-next > :is(button, .writer-qs-next-link) { grid-column: 1 / -1; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 5px; padding: 0 13px; color: var(--ww-brand-strong); background: #fff9f5; border-radius: 11px; font-family: 'Rubik', sans-serif; font-size: 0.65rem; font-weight: 800; }
+.writer-qs-next > :is(button, .writer-qs-next-link) svg { width: 15px; height: 15px; }
 
 .writer-qs-celebration-icon { width: 42px; height: 42px; color: #6e8c61; }
 .writer-qs-celebration h3 { color: var(--ww-ink) !important; font-family: 'WordWeft Serif', serif !important; font-size: 2rem !important; }
@@ -10654,7 +10654,7 @@ body {
     .ww-auth-story-points { display: none; }
     .writer-qs-body { grid-template-columns: 1fr; }
     .writer-qs-next { grid-template-columns: auto 1fr auto; align-items: center; }
-    .writer-qs-next > button { grid-column: auto; min-width: 142px; margin-top: 0; }
+    .writer-qs-next > :is(button, .writer-qs-next-link) { grid-column: auto; min-width: 142px; margin-top: 0; }
 }
 
 @media (max-width: 780px) {
@@ -10718,7 +10718,7 @@ body {
     .writer-qs-rail { display: flex; margin-inline: -4px; padding: 0 4px 8px; overflow-x: auto; }
     .writer-qs-milestone { flex: 0 0 104px; }
     .writer-qs-next { grid-template-columns: auto 1fr; }
-    .writer-qs-next > button { grid-column: 1 / -1; width: 100%; }
+    .writer-qs-next > :is(button, .writer-qs-next-link) { grid-column: 1 / -1; width: 100%; }
     .ww-auth-form-shell { justify-content: flex-start; padding-inline: 20px; padding-top: max(20px, env(safe-area-inset-top)); }
     .ww-auth-mobile-logo { width: 56px; height: 56px; margin-bottom: 14px !important; }
     .ww-auth-mobile-logo svg { width: 56px !important; height: 56px !important; }
