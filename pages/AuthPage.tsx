@@ -53,6 +53,15 @@ const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> =
     );
 };
 
+// Keep the same six decimal values regardless of the keyboard's digit script.
+const verificationDigits = (value: string) =>
+    (value.match(/\p{Decimal_Number}/gu) ?? []).slice(0, 6).map(digit => {
+        const point = digit.codePointAt(0)!;
+        let first = point;
+        while (first > 0 && /\p{Decimal_Number}/u.test(String.fromCodePoint(first - 1))) first -= 1;
+        return String((point - first) % 10);
+    }).join('');
+
 const InputField: React.FC<{
     id: string;
     label: string;
@@ -748,7 +757,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         value={otp}
                                         onChange={(e) => {
                                             // Strip code separators before applying the six-digit limit.
-                                            const val = e.target.value.replace(/\D/g, '').substring(0, 6);
+                                            const val = verificationDigits(e.target.value);
                                             setOtp(val);
                                         }}
                                         required={true}
