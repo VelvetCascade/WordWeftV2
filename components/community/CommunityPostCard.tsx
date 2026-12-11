@@ -1,3 +1,4 @@
+import { manuscriptPlainText } from '../../utils/manuscriptText';
 import { releaseRatingLabel } from '../../utils/publishing';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Heart, Bookmark, MessageCircle, MoreHorizontal, Pin, LockKeyhole, BookOpen, ArrowUpRight, ShieldAlert, Share2, Check } from 'lucide-react';
@@ -11,6 +12,10 @@ import { ResilientImage } from '../ResilientImage';
 import { bookPath, chapterPath } from '../../seo/metadata.mjs';
 
 const pollPercentage = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
+const communityCardLabel = (value: unknown) => typeof value === 'string'
+  ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
+  : '';
+
 const pollCountLabel = (value: number) => `${value.toLocaleString()} ${value === 1 ? 'vote' : 'votes'}`;
 
 export const communityWarningKey = (warnings: unknown) => JSON.stringify([...new Set(communityVisibleWarnings(warnings))].sort());
@@ -22,9 +27,9 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const attachedChapterUnavailable = !!post.attachment?.chapterId
     && post.attachment.chapterIndex === null && post.attachment.chapterTitle === null;
   const attachedChapterIndex = readCommunityCount(post.attachment?.chapterIndex);
-  const rawChapterTitle = post.attachment?.chapterTitle;
-  const attachedChapterLabel = typeof rawChapterTitle === 'string' && rawChapterTitle.trim()
-    ? rawChapterTitle
+  const storedChapterLabel = communityCardLabel(post.attachment?.chapterTitle);
+  const attachedChapterLabel = storedChapterLabel
+    ? storedChapterLabel
     : post.attachment?.chapterId && !attachedChapterUnavailable && typeof attachedChapterIndex === 'number'
       && Number.isSafeInteger(attachedChapterIndex) && attachedChapterIndex >= 0
       ? `Chapter ${(attachedChapterIndex + 1).toLocaleString()}` : null;
@@ -70,8 +75,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const rawPinned: unknown = post.pinned;
   const postPinned = rawPinned === true || rawPinned === 'true';
   const own = !!user?.id && post.author?.id === user.id;
-  const authorName = typeof post.author?.name === 'string' && post.author.name.trim() ? post.author.name.trim() : '';
-  const postTitle = typeof post.title === 'string' ? post.title.trim() : '';
+  const authorName = communityCardLabel(post.author?.name);
+  const postTitle = communityCardLabel(post.title);
   const readableBody = typeof post.body === 'string'
     ? (post.body.trim() ? post.body : !post.attachment && post.type === 'UPDATE' ? 'Post text unavailable.' : '')
     : post.body == null && (post.attachment || post.type !== 'UPDATE') ? '' : 'Post text unavailable.';
@@ -225,6 +230,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const totalVotes = readCommunityCount(post.voteCount);
   const optionVoteSum = readablePollOptions.reduce((sum, option) =>
     sum + (conflictingOptionIds.has(option.id) ? 0 : optionCounts.get(option.id) ?? 0), 0);
+  const currentVoteLabel = readablePollOptions.find(option => option.id === post.votedOptionId)?.text;
   const mismatchedVoteTotal = totalVotes !== null && optionVoteSum > totalVotes;
   const incompletePollOptions = !Array.isArray(post.pollOptions) || readablePollOptions.length < post.pollOptions.length;
   const attachedBookId = typeof post.attachment?.bookId === 'string' && post.attachment.bookId.trim() ? post.attachment.bookId.trim() : null;
@@ -237,7 +243,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
   const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
   return <article className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>
-    <header className="community-post-header"><CommunityAuthor author={post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
+    <header className="community-post-header"><CommunityAuthor author={post.author && authorName ? { ...post.author, name: authorName } : post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
       if (event.key !== 'Escape' || !menuOpen || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
       event.stopPropagation();
@@ -287,7 +293,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
             <strong>{percentageLabel === null ? <small>{optionCount === null ? 'Votes unavailable' : pollCountLabel(optionCount)}</small>
               : <>{percentageLabel} <small>({optionCount?.toLocaleString()})</small></>}</strong>
           </div> : <button key={option.id} className="community-poll-option aria-disabled:opacity-70" disabled={own || postLocked || (pending && pendingVoteId !== option.id)} aria-disabled={pendingVoteId === option.id || undefined} aria-busy={pendingVoteId === option.id || undefined} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}><bdi dir="auto">{option.text}</bdi></button>;
-        })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{readCommunityCount(post.voteCount) !== null ? pollCountLabel(readCommunityCount(post.voteCount)!) : 'Vote total unavailable'}{post.votedOptionId ? <> · Your vote: <bdi dir="auto">{readablePollOptions.find(option => option.id === post.votedOptionId)?.text || 'Recorded'}</bdi></> : ' · Results'}{postLocked && ' · Voting is closed'}</> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
+        })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{mismatchedVoteTotal ? 'Vote total unconfirmed' : totalVotes !== null ? pollCountLabel(totalVotes) : 'Vote total unavailable'}{post.votedOptionId ? currentVoteLabel ? <> · Your vote: <bdi dir="auto">{currentVoteLabel}</bdi></> : ' · Your vote is recorded. The chosen option is unavailable.' : ' · Results'}{postLocked && ' · Voting is closed'}</> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
       {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? event => {
         if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
