@@ -450,7 +450,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
                         setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
                         const stories = knownEventStories(event);
-                        const shownStories = stories ?? (Array.isArray(event.stories) ? event.stories.filter(hasEventStoryId) : []);
+                        const storyIds = new Set<string>();
+                        const shownStories = (stories ?? (Array.isArray(event.stories) ? event.stories.filter(hasEventStoryId) : [])).filter(story => {
+                            if (storyIds.has(story.bookId)) return false;
+                            storyIds.add(story.bookId);
+                            return true;
+                        });
                         const submittedIds = new Set(stories?.map(story => story.bookId));
                         const eligible = eligibleBooks(event);
                         const matchingDrafts = writtenBooks.filter(book => book.publicationStatus === 'draft' && matchesEventGenre(book, event));
