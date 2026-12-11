@@ -62,6 +62,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [notePasteWarning, setNotePasteWarning] = useState(false);
     const contentNoteLimit = 1000;
     const [titlePasteWarning, setTitlePasteWarning] = useState(false);
+    const titleInput = useRef<HTMLInputElement>(null);
+    const titleOverLimit = title.length > STORY_TITLE_LIMIT;
     const [customFormatError, setCustomFormatError] = useState(false);
     const customFormatInput = useRef<HTMLInputElement>(null);
     const summaryInput = useRef<HTMLInputElement>(null);
@@ -90,7 +92,13 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                 if (!active) return;
                 const usable = fetchedGenres.filter(genre => typeof genre === 'string' && genre.trim());
                 if (fetchedGenres.length > 0 && !usable.length) throw new Error('Genres unavailable');
-                setAllGenres(usable);
+                const seen = new Set<string>();
+                setAllGenres(usable.map(genre => genre.trim()).filter(genre => {
+                    const key = genre.normalize('NFC').toLowerCase();
+                    if (seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                }));
                 setGenresIncomplete(usable.length !== fetchedGenres.length);
             })
             .catch(() => { if (active) setGenresError('Genres could not load. You can also add them from story details later.'); })
@@ -130,12 +138,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         return () => { if (activeCreateView.current === view) activeCreateView.current = null; };
     }, [currentUser.id]);
 
+    const [showAllTagPreviews, setShowAllTagPreviews] = useState(false);
     const parsedTags = tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (isSubmittingRef.current || isCoverUploading) return;
         setSubmitError('');
         if (!title.trim()) { setSubmitError('Give your story a title.'); return; }
+        if (titleOverLimit) { titleInput.current?.focus(); return; }
         if (category === 'Other' && !customCategory.trim()) {
             setCustomFormatError(true);
             const field = customFormatInput.current;
@@ -239,8 +249,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <div><h2>Story essentials</h2><p>The title and promise readers see first.</p></div>
                             </div>
                             <div className="ww-create-field">
-                                <label htmlFor="title">Story title</label>
-                                <input type="text" id="title" dir="auto" value={title} maxLength={STORY_TITLE_LIMIT} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(false); setTitle(event.target.value); }} onPaste={event => {
+                                <label htmlFor="title">Story title <small aria-hidden="true">(required)</small></label>
+                                <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-invalid={titleOverLimit || undefined} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(false); setTitle(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
                                     const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
@@ -248,7 +258,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     setTitlePasteWarning(exceeds);
                                     if (exceeds) event.preventDefault();
                                 }} required placeholder="The Last Sky-Sailor" autoFocus />
-                                <p id="create-story-title-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters</p>
+                                <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Shorten your title before saving.</span>}</p>
                                 {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
                             </div>
                             <div className="ww-create-field">
@@ -337,10 +347,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.preventDefault();
                             }} onChange={event => setTags(event.target.value)} placeholder="Homecoming, family, slow burn" />
                             <small id="story-tags-help">Separate tags with commas. Use Save as draft when you’re ready.</small>
-                            {parsedTags.length > 0 && <ul aria-label="Tag preview" className="mt-2 flex flex-wrap gap-2">
-                                {parsedTags.slice(0, 8).map((tag, index) => <li key={index} className="max-w-full rounded-full border border-current px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}
-                                {parsedTags.length > 8 && <li className="px-2 py-1 text-xs">+{(parsedTags.length - 8).toLocaleString()} more</li>}
-                            </ul>}{!parsedTags.length && selectedGenres.length > 0 && <small>Your selected genres will be used as tags if you leave this blank.</small>}</div>
+                            {parsedTags.length > 0 && <ul id="create-story-tag-preview" aria-label="Tag preview" className="mt-2 flex flex-wrap gap-2">
+                                {(showAllTagPreviews ? parsedTags : parsedTags.slice(0, 8)).map((tag, index) => <li key={index} className="max-w-full rounded-full border border-current px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}
+                            </ul>}{parsedTags.length > 8 && <button type="button" aria-expanded={showAllTagPreviews} aria-controls="create-story-tag-preview" onClick={() => setShowAllTagPreviews(value => !value)} className="mt-1 min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{showAllTagPreviews ? 'Show fewer tags' : `Show all ${parsedTags.length.toLocaleString()} tags`}</button>}{!parsedTags.length && selectedGenres.length > 0 && <small>Your selected genres will be used as tags if you leave this blank.</small>}</div>
                         </section>
 
                         <section className="ww-create-section">
@@ -437,8 +446,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 )}
                             </p>
                         )}
-                        <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>Cancel</button>
-                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" disabled={!title.trim() || isCoverUploading} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
+                        <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>{recovery.dirty && recovery.location !== "none" ? "Keep draft and leave" : "Cancel"}</button>
+                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>
                     </footer>
