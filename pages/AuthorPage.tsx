@@ -340,7 +340,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const hasSocials = Boolean(twitterLink || instagramLink || threadsLink);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
     const showReadingActivity = !!publicStats && (publicStats.booksRead > 0 || publicStats.totalWordsRead > 0);
-    const hasAboutContent = author.bio || joinDate || profileLocation || website || hasSocials || hasFavoriteGenres || showReadingActivity;
+    const hasAuthorBio = typeof author.bio === "string" && !!author.bio.trim();
+    const interestLabels: Record<string, string> = { READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' };
+    const visibleCommunityInterests = Array.isArray(author.communityInterests)
+        ? [...new Set(author.communityInterests)].filter(interest => Object.hasOwn(interestLabels, interest))
+        : [];
+    const hasAboutContent = hasAuthorBio || joinDate || profileLocation || website || hasSocials || hasFavoriteGenres || showReadingActivity;
     const selectedTab = activeTab === 'about' && !hasAboutContent ? 'published' : activeTab;
     const authorTabs: Array<{ key: typeof activeTab; label: string }> = [
         { key: 'published', label: 'Stories' }, { key: 'posts', label: 'Activity' },
@@ -391,14 +396,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Profile Info */}
                         <div className="ww-author-info flex-1 text-center md:text-left min-w-0">
                             <p className="ww-author-eyebrow">{listedBooks.length ? 'Writer profile' : 'Public profile'}</p>
-                            {(knownCommunityBadges(author.communityBadges).length || author.communityInterests?.length) ? <div className="community-author-identity">{knownCommunityBadges(author.communityBadges).map(badge => <span key={badge}>{badge === 'VERIFIED_CREATOR' ? 'Verified creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial staff' : 'Community moderator'}</span>)}{author.communityInterests?.map(interest => <span key={interest}>{({ READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' })[interest]}</span>)}</div> : null}
+                            {(knownCommunityBadges(author.communityBadges).length || visibleCommunityInterests.length) ? <div className="community-author-identity">{knownCommunityBadges(author.communityBadges).map(badge => <span key={badge}>{badge === 'VERIFIED_CREATOR' ? 'Verified creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial staff' : 'Community moderator'}</span>)}{visibleCommunityInterests.map(interest => <span key={interest}>{interestLabels[interest]}</span>)}</div> : null}
                             <div className="ww-author-title-row flex flex-col md:flex-row items-center md:items-start gap-4 mb-3">
                                 <h1 id="author-profile-name" dir="auto" ref={authorResultHeading} tabIndex={-1} className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                                     {author.name}
                                 </h1>
                                 {isOwnProfile ? <a href="/edit-profile" className="ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl transition-all">Edit profile</a> : <button
                                     onClick={handleFollowToggle}
-                                    aria-describedby="author-profile-name"
+                                    aria-describedby={followError ? "author-profile-name author-follow-error" : "author-profile-name"}
                                     aria-disabled={isFollowLoading || undefined}
                                     aria-busy={isFollowLoading}
                                     className={`ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 transition-all transform active:scale-95 flex-shrink-0 aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
@@ -421,17 +426,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     onClick={() => setIsShareOpen(true)}
                                     className="ww-author-share-action p-2.5 rounded-full border border-gray-200 dark:border-dark-border hover:border-accent hover:text-accent text-gray-500 dark:text-gray-400 transition-colors flex-shrink-0"
                                     title="Share portfolio"
-                                    aria-label="Share author portfolio"
+                                    aria-label="Share author portfolio" aria-describedby="author-profile-name"
                                 >
                                     <ShareIcon className="w-5 h-5" />
                                     <span>Share</span>
                                 </button>
                                 {!isOwnProfile && <button onClick={() => currentUser ? setIsReportOpen(true) : onSignIn()} className="px-3 py-2.5 rounded-full text-xs font-semibold text-gray-500 hover:text-danger" title="Report profile">Report</button>}
                             </div>
-                            {followError && <p role="alert" className="mb-3 text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>}
+                            {followError && <p id="author-follow-error" role="alert" className="mb-3 text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>}
 
                             {/* Bio */}
-                            {author.bio && (
+                            {hasAuthorBio && (
                                 <p dir="auto" className="text-text-body dark:text-dark-text-body max-w-2xl text-lg leading-relaxed mb-4 whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
                                     {author.bio}
                                 </p>
@@ -469,7 +474,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
                             {/* Social links */}
                             {hasSocials && (
-                                <div className="flex items-center justify-center md:justify-start gap-3 mt-4">
+                                <div role="group" aria-label="Author social profiles" className="flex items-center justify-center md:justify-start gap-3 mt-4">
                                     {twitterLink && (
                                         <a href={twitterLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X" aria-label="X profile (opens in a new tab)">
                                             <TwitterIcon className="w-5 h-5" />
@@ -620,7 +625,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 {selectedTab === 'about' && (
                     <div className="max-w-3xl mx-auto space-y-8">
                         {/* Bio Section */}
-                        {author.bio && (
+                        {hasAuthorBio && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About <bdi dir="auto">{author.name}</bdi></span>
