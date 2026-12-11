@@ -7,8 +7,16 @@ import type { Author } from '../types';
 import { XMarkIcon, UserCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
 import { ResilientImage } from './ResilientImage';
+import { plainText } from '../seo/metadata.mjs';
+
+const connectionBioText = (value: unknown) => {
+    if (typeof value !== 'string') return '';
+    return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(value)
+        ? plainText(value.replace(/<\/?(?:strong|em|b|i|u|span|a|mark|small|s|code)\b[^>]*>/giu, '')) : value;
+};
 
 interface ConnectionsModalProps {
+    dialogId?: string;
     isOpen: boolean;
     onClose: () => void;
     title: string;
@@ -22,7 +30,7 @@ interface ConnectionsModalProps {
     resumeVisit?: { targetId: string; query: string; keyboard: boolean };
 }
 
-export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, subjectName, userId, type, viewerId, onOwnUnfollow, onOpenProfile, resumeVisit, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, isOpen, onClose, title, subjectName, userId, type, viewerId, onOwnUnfollow, onOpenProfile, resumeVisit, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
     const listScope = JSON.stringify([userId, type, viewerId ?? null]);
     const [loadedScope, setLoadedScope] = useState<string | null>(null);
@@ -159,12 +167,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
         if (!viewerId) { onClose(); onSignIn(); return; }
         if (user.id === viewerId || followRequests.current.has(user.id)) return;
         followRequests.current.add(user.id);
-        const nextFollowing = !user.isFollowing;
+        const wasFollowing = user.isFollowing === true;
+        const nextFollowing = !wasFollowing;
         setFollowErrors(previous => ({ ...previous, [user.id]: '' }));
         setNotice(null);
         setPendingUsers(previous => new Set(previous).add(user.id));
         try {
-            const confirmed = user.isFollowing ? await api.unfollowUser(user.id) : await api.followUser(user.id);
+            const confirmed = wasFollowing ? await api.unfollowUser(user.id) : await api.followUser(user.id);
             if (confirmed?.id !== user.id || confirmed.isFollowing !== nextFollowing) {
                 throw new Error('WordWeft didn’t confirm the change. Check this person’s follow status before trying again.');
             }
@@ -206,6 +215,18 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     const searchableName = (value: string) => value.trim().replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize("NFKC")).toLocaleLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
     const normalizedQuery = searchableName(connectionQuery);
     const visibleUsers = normalizedQuery ? users.filter(user => searchableName(user.name ?? "").includes(normalizedQuery)) : users;
+    const sameNameConnections = new Map<string, string[]>();
+    for (const user of users) {
+        const name = searchableName(user.name ?? '');
+        const group = sameNameConnections.get(name);
+        if (group) group.push(user.id);
+        else sameNameConnections.set(name, [user.id]);
+    }
+    const duplicatePositions = new Map<string, number>();
+    for (const group of sameNameConnections.values()) {
+        if (group.length > 1) group.forEach((id, index) => duplicatePositions.set(id, index + 1));
+    }
+    const connectionPosition = (user: Author) => duplicatePositions.get(user.id) ?? 0;
     const isOwnList = !!viewerId && viewerId === userId;
     const emptyMessage = type === 'followers'
         ? (isOwnList ? 'No followers yet. Your people will find you.' : 'No followers to show for this profile.')
@@ -213,7 +234,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
 
     return (
         <div className="account-v2-dialog fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose}>
-            <div ref={dialogRef} tabIndex={-1} className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-labelledby="connections-modal-title" aria-describedby={subjectName && !isOwnList ? "connections-modal-owner" : undefined} onClick={event => event.stopPropagation()}>
+            <div ref={dialogRef} id={dialogId} tabIndex={-1} className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-labelledby="connections-modal-title" aria-describedby={subjectName && !isOwnList ? "connections-modal-owner" : undefined} onClick={event => event.stopPropagation()}>
                 <div className="p-4 border-b border-gray-100 dark:border-dark-border flex justify-between items-center">
                     <div className="min-w-0"><h3 id="connections-modal-title" tabIndex={-1} data-dialog-focus className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h3>{subjectName && !isOwnList && <p id="connections-modal-owner" className="text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{type === "followers" ? "People following " : "People followed by "}<bdi dir="auto">{subjectName}</bdi></p>}</div>
                     <button type="button" onClick={onClose} aria-label="Close connections" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
@@ -279,7 +300,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     {showLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
                     ) : error ? (
-                        <div className="p-8 text-center" role="alert"><p id="connections-load-error" className="text-sm text-danger [overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby="connections-load-error" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
+                        <div className="p-8 text-center" role="alert"><p id="connections-load-error" dir="auto" className="text-sm text-danger [overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby="connections-load-error" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
                             retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
                             setRetry(value => value + 1);
                         }}>Try again</button></div>
@@ -312,8 +333,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                     }}>
                                         <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />
                                         <div className="min-w-0">
-                                            <h4 id={`${connectionNamePrefix}-${encodeURIComponent(user.id)}`} dir="auto" className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}</h4>
-                                            {user.bio && <p dir="auto" className="text-xs text-gray-500 line-clamp-2 max-w-[150px] [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{user.bio}</p>}
+                                            <h4 id={`${connectionNamePrefix}-${encodeURIComponent(user.id)}`} dir="auto" className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}{connectionPosition(user) > 0 && <small className="ml-1 font-normal"> · Profile {connectionPosition(user).toLocaleString()}</small>}</h4>
+                                            {connectionBioText(user.bio).trim() && <p dir="auto" className="text-xs text-gray-500 line-clamp-2 max-w-[150px] [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{connectionBioText(user.bio)}</p>}
                                         </div>
                                     </a>
                                     {user.id !== viewerId && <button
@@ -323,17 +344,17 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         aria-pressed={viewerId ? user.isFollowing === true : undefined}
                                         aria-disabled={pendingUsers.has(user.id) || undefined}
                                         aria-busy={pendingUsers.has(user.id)}
-                                        aria-describedby={`${connectionNamePrefix}-${encodeURIComponent(user.id)}${followErrors[user.id] ? ` follow-error-${user.id}` : ""}`}
+                                        aria-describedby={`${connectionNamePrefix}-${encodeURIComponent(user.id)}${followErrors[user.id] ? ` ${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}` : ""}`}
                                         className={`min-h-11 max-w-[40%] px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait ${
-                                            user.isFollowing
+                                            user.isFollowing === true
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
                                             : 'bg-accent text-white hover:bg-primary'
                                         }`}
                                     >
-                                        {pendingUsers.has(user.id) ? 'Updating…' : user.isFollowing ? 'Following' : viewerId ? 'Follow' : 'Sign in to follow'}
+                                        {pendingUsers.has(user.id) ? 'Updating…' : user.isFollowing === true ? 'Following' : viewerId ? 'Follow' : 'Sign in to follow'}
                                     </button>}
                                 </div>
-                                {followErrors[user.id] && <p id={`follow-error-${user.id}`} role="alert" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{followErrors[user.id]}</p>}
+                                {followErrors[user.id] && <p id={`${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}`} role="alert" dir="auto" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{followErrors[user.id]}</p>}
                                 </div>
                             ))}
                         </div>
