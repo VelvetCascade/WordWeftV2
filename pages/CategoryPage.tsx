@@ -120,6 +120,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
+  const openSortAtEnd = useRef(false);
   const allGenresRadioRef = useRef<HTMLInputElement>(null);
   const sidebarGenreSearchRef = useRef<HTMLInputElement>(null);
   const draftGenreSearchRef = useRef<HTMLInputElement>(null);
@@ -321,7 +322,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   };
 
   useEffect(() => {
-    if (isSortOpen) sortDropdownRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus({ preventScroll: true });
+    if (!isSortOpen) return;
+    const choices = sortDropdownRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]');
+    if (openSortAtEnd.current) choices?.[choices.length - 1]?.focus({ preventScroll: true });
+    else sortDropdownRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus({ preventScroll: true });
+    openSortAtEnd.current = false;
   }, [isSortOpen]);
 
   const handleSortMenuKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -419,10 +424,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const hasDraftFilterChanges = draftSort !== sortOption || draftGenre[0] !== selectedGenres[0];
   const filterDrawer = (
     <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setIsFilterOpen(false)}>
-      <div className="absolute bottom-0 left-0 right-0 ww-catalog-filter-sheet max-h-[85dvh] overflow-y-auto bg-white dark:bg-dark-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={e => e.stopPropagation()} ref={filterRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="mobile-filter-heading">
+      <div className="absolute bottom-0 left-0 right-0 ww-catalog-filter-sheet max-h-[85dvh] overflow-y-auto bg-white dark:bg-dark-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={e => e.stopPropagation()} ref={filterRef} tabIndex={-1} id="browse-mobile-filters" role="dialog" aria-modal="true" aria-labelledby="mobile-filter-heading">
         <div className="flex justify-between items-center mb-4">
           <h3 id="mobile-filter-heading" className="font-sans text-xl font-bold dark:text-dark-text-rich">Filters</h3>
-          <button type="button" aria-label="Close filters" onClick={() => setIsFilterOpen(false)}><XMarkIcon className="w-6 h-6 dark:text-dark-text-body" /></button>
+          <button type="button" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 focus-visible:outline focus-visible:outline-2" aria-label="Close filters" onClick={() => setIsFilterOpen(false)}><span className="text-sm font-semibold">Close</span><XMarkIcon className="h-5 w-5 dark:text-dark-text-body" aria-hidden="true" /></button>
         </div>
         <div>
           <h4 className="font-sans font-semibold mb-3 dark:text-dark-text-rich">Genres</h4>
@@ -482,7 +487,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         <div className="ww-library-discovery">
           <form onSubmit={handleLibrarySearch} className="ww-library-search">
             <SearchIcon className="w-5 h-5" />
-            <input ref={librarySearchInput} value={libraryQuery} enterKeyHint="search" aria-invalid={!!librarySearchError || undefined}
+            <input ref={librarySearchInput} dir="auto" value={libraryQuery} enterKeyHint="search" aria-invalid={!!librarySearchError || undefined}
               onCompositionStart={() => { composingLibrarySearch.current = true; }}
               onCompositionEnd={() => { composingLibrarySearch.current = false; }}
               onKeyDown={event => {
@@ -494,7 +499,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
               onChange={event => { setLibraryQuery(event.target.value); setLibrarySearchError(''); }} placeholder="Search stories" aria-label="Search the library" aria-describedby={librarySearchError ? 'catalog-search-hint catalog-search-fields' : 'catalog-search-fields'} />
             <button type="submit">Search</button>
           </form>
-          <p id="catalog-search-fields" className="mt-2 text-xs text-text-body dark:text-dark-text-body">Search by title, genre, tag, or summary.</p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
+            <p id="catalog-search-fields" className="text-xs text-text-body dark:text-dark-text-body">Search by title, genre, tag, or summary.</p>
+            {libraryQuery && <button type="button" aria-label="Clear story search" className="min-h-11 shrink-0 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => { setLibraryQuery(''); setLibrarySearchError(''); librarySearchInput.current?.focus(); }}>Clear</button>}
+          </div>
           {librarySearchError && <p id="catalog-search-hint" role="status" className="text-sm text-accent mt-2">{librarySearchError}</p>}
           {quickGenres.length > 0 && (
             <div className="ww-library-quick-genres">
@@ -523,7 +531,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             {/* Desktop Filters */}
             <div className="hidden md:flex items-center gap-4">
               <div ref={sortDropdownRef} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setIsSortOpen(false); }}>
-                <button id="browse-sort-control" ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if (event.key === 'ArrowDown' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+                <button id="browse-sort-control" ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); openSortAtEnd.current = event.key === 'ArrowUp'; setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                   Sort by: {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]} <ChevronDownIcon className={`w-4 h-4 transition-transform duration-200 ${isSortOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu" aria-labelledby="browse-sort-control" onKeyDown={handleSortMenuKeys}>
@@ -536,7 +544,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
             {/* Mobile Filter Button */}
             <div className="md:hidden">
-              <button ref={mobileFiltersTrigger} type="button" onClick={openFilters} className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg bg-gray-100 dark:bg-dark-surface-alt">
+              <button ref={mobileFiltersTrigger} type="button" aria-haspopup="dialog" aria-expanded={isFilterOpen} aria-controls={isFilterOpen ? "browse-mobile-filters" : undefined} onClick={openFilters} className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg bg-gray-100 dark:bg-dark-surface-alt">
                 <FunnelIcon className="w-4 h-4" aria-hidden="true" /> Filters{selectedGenres.length > 0 && <><span aria-hidden="true" className="rounded-full bg-accent/10 px-2 font-semibold text-accent">{selectedGenres.length.toLocaleString()}</span><span className="sr-only">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "filter applied" : "filters applied"}</span></>}
               </button>
             </div>
