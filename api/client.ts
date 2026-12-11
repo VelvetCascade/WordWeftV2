@@ -1767,7 +1767,8 @@ export async function getPublicationImpact(bookId: string, chapterId: string, in
         || result.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim()
             || !Number.isSafeInteger(chapter.number) || chapter.number < 1 || typeof chapter.title !== 'string'
             || !['draft', 'scheduled', 'published'].includes(chapter.status) || typeof chapter.complete !== 'boolean'
-            || !Array.isArray(chapter.contentWarnings) || chapter.contentWarnings.some(warning => typeof warning !== 'string'))) {
+            || !Array.isArray(chapter.contentWarnings) || chapter.contentWarnings.some(warning => typeof warning !== 'string'))
+        || new Set(result.chapters.map(chapter => chapter.id)).size !== result.chapters.length) {
         throw new Error('WordWeft couldn’t verify the release review. Your manuscript is still here. Refresh the review before publishing.');
     }
     if (includePublishedUpdates && result.privateUpdatesRemaining === undefined) throw new Error('The publishing service needs an update before it can review a complete story release. Try again after the update.');
