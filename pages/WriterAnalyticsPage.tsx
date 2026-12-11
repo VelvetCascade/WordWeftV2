@@ -249,9 +249,17 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
     };
     const inScope = trendRecords?.filter(point => !sensibleDate(point?.date) || trendDates.has(point.date)) ?? [];
-    const confirmedDays = inScope.filter(point => point && sensibleDate(point.date)
+    const readableDays = inScope.filter(point => point && sensibleDate(point.date)
         && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views));
-    const trendPartial = confirmedDays.length > 0 && confirmedDays.length < inScope.length;
+    const confirmedByDate = new Map<string, (typeof readableDays)[number] | null>();
+    for (const point of readableDays) {
+        const earlier = confirmedByDate.get(point.date);
+        if (earlier === undefined) confirmedByDate.set(point.date, point);
+        else if (earlier && (earlier.readers !== point.readers || earlier.views !== point.views)) confirmedByDate.set(point.date, null);
+    }
+    const confirmedDays = [...confirmedByDate.values()].flatMap(day => day ? [day] : []);
+    const trendPartial = confirmedDays.length > 0
+        && (readableDays.length < inScope.length || confirmedDays.length < confirmedByDate.size);
     const trendAvailable = trendRecords !== null && (trendRecords.length === 0 || confirmedDays.length > 0);
     const trend = trendPartial
         ? [...new Map(confirmedDays.map(day => [day.date, day])).values()].sort((a, b) => a.date.localeCompare(b.date))
@@ -263,9 +271,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             .join(' to ')
         : '';
     const funnelRecords = Array.isArray(analytics.chapterFunnel) ? analytics.chapterFunnel : null;
-    const readableFunnel = funnelRecords?.filter(row => row
+    const scopedFunnel = funnelRecords?.filter(row => !selectedBookId || !row || typeof row.bookId !== 'string'
+        || !row.bookId.trim() || row.bookId === selectedBookId) ?? [];
+    const readableFunnel = scopedFunnel.filter(row => row
         && typeof row.bookId === 'string' && row.bookId.trim()
-        && typeof row.chapterId === 'string' && row.chapterId.trim()) ?? [];
+        && typeof row.chapterId === 'string' && row.chapterId.trim());
     const funnelKeys = new Set<string>();
     const chapterFunnel = readableFunnel.filter(row => {
         const key = JSON.stringify([row.bookId, row.chapterId]);
@@ -274,7 +284,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return true;
     });
     const funnelAvailable = funnelRecords !== null && (funnelRecords.length === 0 || chapterFunnel.length > 0);
-    const funnelIncomplete = funnelAvailable && funnelRecords.length > readableFunnel.length;
+    const funnelIncomplete = funnelAvailable && scopedFunnel.length > readableFunnel.length;
     const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
     const readableReferrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
     const sourcesByKey = new Map<string, { source: string; readers: unknown; views: unknown }>();
@@ -366,6 +376,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return labels;
     }, [ownedBooks, storyOptions]);
 
+    const hasReleasedChapters = ownedBooks?.some(book => (!selectedBookId || book.id === selectedBookId)
+        && book.publicationStatus === 'published' && book.chapters.some(chapter => chapter.status === 'published'));
     const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
     const allStoriesParams = new URLSearchParams(window.location.search);
     allStoriesParams.delete('book');
@@ -582,7 +594,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                         </tbody>
                                     </table>
                                 </ChapterFunnelScroll>
-                            ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
+                            ) : <p className="ww-analytics-honest-empty">{hasReleasedChapters
+                                ? 'No chapter journey data yet. Check back after readers open a chapter.'
+                                : 'Publish a chapter to see its reader journey.'}</p>}
                             {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">Finished isn’t calculated when no recorded readers reached the chapter. {funnelIncomplete ? ' Next-chapter comparisons are unavailable until the full chapter list loads.' : ' Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%.'}</p>}
                         </section>
 
