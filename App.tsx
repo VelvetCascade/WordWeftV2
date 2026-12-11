@@ -656,6 +656,8 @@ const App: React.FC = () => {
           isMarkingAllRead={notif.isMarkingAllRead}
           hasMore={notif.hasMore}
           loadMoreError={notif.loadMoreError}
+          listIncomplete={notif.listIncomplete}
+          olderNotice={notif.olderNotice}
           onLoadMore={notif.loadMore}
           isLoading={notif.isLoading}
           error={notif.error}
