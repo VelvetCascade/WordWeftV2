@@ -32,6 +32,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     return saved?.path === window.location.pathname + window.location.search && saved.viewerId === viewerId &&
       typeof saved.query === 'string' ? saved.query : '';
   });
+  const composingQuery = useRef(false);
+  const [queryDraft, setQueryDraft] = useState<string | null>(null);
   const [books, setBooks] = useState<SearchBookResult[]>([]);
   const [authors, setAuthors] = useState<SearchAuthorResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -134,7 +136,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   };
 
   const navigateToFullSearch = () => {
-    if (query.trim().length >= 2) {
+    if (!composingQuery.current && query.trim().length >= 2) {
       setIsFocused(false);
       navigatePath(`/search?q=${encodeURIComponent(query.trim())}`);
     }
@@ -252,8 +254,22 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               ref={inputRef}
               type="text"
               aria-label="Search books, writers, or genres"
-              value={query}
-              onChange={event => { setIsFocused(true); updateQuery(event.target.value); }}
+              value={queryDraft ?? query}
+              onCompositionStart={event => {
+                composingQuery.current = true;
+                setQueryDraft(event.currentTarget.value);
+              }}
+              onCompositionEnd={event => {
+                if (!composingQuery.current) return;
+                composingQuery.current = false;
+                setQueryDraft(null);
+                updateQuery(event.currentTarget.value);
+              }}
+              onChange={event => {
+                setIsFocused(true);
+                if (composingQuery.current) setQueryDraft(event.currentTarget.value);
+                else updateQuery(event.currentTarget.value);
+              }}
               onFocus={() => {
                 setIsFocused(true);
                 if (!isLoading && query.trim().length >= 2 && resultQuery !== query.trim()) updateQuery(query);
@@ -265,7 +281,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               spellCheck={false}
             />
             {query && (
-              <button type="button" className="hero-search-clear" aria-label="Clear search" onClick={() => { updateQuery(''); inputRef.current?.focus({ preventScroll: true }); }}>
+              <button type="button" className="hero-search-clear" aria-label="Clear search" onClick={() => { composingQuery.current = false; setQueryDraft(null); updateQuery(''); inputRef.current?.focus({ preventScroll: true }); }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 6 6 18" /><path d="m6 6 12 12" />
                 </svg>
