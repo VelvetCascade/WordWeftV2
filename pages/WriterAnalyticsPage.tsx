@@ -12,6 +12,7 @@ const analyticsCountLabel = (value: unknown) => isAnalyticsCount(value) ? value.
 const isAnalyticsRate = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
 
+const analyticsChapterNumber = new Intl.NumberFormat(undefined, { minimumIntegerDigits: 2, useGrouping: false });
 const compactChartCount = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 0 });
 const oneDecimalPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 
@@ -208,6 +209,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     });
     const trend = useMemo(() => trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [], [analytics.dailyTrend, trendAvailable]);
     const trendSpansYears = trend[0]?.date.slice(0, 4) !== trend[trend.length - 1]?.date.slice(0, 4);
+    const trendYearRange = trendSpansYears && trend.length > 0
+        ? [trend[0].date, trend[trend.length - 1].date]
+            .map(date => new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }))
+            .join(' to ')
+        : '';
     const funnelRecords = Array.isArray(analytics.chapterFunnel) ? analytics.chapterFunnel : null;
     const chapterFunnel = funnelRecords?.filter(row => row
         && typeof row.bookId === 'string' && row.bookId.trim()
@@ -299,7 +305,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 <div>
                     <span>Reader growth</span>
                     <h1 id="ww-story-statistics-heading">Story statistics</h1>
-                    <p className="[overflow-wrap:anywhere]">{selectedStoryLabel ? <>Statistics for “{selectedStoryLabel}”.</> : 'Where readers spend time with your work.'}</p>
+                    <p className="[overflow-wrap:anywhere]">{selectedStoryLabel ? <>Statistics for “<bdi dir="auto">{selectedStoryLabel}</bdi>”.</> : 'Where readers spend time with your work.'}</p>
                 </div>
                 <label>
                     Story
@@ -313,8 +319,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         if (keyboard && routePath() === destination) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
                     }}>
                         <option value="">All stories</option>
-                        {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option value={selectedBookId}>{selectedStoryLabel || 'Selected story'}</option>}
-                        {storyOptions.map(story => <option key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
+                        {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option dir="auto" value={selectedBookId}>{selectedStoryLabel || 'Selected story'}</option>}
+                        {storyOptions.map(story => <option dir="auto" key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
                     </select>
                 </label>
                 <button type="button" ref={refreshButton} className="ww-analytics-refresh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
@@ -337,7 +343,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     setIsLoading(true);
                     setRefreshKey(value => value + 1);
                 }}>Try again</button></p>}
-                {error && lastLoadedAt && loadedBookId === selectedBookId && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time>.</p>}
+                {error && lastLoadedAt && loadedBookId === selectedBookId && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time> (your local time).</p>}
             </div>
 
             {storyUnavailable ? (
@@ -373,7 +379,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
 
                     <section className="ww-analytics-panel ww-trend-panel">
                         <div className="ww-analytics-panel-head">
-                            <div><span>Last 14 days · UTC</span><h2>Reader momentum</h2></div>
+                            <div><span>Last 14 days · UTC</span><h2>Reader momentum</h2>{trendYearRange && <p className="text-sm">{trendYearRange} · UTC</p>}</div>
                             {trendAvailable && <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>}
                         </div>
                         {trendAvailable ? <>
@@ -430,11 +436,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                         <tbody>
                                             {chapterFunnel.map(row => {
                                                 const hasNumber = isAnalyticsCount(row.chapterNumber) && row.chapterNumber > 0;
-                                                const title = row.title?.trim() || (hasNumber ? `Chapter ${row.chapterNumber}` : 'Untitled chapter');
+                                                const title = row.title?.trim() || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
-                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? String(row.chapterNumber).padStart(2, '0') : '—'}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}>{title}</strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></div></th>
+                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : '—'}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}>{title}</strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></div></th>
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
@@ -492,7 +498,8 @@ function formatCountLabel(count: number, label: string): string {
 }
 
 function sourceLabel(source: string): string {
-    if (source === 'direct') return 'Direct or private link';
-    if (source === 'wordweft') return 'Inside WordWeft';
+    const key = source.trim().toLowerCase();
+    if (key === 'direct') return 'Direct or private link';
+    if (key === 'wordweft') return 'Inside WordWeft';
     return source;
 }
