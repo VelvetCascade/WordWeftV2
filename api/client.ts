@@ -1689,6 +1689,16 @@ export async function getChapterEditSession(bookId: string, chapterId: string): 
 }
 export async function getPublicationImpact(bookId: string, chapterId: string, includePublishedUpdates = false): Promise<PublicationImpact> {
     const result: PublicationImpact = await handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/publication-impact?includePublishedUpdates=${includePublishedUpdates}`, { headers: getHeaders(), cache: 'no-store' }));
+    if (!result || typeof result.reviewToken !== 'string' || !result.reviewToken.trim()
+        || typeof result.storyBecomesPublic !== 'boolean'
+        || typeof result.resultingAgeRating !== 'string' || !result.resultingAgeRating.trim()
+        || !Array.isArray(result.chapters) || result.chapters.length === 0
+        || result.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim()
+            || !Number.isSafeInteger(chapter.number) || chapter.number < 1 || typeof chapter.title !== 'string'
+            || !['draft', 'scheduled', 'published'].includes(chapter.status) || typeof chapter.complete !== 'boolean'
+            || !Array.isArray(chapter.contentWarnings) || chapter.contentWarnings.some(warning => typeof warning !== 'string'))) {
+        throw new Error('WordWeft couldn’t verify the release review. Your manuscript is still here. Refresh the review before publishing.');
+    }
     if (includePublishedUpdates && result.privateUpdatesRemaining === undefined) throw new Error('The publishing service needs an update before it can review a complete story release. Try again after the update.');
     return result;
 }
