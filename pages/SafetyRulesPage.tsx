@@ -38,6 +38,7 @@ const Section: React.FC<{ number: string; title: string; children: React.ReactNo
         <div className="text-text-body dark:text-dark-text-body leading-relaxed space-y-3 pl-1">
             {children}
         </div>
+        {number !== "16" && <a href="#safety-rule-contents" onClick={returnToRuleContents} className="mt-3 hidden min-h-11 items-center text-sm font-semibold underline max-[900px]:inline-flex">Back to rule contents</a>}
     </section>
 );
 
@@ -102,7 +103,7 @@ export const SafetyRulesPage: React.FC = () => {
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="safety-rule-contents" className="wv-policy-nav scroll-mt-28">
                     <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
+                    <details className="wv-policy-mobile"><summary>On this page <span className="font-normal">({policySections.length.toLocaleString()} sections)</span></summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 
