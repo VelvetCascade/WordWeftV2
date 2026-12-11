@@ -352,7 +352,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             <div ref={resultsContainerRef} onClickCapture={rememberKeyboardResult} className="container mx-auto px-4 md:px-6 py-8">
                 <div className="v2-search-heading"><p className="ww-page-eyebrow">Follow your curiosity</p><h1>Find your next story.</h1><p>Search story titles, genres, tags, summaries and descriptions, or people’s usernames and bios.</p></div>
                 {/* Search Bar */}
-                <form onSubmit={handleSearch} className="search-results-bar">
+                <form onSubmit={handleSearch} className="search-results-bar" role="search" aria-label="Search WordWeft">
                     <svg className="search-results-bar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.35-4.35" />
@@ -438,7 +438,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 ) : isLoading && loadingPage === 0 ? (
                     <div ref={searchRetryLoading} tabIndex={-1} className="search-results-loading focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">
                         <div className="search-overlay-spinner" aria-hidden="true" />
-                        <p className="max-w-full [overflow-wrap:anywhere]">Searching for "{query}"...</p>
+                        <p className="max-w-full [overflow-wrap:anywhere]">Searching for <bdi dir="auto">“{query}”</bdi>…</p>
                     </div>
                 ) : (
                     <>
@@ -454,16 +454,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
                             <div className="search-results-section">
-                                {activeTab === 'all' && (
-                                    <div className="search-results-section-header">
+                                <div className="search-results-section-header">
                                         <h2>Books</h2>
-                                        {bookPreviewHasMore && (
+                                        {activeTab === 'all' && bookPreviewHasMore && (
                                             <button type="button" onClick={event => openPreviewScope('books', event)} className="search-results-see-all">
                                                 See all{bookPreviewTotal} books →
                                             </button>
                                         )}
-                                    </div>
-                                )}
+                                </div>
                                 <div className="search-results-book-grid">
                                     {(activeTab === 'all' ? bookResults.slice(0, BOOK_PREVIEW_LIMIT) : bookResults).map((book, i) => (
                                         <BookResultCard key={book.id} book={book} index={i} query={query} />
@@ -475,16 +473,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         {/* Author Results */}
                         {(activeTab === 'all' || activeTab === 'authors') && authorResults.length > 0 && (
                             <div className="search-results-section">
-                                {activeTab === 'all' && (
-                                    <div className="search-results-section-header">
+                                <div className="search-results-section-header">
                                         <h2>Users</h2>
-                                        {authorPreviewHasMore && (
+                                        {activeTab === 'all' && authorPreviewHasMore && (
                                             <button type="button" onClick={event => openPreviewScope('authors', event)} className="search-results-see-all">
                                                 See all{authorPreviewTotal} users →
                                             </button>
                                         )}
-                                    </div>
-                                )}
+                                </div>
                                 <div className="search-results-author-grid">
                                     {(activeTab === 'all' ? authorResults.slice(0, USER_PREVIEW_LIMIT) : authorResults).map((author, i) => (
                                         <AuthorResultCard key={author.id} author={author} index={i} query={query} />
