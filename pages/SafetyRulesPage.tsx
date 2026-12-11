@@ -8,14 +8,14 @@ import '../styles/support-v2.css';
 
 const policySections = [["1", "Legal Compliance"], ["2", "Age Restrictions"], ["3", "Adult / NSFW Content"], ["4", "Violence & Harmful Content"], ["5", "Hate & Harassment"], ["6", "Spam & Platform Abuse"], ["7", "Plagiarism & Copyright"], ["8", "AI Content Rules"], ["9", "Covers & Media"], ["10", "Comment & Interaction Rules"], ["11", "Monetization Rules"], ["12", "Tagging & Content Warnings"], ["13", "Reporting & Enforcement"], ["14", "Appeals"], ["15", "Platform Protection Clause"], ["16", "Changes to Rules"]] as const;
 
-const returnToRuleContents = (event: React.MouseEvent<HTMLAnchorElement>) => {
+const returnToRuleContents = (number: string, event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const contents = document.getElementById('safety-rule-contents');
     const mobile = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
     const useMobile = !!mobile?.getClientRects().length;
     if (mobile && useMobile) mobile.open = true;
     requestAnimationFrame(() => {
-        const target = useMobile ? mobile?.querySelector('summary') : contents?.querySelector<HTMLElement>('.wv-policy-desktop a');
+        const target = useMobile ? mobile?.querySelector('summary') : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#safety-${number}']`);
         target?.focus({ preventScroll: true });
     });
 };
@@ -32,13 +32,13 @@ const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorEl
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
     <section id={`safety-${number}`} className="wv-policy-section">
         <h2 id={`safety-${number}-heading`} tabIndex={-1} className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
-            <span className="text-accent font-extrabold text-2xl">{number}.</span>
+            <span className="text-accent font-extrabold text-2xl">{Number(number).toLocaleString()}.</span>
             {title}
         </h2>
         <div className="text-text-body dark:text-dark-text-body leading-relaxed space-y-3 pl-1">
             {children}
         </div>
-        {number !== "16" && <a href="#safety-rule-contents" onClick={returnToRuleContents} className="mt-3 hidden min-h-11 items-center text-sm font-semibold underline max-[900px]:inline-flex">Back to rule contents</a>}
+        {number !== "16" && <a href="#safety-rule-contents" onClick={event => returnToRuleContents(number, event)} className="mt-3 hidden min-h-11 items-center text-sm font-semibold underline max-[900px]:inline-flex">Back to rule contents</a>}
     </section>
 );
 
@@ -102,8 +102,13 @@ export const SafetyRulesPage: React.FC = () => {
             {/* Content */}
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="safety-rule-contents" className="wv-policy-nav scroll-mt-28">
-                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page <span className="font-normal">({policySections.length.toLocaleString()} sections)</span></summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
+                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
+                    <details className="wv-policy-mobile" onKeyDown={event => {
+                        if (event.key !== "Escape" || !event.currentTarget.open) return;
+                        event.preventDefault();
+                        event.currentTarget.open = false;
+                        event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+                    }}><summary>On this page <span className="font-normal">({policySections.length.toLocaleString()} sections)</span></summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 
@@ -329,7 +334,7 @@ export const SafetyRulesPage: React.FC = () => {
                     <p className="font-medium text-text-rich dark:text-dark-text-rich">Continued use = acceptance.</p>
                 </Section>
 
-                <a href="#safety-rule-contents" onClick={returnToRuleContents} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline">
+                <a href="#safety-rule-contents" onClick={event => returnToRuleContents("16", event)} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline">
                     Back to rule contents
                 </a>
 
@@ -338,10 +343,10 @@ export const SafetyRulesPage: React.FC = () => {
                     <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Contact</h2>
                     <div className="bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl p-5 space-y-2">
                         <p className="font-medium text-text-rich dark:text-dark-text-rich">
-                            🛡️ Report content: <a href="mailto:wordweftstudio@gmail.com" className="text-accent hover:underline">wordweftstudio@gmail.com</a>
+                            🛡️ Report content: <a aria-label="Report content by email: wordweftstudio@gmail.com" href="mailto:wordweftstudio@gmail.com" className="text-accent hover:underline">wordweftstudio@gmail.com</a>
                         </p>
                         <p className="font-medium text-text-rich dark:text-dark-text-rich">
-                            📩 Appeals: <a href="mailto:wordweftstudio@gmail.com" className="text-accent hover:underline">wordweftstudio@gmail.com</a>
+                            📩 Appeals: <a aria-label="Appeal by email: wordweftstudio@gmail.com" href="mailto:wordweftstudio@gmail.com" className="text-accent hover:underline">wordweftstudio@gmail.com</a>
                         </p>
                     </div>
                 </section>
