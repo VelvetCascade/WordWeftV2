@@ -6,6 +6,7 @@
 .ww-character-preview-identity > div > span { font: 500 10px Rubik, sans-serif; text-transform: uppercase; letter-spacing: .12em; color: var(--reader-accent, #6B432F); }
 .ww-character-preview-panel > header > button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--reader-muted, #77736D); }
 .ww-character-preview-identity { display: flex; align-items: center; gap: 18px; }
+.ww-character-preview-identity > div { min-width: 0; overflow-wrap: anywhere; }
 .ww-character-preview-avatar { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .ww-character-preview-panel .ww-character-preview-identity h2 { font: 700 30px/1.2 'WordWeft Serif', Georgia, serif !important; color: var(--reader-ink, #191C1C) !important; margin-top: 9px; }
 .ww-character-preview-panel section { padding-top: 24px; margin-top: 24px; border-top: 1px solid var(--reader-line, #E6E0D7); }
