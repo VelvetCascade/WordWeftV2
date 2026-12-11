@@ -216,7 +216,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   useEffect(() => {
     let active = true;
-    api.getGenresRanked().then(value => { if (active) setRankedGenres(value); }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
+    api.getGenresRanked().then(value => { if (active) setRankedGenres(value.filter(item => typeof item?.name === "string" && item.name.trim())); }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
     return () => { active = false; };
   }, []);
 
@@ -232,11 +232,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     setPage(0);
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
+      if (!Array.isArray(res?.content)) throw new Error("Stories could not be loaded. Please try again.");
       let content = res.content;
       let loadedPage = 0;
       while (loadedPage < restorePage && res.hasMore && active && requestSequence === requestSequenceRef.current) {
         try {
-          res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
+          const next = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
+          if (!Array.isArray(next?.content)) throw new Error("This page of stories could not be loaded.");
+          res = next;
           const seen = new Set(content.map(book => book.id));
           content = [...content, ...res.content.filter(book => !seen.has(book.id))];
           loadedPage++;
@@ -279,6 +282,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     setLoadMoreFailed(false);
     try {
       const response = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: nextPage, size: 20 });
+      if (!Array.isArray(response?.content)) throw new Error("This page of stories could not be loaded.");
       if (requestSequence !== requestSequenceRef.current) return;
       if (keyboardTrigger) {
         const currentIds = new Set(books.map(book => book.id));
