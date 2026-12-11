@@ -120,7 +120,10 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     aria-describedby={`chapter-release-zone${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : ''}`}
                     onChange={event => {
                         const next = event.currentTarget.value;
-                        if (next !== localValue) setConfirmed(false);
+                        if (next !== localValue) {
+                            setConfirmed(false);
+                            setError('');
+                        }
                         setLocalValue(next);
                         setTimeError('');
                     }}
