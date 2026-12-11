@@ -404,9 +404,10 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 </p>
                             )}
                             <p id="story-details-content-warnings" className="block text-sm font-bold mt-4 mb-2 dark:text-dark-text-body">Content warnings</p>
-                            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="story-details-content-warnings">
-                                {(['VIOLENCE','GORE','STRONG_LANGUAGE','SEXUAL_CONTENT','ABUSE','SELF_HARM','SUBSTANCE_USE','GRIEF','DISCRIMINATION','OTHER'] as ContentWarning[]).map(w => <button key={w} type="button" aria-pressed={contentWarnings.includes(w)} onClick={() => setContentWarnings(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])} className={`px-3 py-1 rounded-full text-xs ${contentWarnings.includes(w) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt'}`}>{displayContentWarning(w)}</button>)}
+                            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="story-details-content-warnings" aria-describedby="story-details-warning-count">
+                                {(['VIOLENCE','GORE','STRONG_LANGUAGE','SEXUAL_CONTENT','ABUSE','SELF_HARM','SUBSTANCE_USE','GRIEF','DISCRIMINATION','OTHER'] as ContentWarning[]).map(w => <button key={w} type="button" aria-pressed={contentWarnings.includes(w)} onClick={() => setContentWarnings(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])} className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs ${contentWarnings.includes(w) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt'}`}>{contentWarnings.includes(w) && <span aria-hidden="true" data-warning-selected>✓</span>}{displayContentWarning(w)}</button>)}
                             </div>
+                            <p id="story-details-warning-count" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{contentWarnings.length.toLocaleString()} {contentWarnings.length === 1 ? 'warning' : 'warnings'} selected.</p>
                             <label htmlFor="story-details-note" className="block text-sm font-bold mt-4 mb-1 dark:text-dark-text-body">Author’s content note</label>
                             <textarea id="story-details-note" dir="auto" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-limit story-details-note-paste' : 'story-details-note-limit'} onChange={event => {
                                 setCustomDisclaimer(event.target.value);
@@ -438,9 +439,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     </fieldset></form>
                 </div>
                 <div className="p-6 border-t dark:border-dark-border flex justify-end gap-3">
-                    {saveError && <p className="mr-auto max-w-sm text-xs font-semibold text-red-600 dark:text-red-400" role="alert">{saveError}</p>}
+                    {saveError && <p id="story-details-save-error" className="mr-auto max-w-sm text-xs font-semibold text-red-600 dark:text-red-400" role="alert">{saveError}</p>}
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50">Cancel</button>
-                    <button form="edit-book-form" type="submit" disabled={isCoverUploading} aria-disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50 aria-disabled:opacity-50">
+                    <button form="edit-book-form" type="submit" aria-describedby={saveError ? "story-details-save-error" : undefined} disabled={isCoverUploading} aria-disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50 aria-disabled:opacity-50">
                         {isCoverUploading ? 'Uploading cover…' : isSaving ? 'Saving…' : 'Save Changes'}
                     </button>
                 </div>
