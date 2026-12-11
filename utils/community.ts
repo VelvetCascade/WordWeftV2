@@ -1,5 +1,6 @@
 import type { Circle, CommunityComment, CreatePostInput, FeedMode, PostDraft, PostType } from '../types/community';
 
+export const pollChoiceKey = (choice: string) => choice.trim().normalize('NFC').toLowerCase();
 export const POST_LABELS: Record<PostType, string> = { UPDATE: 'Update', RELEASE: 'Release', POLL: 'Poll', WORKSHOP: 'Workshop', RECOMMENDATION: 'Recommendation' };
 export const WARNING_LABELS: Record<string, string> = { SPOILERS: 'Spoilers', VIOLENCE: 'Violence', SEXUAL_CONTENT: 'Sexual content', STRONG_LANGUAGE: 'Strong language', SENSITIVE_THEMES: 'Sensitive themes' };
 export function validatePost(draft: PostDraft): Record<string, string> {
@@ -10,7 +11,7 @@ export function validatePost(draft: PostDraft): Record<string, string> {
   if ((['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) || title) && (title.length < 3 || title.length > 140)) errors.title = 'Use a title between 3 and 140 characters.';
   if (draft.type === 'POLL') {
     const options = (draft.pollOptions || []).map(option => option.trim());
-    if (options.length < 2 || options.length > 6 || options.some(option => !option || option.length > 100) || new Set(options.map(option => option.toLowerCase())).size !== options.length) errors.pollOptions = 'Add 2–6 different options, each between 1 and 100 characters.';
+    if (options.length < 2 || options.length > 6 || options.some(option => !option || option.length > 100) || new Set(options.map(pollChoiceKey)).size !== options.length) errors.pollOptions = 'Add 2–6 different options, each between 1 and 100 characters.';
   }
   if (draft.type === 'RELEASE' && !draft.attachment?.owned) errors.attachment = 'Attach one of your published stories.';
   if (draft.type === 'RECOMMENDATION' && (!draft.attachment || draft.attachment.owned)) errors.attachment = 'Choose a published story by another author.';
