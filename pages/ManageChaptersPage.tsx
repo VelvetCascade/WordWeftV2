@@ -34,7 +34,7 @@ const genreSelectionKey = (value: string) => value.trim().normalize('NFC').toLoc
 const foldGenreSearch = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 type Tab = 'chapters' | 'characters' | 'scenes' | 'notes' | 'bible';
-const chapterFilters = ['all', 'draft', 'published', 'scheduled'] as const;
+const chapterFilters = ['all', 'draft', 'published', 'scheduled', 'unknown'] as const;
 type ChapterFilter = typeof chapterFilters[number];
 const isManageChapterRoute = (bookId: string) => window.location.pathname === `/write/book/${bookId}/manage` && !['characters', 'scenes', 'notes', 'bible'].includes(new URLSearchParams(window.location.search).get('tab') || '');
 function readChapterControls(bookId: string, ownerId: string): { search: string; filter: ChapterFilter } {
@@ -684,9 +684,10 @@ const chapterRowTitle = (chapter: Chapter, index: number) =>
 const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
     const when = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
     if (!Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
-    return <time className="ww-manage-scheduled-time" dateTime={value ?? undefined}>{new Date(when).toLocaleString(undefined, {
+    const passed = when <= Date.now();
+    return <span className="ww-manage-scheduled-time">{passed && <>Scheduled time passed: </>}<time dateTime={new Date(when).toISOString()}>{new Date(when).toLocaleString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
-    })}</time>;
+    })}</time></span>;
 };
 
 const isChapterMetric = (value: unknown): value is number =>
@@ -876,12 +877,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const hasConfirmedStoryStatus = isBookPublished || book?.publicationStatus === 'draft';
-    const normalizeChapterSearchText = (text: string) => text.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+    const normalizeChapterSearchText = (text: string) => text.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/[‐‑‒–−]/gu, '-');
     const chapterQuery = normalizeChapterSearchText(chapterSearch);
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const chaptersMatchingSearch = (book?.chapters || []).filter((chapter, index) =>
         normalizeChapterSearchText(chapterRowTitle(chapter, index)).includes(chapterQuery) || searchedChapterNumber === index + 1);
-    const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapter.status === chapterFilter);
+    const chapterStatusUnavailable = (chapter: Chapter) => chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled';
+    const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
     const countedChapters = book?.chapters.filter(chapter => isChapterMetric(chapter.wordCount)) ?? [];
     const totalWords = countedChapters.reduce((sum, chapter) => sum + chapter.wordCount, 0);
@@ -1210,7 +1212,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     };
 
     if (!book) {
-        return <div className="p-8">Book not found.</div>;
+        return <section className="ww-manage-book-page ww-manage-empty" aria-labelledby="ww-missing-manuscript-title">
+            <h1 id="ww-missing-manuscript-title">This story isn’t available in Studio.</h1>
+            <p>Check that you’re using the right account, or open another manuscript from your stories.</p>
+            <a href="/write" className="ww-studio-primary">Back to your stories</a>
+        </section>;
     }
 
     const progressCopy = importProgressCopy({ phase: importPhase, percent: importPercent, elapsedSeconds: importElapsedSeconds });
@@ -1297,7 +1303,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             }} />{chapterSearchDraft === null && chapterSearch && <button type="button" aria-label="Clear chapter search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
                                 changeChapterControls('', chapterFilter);
                                 chapterSearchInput.current?.focus();
-                            }}>Clear</button>}</div><label>Status<select aria-label="Chapter status"  value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length === book.chapters.length
+                            }}>Clear</button>}</div><label>Status<select aria-label="Chapter status"  value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option>{(unavailableChapterStatusCount > 0 || chapterFilter === "unknown") && <option value="unknown">Status unavailable</option>}</select></label><span role="status">{visibleChapters.length === book.chapters.length
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
                         {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">Press Enter or Down Arrow to focus the first matching chapter.</p>}
