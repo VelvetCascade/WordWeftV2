@@ -336,7 +336,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                 {/* Settings Panel */}
                 {showSettings && (
-                    <div id="notification-preferences" role="region" aria-labelledby="notification-preferences-heading" onKeyDown={event => {
+                    <div id="notification-preferences" role="region" aria-labelledby="notification-preferences-heading" aria-describedby="notification-preferences-save-help" onKeyDown={event => {
                         if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
                         event.stopPropagation();
@@ -346,6 +346,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <h3 id="notification-preferences-heading" ref={preferencesHeading} tabIndex={-1} className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             Notification Preferences
                         </h3>
+                        <p id="notification-preferences-save-help" className="mb-2 text-sm text-text-body dark:text-dark-text-body">Each switch saves on its own. There’s no separate Save button.</p>
                         {[
                             { key: 'follows' as const, label: 'Follows', desc: 'When someone follows you' },
                             { key: 'comments' as const, label: 'Comments', desc: 'Comments on your chapters and replies' },
@@ -355,7 +356,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             <div key={key} className={`flex items-center justify-between py-3 ${i !== arr.length - 1 ? 'border-b border-gray-100 dark:border-dark-border' : ''}`}>
                                 <div>
                                     <p className="font-sans m-0 text-sm font-semibold text-text-body dark:text-dark-text-body">
-                                        {label}
+                                        {label} <span aria-hidden="true" className="ml-1 rounded border border-current px-1 text-xs font-medium">{preferences[key] ? 'On' : 'Off'}</span>
                                     </p>
                                     <p id={`notification-pref-description-${key}`} className="font-sans m-0 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                         {desc}
@@ -451,6 +452,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         aria-keyshortcuts={searchQuery ? 'Escape' : undefined}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
+                        aria-describedby={hasMore ? "notification-search-loaded-help" : undefined}
                         ref={notificationSearch}
                         className="min-w-0 flex-1 px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
                     />
@@ -459,6 +461,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         notificationSearch.current?.focus();
                     }}>Clear search</button>}
                 </div>
+                {hasMore && <p id="notification-search-loaded-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Search checks the notifications loaded here. Load older activity from All to search further back.</p>}
 
                 </div>
                 <div id="notification-filter-results" role="tabpanel" aria-labelledby={`notification-filter-${activeFilter}`} className="min-w-0">
