@@ -228,7 +228,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                         className="search-overlay-input"
                         autoComplete="off"
                         spellCheck={false}
-                        aria-label="Search stories and people"
+                        dir="auto" aria-label="Search stories and people"
                         aria-busy={isLoading}
                         data-dialog-focus
                     />
