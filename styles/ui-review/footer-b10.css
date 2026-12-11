@@ -16,3 +16,13 @@
     outline-offset: 1px;
   }
 }
+
+.ww-app .ww-footer-links a[aria-current="page"] { text-decoration:underline; text-underline-offset:.2em; }
+
+.ww-footer-links h2.ww-footer-group-title {
+  margin-bottom: 18px;
+  color: var(--ww-ink, #f8ece5);
+  font: 750 10px/1.5 'Rubik', sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
