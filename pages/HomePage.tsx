@@ -40,6 +40,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const [isFocused, setIsFocused] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [searchError, setSearchError] = useState('');
+  const [incompleteSuggestions, setIncompleteSuggestions] = useState(false);
   const [resultQuery, setResultQuery] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGateRef = useRef(createLatestRequestGate());
@@ -95,6 +96,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       if (!requestGateRef.current.isLatest(requestId)) return;
       setBooks(result.books || []);
       setAuthors(result.authors || []);
+      setIncompleteSuggestions(!!result.incompleteResults);
       setResultQuery(q.trim());
     } catch (e) {
       if (requestGateRef.current.isLatest(requestId)) {
@@ -395,7 +397,14 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                 if (event.detail === 0 && document.activeElement === event.currentTarget) inputRef.current?.focus({ preventScroll: true });
                 void fetchAutocomplete(query);
               }}>Try again</button></div>}
-              {hasCurrentResults && totalResults === 0 && (
+              {hasCurrentResults && incompleteSuggestions && <div className="hero-search-empty">
+                <p role="status">Some quick suggestions couldn’t be shown.</p>
+                <button type="button" className="ww-recovery-action mt-2" onClick={event => {
+                  if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
+                  void fetchAutocomplete(query);
+                }}>Retry suggestions</button>
+              </div>}
+              {hasCurrentResults && !incompleteSuggestions && totalResults === 0 && (
                 <div className="hero-search-empty">
                   <p>No quick suggestions for "{query.trim()}"</p>
                   <p className="hero-search-empty-hint">Full search also matches genres, tags, story descriptions, and user bios.</p>
