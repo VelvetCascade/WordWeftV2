@@ -71,7 +71,7 @@ const SpoilerDemo = () => {
 
 const readerDemoThemes = ['paper', 'sepia', 'night'] as const;
 type ReaderDemoTheme = typeof readerDemoThemes[number];
-const readerDemoThemeLabels: Record<ReaderDemoTheme, string> = { paper: 'Light', sepia: 'Sepia', night: 'Dark' };
+const readerDemoThemeLabels: Record<ReaderDemoTheme, string> = { paper: 'Paper (light)', sepia: 'Sepia', night: 'Night (dark)' };
 
 const ReaderDemo = () => {
     const [theme, setTheme] = useState<ReaderDemoTheme>(() => {
