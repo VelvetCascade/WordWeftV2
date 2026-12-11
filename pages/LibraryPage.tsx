@@ -28,7 +28,7 @@ const libraryStoryTitle = (title: unknown) => knownLibraryTitle(title) || 'Untit
 const normalizeLibrarySearch = (value: string) => value
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
     .toLocaleLowerCase().normalize('NFD')
-    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 const bookMatchesLibrarySearch = (book: LibraryBook, words: string[]) => {
     const searchable = normalizeLibrarySearch([libraryStoryTitle(book.title), book.author?.name ?? '', ...(book.genres ?? [])].join(' '));
