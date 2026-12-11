@@ -83,12 +83,15 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         try {
             await api.resetPassword(token, newPassword);
             setSuccess(true);
-        } catch (err: any) {
-            if (err.message === EXPIRED_RESET_LINK) {
+        } catch (failure) {
+            const message = failure instanceof Error ? failure.message : '';
+            const linkExpired = message === EXPIRED_RESET_LINK ||
+                /\b(?:invalid|expired)\s+reset\s+(?:link|token)\b|\breset\s+(?:link|token)\s+(?:has\s+expired|is\s+(?:invalid|expired))\b/i.test(message);
+            if (linkExpired) {
                 setNewPassword('');
                 setConfirmPassword('');
             }
-            setError(err.message || 'Failed to reset password. The link may have expired.');
+            setError(linkExpired ? EXPIRED_RESET_LINK : message || 'Failed to reset password. The link may have expired.');
         } finally {
             resetInFlight.current = false;
             setIsLoading(false);
