@@ -41,7 +41,7 @@ export function PublishedComparisonDialog({ open, bookId, chapterId, draft, onCl
     if (!present) return null;
     return <div className="ww-presence ww-version-backdrop" data-state={open ? 'open' : 'closed'} inert={!open} aria-hidden={!open || undefined} onMouseDown={event => event.target === event.currentTarget && onClose()}>
         <div ref={dialog} className="ww-version-dialog" role="dialog" aria-modal="true" aria-labelledby="published-comparison-title" aria-describedby="published-comparison-chapter" tabIndex={-1}>
-            <header><div><span>Publication</span><h2 id="published-comparison-title" ref={heading} tabIndex={-1}>Changes since publication</h2></div><button aria-label="Close published comparison" onClick={onClose}><X size={20} /></button></header>
+            <header><div><span>Publication</span><h2 id="published-comparison-title" ref={heading} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Changes since publication</h2></div><button aria-label="Close published comparison" onClick={onClose}><X size={20} /></button></header>
             <p id="published-comparison-chapter" className="[overflow-wrap:anywhere]">Comparing chapter: <bdi dir="auto">{draft.title.trim() || 'Untitled chapter'}</bdi></p>
             <p>{comparison?.baseline && (comparison.live
                 ? 'Compare the reader-visible version with your draft, including unsaved changes. '
@@ -52,7 +52,7 @@ export function PublishedComparisonDialog({ open, bookId, chapterId, draft, onCl
                 setLoading(true);
                 setAttempt(value => value + 1);
             }}>Retry comparison</button></>}
-            {comparison && !comparison.baseline && <p role="status" tabIndex={-1} data-published-comparison-result>There’s no saved release snapshot for this chapter to compare.</p>}
+            {comparison && !comparison.baseline && <p role="status" tabIndex={-1} data-published-comparison-result>{comparison.live ? "This chapter is live, but there’s no saved release snapshot to compare." : "There’s no saved release snapshot for this chapter to compare."}</p>}
             {comparison?.baseline && <div className="ww-version-comparison" role="group" aria-label="Published manuscript comparison" tabIndex={-1} data-published-comparison-result><ChapterDiff before={comparison.baseline} after={draft} beforeLabel={comparison.live ? 'Published version' : 'Previous release'} afterLabel="Current draft" /></div>}
         </div>
     </div>;
