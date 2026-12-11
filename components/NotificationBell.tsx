@@ -176,7 +176,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         if (event.detail === 0 && document.activeElement === event.currentTarget) setKeepMarkAllResult(true);
                         onMarkAllRead();
                     }}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : hasKnownUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : 'Read status unavailable'}</button>}</div>}
-                    {error && <div className="v2-notifications-error" role="alert"><p>{error}</p>{onRetry && <button type="button" data-notice-retry onClick={event => {
+                    {error && <div className="v2-notifications-error" role="alert"><p id="notification-preview-retry-error">{error}</p>{onRetry && <button type="button" aria-describedby="notification-preview-retry-error" data-notice-retry onClick={event => {
                         keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
                         if (keyboardRetry.current) previewHeading.current?.focus({ preventScroll: true });
                         onRetry();
@@ -208,8 +208,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 }
                             } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={copy.actor || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
-                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} />{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
-                                {!notification.read && <span className="v2-notification-unread" aria-label="Unread" />}
+                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} />{!notification.read && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
+                                {!notification.read && <span className="v2-notification-unread" aria-hidden="true" />}
                             </Row>;
                         })}
                         {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
@@ -220,7 +220,12 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             onLoadMore();
                         }}>{isLoading ? 'Loading…' : 'Load earlier notifications'}</button>}
                     </div>
-                    <button className="v2-notifications-footer" onClick={() => { setIsOpen(false); onNavigate({ name: 'notifications' }); }}>View all notifications <ArrowRight size={17} /></button>
+                    <a href="/notifications" className="v2-notifications-footer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        setIsOpen(false);
+                        onNavigate({ name: 'notifications' });
+                    }}>View all notifications <ArrowRight size={17} aria-hidden="true" /></a>
                 </div>
             </div>, document.querySelector('.ww-app') || document.body
         )}
