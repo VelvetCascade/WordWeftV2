@@ -80,12 +80,12 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         })} onDelete={() => { setPost(null); setPostDeleted(true); }} onWarningRevealChange={revealed => setRevealedWarningKey(revealed ? warningKey : null)} />
           {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
         </main>
-        <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{post.circle.name}</h2><p dir="auto" className="[unicode-bidi:plaintext]">{post.circle.description}</p><a className="community-button" href={`/community/circle/${encodeURIComponent(post.circle.slug)}`}>Explore circle</a>
+        <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{typeof post.circle.name === "string" && post.circle.name.trim() ? post.circle.name : "Discussion circle"}</h2><p dir="auto" className="[unicode-bidi:plaintext]">{typeof post.circle.description === "string" && post.circle.description.trim() ? post.circle.description : "No circle description is available."}</p><a className="community-button" href={`/community/circle/${encodeURIComponent(post.circle.slug)}`}>Explore circle</a>
           {circleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2><ol>{circleRules.map((rule, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span><p>{rule}</p></li>)}</ol></section>}
         </aside>
       </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted." headingRef={deletedReceiptHeading}>
         This post is no longer visible in the community. <a className="community-button" href="/community">Browse discussions</a>
-      </CommunityEmpty></div> : <CommunityEmpty title="This conversation is no longer available.">Visit the community to find another conversation.</CommunityEmpty>}
+      </CommunityEmpty></div> : <CommunityEmpty title="This conversation is no longer available.">Visit the community to find another conversation. <a className="community-button min-h-11" href="/community">Browse discussions</a></CommunityEmpty>}
     </div>
   </CommunitySession>;
 };
