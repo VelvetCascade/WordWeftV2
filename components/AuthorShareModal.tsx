@@ -433,7 +433,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
 
     if (!isOpen) return null;
 
-    const handleCopyLink = async () => {
+    const handleCopyLink = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        const trigger = event.detail === 0 ? event.currentTarget : null;
         const attempt = ++copyAttempt.current;
         setCopyError('');
         try {
@@ -443,6 +444,11 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
             if (attempt !== copyAttempt.current) return;
             setCopied(false);
             setCopyError('Your browser could not copy the link. Select the link to copy it manually.');
+            const publicLinkField = document.getElementById(`${tabId}-public-link`);
+            if (trigger && document.activeElement === trigger && publicLinkField instanceof HTMLInputElement) {
+                publicLinkField.focus();
+                publicLinkField.select();
+            }
         }
     };
 
@@ -451,10 +457,6 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(publicUrl)}`,
         whatsapp: `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + ' ' + publicUrl)}`,
         telegram: `https://t.me/share/url?url=${encodeURIComponent(publicUrl)}&text=${encodeURIComponent(shareText)}`
-    };
-
-    const openLink = (link: string) => {
-        window.open(link, '_blank', 'noopener,noreferrer');
     };
 
     const handleNativeShare = async () => {
@@ -514,7 +516,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
                                 {author.avatarUrl?.trim() && <span className="w-16 h-16 shrink-0 overflow-hidden rounded-full shadow-sm" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="w-full h-full object-cover" /></span>}
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-sans font-bold leading-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{author.name}</h4>
+                                    <h4 dir="auto" className="font-sans font-bold leading-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{author.name}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1">WordWeft Author</p>
                                 </div>
                             </div>
@@ -528,10 +530,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             {nativeShareError && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
 
                             <div className="ww-share-channels grid grid-cols-5 gap-3">
-                                <button onClick={() => openLink(shareLinks.twitter)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></button>
-                                <button onClick={() => openLink(shareLinks.facebook)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-[#1877F2] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><FacebookIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Facebook</span></button>
-                                <button onClick={() => openLink(shareLinks.whatsapp)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-[#25D366] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><WhatsAppIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">WhatsApp</span></button>
-                                <button onClick={() => openLink(shareLinks.telegram)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-[#229ED9] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TelegramIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Telegram</span></button>
+                                <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></a>
+                                <a href={shareLinks.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-[#1877F2] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><FacebookIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Facebook</span></a>
+                                <a href={shareLinks.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-[#25D366] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><WhatsAppIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">WhatsApp</span></a>
+                                <a href={shareLinks.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-[#229ED9] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TelegramIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Telegram</span></a>
                                 <button type="button" onClick={event => {
                                     setActiveTab('card');
                                     if (event.detail === 0 && document.activeElement === event.currentTarget) shareTabButtons.current.card?.focus();
@@ -548,7 +550,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                     </button>
                                 </div>
-                                <span className="sr-only" role="status">{copied ? 'Author link copied' : ''}</span>
+                                <span className={copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copied ? 'Author link copied' : ''}</span>
                                 {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>
