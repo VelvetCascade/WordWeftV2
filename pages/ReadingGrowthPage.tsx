@@ -430,7 +430,9 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         setChallengeReload(value => value + 1);
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
-                        const percent = challenge.progressPercent;
+                        const reportedPercent = challenge.progressPercent;
+                        const percent = reportedPercent === 100 && !challenge.completed && isChallengeCount(challenge.progress) && isChallengeCount(challenge.target)
+                            && challenge.progress < challenge.target ? (challenge.progress / challenge.target) * 100 : reportedPercent;
                         const joinErrorId = `challenge-join-error-${encodeURIComponent(challenge.id)}`;
                         const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && (!challenge.completed || percent === 100);
                         return <article key={challenge.id} className="wv-challenge-card">
@@ -440,7 +442,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
                         {challenge.metric === 'minutes' && <div className="mt-2 text-xs leading-relaxed text-[var(--support-ink)]">{estimatedMinutesGuidance}</div>}
                         <div className="wv-challenge-progress">
-                            <div><span>{challengeProgressLabel(challenge)}</span>{tracked && hasPercent && <span>{percent}%</span>}</div>
+                            <div><span>{challengeProgressLabel(challenge)}</span>{tracked && hasPercent && <span>{percent > 99 && percent < 100 ? `More than ${(99).toLocaleString()}%` : `${percent.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`}</span>}</div>
                             {tracked
                                 ? hasPercent
                                     ? <progress max={100} value={percent} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} />
@@ -477,7 +479,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const earlierSubmitted = currentUser && (timing === 'ended' || (open && (eligible.length > 0 || receipt)))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
-                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
+                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{event.genre}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
                         }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote dir="auto">“{event.prompt}”</blockquote>}<p dir="auto">{event.description}</p></header>
@@ -491,7 +493,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     onClick={click => void refreshEventStories(event.id, click.detail === 0 ? click.currentTarget : undefined)}>
                                     {storyRefreshStatus[event.id] === 'checking' ? 'Loading stories…' : 'Retry this event’s stories'}
                                 </button>
-                            </div>}{stories?.length === 0 && <p className="wv-hint">No stories have been added to this event yet.</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{shownStories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
+                            </div>}{stories?.length === 0 && <p className="wv-hint">No stories have been added to this event yet.</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><p>{shownStories.length.toLocaleString()} {shownStories.length === 1 ? "story" : "stories"} shown</p><div>{shownStories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
@@ -507,12 +509,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }));
                                 setSubmissionErrors(previous => previous[event.id] ? { ...previous, [event.id]: '' } : previous);
                             }}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{choiceLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</option>)}</select><button type="button" disabled={!eligible.some(book => book.id === selectedStories[event.id])} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} aria-describedby={selectedStory ? `event-submit-destination-${event.id}` : undefined} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : submissionErrors[event.id] ? 'Retry submission' : 'Submit story'}</button></div>{selectedStory && <div className="mt-2">
-                                <p className="[overflow-wrap:anywhere]">Selected story: <strong><bdi dir="auto">{choiceLabels.get(selectedStory.id) ?? displayEventStoryTitle(selectedStory.title)}</bdi></strong></p>
-                                <a href={`/book/${encodeURIComponent(selectedStory.id)}`} target="_blank" rel="noopener" className="wv-button wv-button-plain">Check selected story (opens in a new tab) <ArrowRight size={15} aria-hidden="true" /></a>
+                                <p id={`event-selected-story-${event.id}`} className="[overflow-wrap:anywhere]">Selected story: <strong><bdi dir="auto">{choiceLabels.get(selectedStory.id) ?? displayEventStoryTitle(selectedStory.title)}</bdi></strong></p>
+                                <a href={`/book/${encodeURIComponent(selectedStory.id)}`} target="_blank" rel="noopener" aria-describedby={`event-selected-story-${event.id}`} className="wv-button wv-button-plain">Check selected story (opens in a new tab) <ArrowRight size={15} aria-hidden="true" /></a>
                             </div>}</div> : receipt ? null : alreadySubmitted.length > 0 ? <>
                                 <p>{alreadySubmitted.length === 1 ? 'Your story is already in this event.' : 'Your stories are already in this event.'}</p>
                                 {alreadySubmitted.length === 1 ? <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a> : <ul className="mt-2 space-y-1" aria-label="Your submitted stories">
-                                    {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
+                                    {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</bdi><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>}
                             </> : matchingDrafts.length > 0 ? <>
                                 <p>{matchingDrafts.length === 1
@@ -524,7 +526,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             </> : <><p>{`Publish a story in ${event.genre} to submit it here.`}</p><a href="/write/book/create" className="wv-button wv-button-plain">Start a new story in Studio <ArrowRight size={17} aria-hidden="true" /></a></>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
                                 <p>Already submitted to this event</p>
                                 <ul className="mt-2 space-y-1">
-                                    {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><span className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</span><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
+                                    {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</bdi><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>
                             </section>}{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</footer>
                         </article>;
