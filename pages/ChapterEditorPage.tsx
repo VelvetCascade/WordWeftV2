@@ -63,10 +63,12 @@ const warningLabels: Record<ContentWarning, string> = {
 };
 const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'];
 
+const editorChapterName = (value: unknown, index: number) => typeof value === 'string' && value.trim() ? value : `Chapter ${(index + 1).toLocaleString()}`;
+
 const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`;
 
 const chapterReadingTimeSuffix = (wordCount: number) =>
-    wordCount > 0 ? ` · ${Math.ceil(wordCount / 230)} min read` : '';
+    wordCount > 0 ? ` · ${Math.ceil(wordCount / 230).toLocaleString()} min read` : '';
 
 const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, characters, passageIndex, notice, onCharacterClick }) => {
     const previewProseRef = React.useRef<HTMLDivElement>(null);
@@ -260,7 +262,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         <MoodAtmosphere contentRef={previewProseRef} active={true} />
                         <main className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
                             <span>Chapter {chapterNumber.toLocaleString()}{chapterReadingTimeSuffix(wordCount)}</span>
-                            <h1 dir="auto">{title || 'Untitled Chapter'}</h1>
+                            <h1 dir="auto">{title.trim() || `Chapter ${chapterNumber.toLocaleString()}`}</h1>
                             <div className="reader-chapter-meta"><span>{chapterWordCountLabel(wordCount)}</span></div>
                             </div>
                             {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
@@ -296,7 +298,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const hasKnownChapterVisibility = isNewChapter || (chapter && ['draft', 'scheduled', 'published'].includes(chapter.status));
     const canReviewVisibility = hasKnownChapterVisibility && (book?.publicationStatus === 'draft' || book?.publicationStatus === 'published');
 
-    const [title, setTitle] = useState(chapter?.title || '');
+    const [title, setTitle] = useState(typeof chapter?.title === 'string' ? chapter.title : '');
     const [content, setContent] = useState(chapter?.content || '');
     const [isLoadingContent, setIsLoadingContent] = useState(!isNewChapter && !!chapterId && chapterId !== 'new');
     const showChapterSkeleton = useDelayedFlag(isLoadingContent);
@@ -463,7 +465,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                         throw new Error('WordWeft could not verify the saved manuscript for this chapter. Retry before editing.');
                     }
                     setContent(result.content);
-                    setTitle(result.title || '');
+                    setTitle(typeof result.title === 'string' ? result.title : '');
                     expectedRevisionRef.current = result.editRevision ?? 0;
                     contentWarningsRef.current = result.contentWarnings || [];
                     disclaimerNoteRef.current = result.disclaimerNote || '';
@@ -1072,12 +1074,12 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         {!canReviewVisibility && <p id="unknown-chapter-visibility-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Chapter visibility is unavailable. You can keep editing, but publishing is unavailable.</p>}
         {publishNeedsText && <p id="empty-chapter-publish-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Add chapter text before publishing.</p>}
     </div>;
-    const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{chapterWordCountLabel(wordCount)}{chapterReadingTimeSuffix(wordCount)}</span><span><LockKeyhole size={14} />{chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
+    const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{chapterWordCountLabel(wordCount)}{chapterReadingTimeSuffix(wordCount)}</span><span><LockKeyhole size={14} />{!hasKnownChapterVisibility ? 'Chapter visibility unavailable' : chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
     const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
         !chapterQuery || searchedChapterNumber === index + 1 ||
-        (item.title || `Chapter ${index + 1}`).toLocaleLowerCase().includes(chapterQuery);
+        editorChapterName(item.title, index).toLocaleLowerCase().includes(chapterQuery);
     const manuscriptChapters = book.chapters.map(item =>
         item.id === chapterId && !isNewChapter && !isLoadingContent && !contentLoadError
             ? { ...item, title: title.trim() }
@@ -1112,7 +1114,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const busy = saveState === 'saving' || isLoadingContent;
         const hidden = !matchesChapterSearch(item, index);
         const path = `/write/book/${bookId}/chapter/${item.id}/edit`;
-        const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : index + 1}</span><span>{item.title || `Chapter ${index + 1}`}<small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : 'Private draft'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span></>;
+        const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : index + 1}</span><span>{editorChapterName(item.title, index)}<small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : 'Private draft'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span></>;
         return active || busy
             ? <button type="button" key={item.id} hidden={hidden} disabled={busy} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => setMobilePanel(null)}>{label}</button>
             : <a key={item.id} href={path} hidden={hidden} onClick={event => {
@@ -1290,7 +1292,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 onConfirm={confirmDiscardDeviceCopy}
                 onCancel={() => { setDiscardDeviceCopyTarget(null); setDiscardDeviceCopyError(''); }}
             />
-            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message={<>“<bdi dir="auto">{chapter?.title?.trim() || "Untitled chapter"}</bdi>” returns to a private draft. Your chapter text is kept, and you can choose a new release time later. {scheduledReleaseTime && <>Scheduled for <time dateTime={scheduledReleaseTime.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(scheduledReleaseTime)}</time> in your time zone.</>}</>} cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
+            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message={<>“<bdi dir="auto">{typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter'}</bdi>” returns to a private draft. Your chapter text is kept, and you can choose a new release time later. {scheduledReleaseTime && <>Scheduled for <time dateTime={scheduledReleaseTime.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(scheduledReleaseTime)}</time> in your time zone.</>}</>} cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
             <PublishedComparisonDialog open={isPublishedComparisonOpen} bookId={bookId} chapterId={chapterId} draft={{ title, content, contentWarnings, disclaimerNote }} onClose={() => setIsPublishedComparisonOpen(false)} />
             <ScheduleChapterDialog
                 isOpen={isScheduleOpen}
