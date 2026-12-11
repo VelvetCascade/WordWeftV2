@@ -902,11 +902,11 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
                     {/* Rotate */}
                     <div className="crop-toolbar-group">
-                        <button type="button" onClick={() => handleRotate('ccw')} className="crop-toolbar-btn" title="Rotate counter-clockwise">
+                        <button type="button" onClick={() => handleRotate('ccw')} className="crop-toolbar-btn" title="Rotate counter-clockwise" aria-label="Rotate counter-clockwise">
                             <RotateCcw className="w-4 h-4" />
                             <span className="crop-toolbar-btn-label">Rotate</span>
                         </button>
-                        <button type="button" onClick={() => handleRotate('cw')} className="crop-toolbar-btn" title="Rotate clockwise">
+                        <button type="button" onClick={() => handleRotate('cw')} className="crop-toolbar-btn" title="Rotate clockwise" aria-label="Rotate clockwise">
                             <RotateCw className="w-4 h-4" />
                         </button>
                     </div>
@@ -917,6 +917,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     <button
                         type="button"
                         onClick={() => setShowGrid(g => !g)}
+                        aria-pressed={showGrid}
                         className={`crop-toolbar-btn ${showGrid ? 'crop-toolbar-btn-active' : ''}`}
                         title="Toggle rule-of-thirds grid"
                     >
@@ -947,7 +948,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                             onChange={e => setZoom(parseFloat(e.target.value))}
                             className="crop-zoom-slider"
                             aria-label="Zoom level"
-                            aria-valuetext={`${Math.round(zoom * 100)} percent`}
+                            aria-valuetext={`${Math.round(zoom * 100).toLocaleString()} percent`}
                         />
                         <button
                             type="button"
@@ -959,7 +960,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         >
                             <ZoomIn className="w-4 h-4" />
                         </button>
-                        <span className="crop-zoom-label">{Math.round(zoom * 100)}%</span>
+                        <span className="crop-zoom-label">{Math.round(zoom * 100).toLocaleString()}%</span>
                     </div>
 
                 </div>
