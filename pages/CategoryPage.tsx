@@ -96,6 +96,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [books, setBooks] = useState<Book[]>([]);
   const [page, setPage] = useState(journey.page);
   const [hasMore, setHasMore] = useState(false);
+  const [pagingUnconfirmed, setPagingUnconfirmed] = useState(false);
   const [totalBooks, setTotalBooks] = useState(0);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [rankedGenres, setRankedGenres] = useState<AvailableGenre[]>([]);
@@ -237,7 +238,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       if (!Array.isArray(res?.content)) throw new Error("Stories could not be loaded. Please try again.");
       let content = res.content;
       let loadedPage = 0;
-      while (loadedPage < restorePage && res.hasMore && active && requestSequence === requestSequenceRef.current) {
+      while (loadedPage < restorePage && res.hasMore === true && active && requestSequence === requestSequenceRef.current) {
         try {
           const next = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
           if (!Array.isArray(next?.content)) throw new Error("This page of stories could not be loaded.");
@@ -255,7 +256,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       restoringPageRef.current = 0;
       setBooks(content);
       setPage(loadedPage);
-      setHasMore(res.hasMore);
+      setHasMore(res.hasMore === true);
+      setPagingUnconfirmed(typeof res.hasMore !== "boolean");
       setTotalBooks(res.totalElements);
       setIsLoading(false);
       if (window.location.pathname === '/category') applyMetadata(metadataFor(parseRoute('/category'), { books: content.filter(isPublicBook) }));
@@ -289,14 +291,15 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       if (keyboardTrigger) {
         const currentIds = new Set(books.map(book => book.id));
         const appended = response.content.find(book => !currentIds.has(book.id));
-        if (appended || !response.hasMore) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
+        if (appended || response.hasMore !== true) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
       }
       setBooks(current => {
         const seen = new Set(current.map(book => book.id));
         return [...current, ...response.content.filter(book => !seen.has(book.id))];
       });
       setPage(nextPage);
-      setHasMore(response.hasMore);
+      setHasMore(response.hasMore === true);
+      setPagingUnconfirmed(typeof response.hasMore !== "boolean");
       setTotalBooks(response.totalElements);
     } catch {
       if (requestSequence === requestSequenceRef.current) setLoadMoreFailed(true);
@@ -357,7 +360,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       }}>Retry genres</button></div>
     : genresStatus === 'loading'
       ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Loading genres…</p>
-      : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">No genres match.</p> : null;
+      : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">No genres match.</p> : (mobile ? draftGenreSearch : genreSearch).trim() ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">{matchingCount.toLocaleString()} {matchingCount === 1 ? "matching genre" : "matching genres"}</p> : null;
   const clearGenreButton = (mobile: boolean) => (mobile ? draftGenreSearch : genreSearch) && <button className="ww-recovery-action shrink-0" type="button" aria-label="Clear genre search" onClick={() => {
     if (composingGenreSearch.current === mobile) {
       composingGenreSearch.current = null;
@@ -457,7 +460,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
           {genreFeedback(filteredDraftGenres.length, true)}
           {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong>{draftGenre[0]}</strong></p>
+            <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong><bdi dir="auto">{draftGenre[0]}</bdi></strong></p>
             <button type="button" className="min-h-11 rounded px-2 text-sm text-accent hover:underline" onClick={event => {
               if (event.detail === 0 && document.activeElement === event.currentTarget) draftGenreSearchRef.current?.focus({ preventScroll: true });
               setDraftGenre([]);
@@ -563,7 +566,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <div className="flex flex-wrap items-center gap-2 pt-3">
               {selectedGenres.map(g => (
                 <div key={g} className="flex min-w-0 max-w-full items-center gap-1 bg-accent/10 text-accent text-sm font-medium px-2 py-1 rounded-full">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{g}</span>
+                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
                   <button type="button" className="shrink-0" aria-label={`Remove ${g} filter`} onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) catalogSummary.current?.focus({ preventScroll: true });
                     toggleGenre(g);
@@ -574,7 +577,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           )}
         </div>
 
-        <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] || 'All genres'} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] ? <bdi dir="auto">{selectedGenres[0]}</bdi> : "All genres"} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
         {/* Books Display */}
         {isLoading ? (
           <CatalogPlaceholder view={viewMode} />
@@ -592,6 +595,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft dark:border-dark-border dark:bg-dark-surface">
             <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres.length > 0 ? 'No stories match these filters yet.' : 'No stories are available to browse yet.'}</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{selectedGenres.length > 0 ? 'Try another genre or clear the current filter.' : 'Check back for new stories.'}</p>
+            {!selectedGenres.length && <a href="/hooks" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-accent px-6 py-2.5 font-semibold text-white focus-visible:outline focus-visible:outline-2">Explore story openings</a>}
             {selectedGenres.length > 0 && <button onClick={event => {
               if (event.detail === 0 && document.activeElement === event.currentTarget) catalogSummary.current?.focus({ preventScroll: true });
               setSelectedGenres([]);
@@ -619,7 +623,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : 'Load more stories'}
               </button>
             ) : (
-              <p ref={endOfCatalog} tabIndex={-1} className="rounded-sm text-sm text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">You’ve reached the end of this collection.</p>
+              <p ref={endOfCatalog} tabIndex={-1} className="rounded-sm text-sm text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{pagingUnconfirmed ? "Couldn’t confirm whether more stories are available." : "You’ve reached the end of this collection."}</p>
             )}
           </div>
         )}
