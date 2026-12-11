@@ -401,11 +401,14 @@ const App: React.FC = () => {
         targetPage = { name: 'writer-create-book' };
       } else if (hash.startsWith('write/book/')) {
         const parts = hash.split('?')[0].split('/');
-        const bookId = parts[2];
+        const writerAddress = (value: string) => {
+          try { return decodeURIComponent(value); } catch { return value; }
+        };
+        const bookId = writerAddress(parts[2]);
         if (parts[3] === 'manage') {
           targetPage = { name: 'writer-manage-book', bookId };
         } else if (parts[3] === 'chapter' && parts[5] === 'edit') {
-          const chapterId = parts[4];
+          const chapterId = writerAddress(parts[4]);
           targetPage = { name: 'writer-edit-chapter', bookId, chapterId: chapterId === 'new' ? 'new' : chapterId };
         } else {
           targetPage = { name: 'writer-dashboard' };
