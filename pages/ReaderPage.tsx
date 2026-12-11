@@ -341,6 +341,7 @@ const CommentDrawer: React.FC<{
         : '';
     const dialogRef = useDialog(isOpen, onClose);
     const chapterScopeButtonRef = useRef<HTMLButtonElement>(null);
+    const allScopeButtonRef = useRef<HTMLButtonElement>(null);
     const discussionResultsRef = useRef<HTMLDivElement>(null);
     const keyboardDiscussionRetry = useRef<number | null>(null);
     const retryComments = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -447,7 +448,7 @@ const CommentDrawer: React.FC<{
                     <button ref={discussionCloseButton} className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
-                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{commentsConfirmed ? ` (${discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length.toLocaleString()})` : ''}</button>)}</nav>
+                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : item === 'all' ? allScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{commentsConfirmed ? ` (${discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length.toLocaleString()})` : ''}</button>)}</nav>
                 <div ref={discussionResultsRef} tabIndex={topLevelComments.length ? 0 : -1} role="region" aria-label="Discussion comments" className="flex-1 overflow-y-auto p-4 custom-scrollbar focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent">
                     {paragraphText && (
                         <div dir="auto" className="reader-passage-context mb-6 rounded-lg border-s-4 p-3 text-start text-sm italic [overflow-wrap:anywhere]">
@@ -468,7 +469,13 @@ const CommentDrawer: React.FC<{
                                         chapterScopeButtonRef.current?.focus({ preventScroll: true });
                                     }}>View chapter comments</button>
                                 )}
-                            </> : scope === 'passage' ? 'No comments on this passage yet. Be the first!' : 'No comments yet. Be the first!'}
+                            </> : scope === 'passage' ? 'No comments on this passage yet. Be the first!' : scope === 'chapter' ? <>
+                                <p>No comments on the whole chapter yet.</p>
+                                {comments.some(comment => !comment.parentId && comment.paragraphIndex !== null) && <button type="button" className="reader-return-passage mt-3" onClick={() => {
+                                    onScopeChange('all');
+                                    allScopeButtonRef.current?.focus({ preventScroll: true });
+                                }}>See all comments, including passages</button>}
+                            </> : 'No comments yet. Be the first!'}
                         </div>
                     ) : (
                         topLevelComments.map(c => (
@@ -497,13 +504,16 @@ const CommentDrawer: React.FC<{
 
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
                     {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={() => onSignInToComment()}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>{topLevelComments.length > 0 ? 'Select a passage thread above to reply, or open a passage in the chapter.' : 'Open a passage in the chapter to start a discussion.'}</p> : <form onSubmit={handleSubmit}>
-                        {submitError && <p role="alert" className="reader-thread-error">{submitError}</p>}
+                        {submitError && <p id="reader-new-comment-error" role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{submitError}</p>}
                         {postingNotice && <p role="status" className="mb-2 text-xs font-semibold text-text-body dark:text-dark-text-body">{postingNotice}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
+                        <p id="reader-new-comment-target" className="mb-2 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                            {paragraphIndex === null ? 'Posts to the whole chapter.' : `Posts to Passage ${(paragraphIndex + 1).toLocaleString()}.`}
+                        </p>
                         <textarea
                             id="reader-new-comment"
                             dir="auto"
-                            aria-describedby="reader-new-comment-length"
+                            aria-describedby="reader-new-comment-target reader-new-comment-length"
                             value={newComment}
                             onChange={e => { setNewComment(e.target.value); setPostedComment(previous => previous?.draftKey === draftKey ? null : previous); }}
                             placeholder="Start a new discussion..."
@@ -513,6 +523,7 @@ const CommentDrawer: React.FC<{
                         <ReaderCommentCount id="reader-new-comment-length" value={newComment} />
                         <button
                             type="submit"
+                            aria-describedby={submitError ? 'reader-new-comment-error' : undefined}
                             disabled={!isSubmitting && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH)}
                             aria-disabled={isSubmitting || undefined}
                             aria-busy={isSubmitting}
@@ -544,7 +555,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [book, setBook] = useState<Book | null>(null);
     const savedReleaseDate = book?.nextScheduledReleaseAt;
     const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
-    const nextReleaseTime = typeof savedReleaseDate === 'string' ? Date.parse(savedReleaseDate) : NaN;
+    const releaseValue = typeof savedReleaseDate === 'string' ? savedReleaseDate.trim() : '';
+    const releaseDay = /^\d{4}-\d{2}-\d{2}$/.test(releaseValue) ? new Date(`${releaseValue}T00:00:00Z`) : null;
+    const releaseCalendarDate = releaseDay && Number.isFinite(releaseDay.getTime())
+        && releaseDay.toISOString().slice(0, 10) === releaseValue ? releaseDay : null;
+    const nextReleaseTime = !releaseDay && releaseValue ? Date.parse(releaseValue) : NaN;
     const releaseClock = useReleaseClock(nextReleaseTime);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
@@ -2309,7 +2324,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         event.preventDefault();
                         goToChapter(earlierUnfinishedIndex, event.detail === 0);
                     }}><span>Resume Chapter {(earlierUnfinishedIndex + 1).toLocaleString()}{typeof earlierUnfinished.title === 'string' && earlierUnfinished.title.trim() && <>: <bdi dir="auto">{earlierUnfinished.title}</bdi></>}</span></a>}
-                    {nextReleasedIndex < 0 && <div className="reader-ending-context">{book.readingStatus === 'Completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{Number.isFinite(nextReleaseTime)
+                    {nextReleasedIndex < 0 && <div className="reader-ending-context">{book.readingStatus === 'Completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{releaseCalendarDate ? <>Next chapter announced for <time dateTime={releaseValue}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>. No release time was provided.</> : Number.isFinite(nextReleaseTime)
                         ? nextReleaseTime > releaseClock ? <>Next chapter scheduled for <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>.</> : 'The scheduled time has passed. Check the story for the latest release.'
                         : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : book.readingStatus === 'Hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.'}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={async () => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } onUserUpdate({ ...currentUser, following: [...currentUser.following, writerId] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
                     {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p role="alert">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`}>Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}
