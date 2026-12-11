@@ -97,7 +97,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         } catch (failure) {
             const message = failure instanceof Error ? failure.message : '';
             const linkExpired = message === EXPIRED_RESET_LINK ||
-                /\b(?:invalid|expired)\s+reset\s+(?:link|token)\b|\breset\s+(?:link|token)\s+(?:has\s+expired|is\s+(?:invalid|expired))\b/i.test(message);
+                /\b(?:invalid|expired)\s+reset\s+(?:link|token)\b|\breset\s+(?:link|token)\s+(?:has\s+expired|is\s+(?:invalid|expired)|(?:(?:has\s+)?(?:already\s+)?been|was)\s+(?:already\s+)?used)\b/i.test(message);
             if (linkExpired) {
                 setNewPassword('');
                 setConfirmPassword('');
@@ -148,12 +148,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                             <p className="text-text-body dark:text-dark-text-body mb-6">
                                 Your password has been updated successfully. You can now sign in with your new password.
                             </p>
-                            <button
-                                onClick={() => window.location.hash = '/auth'}
-                                className="bg-accent text-white font-sans font-semibold px-8 py-3 rounded-xl hover:bg-primary transition-colors"
-                            >
+                            <a href="/auth" className="v2-button min-h-11">
                                 Sign In
-                            </button>
+                            </a>
                         </div>
                     ) : (
                         <>
@@ -259,14 +256,14 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
                                 <button
                                     type="submit"
-                                    aria-describedby={visibleError ? "ww-reset-error" : undefined}
+                                    aria-describedby={isLoading ? "ww-reset-pending" : visibleError ? "ww-reset-error" : undefined}
                                     aria-disabled={isLoading || undefined}
                                     aria-busy={isLoading || undefined}
                                     className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:bg-gray-400 aria-disabled:scale-100 aria-disabled:cursor-wait"
                                 >
                                     {isLoading ? 'Resetting...' : 'Reset Password'}
                                 </button>
-                                {isLoading && <p role="status" className="text-center text-xs text-text-body dark:text-dark-text-body">Updating your password. You can edit it again if this fails.</p>}
+                                {isLoading && <p id="ww-reset-pending" role="status" className="text-center text-xs text-text-body dark:text-dark-text-body">Updating your password. You can edit it again if this fails.</p>}
                             </form>
                         </>
                     )}
