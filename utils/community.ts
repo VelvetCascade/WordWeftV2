@@ -48,6 +48,7 @@ export function commentVisibilityDelta(before: Pick<CommunityComment, 'status'> 
   return Number(after?.status === 'ACTIVE') - Number(before?.status === 'ACTIVE');
 }
 export function withCommentCountDelta<T extends { commentCount: number }>(post: T, delta: number): T {
+  if (!Number.isSafeInteger(post.commentCount) || post.commentCount < 0) return post;
   return { ...post, commentCount: Math.max(0, post.commentCount + delta) };
 }
 export function communityReplyTargetId(comment: Pick<CommunityComment, 'id'>): string { return comment.id; }
