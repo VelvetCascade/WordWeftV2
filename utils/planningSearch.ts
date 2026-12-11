@@ -9,14 +9,14 @@ export function parseCharacterAliases(value: string): string[] {
         seen.add(key); return true;
     });
 }
-const matches = (query: string, values: unknown[]) => values.filter(Boolean).join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
-const normalizeCastQuery = (value: string) => value.toLocaleLowerCase().normalize('NFC')
+const matches = (query: string, values: unknown[]) => normalizePlanningSearchText(values.filter(Boolean).join(' ')).includes(normalizePlanningSearchText(query.trim()));
+const normalizePlanningSearchText = (value: string) => value.toLocaleLowerCase().normalize('NFC')
     .replace(/\p{Script=Latin}\p{M}*/gu, chunk => chunk.normalize('NFD').replace(/\p{M}/gu, ''));
 
 export function filterPlanningCharacters(characters: (Character & { aliases?: string[] })[], query: string, visibility = 'all') {
-    const castQuery = normalizeCastQuery(query.trim());
+    const castQuery = normalizePlanningSearchText(query.trim());
     return characters.filter(character => {
-        if (castQuery && !normalizeCastQuery([character.name, character.role, character.description, character.goal, ...(character.aliases || [])].filter(Boolean).join(' ')).includes(castQuery)) return false;
+        if (castQuery && !normalizePlanningSearchText([character.name, character.role, character.description, character.goal, ...(character.aliases || [])].filter(Boolean).join(' ')).includes(castQuery)) return false;
         if (visibility === 'all') return true;
         const hasBackground = Boolean(character.description?.trim());
         const hasGoal = Boolean(character.goal?.trim());
