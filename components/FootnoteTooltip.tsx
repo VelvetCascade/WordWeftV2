@@ -8,8 +8,9 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
     const markerRef = useRef<HTMLSpanElement>(null);
     const popupRef = useRef<HTMLSpanElement>(null);
     const popupId = useId();
+    const bodyId = useId();
     const displayIndex = index.toLocaleString();
-    const focusScrollableOnOpen = useRef(false);
+    const focusNoteOnOpen = useRef(false);
 
     useEffect(() => {
         if (!isOpen || !markerRef.current || !popupRef.current) return;
@@ -52,7 +53,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
             if (event.target instanceof Node && !marker.contains(event.target)) setIsOpen(false);
         };
         const escape = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
+            if (event.key !== 'Escape' || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             const focusedDialog = event.target instanceof Element ? event.target.closest('[role="dialog"][aria-modal="true"]') : null;
             if (focusedDialog && focusedDialog !== marker.closest('[role="dialog"][aria-modal="true"]')) return;
             event.preventDefault();
@@ -75,16 +76,16 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
 
     useEffect(() => {
         const popup = popupRef.current;
-        if (!isOpen || !position || !popup || !focusScrollableOnOpen.current) return;
-        focusScrollableOnOpen.current = false;
-        if (popup.scrollHeight > popup.clientHeight + 1 && document.activeElement === markerRef.current?.querySelector('.footnote-marker')) {
+        if (!isOpen || !position || !popup || !focusNoteOnOpen.current) return;
+        focusNoteOnOpen.current = false;
+        if (document.activeElement === markerRef.current?.querySelector('.footnote-marker')) {
             popup.dataset.keyboardEntry = 'true';
             popup.focus({ preventScroll: true });
         }
     }, [isOpen, position]);
 
     const toggle = (fromKeyboard: boolean) => {
-        focusScrollableOnOpen.current = fromKeyboard && !isOpen;
+        focusNoteOnOpen.current = fromKeyboard && !isOpen;
         setPosition(null);
         setIsOpen(open => !open);
     };
@@ -99,14 +100,14 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                 aria-controls={isOpen ? popupId : undefined}
             >{displayIndex}</button>
             {isOpen && (
-                <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${displayIndex}`} className="footnote-popup"
+                <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${displayIndex}`} aria-describedby={bodyId} className="footnote-popup"
                     style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' }}
                     onClick={event => event.stopPropagation()}>
                     <span className="footnote-popup-header">
                         <span className="footnote-popup-badge">Note {displayIndex}</span>
                         <button type="button" className="footnote-popup-close" onClick={() => { setIsOpen(false); markerRef.current?.querySelector<HTMLElement>('.footnote-marker')?.focus({ preventScroll: true }); }} aria-label="Close footnote">×</button>
                     </span>
-                    <span dir="auto" className="footnote-popup-body text-start [unicode-bidi:plaintext]">{note}</span>
+                    <span id={bodyId} dir="auto" className="footnote-popup-body text-start [unicode-bidi:plaintext]">{note}</span>
                 </span>
             )}
         </span>
