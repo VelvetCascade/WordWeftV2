@@ -10,7 +10,7 @@ import { SearchIcon, XMarkIcon, StarIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { applyMetadata } from '../utils/pageMetadata';
-import { metadataFor, parseRoute, isPublicBook, publicChapters } from '../seo/metadata.mjs';
+import { metadataFor, parseRoute, isPublicBook, publicChapters, plainText } from '../seo/metadata.mjs';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
@@ -547,6 +547,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const genreRetryFocus = useRef(false);
   const [sortMode, setSortMode] = useState<'most_read' | 'most_viewed' | 'recent_update' | 'new'>('most_read');
   const [loadedSortMode, setLoadedSortMode] = useState(sortMode);
+  const [loadedSortComplete, setLoadedSortComplete] = useState(false);
   const shelfHeading = useRef<HTMLHeadingElement>(null);
   const sortRetryButton = useRef<HTMLButtonElement>(null);
   const sortedStories = useRef<HTMLDivElement>(null);
@@ -555,6 +556,8 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [discoveryIncomplete, setDiscoveryIncomplete] = useState(false);
+  const [discoveryRetry, setDiscoveryRetry] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const retryMissingDiscovery = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const storiesHeading = useRef<HTMLHeadingElement>(null);
   const initialRetryButton = useRef<HTMLButtonElement>(null);
@@ -587,18 +590,29 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const SORT_OPTIONS = [{ value: 'most_read', label: 'Most read this week' }, { value: 'most_viewed', label: 'Most viewed this week' }, { value: 'recent_update', label: 'Recently updated' }, { value: 'new', label: 'New arrivals' }];
   useEffect(() => {
     let active = true;
+    const keepReadable = retryMissingDiscovery.current;
+    retryMissingDiscovery.current = false;
     setIsLoading(true); setLoadError('');
+    setDiscoveryRetry(keepReadable ? 'pending' : 'idle');
     api.getBooks({ sort: sortMode, page: 0, size: 7 }).then(response => {
       if (!active) return;
       if (!Array.isArray(response?.content)) throw new Error("Stories could not be loaded. Please try again.");
-      const available = response.content.filter(book => book && typeof book.id === 'string' && book.id.trim());
+      const available = [...new Map(response.content.filter(book => book && typeof book.id === 'string' && book.id.trim())
+        .map(book => [book.id, book] as const)).values()];
       if (response.content.length && !available.length) throw new Error('Stories could not be loaded. Please try again.');
       setBooks(available);
       setDiscoveryIncomplete(available.length !== response.content.length);
-      if (available.length > 3) setShelfSortAvailable(true);
+      setLoadedSortComplete(response.hasMore === false && available.length === response.content.length
+        && (!Number.isSafeInteger(response.totalElements) || response.totalElements === available.length));
+      if (available.length > 3 || response.hasMore === true || Number.isSafeInteger(response.totalElements) && response.totalElements > available.length) setShelfSortAvailable(true);
       setLoadedSortMode(sortMode);
+      setDiscoveryRetry('idle');
       if (window.location.pathname === '/home' || window.location.pathname === '/') applyMetadata(metadataFor(parseRoute('/home'), { books: available.filter(isPublicBook) }));
-    }).catch(error => { if (active) setLoadError(error instanceof Error ? error.message : 'Stories could not be loaded.'); })
+    }).catch(error => {
+      if (!active) return;
+      if (keepReadable) setDiscoveryRetry('failed');
+      else setLoadError(error instanceof Error ? error.message : 'Stories could not be loaded.');
+    })
       .finally(() => { if (active) setIsLoading(false); });
     return () => { active = false; };
   }, [sortMode, attempt]);
@@ -640,12 +654,15 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     setGenreShelvesError('');
     api.getHomeGenres().then(result => {
       if (!active) return;
-      const shelves = Object.entries(result.shelves).flatMap<[string, Book[]]>(([name, stories]) => {
-        const unique = new Map<string, Book>();
-        for (const story of stories) if (!unique.has(story.id)) unique.set(story.id, story);
-        return unique.size ? [[name, [...unique.values()]]] : [];
-      });
-      setGenreBooks(Object.fromEntries(shelves));
+      const shelves = new Map<string, { name: string; stories: Map<string, Book> }>();
+      for (const [rawName, stories] of Object.entries(result.shelves)) {
+        const name = rawName.trim().normalize('NFC');
+        const key = name.toLocaleLowerCase();
+        const shelf = shelves.get(key) ?? { name, stories: new Map<string, Book>() };
+        for (const story of stories) if (!shelf.stories.has(story.id)) shelf.stories.set(story.id, story);
+        if (shelf.stories.size) shelves.set(key, shelf);
+      }
+      setGenreBooks(Object.fromEntries([...shelves.values()].map(shelf => [shelf.name, [...shelf.stories.values()]])));
       setGenreShelvesIncomplete(result.incomplete);
     })
       .catch(() => { if (active) setGenreShelvesError('Genre shelves could not be loaded.'); })
@@ -685,13 +702,27 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const loadedOrder = SORT_OPTIONS.find(option => option.value === loadedSortMode)?.label;
   const requestedOrder = SORT_OPTIONS.find(option => option.value === sortMode)?.label;
   const featuredArtwork = featuredGenres.map(genre => getGenreArtwork(genre.name)).filter(Boolean);
+  const spotlight = books[0]?.author;
+  const spotlightName = typeof spotlight?.name === 'string' ? spotlight.name.trim() : '';
+  const spotlightId = typeof spotlight?.id === 'string' ? spotlight.id.trim() : '';
+  const spotlightBio = typeof spotlight?.bio === 'string' ? spotlight.bio.trim() : '';
   return <div className="v2-discovery">
     <DiscoveryHero groups={heroGroups} isLoading={heroLoading} loadError={heroError} onRetry={() => setHeroAttempt(value => value + 1)} onRead={() => trackEvent('navigation', 'hero_cta_click', 'Start Reading')} onWrite={() => trackEvent('navigation', 'hero_cta_click', 'Start Writing')} />
     <div className="v2-home-search"><HeroSearch key={viewerId || 'guest'} viewerId={viewerId} onScrolledPast={() => {}} /></div>
     <nav className="ww-discovery-shortcuts" aria-label="More ways to discover"><a href="/hooks"><BookOpen size={17} />Find a story by its opening<ArrowRight size={16} /></a><a href="/events">Reading events & challenges<ArrowRight size={16} /></a></nav>
     <section className="v2-discovery-section" aria-labelledby="stories-heading">
       <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2 id="stories-heading" ref={storiesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories <ArrowRight size={18} /></a></div>
-      {discoveryIncomplete && !loadError && !isLoading && <p role="status" className="wv-hint mb-3">Some stories couldn’t be shown. The available stories are below.</p>}
+      {discoveryIncomplete && !loadError && (!isLoading || discoveryRetry === 'pending') && <div className="mb-3">
+        <p role="status" id="home-missing-stories" className="wv-hint">{discoveryRetry === 'pending' ? 'Retrying missing stories. The available stories are still below.'
+          : discoveryRetry === 'failed' ? 'The missing stories still couldn’t be loaded. Your earlier results are still below.'
+          : 'Some stories couldn’t be shown. The available stories are below.'}</p>
+        <button type="button" className="v2-button secondary" aria-describedby="home-missing-stories" aria-disabled={isLoading || undefined} aria-busy={discoveryRetry === 'pending' || undefined} onClick={event => {
+          if (isLoading || retryMissingDiscovery.current) return;
+          if (event.detail === 0 && document.activeElement === event.currentTarget) storiesHeading.current?.focus({ preventScroll: true });
+          retryMissingDiscovery.current = true;
+          setAttempt(value => value + 1);
+        }}>Retry missing stories</button>
+      </div>}
       {loadError && !shelfSortAvailable ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p>{loadError}</p><button type="button" ref={initialRetryButton} className="v2-button secondary" onClick={event => {
         focusAfterInitialRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (focusAfterInitialRetry.current) storiesHeading.current?.focus({ preventScroll: true });
@@ -706,7 +737,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         const chapterLabel = releasedCount === 0 ? 'No chapters released' : `${releasedCount.toLocaleString()} released ${releasedCount === 1 ? 'chapter' : 'chapters'}`;
         return <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
         <a className="v2-feature-cover" tabIndex={-1} aria-hidden="true" href={`/book/${encodeURIComponent(book.id)}`}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={storyTitle} variant="cover" /></a>
-        <div className="v2-feature-info"><p className="ww-page-eyebrow"><bdi dir="auto">{book.genres[0] || 'Original story'}</bdi> · <bdi dir="auto">{statusLabel}</bdi></p><h3 dir="auto"><a ref={index === 0 ? firstRecoveredStory : undefined} href={`/book/${encodeURIComponent(book.id)}`}>{storyTitle}</a></h3>{featuredAuthorName && featuredAuthorId ? <a className="v2-feature-author" dir="auto" href={`/author/${encodeURIComponent(featuredAuthorId)}`}>{featuredAuthorName}</a> : <p className="v2-feature-author" dir="auto">{featuredAuthorName || 'Author unavailable'}</p>}<p dir="auto" className="v2-feature-summary [unicode-bidi:plaintext]">{book.summary || book.description}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><StoryCardRating book={book} /><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">Read <ArrowRight size={16} /></a></div></div>
+        <div className="v2-feature-info"><p className="ww-page-eyebrow"><bdi dir="auto">{book.genres[0] || 'Original story'}</bdi> · <bdi dir="auto">{statusLabel}</bdi></p><h3 dir="auto"><a ref={index === 0 ? firstRecoveredStory : undefined} href={`/book/${encodeURIComponent(book.id)}`}>{storyTitle}</a></h3>{featuredAuthorName && featuredAuthorId ? <a className="v2-feature-author" dir="auto" href={`/author/${encodeURIComponent(featuredAuthorId)}`}>{featuredAuthorName}</a> : <p className="v2-feature-author" dir="auto">{featuredAuthorName || 'Author unavailable'}</p>}<p dir="auto" className="v2-feature-summary [unicode-bidi:plaintext]">{[book.summary, book.description].map(value => typeof value === 'string' ? plainText(value) : '').find(Boolean) || 'No synopsis available.'}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><StoryCardRating book={book} /><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">Read <ArrowRight size={16} /></a></div></div>
       </article>; })}</div>}
     </section>
     {(!!featuredGenres.length || !!rankedGenresError || rankedGenresLoading || genresAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="genres-heading" aria-busy={rankedGenresLoading}>
@@ -739,7 +770,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
           setAttempt(value => value + 1);
         }}>Retry sort</button></div>
         : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”. Still showing “{loadedOrder}”.</p>
-        : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `All ${books.length === 1 ? `${books.length.toLocaleString()} story` : `${books.length.toLocaleString()} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.` : `No stories are available for “${loadedOrder}”.`} Try another sort to see more.</p>}
+        : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `${loadedSortComplete ? 'All ' : ''}${books.length === 1 ? `${books.length.toLocaleString()} story` : `${books.length.toLocaleString()} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.${loadedSortComplete ? '' : ' The full total isn’t confirmed.'}` : loadedSortComplete ? `No stories are available for “${loadedOrder}”.` : `No stories were returned for “${loadedOrder}”.`} Try another sort to see more.</p>}
       <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
     {!availableShelves.length && (genreShelvesLoading || genreShelvesError || genreShelvesAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
@@ -753,7 +784,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry shelves</button>
       </div> : <p role="status">No genre shelves are available yet.</p>}
     </section>}
-    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1}>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} onClick={() => {
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1}>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} aria-controls="home-genre-shelf-stories" onClick={() => {
       setActiveShelf(genre);
       updateHistoryState({ wordWeftHomeShelf: { path: window.location.pathname + window.location.search, viewerId, genre } });
     }}><bdi dir="auto">{genre}</bdi></button>)}</div>{(genreShelvesIncomplete || genreShelvesError) && <div className="ww-section-retry">
@@ -763,9 +794,9 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         genreRetryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (genreRetryFocus.current) genreShelfHeading.current?.focus({ preventScroll: true });
         setGenreShelvesAttempt(value => value + 1);
-      }}>Retry missing shelves</button></div>}<p id="home-shelf-contents-status" className="wv-hint [overflow-wrap:anywhere]" role="status">{countLabel(genreBooks[selectedShelf]?.length ?? 0, "story", "stories")} shown on the <bdi dir="auto">{selectedShelf}</bdi> shelf.</p>{shelfClips && <p id="home-shelf-scroll-hint" className="wv-hint mb-2">Swipe or scroll for more stories.</p>}<div ref={shelfScroller} className="v2-scroll-shelf focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" key={selectedShelf}
-      tabIndex={shelfClips ? 0 : undefined} role={shelfClips ? "region" : undefined} aria-label={shelfClips ? `Stories on the ${selectedShelf} shelf` : undefined} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
-    {books[0]?.author && <section className="v2-author-spotlight"><ResilientImage src={books[0].author.avatarUrl} alt="" aria-hidden="true" fallbackLabel={books[0].author.name} /><div className="min-w-0 [overflow-wrap:anywhere]"><p className="ww-page-eyebrow">Meet a storyteller</p><h2 dir="auto" className="text-start">{books[0].author.name}</h2>{books[0].author.bio?.trim() && <p dir="auto" className="text-start whitespace-pre-line">{books[0].author.bio}</p>}<a href={`/author/${encodeURIComponent(books[0].author.id)}`} aria-label={`View writer profile: ${books[0].author.name}`}>View writer profile <ArrowRight size={16} aria-hidden="true" /></a></div></section>}
+      }}>Retry missing shelves</button></div>}<p id="home-shelf-contents-status" className="wv-hint [overflow-wrap:anywhere]" role="status">{countLabel(genreBooks[selectedShelf]?.length ?? 0, "story", "stories")} shown on the <bdi dir="auto">{selectedShelf}</bdi> shelf.</p>{shelfClips && <p id="home-shelf-scroll-hint" className="wv-hint mb-2">Swipe or scroll for more stories.</p>}<div id="home-genre-shelf-stories" ref={shelfScroller} className="v2-scroll-shelf focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" key={selectedShelf}
+      tabIndex={shelfClips ? 0 : undefined} role="region" aria-label={`Stories on the ${selectedShelf} shelf`} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+    {spotlightName && <section className="v2-author-spotlight"><ResilientImage src={spotlight?.avatarUrl} alt="" aria-hidden="true" fallbackLabel={spotlightName} /><div className="min-w-0 [overflow-wrap:anywhere]"><p className="ww-page-eyebrow">Meet a storyteller</p><h2 dir="auto" className="text-start">{spotlightName}</h2>{spotlightBio && <p dir="auto" className="text-start whitespace-pre-line">{spotlightBio}</p>}{spotlightId && <a href={`/author/${encodeURIComponent(spotlightId)}`} aria-label={`View writer profile: ${spotlightName}`}>View writer profile <ArrowRight size={16} aria-hidden="true" /></a>}</div></section>}
     <Footer />
   </div>;
 };
