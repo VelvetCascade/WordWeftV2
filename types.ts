@@ -14,6 +14,7 @@ export interface Author {
   joinDate?: string;
   stats?: UserStats;
   publicReadingStats?: boolean;
+  publicShelfListComplete?: boolean;
   publicShelves?: PublicShelf[];
   socials?: UserSocials;
   favoriteGenres?: string[];
