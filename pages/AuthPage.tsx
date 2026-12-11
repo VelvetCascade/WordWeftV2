@@ -112,15 +112,17 @@ const InputField: React.FC<{
                 inputMode={id === 'otp' ? 'numeric' : undefined}
                 value={value}
                 onChange={event => { setPasteWarning(false); onChange(event); }}
-                onPaste={id === 'email' || id === 'username' ? event => {
+                onPaste={id === 'email' || id === 'username' || id === 'otp' || showToggle ? event => {
                     const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
                     // Email inputs do not expose selectionStart on all browsers.
                     // Only reject text that could not fit even if the whole address were selected.
                     const field = event.currentTarget;
-                    const retained = id === 'username'
+                    const retained = id === 'username' || id === 'otp' || showToggle
                         ? field.value.length - ((field.selectionEnd ?? 0) - (field.selectionStart ?? 0))
                         : 0;
-                    if (typeof maxLength === 'number' && retained + pasted.length > maxLength) {
+                    const limit = id === 'otp' ? 6 : maxLength;
+                    const pastedLength = id === 'otp' ? (pasted.match(/\p{Decimal_Number}/gu) ?? []).length : pasted.length;
+                    if (typeof limit === 'number' && retained + pastedLength > limit) {
                         event.preventDefault();
                         setPasteWarning(true);
                     }
@@ -147,7 +149,7 @@ const InputField: React.FC<{
         {showToggle && <p id={`${id}-caps-lock`} role="status" className={capsLock ? "mt-1 text-sm font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{capsLock ? "Caps Lock is on." : ""}</p>}
         {helpText && <p id={`${id}-help`} className="mt-1 text-xs font-sans leading-relaxed text-text-body dark:text-dark-text-body">{helpText}</p>}
         {errorText && <p id={`${id}-error`} className="ww-account-message error mt-2" role="alert">{errorText}</p>}
-        {pasteWarning && <p id={`${id}-paste-warning`} className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. This field allows up to {maxLength} characters.</p>}
+        {pasteWarning && <p id={`${id}-paste-warning`} className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. {id === 'otp' ? 'Verification codes have six digits.' : `This field allows up to ${maxLength} characters.`}</p>}
     </div>
     );
 };
