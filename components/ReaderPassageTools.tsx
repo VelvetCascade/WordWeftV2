@@ -161,13 +161,25 @@ export const ReaderPassageTools: React.FC<{
                     && item.bookId === bookId && typeof item.chapterId === 'string' && item.chapterId.trim()
                     && Number.isSafeInteger(item.paragraphIndex) && item.paragraphIndex >= 0
                     && (typeof item.note === 'string' || item.note == null));
-                setPartialBookmarks(validItems.length !== items.length);
+                const ambiguous = new Set<string>();
                 const shown = new Set([...read.saves.keys(), ...read.removals]);
-                const unchanged = validItems.filter(item => {
-                    if (shown.has(item.id)) return false;
-                    shown.add(item.id);
-                    return true;
-                });
+                const serverById = new Map<string, PassageBookmark>();
+                for (const item of validItems) {
+                    if (shown.has(item.id)) continue;
+                    const previous = serverById.get(item.id);
+                    const previousTime = previous ? Date.parse(previous.updatedAt) : NaN;
+                    const nextTime = Date.parse(item.updatedAt);
+                    if (!previous || (Number.isFinite(nextTime) && (!Number.isFinite(previousTime) || nextTime > previousTime))) {
+                        serverById.set(item.id, item);
+                        ambiguous.delete(item.id);
+                    } else if ((nextTime === previousTime || (!Number.isFinite(nextTime) && !Number.isFinite(previousTime)))
+                        && (item.note !== previous.note || item.chapterId !== previous.chapterId
+                            || item.paragraphIndex !== previous.paragraphIndex || item.quote !== previous.quote)) {
+                        ambiguous.add(item.id);
+                    }
+                }
+                setPartialBookmarks(validItems.length !== items.length || ambiguous.size > 0);
+                const unchanged = [...serverById].flatMap(([id, item]) => ambiguous.has(id) ? [] : [item]);
                 setBookmarks([...Array.from(read.saves.values()).reverse(), ...unchanged]);
                 setLoadedBookmarkContext(bookmarkContext);
                 setLoadError(false);
@@ -373,22 +385,19 @@ export const ReaderPassageTools: React.FC<{
                 if (loading) return;
                 if (event.detail === 0) keyboardReload.current = { context: bookmarkContext, trigger: event.currentTarget };
                 setAttempt(value => value + 1);
-            }}>Reload saved passages</button></div> : loading ? <p role="status">Loading your private passages…</p> : null}{visibleBookmarks.length > 0 && <p role="status">{visibleBookmarks.length.toLocaleString()} saved {visibleBookmarks.length === 1 ? "passage" : "passages"} shown</p>}{visibleBookmarks.length ? visibleBookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} aria-describedby={openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id ? `reader-open-passage-error-${encodeURIComponent(bookmark.id)}` : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
-                if (!hasSavedExcerpt(bookmark.quote)) {
-                    setOpenError({ id: bookmark.id, message: 'This saved passage cannot be located without its excerpt. Any private note you added stays here.' });
-                    return;
-                }
+            }}>Reload saved passages</button></div> : loading ? <p role="status">Loading your private passages…</p> : null}{visibleBookmarks.length > 0 && <p role="status">{visibleBookmarks.length.toLocaleString()} saved {visibleBookmarks.length === 1 ? "passage" : "passages"} shown</p>}{visibleBookmarks.length ? visibleBookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} aria-disabled={!hasSavedExcerpt(bookmark.quote) || undefined} aria-labelledby={`reader-saved-passage-title-${encodeURIComponent(bookmark.id)}`} aria-describedby={[`reader-saved-passage-excerpt-${encodeURIComponent(bookmark.id)}`, !hasSavedExcerpt(bookmark.quote) || openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id ? `reader-open-passage-error-${encodeURIComponent(bookmark.id)}` : undefined].filter(Boolean).join(' ')} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                if (!hasSavedExcerpt(bookmark.quote)) return;
                 onNavigate(bookmark, message => {
                     setOpenError(message ? { id: bookmark.id, message } : null);
                     if (!message) onClose();
                 });
-            }}><strong><bdi dir="auto">{bookmarkChapterTitle(bookmark)}</bdi> · Passage {(bookmark.paragraphIndex + 1).toLocaleString()}</strong><span dir="auto">{savedPassageExcerpt(bookmark.quote)}</span>{bookmark.note && <small dir="auto" className="[unicode-bidi:plaintext]">{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p id={`reader-open-passage-error-${encodeURIComponent(bookmark.id)}`} className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${(bookmark.paragraphIndex + 1).toLocaleString()} in ${bookmarkChapterTitle(bookmark)}`} aria-describedby={rowRemovalErrors[bookmark.id] ? `reader-remove-passage-error-${encodeURIComponent(bookmark.id)}` : undefined} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p id={`reader-remove-passage-error-${encodeURIComponent(bookmark.id)}`} className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>) : !loadError && !loading && !partialBookmarks ? <p>Use the bookmark beside a passage to keep it here.</p> : null}</>}</section>
+            }}><strong id={`reader-saved-passage-title-${encodeURIComponent(bookmark.id)}`}><bdi dir="auto">{bookmarkChapterTitle(bookmark)}</bdi> · Passage {(bookmark.paragraphIndex + 1).toLocaleString()}</strong><span id={`reader-saved-passage-excerpt-${encodeURIComponent(bookmark.id)}`} dir="auto">{savedPassageExcerpt(bookmark.quote)}</span></button>{bookmark.note && <small dir="auto" className="[unicode-bidi:plaintext]"><span className="sr-only">Private note: </span>{bookmark.note}</small>}{(!hasSavedExcerpt(bookmark.quote) || openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p id={`reader-open-passage-error-${encodeURIComponent(bookmark.id)}`} className="reader-saved-passage-error" role="alert">{!hasSavedExcerpt(bookmark.quote) ? 'This saved passage cannot be located without its excerpt. Any private note you added stays here.' : openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${(bookmark.paragraphIndex + 1).toLocaleString()} in ${bookmarkChapterTitle(bookmark)}`} aria-describedby={rowRemovalErrors[bookmark.id] ? `reader-remove-passage-error-${encodeURIComponent(bookmark.id)}` : undefined} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p id={`reader-remove-passage-error-${encodeURIComponent(bookmark.id)}`} className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>) : !loadError && !loading && !partialBookmarks ? <p>Use the bookmark beside a passage to keep it here.</p> : null}</>}</section>
         </section>
         {/* Keep confirmation colors independent of the Reader’s per-chapter theme. */}
         {createPortal(<ConfirmDialog isOpen={!!removeTarget} title="Remove this saved passage and note?"
             message={removeTarget ? <>Removing “<bdi dir="auto">{bookmarkChapterTitle(removeTarget)}</bdi>” · Passage {(removeTarget.paragraphIndex + 1).toLocaleString()} also deletes the private note you saved with it.</> : ''}
             confirmLabel="Remove passage and note" processingLabel="Removing…" isProcessing={busy} error={removeError}
             onCancel={() => { setRemoveTarget(null); setRemoveError(''); }}
-            onConfirm={() => { if (removeTarget) void remove(removeTarget); }} />, document.body)}
+            onConfirm={event => { if (removeTarget) void remove(removeTarget, event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null); }} />, document.body)}
     </div>;
 };
