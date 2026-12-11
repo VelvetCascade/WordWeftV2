@@ -81,7 +81,11 @@ const InputField: React.FC<{
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, min, max, helpText, inputRef, errorText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => (
+}> = ({ id, label, type, placeholder, value, onChange, required = true, min, max, helpText, inputRef, errorText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
+    const [capsLock, setCapsLock] = useState(false);
+    const describe = [errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : ''].filter(Boolean).join(' ') || undefined;
+    const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState('CapsLock'));
+    return (
     <div className="ww-account-field relative">
         <label htmlFor={id} className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
             {label}
@@ -93,7 +97,7 @@ const InputField: React.FC<{
                 type={showToggle ? (isPasswordVisible ? 'text' : 'password') : type}
                 id={id}
                 aria-invalid={errorText ? true : undefined}
-                aria-describedby={errorText ? `${id}-error` : undefined}
+                aria-describedby={describe}
                 placeholder={placeholder}
                 className={`w-full h-11 px-4 ${showToggle ? 'pr-16' : ''} rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich`}
                 required={required}
@@ -106,7 +110,9 @@ const InputField: React.FC<{
                 min={min}
                 max={max}
                 onFocus={onFocus}
-                onBlur={onBlur}
+                onBlur={() => { setCapsLock(false); onBlur?.(); }}
+                onKeyDown={showToggle ? checkCapsLock : undefined}
+                onKeyUp={showToggle ? checkCapsLock : undefined}
             />
             {showToggle && (
                 <button
@@ -120,10 +126,12 @@ const InputField: React.FC<{
                 </button>
             )}
         </div>
+        {showToggle && <p id={`${id}-caps-lock`} role="status" className={capsLock ? "mt-1 text-sm font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{capsLock ? "Caps Lock is on." : ""}</p>}
         {helpText && <p className="mt-1 text-[10px] text-gray-500 font-sans leading-tight">{helpText}</p>}
         {errorText && <p id={`${id}-error`} className="ww-account-message error mt-2" role="alert">{errorText}</p>}
     </div>
-);
+    );
+};
 
 const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: React.ReactNode }> = ({ isOpen, onClose, title, content }) => {
     const dialogRef = useDialog(isOpen, onClose);
