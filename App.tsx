@@ -659,6 +659,7 @@ const App: React.FC = () => {
           onLoadMore={notif.loadMore}
           isLoading={notif.isLoading}
           error={notif.error}
+          failedReadNoticeId={notif.failedReadNoticeId}
           onRetry={notif.refresh}
         />;
       case 'genre-page':
