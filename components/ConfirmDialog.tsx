@@ -5,7 +5,7 @@ import { usePresence } from '../hooks/usePresence';
 interface ConfirmDialogProps {
     isOpen: boolean;
     title: string;
-    message: string;
+    message: React.ReactNode;
     confirmLabel?: string;
     cancelLabel?: string;
     processingLabel?: string;
