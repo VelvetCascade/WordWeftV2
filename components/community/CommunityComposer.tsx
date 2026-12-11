@@ -247,12 +247,12 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             setTitlePasteWarning(exceeds);
             if (exceeds) event.preventDefault();
           }} />
-        <small id={titleLengthId}>{draft.title.length}/{POST_TITLE_LIMIT} characters</small>
+        <small id={titleLengthId}>{draft.title.length.toLocaleString()}/{POST_TITLE_LIMIT.toLocaleString()} characters</small>
         {titlePasteWarning && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten what you copied or make room in the title first.</small>}
         {errors.title && <small id={titleErrorId} className="community-field-error">{errors.title}</small>}
       </div>
-      <label className="community-field">{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}<textarea dir="auto" className="[unicode-bidi:plaintext]" rows={6} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={bodyLengthId} /><small id={bodyLengthId} role={bodyOverLimit ? 'status' : undefined}>{bodyLength.toLocaleString()}/5,000 · Plain text{bodyOverLimit ? ` · Shorten your post by ${bodyOverLimit.toLocaleString()} ${bodyOverLimit === 1 ? 'character' : 'characters'} before saving.` : ''}</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</label>
-      {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input dir="auto" data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={[index === invalidPollOption ? pollOptionsErrorId : '', index === pollPasteWarningIndex ? `${pollOptionsErrorId}-paste-${index}` : ''].filter(Boolean).join(' ') || undefined} placeholder={`Option ${index + 1}`}
+      <div className="community-field"><label htmlFor={`${bodyLengthId}-field`}>{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}</label><textarea id={`${bodyLengthId}-field`} dir="auto" className="[unicode-bidi:plaintext]" rows={6} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={bodyLengthId} /><small id={bodyLengthId} role={bodyOverLimit ? 'status' : undefined}>{bodyLength.toLocaleString()}/{(5000).toLocaleString()} · Plain text{bodyOverLimit ? ` · Shorten your post by ${bodyOverLimit.toLocaleString()} ${bodyOverLimit === 1 ? 'character' : 'characters'} before saving.` : ''}</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</div>
+      {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {(index + 1).toLocaleString()}</span><input dir="auto" data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={[index === invalidPollOption ? pollOptionsErrorId : '', index === pollPasteWarningIndex ? `${pollOptionsErrorId}-paste-${index}` : ''].filter(Boolean).join(' ') || undefined} placeholder={`Option ${(index + 1).toLocaleString()}`}
         onChange={event => { setPollPasteWarningIndex(null); patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) }); }}
         onPaste={event => {
           const field = event.currentTarget;
@@ -261,7 +261,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           const overLimit = field.value.length - selected + pasted.length > 100;
           setPollPasteWarningIndex(overLimit ? index : null);
           if (overLimit) event.preventDefault();
-        }} />{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. A poll option can have up to 100 characters.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={event => {
+        }} />{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. A poll option can have up to 100 characters.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${(index + 1).toLocaleString()}`} onClick={event => {
         const options = draft.pollOptions!;
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           pollOptionFocus.current = { index: Math.min(index, options.length - 2), trigger: event.currentTarget };
@@ -315,7 +315,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
               && item.chapters.some(chapter => chapter.id === draft.chapterId) ? draft.chapterId : undefined;
             patch({ attachment: item, chapterId: sameStoryChapter });
           }}>
-            <ResilientImage src={item.coverUrl} alt="" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
+            <ResilientImage src={item.coverUrl} alt="" aria-hidden="true" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
             <span><strong dir="auto" className="text-start">{item.title}</strong><small>by <bdi dir="auto">{item.authorName}</bdi></small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>)}
