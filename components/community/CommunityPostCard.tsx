@@ -3,7 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Heart, Bookmark, MessageCircle, MoreHorizontal, Pin, LockKeyhole, BookOpen, ArrowUpRight, ShieldAlert, Share2, Check } from 'lucide-react';
 import * as api from '../../api/community';
 import type { CommunityPost, PostModerationAction } from '../../types/community';
-import { canShowCommunityContent, communityError, optimisticReaction, POST_LABELS, WARNING_LABELS } from '../../utils/community';
+import { communityVisibleWarnings, canShowCommunityContent, communityError, optimisticReaction, POST_LABELS, WARNING_LABELS } from '../../utils/community';
 import { ReportModal } from '../ReportModal';
 import { CommunityAuthor, CommunityModal, useCommunitySession } from './CommunityShared';
 import { CommunityComposer } from './CommunityComposer';
@@ -14,7 +14,7 @@ const isPollCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const pollCountLabel = (value: number) => `${value.toLocaleString()} ${value === 1 ? 'vote' : 'votes'}`;
 
-export const communityWarningKey = (warnings: readonly string[]) => JSON.stringify([...new Set(warnings)].sort());
+export const communityWarningKey = (warnings: unknown) => JSON.stringify([...new Set(communityVisibleWarnings(warnings))].sort());
 
 export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
   const { user, requireAuth } = useCommunitySession();
@@ -60,13 +60,14 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const [shared, setShared] = useState(false);
   const copyReceiptTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copyReceiptTimer.current), []);
-  const href = `#/community/post/${encodeURIComponent(post.id)}`;
+  const href = `/community/post/${encodeURIComponent(post.id)}`;
   const own = !!user?.id && post.author?.id === user.id;
   const authorName = typeof post.author?.name === 'string' && post.author.name.trim() ? post.author.name.trim() : '';
   const postTitle = typeof post.title === 'string' ? post.title.trim() : '';
   const readableBody = typeof post.body === 'string' ? post.body : post.body == null ? '' : 'Post text unavailable.';
   const showResults = !!post.votedOptionId || post.canEdit;
-  const hidden = post.contentWarnings.length > 0 && !revealed;
+  const contentWarnings = communityVisibleWarnings(post.contentWarnings);
+  const hidden = contentWarnings.length > 0 && !revealed;
   const postLikeCountId = React.useId();
   const active = post.status === 'ACTIVE';
   const showContent = canShowCommunityContent(post.status, post.canModerate);
@@ -188,6 +189,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const readablePollOptions = Array.isArray(post.pollOptions) ? post.pollOptions.filter(option =>
     option && typeof option.id === 'string' && option.id.trim() && typeof option.text === 'string' && option.text.trim()) : [];
   const incompletePollOptions = !Array.isArray(post.pollOptions) || readablePollOptions.length < post.pollOptions.length;
+  const attachedBookId = typeof post.attachment?.bookId === 'string' && post.attachment.bookId.trim() ? post.attachment.bookId.trim() : null;
+  const attachedChapterId = typeof post.attachment?.chapterId === 'string' && post.attachment.chapterId.trim() ? post.attachment.chapterId.trim() : null;
   const attachedStoryTitle = typeof post.attachment?.title === "string" && post.attachment.title.trim() ? post.attachment.title.trim() : "Untitled story";
   const postActionTitleId = React.useId();
   const warningSummaryId = React.useId();
@@ -203,7 +206,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       setMenuOpen(false);
       menuTrigger.current?.focus({ preventScroll: true });
     }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu"><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for <bdi dir="auto" className="[overflow-wrap:anywhere]">{post.title}</bdi></> : "Post actions"}</p>
-      {post.canEdit && post.status === 'ACTIVE' && <>{circle && <button onClick={() => { setMenuOpen(false); setEditing(true); }}>Edit post</button>}<button onClick={event => prepareAction('DELETE', event)}>Delete post</button></>}
+      {post.canEdit && post.status === 'ACTIVE' && <>{circle && Array.isArray(post.contentWarnings) && <button onClick={() => { setMenuOpen(false); setEditing(true); }}>Edit post</button>}<button onClick={event => prepareAction('DELETE', event)}>Delete post</button></>}
       {!own && post.status === 'ACTIVE' && <button onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           menuTrigger.current?.focus({ preventScroll: true });
@@ -217,15 +220,16 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     <div className="community-post-meta">{circleSlug ? <a className="max-w-full [overflow-wrap:anywhere]" dir="auto" href={`/community/circle/${encodeURIComponent(circleSlug)}`}>{typeof circle?.name === "string" && circle.name.trim() ? circle.name : "Open this circle"}</a> : <span>Circle unavailable</span>}<span className="community-format-label">{POST_LABELS[post.type] || "Community post"}</span>{post.pinned && <span><Pin size={12} /> Pinned</span>}{post.locked && <span><LockKeyhole size={12} /> Locked</span>}</div>
     {!showContent ? <p className="community-tombstone">This post has been {post.status === 'DELETED' ? 'deleted by its author' : 'removed by moderation'}.</p> : <>
       {!active && <p className="community-moderation-preview">Removed post · visible to moderators only</p>}
-      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{post.contentWarnings.map((warning, i) => <li key={i}>{WARNING_LABELS[warning] || 'Content note unavailable'}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
-        {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle min-h-11" aria-describedby={visiblePostTitleId} ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content</button>}
+      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{contentWarnings.map((warning, i) => <li key={i}>{WARNING_LABELS[warning] || 'Content note unavailable'}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
+        {contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle min-h-11" aria-describedby={visiblePostTitleId} ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content</button>}
         {!detail && !postTitle && post.type === 'UPDATE' && <h2 className="community-post-title"><a href={href}>Community update</a></h2>}
         {detail && !postTitle && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
           ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : typeof post.attachment?.title === 'string' && post.attachment.title.trim() ? <>Recommendation: <bdi dir="auto">{post.attachment.title.trim()}</bdi></> : "Reading recommendation"}</h1>
           : postTitle && (detail ? <h1 id={visiblePostTitleId} dir="auto" className="community-post-title">{postTitle}</h1> : <h2 id={visiblePostTitleId} dir="auto" className="community-post-title"><a href={href}>{postTitle}</a></h2>)}
         <p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{readableBody}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
-        {post.attachment && <a className="community-book-attachment" href={post.attachment.chapterId && !attachedChapterUnavailable ? chapterPath(post.attachment.bookId, post.attachment.chapterId) : bookPath(post.attachment.bookId)}>
+        {post.attachment && !attachedBookId && <p className="community-muted">Attached story unavailable.</p>}
+        {post.attachment && attachedBookId && <a className="community-book-attachment" href={attachedChapterId && !attachedChapterUnavailable ? chapterPath(attachedBookId, attachedChapterId) : bookPath(attachedBookId)}>
           <ResilientImage src={post.attachment.coverUrl} alt="" fallbackLabel={attachedStoryTitle} variant="cover" className="community-book-placeholder" />
           <span><small>{post.type === 'RELEASE' ? 'New release' : post.type === 'RECOMMENDATION' ? 'Recommended reading' : attachedChapterLabel ? 'Chapter conversation' : 'On the bookshelf'} · {(['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(post.attachment.ageRating ?? '') ? releaseRatingLabel(post.attachment.ageRating!) : 'Rating unavailable')}</small><strong><bdi dir="auto">{attachedStoryTitle}</bdi></strong><span>{attachedChapterUnavailable ? 'Attached chapter unavailable · Open story' : attachedChapterLabel || (typeof post.attachment.authorName === "string" && post.attachment.authorName.trim() ? <>by <bdi dir="auto">{post.attachment.authorName.trim()}</bdi></> : "Author unavailable")}</span></span><ArrowUpRight size={18} aria-hidden="true" />
         </a>}
