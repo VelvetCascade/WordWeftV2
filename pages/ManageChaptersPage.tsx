@@ -57,6 +57,7 @@ const BOOK_CATEGORIES = [
     'Journal', 'Guide', 'Other'
 ];
 
+const FINISH_STORY_GENRE_COMPOSITION = 'Finish typing the genre search before saving.';
 const STORY_DETAILS_NAVIGATION_LOCK = 'Save or discard your story detail changes before leaving.';
 
 const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book; currentUserDateOfBirth?: string; onUpdate: (updates: Partial<Book>) => Promise<void> }> = ({ isOpen, onClose, book, currentUserDateOfBirth, onUpdate }) => {
@@ -68,7 +69,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const titleInput = useRef<HTMLInputElement>(null);
     const [description, setDescription] = useState(book.description || '');
     const [summary, setSummary] = useState(book.summary || '');
-    const [summaryPasteWarning, setSummaryPasteWarning] = useState(false);
+    const [summaryPasteWarning, setSummaryPasteWarning] = useState(0);
     const summaryLimit = 200;
     const rawBookTags: unknown = book.tags;
     const savedStoryTags = Array.isArray(rawBookTags) ? rawBookTags.filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
@@ -95,7 +96,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [ageRating, setAgeRating] = useState<AgeRating>(book.ageRating || 'ALL_AGES');
     const [contentWarnings, setContentWarnings] = useState<ContentWarning[]>(book.contentWarnings || []);
     const contentNoteLimit = 1000;
-    const [notePasteWarning, setNotePasteWarning] = useState(false);
+    const [notePasteWarning, setNotePasteWarning] = useState(0);
     const [customDisclaimer, setCustomDisclaimer] = useState(book.customDisclaimer || '');
     const [isSaving, setIsSaving] = useState(false);
     const savingDetails = useRef(false);
@@ -148,7 +149,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setTitleError(false);
             setDescription(book.description || '');
             setSummary(book.summary || '');
-            setSummaryPasteWarning(false);
+            setSummaryPasteWarning(0);
             setTags(savedStoryTagsText);
             setDiscardDestination(null);
             setCoverUrl(book.coverUrl);
@@ -156,13 +157,14 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setCategory(book.category || '');
             setReadingStatus(book.readingStatus || 'Ongoing');
             setGenres(book.genres || []);
+            setAllGenres([]);
             setGenreSearch('');
             composingGenreSearch.current = false;
             setGenreSearchDraft(null);
             setAgeRating(book.ageRating || 'ALL_AGES');
             setContentWarnings(book.contentWarnings || []);
             setCustomDisclaimer(book.customDisclaimer || '');
-            setNotePasteWarning(false);
+            setNotePasteWarning(0);
             setIsAIGenerated(savedDisclosure);
             setSaveError('');
             setIsSaving(false);
@@ -173,11 +175,10 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         if (!isOpen) return;
         let active = true;
         setGenreStatus('loading');
-        setAllGenres([]);
         api.getGenres().then(items => {
             if (!active) return;
             const validChoices = items.filter(item => typeof item === 'string' && item.trim().length > 0);
-            setAllGenres(validChoices);
+            if (validChoices.length || items.length === 0) setAllGenres(validChoices);
             setGenreStatus(validChoices.length === items.length ? 'ready' : validChoices.length ? 'partial' : 'failed');
         }).catch(() => { if (active) setGenreStatus('failed'); });
         return () => { active = false; };
@@ -199,7 +200,12 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (savingDetails.current || isSaving || isCoverUploading) return;
+        if (savingDetails.current || isSaving || isCoverUploading || !isDirty) return;
+        if (composingGenreSearch.current) {
+            setSaveError(FINISH_STORY_GENRE_COMPOSITION);
+            genreSearchInput.current?.focus();
+            return;
+        }
         setSaveError('');
         if (titleOverLimit) {
             titleInput.current?.focus({ preventScroll: true });
@@ -263,7 +269,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving && !isCoverUploading) requestClose(); }}>
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="story-details-title" aria-busy={isSaving || isCoverUploading} className="ww-story-details-dialog bg-white dark:bg-dark-surface w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
                 <div className="p-6 border-b dark:border-dark-border flex justify-between items-center">
-                    <h3 id="story-details-title" className="text-xl font-bold dark:text-dark-text-rich">Story details</h3>
+                    <h3 id="story-details-title" tabIndex={-1} data-dialog-focus className="text-xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Story details</h3>
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} aria-label="Close story details"><XMarkIcon className="w-6 h-6 text-gray-500" /></button>
                 </div>
                 <div className="p-6 overflow-y-auto">
@@ -293,17 +299,17 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             <label htmlFor="story-details-summary" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Short introduction (optional)</label>
                             <input id="story-details-summary" dir="auto" value={summary} maxLength={summaryLimit} aria-describedby={summaryPasteWarning ? 'story-details-summary-limit story-details-summary-paste' : 'story-details-summary-limit'} onChange={event => {
                                 setSummary(event.target.value);
-                                setSummaryPasteWarning(false);
+                                setSummaryPasteWarning(0);
                             }} onPaste={event => {
                                 const field = event.currentTarget;
                                 const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
                                 const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                                const exceeds = field.value.length - selected + pasted.length > summaryLimit;
-                                setSummaryPasteWarning(exceeds);
-                                if (exceeds) event.preventDefault();
+                                const excess = Math.max(0, field.value.length - selected + pasted.length - summaryLimit);
+                                setSummaryPasteWarning(excess);
+                                if (excess > 0) event.preventDefault();
                             }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
                             <p id="story-details-summary-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{summary.length.toLocaleString()}/{summaryLimit.toLocaleString()} characters</p>
-                            {summaryPasteWarning && <p id="story-details-summary-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten what you copied or make room in the introduction first.</p>}
+                            {summaryPasteWarning > 0 && <p id="story-details-summary-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the introduction by {summaryPasteWarning.toLocaleString()} {summaryPasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
                         </div>
                         <div>
                             <label htmlFor="story-details-tags" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Tags (optional)</label>
@@ -373,6 +379,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 onCompositionEnd={event => {
                                     if (!composingGenreSearch.current) return;
                                     composingGenreSearch.current = false;
+                                    setSaveError(previous => previous === FINISH_STORY_GENRE_COMPOSITION ? '' : previous);
                                     setGenreSearch(event.currentTarget.value);
                                     setGenreSearchDraft(null);
                                 }}
@@ -399,7 +406,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 ))}
                                 {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
                                 {(genreStatus === 'failed' || genreStatus === 'partial') && <div className="text-sm text-text-body dark:text-dark-text-body">
-                                    <p role="alert">{genreStatus === 'partial' ? 'Some genre choices couldn’t be shown.' : 'Genre choices could not load.'} Your selected genres are kept.</p>
+                                    <p role="alert">{genreStatus === 'partial' ? 'Some genre choices couldn’t be shown.' : 'Genre choices could not load.'} Your selected genres are kept.{genreStatus === 'failed' && allGenres.length > 0 && ' The choices already loaded are still available.'}</p>
                                     <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
                                         if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
                                         setGenreAttempt(value => value + 1);
@@ -440,18 +447,18 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             <label htmlFor="story-details-note" className="block text-sm font-bold mt-4 mb-1 dark:text-dark-text-body">Author’s content note</label>
                             <textarea id="story-details-note" dir="auto" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-audience story-details-note-limit story-details-note-paste' : 'story-details-note-audience story-details-note-limit'} onChange={event => {
                                 setCustomDisclaimer(event.target.value);
-                                setNotePasteWarning(false);
+                                setNotePasteWarning(0);
                             }} onPaste={event => {
                                 const field = event.currentTarget;
                                 const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                                 const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                                const exceeds = field.value.length - selected + pasted.length > contentNoteLimit;
-                                setNotePasteWarning(exceeds);
-                                if (exceeds) event.preventDefault();
+                                const excess = Math.max(0, field.value.length - selected + pasted.length - contentNoteLimit);
+                                setNotePasteWarning(excess);
+                                if (excess > 0) event.preventDefault();
                             }} maxLength={contentNoteLimit} rows={3} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" placeholder="Optional context for readers" />
                             <p id="story-details-note-audience" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Readers can see this note with the story’s content guidance. Use it for context you want to share publicly.</p>
                             <p id="story-details-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
-                            {notePasteWarning && <p id="story-details-note-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten what you copied or make room in the content note first.</p>}
+                            {notePasteWarning > 0 && <p id="story-details-note-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the content note by {notePasteWarning.toLocaleString()} {notePasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
                             <label htmlFor="editIsAIGenerated" className="flex items-center cursor-pointer py-2">
@@ -469,9 +476,10 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     </fieldset></form>
                 </div>
                 <div className="p-6 border-t dark:border-dark-border flex justify-end gap-3">
+                    {!isDirty && <p id="story-details-no-edits" className="mr-auto text-xs text-text-body dark:text-dark-text-body">No unsaved story detail changes.</p>}
                     {saveError && <p id="story-details-save-error" dir="auto" className="mr-auto min-w-0 max-w-sm text-xs font-semibold text-red-600 dark:text-red-400 [overflow-wrap:anywhere]" role="alert">{saveError}</p>}
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50">Cancel</button>
-                    <button form="edit-book-form" type="submit" aria-describedby={saveError ? "story-details-save-error" : undefined} disabled={isCoverUploading} aria-disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50 aria-disabled:opacity-50">
+                    <button form="edit-book-form" type="submit" aria-describedby={saveError ? "story-details-save-error" : !isDirty ? "story-details-no-edits" : undefined} disabled={isCoverUploading || !isDirty} aria-disabled={isSaving || isCoverUploading || !isDirty} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50 aria-disabled:opacity-50">
                         {isCoverUploading ? 'Uploading cover…' : isSaving ? 'Saving…' : 'Save Changes'}
                     </button>
                 </div>
