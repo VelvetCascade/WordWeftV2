@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -6,12 +6,19 @@ import { LegalTermsContent, TERMS_EFFECTIVE_DATE, TERMS_SECTIONS } from '../comp
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import '../styles/support-v2.css';
 
-const TermsLinks = () => <ol>{TERMS_SECTIONS.map(([id, title], index) => <li key={id}><a href={`#terms-${id}`} onClick={event => {
+const TermsLinks = ({ activeSection }: { activeSection: string }) => <ol>{TERMS_SECTIONS.map(([id, title], index) => <li key={id}><a href={`#terms-${id}`} aria-current={activeSection === `#terms-${id}` ? 'location' : undefined} className={activeSection === `#terms-${id}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => {
     if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     requestAnimationFrame(() => document.getElementById(`terms-${id}-heading`)?.focus({ preventScroll: true }));
 }}>{index + 1}. {title}</a></li>)}</ol>;
 
 export const TermsPage: React.FC = () => {
+    const [activeSection, setActiveSection] = useState('');
+    useEffect(() => {
+        const update = () => setActiveSection(window.location.hash);
+        update();
+        window.addEventListener('hashchange', update);
+        return () => window.removeEventListener('hashchange', update);
+    }, []);
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'policy_view', 'terms'); }, [trackEvent]);
     return (
@@ -27,8 +34,8 @@ export const TermsPage: React.FC = () => {
             </header>
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="terms-contents" className="wv-policy-nav scroll-mt-32">
-                    <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks /></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="Terms sections"><TermsLinks /></nav></details>
+                    <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks activeSection={activeSection} /></nav>
+                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="Terms sections"><TermsLinks activeSection={activeSection} /></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
                     <LegalTermsContent contentsId="terms-contents" />
