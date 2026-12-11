@@ -654,7 +654,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             {/* Socials Section */}
             <div>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4">Social Media Links</h3>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4">Social Media Links</h3><p id="profile-social-public-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Saved links appear on your public profile. Clear a field and save to remove its link.</p>
               <div className="space-y-4">
                 <div><label htmlFor="ww-settings-social-twitter" className="mb-1 block text-sm font-medium">X or Twitter</label><div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" aria-hidden="true">
@@ -666,7 +666,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-label="X or Twitter profile URL"
                     type="url"
                     aria-invalid={!!socialErrors.twitter || undefined}
-                    aria-describedby={socialErrors.twitter ? 'ww-settings-social-twitter-error' : undefined}
+                    aria-describedby={socialErrors.twitter ? 'profile-social-public-scope ww-settings-social-twitter-error' : 'profile-social-public-scope'}
                     value={twitter}
                     onChange={(e) => handleSocialChange(e.target.value, 'twitter')}
                     placeholder="https://x.com/username"
@@ -685,7 +685,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-label="Instagram profile URL"
                     type="url"
                     aria-invalid={!!socialErrors.instagram || undefined}
-                    aria-describedby={socialErrors.instagram ? 'ww-settings-social-instagram-error' : undefined}
+                    aria-describedby={socialErrors.instagram ? 'profile-social-public-scope ww-settings-social-instagram-error' : 'profile-social-public-scope'}
                     value={instagram}
                     onChange={(e) => handleSocialChange(e.target.value, 'instagram')}
                     placeholder="https://instagram.com/username"
@@ -704,7 +704,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-label="Threads profile URL"
                     type="url"
                     aria-invalid={!!socialErrors.threads || undefined}
-                    aria-describedby={socialErrors.threads ? 'ww-settings-social-threads-error' : undefined}
+                    aria-describedby={socialErrors.threads ? 'profile-social-public-scope ww-settings-social-threads-error' : 'profile-social-public-scope'}
                     value={threads}
                     onChange={(e) => handleSocialChange(e.target.value, 'threads')}
                     placeholder="https://threads.com/@username"
@@ -757,7 +757,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     setGenreSearch(event.currentTarget.value);
                   }}
                   onKeyDown={event => {
-                    if (event.key === "Enter" && !genreSearchComposing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.preventDefault();
+                    if (event.key !== "Enter" || genreSearchComposing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                    event.preventDefault();
+                    if (!genreSearch.trim() || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const first = event.currentTarget.form?.querySelector<HTMLButtonElement>('#profile-favorite-genre-options button:not(:disabled):not([aria-disabled="true"])');
+                    first?.focus({ preventScroll: true });
+                    first?.scrollIntoView({ block: 'nearest' });
                   }}
                   onChange={event => {
                     if (genreSearchComposing.current) setGenreSearchDraft(event.currentTarget.value);
@@ -772,8 +777,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   genreSearchInput.current?.focus({ preventScroll: true });
                 }}>Clear</button>}
               </div>
+              {genreChoicesReady && genreSearch.trim() && !genreSearchComposing.current && filteredGenres.length > 0 && <p role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{filteredGenres.length.toLocaleString()} {filteredGenres.length === 1 ? 'match' : 'matches'} in the genres shown.</p>}
               <p id={favoritesFull ? "favorite-genre-limit" : undefined} role="status" className="mb-2 text-xs font-medium text-text-body dark:text-dark-text-body">{selectedGenres.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} favorites selected.{favoritesFull && " Remove one to add another."}</p>
-              <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
+              <div id="profile-favorite-genre-options" className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
                 {filteredGenres.map(genre => (
                   <button
                     key={genre}
