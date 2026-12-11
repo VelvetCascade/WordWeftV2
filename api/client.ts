@@ -1141,7 +1141,11 @@ export async function getChapterRevision(bookId: string, chapterId: string, revi
 }
 
 export async function createChapterCheckpoint(bookId: string, chapterId: string, label: string, expectedRevision?: number): Promise<ChapterRevision> {
-    return handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/revisions`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ label, expectedRevision }) }));
+    const revision: ChapterRevision = await handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/revisions`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ label, expectedRevision }) }));
+    if (!revision || typeof revision.id !== 'string' || !revision.id.trim() || revision.bookId !== bookId || revision.chapterId !== chapterId || !Number.isFinite(revision.wordCount)) {
+        throw new Error('WordWeft didn’t confirm this checkpoint. Your checkpoint name is still here.');
+    }
+    return revision;
 }
 
 export async function restoreChapterRevision(bookId: string, chapterId: string, revisionId: string, expectedRevision?: number, mode: 'working-draft' | 'withdraw' = 'withdraw'): Promise<ManuscriptWriteResult> {
