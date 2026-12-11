@@ -36,7 +36,7 @@ const WelcomeScreen: React.FC<{ userName: string }> = ({ userName }) => (
                 Welcome to <span className="wj-welcome-brand">WordWeft</span>
             </h1>
             <p className="wj-welcome-name">
-                Hi, <strong>{userName}</strong>! Make yourself at home.
+                Hi, <strong><bdi dir="auto">{userName}</bdi></strong>! Make yourself at home.
             </p>
             <p className="wj-welcome-sub">
                 Keep your stories, characters, and reading together. A quick tour will help you find your way.
@@ -569,7 +569,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
                 {/* Navigation */}
                 <div className="wj-nav">
                     <div className="wj-nav-progress flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium" style={{ color: 'var(--account-ink)' }}>
-                        <span aria-live="polite" aria-atomic="true">Step {currentStepInSequence + 1}{step >= 2 ? ` of ${stepSequence.length}` : ''}</span>
+                        <span aria-live="polite" aria-atomic="true">Step {(currentStepInSequence + 1).toLocaleString()}{step >= 2 ? ` of ${stepSequence.length.toLocaleString()}` : ''}</span>
                         <div className="wj-nav-dots" aria-hidden="true">
                             {stepSequence.map((s, i) => (
                                 <span
