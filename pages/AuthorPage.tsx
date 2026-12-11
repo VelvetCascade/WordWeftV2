@@ -19,7 +19,7 @@ import { ReportModal } from '../components/ReportModal';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
-import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
+import { authorPath, isPublicBook, parseRoute, plainText, publicChapters } from '../seo/metadata.mjs';
 import { authorRating, countLabel, profileSocialLink, profileWebsiteLink, summarizeStoryCount } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
 
@@ -448,7 +448,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const readerLevel = typeof publicStats?.readerLevel === 'string' ? publicStats.readerLevel.trim() : '';
     const showReadingActivity = !!publicStats && [publicStats.booksRead, publicStats.totalWordsRead, publicStats.readingTimeMinutes]
         .some(value => typeof value === 'number' && Number.isFinite(value) && value > 0);
-    const hasAuthorBio = typeof author.bio === "string" && !!author.bio.trim();
+    const rawAuthorBio = typeof author.bio === 'string' ? author.bio : '';
+    const authorBioText = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawAuthorBio)
+        ? plainText(rawAuthorBio.replace(/<\/?(?:strong|em|b|i|u|span|a|mark|small|s|code)\b[^>]*>/giu, '')) : rawAuthorBio;
+    const hasAuthorBio = Boolean(authorBioText.trim());
     const interestLabels: Record<string, string> = { READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' };
     const visibleCommunityInterests = Array.isArray(author.communityInterests)
         ? [...new Set(author.communityInterests)].filter(interest => Object.hasOwn(interestLabels, interest))
@@ -461,9 +464,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     }
     const publicShelves = [...shelvesById.values()].map(shelf => ({
         ...shelf,
-        incompleteBooks: shelf.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()),
+        incompleteBooks: shelf.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()
+            || book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
         books: [...new Map(shelf.books
-            .filter(book => book && typeof book.id === 'string' && book.id.trim() && book.publicationStatus !== 'draft')
+            .filter(book => book && typeof book.id === 'string' && book.id.trim() && book.publicationStatus === 'published')
             .map(book => [book.id, book] as const)).values()],
     }));
     const publicShelfNames = publicShelves.map(shelf => publicShelfLabel(shelf.name));
@@ -566,7 +570,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             {/* Bio */}
                             {hasAuthorBio && (
                                 <p dir="auto" className="text-text-body dark:text-dark-text-body max-w-2xl text-lg leading-relaxed mb-4 whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
-                                    {author.bio}
+                                    {authorBioText}
                                 </p>
                             )}
 
@@ -699,12 +703,13 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 <p role="status" id={`${publicShelfHeadingId(shelf.id)}-refresh`}>{shelfRefresh?.authorId === authorId && shelfRefresh.shelfId === shelf.id
                     ? shelfRefresh.failed ? 'This shelf still couldn’t load. The rest of the portfolio remains available.' : 'Reloading stories on this shelf…'
                     : shelf.incompleteBooks && shelf.books.length ? 'Some stories on this shelf couldn’t be shown. The available stories are still here.' : 'Stories on this shelf could not be loaded.'}</p>
-                <button type="button" aria-describedby={`${publicShelfHeadingId(shelf.id)}-refresh`} aria-disabled={shelfRefresh?.authorId === authorId && !shelfRefresh.failed || undefined} className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => void refreshPublicShelf(shelf.id, event.currentTarget)}>Retry loading <bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi></button>
+                <button type="button" aria-describedby={`${publicShelfHeadingId(shelf.id)}-refresh`} aria-disabled={shelfRefresh?.authorId === authorId && !shelfRefresh.failed || undefined} className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => void refreshPublicShelf(shelf.id, event.currentTarget)}>Retry loading <bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}</button>
             </div> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{publicShelves.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     const link = document.querySelector<HTMLAnchorElement>(`#author-shelf-shortcuts a[href="#${publicShelfHeadingId(shelf.id)}"]`);
                     if (!link) return;
                     event.preventDefault();
+                    if (window.location.hash !== '#author-shelf-shortcuts') window.location.hash = '#author-shelf-shortcuts';
                     link.focus({ preventScroll: true });
                     link.scrollIntoView({ block: 'center' });
                 }}>Back to shelf shortcuts</a>}</div>)}</section>}
@@ -794,7 +799,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About <bdi dir="auto">{authorName}</bdi></span>
                                 </h3>
                                 <p dir="auto" className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
-                                    {author.bio}
+                                    {authorBioText}
                                 </p>
                             </div>
                         )}
