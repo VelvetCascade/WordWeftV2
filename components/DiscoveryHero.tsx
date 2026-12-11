@@ -50,6 +50,10 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   }, [isLoading, loadError, retryRequested]);
   const section = useRef<HTMLElement>(null);
   const currentBooks = catalog[activeGroup];
+  const coverLabels = currentBooks.map(book => {
+    const author = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+    return `Read ${book.title}${currentBooks.some(other => other.id !== book.id && other.title === book.title) && author ? ` by ${author}` : ''}`;
+  });
   const canRotate = available.length > 1 && !isLoading && !reducedMotion;
   const autoRotate = canRotate && !rotationPaused && !hovered && !focused && !pressed && inView && visible;
   const phase = pendingGroup ? 'exit' : entering ? 'enter' : 'idle';
@@ -124,17 +128,31 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
       <div id="home-featured-books" role="region" className="v2-hero-books" data-count={currentBooks.length} aria-label={`Featured published ${activeGroup}`} aria-busy={isLoading}
         onPointerDown={() => setPressed(true)} onPointerUp={() => requestAnimationFrame(() => setPressed(false))} onPointerCancel={() => setPressed(false)}
         onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }} onPointerLeave={() => setHovered(false)}>
-        {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={`Read ${book.title}${currentBooks.some(other => other.id !== book.id && other.title === book.title) && typeof book.author?.name === "string" && book.author.name.trim() ? " by " + book.author.name.trim() : ""}`}>
-          <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong>{book.title}</strong><span>{book.author?.name}</span></span></div>
-        </a>) : isLoading && !retryRequested ? <div className="v2-hero-cover-skeletons" aria-label="Loading featured books">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} aria-hidden="true" />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p tabIndex={-1} data-hero-empty-focus>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{(loadError || retryRequested) && onRetry && <button type="button" aria-disabled={retryRequested || undefined} aria-busy={retryRequested || undefined} onClick={event => {
+        {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={coverLabels.filter(label => label === coverLabels[index]).length > 1
+          ? `${coverLabels[index]} (featured book ${new Intl.NumberFormat().format(index + 1)})` : coverLabels[index]}>
+          <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong dir="auto">{book.title}</strong><span dir="auto">{typeof book.author?.name === 'string' && book.author.name.trim() ? book.author.name : 'Author unavailable'}</span></span></div>
+        </a>) : isLoading && !retryRequested ? <div className="v2-hero-cover-skeletons" aria-hidden="true">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p tabIndex={-1} data-hero-empty-focus>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{(loadError || retryRequested) && onRetry && <button type="button" aria-disabled={retryRequested || undefined} aria-busy={retryRequested || undefined} onClick={event => {
             if (retryRequested) return;
             keyboardRetryTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
             setRetryRequested(true);
             onRetry();
           }} aria-label="Reload featured books"><RefreshCw size={14} aria-hidden="true" />{retryRequested ? 'Retrying featured books…' : 'Try again'}</button>}</div>}
       </div>
+      {isLoading && !currentBooks.length && !retryRequested && <p role="status" className="mt-2 text-center text-xs text-[var(--ww-muted)]">Loading featured books…</p>}
       {!isLoading && available.length > 1 && (
-        <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1">
+        <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1" onKeyDown={event => {
+          if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+            !(event.target instanceof HTMLButtonElement)) return;
+          const choices = [...event.currentTarget.querySelectorAll('button')];
+          const current = choices.indexOf(event.target);
+          if (current < 0) return;
+          const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+          const offset = event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : offset ? (current + offset + choices.length) % choices.length : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          choices[next].focus();
+        }}>
           {available.map(group => (
             <button key={group} type="button" aria-controls="home-featured-books" aria-pressed={activeGroup === group}
               className={`min-h-11 px-2 text-xs capitalize underline-offset-4 ${activeGroup === group ? 'font-semibold underline text-[var(--ww-brand)]' : 'text-[var(--ww-muted)] hover:underline'}`}
