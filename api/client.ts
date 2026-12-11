@@ -1720,7 +1720,11 @@ export const searchAutocomplete = async (query: string): Promise<SearchAutocompl
         ? normalizeSearchPageItems(result.books, normalizeSearchBookDisplay) : { items: [], incompleteItems: true };
     const authors = Array.isArray(result?.authors)
         ? normalizeSearchPageItems(result.authors, normalizeSearchAuthorDisplay) : { items: [], incompleteItems: true };
-    return { books: books.items, authors: authors.items, incompleteResults: books.incompleteItems || authors.incompleteItems || undefined };
+    return {
+        books: books.items, authors: authors.items,
+        incompleteResults: books.incompleteItems || authors.incompleteItems || undefined,
+        booksIncomplete: books.incompleteItems || undefined, authorsIncomplete: authors.incompleteItems || undefined,
+    };
 };
 
 function normalizeSearchPageItems<T extends { id: string }>(items: T[], normalizer: (item: T) => T) {
