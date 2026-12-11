@@ -19,12 +19,22 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     useEffect(() => { trackEvent('auth', 'reset_password_view'); }, []);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [confirmationChecked, setConfirmationChecked] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const resetInFlight = useRef(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    useEffect(() => {
+        const onVisibility = () => {
+            if (!document.hidden) return;
+            setShowNewPassword(false);
+            setShowConfirmPassword(false);
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, []);
     const [capsLockField, setCapsLockField] = useState<'new' | 'confirm' | null>(null);
     const checkCapsLock = (field: 'new' | 'confirm') => (event: React.KeyboardEvent<HTMLInputElement>) =>
         setCapsLockField(event.getModifierState('CapsLock') ? field : null);
@@ -41,6 +51,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     }, [expiredLink]);
     const requirementsError = error === PASSWORD_REQUIREMENTS;
     const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
+    const showConfirmationHint = !mismatch && confirmationChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword;
     const visibleError = requirementsError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
 
     const validatePassword = (pw: string) => {
@@ -218,7 +229,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             id="confirmPassword"
                                             onKeyDown={checkCapsLock('confirm')}
                                             onKeyUp={checkCapsLock('confirm')}
-                                            onBlur={() => setCapsLockField(null)}
+                                            onBlur={() => { setCapsLockField(null); setConfirmationChecked(true); }}
                                             ref={confirmPasswordInput}
                                             disabled={isLoading}
                                             placeholder="Re-enter your new password"
@@ -226,8 +237,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             required
                                             value={confirmPassword}
                                             onChange={e => setConfirmPassword(e.target.value)}
-                                            aria-invalid={mismatch || undefined}
-                                            aria-describedby={[mismatch ? 'ww-reset-error' : '', capsLockField === 'confirm' ? 'ww-confirm-password-caps' : ''].filter(Boolean).join(' ') || undefined}
+                                            aria-invalid={mismatch || showConfirmationHint || undefined}
+                                            aria-describedby={[mismatch ? 'ww-reset-error' : '', showConfirmationHint ? 'ww-reset-confirmation-hint' : '', capsLockField === 'confirm' ? 'ww-confirm-password-caps' : ''].filter(Boolean).join(' ') || undefined}
                                         />
                                         <button
                                             type="button"
@@ -242,6 +253,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 </div>
 
                                 {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
+                                {showConfirmationHint && <p id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger">The confirmation doesn’t match your new password yet.</p>}
                                 {visibleError && <p id="ww-reset-error" role="alert" className="text-center text-xs text-danger font-sans pt-2 leading-tight">{visibleError}</p>}
 
 
