@@ -262,7 +262,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const visibleReceipt = postedComment?.viewerId === user?.id && !loading
     ? comments.find(item => item.id === postedComment?.id && item.status === 'ACTIVE')
     : undefined;
-  return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{post.commentCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={comment => {
+  return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{Number.isSafeInteger(post.commentCount) && post.commentCount >= 0 ? `${post.commentCount.toLocaleString()} ${post.commentCount === 1 ? 'comment' : 'comments'}` : 'Comment count unavailable'}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={comment => {
       added(comment);
       setPostedComment({ id: comment.id, viewerId: user?.id });
     }} />}
