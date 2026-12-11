@@ -39,9 +39,10 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; replyAuthor?: s
     setPending(true);
     onPendingChange?.(true);
     try {
-      const comment = await api.addComment(postId, body.trim(), parentId);
+      const submittedText = body.trim();
+      const comment = await api.addComment(postId, submittedText, parentId);
       if (!comment || typeof comment.id !== 'string' || !comment.id.trim() || comment.postId !== postId
-          || (comment.parentCommentId ?? undefined) !== parentId || typeof comment.body !== 'string'
+          || (comment.parentCommentId ?? undefined) !== parentId || comment.body !== submittedText
           || typeof comment.author?.id !== 'string' || typeof comment.author.name !== 'string'
           || !Array.isArray(comment.author.badges) || !comment.author.badges.every(badge => typeof badge === 'string')) {
         throw new Error('WordWeft didn’t confirm this comment. Your draft is still here. Check the discussion before trying again.');
@@ -157,6 +158,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [incompleteComments, setIncompleteComments] = useState(false);
+  const [commentPageNotice, setCommentPageNotice] = useState('');
   const generation = useRef(0);
   const initialRead = useRef<{ postId: string; viewerId?: string; added: Map<string, CommunityComment> } | null>(null);
   const { user } = useCommunitySession();
@@ -164,7 +166,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     const controller = new AbortController(); generation.current += 1;
     const request = { postId: post.id, viewerId: user?.id, added: new Map<string, CommunityComment>() };
     initialRead.current = request;
-    setLoading(true); setError(''); setComments([]); setCursor(null); setMore(false); setIncompleteComments(false);
+    setLoading(true); setError(''); setComments([]); setCursor(null); setMore(false); setIncompleteComments(false); setCommentPageNotice('');
     api.getComments(post.id, undefined, controller.signal).then(page => {
       if (controller.signal.aborted) return;
       const readable = page.items.filter(comment => readableComment(comment, post.id));
@@ -187,7 +189,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     if (!cursor || more) return;
     const current = generation.current;
     const known = new Set(comments.map(comment => comment.id));
-    setMore(true); if (!retrying) setError('');
+    setMore(true); setCommentPageNotice(''); if (!retrying) setError('');
     try {
       const page = await api.getComments(post.id, cursor);
       if (current !== generation.current) return;
@@ -200,6 +202,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: newIds, failed: false };
       setComments(previous => mergeById(previous, readable));
       setCursor(page.nextCursor);
+      if (!newIds.length && !page.nextCursor) setCommentPageNotice('No additional readable comments on the last page.');
       setError('');
     } catch (err) {
       if (current === generation.current) {
@@ -285,7 +288,11 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const visibleReceipt = postedComment?.viewerId === user?.id && !loading
     ? comments.find(item => item.id === postedComment?.id && item.status === 'ACTIVE')
     : undefined;
-  return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{Number.isSafeInteger(post.commentCount) && post.commentCount >= 0 ? `${post.commentCount.toLocaleString()} ${post.commentCount === 1 ? 'comment' : 'comments'}` : 'Comment count unavailable'}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
+  const shownActiveCount = comments.filter(comment => comment.status === 'ACTIVE').length;
+  const replyTotalKnown = Number.isSafeInteger(post.commentCount) && post.commentCount >= shownActiveCount;
+  const conversationCount = replyTotalKnown ? `${post.commentCount.toLocaleString()} ${post.commentCount === 1 ? 'comment' : 'comments'}`
+    : shownActiveCount ? `${shownActiveCount.toLocaleString()} ${shownActiveCount === 1 ? 'comment' : 'comments'} shown · Total unavailable` : 'Comment count unavailable';
+  return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
     <p role="status" className={visibleReceipt ? 'community-muted mt-2' : 'sr-only'}>{visibleReceipt ? (visibleReceipt.parentCommentId ? 'Reply posted.' : 'Comment posted.') : ''}</p>
     {visibleReceipt && <a className="community-button min-h-11" href={`#comment-${encodeURIComponent(visibleReceipt.id)}`}>{visibleReceipt.parentCommentId ? "View your reply" : "View your comment"}</a>}
     {linkedComment && deferredLinkedComment === linkedComment.id && <div className="community-locked-note">
@@ -302,6 +309,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       {cursor ? <>The linked comment may be further down. <button type="button" className="community-button min-h-11" onClick={event => void loadMore(event.detail === 0 ? event.currentTarget : undefined)}>Keep looking for the linked comment</button></> : 'The linked comment is not available in this discussion.'}
     </p>}
     {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} linked={group.root === linkedComment} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} loadingEarlier={more} onLookForParent={group.orphan && cursor && !error ? loadMore : undefined} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} linked={comment === linkedComment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
+    {commentPageNotice && <p role="status" className="community-muted">{commentPageNotice}</p>}
     {incompleteComments && !loading && <p role="status" className="community-muted">Some comments couldn’t be shown.</p>}
     {!loading && !comments.length && !cursor && !error && !incompleteComments && (
       post.status !== 'ACTIVE' || post.locked
