@@ -16,11 +16,13 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
     const [username, setUsername] = useState('');
     const [usernameCleaned, setUsernameCleaned] = useState(false);
     const [bio, setBio] = useState('');
+    const [bioPasteTooLong, setBioPasteTooLong] = useState(false);
     const [birthday, setBirthday] = useState('');
     const [accepted, setAccepted] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const dialogRef = useDialog(true, onCancel, !isLoading);
+    const cancelHint = "Cancel leaves sign-in without saving this profile.";
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -67,12 +69,6 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                     </p>
                 </div>
 
-                {error && (
-                    <div role="alert" className="mb-6 p-4 bg-danger/10 border border-danger/20 text-danger rounded-xl text-sm text-center">
-                        {error}
-                    </div>
-                )}
-
                 <form onSubmit={handleSubmit} className="space-y-5" aria-busy={isLoading}>
                     <fieldset disabled={isLoading} className="m-0 min-w-0 space-y-5 border-0 p-0">
                     <div>
@@ -107,36 +103,48 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                         </label>
                         <textarea
                             id="google-profile-bio"
-                            dir="auto" aria-describedby="google-profile-bio-limit"
+                            dir="auto" aria-describedby={bioPasteTooLong ? "google-profile-bio-limit google-profile-bio-paste" : "google-profile-bio-limit"}
                             maxLength={1000}
                             value={bio}
-                            onChange={(e) => setBio(e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50 h-24 resize-none"
+                            onChange={event => { setBioPasteTooLong(false); setBio(event.target.value); }}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const keptLength = field.value.length - (field.selectionEnd - field.selectionStart);
+                                if (keptLength + event.clipboardData.getData('text/plain').length <= field.maxLength) return;
+                                event.preventDefault();
+                                setBioPasteTooLong(true);
+                            }}
+                            className="w-full px-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50 min-h-24 resize-y"
                             placeholder="Tell others a bit about your writing..."
                         /><p id="google-profile-bio-limit" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{bio.length.toLocaleString()} / {(1000).toLocaleString()} characters</p>
+                        {bioPasteTooLong && <p id="google-profile-bio-paste" role="status" className="mt-2 text-sm">This paste would exceed the bio limit. Your existing bio was kept.</p>}
                     </div>
 
                     <ModernBirthdaySelector value={birthday} onChange={setBirthday} />
                     <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1" /><span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms</a> and <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</span></label>
+                    <p className="text-sm text-text-body dark:text-dark-text-body">The Terms and Privacy Policy open in a new tab.</p>
                     </fieldset>
                     {isLoading && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving your profile. You can edit it again if saving fails.</p>}
+                    {error && <p id="google-profile-save-error" role="alert" className="break-words rounded-xl border border-danger/20 bg-danger/10 p-4 text-sm text-danger">{error}</p>}
                     <div className="flex gap-4 pt-4">
                         <button
                             type="button"
                             onClick={onCancel}
+                            aria-describedby="google-profile-cancel-hint"
                             disabled={isLoading}
                             className="px-6 py-3 rounded-xl font-medium text-text-body hover:bg-primary/5 transition-colors disabled:opacity-50"
                         >
                             Cancel
                         </button>
                         <button
-                            type="submit"
+                            type="submit" aria-describedby={error ? "google-profile-save-error" : undefined}
                             disabled={username.length < 3} aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined}
                             className="flex-1 aria-disabled:cursor-wait aria-disabled:opacity-60 bg-primary text-surface py-3 rounded-xl font-medium hover:bg-primary/90 transition-all shadow-md active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
                         >
                             {isLoading ? 'Saving...' : 'Complete Profile'}
                         </button>
                     </div>
+                    <p id="google-profile-cancel-hint" className="text-sm text-text-body dark:text-dark-text-body">{cancelHint}</p>
                 </form>
             </div>
         </div>
