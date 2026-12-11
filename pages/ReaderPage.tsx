@@ -1880,7 +1880,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const readable = items.filter(item => item && typeof item.id === 'string' && item.id.trim() && typeof item.name === 'string' && item.name.trim()
                     && (!item.bookId || item.bookId === book.id));
                 if (items.length && !readable.length) throw new Error('The character guide was unreadable.');
-                setCharacterSnapshot({ context: characterContext, items: readable, incomplete: readable.length < items.length });
+                const knownNames = new Map<string, string>();
+                const conflictingIds = new Set<string>();
+                for (const character of readable) {
+                    const previousName = knownNames.get(character.id);
+                    if (previousName && previousName !== character.name.trim()) conflictingIds.add(character.id);
+                    knownNames.set(character.id, character.name.trim());
+                }
+                const scoped = readable.filter(character => !conflictingIds.has(character.id)).map(character => character.bookId ? character : { ...character, bookId: book.id });
+                setCharacterSnapshot({ context: characterContext, items: scoped, incomplete: scoped.length < items.length });
                 setCharacterLoadIssue(null);
             }
         }).catch(() => {
@@ -2371,7 +2379,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 {chapterContent.access !== 'AUTH_REQUIRED' && characterSnapshot?.context === characterContext && characterSnapshot.incomplete &&
                     <p role="status" className="mx-auto mb-2 max-w-prose text-sm">Some character guide entries couldn’t be shown. Available mentions still work.</p>}
                 {chapterContent.access !== 'AUTH_REQUIRED' && characterLoadIssue?.context === characterContext &&
-                    /\b(?:data-type|class)\s*=\s*["']mention["']/i.test(chapterContent.content) && (
+                    (/\bdata-type\s*=\s*["']mention["']/i.test(chapterContent.content)
+                        || Array.from(chapterContent.content.matchAll(/\bclass\s*=\s*(["'])(.*?)\1/gi)).some(([, , classes]) => classes.split(/\s+/).includes('mention'))) && (
                     <div role="status" className="reader-thread-error">
                         <span>{characterLoadIssue.retrying ? 'Loading character guide…' : 'The character guide couldn’t load. You can keep reading.'}</span>
                         <button type="button" aria-disabled={characterLoadIssue.retrying || undefined} onClick={event => {
