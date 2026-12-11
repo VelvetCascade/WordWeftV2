@@ -883,6 +883,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setScheduleCancelError('');
         try {
             const updatedUser = await api.cancelChapterSchedule(bookId, chapterId);
+            if (updatedUser.id !== currentUser.id) {
+                setScheduleCancelError('WordWeft didn’t confirm the cancellation. The chapter may still be scheduled.');
+                return;
+            }
             onUserUpdate(updatedUser);
             setScheduleCancelTarget(null);
             setErrorMsg(null);
