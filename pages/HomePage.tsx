@@ -247,7 +247,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       moveKeyboardSelection(Math.max(selectedIndex - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (selectedIndex >= 0 && selectedIndex < totalResults) {
+      if (selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults) {
         if (selectedIndex < books.length) {
           rememberKeyboardSuggestion("book", books[selectedIndex].id);
           navigateToBook(books[selectedIndex].id);
@@ -384,13 +384,14 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               </button>
             )}
             {meetsMinimumSearchLength(query) && (
-              <button className="hero-search-submit" onClick={navigateToFullSearch}>
+              <button className="hero-search-submit" aria-disabled={queryDraft !== null || undefined} aria-describedby={queryDraft !== null ? "home-search-composition-help" : undefined} onClick={navigateToFullSearch}>
                 Search
               </button>
             )}
           </div>
 
           {pasteTooLong && <p id="home-query-paste-limit" role="status" className="mx-3 my-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. Search text can be up to {HOME_SEARCH_LIMIT.toLocaleString()} characters.</p>}
+          {queryDraft !== null && <p id="home-search-composition-help" role="status" className="mx-3 my-2 text-sm text-text-body dark:text-dark-text-body">Finish typing to search for these words.</p>}
           {shortQuery && <p id="home-query-length" role="status" className="mx-3 my-2 text-sm text-text-body dark:text-dark-text-body">Enter at least two characters to search.</p>}
 
           {/* Inline Autocomplete Dropdown */}
@@ -623,19 +624,24 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     api.getBooks({ sort: sortMode, page: 0, size: 7 }).then(response => {
       if (!active) return;
       if (!Array.isArray(response?.content)) throw new Error("Stories could not be loaded. Please try again.");
+      const rawPage: unknown = response.page;
+      if (rawPage != null && rawPage !== 0 && !(typeof rawPage === 'string' && /^0+$/.test(rawPage.trim()))) {
+        throw new Error('WordWeft received a later or unrecognized page instead of the opening shelf. Try again.');
+      }
       const available = [...new Map(response.content.filter(book => book && typeof book.id === 'string' && book.id.trim())
         .map(book => [book.id, book] as const)).values()];
       if (response.content.length && !available.length) throw new Error('Stories could not be loaded. Please try again.');
-      const incomplete = available.length !== response.content.length;
-      setBooks(previous => keepReadable && incomplete
-        ? [...new Map([...previous, ...available].map(book => [book.id, book] as const)).values()].slice(0, 7)
-        : available);
-      setDiscoveryIncomplete(incomplete);
       const rawHasMore: unknown = response.hasMore;
       const hasMore = rawHasMore === true || rawHasMore === 'true' ? true : rawHasMore === false || rawHasMore === 'false' ? false : undefined;
       const rawTotal: unknown = response.totalElements;
       const total = typeof rawTotal === 'string' && /^\d+$/.test(rawTotal.trim()) ? Number(rawTotal) : rawTotal;
       const knownTotal = typeof total === 'number' && Number.isSafeInteger(total) && total >= 0 ? total : null;
+      const incomplete = available.length !== response.content.length
+        || (hasMore === false && knownTotal !== null && knownTotal > available.length);
+      setBooks(previous => keepReadable && incomplete
+        ? [...new Map([...previous, ...available].map(book => [book.id, book] as const)).values()].slice(0, 7)
+        : available);
+      setDiscoveryIncomplete(incomplete);
       setLoadedSortComplete(hasMore === false && available.length === response.content.length
         && (knownTotal === null || knownTotal === available.length));
       if (available.length > 3 || hasMore === true || knownTotal !== null && knownTotal > available.length) setShelfSortAvailable(true);
@@ -656,15 +662,23 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     setRankedGenresError('');
     api.getGenresRanked().then(value => {
       if (!active) return;
-      const seen = new Set<string>();
-      setRankedGenres(value.flatMap(item => {
-        if (typeof item?.name !== 'string' || !item.name.trim()) return [];
-        const name = item.name.trim();
-        const key = name.normalize('NFC').toLowerCase();
-        if (seen.has(key)) return [];
-        seen.add(key);
-        return [{ ...item, name }];
-      }));
+      const ranked = new Map<string, { name: string; bookCount: number; readCount: number }>();
+      for (const item of value) {
+        if (typeof item?.name !== 'string' || !item.name.trim()) continue;
+        const name = item.name.trim().normalize('NFC');
+        const key = name.toLowerCase();
+        const prior = ranked.get(key);
+        const count = (raw: unknown) => {
+          const n = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
+          return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : NaN;
+        };
+        const bookCount = count(item.bookCount);
+        const readCount = count(item.readCount);
+        if (!prior || (!Number.isSafeInteger(prior.bookCount) && Number.isSafeInteger(bookCount))) {
+          ranked.set(key, { name: prior?.name ?? name, bookCount, readCount });
+        }
+      }
+      setRankedGenres([...ranked.values()]);
     })
       .catch(error => { if (active) setRankedGenresError(error instanceof Error ? error.message : 'Genres could not be loaded.'); })
       .finally(() => { if (active) setRankedGenresLoading(false); });
