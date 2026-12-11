@@ -629,7 +629,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <div className="flex items-center justify-center md:justify-start gap-6 mt-6 max-[480px]:gap-3">
                                 <button 
                                     onClick={() => setConnectionModalType('followers')}
-                                    aria-haspopup="dialog" aria-describedby="author-profile-name"
+                                    aria-haspopup="dialog" aria-controls={connectionModalType === 'followers' ? "author-connections-dialog" : undefined} aria-describedby="author-profile-name"
                                     className="flex min-h-11 items-center justify-center gap-2 group max-[480px]:min-w-11 max-[480px]:flex-col max-[480px]:gap-0"
                                 >
                                     <span className={`font-extrabold ${author.followersCount === undefined ? 'text-sm' : 'text-2xl'} text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors`}>{author.followersCount?.toLocaleString() ?? 'Unavailable'}</span>
@@ -638,7 +638,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <div className="w-px h-6 bg-gray-200 dark:bg-dark-border" />
                                 <button 
                                     onClick={() => setConnectionModalType('following')}
-                                    aria-haspopup="dialog" aria-describedby="author-profile-name"
+                                    aria-haspopup="dialog" aria-controls={connectionModalType === 'following' ? "author-connections-dialog" : undefined} aria-describedby="author-profile-name"
                                     className="flex min-h-11 items-center justify-center gap-2 group max-[480px]:min-w-11 max-[480px]:flex-col max-[480px]:gap-0"
                                 >
                                     <span className={`font-extrabold ${author.followingCount === undefined ? 'text-sm' : 'text-2xl'} text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors`}>{author.followingCount?.toLocaleString() ?? 'Unavailable'}</span>
@@ -897,7 +897,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             
             </div>
 
-            <ConnectionsModal 
+            <ConnectionsModal
+                dialogId="author-connections-dialog"
                 isOpen={!!connectionModalType}
                 onClose={() => { resumedPublicConnectionVisit.current = undefined; setConnectionModalType(null); }}
                 resumeVisit={resumedPublicConnectionVisit.current}
