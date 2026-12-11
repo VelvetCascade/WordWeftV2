@@ -64,7 +64,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             >
                 <h2 id="confirm-dialog-title" className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich">{title}</h2>
                 <p id="confirm-dialog-message" className="mt-3 [overflow-wrap:anywhere] leading-relaxed text-text-body dark:text-dark-text-body">{message}</p>
-                {error && <p ref={errorRef} role="alert" tabIndex={-1} className="mt-3 [overflow-wrap:anywhere] text-sm text-danger dark:text-red-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
+                {error && <p ref={errorRef} role="alert" dir="auto" tabIndex={-1} className="mt-3 text-start [overflow-wrap:anywhere] text-sm text-danger dark:text-red-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
+                {isProcessing && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Waiting for WordWeft to confirm this action.</p>}
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
                     <button
                         data-dialog-focus
