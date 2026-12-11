@@ -78,30 +78,39 @@ const InputField: React.FC<{
     helpText?: string;
     inputRef?: React.Ref<HTMLInputElement>;
     errorText?: string;
+    invalid?: boolean;
     onFocus?: () => void;
     onBlur?: () => void;
     children?: React.ReactNode;
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, extraDescription, min, max, helpText, inputRef, errorText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
+}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
     const [capsLock, setCapsLock] = useState(false);
     const [pasteWarning, setPasteWarning] = useState(false);
     const maxLength = id === 'username' ? 20 : id === 'email' ? 50 : id.toLowerCase().includes('password') ? 64 : undefined;
     const describe = [extraDescription, helpText ? `${id}-help` : undefined, errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
     const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState('CapsLock'));
+    const hideOnEscape = (event: React.KeyboardEvent) => {
+        if (!showToggle || !isPasswordVisible || event.key !== 'Escape' || event.nativeEvent.isComposing
+            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onToggleVisibility?.();
+    };
     return (
     <div className="ww-account-field relative">
         <label htmlFor={id} className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
             {label}
         </label>
         {children}
-        <div className="relative">
+        <div className="relative" onKeyDown={showToggle ? hideOnEscape : undefined}>
             <input
                 ref={inputRef}
                 type={showToggle ? (isPasswordVisible ? 'text' : 'password') : type}
                 id={id}
-                aria-invalid={errorText ? true : undefined}
+                aria-invalid={errorText || invalid ? true : undefined}
+                aria-keyshortcuts={showToggle && isPasswordVisible ? 'Escape' : undefined}
                 aria-describedby={describe}
                 placeholder={placeholder}
                 className={`w-full h-11 px-4 ${showToggle ? 'pr-16' : ''} rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich`}
@@ -213,6 +222,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         });
     };
     const [otp, setOtp] = useState('');
+    const [otpCodeRejected, setOtpCodeRejected] = useState(false);
     const otpInput = useRef<HTMLInputElement>(null);
     const [otpResendCooldown, setOtpResendCooldown] = useState(0);
     const otpResendAt = useRef(0);
@@ -514,6 +524,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         const submitTrigger = keyboardSubmit.current ? document.activeElement : null;
         const resetTrigger = view === 'forgot' ? submitTrigger : null;
         keyboardSubmit.current = false;
+        setOtpCodeRejected(false);
         setError(null);
         setSuccessMsg(null);
         if (view === 'signup' && !validatePassword(password)) {
@@ -576,7 +587,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     onLogin(result.user);
                 }
             } else if (view === 'otp') {
-                if (otp.length !== 6) throw new Error("Please enter a valid 6-digit code.");
+                if (otp.length !== 6) {
+                    setOtpCodeRejected(true);
+                    throw new Error("Please enter a valid 6-digit code.");
+                }
                 const user = await api.verifyOtp(email, otp);
                 onLogin(user);
             } else if (view === 'forgot') {
@@ -591,6 +605,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         } catch (err: any) {
              const errorMsg = getFriendlyError(err);
              setError(errorMsg);
+             if (view === 'otp' && err instanceof api.ApiError && [400, 401, 422].includes(err.status)) setOtpCodeRejected(true);
              trackEvent('auth', view === 'login' ? 'login_fail' : view === 'signup' ? 'signup_fail' : 'auth_error', errorMsg);
              if (view === 'login' && errorMsg.includes("Email not verified")) {
                  verificationFocusTrigger.current = submitTrigger;
@@ -611,6 +626,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         if (otpResendCooldown > 0 || resendingOtp || isLoading) return;
         const oldCode = otp;
         setResendingOtp(true);
+        setOtpCodeRejected(false);
         setError(null);
         setSuccessMsg(null);
         try {
@@ -693,7 +709,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setSuccessMsg(null);
         const switchingAccountForm = (view === 'login' && newView === 'signup') || (view === 'signup' && newView === 'login');
         if (!switchingAccountForm && !(view === 'login' && newView === 'forgot') && !((view === 'otp' || view === 'forgot') && newView === 'login')) setEmail('');
-        if (view === 'otp') setOtp('');
+        if (view === 'otp') { setOtp(''); setOtpCodeRejected(false); }
         setPassword('');
         setConfirmPassword('');
         setShowPassword(false);
@@ -797,8 +813,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                      <InputField
                                         id="otp"
                                         inputRef={otpInput}
+                                        invalid={otpCodeRejected}
                                         label="Verification Code"
-                                        extraDescription={error ? "ww-auth-form-error" : undefined}
+                                        extraDescription={error ? "ww-auth-form-error otp-email-destination" : "otp-email-destination"}
                                         helpText={`${otp.length.toLocaleString()} of ${(6).toLocaleString()} digits entered. Keep any leading zero.`}
                                         type="text"
                                         placeholder="······"
@@ -806,6 +823,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         onChange={(e) => {
                                             // Strip code separators before applying the six-digit limit.
                                             const val = verificationDigits(e.target.value);
+                                            if (otpCodeRejected && val !== otp) { setOtpCodeRejected(false); setError(null); }
                                             setOtp(val);
                                         }}
                                         required={true}
@@ -910,7 +928,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         if (event.detail === 0) focusAuthEntry.current = 'login';
                         resetForm('login');
                     }} className="mt-4 text-accent underline disabled:opacity-60">Return to sign in</button>}
-                    {view === 'otp' && <p className="ww-account-private-note">Sent to {email}. Your email stays private.</p>}
+                     {view === 'otp' && <p id="otp-email-destination" className="ww-account-private-note">Check <bdi dir="ltr">{email}</bdi> for the code. Your email stays private.</p>}
 
                     {(view === 'login' || view === 'signup') && (
                         <p className="ww-auth-switch text-center text-sm text-text-body dark:text-dark-text-body mt-8">
