@@ -586,6 +586,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [bookEntryFailure, setBookEntryFailure] = useState<{ bookId: string; retryable: boolean } | null>(null);
     const bookRetryFocus = useRef<string | null>(null);
     const bookRetryButton = useRef<HTMLButtonElement>(null);
+    const missingChapterHeading = useRef<HTMLHeadingElement>(null);
     const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const chapterRetryButton = useRef<HTMLButtonElement>(null);
     const [unavailableChapter, setUnavailableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
@@ -1993,14 +1994,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const showChapterRetry = !chapterContent && !!book && !!chapter && retryableChapter?.bookId === book.id && retryableChapter?.chapterId === chapter.id;
     const showBookRetry = !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
     useLayoutEffect(() => {
-        if (document.activeElement === document.body) unclassifiedChapterHeading.current?.focus();
+        if (document.activeElement === document.body) (missingChapterHeading.current ?? unclassifiedChapterHeading.current)?.focus();
     }, [book?.id, chapter?.id, isLoading, isChapterLoading, chapterContent, showChapterRetry, restrictedChapterId, unavailableChapter]);
-    if ((isLoading && !showBookRetry) || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
+    if ((isLoading && !showBookRetry) || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} loadingStory={!book} />;
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading" aria-describedby="missing-chapter-explanation">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle}</p>
-                <h1 id="missing-chapter-heading">This chapter isn’t available</h1>
+                <h1 id="missing-chapter-heading" ref={missingChapterHeading} tabIndex={-1} className="focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-[var(--reader-accent)]">This chapter isn’t available</h1>
                 <p id="missing-chapter-explanation">This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
                 <div className="reader-sign-in-gate-actions">
                     <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold">Back to story</a>
@@ -2021,7 +2022,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         bookRetryFocus.current = event.detail === 0 ? bookId : null;
                         setBookEntryAttempt(value => value + 1);
                     }}>{isLoading ? 'Retrying story…' : 'Retry story'}</button>}
-                    <a href="/category">Browse stories</a>
+                    <a href="/category" className="reader-sign-in-preview-link inline-flex min-h-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Browse stories</a>
                 </div>
             </section>
         </main>;

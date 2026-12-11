@@ -20,17 +20,17 @@ export const CatalogPlaceholder: React.FC<{ view: 'grid' | 'list' }> = ({ view }
     </div>}
 </div>;
 
-interface ReaderPlaceholderProps { theme: string; width?: 'narrow' | 'standard' | 'wide'; fontSize?: number; lineHeight?: number; focusMode?: boolean; title?: string; }
+interface ReaderPlaceholderProps { theme: string; width?: 'narrow' | 'standard' | 'wide'; fontSize?: number; lineHeight?: number; focusMode?: boolean; title?: string; loadingStory?: boolean; }
 /** Reader chrome and manuscript inherit the real reader's breakpoints and preferences. */
-export const ReaderPlaceholder: React.FC<ReaderPlaceholderProps> = ({ theme, width = 'standard', fontSize = 19, lineHeight = 1.85, focusMode, title }) => <div className={`reader-experience reader-v2 reader-theme-${theme} ww-reader-placeholder ww-content-placeholder min-h-screen flex flex-col ${focusMode ? 'reader-focus-mode' : ''}`} role="status" aria-label="Loading chapter" aria-busy="true">
-    <span className="sr-only">Opening your chapter…</span>
+export const ReaderPlaceholder: React.FC<ReaderPlaceholderProps> = ({ theme, width = 'standard', fontSize = 19, lineHeight = 1.85, focusMode, title, loadingStory }) => <div className={`reader-experience reader-v2 reader-theme-${theme} ww-reader-placeholder ww-content-placeholder min-h-screen flex flex-col ${focusMode ? 'reader-focus-mode' : ''}`} role="status" aria-label={loadingStory ? "Loading story" : "Loading chapter"} aria-busy="true">
+    <span className={loadingStory ? "absolute left-0 right-0 top-24 z-30 text-center text-sm font-semibold" : "sr-only"}>{loadingStory ? "Loading the story…" : "Opening your chapter…"}</span>
     <header className="reader-header reader-header-visible fixed top-0 left-0 right-0 z-20" aria-hidden="true"><div className="reader-header-inner">
         <div className="reader-context-left"><span className="reader-brand-v2"><Block className="ww-skeleton-reader-brand" /></span><span className="reader-back-button"><Block width="140px" /></span></div>
         <div className="reader-header-chapter"><Block width="90px" /><Block width="130px" /></div>
         <div className="reader-header-actions">{[0, 1, 2, 3, 4, 5].map(index => <button key={index} type="button" disabled tabIndex={-1} className={index === 4 ? 'reader-report-button' : undefined}><Block className="ww-skeleton-reader-control" /></button>)}</div>
     </div></header>
     <main className={`reader-manuscript reader-width-${width} mx-auto flex-1 relative z-10`} aria-hidden="true">
-        <div className="reader-chapter-intro"><span><Block width="210px" /></span><h1>{title || <Block className="ww-skeleton-reader-title" width="85%" />}</h1><div className="reader-chapter-meta"><Block width="65px" /><i /><Block width="65px" /><i /><Block width="85px" /></div></div>
+        <div className="reader-chapter-intro"><span><Block width="210px" /></span><h1 className="[overflow-wrap:anywhere]">{title ? <bdi dir="auto">{title}</bdi> : <Block className="ww-skeleton-reader-title" width="85%" />}</h1><div className="reader-chapter-meta"><Block width="65px" /><i /><Block width="65px" /><i /><Block width="85px" /></div></div>
         <div className="ww-skeleton-copy" style={{ fontSize, lineHeight }}>{[0, 1, 2, 3].map(paragraph => <div className="reader-comment-block mb-6" key={paragraph}>
             {paragraph === 0 && <Block className="ww-skeleton-dropcap" />}
             {[0, 1, 2, 3].map(line => <div className="ww-skeleton-copy-line" key={line}><Block width={line === 3 ? '72%' : '100%'} /></div>)}
@@ -41,7 +41,7 @@ export const ReaderPlaceholder: React.FC<ReaderPlaceholderProps> = ({ theme, wid
 
 /** Mirror the story header, art/copy/contents columns and stacked phone layout. */
 export const StoryPlaceholder = () => <div className="ww-story-page ww-story-v2 ww-content-placeholder" role="status" aria-label="Loading story details" aria-busy="true" data-route-loading="true">
-    <span className="sr-only">Loading story details…</span>
+    <p className="container mx-auto px-4 pt-4 text-center text-sm font-semibold text-text-body dark:text-dark-text-body">Loading story details…</p>
     <div className="ww-story-header" aria-hidden="true"><div className="ww-story-header-inner container mx-auto px-4 sm:px-6 h-20 flex items-center justify-between"><Block width="58px" /><div className="ww-story-header-actions flex items-center gap-4"><Block className="ww-skeleton-story-control" /><Block className="ww-skeleton-story-control" /></div></div></div>
     <div className="container mx-auto px-4 sm:px-6 py-12" aria-hidden="true">
         <div className="ww-story-breadcrumb"><Block width="160px" /></div>
