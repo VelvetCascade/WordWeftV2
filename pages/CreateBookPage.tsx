@@ -70,6 +70,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const summaryOverLimit = summary.length > STORY_SUMMARY_LIMIT;
     const synopsisInput = useRef<HTMLTextAreaElement>(null);
     const synopsisOverLimit = description.length > SYNOPSIS_LIMIT;
+    const introductionSource = description.trim();
+    const draftIntroBase = introductionSource.slice(0, 150).replace(/[\uD800-\uDBFF]$/u, '');
+    const fallbackIntroduction = draftIntroBase + (introductionSource.length > draftIntroBase.length ? '…' : '');
 
     const BOOK_CATEGORIES = [
         'Novel', 'Novella', 'Short Story', 'Poetry', 'Essay',
@@ -183,7 +186,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         const newBookData = {
             title: title.trim(),
             description,
-            summary: summary.trim() || description.substring(0, 150) + (description.length > 150 ? '...' : ''),
+            summary: summary.trim() || fallbackIntroduction,
             coverUrl: coverUrl.trim(),
             coverFileId,
             genres: selectedGenres,
@@ -270,14 +273,19 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             {category === 'Other' && (
                                 <div className="ww-create-field">
-                                    <label htmlFor="customCategory">Custom format</label>
-                                    <input type="text" id="customCategory" dir="auto" ref={customFormatInput} value={customCategory} onChange={e => { setCustomCategory(e.target.value); if (e.target.value.trim()) setCustomFormatError(false); }} required placeholder="e.g., LitRPG" aria-invalid={customFormatError || undefined} aria-describedby={customFormatError ? 'custom-format-error' : undefined} />
+                                    <label htmlFor="customCategory">Custom format <small>(required for Other)</small></label>
+                                    <input type="text" id="customCategory" dir="auto" ref={customFormatInput} value={customCategory} onChange={e => { setCustomCategory(e.target.value); if (e.target.value.trim()) setCustomFormatError(false); }} required placeholder="e.g., LitRPG" aria-invalid={customFormatError || undefined} aria-describedby={customFormatError ? 'custom-format-hint custom-format-error' : 'custom-format-hint'} />
+                                    <small id="custom-format-hint">Enter the name of the format you want readers to see.</small>
                                     {customFormatError && <p id="custom-format-error" role="alert" className="text-sm font-semibold text-danger dark:text-red-300">Enter the custom format, not just spaces.</p>}
                                 </div>
                             )}
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="story-summary">A short introduction <small>(optional)</small></label><span id="story-summary-count">{summary.length.toLocaleString()} / {STORY_SUMMARY_LIMIT.toLocaleString()} characters</span></div>
-                                <input ref={summaryInput} id="story-summary" dir="auto" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : 'story-summary-count'} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
+                                <input ref={summaryInput} id="story-summary" dir="auto" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : !summary.trim() && fallbackIntroduction ? 'story-summary-count story-summary-preview' : 'story-summary-count'} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
+                                {!summary.trim() && fallbackIntroduction && <div id="story-summary-preview" className="rounded-lg border border-current/25 p-2 text-sm">
+                                    <p className="font-semibold">Introduction preview from your synopsis</p>
+                                    <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{fallbackIntroduction}</p>
+                                </div>}
                                 {summaryOverLimit && <p id="story-summary-over-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full introduction is still here. Shorten it to {STORY_SUMMARY_LIMIT.toLocaleString()} characters before saving.</p>}
                             </div>
                             <div className="ww-create-field">
@@ -361,7 +369,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <label htmlFor="ageRating">Age rating</label>
                                 <select id="ageRating" ref={ageRatingInput} value={ageRating}
                                     aria-invalid={submitError.startsWith('Add your date of birth') || undefined}
-                                    aria-describedby={!currentUser.dateOfBirth && (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') ? 'create-story-birthday-guidance' : undefined}
+                                    aria-describedby={!currentUser.dateOfBirth && (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') ? 'create-story-age-guidance create-story-birthday-guidance' : 'create-story-age-guidance'}
                                     onChange={event => {
                                         setAgeRating(event.target.value as AgeRating);
                                         if (submitError.startsWith('Add your date of birth')) setSubmitError('');
@@ -371,7 +379,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     <option value="MATURE_18">Mature 18+ — explicit adult themes</option>
                                     <option value="ADULT_21">Adult 21+ — highly explicit material</option>
                                 </select>
-                                <small>Choose based on the strongest material anywhere in the story. Mature stories are hidden unless an eligible reader opts in.</small>
+                                <small id="create-story-age-guidance">Choose based on the strongest material anywhere in the story. Mature stories are hidden unless an eligible reader opts in.</small>
                                 {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUser.dateOfBirth && (
                                     <p id="create-story-birthday-guidance" style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#c53030', fontWeight: 600 }}>
                                         Date of birth is required before creating a Mature (18+) or Adult (21+) story. <br />Add it in <a href="/edit-profile?section=preferences&focus=birthday" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Profile Settings</a>.
@@ -423,9 +431,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                         </section>
 
                         <div className="ww-create-guidance"><label htmlFor="isAIGenerated" className="ww-create-disclosure">
-                            <input type="checkbox" id="isAIGenerated" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
+                            <input type="checkbox" id="isAIGenerated" aria-labelledby="create-disclosure-label" aria-describedby="create-disclosure-note" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
                             <span className="ww-create-check" />
-                            <span><strong>AI-assisted content</strong><small>Disclose if generation tools shaped the text or structure.</small></span>
+                            <span><strong id="create-disclosure-label">AI-assisted content</strong><small id="create-disclosure-note">Disclose if generation tools shaped the text or structure.</small></span>
                         </label>
 
                         <div className="ww-create-preview-note">
@@ -439,7 +447,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                     </fieldset>
                     <footer className="ww-create-actions">
                         {submitError && (
-                            <p className="ww-create-submit-error" role="alert">
+                            <p id="create-story-submit-error" className="ww-create-submit-error" role="alert">
                                 {submitError}{' '}
                                 {submitError.startsWith('Add your date of birth') && (
                                     <a href="/edit-profile?section=preferences&amp;focus=birthday" className="underline">Open Profile Settings</a>
@@ -447,7 +455,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </p>
                         )}
                         <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>{recovery.dirty && recovery.location !== "none" ? "Keep draft and leave" : "Cancel"}</button>
-                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
+                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>
                     </footer>
