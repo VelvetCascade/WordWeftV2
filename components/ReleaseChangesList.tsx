@@ -12,6 +12,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const reviewId = React.useId();
     const toggleButton = useRef<HTMLButtonElement>(null);
     const retryButton = useRef<HTMLButtonElement>(null);
     const result = useRef<HTMLDivElement>(null);
@@ -39,14 +40,14 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
     }, [open, comparison, attempt, bookId, chapter.id, releaseChapterId, reviewToken, includePublishedUpdates]);
     const changeType = chapter.changeType || (chapter.status === 'published' ? 'UPDATE' : 'NEW');
     return <li className={chapter.contentWarnings.some(warning => ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(warning)) ? 'is-mature' : chapter.contentWarnings.length ? 'has-warnings' : ''}>
-        <strong>Chapter {chapter.number}: {chapter.title || 'Untitled chapter'}</strong>
-        <span>{changeType === 'NEW' ? 'New release' : changeType === 'UPDATE' ? 'Publish updated version' : 'Published · No changes'} · {chapter.wordCount.toLocaleString()} words</span>
+        <strong id={`${reviewId}-chapter`}>Chapter {chapter.number.toLocaleString()}: <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
+        <span>{changeType === 'NEW' ? 'New release' : changeType === 'UPDATE' ? 'Publish updated version' : 'Published · No changes'} · {chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? "word" : "words"}</span>
         <span>Content warnings: {chapter.contentWarnings.length ? chapter.contentWarnings.map(warning => warning.replaceAll('_', ' ').toLowerCase().replace(/^./, first => first.toUpperCase())).join(', ') : 'None'}</span>
-        {chapter.disclaimerNote && <span>Reader-visible author note: {chapter.disclaimerNote}</span>}
+        {chapter.disclaimerNote && <span className="[overflow-wrap:anywhere]">Reader-visible author note: <bdi dir="auto" className="[unicode-bidi:plaintext]">{chapter.disclaimerNote}</bdi></span>}
         {chapter.scheduledAt && <span>{publicationStatusLabel(chapter)}. This schedule will be replaced by publication now.</span>}
         {!chapter.complete && <span role="alert">Add a title and content before publishing this chapter.</span>}
-        <button type="button" className="ww-release-comparison-button" disabled={disabled} ref={toggleButton} aria-expanded={open} onClick={() => setOpen(value => !value)}>{changeType === 'NEW' ? (open ? 'Hide chapter content' : 'Review chapter content') : (open ? 'Hide differences' : 'Review differences')}</button>
-        {open && <div>{loading && <p role="status">Loading chapter differences…</p>}{error && <><p role="alert">{error}</p><button type="button" className="ww-release-comparison-button" disabled={disabled} ref={retryButton} onClick={event => {
+        <button type="button" className="ww-release-comparison-button" disabled={disabled} ref={toggleButton} aria-expanded={open} aria-describedby={`${reviewId}-chapter`} aria-controls={open ? `${reviewId}-content` : undefined} onClick={() => setOpen(value => !value)}>{changeType === 'NEW' ? (open ? 'Hide chapter content' : 'Review chapter content') : (open ? 'Hide differences' : 'Review differences')}</button>
+        {open && <div id={`${reviewId}-content`}>{loading && <p role="status">Loading chapter differences…</p>}{error && <><p role="alert">{error}</p><button type="button" className="ww-release-comparison-button" disabled={disabled} ref={retryButton} onClick={event => {
                 keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
                 if (keyboardRetry.current) toggleButton.current?.focus({ preventScroll: true });
                 setLoading(true);
@@ -62,7 +63,7 @@ export function ReleaseChangesList({ bookId, releaseChapterId, impact, includePu
     bookId: string; releaseChapterId: string; impact: api.PublicationImpact; includePublishedUpdates?: boolean; disabled?: boolean; onStale: (message: string) => void;
 }) {
     return <>
-        {!!impact.privateUpdatesRemaining && <p>{impact.privateUpdatesRemaining} {impact.privateUpdatesRemaining === 1 ? 'other chapter has' : 'other chapters have'} edits that stay private. {includePublishedUpdates ? 'Choose a later chapter in the release selection to include those updates.' : 'Use “Review story release” in the story studio to include them.'}</p>}
+        {!!impact.privateUpdatesRemaining && <p>{impact.privateUpdatesRemaining.toLocaleString()} {impact.privateUpdatesRemaining === 1 ? 'other chapter has' : 'other chapters have'} edits that stay private. {includePublishedUpdates ? 'Choose a later chapter in the release selection to include those updates.' : 'Use “Review story release” in the story studio to include them.'}</p>}
         <ol className="ww-release-impact-list">{impact.chapters.map(chapter => <ReleaseChapterReview key={`${impact.reviewToken}:${chapter.id}`} {...{ bookId, releaseChapterId, includePublishedUpdates, chapter, disabled, onStale }} reviewToken={impact.reviewToken} initiallyOpen={impact.chapters.length === 1 && chapter.changeType === 'UPDATE'} />)}</ol>
     </>;
 }
