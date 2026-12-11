@@ -910,18 +910,25 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setReviewError(null);
         try {
             const updatedReviews = await api.submitReview(currentUser.id, bookId, userRating, submittedReviewText);
-            const created = updatedReviews.find(review => review.userId === currentUser.id);
-            if (keyboard && created && (document.activeElement === submitter || document.activeElement === document.body)) {
+            const created = Array.isArray(updatedReviews) ? updatedReviews.find(review =>
+                typeof review.id === 'string' && !!review.id.trim()
+                && review.userId === currentUser.id && review.bookId === bookId
+                && review.rating === userRating && review.comment === submittedReviewText
+            ) : undefined;
+            if (!created) {
+                throw new Error('WordWeft didn’t confirm this review save. Your text and rating are still here.');
+            }
+            if (keyboard && (document.activeElement === submitter || document.activeElement === document.body)) {
                 confirmReviewFocus.current = { bookId, userId: currentUser.id, reviewId: created.id, trigger: reviewComposerTrigger.current };
             }
             trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: reviewCharacterCount });
             applyConfirmedReviewList(updatedReviews);
             setIsEditingReview(false);
             setIsReviewComposeOpen(false);
-            if (newReview && created) {
+            if (newReview) {
                 setShowReviewShareNudge(true);
                 setTimeout(() => setShowReviewShareNudge(false), 10000);
-            } else if (created) {
+            } else {
                 setUpdatedReviewReceipt({ bookId, reviewerId: currentUser.id, reviewId: created.id });
             }
         } catch (error) {
