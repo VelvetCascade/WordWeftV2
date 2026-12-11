@@ -644,10 +644,11 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 <p className="[overflow-wrap:anywhere]"><bdi dir="auto">{file.name}</bdi> · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
                     : `${(file.size / 1024).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`}</p>
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
-                {error && <p role="alert">{error} <button type="button" className="ww-studio-text-link" onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
+                {error && <p role="alert"><span id="import-preview-error">{error}</span> <button type="button" className="ww-studio-text-link" aria-describedby="import-preview-error" onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
                     <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
-                    <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ''}</p>
+                    <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages == null || preview.embeddedImages === 0 ? '' : Number.isSafeInteger(preview.embeddedImages) && preview.embeddedImages > 0
+                        ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ' · Image count unavailable'}</p>
                     {preview.chapters.length > 0 ? <p id="import-preview-draft-scope">These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p> : <p role="status">No chapters were found. Choose another manuscript to continue; your current chapters stay saved.</p>}
                     {preview.warnings.length > 0 && <section aria-labelledby="import-warning-heading">
                         <h3 id="import-warning-heading" className="font-semibold">Import warnings</h3>
@@ -1198,9 +1199,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const progressCopy = importProgressCopy({ phase: importPhase, percent: importPercent, elapsedSeconds: importElapsedSeconds });
     const privateChapterCount = book.chapters.filter(chapter => chapter.status === 'draft').length;
     const scheduledChapterCount = book.chapters.filter(chapter => chapter.status === 'scheduled').length;
-    const workspaceTitle = { chapters: book.title, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
+    const workspaceStoryTitle = typeof book.title === 'string' && book.title.trim() ? book.title.trim() : 'Untitled story';
+    const workspaceTitle = { chapters: workspaceStoryTitle, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
     const workspaceDescription = {
-        chapters: `${publishedChapterCount} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount} scheduled` : ''} · ${wordTotalLabel}`,
+        chapters: `${publishedChapterCount.toLocaleString()} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount.toLocaleString()} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount.toLocaleString()} scheduled` : ''} · ${wordTotalLabel}`,
         characters: 'Build your cast and link character details to your manuscript.',
         scenes: 'Connect your chapters, scenes, and story chronology.',
         bible: 'Build a living world, with chapter-aware reveals for your readers.',
@@ -1210,8 +1212,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     return (
         <div className="ww-manage-book-page">
             <header className="ww-studio-pagehead ww-manage-heading">
-                <span className="ww-studio-eyebrow">{activeTab === 'chapters' ? 'Your story' : book.title}</span>
-                <div><div><h1 ref={importReturnHeading} tabIndex={-1}>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
+                <span className="ww-studio-eyebrow">{activeTab === 'chapters' ? 'Your story' : <bdi dir="auto" className="[overflow-wrap:anywhere]">{workspaceStoryTitle}</bdi>}</span>
+                <div><div><h1 ref={importReturnHeading} tabIndex={-1} dir="auto" className="[overflow-wrap:anywhere]">{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {failedImport?.scope === importFailureScope && <div className="ww-manage-error">
