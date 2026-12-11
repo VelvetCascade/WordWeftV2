@@ -1660,8 +1660,10 @@ export const getUnreadNotificationCount = async (): Promise<number> => {
         headers: getHeaders(),
     });
     const data = await handleResponse(response);
-    if (!Number.isSafeInteger(data?.count) || data.count < 0) throw new Error('Unread notification count is unavailable.');
-    return data.count;
+    const rawCount: unknown = data?.count;
+    const count = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) throw new Error('Unread notification count is unavailable.');
+    return count;
 };
 
 export const markNotificationRead = async (id: string): Promise<void> => {
