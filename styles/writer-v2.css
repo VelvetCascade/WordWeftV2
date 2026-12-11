@@ -111,6 +111,7 @@
 .ww-studio-comment-content { margin: 24px 0 12px; font-size: 14px; line-height: 1.8; white-space: pre-wrap; }
 .ww-studio-comment-reply { margin: 15px 0 15px 15px; padding: 15px; border-left: 2px solid var(--studio-line); background: var(--studio-surface); font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
 .ww-studio-comment-reply > :is(strong,small) { overflow-wrap:anywhere; }
+.ww-studio-comment-reply:has(>p:dir(rtl)) { margin-left:0; margin-right:15px; border-left:0; border-right:2px solid var(--studio-line); }
 .ww-studio-comment form label { display: block; margin-bottom: 8px; font-size: 14px; }
 .ww-studio-comment form textarea { width: 100%; padding: 12px; border: 1px solid var(--studio-line); border-radius: 7px; background: var(--studio-surface); font-size: 13px; }
 .ww-studio-comment form > div { display: flex; justify-content: end; align-items: center; gap: 20px; margin-top: 12px; }
