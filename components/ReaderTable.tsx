@@ -8,11 +8,13 @@ export function ReaderTable({ children, ...props }: React.TableHTMLAttributes<HT
     const tableId = useId();
     const controlledId = props.id || tableId;
     const [scrollable, setScrollable] = useState(false);
+    const [caption, setCaption] = useState('');
 
     useLayoutEffect(() => {
         const table = tableRef.current;
         if (!table) return;
         const measure = () => {
+            setCaption(table.caption?.textContent?.trim() || '');
             const overflow = getComputedStyle(table).overflowX;
             setScrollable((overflow === 'auto' || overflow === 'scroll') && table.scrollWidth > table.clientWidth + 1);
         };
@@ -37,12 +39,13 @@ export function ReaderTable({ children, ...props }: React.TableHTMLAttributes<HT
         if (!table) return;
         const direction = getComputedStyle(table).direction === 'rtl' ? -1 : 1;
         table.scrollTo({ left: end ? table.scrollWidth * direction : 0, behavior: 'instant' });
+        if (event.detail === 0 && document.activeElement === event.currentTarget) table.focus({ preventScroll: true });
     };
 
     const describedBy = [props['aria-describedby'], scrollable ? hintId : null].filter(Boolean).join(' ') || undefined;
     return <>
         {scrollable && <p id={hintId} className="reader-table-scroll-hint">Scroll sideways to see all columns.</p>}
-        {scrollable && <div role="group" aria-label="Jump within this table" className="flex flex-wrap gap-x-3">
+        {scrollable && <div role="group" aria-label={caption ? `Jump within table: ${caption}` : 'Jump within this table'} className="flex flex-wrap gap-x-3">
             <button type="button" aria-controls={controlledId} onClick={jumpToColumns(false)} className="min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">First columns</button>
             <button type="button" aria-controls={controlledId} onClick={jumpToColumns(true)} className="min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Last columns</button>
         </div>}
