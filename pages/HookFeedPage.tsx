@@ -283,7 +283,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             });
             setFeedIncomplete(readable.length < result.items.length);
             setCards(items);
-            setLiked(new Set(items.filter(card => card.liked).map(hookOpeningKey)));
+            setLiked(new Set(available.filter(card => card.liked).map(hookOpeningKey)));
+            if (opening?.liked) setLiked(previous => new Set(previous).add(hookOpeningKey(opening!)));
             setIndex(0);
             if (resume?.pendingLike && currentUser && opening) {
                 if (opening.liked) {
