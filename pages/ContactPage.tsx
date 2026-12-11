@@ -263,10 +263,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         finally { if (!receiptKey) setLocalSending(false); }
     };
     const normalizeHelpSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase()
+        .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC')
         .replace(/['’]/g, '').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ');
     const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
-    const topics = helpTopics.filter(topic => {
-        const text = normalizeHelpSearch(topic.join(' '));
+    const topics = helpTopics.filter(([question, answer, policy]) => {
+        const text = normalizeHelpSearch([question, answer, policy?.label ?? ''].join(' '));
         return keywords.every(keyword => text.includes(keyword));
     });
     return (
@@ -275,7 +276,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
                 <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
-                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" value={queryComposition ?? query}
+                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" aria-describedby={keywords.length && topics.length ? 'help-search-keyboard-hint' : undefined} value={queryComposition ?? query}
                     onCompositionStart={event => { composingHelp.current = true; setQueryComposition(event.currentTarget.value); }}
                     onCompositionEnd={event => {
                         if (!composingHelp.current) return;
@@ -306,6 +307,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             {query.trim() && !keywords.length ? <p className="mb-3 text-sm font-medium">Enter a word to search help topics.</p>
                                 : keywords.length > 0 && topics.length > 0 ? <p className="mb-3 text-sm font-medium">{topics.length.toLocaleString()} matching help {topics.length === 1 ? 'topic' : 'topics'}</p> : null}
                         </div>
+                        {keywords.length > 0 && topics.length > 0 && <p id="help-search-keyboard-hint" className="wv-hint mb-3">Press Enter in the search box to go to the first result.</p>}
                         <div className="wv-faq-list">{topics.map(([question, answer, policy], index) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onKeyDown={event => {
                             if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                             event.preventDefault();
