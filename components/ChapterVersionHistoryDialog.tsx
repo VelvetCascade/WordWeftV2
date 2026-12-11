@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/client';
 import type { ChapterRevision } from '../types';
 import { revisionReasonLabel } from '../utils/chapterRevisions';
@@ -37,6 +37,10 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [isLoading, setIsLoading] = useState(true);
     const [listError, setListError] = useState('');
     const [listAttempt, setListAttempt] = useState(0);
+    const [retryingList, setRetryingList] = useState(false);
+    const retryOrigin = useRef<HTMLButtonElement | null>(null);
+    const versionList = useRef<HTMLDivElement>(null);
+    const emptyVersionList = useRef<HTMLDivElement>(null);
     const [busy, setBusy] = useState('');
     const [error, setError] = useState('');
     const [restoreError, setRestoreError] = useState('');
@@ -54,6 +58,24 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [publishedSnapshotLive, setPublishedSnapshotLive] = useState(true);
     const [destinationAttempt, setDestinationAttempt] = useState(0);
     const [comparison, setComparison] = useState<ChapterRevision | null>(null);
+    const comparisonHeading = useRef<HTMLHeadingElement>(null);
+    const comparisonOpener = useRef<string | null>(null);
+    const comparisonFocus = useRef<'heading' | 'row' | null>(null);
+    useLayoutEffect(() => {
+        const target = comparisonFocus.current;
+        if (!target) return;
+        if (comparison && target === 'heading') {
+            comparisonFocus.current = null;
+            comparisonHeading.current?.focus();
+        } else if (!comparison && target === 'row') {
+            const opener = comparisonOpener.current;
+            comparisonFocus.current = null;
+            comparisonOpener.current = null;
+            const button = Array.from(versionList.current?.querySelectorAll<HTMLButtonElement>('button[data-version-compare]') ?? [])
+                .find(item => item.dataset.versionCompare === opener);
+            button?.focus();
+        }
+    }, [comparison]);
     const [restoreTarget, setRestoreTarget] = useState<{ revision: ChapterRevision; mode: 'working-draft' | 'withdraw' } | null>(null);
     const canWithdrawRelease = !publicationRosterKnown || affectedChapters.length > 0;
     const activeInspection = useRef<symbol | null>(null);
@@ -76,6 +98,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
 
     useEffect(() => {
         if (!isOpen) return;
+        comparisonOpener.current = null; comparisonFocus.current = null;
         setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setDestination(null); setLabel(''); setRestoreTarget(null); setCheckpointReview(null); setCheckpointReviewError('');
     }, [isOpen, bookId, chapterId]);
 
@@ -86,12 +109,28 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         api.getChapterRevisions(bookId, chapterId)
             .then(result => { if (active) setRevisions(result); })
             .catch(failure => { if (active) setListError(failure instanceof Error ? failure.message : 'Could not load version history.'); })
-            .finally(() => { if (active) setIsLoading(false); });
+            .finally(() => {
+                if (!active) return;
+                setIsLoading(false);
+                setRetryingList(false);
+            });
         return () => { active = false; };
     }, [isOpen, bookId, chapterId, listAttempt]);
 
-    const retryVersions = () => {
-        if (busy || isLoading) return;
+    useEffect(() => {
+        if (!isOpen) { retryOrigin.current = null; setRetryingList(false); return; }
+        if (isLoading || retryingList || !retryOrigin.current) return;
+        const origin = retryOrigin.current;
+        retryOrigin.current = null;
+        if (!listError && (document.activeElement === document.body || document.activeElement === origin)) {
+            (versionList.current?.querySelector<HTMLElement>('article h3') || emptyVersionList.current)?.focus();
+        }
+    }, [isOpen, isLoading, retryingList, listError]);
+
+    const retryVersions = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (busy || isLoading || retryingList) return;
+        retryOrigin.current = document.activeElement === event.currentTarget ? event.currentTarget : null;
+        setRetryingList(true);
         setListError('');
         setIsLoading(true);
         setListAttempt(attempt => attempt + 1);
@@ -121,10 +160,11 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
             activeInspection.current = null;
             setBusy('');
         }
+        if (comparisonOpener.current) comparisonFocus.current = 'row';
         setComparison(null);
         setError('');
     };
-    const inspect = async (revision: ChapterRevision) => {
+    const inspect = async (revision: ChapterRevision, opener?: HTMLButtonElement) => {
         if (busy) return;
         const request = Symbol();
         activeInspection.current = request;
@@ -133,6 +173,10 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
             const snapshot = await api.getChapterRevision(bookId, chapterId, revision.id);
             if (activeInspection.current !== request) return;
             setCompareTo(current => current === snapshot.id ? 'draft' : current);
+            if (opener) {
+                comparisonOpener.current = revision.id;
+                if (document.activeElement === opener) comparisonFocus.current = 'heading';
+            }
             setComparison(snapshot);
         } catch (failure) {
             if (activeInspection.current === request) setError(failure instanceof Error ? failure.message : 'Could not open this version.');
@@ -192,18 +236,20 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     return (
         <div className="ww-presence ww-version-backdrop" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => event.target === event.currentTarget && dismissHistory()}>
             <div ref={dialogRef} tabIndex={-1} className="ww-version-dialog" role="dialog" aria-modal="true" aria-labelledby="version-history-title">
-                <header><div><span>Recovery</span><h2 id="version-history-title">Version history</h2></div><button onClick={dismissHistory} disabled={!canDismiss} aria-label="Close version history"><X size={20} /></button></header>
+                <header><div><span>Recovery</span><h2 id="version-history-title">Version history</h2></div><button onClick={dismissHistory} disabled={!canDismiss} aria-label="Close version history" className="max-[640px]:!min-h-11 max-[640px]:min-w-11 focus-visible:outline focus-visible:outline-2"><X size={20} /></button></header>
                 <p>Up to 50 recent recovery points. Restoring the working draft leaves the published release unchanged.</p>
                 {canWithdrawRelease && <p>To make released chapters private, use the separate withdrawal option under Publication changes.</p>}
                 {error && <div className="ww-version-error" role="alert">{error}</div>}
-                {listError && <div className="ww-version-error">
-                    <p role="alert">{listError}{canModifyHistory && ' Load the recovery points before saving a new checkpoint.'}</p>
-                    <button type="button" className="min-h-11 font-semibold underline disabled:opacity-50" disabled={!!busy || isLoading} onClick={retryVersions}>Retry loading versions</button>
+                {(listError || retryingList) && <div className={retryingList ? 'ww-version-empty' : 'ww-version-error'}>
+                    {retryingList ? <p role="status">Loading recovery points…</p> : <p role="alert">{listError}{canModifyHistory && ' Load the recovery points before saving a new checkpoint.'}</p>}
+                    <button type="button" className="min-h-11 font-semibold underline aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2"
+                        aria-disabled={!!busy || isLoading || undefined} aria-busy={retryingList || undefined}
+                        onClick={retryVersions}>{retryingList ? 'Retrying versions…' : 'Retry loading versions'}</button>
                 </div>}
                 {!canModifyHistory && <p role="status">You can compare versions. Save this draft online to make a checkpoint or restore an earlier version.</p>}
-                <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input id="checkpoint-name" value={label} aria-invalid={checkpointNameTooLong || undefined} aria-describedby={checkpointNameTooLong ? "checkpoint-name-limit" : undefined} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button disabled={busy !== 'checkpoint' && (!canModifyHistory || !!busy || isLoading || !!listError || !label.trim() || checkpointNameTooLong)} aria-disabled={busy === 'checkpoint' || undefined} aria-busy={busy === 'checkpoint' || undefined} className="aria-busy:cursor-wait aria-busy:opacity-70">{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div>{checkpointNameTooLong && <p id="checkpoint-name-limit" role="status">Your full checkpoint name is still here. Shorten the checkpoint name to {checkpointNameLimit} characters before saving.</p>}</form>
+                <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input dir="auto" id="checkpoint-name" value={label} aria-invalid={checkpointNameTooLong || undefined} aria-describedby={checkpointNameTooLong ? "checkpoint-name-limit" : undefined} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button disabled={busy !== 'checkpoint' && (!canModifyHistory || !!busy || isLoading || !!listError || !label.trim() || checkpointNameTooLong)} aria-disabled={busy === 'checkpoint' || undefined} aria-busy={busy === 'checkpoint' || undefined} className="aria-busy:cursor-wait aria-busy:opacity-70">{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div>{checkpointNameTooLong && <p id="checkpoint-name-limit" role="status">Your full checkpoint name is still here. Shorten the checkpoint name to {checkpointNameLimit} characters before saving.</p>}</form>
                 <small role="status">{notice}</small>
-                {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3>{comparison.label || revisionReasonLabel(comparison.reason)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
+                {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3 ref={comparisonHeading} dir="auto" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{comparison.label || revisionReasonLabel(comparison.reason)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
                     <label>Compare to<select aria-label="Compare to" disabled={!!busy} value={compareTo} onChange={event => setCompareTo(event.target.value)}><option value="draft">Current draft (including unsaved changes)</option><option value="published">Published snapshot</option>{revisions.filter(revision => revision.id !== comparison.id).map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
                 </div>
@@ -216,7 +262,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 </div>}
                 {comparisonReaderDetailsMissing && <p role="status">An older version did not record content warnings or an author note. This comparison only checks the title and manuscript.</p>}
                 {!destinationLoading && !destinationError && (compareTo === 'draft' || destination) && <ChapterDiff key={comparison.id} compareReaderDetails={!comparisonReaderDetailsMissing} before={comparison} after={compareTo === 'draft' ? { title: currentTitle, content: currentContent, contentWarnings: currentContentWarnings, disclaimerNote: currentDisclaimerNote } : destination!} beforeLabel="Selected version" afterLabel={compareTo === 'draft' ? 'Current draft' : compareTo === 'published' ? publishedSnapshotLive ? 'Published version' : 'Previous release' : 'Comparison version'} />}
-                <div className="ww-version-restore-actions"><p>Restore replaces your working draft with the selected “Compare from” version.{selectedReaderDetailsMissing && ' This older version keeps your current draft’s content warnings and author note.'}</p><button type="button" disabled={!canModifyHistory || !!busy} onClick={() => setRestoreTarget({ revision: comparison, mode: 'working-draft' })}>Restore working draft</button>{canWithdrawRelease && <details><summary>Publication changes</summary><p>Withdrawing also makes later released chapters private and cancels their schedules.</p><button type="button" disabled={!canModifyHistory || !!busy} onClick={() => setRestoreTarget({ revision: comparison, mode: 'withdraw' })}>Restore and withdraw release</button></details>}</div></section> : isLoading ? <div className="ww-version-empty" role="status">Loading recovery points…</div> : revisions.length ? <div className="ww-version-list">{revisions.map(revision => <article key={revision.id}><div><strong>{revision.label || revisionReasonLabel(revision.reason)}</strong><RevisionTime value={revision.createdAt} /></div><h3>{revision.title || 'Untitled chapter'}</h3><p>{revision.plainTextPreview || 'No text in this version.'}</p><footer><span>{revision.wordCount.toLocaleString()} {revision.wordCount === 1 ? 'word' : 'words'}</span><button type="button" onClick={() => void inspect(revision)} disabled={!!busy}>{busy === revision.id ? 'Opening…' : canModifyHistory ? 'Compare and restore' : 'Compare version'}</button></footer></article>)}</div> : listError ? null : <div className="ww-version-empty">Recovery points appear as you continue editing and publishing.</div>}
+                <div className="ww-version-restore-actions"><p>Restore replaces your working draft with the selected “Compare from” version.{selectedReaderDetailsMissing && ' This older version keeps your current draft’s content warnings and author note.'}</p><button type="button" disabled={!canModifyHistory || !!busy} onClick={() => setRestoreTarget({ revision: comparison, mode: 'working-draft' })}>Restore working draft</button>{canWithdrawRelease && <details><summary>Publication changes</summary><p>Withdrawing also makes later released chapters private and cancels their schedules.</p><button type="button" disabled={!canModifyHistory || !!busy} onClick={() => setRestoreTarget({ revision: comparison, mode: 'withdraw' })}>Restore and withdraw release</button></details>}</div></section> : isLoading ? (!retryingList && <div className="ww-version-empty" role="status">Loading recovery points…</div>) : revisions.length ? <div className="ww-version-list" ref={versionList}>{revisions.map(revision => <article key={revision.id}><div><strong dir="auto">{revision.label || revisionReasonLabel(revision.reason)}</strong><RevisionTime value={revision.createdAt} /></div><h3 dir="auto" tabIndex={-1}>{revision.title || 'Untitled chapter'}</h3><p dir="auto">{revision.plainTextPreview || 'No text in this version.'}</p><footer><span>{revision.wordCount.toLocaleString()} {revision.wordCount === 1 ? 'word' : 'words'}</span><button type="button" data-version-compare={revision.id} onClick={event => void inspect(revision, event.currentTarget)} disabled={!!busy && busy !== revision.id} aria-disabled={busy === revision.id || undefined} aria-busy={busy === revision.id || undefined} className="max-[640px]:!min-h-11 max-[640px]:min-w-11 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2">{busy === revision.id ? 'Opening…' : canModifyHistory ? 'Compare and restore' : 'Compare version'}</button></footer></article>)}</div> : listError ? null : <div ref={emptyVersionList} tabIndex={-1} className="ww-version-empty">Recovery points appear as you continue editing and publishing.</div>}
             </div>
             <ConfirmDialog isOpen={canModifyHistory && !!checkpointReview} title="Save checkpoint at the history limit?" message={`WordWeft keeps the latest ${CHECKPOINT_HISTORY_LIMIT} recovery points. Saving now can remove the oldest. The oldest shown is “${checkpointReview?.oldestLabel ?? ''}”.`} confirmLabel="Save checkpoint" cancelLabel="Keep history unchanged" processingLabel="Saving checkpoint…" tone="primary" isProcessing={busy === 'checkpoint'} error={checkpointReviewError} onCancel={() => { setCheckpointReview(null); setCheckpointReviewError(''); }} onConfirm={() => { if (checkpointReview) void saveCheckpoint(checkpointReview.label, true); }} />
             <ConfirmDialog isOpen={canModifyHistory && !!restoreTarget && (!withdrawing || canWithdrawRelease)} title={withdrawing ? 'Restore and withdraw release?' : 'Restore this working draft?'} message={`Your current draft will be saved as a recovery point before ${restoreTarget ? `“${restoreTarget.revision.label || revisionReasonLabel(restoreTarget.revision.reason)}” (${revisionDate(restoreTarget.revision.createdAt).label})` : 'the selected version'} replaces it.${withdrawing ? ` The chapter becomes private.${affectedChapters.length ? ` These released or scheduled chapters also become private and their releases are cancelled: ${affectedChapters.join(', ')}.` : ''}` : ' The version readers see, later chapters, and release schedules stay unchanged. Publish updates when you are ready.'}`} confirmLabel={withdrawing ? 'Restore and withdraw' : 'Restore working draft'} processingLabel="Restoring…" error={restoreError} isProcessing={!!busy} tone={withdrawing ? 'danger' : 'primary'} onCancel={() => { setRestoreTarget(null); setRestoreError(''); }} onConfirm={() => void restore()} />
