@@ -406,10 +406,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (ownerId) api.getReadingChallenges().then(items => {
             if (!active) return;
             if (!Array.isArray(items)) { markError(); return; }
+            const knownChallengeNames = new Map(items.flatMap(item =>
+                item && typeof item.id === 'string' && item.id.trim() && typeof item.title === 'string' && item.title.trim()
+                    ? [[item.id, item.title] as const] : []));
             const available = items.flatMap(item => {
                 if (!item || typeof item.id !== 'string' || !item.id.trim()) return [];
                 if (typeof item.title === 'string' && item.title.trim()) return [item];
-                return hasJoinedChallenge(item) ? [{ ...item, title: 'Unnamed reading challenge' }] : [];
+                const knownName = knownChallengeNames.get(item.id);
+                return knownName || hasJoinedChallenge(item) ? [{ ...item, title: knownName ?? 'Unnamed reading challenge' }] : [];
             });
             if (items.length && !available.length) { markError(); return; }
             setChallengeIncomplete(available.length < items.length);
@@ -520,7 +524,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             setPartialChallengesReload(value => value + 1);
                         }}>{partialChallengesStatus === 'pending' ? 'Retrying missing challenges…' : 'Retry missing challenges'}</button>
                     </div>}
-                    {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p>Reading challenges could not be loaded.</p><button type="button" className="wv-button" data-challenge-recovery-target onClick={click => {
+                    {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track finished chapters, finished stories, and estimated reading time.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p id="reading-challenge-load-error">Reading challenges could not be loaded.</p><button type="button" className="wv-button" aria-describedby="reading-challenge-load-error" data-challenge-recovery-target onClick={click => {
                         keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardChallengeRetry.current) challengeHeading.current?.focus({ preventScroll: true });
                         setChallengeReload(value => value + 1);
@@ -529,7 +533,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const reportedPercent = challenge.progressPercent;
                         const exactCountsKnown = isChallengeCount(challenge.progress) && isChallengeCount(challenge.target) && challenge.target > 0;
                         const goalReachedAwaitingConfirmation = challenge.completed !== true && exactCountsKnown && challenge.progress >= challenge.target;
-                        const percent = !challenge.completed && exactCountsKnown
+                        const percent = exactCountsKnown
                             ? Math.min(100, (challenge.progress / challenge.target) * 100) : reportedPercent;
                         const completionDisagrees = challenge.completed === true && exactCountsKnown && challenge.progress < challenge.target;
                         const joinErrorId = `challenge-join-error-${encodeURIComponent(challenge.id)}`;
@@ -616,7 +620,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     : 'The opening hasn’t been confirmed yet.'}</p>
                                 <button type="button" className="wv-button wv-button-plain" aria-describedby={`event-title-${encodeURIComponent(event.id)} event-opening-status-${encodeURIComponent(event.id)}`} aria-disabled={openingStatus === 'checking' || undefined}
                                     onClick={click => void checkEventOpenings([event], click.detail === 0 ? click.currentTarget : undefined)}>Check whether submissions are open</button>
-                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser ? <div>
+                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser && !eventGenre ? <p>This event’s genre couldn’t be confirmed. Check back before preparing a submission.</p> : !currentUser ? <div>
                                 <p id={`event-guest-requirements-${encodeURIComponent(event.id)}`} className="[overflow-wrap:anywhere]">{eventGenre ? <>To submit, you’ll need a published story in <bdi dir="auto">{eventGenre}</bdi>.</> : "You’ll need a published story in the event’s genre to submit."}</p>
                                 <button type="button" onClick={() => onSignInToEvent(event.id)} aria-describedby={`event-title-${encodeURIComponent(event.id)} event-guest-requirements-${encodeURIComponent(event.id)}`} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} aria-hidden="true" /></button>
                             </div> : eligible.length > 0 ? <div>{selectedStory && <p id={`event-submit-destination-${eventControlId}`} className="mb-2 [overflow-wrap:anywhere]">
