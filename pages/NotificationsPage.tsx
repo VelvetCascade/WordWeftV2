@@ -1,6 +1,6 @@
 import { Bell, BookOpen, MessageCircle, CornerDownRight, UserPlus, Settings2, CheckCheck } from 'lucide-react';
 import '../styles/account-v2.css';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useLayoutEffect, useState, useEffect, useCallback, useRef } from 'react';
 import type { AppNotification, User, NavigateTo, NotificationPreferences } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostTarget } from '../utils/community';
@@ -159,6 +159,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const unreadFilter = useRef<HTMLButtonElement>(null);
     const [showSettings, setShowSettings] = useState(false);
     const preferencesToggle = useRef<HTMLButtonElement>(null);
+    const preferencesHeading = useRef<HTMLHeadingElement>(null);
+    const keyboardPreferencesOpen = useRef(false);
+    useLayoutEffect(() => {
+        if (showSettings && keyboardPreferencesOpen.current) preferencesHeading.current?.focus();
+        keyboardPreferencesOpen.current = false;
+    }, [showSettings]);
     const [preferences, setPreferences] = useState<NotificationPreferences>({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
     });
@@ -297,7 +303,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             </button>
                         <button
                             ref={preferencesToggle}
-                            onClick={() => setShowSettings(!showSettings)}
+                            onClick={event => { keyboardPreferencesOpen.current = !showSettings && event.detail === 0; setShowSettings(!showSettings); }}
                             aria-expanded={showSettings}
                             aria-controls="notification-preferences"
                             className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-text-body dark:text-dark-text-body rounded-lg hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors shadow-sm"
@@ -316,7 +322,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         setShowSettings(false);
                         preferencesToggle.current?.focus();
                     }} className="ww-notification-preferences bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border shadow-sm p-5 mb-5 animate-fade-in">
-                        <h3 className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich">
+                        <h3 ref={preferencesHeading} tabIndex={-1} className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             Notification Preferences
                         </h3>
                         {[
@@ -330,7 +336,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <p className="font-sans m-0 text-sm font-semibold text-text-body dark:text-dark-text-body">
                                         {label}
                                     </p>
-                                    <p className="font-sans m-0 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                    <p id={`notification-pref-description-${key}`} className="font-sans m-0 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                         {desc}
                                     </p>
                                     {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError.message}</p>}
@@ -344,7 +350,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     role="switch"
                                     aria-checked={preferences[key]}
                                     aria-label={`${label} notifications`}
-                                    aria-describedby={preferenceError?.key === key ? `notification-pref-error-${key}` : undefined}
+                                    aria-describedby={`notification-pref-description-${key}${preferenceError?.key === key ? ` notification-pref-error-${key}` : ""}`}
                                     aria-busy={pendingPreference === key}
                                     aria-disabled={pendingPreference !== null || undefined}
                                     className="grid h-11 w-11 shrink-0 place-items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-60 md:h-6"
@@ -355,6 +361,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 </button>
                             </div>
                         ))}
+                        <button type="button" className="ww-notification-clear-search mt-3 min-h-11" onClick={() => { setShowSettings(false); preferencesToggle.current?.focus(); }}>Close preferences</button>
                     </div>
                 )}
 
@@ -400,7 +407,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 {/* Search */}
                 <div className="ww-notification-search-row mb-4 flex items-center gap-2">
                     <input
-                        type="text"
+                        type="text" dir="auto"
                         value={composingCurrentSearch?.text ?? searchQuery}
                         onCompositionStart={event => setComposingSearch({ viewerId, text: event.currentTarget.value })}
                         onCompositionEnd={event => {
@@ -445,8 +452,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ) : (
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
-                            <p className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : categoryIsEmpty ? 'No notifications in this category' : 'No notifications yet'}
+                            <p role="status" className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
+                                {unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
                             </p>
                             <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
                                 {unreadListIncomplete ? 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
