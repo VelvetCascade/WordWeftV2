@@ -536,7 +536,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 // ─── Book Result Card ─────────────────────────────────────────
 
 function bookSearchExcerpt(book: SearchBookResult, query: string): string {
-    const summary = book.summary || '';
+    const summary = [book.summary, book.description].find(value => typeof value === 'string' && plainText(value).trim()) || '';
     const fallback = readerPassageExcerpt(summary, 120);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
@@ -567,6 +567,8 @@ function highlightBookSearchMatch(value: string, query: string) {
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
     const excerpt = bookSearchExcerpt(book, query);
     const authorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+    const storyStatus = typeof book.readingStatus === "string" ? book.readingStatus.trim().toLowerCase() : "";
+    const statusLabel = storyStatus === "completed" ? "Completed" : storyStatus === "hiatus" ? "Hiatus" : storyStatus === "ongoing" ? "Ongoing" : "";
     return <a
         href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
@@ -598,13 +600,13 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                     <span className="search-book-card-rating">
                         <StarIcon aria-hidden="true" className="w-4 h-4 text-amber-500" />
                         <span className="sr-only">Rated </span>
-                        {book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                        {book.rating < 5 && book.rating >= 4.995 ? "Almost " + (5).toLocaleString() : book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
                         <span className="sr-only"> out of {(5).toLocaleString()}</span>
                     </span>
                 )}
-                {book.readingStatus && (
-                    <span className={`search-book-card-status ${book.readingStatus === 'Completed' ? 'search-status-completed' : 'search-status-ongoing'}`}>
-                        {book.readingStatus}
+                {statusLabel && (
+                    <span className={`search-book-card-status ${statusLabel === 'Completed' ? 'search-status-completed' : 'search-status-ongoing'}`}>
+                        {statusLabel}
                     </span>
                 )}
             </div>
@@ -655,11 +657,13 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
             <h3 dir="auto" className="search-author-card-name">{author.name}</h3>
             {typeof author.bio === 'string' && author.bio.trim() && (
                 <p dir="auto" className="search-author-card-bio text-start">
-                    {authorSearchExcerpt(author, query)}
+                    {highlightBookSearchMatch(authorSearchExcerpt(author, query), query)}
                 </p>
             )}
             <div className="search-author-card-stats">
-                {Number.isInteger(author.followersCount) && author.followersCount >= 0 && <span className="search-author-card-followers">{countLabel(author.followersCount, 'follower')}</span>}
+                {Number.isSafeInteger(author.followersCount) && author.followersCount >= 0
+                    ? <span className="search-author-card-followers">{countLabel(author.followersCount, 'follower')}</span>
+                    : <span className="search-author-card-followers">Follower count unavailable</span>}
                 {author.favoriteGenres && author.favoriteGenres.length > 0 && (
                     <span className="search-author-card-genres">
                         {author.favoriteGenres.slice(0, 2).map((genre, index) => <React.Fragment key={index}>{index > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
