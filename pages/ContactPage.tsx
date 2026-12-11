@@ -284,7 +284,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         setQuery(event.currentTarget.value);
                     }}
                     onKeyDown={event => {
-                        if (event.key !== 'Enter' || event.nativeEvent.isComposing || composingHelp.current || !keywords.length) return;
+                        if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                            || event.nativeEvent.isComposing || composingHelp.current || !keywords.length) return;
                         const first = firstHelpQuestion.current ?? noHelpResults.current;
                         if (!first) return;
                         event.preventDefault();
@@ -305,7 +306,13 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             {query.trim() && !keywords.length ? <p className="mb-3 text-sm font-medium">Enter a word to search help topics.</p>
                                 : keywords.length > 0 && topics.length > 0 ? <p className="mb-3 text-sm font-medium">{topics.length.toLocaleString()} matching help {topics.length === 1 ? 'topic' : 'topics'}</p> : null}
                         </div>
-                        <div className="wv-faq-list">{topics.map(([question, answer, policy], index) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined}>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-accent underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
+                        <div className="wv-faq-list">{topics.map(([question, answer, policy], index) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onKeyDown={event => {
+                            if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            rememberHelpQuestion(question, false);
+                            event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                        }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined}>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-accent underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
                             <div role="status"><h3 ref={noHelpResults} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No matching help topics</h3><p>Try another word, or get help from WordWeft.</p></div>
                             <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
