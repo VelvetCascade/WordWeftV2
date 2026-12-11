@@ -192,7 +192,8 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-feature-end { margin-top:46px; padding:36px; background:#edf2ec; border-radius:10px; }
 .wv-feature-end p:not(.wv-eyebrow) { color:#59635b; line-height:1.8; font-size:15px; }
 .wv-discovery-hero { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr); gap:64px; align-items:center; }
-.wv-discovery-hero .wv-button { margin-top:26px; }
+.wv-discovery-hero-actions { margin-top:26px; }
+.wv-discovery-hero-actions .wv-button { max-width:100%; text-align:center; }
 .wv-discovery-art { width:100%; height:350px; object-fit:cover; border-radius:6px; }
 .wv-discovery-sections { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px 64px; padding:46px 0; border-bottom:1px solid var(--support-line); }
 .wv-discovery-sections h2 { font-size:24px; }
