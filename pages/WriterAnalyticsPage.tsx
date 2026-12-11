@@ -56,9 +56,14 @@ const storyLabelKey = (label: string | undefined) => (label || '').trim().normal
 
 const readStoryDirectory = (stories: unknown): { items: WriterStoryAnalytics[]; incomplete: boolean } | null => {
     if (!Array.isArray(stories)) return null;
-    const items = stories.filter(story => story && typeof story.bookId === 'string' && story.bookId.trim() !== '')
-        .map(story => ({ ...story, title: typeof story.title === 'string' ? story.title.trim() : '' }));
-    return stories.length && !items.length ? null : { items, incomplete: items.length !== stories.length };
+    const readable = stories.filter(story => story && typeof story.bookId === 'string' && story.bookId.trim() !== '');
+    const ids = new Set<string>();
+    const items = readable.filter(story => {
+        if (ids.has(story.bookId)) return false;
+        ids.add(story.bookId);
+        return true;
+    }).map(story => ({ ...story, title: typeof story.title === 'string' ? story.title.trim() : '' }));
+    return stories.length && !items.length ? null : { items, incomplete: readable.length !== stories.length };
 };
 
 const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) => {
@@ -267,9 +272,16 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const funnelAvailable = funnelRecords !== null && (funnelRecords.length === 0 || chapterFunnel.length > 0);
     const funnelIncomplete = funnelAvailable && funnelRecords.length > readableFunnel.length;
     const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
-    const referrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
+    const readableReferrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
+    const sourceKeys = new Set<string>();
+    const referrers = readableReferrers.filter(row => {
+        const key = row.source.trim().normalize('NFC').toLowerCase();
+        if (sourceKeys.has(key)) return false;
+        sourceKeys.add(key);
+        return true;
+    });
     const referrersAvailable = referrerRecords !== null && (referrerRecords.length === 0 || referrers.length > 0);
-    const referrersIncomplete = referrersAvailable && referrerRecords.length > referrers.length;
+    const referrersIncomplete = referrersAvailable && referrerRecords.length > readableReferrers.length;
     const lastChapterNumberByBook = useMemo(() => {
         const finalChapters = new Map<string, number>();
         for (const row of chapterFunnel) {
@@ -301,9 +313,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 releaseKeys.add(key);
             }
             const story = ownedById.get(marker.bookId);
-            const savedTitle = story?.chapters?.find(chapter => chapter.id === marker.chapterId)?.title?.trim();
-            const chapterTitle = (typeof marker.chapterTitle === 'string' && marker.chapterTitle.trim()) || savedTitle || 'Untitled chapter';
-            const storyTitle = storyTitles.get(marker.bookId) || story?.title?.trim() || 'Untitled story';
+            const savedTitle = story?.chapters?.find(chapter => chapter.id === marker.chapterId)?.title;
+            const chapterTitle = (typeof marker.chapterTitle === 'string' && marker.chapterTitle.trim()) || (typeof savedTitle === 'string' && savedTitle.trim()) || 'Untitled chapter';
+            const storyTitle = storyTitles.get(marker.bookId) || (typeof story?.title === 'string' && story.title.trim()) || 'Untitled story';
             const release = { storyTitle: selectedBookId ? undefined : storyTitle, chapterTitle };
             releases.set(date, [...(releases.get(date) || []), release]);
         });
@@ -317,7 +329,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const titleGroups = new Map<string, WriterStoryAnalytics[]>();
         const labels = new Map<string, string>();
         for (const story of storyOptions) {
-            const title = story.title?.trim() || ownedById.get(story.bookId)?.title?.trim() || 'Untitled story';
+            const ownedTitle = ownedById.get(story.bookId)?.title;
+            const title = story.title?.trim() || (typeof ownedTitle === 'string' && ownedTitle.trim()) || 'Untitled story';
             labels.set(story.bookId, title);
             const key = storyLabelKey(title);
             titleGroups.set(key, [...(titleGroups.get(key) || []), story]);
@@ -326,7 +339,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             if (group.length < 2) continue;
             const contextual = group.map(story => ({
                 story,
-                opening: ownedById.get(story.bookId)?.chapters?.find(chapter => chapter.status === 'published')?.title?.trim() || '',
+                opening: (() => {
+                    const title = ownedById.get(story.bookId)?.chapters?.find(chapter => chapter.status === 'published')?.title;
+                    return typeof title === 'string' ? title.trim() : '';
+                })(),
             }));
             contextual.sort((a,b) => a.story.bookId < b.story.bookId ? -1 : a.story.bookId > b.story.bookId ? 1 : 0);
             const openingCounts = new Map<string, number>();
@@ -375,7 +391,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         if (keyboard && routePath() === destination) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
                     }}>
                         <option value="">All stories</option>
-                        {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option dir="auto" value={selectedBookId}>{selectedStoryLabel || 'Selected story'}</option>}
+                        {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option dir="auto" value={selectedBookId}>{storyUnavailable ? 'Unavailable story' : selectedStoryLabel || 'Selected story'}</option>}
                         {storyOptions.map(story => <option dir="auto" key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
                     </select>
                 </label>
@@ -394,7 +410,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     setStoryListAttempt(value => value + 1);
                 }}>Retry story list</button></p>}
                 {storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
-                {error && <p role="alert">Statistics could not load: {error}<button type="button" onClick={event => {
+                {error && <p role="alert"><span id="writer-statistics-error">Statistics could not load: {error}</span> <button type="button" aria-describedby="writer-statistics-error" onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) refreshButton.current?.focus({ preventScroll: true });
                     setIsLoading(true);
                     setRefreshKey(value => value + 1);
