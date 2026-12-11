@@ -534,8 +534,10 @@ export async function getAuthorById(id: string): Promise<Author | null> {
     const data = await handleResponse(response);
     if (!data) return null;
 
-    const knownConnectionCount = (value: unknown): number | undefined =>
-        typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+    const knownConnectionCount = (value: unknown): number | undefined => {
+        const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+        return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+    };
 
     // Map backend fields to the Author type (backend sends `username`, not `name`)
     let safeJoinDate = typeof data.joinDate === 'string' ? data.joinDate : undefined;
@@ -570,7 +572,7 @@ export async function getAuthorById(id: string): Promise<Author | null> {
         favoriteGenres: data.favoriteGenres || [],
         followersCount: knownConnectionCount(data.followersCount),
         followingCount: knownConnectionCount(data.followingCount),
-        isFollowing: data.isFollowing ?? false,
+        isFollowing: data.isFollowing === true || data.isFollowing === 'true',
         communityInterests: data.communityInterests || [],
         communityBadges: data.communityBadges || [],
     };
