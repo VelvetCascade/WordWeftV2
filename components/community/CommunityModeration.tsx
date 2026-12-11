@@ -4,8 +4,10 @@ import type { ModerationReport } from '../../types/community';
 import { communityError } from '../../utils/community';
 import { CommunityEmpty, CommunityLoading, CommunityModal } from './CommunityShared';
 
+const reportTitle = (report: ModerationReport) => typeof report.targetTitle === 'string' && report.targetTitle.trim() ? report.targetTitle : 'Untitled reported item';
 export const CommunityModeration = () => {
   const [reports, setReports] = useState<ModerationReport[]>([]);
+  const [partialQueue, setPartialQueue] = useState(false);
   const [loading, setLoading] = useState(true);
   const [queueError, setQueueError] = useState('');
   const [decisionError, setDecisionError] = useState('');
@@ -21,7 +23,7 @@ export const CommunityModeration = () => {
   }, [retrying, loading, queueError]);
   const [selection, setSelection] = useState<{ report: ModerationReport; resolution: 'DISMISS' | 'REMOVE' } | null>(null);
   const [reason, setReason] = useState('');
-  const [reasonPasteWarning, setReasonPasteWarning] = useState(false);
+  const [reasonPasteWarning, setReasonPasteWarning] = useState(0);
   const reasonLimitId = useId();
   const reasonLabelId = useId();
   const decisionErrorId = useId();
@@ -36,7 +38,13 @@ export const CommunityModeration = () => {
     return () => cancelAnimationFrame(frame);
   }, [receipt]);
   const [pending, setPending] = useState(false);
-  useEffect(() => { const controller = new AbortController(); setLoading(true); setQueueError(''); api.getReports(controller.signal).then(setReports).catch(err => { if (!controller.signal.aborted) setQueueError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [retry]);
+  useEffect(() => { const controller = new AbortController(); setLoading(true); setQueueError(''); api.getReports(controller.signal).then(value => {
+    if (controller.signal.aborted) return;
+    if (!Array.isArray(value)) throw new Error("WordWeft couldn’t read the report queue.");
+    const readable = value.filter(report => report && typeof report.id === 'string' && report.id.trim());
+    setPartialQueue(readable.length !== value.length);
+    setReports(readable);
+  }).catch(err => { if (!controller.signal.aborted) setQueueError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [retry]);
   const closeDecision = () => { setSelection(null); setDecisionError(''); };
   const resolve = async (event: React.FormEvent) => {
     event.preventDefault(); if (!selection || !reason.trim() || pending) return; setPending(true); setDecisionError('');
@@ -46,25 +54,27 @@ export const CommunityModeration = () => {
   return <section className="community-moderation"><h2 ref={heading} tabIndex={-1}>Moderation desk</h2><p className="community-muted">Pending community reports · Reporter identities stay private.</p>
     {receipt && <p ref={receiptRef} role="status" tabIndex={-1} className="community-publish-audience focus-visible:outline focus-visible:outline-2">
       {receipt.resolution === 'DISMISS' ? 'Report dismissed:' : 'Reported content removed:'} <bdi>{receipt.ticket}</bdi>
-    </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => <article className="community-report" key={report.id}><small><bdi>{report.ticketNumber}</bdi> · {typeof report.category === 'string' && report.category.trim() ? report.category.replaceAll('_', ' ') : 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : 'Reported post'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start">{report.targetTitle}</h3>{Number.isFinite(Date.parse(report.createdAt)) && <p className="community-muted">Reported <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time></p>}
+    </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => <article className="community-report" key={report.id}><small><bdi>{report.ticketNumber}</bdi> · {typeof report.category === 'string' && report.category.trim() ? report.category.replaceAll('_', ' ') : 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : report.targetType === 'COMMUNITY_POST' ? 'Reported post' : 'Report type unavailable'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start">{reportTitle(report)}</h3>{Number.isFinite(Date.parse(report.createdAt)) && <p className="community-muted">Reported <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time></p>}
     <p className="community-post-body text-start [unicode-bidi:plaintext] whitespace-pre-wrap">{report.description || 'No additional context supplied.'}</p><div className="community-dialog-actions">{typeof report.postId === 'string' && report.postId.trim()
       ? <a className="community-button" href={`/community/post/${encodeURIComponent(report.postId.trim())}${report.targetType === 'COMMUNITY_COMMENT' && typeof report.targetId === 'string' && report.targetId.trim() ? `#comment-${encodeURIComponent(report.targetId.trim())}` : ''}`}>View discussion</a>
-      : <span className="community-muted">Discussion link unavailable</span>}<button className="community-button" onClick={() => { setReason(''); setReasonPasteWarning(false); setDecisionError(''); setSelection({ report, resolution: 'DISMISS' }); }}>Dismiss</button><button className="community-button" onClick={() => { setReason(''); setReasonPasteWarning(false); setDecisionError(''); setSelection({ report, resolution: 'REMOVE' }); }}>Remove content</button></div></article>)}{!loading && !reports.length && !queueError && <CommunityEmpty title="The queue is clear.">There are no pending community reports.</CommunityEmpty>}{(queueError || retrying) && !selection && <div className="community-error">
+      : <span className="community-muted">Discussion link unavailable</span>}<button className="community-button" onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'DISMISS' }); }}>Dismiss</button><button className="community-button" disabled={report.targetType !== 'COMMUNITY_POST' && report.targetType !== 'COMMUNITY_COMMENT'} onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'REMOVE' }); }}>Remove content</button></div></article>)}{partialQueue && !loading && !queueError && <div className="community-muted"><p role="status">Some reports couldn’t be shown. Refresh the queue to try again.</p><button type="button" className="community-button min-h-11" onClick={() => setRetry(value => value + 1)}>Refresh report queue</button></div>}{!loading && !partialQueue && !reports.length && !queueError && <CommunityEmpty title="The queue is clear.">There are no pending community reports.</CommunityEmpty>}{(queueError || retrying) && !selection && <div className="community-error">
     {queueError && <p role="alert">{queueError}</p>}
     <button ref={retryButton} type="button" className="community-button" aria-disabled={retrying || undefined} aria-busy={retrying || undefined}
       onClick={() => { if (!retrying) { setRetrying(true); setLoading(true); setRetry(value => value + 1); } }}>
       {retrying ? 'Trying again…' : 'Try again'}
     </button>
-  </div>}{selection && <CommunityModal title={selection.resolution === 'DISMISS' ? 'Dismiss report' : 'Remove reported content'} onClose={closeDecision} busy={pending}><form className="community-dialog-body" onSubmit={resolve}><p dir="auto" className="text-start [overflow-wrap:anywhere]">{selection.report.targetTitle}</p>
+  </div>}{selection && <CommunityModal title={selection.resolution === 'DISMISS' ? 'Dismiss report' : 'Remove reported content'} onClose={closeDecision} busy={pending}><form className="community-dialog-body" onSubmit={resolve}><p dir="auto" className="text-start [overflow-wrap:anywhere]">{reportTitle(selection.report)}</p>
+    <p className="community-muted [overflow-wrap:anywhere]">Report ticket: <bdi>{typeof selection.report.ticketNumber === 'string' && selection.report.ticketNumber.trim() ? selection.report.ticketNumber : 'Unavailable'}</bdi></p>
     <p className="community-muted">{selection.resolution === 'DISMISS' ? 'Dismiss this report without removing the content.' : 'Remove the reported content and resolve this report.'}</p><label className="community-field"><span id={reasonLabelId}>Resolution reason</span><textarea dir="auto" aria-labelledby={reasonLabelId} required maxLength={reasonLimit} readOnly={pending}
       aria-describedby={pending ? `${reasonLimitId} community-resolution-pending` : reasonLimitId} value={reason}
-      onChange={event => { setReasonPasteWarning(false); setDecisionError(''); setReason(event.target.value); }}
+      onChange={event => { setReasonPasteWarning(0); setDecisionError(''); setReason(event.target.value); }}
       onPaste={event => {
         const { selectionStart, selectionEnd } = event.currentTarget;
         const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
-        if (reason.length - (selectionEnd - selectionStart) + text.length > reasonLimit) { event.preventDefault(); setReasonPasteWarning(true); }
+        const excess = reason.length - (selectionEnd - selectionStart) + text.length - reasonLimit;
+        if (excess > 0) { event.preventDefault(); setReasonPasteWarning(excess); }
       }} />
       <small id={reasonLimitId} role={reasonPasteWarning ? 'status' : undefined} className={reasonPasteWarning ? 'community-field-error' : 'community-muted'}>
-        {reasonPasteWarning ? 'Nothing was pasted. The reason can have up to 1,000 characters.' : `${reason.length.toLocaleString()} of ${reasonLimit.toLocaleString()} characters`}
+        {reasonPasteWarning ? `Nothing was pasted. Remove ${reasonPasteWarning.toLocaleString()} ${reasonPasteWarning === 1 ? "character" : "characters"} and try again.` : `${reason.length.toLocaleString()} of ${reasonLimit.toLocaleString()} characters`}
       </small></label>{pending && <p id="community-resolution-pending" className="community-muted" role="status">Sending this reason. You can edit it again if the decision fails.</p>}{decisionError && <p id={decisionErrorId} className="community-error" role="alert">{decisionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={closeDecision}>Cancel</button><button className="community-button primary" aria-describedby={decisionError ? decisionErrorId : pending ? 'community-resolution-pending' : undefined} disabled={!reason.trim()} aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? 'Resolving…' : 'Confirm resolution'}</button></div></form></CommunityModal>}</section>;
 };
