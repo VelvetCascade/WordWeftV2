@@ -19,20 +19,26 @@ const savedPassageExcerpt = (quote: unknown) => hasSavedExcerpt(quote)
 
 const renderHiddenSpoilers = (text: string) => text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]');
 // Fold Latin accents for matching while retaining UTF-16 positions in the manuscript.
+const decimalDigitStarts = [0x660, 0x6f0, 0x966, 0x9e6, 0xff10];
+const foldSearchDigit = (character: string): string => {
+    const code = character.charCodeAt(0);
+    const start = decimalDigitStarts.find(base => code >= base && code <= base + 9);
+    return start === undefined ? character : String(code - start);
+};
 const indexFindText = (value: string) => {
     if (!/[^\x00-\x7f]/.test(value)) return { text: value.toLocaleLowerCase(), offsets: null };
     const offsets: number[] = [];
     let folded = '';
     for (const part of value.matchAll(/[\uFF61-\uFF9D][\uFF9E\uFF9F]?|\P{M}\p{M}*|\p{M}+/gu)) {
         const slice = part[0];
-        const normalized = /^[\uFF61-\uFF9F]/u.test(slice) ? slice.normalize('NFKC')
-            : /^\p{Script=Latin}/u.test(slice) ? slice.normalize('NFD').replace(/\p{M}/gu, '') : slice.normalize('NFC');
+        const normalized = (/^[\uFF61-\uFF9F]/u.test(slice) ? slice.normalize('NFKC')
+            : /^\p{Script=Latin}/u.test(slice) ? slice.normalize('NFKD').replace(/\p{M}/gu, '') : slice.normalize('NFC')).replace(/[\u00AD\u200B\uFE0E\uFE0F]/g, '');
         folded += normalized;
         const length = normalized.toLocaleLowerCase().length;
         for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);
     }
     // Most keyboards enter straight quotes; keep the authored punctuation in the displayed passage.
-    return { text: folded.toLocaleLowerCase().replace(/[\uFF01-\uFF5E]/g, character => String.fromCharCode(character.charCodeAt(0) - 0xFEE0)).replace(/ς/g, "σ").replace(/[‐‑]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
+    return { text: folded.toLocaleLowerCase().replace(/[٠-٩۰-۹०-९০-৯０-９]/gu, foldSearchDigit).replace(/[\uFF01-\uFF5E]/g, character => String.fromCharCode(character.charCodeAt(0) - 0xFEE0)).replace(/ς/g, "σ").replace(/[‐‑]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
 };
 const findExcerptSegments = typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -310,7 +316,15 @@ export const ReaderPassageTools: React.FC<{
                         else updateQuery(event.currentTarget.value);
                     }}
                     onKeyDown={event => {
-                        if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        if (event.key === 'Escape' && (queryComposition ?? query).length > 0
+                            && !event.nativeEvent.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            resetQueryComposition();
+                            updateQuery('');
+                            return;
+                        }
+                        if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         const first = findResultsRef.current?.querySelector('button');
                         if (!first) return;
                         event.preventDefault();
@@ -319,7 +333,7 @@ export const ReaderPassageTools: React.FC<{
                     placeholder="A name, phrase, or word" />
                 {(queryComposition ?? query).length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetQueryComposition(); updateQuery(''); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
             </div>
-            {matches.length > 0 && <p id="reader-find-keyboard-help">Press Enter to focus the first match on this page.</p>}
+            {matches.length > 0 && <p id="reader-find-keyboard-help">Press Enter or Down Arrow to focus the first match on this page.</p>}
             {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
             {query.trim() && <>
                 <p role="status">
