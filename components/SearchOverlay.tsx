@@ -255,7 +255,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             className="search-overlay-book-cover"
                                         />
                                         <div className="search-overlay-item-text">
-                                            <div className="search-overlay-item-title">{book.title}</div>
+                                            <div dir="auto" className="search-overlay-item-title">{book.title}</div>
                                             <div className="search-overlay-item-subtitle">
                                                 {book.author?.name && <span>by {book.author.name}</span>}
                                                 {book.rating > 0 && (
@@ -309,7 +309,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                                 className="search-overlay-avatar"
                                             />
                                             <div className="search-overlay-item-text">
-                                                <div className="search-overlay-item-title">{author.name}</div>
+                                                <div dir="auto" className="search-overlay-item-title">{author.name}</div>
                                                 {author.bio && (
                                                     <div className="search-overlay-item-subtitle">
                                                         {author.bio.length > 60 ? author.bio.slice(0, 60) + '…' : author.bio}
