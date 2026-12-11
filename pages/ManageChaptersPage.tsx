@@ -900,6 +900,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setDeleteChapterError('');
         try {
             const updatedUser = await api.deleteChapter(bookId, chapterId);
+            if (updatedUser.id !== currentUser.id) {
+                setDeleteChapterError('WordWeft didn’t confirm the chapter was deleted. Check the story before trying again.');
+                return;
+            }
             onUserUpdate(updatedUser);
             setCopiedChapter(current => current?.bookId === bookId && current?.chapterId === chapterId ? null : current);
             setDeleteChapterTarget(null);
