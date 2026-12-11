@@ -144,7 +144,10 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2" onSubmit={event => {
                         event.preventDefault();
                         const value = new FormData(event.currentTarget).get('page');
-                        const wantedPage = typeof value === 'string' && /^\p{Decimal_Number}{1,6}$/u.test(value.trim()) ? chapterSearchNumber(value.trim()) : NaN;
+                        const separator = new Intl.NumberFormat().formatToParts(1000).find(part => part.type === 'group')?.value;
+                        const pageText = typeof value === 'string' ? value.trim() : '';
+                        const normalizedPage = separator && separator !== ',' ? pageText.replaceAll(separator, ',') : pageText;
+                        const wantedPage = /^[\p{Decimal_Number},]{1,12}$/u.test(normalizedPage) ? chapterSearchNumber(normalizedPage) : NaN;
                         if (!Number.isInteger(wantedPage) || wantedPage < 1 || wantedPage > 100000) {
                             setJumpError(true);
                             const field = event.currentTarget.querySelector<HTMLInputElement>('input[name=page]');
