@@ -820,11 +820,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [isSavingShelves, setIsSavingShelves] = useState(false);
     const [shelfQuery, setShelfQuery] = useState('');
     const [shelfQueryDraft, setShelfQueryDraft] = useState<string | null>(null);
+    const [showSelectedShelves, setShowSelectedShelves] = useState(false);
     const composingShelfQuery = useRef(false);
     useEffect(() => {
         if (isManageShelvesModalOpen) return;
         composingShelfQuery.current = false;
         setShelfQueryDraft(null);
+        setShowSelectedShelves(false);
     }, [isManageShelvesModalOpen]);
     const shelfSearchInput = useRef<HTMLInputElement>(null);
     const clearShelfSearch = () => {
@@ -851,14 +853,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         typeof book?.id === 'string' && book.id.trim() ? [book.id] : [])).size;
     const savedShelfIds = customShelves.filter(shelf => shelf.books.some(story => story.id === bookId)).map(shelf => shelf.id);
     const shelfSelectionChanged = selectedShelfIds.size !== savedShelfIds.length || savedShelfIds.some(id => !selectedShelfIds.has(id));
-    const canAddStoryToShelf = (shelf: Shelf) => shelf.visibility === 'PUBLIC' || shelf.visibility === 'PRIVATE' || savedShelfIds.includes(shelf.id);
+    const canAddStoryToShelf = (shelf: Shelf) => savedShelfIds.includes(shelf.id) || shelf.visibility === 'PRIVATE' ||
+        (shelf.visibility === 'PUBLIC' && book?.publicationStatus === 'published');
     const newlySelectedPublicShelves = customShelves.filter(shelf => shelf.visibility === 'PUBLIC'
         && selectedShelfIds.has(shelf.id) && !shelf.books.some(book => book.id === bookId));
     const normalizeShelfSearch = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
     const shelfSearchTerm = normalizeShelfSearch(shelfQuery.trim());
     const matchesShelfQuery = (name: string) => normalizeShelfSearch(name).includes(shelfSearchTerm);
-    const pickerShelves = customShelves.filter(shelf => matchesShelfQuery(shelf.name) || shelf.id === revealedCreatedShelfId).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
-    const selectedOutsideSearch = shelfSearchTerm ? customShelves.filter(shelf => selectedShelfIds.has(shelf.id) && !pickerShelves.some(visible => visible.id === shelf.id)).length : 0;
+    const isShelfInSearch = (shelf: Shelf) => matchesShelfQuery(shelf.name) || shelf.id === revealedCreatedShelfId;
+    const pickerShelves = customShelves.filter(shelf => isShelfInSearch(shelf) || (showSelectedShelves && selectedShelfIds.has(shelf.id))).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
+    const selectedOutsideSearch = shelfSearchTerm ? customShelves.filter(shelf => selectedShelfIds.has(shelf.id) && !isShelfInSearch(shelf)).length : 0;
     const createShelfInline = async () => {
         if (!currentUser || !shelfNameLength || shelfNameTooLong || isSavingShelves) return;
         setIsSavingShelves(true); setShelfError('');
@@ -919,7 +923,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const handleSaveShelves = async () => {
         if (!currentUser || isSavingShelves || !shelfSelectionChanged) return;
         if (customShelves.some(shelf => selectedShelfIds.has(shelf.id) && !canAddStoryToShelf(shelf))) {
-            setShelfError('WordWeft can’t confirm who can see one of these shelves. Unselect it before saving.');
+            setShelfError('This story can’t be added to one of these shelves. Check its visibility and unselect it before saving.');
             return;
         }
         setIsSavingShelves(true);
@@ -1823,7 +1827,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = shelfQuery;
                                 else { setShelfQuery(event.currentTarget.value); setRevealedCreatedShelfId(null); }
                             }} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
-                        {selectedOutsideSearch > 0 && <p role="status" className="ww-shelf-help">{selectedOutsideSearch.toLocaleString()} selected {selectedOutsideSearch === 1 ? 'shelf is' : 'shelves are'} hidden by this search. Your selections are kept.</p>}
+                        {selectedOutsideSearch > 0 && <div className="ww-shelf-help">
+                            <p role="status">{selectedOutsideSearch.toLocaleString()} selected {selectedOutsideSearch === 1 ? 'shelf is' : 'shelves are'} outside this search. Your selections are kept.</p>
+                            <button type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2"
+                                aria-pressed={showSelectedShelves} disabled={isSavingShelves} onClick={() => setShowSelectedShelves(value => !value)}
+                            >{showSelectedShelves ? 'Hide shelves outside search' : 'Show selected shelves'}</button>
+                        </div>}
                         <div className="space-y-3 max-h-60 overflow-y-auto mb-6 pr-2">
                             {!pickerShelves.length && (shelfSearchTerm && customShelves.length > 0
                                 ? <p role="status">No matching shelves.</p>
@@ -1845,7 +1854,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         }}
                                         className="w-5 h-5 text-accent rounded border-gray-300 focus:ring-accent"
                                     />
-                                    <span className="font-sans font-medium text-text-rich dark:text-dark-text-rich flex-1"><bdi dir="auto" className="[overflow-wrap:anywhere]">{shelf.name}</bdi><small className="block text-xs">{shelf.visibility === 'PUBLIC' ? 'Public · On your profile' : shelf.visibility === 'PRIVATE' ? 'Private · Only you'
+                                    <span className="font-sans font-medium text-text-rich dark:text-dark-text-rich flex-1"><bdi dir="auto" className="[overflow-wrap:anywhere]">{shelf.name}</bdi><small className="block text-xs">{shelf.visibility === 'PUBLIC' ? (canAddStoryToShelf(shelf) ? 'Public · On your profile' : 'Public · Only published stories can be added')
+                                        : shelf.visibility === 'PRIVATE' ? 'Private · Only you'
                                         : canAddStoryToShelf(shelf) ? 'Visibility unavailable' : 'Visibility unavailable · Can’t add this story'}</small>{shelf.id === revealedCreatedShelfId && <small className="block text-xs text-accent">New shelf · Shown outside your search</small>}</span>
                                     <span className="text-xs text-gray-400 bg-gray-100 dark:bg-dark-border px-2 py-0.5 rounded-full">{distinctShelfBookCount(shelf).toLocaleString()} {distinctShelfBookCount(shelf) === 1 ? 'book' : 'books'}</span>
                                 </label>
