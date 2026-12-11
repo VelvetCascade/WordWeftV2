@@ -477,14 +477,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     // A manually focused tab is the one sequential stop while focus remains in the tablist.
     const tabStop = focusedTab && authorTabs.some(({ key }) => key === focusedTab) ? focusedTab : selectedTab;
     const navigateAuthorTabs = (event: React.KeyboardEvent<HTMLDivElement>) => {
-        if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+            event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
         const focused = tabs.findIndex(tab => tab === document.activeElement);
         if (focused < 0) return;
         event.preventDefault();
+        const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-            : (focused + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+            : (focused + (event.key === 'ArrowRight' ? 1 : -1) * (rtl ? -1 : 1) + tabs.length) % tabs.length;
         tabs[next].focus({ preventScroll: true });
     };
     const isOwnProfile = currentUser?.id === author.id;
@@ -551,7 +553,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     onClick={() => setIsShareOpen(true)}
                                     className="ww-author-share-action p-2.5 rounded-full border border-gray-200 dark:border-dark-border hover:border-accent hover:text-accent text-gray-500 dark:text-gray-400 transition-colors flex-shrink-0"
                                     title="Share portfolio"
-                                    aria-label="Share author portfolio" aria-describedby="author-profile-name"
+                                    aria-label="Share author portfolio" aria-describedby="author-profile-name" aria-haspopup="dialog" aria-controls={isShareOpen ? "author-portfolio-share-dialog" : undefined}
                                 >
                                     <ShareIcon className="w-5 h-5" />
                                     <span>Share</span>
@@ -559,7 +561,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 {!isOwnProfile && <button onClick={() => currentUser ? setIsReportOpen(true) : onSignIn()} className="min-h-11 rounded-full px-3 py-2.5 text-xs font-semibold text-gray-500 hover:text-danger focus-visible:outline focus-visible:outline-2" title={currentUser ? "Report profile" : undefined}>{currentUser ? "Report" : "Sign in to report"}</button>}
                             </div>
                             {followReceipt && <p role="status" className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">You {followReceipt} <bdi dir="auto">{authorName}</bdi>.</p>}
-                            {followError && <p id="author-follow-error" role="alert" className="mb-3 text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>}
+                            {followError && <p id="author-follow-error" role="alert" dir="auto" className="mb-3 text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>}
 
                             {/* Bio */}
                             {hasAuthorBio && (
@@ -691,7 +693,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         if (window.location.hash !== fragment) window.location.hash = fragment;
                         heading.focus({ preventScroll: true });
                         heading.scrollIntoView({ block: 'start' });
-                    }}><bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}{shelf.booksUnavailable && <small className="block font-normal">Shelf unavailable</small>}</a>)}
+                    }}><bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}{shelf.booksUnavailable ? <small className="block font-normal">Shelf unavailable</small>
+                        : shelf.incompleteBooks && <small className="block font-normal">Some stories unavailable</small>}</a>)}
                 </nav>}{publicShelves.map((shelf, index) => <div key={shelf.id} className="mb-8"><h3 id={publicShelfHeadingId(shelf.id)} tabIndex={-1} className="text-lg mb-3 break-words scroll-mt-28 focus-visible:outline focus-visible:outline-2"><bdi>{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <> · shelf {(index + 1).toLocaleString()}</>}{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}{shelf.incompleteBooks && ' shown'}</>}</h3>{shelf.booksUnavailable || shelf.incompleteBooks ? <div className="mb-2 text-sm text-text-body dark:text-dark-text-body">
                 <p role="status" id={`${publicShelfHeadingId(shelf.id)}-refresh`}>{shelfRefresh?.authorId === authorId && shelfRefresh.shelfId === shelf.id
                     ? shelfRefresh.failed ? 'This shelf still couldn’t load. The rest of the portfolio remains available.' : 'Reloading stories on this shelf…'
@@ -912,6 +915,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             {/* Author profile share modal */}
             {author && (
                 <AuthorShareModal
+                    dialogId="author-portfolio-share-dialog"
                     isOpen={isShareOpen}
                     onClose={() => setIsShareOpen(false)}
                     author={authorName === author.name ? author : { ...author, name: authorName }}
