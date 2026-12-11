@@ -540,7 +540,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
                 const age = calculateAge(birthday);
                 if (age < 13 || age > 100) {
-                    showBirthdayError("For your safety, you must be at least 13 years old to create an account on WordWeft.", true);
+                    showBirthdayError(age > 100
+                        ? "This signup form accepts ages 13 through 100. Double-check your birth year."
+                        : "For your safety, you must be at least 13 years old to create an account on WordWeft.", true);
                     return;
                 }
                 if (!termsAccepted || !privacyAccepted) throw new Error("Please accept the Terms and Privacy Policy.");
