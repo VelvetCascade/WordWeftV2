@@ -247,7 +247,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     <form id="edit-book-form" onSubmit={handleSave}><fieldset disabled={isSaving} className="ww-pending-fields space-y-4">
                         <div>
                             <label htmlFor="story-details-name" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Title</label>
-                            <input id="story-details-name" ref={titleInput} value={title} aria-invalid={titleError || undefined} aria-describedby={titleError ? 'story-details-title-error' : undefined} onChange={event => { setTitle(event.target.value); if (event.target.value.trim()) setTitleError(false); }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" required />
+                            <input id="story-details-name" dir="auto" ref={titleInput} value={title} aria-invalid={titleError || undefined} aria-describedby={titleError ? 'story-details-title-error' : undefined} onChange={event => { setTitle(event.target.value); if (event.target.value.trim()) setTitleError(false); }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" required />
                             {titleError && <p id="story-details-title-error" role="alert" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Give your story a title.</p>}
                         </div>
                         <ImageUpload 
@@ -266,7 +266,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         />
                         <div>
                             <label htmlFor="story-details-summary" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Short introduction (optional)</label>
-                            <input id="story-details-summary" value={summary} maxLength={summaryLimit} aria-describedby={summaryPasteWarning ? 'story-details-summary-limit story-details-summary-paste' : 'story-details-summary-limit'} onChange={event => {
+                            <input id="story-details-summary" dir="auto" value={summary} maxLength={summaryLimit} aria-describedby={summaryPasteWarning ? 'story-details-summary-limit story-details-summary-paste' : 'story-details-summary-limit'} onChange={event => {
                                 setSummary(event.target.value);
                                 setSummaryPasteWarning(false);
                             }} onPaste={event => {
@@ -277,7 +277,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 setSummaryPasteWarning(exceeds);
                                 if (exceeds) event.preventDefault();
                             }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
-                            <p id="story-details-summary-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{summary.length}/{summaryLimit} characters</p>
+                            <p id="story-details-summary-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{summary.length.toLocaleString()}/{summaryLimit.toLocaleString()} characters</p>
                             {summaryPasteWarning && <p id="story-details-summary-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten what you copied or make room in the introduction first.</p>}
                         </div>
                         <div>
@@ -287,7 +287,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         </div>
                         <div>
                             <label htmlFor="story-details-description" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Description</label>
-                            <textarea id="story-details-description" value={description} onChange={e => setDescription(e.target.value)} rows={4} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
+                            <textarea id="story-details-description" dir="auto" value={description} onChange={e => setDescription(e.target.value)} rows={4} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
                         </div>
                         <div>
                             <label htmlFor="story-details-category" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Category</label>
@@ -402,12 +402,12 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                     }}>Profile Settings</a>.
                                 </p>
                             )}
-                            <label className="block text-sm font-bold mt-4 mb-2 dark:text-dark-text-body">Content warnings</label>
-                            <div className="flex flex-wrap gap-2">
+                            <p id="story-details-content-warnings" className="block text-sm font-bold mt-4 mb-2 dark:text-dark-text-body">Content warnings</p>
+                            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="story-details-content-warnings">
                                 {(['VIOLENCE','GORE','STRONG_LANGUAGE','SEXUAL_CONTENT','ABUSE','SELF_HARM','SUBSTANCE_USE','GRIEF','DISCRIMINATION','OTHER'] as ContentWarning[]).map(w => <button key={w} type="button" aria-pressed={contentWarnings.includes(w)} onClick={() => setContentWarnings(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])} className={`px-3 py-1 rounded-full text-xs ${contentWarnings.includes(w) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt'}`}>{w.replaceAll('_',' ')}</button>)}
                             </div>
                             <label htmlFor="story-details-note" className="block text-sm font-bold mt-4 mb-1 dark:text-dark-text-body">Author’s content note</label>
-                            <textarea id="story-details-note" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-limit story-details-note-paste' : 'story-details-note-limit'} onChange={event => {
+                            <textarea id="story-details-note" dir="auto" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-limit story-details-note-paste' : 'story-details-note-limit'} onChange={event => {
                                 setCustomDisclaimer(event.target.value);
                                 setNotePasteWarning(false);
                             }} onPaste={event => {
@@ -424,13 +424,13 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
                             <label htmlFor="editIsAIGenerated" className="flex items-center cursor-pointer py-2">
                                 <div className="relative">
-                                    <input type="checkbox" id="editIsAIGenerated" className="sr-only" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
+                                    <input type="checkbox" id="editIsAIGenerated" className="sr-only" aria-labelledby="story-details-disclosure-label" aria-describedby="story-details-disclosure-help" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
                                     <div className={`block w-10 h-6 rounded-full transition-colors ${isAIGenerated ? 'bg-accent' : 'bg-gray-200 dark:bg-dark-surface-alt'}`}></div>
                                     <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${isAIGenerated ? 'translate-x-4' : ''}`}></div>
                                 </div>
                                 <div className="ml-3 text-text-body dark:text-dark-text-body">
-                                    <p className="font-sans font-bold text-sm flex items-center gap-1.5">✨ AI Generated Content</p>
-                                    <p className="text-xs text-gray-500">Flag this book as containing AI-generated text or structure.</p>
+                                    <p id="story-details-disclosure-label" className="font-sans font-bold text-sm flex items-center gap-1.5"><span aria-hidden="true">✨</span> AI Generated Content</p>
+                                    <p id="story-details-disclosure-help" className="text-xs text-gray-500">Flag this book as containing AI-generated text or structure. This only labels the story; it does not change your writing.</p>
                                 </div>
                             </label>
                         </div>
