@@ -338,6 +338,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const instagramLink = profileSocialLink('instagram', author.socials?.instagram);
     const threadsLink = profileSocialLink('threads', author.socials?.threads);
     const hasSocials = Boolean(twitterLink || instagramLink || threadsLink);
+    const publicShelfLabel = (name: unknown) => typeof name === "string" && name.trim() ? name : "Untitled public shelf";
+    const publicShelfHeadingId = (id: string) => "author-shelf-" + encodeURIComponent(id);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
     const showReadingActivity = !!publicStats && (publicStats.booksRead > 0 || publicStats.totalWordsRead > 0);
     const hasAuthorBio = typeof author.bio === "string" && !!author.bio.trim();
@@ -553,7 +555,23 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
             {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 id="author-public-shelves" tabIndex={-1} className="font-sans text-2xl mb-4 scroll-mt-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Chosen public shelves</h2>{listedBooks.length > 0 && <a href="#author-published-stories" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => publishedPageHeading.current?.focus({ preventScroll: true }));
-                }}>Skip to published stories</a>}{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words"><bdi>{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi>{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable ? <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
+                }}>Skip to published stories</a>}{author.publicShelves.length > 1 && <nav id="author-shelf-shortcuts" aria-label="Jump to a public shelf" className="mb-4 flex flex-wrap gap-2">
+                    {author.publicShelves.map(shelf => <a key={shelf.id} href={`#${publicShelfHeadingId(shelf.id)}`} className="inline-flex min-h-11 items-center rounded px-2.5 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                        const heading = document.getElementById(publicShelfHeadingId(shelf.id));
+                        if (!heading) return;
+                        event.preventDefault();
+                        heading.focus({ preventScroll: true });
+                        heading.scrollIntoView({ block: 'start' });
+                    }}><bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi></a>)}
+                </nav>}{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 id={publicShelfHeadingId(shelf.id)} tabIndex={-1} className="text-lg mb-3 break-words scroll-mt-28 focus-visible:outline focus-visible:outline-2"><bdi>{publicShelfLabel(shelf.name)}</bdi>{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable ? <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{author.publicShelves!.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    const link = document.querySelector<HTMLAnchorElement>(`#author-shelf-shortcuts a[href="#${publicShelfHeadingId(shelf.id)}"]`);
+                    if (!link) return;
+                    event.preventDefault();
+                    link.focus({ preventScroll: true });
+                    link.scrollIntoView({ block: 'center' });
+                }}>Back to shelf shortcuts</a>}</div>)}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
                 {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{author.name}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
