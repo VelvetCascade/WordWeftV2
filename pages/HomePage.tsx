@@ -39,6 +39,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const [isLoading, setIsLoading] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [selectedByKeyboard, setSelectedByKeyboard] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [incompleteSuggestions, setIncompleteSuggestions] = useState(false);
   const [resultQuery, setResultQuery] = useState('');
@@ -50,6 +51,12 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
 
   const hasCurrentResults = !isLoading && !searchError && resultQuery === query.trim();
   const totalResults = hasCurrentResults ? books.length + authors.length : 0;
+  const selectedResult = selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
+    ? selectedIndex < books.length
+      ? { kind: 'Story', name: books[selectedIndex].title }
+      : { kind: 'Writer', name: authors[selectedIndex - books.length].name }
+    : null;
+
 
   // Intersection Observer for scroll-morph effect
   useEffect(() => {
@@ -113,6 +120,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     setQuery(val);
     updateHistoryState({ wordWeftHomeSearch: val ? { path: window.location.pathname + window.location.search, viewerId, query: val } : undefined });
     setSelectedIndex(-1);
+    setSelectedByKeyboard(false);
     setSearchError('');
     const canSearch = val.trim().length >= 2;
     setIsLoading(canSearch);
@@ -145,6 +153,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   };
 
   const moveKeyboardSelection = (index: number) => {
+    setSelectedByKeyboard(true);
     setSelectedIndex(index);
     const list = suggestionsRef.current;
     const option = list?.querySelectorAll<HTMLElement>('.hero-search-item')[index];
@@ -308,6 +317,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                 </div>
               )}
 
+              <p role="status" aria-atomic="true" className={selectedResult ? "my-2 px-3 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedResult && <>{selectedIndex + 1} of {totalResults} · {selectedResult.kind}: <bdi>{selectedResult.name}</bdi></>}</p>
+
               {/* Books */}
               {hasCurrentResults && books.length > 0 && (
                 <div className="hero-search-group">
@@ -321,7 +332,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                       href={`/book/${encodeURIComponent(book.id)}`}
                       className={`hero-search-item ${selectedIndex === i ? 'hero-search-item-active' : ''}`}
                       onClick={event => followSuggestion(event, () => navigateToBook(book.id))}
-                      onMouseMove={() => setSelectedIndex(i)}
+                      onMouseMove={() => { setSelectedByKeyboard(false); setSelectedIndex(i); }}
                     >
                       <ResilientImage
                         src={book.coverUrl}
@@ -370,7 +381,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                         href={`/author/${encodeURIComponent(author.id)}`}
                         className={`hero-search-item ${selectedIndex === idx ? 'hero-search-item-active' : ''}`}
                         onClick={event => followSuggestion(event, () => navigateToAuthor(author.id))}
-                        onMouseMove={() => setSelectedIndex(idx)}
+                        onMouseMove={() => { setSelectedByKeyboard(false); setSelectedIndex(idx); }}
                       >
                         <ResilientImage
                           src={author.avatarUrl}
