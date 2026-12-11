@@ -1155,7 +1155,14 @@ export async function restoreChapterRevision(bookId: string, chapterId: string, 
         method: 'POST',
         headers: getHeaders()
     });
-    return manuscriptWriteResponse(response);
+    const restored = await manuscriptWriteResponse(response);
+    const chapter = restored.writtenBooks?.find(book => book.id === bookId)?.chapters.find(item => item.id === chapterId);
+    if (!chapter || (mode === 'withdraw' && (chapter.status !== 'draft' || chapter.scheduledAt))
+        || restored.savedChapterRevision === undefined
+        || (expectedRevision !== undefined && restored.savedChapterRevision <= expectedRevision)) {
+        throw new Error('WordWeft didn’t confirm this restore. Check the current draft and release before trying again.');
+    }
+    return restored;
 }
 
 export async function getWriterAnalytics(bookId?: string): Promise<WriterAnalytics> {
