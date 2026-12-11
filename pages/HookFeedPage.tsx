@@ -12,7 +12,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import '../styles/support-v2.css';
 import '../styles/discovery-controls.css';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
-import { plainText } from '../seo/metadata.mjs';
+import { manuscriptPlainText } from '../utils/manuscriptText';
 
 const SEEN_KEY = 'ww_hook_feed_seen';
 const HOOK_GENRE_QUERY_LIMIT = 200;
@@ -35,6 +35,10 @@ function readSeenStories(key: string): string[] {
 
 const isHookLikeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const hookLikeCount = (value: unknown) => {
+    const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+    return isHookLikeCount(count) ? count : null;
+};
 const shortGenreList = ['Fantasy', 'Romance', 'Mystery', 'Thriller', 'Science Fiction', 'Horror', 'Adventure', 'Literary Fiction'];
 
 const openingGenres = (value: unknown): string[] =>
@@ -63,6 +67,16 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
     const expandControl = useRef<HTMLButtonElement>(null);
     const restoreCollapsedControl = useRef(false);
     const keyboardCollapse = useRef<HTMLButtonElement | null>(null);
+    const keyboardExpand = useRef<HTMLButtonElement | null>(null);
+    useLayoutEffect(() => {
+        const trigger = keyboardExpand.current;
+        if (!expanded || !trigger) return;
+        keyboardExpand.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            excerptRef.current?.focus({ preventScroll: true });
+            excerptRef.current?.scrollIntoView({ block: 'start' });
+        }
+    }, [expanded]);
     useLayoutEffect(() => {
         if (expanded || !restoreCollapsedControl.current) return;
         restoreCollapsedControl.current = false;
@@ -93,7 +107,7 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
     }, [text, expanded]);
     return <div className="wv-hook-excerpt-wrap">
         <blockquote id="hook-opening" dir="auto" tabIndex={-1} ref={excerptRef} className={`hook-feed-excerpt focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
-        {(expanded || hasMore) && <button type="button" className="wv-hook-expand" ref={expandControl} onClick={event => { restoreCollapsedControl.current = expanded; keyboardCollapse.current = expanded && event.detail === 0 ? event.currentTarget : null; setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
+        {(expanded || hasMore) && <button type="button" className="wv-hook-expand" ref={expandControl} onClick={event => { restoreCollapsedControl.current = expanded; keyboardCollapse.current = expanded && event.detail === 0 ? event.currentTarget : null; keyboardExpand.current = !expanded && event.detail === 0 ? event.currentTarget : null; setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
     </div>;
 };
 
@@ -191,8 +205,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const openingChapterTitle = typeof current?.chapterTitle === 'string' && current.chapterTitle.trim() ? current.chapterTitle : 'Untitled chapter';
     const rawOpeningExcerpt = typeof current?.excerpt === 'string' && current.excerpt.trim() ? current.excerpt : '';
     const openingExcerpt = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawOpeningExcerpt)
-        ? plainText(rawOpeningExcerpt) : rawOpeningExcerpt;
-    const openingLikeCount = current && isHookLikeCount(current.likesCount) ? current.likesCount.toLocaleString() : null;
+        ? manuscriptPlainText(rawOpeningExcerpt) : rawOpeningExcerpt;
+    const numericOpeningLikeCount = hookLikeCount(current?.likesCount);
+    const openingLikeCount = numericOpeningLikeCount?.toLocaleString() ?? null;
     const rawMinutes: unknown = current?.readingMinutes;
     const minutes = typeof rawMinutes === 'string' && /^\d+(?:\.\d+)?$/.test(rawMinutes.trim()) ? Number(rawMinutes) : rawMinutes;
     const openingReadingTime = typeof minutes === 'number' && Number.isFinite(minutes) && minutes >= 0
@@ -511,9 +526,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             wasLiked ? next.delete(currentOpeningKey) : next.add(currentOpeningKey);
             return next;
         });
-        setCards(previous => previous.map(card => hookOpeningKey(card) === currentOpeningKey
-            ? { ...card, likesCount: isHookLikeCount(card.likesCount) ? Math.max(0, card.likesCount + (wasLiked ? -1 : 1)) : card.likesCount }
-            : card));
+        setCards(previous => previous.map(card => {
+            if (hookOpeningKey(card) !== currentOpeningKey) return card;
+            const count = hookLikeCount(card.likesCount);
+            return { ...card, likesCount: count === null ? card.likesCount : Math.max(0, count + (wasLiked ? -1 : 1)) };
+        }));
         try {
             const updated = await api.toggleChapterLike(current.bookId, current.chapterId);
             const chapter = updated.chapters.find(item => item.id === current.chapterId);
@@ -558,9 +575,20 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         const dialog = tasteDialog.current;
         dialog.showModal();
         if (focusTasteSearchOnOpen.current) tasteSearch.current?.focus({ preventScroll: true });
+        const viewport = window.visualViewport;
+        const fitVisibleViewport = () => {
+            if (!viewport) return;
+            dialog.style.setProperty('--wv-taste-viewport-height', `${Math.round(viewport.height)}px`);
+            dialog.style.setProperty('--wv-taste-viewport-top', `${Math.max(0, Math.round(viewport.offsetTop))}px`);
+        };
+        fitVisibleViewport();
+        viewport?.addEventListener('resize', fitVisibleViewport);
+        viewport?.addEventListener('scroll', fitVisibleViewport);
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
         return () => {
+            viewport?.removeEventListener('resize', fitVisibleViewport);
+            viewport?.removeEventListener('scroll', fitVisibleViewport);
             dialog.close();
             document.body.style.overflow = previousOverflow;
             const trigger = tasteReturnFocus.current;
@@ -651,6 +679,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <button type="button" className="wv-button wv-button-plain" aria-disabled={partialRetry === 'pending' || undefined}
                         aria-describedby="hook-missing-openings-status" onClick={event => void retryMissingOpenings(event.detail === 0 ? event.currentTarget : undefined)}>Retry missing openings</button>
                 </div>}
+                <p role="status" aria-atomic="true" className="wv-hint mb-2">{!loading && !error && current ? `Opening ${(index + 1).toLocaleString()} of ${cards.length.toLocaleString()} loaded` : ''}</p>
                 {loading ? <section className="wv-hook-loading" role="status"><p>{likingOpeningKey ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${openingTitle}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${openingTitle}`} fallbackLabel={openingTitle} fallbackMessage="Cover unavailable" variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
@@ -662,7 +691,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         {openingExcerpt
                             ? <HookExcerpt key={currentOpeningKey} text={openingExcerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
                             : <div className="wv-hook-excerpt-wrap"><p className="wv-hint">Opening preview unavailable</p></div>}
-                        <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{previewOpeningGenres.map(genre => <span key={genre}><bdi dir="auto">{genre}</bdi></span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} aria-describedby={reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId ? "hook-opening-reaction-error" : undefined} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={currentUser ? liked.has(currentOpeningKey) : undefined} aria-label={!currentUser ? 'Sign in to like this opening' : liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={openingLikeCount === null ? 'Like total unavailable' : `${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {currentUser ? openingLikeCount ?? (liked.has(currentOpeningKey) ? 'Liked' : 'Like') : 'Sign in to like'}{currentLikePending && <span>Saving…</span>}</button></div>
+                        <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{previewOpeningGenres.map(genre => <span key={genre}><bdi dir="auto">{genre}</bdi></span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} aria-describedby={reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId ? "hook-opening-reaction-error" : undefined} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={currentUser ? liked.has(currentOpeningKey) : undefined} aria-label={!currentUser ? 'Sign in to like this opening' : liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={openingLikeCount === null ? 'Like total unavailable' : `${openingLikeCount} ${numericOpeningLikeCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {currentUser ? openingLikeCount ?? (liked.has(currentOpeningKey) ? 'Liked' : 'Like') : 'Sign in to like'}{currentLikePending && <span>Saving…</span>}</button></div>
                             {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p id="hook-opening-reaction-error" className="wv-error [overflow-wrap:anywhere]" role="alert" dir="auto">{reactionError.message}</p>}
                             <div className="wv-hook-actions"><button type="button" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) restoreOpeningFocus.current = event.currentTarget;
