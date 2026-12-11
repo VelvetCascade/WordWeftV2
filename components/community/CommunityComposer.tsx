@@ -2,7 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { BookOpen, Plus, Trash2 } from 'lucide-react';
 import * as api from '../../api/community';
 import type { AttachmentChoice, Circle, CommunityPost, PostDraft, PostType } from '../../types/community';
-import { communityError, composerDefaults, POST_LABELS, postPayload, validatePost, WARNING_LABELS } from '../../utils/community';
+import { communityError, composerDefaults, POST_LABELS, postPayload, validatePost, WARNING_LABELS, pollChoiceKey } from '../../utils/community';
 import { useRecoverableForm } from '../../hooks/useRecoverableForm';
 import { FormDraftNotice } from '../FormDraftNotice';
 import { useCommunitySession } from './CommunityShared';
@@ -45,10 +45,12 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const bodyLength = draft.body.trim().length;
   const bodyOverLimit = Math.max(0, bodyLength - 5000);
   const pollOptionsErrorId = useId();
+  const [pollPasteWarningIndex, setPollPasteWarningIndex] = useState<number | null>(null);
   const lookupLimitId = useId();
   const attachmentList = useRef<HTMLDivElement>(null);
   const attachmentOptions = () => Array.from(attachmentList.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
   const moveAttachmentFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     const options = attachmentOptions();
     const current = options.indexOf(document.activeElement as HTMLButtonElement);
@@ -67,7 +69,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const pollOptionValues = new Set<string>();
   const invalidPollOption = errors.pollOptions ? draft.pollOptions?.findIndex(option => {
     const trimmed = option.trim();
-    const text = trimmed.toLowerCase();
+    const text = pollChoiceKey(trimmed);
     if (!trimmed || trimmed.length > 100 || pollOptionValues.has(text)) return true;
     pollOptionValues.add(text);
     return false;
@@ -110,7 +112,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   };
   const changeFormat = (type: PostType, circleId = draft.circleId) => {
     if (draftCircleUnverified) return;
-    if (type !== draft.type) setLinkedChoice(null);
+    if (type !== draft.type) { setLinkedChoice(null); setPollPasteWarningIndex(null); }
     const attachment = draft.attachment;
     const incompatible = attachment && (
       (type === 'RELEASE' && !attachment.owned) || (type === 'RECOMMENDATION' && attachment.owned)
@@ -221,18 +223,28 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {errors.title && <small id={titleErrorId} className="community-field-error">{errors.title}</small>}
       </div>
       <label className="community-field">{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}<textarea dir="auto" className="[unicode-bidi:plaintext]" rows={6} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={bodyLengthId} /><small id={bodyLengthId} role={bodyOverLimit ? 'status' : undefined}>{bodyLength.toLocaleString()}/5,000 · Plain text{bodyOverLimit ? ` · Shorten your post by ${bodyOverLimit.toLocaleString()} ${bodyOverLimit === 1 ? 'character' : 'characters'} before saving.` : ''}</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</label>
-      {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input dir="auto" data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={index === invalidPollOption ? pollOptionsErrorId : undefined} placeholder={`Option ${index + 1}`} onChange={event => patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) })} /></label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={event => {
+      {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {index + 1}</span><input dir="auto" data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={[index === invalidPollOption ? pollOptionsErrorId : '', index === pollPasteWarningIndex ? `${pollOptionsErrorId}-paste-${index}` : ''].filter(Boolean).join(' ') || undefined} placeholder={`Option ${index + 1}`}
+        onChange={event => { setPollPasteWarningIndex(null); patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) }); }}
+        onPaste={event => {
+          const field = event.currentTarget;
+          const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+          const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+          const overLimit = field.value.length - selected + pasted.length > 100;
+          setPollPasteWarningIndex(overLimit ? index : null);
+          if (overLimit) event.preventDefault();
+        }} />{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. A poll option can have up to 100 characters.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${index + 1}`} onClick={event => {
         const options = draft.pollOptions!;
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           pollOptionFocus.current = { index: Math.min(index, options.length - 2), trigger: event.currentTarget };
         }
+        setPollPasteWarningIndex(null);
         patch({ pollOptions: options.filter((_, i) => i !== index) });
       }}><Trash2 size={16} /></button>}</div>)}{draft.pollOptions!.length < 6 && <button type="button" className="community-text-button" onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           pollOptionFocus.current = { index: draft.pollOptions!.length, trigger: event.currentTarget };
         }
         patch({ pollOptions: [...draft.pollOptions!, ''] });
-      }}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small id={pollOptionsErrorId} className="community-field-error">{errors.pollOptions}</small>}<small>One vote per person. Votes cannot be changed.</small></fieldset>}
+      }}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small id={pollOptionsErrorId} className="community-field-error">{errors.pollOptions}</small>}<small role="status" className="community-muted">{draft.pollOptions!.length.toLocaleString()} of {(6).toLocaleString()} options.{draft.pollOptions!.length === 6 ? ' Remove one to add another.' : ''}</small><small>One vote per person. Votes cannot be changed.</small></fieldset>}
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
         <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={attachmentSearch} value={attachmentComposition ?? query}
           onCompositionStart={event => { composingAttachmentQuery.current = true; setAttachmentComposition(event.currentTarget.value); }}
@@ -280,7 +292,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
         {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); }}>Remove</button></div>}
         {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => (
-          <option key={chapter.id} value={chapter.id}>{chapter.title?.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${chapter.index + 1}` : 'Untitled chapter'}</option>
+          <option key={chapter.id} value={chapter.id}>{typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${chapter.index + 1}` : 'Untitled chapter'}</option>
         ))}</select></label>}{errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}
