@@ -325,9 +325,18 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             if (selectedBookId && marker.bookId !== selectedBookId) return;
             const stamp = typeof marker.publishedAt === 'string' ? marker.publishedAt.trim() : '';
             if (!stamp) { incomplete = true; return; }
+            const calendarDate = /^\d{4}-\d{2}-\d{2}(?=T|$)/.exec(stamp)?.[0];
+            if (calendarDate) {
+                const dateAtMidnight = new Date(`${calendarDate}T00:00:00Z`);
+                if (!Number.isFinite(dateAtMidnight.getTime()) || dateAtMidnight.toISOString().slice(0, 10) !== calendarDate) {
+                    incomplete = true;
+                    return;
+                }
+            }
             // Unqualified analytics timestamps already represent UTC.
             const instant = new Date(/^\d{4}-\d{2}-\d{2}T/.test(stamp) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? `${stamp}Z` : stamp);
             if (!Number.isFinite(instant.getTime())) { incomplete = true; return; }
+            if (instant.getTime() > Date.now()) { incomplete = true; return; }
             const date = instant.toISOString().slice(0, 10);
             if (typeof marker.bookId === 'string' && marker.bookId.trim() && typeof marker.chapterId === 'string' && marker.chapterId.trim()) {
                 const key = JSON.stringify([date, marker.bookId, marker.chapterId]);
