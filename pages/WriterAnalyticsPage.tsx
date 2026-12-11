@@ -127,6 +127,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const saved = readHistoryState().wordWeftAnalyticsDailyData;
         return saved?.path === routePath() && saved.open === true;
     });
+    const [newestDailyFirst, setNewestDailyFirst] = useState(false);
     const dailyTable = React.useRef<HTMLDivElement>(null);
     const [dailyTableClips, setDailyTableClips] = useState(false);
     useEffect(() => {
@@ -376,6 +377,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     setIsLoading(true);
                     setRefreshKey(value => value + 1);
                 }}>Try again</button></p>}
+                {!isLoading && !error && lastLoadedAt && loadedBookId === selectedBookId && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">
+                    Last loaded: <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time> (your local time).
+                </p>}
                 {error && lastLoadedAt && loadedBookId === selectedBookId && <p className="ww-analytics-stale mt-2 text-sm">Showing last loaded statistics from <time dateTime={lastLoadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastLoadedAt))}</time> (your local time).</p>}
             </div>
 
@@ -442,18 +446,20 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             if (window.location.pathname === '/write/analytics') updateHistoryState({ wordWeftAnalyticsDailyData: { path: routePath(), open } });
                         }}>
                             <summary>View daily data · {trendViewsLabel} {trendPartial ? "in available days" : "in this period"}</summary>
+                            {trend.length > 1 && <button type="button" onClick={() => setNewestDailyFirst(value => !value)} aria-pressed={newestDailyFirst}
+                                className="my-2 min-h-11 rounded-lg border border-current px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2">Newest dates first</button>}
                             {dailyTableClips && <p id="ww-daily-scroll-hint" className="mt-2 text-sm">Scroll sideways to see chapter releases.</p>}
                             <div ref={dailyTable} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={0} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
-                                <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
-                                <tbody>{trend.map(point => {
+                                <thead><tr><th scope="col" aria-sort={newestDailyFirst ? "descending" : "ascending"}>Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
+                                <tbody>{(newestDailyFirst ? trend.slice().reverse() : trend).map(point => {
                                     const releases = releasesByDate.get(point.date) || [];
                                     return <tr key={point.date}>
                                         <th scope="row">{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { year: trendSpansYears ? 'numeric' : undefined, month: 'short', day: 'numeric', timeZone: 'UTC' })}</th>
                                         <td>{point.readers.toLocaleString()}</td>
                                         <td>{point.views.toLocaleString()}</td>
-                                        <td>{releases.length ? <ul className="m-0 list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">{releases.map((release, index) => <li key={index}>{release.storyTitle && <><bdi dir="auto">{release.storyTitle}</bdi>: </>}<bdi dir="auto">{release.chapterTitle}</bdi></li>)}</ul> : '—'}</td>
+                                        <td>{releases.length ? <ul className="m-0 list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">{releases.map((release, index) => <li key={index}>{release.storyTitle && <><bdi dir="auto">{release.storyTitle}</bdi>: </>}<bdi dir="auto">{release.chapterTitle}</bdi></li>)}</ul> : Array.isArray(analytics.releaseMarkers) ? 'No releases recorded' : 'Release data unavailable'}</td>
                                     </tr>;
                                 })}</tbody>
                             </table>
@@ -483,8 +489,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : '—'}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}>{title}</strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></div></th>
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
-                                                    <td>{reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete ? 'Unavailable' : !hasNext || reached === 0 ? '—' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete ? 'Unavailable' : !hasNext ? 'No next chapter' : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
@@ -492,7 +498,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     </table>
                                 </ChapterFunnelScroll>
                             ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
-                            {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Finished means no recorded readers reached that chapter. {funnelIncomplete ? ' Next-chapter comparisons are unavailable until the full chapter list loads.' : ' Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.'}</p>}
+                            {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">Finished isn’t calculated when no recorded readers reached the chapter. {funnelIncomplete ? ' Next-chapter comparisons are unavailable until the full chapter list loads.' : ' Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%.'}</p>}
                         </section>
 
                         <aside className="ww-analytics-side">
