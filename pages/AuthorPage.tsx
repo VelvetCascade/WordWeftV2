@@ -103,9 +103,15 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const pageSize = 24;
     // Keep anonymous portfolios aligned with the public renderer's visibility and ordering.
     // Authenticated readers retain stories allowed by their existing account preferences.
-    const listedBooks = useMemo(() => authorBooks
-        .filter(book => currentUser || (isPublicBook(book) && publicChapters(book).length > 0))
-        .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0), [authorBooks, currentUser]);
+    const listedBooks = useMemo(() => {
+        const seen = new Set<string>();
+        return authorBooks.filter(book => {
+            if (book?.publicationStatus !== 'published' || typeof book.id !== 'string' || !book.id.trim() || seen.has(book.id)
+                || (!currentUser && (!isPublicBook(book) || publicChapters(book).length === 0))) return false;
+            seen.add(book.id);
+            return true;
+        }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    }, [authorBooks, currentUser]);
     const pageBooks = useMemo(() => listedBooks.slice((page - 1) * pageSize, page * pageSize), [listedBooks, page]);
     const hasNextPage = listedBooks.length > page * pageSize;
 
@@ -323,7 +329,11 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
     const authorName = (typeof author.name === "string" && author.name.trim()) || "Unnamed author";
     const joinDate = formatJoinDate(author.joinDate);
-    const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
+    const favoriteGenres = Array.isArray(author.favoriteGenres) ? author.favoriteGenres
+        .filter(genre => typeof genre === 'string' && genre.trim())
+        .filter((genre, index, genres) => genres.findIndex(other => other.trim().toLowerCase() === genre.trim().toLowerCase()) === index)
+        : [];
+    const hasFavoriteGenres = favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
     const websiteLabel = website && (website.label.length > 64 ? new URL(website.href).host : website.label);
     const profileLocation = typeof author.location === 'string' ? author.location.trim() : '';
@@ -334,13 +344,26 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const publicShelfLabel = (name: unknown) => typeof name === "string" && name.trim() ? name : "Untitled public shelf";
     const publicShelfHeadingId = (id: string) => "author-shelf-" + encodeURIComponent(id);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
-    const showReadingActivity = !!publicStats && (publicStats.booksRead > 0 || publicStats.totalWordsRead > 0);
+    const showReadingActivity = !!publicStats && [publicStats.booksRead, publicStats.totalWordsRead, publicStats.readingTimeMinutes]
+        .some(value => typeof value === 'number' && Number.isFinite(value) && value > 0);
     const hasAuthorBio = typeof author.bio === "string" && !!author.bio.trim();
     const interestLabels: Record<string, string> = { READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' };
     const visibleCommunityInterests = Array.isArray(author.communityInterests)
         ? [...new Set(author.communityInterests)].filter(interest => Object.hasOwn(interestLabels, interest))
         : [];
-    const publicShelfNames = author.publicShelves?.map(shelf => publicShelfLabel(shelf.name)) ?? [];
+    const shelvesById = new Map<string, NonNullable<Author['publicShelves']>[number]>();
+    for (const shelf of author.publicShelves ?? []) {
+        if (!shelf?.id || !shelf.id.trim()) continue;
+        const existing = shelvesById.get(shelf.id);
+        if (!existing || (existing.booksUnavailable && !shelf.booksUnavailable)) shelvesById.set(shelf.id, shelf);
+    }
+    const publicShelves = [...shelvesById.values()].map(shelf => ({
+        ...shelf,
+        books: [...new Map(shelf.books
+            .filter(book => book && typeof book.id === 'string' && book.id.trim() && book.publicationStatus !== 'draft')
+            .map(book => [book.id, book] as const)).values()],
+    }));
+    const publicShelfNames = publicShelves.map(shelf => publicShelfLabel(shelf.name));
     const publicShelfCopies = (name: string) => publicShelfNames.filter(label => label === name).length;
     const hasAboutContent = hasAuthorBio || joinDate || profileLocation || website || hasSocials || hasFavoriteGenres || showReadingActivity;
     const selectedTab = activeTab === 'about' && !hasAboutContent ? 'published' : activeTab;
@@ -552,10 +575,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
             <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
-            {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 id="author-public-shelves" tabIndex={-1} className="font-sans text-2xl mb-4 scroll-mt-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Chosen public shelves</h2>{listedBooks.length > 0 && <a href="#author-published-stories" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+            {selectedTab === 'published' && publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 id="author-public-shelves" tabIndex={-1} className="font-sans text-2xl mb-4 scroll-mt-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Chosen public shelves</h2>{listedBooks.length > 0 && <a href="#author-published-stories" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => publishedPageHeading.current?.focus({ preventScroll: true }));
-                }}>Skip to published stories</a>}{author.publicShelves.length > 1 && <nav id="author-shelf-shortcuts" aria-label="Jump to a public shelf" className="mb-4 flex flex-wrap gap-2">
-                    {author.publicShelves.map((shelf, index) => <a key={shelf.id} href={`#${publicShelfHeadingId(shelf.id)}`} className="inline-flex min-h-11 items-center rounded px-2.5 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                }}>Skip to published stories</a>}{publicShelves.length > 1 && <nav id="author-shelf-shortcuts" aria-label="Jump to a public shelf" className="mb-4 flex flex-wrap gap-2">
+                    {publicShelves.map((shelf, index) => <a key={shelf.id} href={`#${publicShelfHeadingId(shelf.id)}`} className="inline-flex min-h-11 items-center rounded px-2.5 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                         const heading = document.getElementById(publicShelfHeadingId(shelf.id));
                         if (!heading) return;
@@ -563,7 +586,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         heading.focus({ preventScroll: true });
                         heading.scrollIntoView({ block: 'start' });
                     }}><bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}{shelf.booksUnavailable && <small className="block font-normal">Shelf unavailable</small>}</a>)}
-                </nav>}{author.publicShelves.map((shelf, index) => <div key={shelf.id} className="mb-8"><h3 id={publicShelfHeadingId(shelf.id)} tabIndex={-1} className="text-lg mb-3 break-words scroll-mt-28 focus-visible:outline focus-visible:outline-2"><bdi>{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <> · shelf {(index + 1).toLocaleString()}</>}{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable ? <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{author.publicShelves!.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                </nav>}{publicShelves.map((shelf, index) => <div key={shelf.id} className="mb-8"><h3 id={publicShelfHeadingId(shelf.id)} tabIndex={-1} className="text-lg mb-3 break-words scroll-mt-28 focus-visible:outline focus-visible:outline-2"><bdi>{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <> · shelf {(index + 1).toLocaleString()}</>}{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable ? <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{publicShelves.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     const link = document.querySelector<HTMLAnchorElement>(`#author-shelf-shortcuts a[href="#${publicShelfHeadingId(shelf.id)}"]`);
                     if (!link) return;
@@ -660,7 +683,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     <BookOpenIcon className="w-5 h-5 text-accent" /> Favorite Genres
                                 </h3>
                                 <div className="flex flex-wrap gap-2.5">
-                                    {author.favoriteGenres!.map(g => (
+                                    {favoriteGenres.map(g => (
                                         <a
                                             key={g} dir="auto"
                                             href={`/genre/${encodeURIComponent(g)}`}
@@ -766,7 +789,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     isOpen={isShareOpen}
                     onClose={() => setIsShareOpen(false)}
                     author={authorName === author.name ? author : { ...author, name: authorName }}
-                    authorBooks={authorBooks}
+                    authorBooks={listedBooks}
                     authorBooksStatus={booksLoading ? "loading" : booksLoadError ? "error" : "ready"}
                 />
             )}
