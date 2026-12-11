@@ -482,7 +482,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                       <span className="fw-upload-progress-percent" aria-hidden="true">{new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(uploadPercent / 100)}</span>
                     </div>
                     <div className="fw-upload-track" role="progressbar" aria-label="Manuscript upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadPercent}><div className="fw-upload-fill" style={{ width: `${Math.max(6, uploadPercent)}%` }} /></div>
-                    <div className="fw-upload-progress-footer"><span className="fw-upload-filename">{chapterFile?.name} {chapterFile?.size ? `(${chapterFileSizeLabel(chapterFile.size)})` : ''}</span><span>Please keep this page open until complete.</span></div>
+                    <div className="fw-upload-progress-footer"><span className="fw-upload-filename"><bdi dir="auto">{chapterFile?.name}</bdi> {chapterFile?.size ? `(${chapterFileSizeLabel(chapterFile.size)})` : ''}</span><span>Please keep this page open until complete.</span></div>
                   </div>
                 ) : (
                   <div className="fw-submit-row">
