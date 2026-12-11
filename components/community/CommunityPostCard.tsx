@@ -121,6 +121,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const shareButton = useRef<HTMLButtonElement>(null);
   const manualShareTrigger = useRef<HTMLButtonElement | null>(null);
   const shareAttempt = useRef(0);
+  const shareInFlight = useRef(false);
+  const [sharing, setSharing] = useState(false);
   useLayoutEffect(() => {
     if (!manualShareUrl) return;
     const trigger = manualShareTrigger.current;
@@ -128,6 +130,9 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     if (trigger && document.activeElement === trigger) manualShareLink.current?.focus();
   }, [manualShareUrl]);
   const share = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (shareInFlight.current) return;
+    shareInFlight.current = true;
+    setSharing(true);
     const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
     const attempt = ++shareAttempt.current;
     manualShareTrigger.current = null;
@@ -141,6 +146,9 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         manualShareTrigger.current = trigger;
         setManualShareUrl(url);
       }
+    } finally {
+      shareInFlight.current = false;
+      setSharing(false);
     }
   };
   const confirmAction = async (event: React.FormEvent) => {
@@ -220,7 +228,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         event.preventDefault();
         heading.focus({ preventScroll: true });
         heading.scrollIntoView({ block: 'start' });
-      } : undefined}><MessageCircle size={17} /><span>{post.commentCount?.toLocaleString()} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a>}<button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} onClick={share} aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{shared ? 'Copied' : 'Share'}</span></button></footer>}
+      } : undefined}><MessageCircle size={17} /><span>{post.commentCount?.toLocaleString()} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a>}<button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{sharing ? 'Sharing…' : shared ? 'Copied' : 'Share'}</span></button></footer>}
     </>}
     {manualShareUrl && <div className="px-4 pb-4">
       <label className="community-field">
