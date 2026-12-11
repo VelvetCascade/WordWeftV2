@@ -20,14 +20,14 @@ export function readOptionalValue(key: string): string | null {
     try { return window.localStorage.getItem(key); } catch { return null; }
 }
 
-export function writeOptionalValue(key: string, value: string): void {
-    try { window.localStorage.setItem(key, value); tabTipState.delete(key); }
-    catch { tabTipState.set(key, value); }
+export function writeOptionalValue(key: string, value: string): boolean {
+    try { window.localStorage.setItem(key, value); tabTipState.delete(key); return true; }
+    catch { tabTipState.set(key, value); return false; }
 }
 
-export function removeOptionalValue(key: string): void {
+export function removeOptionalValue(key: string): boolean {
     tabTipState.delete(key);
-    try { window.localStorage.removeItem(key); } catch { /* Optional preference only. */ }
+    try { window.localStorage.removeItem(key); return true; } catch { return false; }
 }
 
 export function readOptionalTip(key: OptionalTipKey): string | null {
