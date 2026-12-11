@@ -72,6 +72,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [genres, setGenres] = useState<string[]>(book.genres || []);
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [genreSearch, setGenreSearch] = useState('');
+    const composingGenreSearch = useRef(false);
+    const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
     const genreSearchInput = useRef<HTMLInputElement>(null);
     const [genreAttempt, setGenreAttempt] = useState(0);
     const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'partial' | 'failed'>('loading');
@@ -132,6 +134,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setReadingStatus(book.readingStatus || 'Ongoing');
             setGenres(book.genres || []);
             setGenreSearch('');
+            composingGenreSearch.current = false;
+            setGenreSearchDraft(null);
             setAgeRating(book.ageRating || 'ALL_AGES');
             setContentWarnings(book.contentWarnings || []);
             setCustomDisclaimer(book.customDisclaimer || '');
@@ -322,8 +326,21 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 ref={genreSearchInput}
                                 type="text"
                                 placeholder="Search genres..."
-                                value={genreSearch}
-                                onChange={e => setGenreSearch(e.target.value)}
+                                value={genreSearchDraft ?? genreSearch}
+                                onCompositionStart={event => {
+                                    composingGenreSearch.current = true;
+                                    setGenreSearchDraft(event.currentTarget.value);
+                                }}
+                                onCompositionEnd={event => {
+                                    if (!composingGenreSearch.current) return;
+                                    composingGenreSearch.current = false;
+                                    setGenreSearch(event.currentTarget.value);
+                                    setGenreSearchDraft(null);
+                                }}
+                                onChange={event => {
+                                    if (composingGenreSearch.current) setGenreSearchDraft(event.currentTarget.value);
+                                    else setGenreSearch(event.currentTarget.value);
+                                }}
                                 onKeyDown={event => {
                                     if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                                         event.preventDefault();
@@ -331,7 +348,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 }}
                                 className="w-full p-2 mb-2 rounded-lg border text-sm dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich focus:ring-1 focus:ring-accent focus:border-accent"
                             />
-                            {genreSearch && <button type="button" className="mb-2 min-h-11 rounded-lg border px-3 text-sm font-semibold text-text-body hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-dark-text-body dark:hover:bg-white/10" onClick={() => {
+                            {genreSearchDraft === null && genreSearch && <button type="button" className="mb-2 min-h-11 rounded-lg border px-3 text-sm font-semibold text-text-body hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-dark-text-body dark:hover:bg-white/10" onClick={() => {
                                 setGenreSearch('');
                                 genreSearchInput.current?.focus({ preventScroll: true });
                             }}>Clear genre search</button>}
