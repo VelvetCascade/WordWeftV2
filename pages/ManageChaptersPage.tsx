@@ -641,15 +641,25 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 {error && <p role="alert">{error} <button type="button" className="ww-studio-text-link" onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
                     <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
-                    <p>{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}{preview.embeddedImages ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ''}</p>
-                    {preview.chapters.length > 0 ? <p>These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p> : <p role="status">No chapters were found. Choose another manuscript to continue; your current chapters stay saved.</p>}
-                    {preview.warnings.length > 0 && <ul className="ww-import-preview-warnings [overflow-wrap:anywhere]">{preview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
-                    <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index}><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title?.trim() || "Untitled chapter"}</bdi></span><small>{chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? 'word' : 'words'}</small></li>)}</ol>
+                    <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}{preview.embeddedImages ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ''}</p>
+                    {preview.chapters.length > 0 ? <p id="import-preview-draft-scope">These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p> : <p role="status">No chapters were found. Choose another manuscript to continue; your current chapters stay saved.</p>}
+                    {preview.warnings.length > 0 && <section aria-labelledby="import-warning-heading">
+                        <h3 id="import-warning-heading" className="font-semibold">Import warnings</h3>
+                        <ul className="ww-import-preview-warnings [overflow-wrap:anywhere]">{preview.warnings.map((warning, index) => <li key={index} dir="auto" className="text-start">{warning}</li>)}</ul>
+                    </section>}
+                    {preview.chapters.length > 8 && <div className="my-2 flex flex-wrap gap-2">
+                        {(['first', 'last'] as const).map(which => <button key={which} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            const item = dialogRef.current?.querySelector<HTMLElement>(`.ww-import-preview-chapters li:${which}-child`);
+                            item?.focus({ preventScroll: true });
+                            item?.scrollIntoView({ block: 'nearest' });
+                        }}>Jump to {which} chapter</button>)}
+                    </div>}
+                    {preview.chapters.length > 0 && <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2"><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title?.trim() || "Untitled chapter"}</bdi></span><small>{chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? 'word' : 'words'}</small></li>)}</ol>}
                     {preview.chapters.length > 0 && <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>}
                 </>}
                 <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-white py-3 dark:border-dark-border dark:bg-dark-surface">
                     <button className="min-h-11 px-4 py-2" onClick={onClose}>Cancel import</button>
-                    <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} onClick={onConfirm}>Import private drafts</button>
+                    <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} aria-describedby={preview && preview.chapters.length > 0 ? "import-preview-chapter-total import-preview-draft-scope" : undefined} onClick={onConfirm}>Import private drafts</button>
                 </div>
             </div>
         </div>
