@@ -104,6 +104,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [dateOfBirth, setDateOfBirth] = useState(draft?.dateOfBirth ?? user.dateOfBirth ?? '');
   const [birthDateError, setBirthDateError] = useState(false);
   const birthDateInput = useRef<HTMLInputElement>(null);
+  const birthdaySettingsHeading = useRef<HTMLHeadingElement>(null);
+  const initialBirthdayFocus = useRef(false);
   const [allowMatureContent, setAllowMatureContent] = useState(draft?.allowMatureContent ?? user.allowMatureContent ?? false);
   const [maturePreferenceReset, setMaturePreferenceReset] = useState(false);
 
@@ -164,8 +166,21 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const focusNewSection = useRef(false);
   const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
     const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
-    return section === 'security' ? 'security' : savedSettings?.activeSection ?? 'profile';
+    return section === 'security' || section === 'preferences' ? section : savedSettings?.activeSection ?? 'profile';
   });
+  useEffect(() => {
+    if (activeSection !== 'preferences' || initialBirthdayFocus.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('section') !== 'preferences' || params.get('focus') !== 'birthday') return;
+    const frame = requestAnimationFrame(() => {
+      const heading = birthdaySettingsHeading.current;
+      if (!heading) return;
+      initialBirthdayFocus.current = true;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeSection]);
   useEffect(() => {
     genreSearchComposing.current = false;
     setGenreSearchDraft(null);
@@ -750,7 +765,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </div>
 
             <section className="rounded-2xl border border-gray-200 dark:border-dark-border p-5 bg-gray-50 dark:bg-dark-surface-alt/40">
-              <h3 className="font-sans font-bold text-text-rich dark:text-dark-text-rich">Content preferences</h3>
+              <h3 ref={birthdaySettingsHeading} tabIndex={-1} className="rounded-sm font-sans font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Content preferences</h3>
               <p className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
               <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'future-birthday-error' : birthDateError ? 'saved-birthday-error' : undefined} onChange={e => {
