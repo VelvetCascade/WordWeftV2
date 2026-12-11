@@ -241,17 +241,21 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     }, [selectedBookId, refreshKey]);
 
     const trendRecords = Array.isArray(analytics.dailyTrend) ? analytics.dailyTrend : null;
-    const confirmedDays = trendRecords?.filter(point => {
-        if (!point || typeof point.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(point.date)) return false;
-        const day = new Date(`${point.date}T00:00:00Z`);
-        return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === point.date
-            && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views);
-    }) ?? [];
-    const trendPartial = trendRecords !== null && confirmedDays.length > 0 && confirmedDays.length < trendRecords.length;
+    const trendNow = new Date();
+    const trendDates = new Set(normalizeDailyTrend([], 14, trendNow).map(point => point.date));
+    const sensibleDate = (value: unknown): value is string => {
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const date = new Date(`${value}T00:00:00Z`);
+        return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    };
+    const inScope = trendRecords?.filter(point => !sensibleDate(point?.date) || trendDates.has(point.date)) ?? [];
+    const confirmedDays = inScope.filter(point => point && sensibleDate(point.date)
+        && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views));
+    const trendPartial = confirmedDays.length > 0 && confirmedDays.length < inScope.length;
     const trendAvailable = trendRecords !== null && (trendRecords.length === 0 || confirmedDays.length > 0);
     const trend = trendPartial
-        ? [...new Map(confirmedDays.map(day => [day.date, day])).values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-14)
-        : trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [];
+        ? [...new Map(confirmedDays.map(day => [day.date, day])).values()].sort((a, b) => a.date.localeCompare(b.date))
+        : trendAvailable ? normalizeDailyTrend(confirmedDays, 14, trendNow) : [];
     const trendSpansYears = trend[0]?.date.slice(0, 4) !== trend[trend.length - 1]?.date.slice(0, 4);
     const trendYearRange = trendSpansYears && trend.length > 0
         ? [trend[0].date, trend[trend.length - 1].date]
@@ -273,13 +277,17 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const funnelIncomplete = funnelAvailable && funnelRecords.length > readableFunnel.length;
     const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
     const readableReferrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
-    const sourceKeys = new Set<string>();
-    const referrers = readableReferrers.filter(row => {
+    const sourcesByKey = new Map<string, { source: string; readers: unknown; views: unknown }>();
+    for (const row of readableReferrers) {
         const key = row.source.trim().normalize('NFC').toLowerCase();
-        if (sourceKeys.has(key)) return false;
-        sourceKeys.add(key);
-        return true;
-    });
+        const previous = sourcesByKey.get(key);
+        sourcesByKey.set(key, previous ? {
+            source: previous.source,
+            readers: previous.readers === row.readers ? previous.readers : null,
+            views: previous.views === row.views ? previous.views : null,
+        } : row);
+    }
+    const referrers = [...sourcesByKey.values()];
     const referrersAvailable = referrerRecords !== null && (referrerRecords.length === 0 || referrers.length > 0);
     const referrersIncomplete = referrersAvailable && referrerRecords.length > readableReferrers.length;
     const lastChapterNumberByBook = useMemo(() => {
@@ -300,7 +308,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
-            if (!marker) return;
+            if (!marker || (selectedBookId && marker.bookId !== selectedBookId)) return;
             const stamp = typeof marker.publishedAt === 'string' ? marker.publishedAt.trim() : '';
             if (!stamp) return;
             // Unqualified analytics timestamps already represent UTC.
@@ -352,7 +360,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             }
             contextual.forEach(({ story, opening }, index) => {
                 const needsNumber = !opening || (openingCounts.get(storyLabelKey(opening)) || 0) > 1;
-                labels.set(story.bookId, `${labels.get(story.bookId)}${opening ? ` · Opens with “${opening}”` : ''}${needsNumber ? ` · Story ${index + 1}` : ''}`);
+                labels.set(story.bookId, `${labels.get(story.bookId)}${opening ? ` · Opens with “${opening}”` : ''}${needsNumber ? ` · Story ${(index + 1).toLocaleString()}` : ''}`);
             });
         }
         return labels;
@@ -557,14 +565,17 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                             {chapterFunnel.map(row => {
                                                 const hasNumber = isAnalyticsCount(row.chapterNumber) && row.chapterNumber > 0;
                                                 const title = (typeof row.title === 'string' ? row.title.trim() : '') || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
+                                                const ownedTitle = ownedBooks?.find(book => book.id === row.bookId)?.title;
+                                                const storyTitle = storyOptions.find(story => story.bookId === row.bookId)?.title
+                                                    || (typeof ownedTitle === 'string' && ownedTitle.trim()) || 'Story unavailable';
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
-                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : '—'}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></div></th>
+                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : '—'}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyTitle}>{storyTitle}</small>}</span></div></th>
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete ? 'Unavailable' : !hasNext ? 'No next chapter' : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? 'No next chapter' : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
