@@ -228,6 +228,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const librarySearchLimit = 200;
     const [librarySearchPasteWarning, setLibrarySearchPasteWarning] = useState(false);
     const bookSearchInputRef = React.useRef<HTMLInputElement>(null);
+    const resetBookSearch = () => {
+        bookSearchComposing.current = false;
+        setLibrarySearchPasteWarning(false);
+        setComposingQuery(null);
+        setQuery('');
+    };
     const [sort, setSort] = useState<LibrarySort>(entry?.sort ?? 'recent');
     const [visibleBookCount, setVisibleBookCount] = useState(entry?.visibleCount ?? LIBRARY_BATCH_SIZE);
     const libraryBookListRef = React.useRef<HTMLDivElement>(null);
@@ -306,8 +312,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [newShelfVisibility, setNewShelfVisibility] = useState<'PRIVATE'|'PUBLIC'>('PRIVATE');
     const [shelfQuery, setShelfQuery] = useState(entry?.shelfQuery ?? '');
     const [shelfQueryDraft, setShelfQueryDraft] = useState<string | null>(null);
+    const [shelfPasteTooLong, setShelfPasteTooLong] = useState(false);
+    const shelfSearchLimit = 200;
     const shelfQueryComposing = React.useRef(false);
     const resetShelfSearch = () => {
+        setShelfPasteTooLong(false);
         shelfQueryComposing.current = false;
         setShelfQueryDraft(null);
         setShelfQuery('');
@@ -803,7 +812,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             ? { title: 'No new chapters on this shelf.', detail: 'When a story here releases a new chapter after your last visit, it will show up here.' }
             : activeView === 'caughtup'
                 ? { title: 'No stories caught up on this shelf.', detail: 'Ongoing stories appear here once you’ve read every released chapter.' }
-                : null
+                : activeView === 'finished'
+                    ? { title: 'No finished stories on this shelf yet.', detail: 'A completed story appears here after you finish its released chapters. Your other saved stories are still on this shelf.' }
+                    : null
         : null;
     const visibleBookIds = new Set(renderedShelfBooks.map(book => book.id));
     const hiddenSelectedCount = [...selectedBooks].filter(id => !visibleBookIds.has(id)).length;
@@ -888,10 +899,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     setQuery('');
                 }} aria-describedby={[librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', query.trim() && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id)) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search your library" aria-label="Search your library" />
                     {(composingQuery ?? query) && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
-                        bookSearchComposing.current = false;
-                        setLibrarySearchPasteWarning(false);
-                        setComposingQuery(null);
-                        setQuery('');
+                        resetBookSearch();
                         bookSearchInputRef.current?.focus();
                     }}><XMarkIcon className="h-4 w-4" aria-hidden="true" /></button>}
                 </div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={progressSortUnavailable ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : isProgressLoading ? "Reading progress (loading…)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
@@ -910,6 +918,17 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {customShelves.length > 6 && <>
                     <div className="flex flex-wrap items-end gap-2">
                         <label className="ww-library-shelf-search min-w-0 max-[420px]:flex-1">Find a shelf<input ref={shelfSearchRef} type="search" dir="auto" value={shelfQueryDraft ?? shelfQuery}
+                            maxLength={shelfSearchLimit} aria-describedby={shelfPasteTooLong ? "library-shelf-search-limit" : undefined}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const incoming = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const start = field.selectionStart ?? field.value.length;
+                                const end = field.selectionEnd ?? start;
+                                if (field.value.length - end + start + incoming.length > shelfSearchLimit) {
+                                    event.preventDefault();
+                                    setShelfPasteTooLong(true);
+                                }
+                            }}
                             onCompositionStart={event => { shelfQueryComposing.current = true; setShelfQueryDraft(event.currentTarget.value); }}
                             onCompositionEnd={event => {
                                 if (!shelfQueryComposing.current) { event.currentTarget.value = shelfQuery; return; }
@@ -918,6 +937,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                                 setShelfQuery(event.currentTarget.value);
                             }}
                             onChange={event => {
+                                setShelfPasteTooLong(false);
                                 if (shelfQueryComposing.current) setShelfQueryDraft(event.currentTarget.value);
                                 else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = shelfQuery;
                                 else setShelfQuery(event.currentTarget.value);
@@ -925,6 +945,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                             placeholder="Search shelf names" className="[&::-webkit-search-cancel-button]:hidden" /></label>
                         {(shelfQueryDraft ?? shelfQuery) && <button type="button" aria-label="Clear shelf search" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { resetShelfSearch(); shelfSearchRef.current?.focus(); }}>Clear</button>}
                     </div>
+                    {shelfPasteTooLong && <p id="library-shelf-search-limit" role="status">Nothing was pasted. Shelf search supports up to {shelfSearchLimit.toLocaleString()} characters.</p>}
                     {normalizedShelfQuery && shelfQueryDraft === null && shelfMatchCount > 0 && <p role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{shelfMatchCount.toLocaleString()} matching {shelfMatchCount === 1 ? 'shelf' : 'shelves'}. Your current shelf hasn’t changed.</p>}
                     {hasNoShelfMatches && <div className="ww-library-shelf-no-match">
                         <p role="status" className="[overflow-wrap:anywhere]">No shelves match <bdi dir="auto">“{shelfQuery.trim()}”</bdi>. Your current shelf hasn’t changed.</p>
@@ -962,7 +983,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {restartedBook && <div className="ww-library-restart-notice">
                     <p ref={restartReceiptRef} tabIndex={-1} role="status" className="min-w-0 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Reading progress reset for “<bdi dir="auto">{libraryStoryTitle(restartedBook.title)}</bdi>”.</p>
                     {restartChapterIndex !== null
-                        ? <button type="button" onClick={() => openReaderFromStory(restartedBook.id, restartChapterIndex, restartedBook.chapters[restartChapterIndex]?.id)}>Start from beginning</button>
+                        ? <a href={libraryStoryHref(restartedBook)} onClick={event => openLibraryStory(event, () => openReaderFromStory(restartedBook.id, restartChapterIndex, restartedBook.chapters[restartChapterIndex]?.id))}>Start from beginning · Chapter {(restartChapterIndex + 1).toLocaleString()}</a>
                         : <a href={`/book/${encodeURIComponent(restartedBook.id)}`}>Story details</a>}
                 </div>}
                 <div className="ww-library-results-content">
@@ -982,7 +1003,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                             : `${shelfBooks.length.toLocaleString()} ${hasSearchQuery ? 'matching ' : ''}${shelfBooks.length === 1 ? 'story' : 'stories'}`}</span></div><div ref={libraryBookListRef} onClickCapture={rememberShelfStory} className={`ww-library-books-v2 ${activeView === 'saved' ? 'is-cover-grid' : ''}`}>{renderedShelfBooks.map(book => <LibraryBookCard key={book.id} book={book} progressInfo={allProgress[book.id]} readingPlaceUnavailable={isProgressLoading || !!loadError} readingPlaceLoading={isProgressLoading} storyUnavailable={isUnavailableSavedDraft(book, user.id)} onOpen={openBook} onRemove={bookId => openLibraryAction('remove', bookId)} onRestart={bookId => openLibraryAction('restart', bookId)} selecting={isOrganizing} selected={selectedBooks.has(book.id)} selectionBusy={bulkBusy || (selectionLimitReached && !selectedBooks.has(book.id))} onSelect={toggleSelectedBook} />)}</div>{visibleBookCount < shelfBooks.length && <button type="button" className="ww-library-show-more" onClick={event => {
                             if (event.detail === 0) nextFocusedBookIndex.current = visibleBookCount;
                             setVisibleBookCount(count => count + LIBRARY_BATCH_SIZE);
-                        }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount).toLocaleString()} more {shelfBooks.length - visibleBookCount === 1 ? "story" : "stories"}</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${hasSearchQuery ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2 ref={shelfResultsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{hasSearchQuery ? searchMatchesOtherStatuses ? 'No matches in this reading view.' : searchMatchesAllShelves ? 'No matches on this shelf.' : 'No stories match your search.' : allBooks.length === 0 ? 'Your reading space starts here.' : shelfStatusEmptyState ? shelfStatusEmptyState.title : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{hasSearchQuery ? searchMatchesOtherStatuses ? 'Your search matches saved stories on this shelf under another reading status.' : searchMatchesAllShelves ? 'Your search matches stories elsewhere in your library.' : 'Try a different title, author, or genre.' : shelfStatusEmptyState ? shelfStatusEmptyState.detail : activeView === 'reading' && hasSavedStories ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{hasSearchQuery ? <div className="flex flex-wrap gap-2">{searchMatchesOtherStatuses && <button type="button" onClick={event => {
+                        }}>Show {Math.min(LIBRARY_BATCH_SIZE, shelfBooks.length - visibleBookCount).toLocaleString()} more {shelfBooks.length - visibleBookCount === 1 ? "story" : "stories"}</button>}</section> : !resumeBook && <section className={`ww-library-empty-v2 ${hasSearchQuery ? 'is-search-empty' : allBooks.length === 0 ? 'is-empty-library' : ''}`}><img src="/design-v2/assets/met-436535.jpg" alt="A hillside beneath a swirling sky in a historical painting" /><div><span className="ww-page-eyebrow">Make room for a story</span><h2 ref={shelfResultsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{hasSearchQuery ? searchMatchesOtherStatuses ? 'No matches in this reading view.' : searchMatchesAllShelves ? 'No matches on this shelf.' : <>No stories match <bdi dir="auto" className="[overflow-wrap:anywhere]">“{query.trim()}”</bdi>.</> : allBooks.length === 0 ? 'Your reading space starts here.' : shelfStatusEmptyState ? shelfStatusEmptyState.title : activeView === 'reading' ? 'A new chapter is waiting.' : activeView === 'finished' ? 'Every story starts with a first page.' : 'This shelf is waiting for a story.'}</h2><p>{hasSearchQuery ? searchMatchesOtherStatuses ? 'Your search matches saved stories on this shelf under another reading status.' : searchMatchesAllShelves ? 'Your search matches stories elsewhere in your library.' : 'Try a different title, author, or genre.' : shelfStatusEmptyState ? shelfStatusEmptyState.detail : activeView === 'reading' && hasSavedStories ? 'Your saved stories are ready whenever you are. Start one and your reading place will appear here.' : 'Save stories you want to read, and return to your next chapter here.'}</p>{hasSearchQuery ? <div className="flex flex-wrap gap-2">{searchMatchesOtherStatuses && <button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingShelfRecoveryFocus.current = { shelfId: activeShelf.id, query };
                             chooseView('all');
                         }}>Search all stories on this shelf</button>}{!searchMatchesOtherStatuses && searchMatchesAllShelves && <button type="button" onClick={event => {
@@ -993,8 +1014,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                             bookSearchInputRef.current?.focus();
                             bookSearchInputRef.current?.select();
                         }}>Edit search</button><button type="button" onClick={event => {
-                            setQuery('');
-                            if (event.detail === 0) bookSearchInputRef.current?.focus();
+                            resetBookSearch();
+                            bookSearchInputRef.current?.focus({ preventScroll: event.detail !== 0 });
                         }}>Clear search</button></div> : shelfStatusEmptyState ? <button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingShelfRecoveryFocus.current = { shelfId: activeShelf.id, query };
                             chooseView('all');
