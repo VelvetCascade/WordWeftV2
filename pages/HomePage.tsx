@@ -48,6 +48,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const [selectedByKeyboard, setSelectedByKeyboard] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [incompleteSuggestions, setIncompleteSuggestions] = useState(false);
+  const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed'>('idle');
   const [resultQuery, setResultQuery] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGateRef = useRef(createLatestRequestGate());
@@ -57,7 +58,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
 
   const suggestionsRef = useRef<HTMLDivElement>(null);
 
-  const hasCurrentResults = !isLoading && !searchError && resultQuery === query.trim();
+  const hasCurrentResults = (!isLoading || partialRetry === 'pending') && !searchError && resultQuery === query.trim();
   const totalResults = hasCurrentResults ? books.length + authors.length : 0;
   const selectedResult = selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
     ? selectedIndex < books.length
@@ -97,7 +98,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     };
   }, []);
 
-  const fetchAutocomplete = useCallback(async (q: string) => {
+  const fetchAutocomplete = useCallback(async (q: string, preserveSuggestions = false) => {
     if (!meetsMinimumSearchLength(q)) {
       setBooks([]);
       setAuthors([]);
@@ -106,6 +107,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     const requestId = requestGateRef.current.begin();
     setIsLoading(true);
     setSearchError('');
+    setPartialRetry(preserveSuggestions ? 'pending' : 'idle');
     try {
       const result = await api.searchAutocomplete(q);
       if (!requestGateRef.current.isLatest(requestId)) return;
@@ -121,10 +123,12 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       setAuthors(distinct(result.authors || []));
       setIncompleteSuggestions(!!result.incompleteResults);
       setResultQuery(q.trim());
+      setPartialRetry('idle');
     } catch (e) {
       if (requestGateRef.current.isLatest(requestId)) {
         console.error('Autocomplete error:', e);
-        setSearchError(e instanceof Error ? e.message : 'Search is unavailable. Please try again.');
+        if (preserveSuggestions) setPartialRetry('failed');
+        else setSearchError(e instanceof Error ? e.message : 'Search is unavailable. Please try again.');
       }
     } finally {
       if (requestGateRef.current.isLatest(requestId)) setIsLoading(false);
@@ -133,6 +137,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
 
   const updateQuery = (val: string) => {
     setPasteTooLong(false);
+    setPartialRetry('idle');
     requestGateRef.current.invalidate();
     setQuery(val);
     updateHistoryState({ wordWeftHomeSearch: val ? { path: window.location.pathname + window.location.search, viewerId, query: val } : undefined });
@@ -255,7 +260,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   };
 
   const shortQuery = queryDraft === null && Boolean(query.trim()) && !meetsMinimumSearchLength(query);
-  const showDropdown = isFocused && meetsMinimumSearchLength(query);
+  const showDropdown = isFocused && queryDraft === null && meetsMinimumSearchLength(query);
 
   const [suggestionPlacement, setSuggestionPlacement] = useState<{ above: boolean; room: number } | null>(null);
   useLayoutEffect(() => {
@@ -327,6 +332,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               ref={inputRef}
               type="text"
               dir="auto" aria-label="Search books, writers, or genres" maxLength={HOME_SEARCH_LIMIT}
+              aria-controls={showDropdown ? "home-quick-suggestions" : undefined}
               aria-describedby={[shortQuery ? "home-query-length" : "", pasteTooLong ? "home-query-paste-limit" : ""].filter(Boolean).join(" ") || undefined}
               onPaste={event => {
                 const field = event.currentTarget;
@@ -363,7 +369,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               autoComplete="off"
               spellCheck={false}
             />
-            {query && (
+            {(queryDraft ?? query) && (
               <button type="button" className="hero-search-clear" aria-label="Clear search" onClick={() => { composingQuery.current = false; setQueryDraft(null); updateQuery(''); inputRef.current?.focus({ preventScroll: true }); }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 6 6 18" /><path d="m6 6 12 12" />
@@ -382,7 +388,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
 
           {/* Inline Autocomplete Dropdown */}
           {showDropdown && (
-            <div className="hero-search-dropdown" ref={suggestionsRef}
+            <div id="home-quick-suggestions" role="region" aria-label="Quick search suggestions" className="hero-search-dropdown" ref={suggestionsRef}
               data-hero-placement={suggestionPlacement ? (suggestionPlacement.above ? 'above' : 'below') : undefined}
               style={suggestionPlacement ? { '--hero-suggestion-room': suggestionPlacement.room + 'px' } as React.CSSProperties : undefined}>
               {isLoading && (
@@ -487,10 +493,13 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                 void fetchAutocomplete(query);
               }}>Try again</button><button type="button" onClick={navigateToFullSearch}>Search all fields</button></div>}
               {hasCurrentResults && incompleteSuggestions && <div className="hero-search-empty">
-                <p role="status">Some quick suggestions couldn’t be shown.</p>
-                <button type="button" className="ww-recovery-action mt-2" onClick={event => {
+                <p role="status">{partialRetry === 'pending' ? 'Retrying missing suggestions. The earlier suggestions are still available.'
+                  : partialRetry === 'failed' ? 'The missing suggestions still couldn’t load. The earlier suggestions are still available.'
+                  : 'Some quick suggestions couldn’t be shown.'}</p>
+                <button type="button" className="ww-recovery-action mt-2" aria-disabled={isLoading || undefined} onClick={event => {
+                  if (isLoading) return;
                   if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
-                  void fetchAutocomplete(query);
+                  void fetchAutocomplete(query, true);
                 }}>Retry suggestions</button>
               </div>}
               {hasCurrentResults && !incompleteSuggestions && totalResults === 0 && (
@@ -677,7 +686,14 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   useEffect(() => {
     let active = true;
     setHeroLoading(true); setHeroError('');
-    api.getDiscoveryHero().then(groups => { if (active) setHeroGroups(groups); })
+    api.getDiscoveryHero().then(groups => {
+      if (!active) return;
+      if (!groups || ![groups.stories, groups.novels, groups.poems].some(Array.isArray)) {
+        setHeroError('Featured books could not be loaded.');
+        return;
+      }
+      setHeroGroups(groups);
+    })
       .catch(error => { if (active) setHeroError(error instanceof Error ? error.message : 'Featured books could not be loaded.'); })
       .finally(() => { if (active) setHeroLoading(false); });
     return () => { active = false; };
