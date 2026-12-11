@@ -160,6 +160,13 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         try {
             const existingBookIds = new Set((currentUser.writtenBooks || []).map(book => book.id));
             const updatedUser = await api.createBook(currentUser.id, newBookData);
+            const matches = updatedUser.id === currentUser.id ? (updatedUser.writtenBooks ?? []).filter(book =>
+                typeof book.id === 'string' && !!book.id.trim() && !existingBookIds.has(book.id)
+                && typeof book.title === 'string' && book.title.trim() === newBookData.title) : [];
+            if (matches.length !== 1) {
+                throw new Error('WordWeft didn’t confirm this new story. Your draft is still here. Check My Stories before trying again.');
+            }
+            const [createdBook] = matches;
             recovery.clear();
             onUserUpdate(updatedUser);
 
@@ -167,12 +174,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             // part of this operation. Do not interrupt deliberate navigation.
             if (createView === null || activeCreateView.current !== createView ||
                 routePath() + window.location.hash !== createUrl) return;
-            const newBookId = updatedUser.writtenBooks?.find(book => !existingBookIds.has(book.id))?.id;
-            if (newBookId) {
-                replaceHash(`/write/book/${newBookId}/manage`);
-            } else {
-                replaceHash('/write');
-            }
+            replaceHash(`/write/book/${encodeURIComponent(createdBook.id)}/manage`);
         } catch (error) {
             console.error("Failed to create story:", error);
             setSubmitError(error instanceof Error ? error.message : 'The story could not be created. Please try again.');
