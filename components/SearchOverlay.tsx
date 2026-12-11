@@ -152,6 +152,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const handleKeyDown = (e: React.KeyboardEvent) => {
         // IME uses Enter and arrows to pick a candidate before text is committed.
         if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) return;
         if (e.key === 'ArrowDown') {
             e.preventDefault();
             if (suggestionsPending) return;
@@ -388,7 +389,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                             <path d="m8 8 6 6" />
                             <path d="m14 8-6 6" />
                         </svg>
-                        <p className="text-text-body dark:text-dark-text-body">No quick suggestions for "{query}"</p>
+                        <p className="max-w-full [overflow-wrap:anywhere] text-text-body dark:text-dark-text-body">No quick suggestions for "<bdi dir="auto">{query}</bdi>"</p>
                         <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Full search also checks genres, tags and story summaries.</p>
                         <button type="button" className="ww-recovery-action" onClick={navigateToFullSearch}>Search all fields</button>
                         <a className="ww-recovery-action" href="/category" onClick={event => {
