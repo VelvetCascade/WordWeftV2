@@ -24,6 +24,10 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const [pasteWarning, setPasteWarning] = useState('');
     const pasteWarningId = React.useId();
     const noteLimitId = React.useId();
+    const reportErrorId = React.useId();
+    const contextLabelId = React.useId();
+    const contextOptionalId = React.useId();
+    const reasonPrefix = React.useId();
     const noteAtLimit = description.length >= REPORT_NOTE_LIMIT;
     const [error, setError] = useState('');
     const [ticket, setTicket] = useState('');
@@ -149,11 +153,11 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     <p className="report-target [overflow-wrap:anywhere]">Reporting: <strong>{targetLabel && `${targetLabel}: `}<bdi dir="auto">{targetTitle}</bdi></strong></p>
                     <fieldset ref={reasonsRef} disabled={submitting}><legend>Choose the closest reason</legend><div className="report-reasons">
                         {CATEGORIES.map(item => <label key={item.value} className={category === item.value ? 'selected' : ''}>
-                            <input type="radio" name="report-category" value={item.value} checked={category === item.value} onChange={() => setCategory(item.value)} />
-                            <span><strong>{item.label}</strong><small>{item.help}</small></span>
+                            <input type="radio" name="report-category" aria-labelledby={`${reasonPrefix}-${item.value}-label`} aria-describedby={`${reasonPrefix}-${item.value}-help`} value={item.value} checked={category === item.value} onChange={() => { setCategory(item.value); if (!receiptUnconfirmed) setError(''); }} />
+                            <span><strong id={`${reasonPrefix}-${item.value}-label`}>{item.label}</strong><small id={`${reasonPrefix}-${item.value}-help`}>{item.help}</small></span>
                         </label>)}
                     </div></fieldset>
-                    <label className="report-notes"><span>Additional context <small>Optional</small></span><textarea dir="auto" ref={noteRef} disabled={submitting} maxLength={REPORT_NOTE_LIMIT} rows={4} value={description} aria-describedby={`${noteLimitId}${pasteWarning ? ` ${pasteWarningId}` : ""}`} onChange={e => { setDescription(e.target.value); setPasteWarning(''); }} onPaste={event => {
+                    <label className="report-notes"><span><span id={contextLabelId}>Additional context</span> <small id={contextOptionalId}>Optional</small></span><textarea dir="auto" aria-labelledby={contextLabelId} ref={noteRef} disabled={submitting} maxLength={REPORT_NOTE_LIMIT} rows={4} value={description} aria-describedby={`${contextOptionalId} ${noteLimitId}${pasteWarning ? ` ${pasteWarningId}` : ""}`} onChange={e => { setDescription(e.target.value); setPasteWarning(''); if (!receiptUnconfirmed) setError(''); }} onPaste={event => {
                         const field = event.currentTarget;
                         const incoming = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                         const selected = field.selectionEnd - field.selectionStart;
@@ -163,14 +167,14 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                         }
                     }} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small id={noteLimitId}>{description.length.toLocaleString()} of {REPORT_NOTE_LIMIT.toLocaleString()} characters</small>{noteAtLimit && <small role="status" className="block font-semibold">Note limit reached. Remove text to add more.</small>}{pasteWarning && <small id={pasteWarningId} role="status" className="report-error">{pasteWarning}</small>}</label>
                     <p className="report-privacy">Your identity is not shared with the reported user. Deliberately false or abusive reports may lead to account action.</p>
-                    {error && <p ref={errorRef} className="report-error" role="alert" tabIndex={-1}>{error}</p>}
+                    {error && <p ref={errorRef} className="report-error" role="alert" id={reportErrorId} tabIndex={-1}>{error}</p>}
                     {receiptUnconfirmed && <a href="/contact" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Ask support to check the report</a>}
                     {!category && <button type="button" className="min-h-11 text-left text-sm font-semibold text-accent underline" onClick={() => {
                         const firstReason = reasonsRef.current?.querySelector<HTMLInputElement>('input[type="radio"]');
                         firstReason?.focus({ preventScroll: true });
                         firstReason?.scrollIntoView({ block: 'center' });
                     }}>Choose a reason to enable Submit report</button>}
-                    <div className="report-actions max-[600px]:!flex-col"><button type="button" disabled={submitting} onClick={closeOrKeepDraft}>Cancel</button><button type="submit" className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2" disabled={!category || receiptUnconfirmed} aria-disabled={submitting || undefined} aria-busy={submitting || undefined} onClick={event => { if (!submittingGuard.current) keyboardSubmit.current = event.detail === 0; }}>{submitting ? 'Sending…' : receiptUnconfirmed ? 'Receipt not confirmed' : error ? 'Retry report' : 'Submit report'}</button></div>
+                    <div className="report-actions max-[600px]:!flex-col"><button type="button" disabled={submitting} onClick={closeOrKeepDraft}>Cancel</button><button type="submit" aria-describedby={error ? reportErrorId : undefined} className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2" disabled={!category || receiptUnconfirmed} aria-disabled={submitting || undefined} aria-busy={submitting || undefined} onClick={event => { if (!submittingGuard.current) keyboardSubmit.current = event.detail === 0; }}>{submitting ? 'Sending…' : receiptUnconfirmed ? 'Receipt not confirmed' : error ? 'Retry report' : 'Submit report'}</button></div>
                 </form>}
             </section>
         </div>
