@@ -178,6 +178,7 @@
 .ww-writer-v2 .ww-manage-chapter-meta p { font-size: 12px; color: var(--studio-muted); }
 .ww-writer-v2 .ww-manage-chapter-meta > span { padding: 3px 6px; border-radius: 3px; font-size: 10px; background: var(--studio-blue-soft); color: var(--studio-blue); }
 .ww-writer-v2 .ww-manage-chapter-meta > span.bg-green-100 { background: #edf4f1; color: var(--studio-teal); }
+.ww-manage-chapter-mobile-reads { display: none; }
 .ww-manage-chapter-reads { color: var(--studio-muted); font-size: 14px; white-space: nowrap; }
 .ww-writer-v2 .ww-manage-chapter-actions { opacity: 1 !important; border: 1px solid var(--studio-line) !important; }
 .ww-writer-v2 .ww-manage-empty { margin: 0; padding: 65px 25px; border: 1px dashed var(--studio-line); border-radius: 8px; background: var(--studio-paper); box-shadow: none; }
@@ -435,6 +436,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-writer-v2 .ww-manage-chapter-copy h4 { font-size: 14px; }
   .ww-writer-v2 .ww-manage-chapter-meta { gap: 5px; }
   .ww-manage-chapter-reads { display: none; }
+  .ww-manage-chapter-mobile-reads { display: block; }
   .ww-writer-v2 .ww-manage-chapter-actions { width: 200px; }
   .ww-writer-v2 .ww-story-tool-heading { gap: 12px; }
   .ww-writer-v2 .ww-story-tool-heading h3 { font-size: 21px !important; }
