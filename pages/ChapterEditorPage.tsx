@@ -71,7 +71,7 @@ const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString
 const chapterReadingTimeSuffix = (wordCount: number) =>
     wordCount > 0 ? ` · ${Math.ceil(wordCount / 230).toLocaleString()} min read` : '';
 
-const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, characters, passageIndex, notice, onCharacterClick }) => {
+const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; approximateWordCount?: boolean; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, approximateWordCount, characters, passageIndex, notice, onCharacterClick }) => {
     const previewProseRef = React.useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
     const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
@@ -264,7 +264,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         <main className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
                             <span>Chapter {chapterNumber.toLocaleString()}{chapterReadingTimeSuffix(wordCount)}</span>
                             <h1 dir="auto">{title.trim() || `Chapter ${chapterNumber.toLocaleString()}`}</h1>
-                            <div className="reader-chapter-meta"><span>{chapterWordCountLabel(wordCount)}</span></div>
+                            <div className="reader-chapter-meta"><span>{approximateWordCount ? "About " : ""}{chapterWordCountLabel(wordCount)}</span></div>
                             </div>
                             {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
                                 <p className="font-semibold">Reader notice preview</p>
@@ -599,6 +599,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const saveTimeoutRef = useRef<number | null>(null);
 
     const wordCount = useMemo(() => manuscriptWordCount(content), [content]);
+    const displayWordCount = useMemo(() => {
+        if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(content)
+            || typeof Intl.Segmenter !== 'function') return null;
+        const prose = manuscriptPlainText(content);
+        let count = 0;
+        for (const item of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(prose)) if (item.isWordLike) count++;
+        return count > 0 ? count : null;
+    }, [content]);
     const hasExportFootnotes = useMemo(() => {
         if (!content.includes('data-footnote')) return false;
         const containsFootnote = (nodes: DOMNode[]): boolean => nodes.some(node =>
@@ -1108,7 +1116,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         {!canReviewVisibility && <p id="unknown-chapter-visibility-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Chapter visibility is unavailable. You can keep editing, but publishing is unavailable.</p>}
         {publishNeedsText && <p id="empty-chapter-publish-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Add chapter text before publishing.</p>}
     </div>;
-    const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{chapterWordCountLabel(wordCount)}{chapterReadingTimeSuffix(wordCount)}</span><span><LockKeyhole size={14} />{!hasKnownChapterVisibility ? 'Chapter visibility unavailable' : chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
+    const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{displayWordCount !== null ? `About ${chapterWordCountLabel(displayWordCount)}` : chapterWordCountLabel(wordCount)}{chapterReadingTimeSuffix(displayWordCount ?? wordCount)}</span><span><LockKeyhole size={14} />{!hasKnownChapterVisibility ? 'Chapter visibility unavailable' : chapter?.status === 'published' ? 'Edits stay private until published' : chapter?.status === 'scheduled' ? 'Scheduled chapter · Not public yet' : 'Only you can see this draft'}</span></footer>;
     const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
@@ -1123,8 +1131,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const newChapterMatches = isNewChapter && matchesChapterSearch({ title: newChapterTitle }, chapterNumber - 1);
     const chapterMatchCount = manuscriptChapters.filter(matchesChapterSearch).length + Number(newChapterMatches);
     const canFocusManuscriptMatch = !!chapterQuery && composingChapterQuery === null && !isLoadingContent && saveState !== 'saving' &&
-        manuscriptChapters.some(matchesChapterSearch);
-    const chapterNavigation = (pane: "desktop" | "mobile") => <><span className="ww-studio-eyebrow"><bdi dir="auto">{storyPresentationTitle}</bdi></span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} dir="auto" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={composingChapterQuery ?? chapterSearch}
+        manuscriptChapters.some((item, index) => typeof item.id === 'string' && !!item.id.trim() && matchesChapterSearch(item, index));
+    const chapterNavigation = (pane: "desktop" | "mobile") => <><span className="ww-studio-eyebrow"><bdi dir="auto">{storyPresentationTitle}</bdi></span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="text" role="searchbox" inputMode="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} dir="auto" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={composingChapterQuery ?? chapterSearch}
         maxLength={manuscriptQueryLimit} aria-describedby={[chapterSearchPasteWarning ? `editor-manuscript-paste-limit-${pane}` : null,
             canFocusManuscriptMatch ? `editor-manuscript-search-keys-${pane}` : null].filter(Boolean).join(" ") || undefined}
         onPaste={event => {
@@ -1174,8 +1182,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const active = item.id === chapterId;
         const busy = saveState === 'saving' || isLoadingContent;
         const hidden = !matchesChapterSearch(item, index);
+        if (typeof item.id !== 'string' || !item.id.trim()) {
+            return <div key={`unavailable-${index}`} className="ww-editor-current-draft" hidden={hidden}>
+                <span className="ww-editor-chapter-number">{(index + 1).toLocaleString()}</span>
+                <span><bdi dir="auto">{editorChapterName(item.title, index)}</bdi><small>Chapter address unavailable</small></span>
+            </div>;
+        }
         const path = `/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(item.id)}/edit`;
-        const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : (index + 1).toLocaleString()}</span><span><bdi dir="auto">{editorChapterName(item.title, index)}</bdi><small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : item.status === 'draft' ? 'Private draft' : 'Visibility unavailable'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span></>;
+        const unpublishedFlag: unknown = item.hasUnpublishedChanges;
+        const hasNewEdits = unpublishedFlag === true || unpublishedFlag === 'true';
+        const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : (index + 1).toLocaleString()}</span><span><bdi dir="auto">{editorChapterName(item.title, index)}</bdi><small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : item.status === 'draft' ? 'Private draft' : 'Visibility unavailable'}{hasNewEdits ? ' · New edits' : ''}</small></span></>;
         return active || busy
             ? <button type="button" key={item.id} hidden={hidden} disabled={busy} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => setMobilePanel(null)}>{label}</button>
             : <a key={item.id} href={path} hidden={hidden} onClick={event => {
@@ -1352,7 +1368,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 title={title}
                 content={content}
                 chapterNumber={chapterNumber}
-                wordCount={wordCount}
+                wordCount={displayWordCount ?? wordCount}
+                approximateWordCount={displayWordCount !== null}
                 notice={{
                     warnings: [...new Set([...(book.contentWarnings || []), ...contentWarnings])],
                     note: disclaimerNote || book.customDisclaimer,
