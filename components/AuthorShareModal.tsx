@@ -94,7 +94,8 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
     return lines;
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
+function loadImage(src?: string | null): Promise<HTMLImageElement | null> {
+    if (typeof src !== 'string' || !src.trim()) return Promise.resolve(null);
     return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
@@ -257,6 +258,7 @@ async function drawAuthorPoster(
     const statBoxW = (cardW - 120 - gridSpacing) / 2; // half width
     const fullBoxW = cardW - 120; // full width
     const statBoxH = 130;
+    currentY = Math.min(currentY, cardMargin + cardH - statBoxH * 3 - gridSpacing * 2 - 18);
     
     // Background glowing orb behind stats
     const glowGrad = ctx.createRadialGradient(W/2, currentY + 150, 0, W/2, currentY + 150, 400);
@@ -588,6 +590,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             }}>Try again</button></p>}
                             {/* Canvas Preview */}
                             {authorBooksStatus === 'ready' && <><div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
+                                {cardStatus === 'loading' && <div role="status" className="absolute inset-0 z-10 flex items-center justify-center px-6 text-center text-sm font-semibold text-white">Preparing your portfolio card…</div>}
                                 <canvas
                                     ref={canvasRef}
                                     role={cardStatus === "ready" ? "img" : undefined}
