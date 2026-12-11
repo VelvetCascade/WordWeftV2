@@ -66,7 +66,6 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         } catch (e) {
             if (generation === generationRef.current) {
                 setUnreadCountStatus('unavailable');
-                setError('Notifications could not be refreshed.');
             }
         }
     }, [isLoggedIn, ownerId]);
