@@ -121,6 +121,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [challengeError, setChallengeError] = useState(false);
     const [challengeIncomplete, setChallengeIncomplete] = useState(false);
     const [eventError, setEventError] = useState(false);
+    const [eventIncomplete, setEventIncomplete] = useState(false);
     const [challengeReload, setChallengeReload] = useState(0);
     const [eventReload, setEventReload] = useState(0);
     const pendingJoins = useRef(new Set<string>());
@@ -323,10 +324,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         let active = true;
         setLoadingEvents(true);
         setEventError(false);
+        setEventIncomplete(false);
         api.getGenreEvents().then(items => {
             if (!active) return;
-            if (!isDirectoryResponse(items)) { setEventError(true); return; }
-            setEvents(items);
+            if (!Array.isArray(items)) { setEventError(true); return; }
+            const available = items.filter(item => item && typeof item.id === 'string' && item.id.trim());
+            if (items.length && !available.length) { setEventError(true); return; }
+            setEventIncomplete(available.length < items.length);
+            setEvents(available);
             setEventClock(Date.now());
             setLoadedOpeningScope(openingDirectoryScope);
         })
@@ -346,7 +351,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             const available = items.filter(item => item && typeof item.id === 'string' && item.id.trim() && typeof item.title === 'string' && item.title.trim());
             if (items.length && !available.length) { setChallengeError(true); return; }
             setChallengeIncomplete(available.length < items.length);
-            setChallenges(available);
+            const byId = new Map<string, ReadingChallenge>();
+            for (const item of available) {
+                const first = byId.get(item.id);
+                if (!first || (!hasJoinedChallenge(first) && hasJoinedChallenge(item))) byId.set(item.id, item);
+            }
+            setChallenges([...byId.values()]);
         })
             .catch(() => { if (active) setChallengeError(true); })
             .finally(() => { if (active) setLoadingChallenges(false); });
@@ -379,7 +389,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 setJoinErrors(previous => ({ ...previous, [challengeId]: 'WordWeft couldn’t confirm you joined. You can try again.' }));
                 return;
             }
-            setChallenges(previous => previous.map(item => item.id === updated.id ? updated : item));
+            setChallenges(previous => previous.map(item => item.id === updated.id ? {
+                ...updated,
+                title: typeof updated.title === 'string' && updated.title.trim() ? updated.title : item.title,
+                description: typeof updated.description === 'string' ? updated.description : item.description,
+                metric: updated.metric === 'minutes' || updated.metric === 'chapters' || updated.metric === 'books' ? updated.metric : item.metric,
+                target: isChallengeCount(updated.target) && updated.target > 0 ? updated.target : item.target,
+            } : item));
         } catch {
             if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
             setJoinErrors(previous => ({ ...previous, [challengeId]: 'Could not join this challenge. Please try again.' }));
@@ -465,6 +481,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 <section ref={eventSection} className="wv-growth-section" aria-labelledby="events-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Curated by WordWeft</p><h2 id="events-title" ref={eventHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Genre events</h2><p>A prompt and a collection of stories, with a clear moment for writers to share their work.</p></div></div>
                     {missingReturnedEvent && !eventError && <p className="wv-hint" role="status">That event is no longer listed. You can browse the other genre events below.</p>}
+                    {!loadingEvents && !eventError && eventIncomplete && <div className="wv-hint mb-3">
+                        <p role="status">Some genre events couldn’t be shown. The available events are listed below.</p>
+                        <button type="button" className="wv-button wv-button-plain" onClick={click => {
+                            keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
+                            if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
+                            setEventReload(value => value + 1);
+                        }}>Retry missing events</button>
+                    </div>}
                     {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p>Genre events could not be loaded.</p><button type="button" className="wv-button" data-event-recovery-target onClick={click => { keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
                         setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
