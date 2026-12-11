@@ -28,7 +28,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
     const [refreshingPartial, setRefreshingPartial] = useState(false);
-    const [partialError, setPartialError] = useState(false);
+    const [partialOutcome, setPartialOutcome] = useState<'failed' | 'still-incomplete' | null>(null);
     const refreshPath = useRef<string | null>(null);
     const [jumpError, setJumpError] = useState(false);
     const [alreadyThere, setAlreadyThere] = useState(false);
@@ -75,7 +75,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             setRefreshingPartial(false);
         }
         setError(false);
-        setPartialError(false);
+        setPartialOutcome(null);
         const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
         fetch(`${base}/public/seo/catalog?page=${route.page}${route.filter ? `&${route.filter}=${encodeURIComponent(route.value)}` : ''}`, { signal: controller.signal })
             .then(response => { if (!response.ok) throw new Error('Stories could not be loaded. Please try again.'); return response.json(); })
@@ -87,6 +87,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
                 const visible = { ...result, books, incompleteStories: hasIncompleteCatalogStories(result.books) };
                 setData(visible);
+                if (preserveCards && visible.incompleteStories) setPartialOutcome('still-incomplete');
                 const meta = metadataFor(route, visible);
                 if (route.filter === 'tag' && route.page === 1 && books.length < 3) meta.index = false;
                 applyMetadata(meta);
@@ -96,7 +97,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             }).catch(() => {
                 if (controller.signal.aborted) return;
                 if (preserveCards) {
-                    setPartialError(true);
+                    setPartialOutcome('failed');
                     setRefreshingPartial(false);
                     refreshPath.current = null;
                 } else setError(true);
@@ -115,7 +116,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>Try again to stay on the same page in this collection.</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint [overflow-wrap:anywhere]">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
-                {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{partialError ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : 'Some stories on this page could not be shown.'}</p><button type="button" data-catalog-retry-partial className="wv-button" aria-disabled={refreshingPartial} aria-describedby="catalog-partial-notice" onClick={() => {
+                {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{partialOutcome === 'failed' ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : partialOutcome === 'still-incomplete' ? 'Some stories are still unavailable after retrying. The stories already loaded are below.' : 'Some stories on this page could not be shown.'}</p><button type="button" data-catalog-retry-partial className="wv-button" aria-disabled={refreshingPartial} aria-describedby="catalog-partial-notice" onClick={() => {
                     if (refreshingPartial) return;
                     refreshPath.current = path;
                     setRefreshingPartial(true);
@@ -138,7 +139,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             {(route.page > 1 || canOpenNextPage) && (
                 <nav className="wv-catalog-pagination" aria-label="Pagination">
                     {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous: page {(route.page - 1).toLocaleString()}</a>}
-                    <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}</span>
+                    <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}{!error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories && <small className="block text-xs font-normal">Last page</small>}</span>
                     {canOpenNextPage && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
                     <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2" onSubmit={event => {
