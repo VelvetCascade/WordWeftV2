@@ -129,9 +129,11 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
         try {
             const report = await api.submitReport({ targetType, targetId, category, description: description.trim() });
             const reference = typeof report?.ticketNumber === 'string' ? report.ticketNumber.trim() : '';
-            if (!reference) {
+            const status: unknown = report?.status;
+            const explicitlyFailed = typeof status === 'string' && /^(?:FAILED|ERROR)$/i.test(status.trim());
+            if (!reference || explicitlyFailed) {
                 setReceiptUnconfirmed(true);
-                setError('WordWeft didn’t confirm a report reference. Your note is still here.');
+                setError(explicitlyFailed ? 'WordWeft didn’t confirm that the report was received. Your note is still here.' : 'WordWeft didn’t confirm a report reference. Your note is still here.');
             } else setTicket(reference);
         } catch (err: any) {
             setError(err.message || 'Could not submit this report.');
@@ -155,6 +157,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     <CheckCircleIcon className="w-12 h-12" />
                     <p className="report-eyebrow">Report received</p><h2 id="report-title" ref={successHeadingRef} tabIndex={-1}>Thank you for speaking up.</h2>
                     <p>Our moderation queue now has your report. Keep this reference in case you need to follow up.</p>
+                    <p className="[overflow-wrap:anywhere]">Reported {targetLabel ? <><bdi dir="auto">{targetLabel}</bdi>: </> : 'item: '}<bdi dir="auto">{targetTitle}</bdi></p>
                     <strong ref={ticketRef} tabIndex={-1} className="max-w-full min-w-0 select-text [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{ticket}</strong>
                     <div className="report-actions flex-wrap justify-center gap-2">
                         <button type="button" aria-busy={copyingReference || undefined} aria-disabled={copyingReference || undefined} onClick={event => void copyTicket(event.currentTarget)}>Copy reference</button>
@@ -162,21 +165,22 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     </div>
                     <p role="status">{copyStatus}</p>
                 </div> : <form onSubmit={submit}>
-                    <p className="report-eyebrow">Private report</p><h2 id="report-title">Tell us what’s wrong.</h2>
+                    <p className="report-eyebrow">Private report</p><h2 id="report-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Tell us what’s wrong.</h2>
                     <p className="report-target [overflow-wrap:anywhere]">Reporting: <strong>{targetLabel && `${targetLabel}: `}<bdi dir="auto">{targetTitle}</bdi></strong></p>
                     <fieldset ref={reasonsRef} aria-busy={submitting || undefined} disabled={submitting}><legend>Choose the closest reason</legend><div className="report-reasons">
                         {CATEGORIES.map(item => <label key={item.value} className={category === item.value ? 'selected' : ''}>
                             <input type="radio" name="report-category" aria-labelledby={`${reasonPrefix}-${item.value}-label`} aria-describedby={`${reasonPrefix}-${item.value}-help`} value={item.value} checked={category === item.value} onChange={() => { setCategory(item.value); if (!receiptUnconfirmed) setError(''); }} />
-                            <span><strong id={`${reasonPrefix}-${item.value}-label`}>{item.label}</strong><small id={`${reasonPrefix}-${item.value}-help`}>{item.help}</small></span>
+                            <span><strong id={`${reasonPrefix}-${item.value}-label`}>{item.label}</strong>{category === item.value && <span aria-hidden="true" className="ml-2 text-xs font-semibold">Selected</span>}<small id={`${reasonPrefix}-${item.value}-help`}>{item.help}</small></span>
                         </label>)}
                     </div></fieldset>
                     <label className="report-notes"><span><span id={contextLabelId}>Additional context</span> <small id={contextOptionalId}>Optional</small></span><textarea dir="auto" aria-labelledby={contextLabelId} ref={noteRef} disabled={submitting} maxLength={REPORT_NOTE_LIMIT} rows={4} value={description} aria-describedby={`${contextOptionalId} ${noteLimitId}${pasteWarning ? ` ${pasteWarningId}` : ""}`} onChange={e => { setDescription(e.target.value); setPasteWarning(''); if (!receiptUnconfirmed) setError(''); }} onPaste={event => {
                         const field = event.currentTarget;
                         const incoming = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                         const selected = field.selectionEnd - field.selectionStart;
-                        if (incoming && field.value.length - selected + incoming.length > REPORT_NOTE_LIMIT) {
+                        const excess = field.value.length - selected + incoming.length - REPORT_NOTE_LIMIT;
+                        if (incoming && excess > 0) {
                             event.preventDefault();
-                            setPasteWarning(`The pasted text would exceed ${REPORT_NOTE_LIMIT.toLocaleString()} characters. Nothing was added. Shorten the text or replace some of your note.`);
+                            setPasteWarning(`Nothing was pasted. Shorten the note by ${excess.toLocaleString()} ${excess === 1 ? 'character' : 'characters'} to stay within ${REPORT_NOTE_LIMIT.toLocaleString()} characters.`);
                         }
                     }} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small id={noteLimitId}>{description.length.toLocaleString()} of {REPORT_NOTE_LIMIT.toLocaleString()} characters</small>{noteAtLimit && <small role="status" className="block font-semibold">Note limit reached. Remove text to add more.</small>}{pasteWarning && <small id={pasteWarningId} role="status" className="report-error">{pasteWarning}</small>}</label>
                     <p className="report-privacy">Your identity is not shared with the reported user. Deliberately false or abusive reports may lead to account action.</p>
