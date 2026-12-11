@@ -511,11 +511,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                                 {/* Content */}
                                 <div className="ww-notification-copy flex-1 min-w-0 font-sans">
-                                    <p className={`m-0 text-sm leading-relaxed ${!n.read ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
+                                    <p dir={copy.actor ? undefined : "auto"} className={`m-0 text-sm leading-relaxed ${!n.read ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
                                         {copy.actor && (
                                             <bdi dir="auto" className="font-bold text-accent dark:text-accent mr-1">{copy.actor}</bdi>
                                         )}
-                                        {copy.message}
+                                        {copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}
                                     </p>
                                     {bookTitle && (
                                         <p className="ww-notification-book font-sans m-0 mt-1 text-xs font-semibold text-accent">
