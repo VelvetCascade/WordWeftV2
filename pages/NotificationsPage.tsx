@@ -457,6 +457,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}` : undefined;
                             const notificationHref = !n.read ? undefined
                                 : target?.name === 'author' && target.authorId ? `/author/${encodeURIComponent(target.authorId)}`
+                                : target?.name === 'community-post' && target.postId ? `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`
                                 : discussionHref ? discussionHref
                                 : n.type === 'AUTHOR_NEW_CHAPTER' && target?.name === 'reader' && target.chapterId
                                     ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
