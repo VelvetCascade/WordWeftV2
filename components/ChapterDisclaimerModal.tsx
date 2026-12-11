@@ -38,7 +38,7 @@ export const ChapterDisclaimerModal: React.FC<{
                     <AgeRatingBadge rating={rating} />
                     <p className="content-disclaimer-kicker">Before you continue</p>
                     <h2 id="content-disclaimer-title" tabIndex={-1} data-dialog-focus className="focus:outline focus:outline-2 focus:outline-offset-4">This chapter contains sensitive material.</h2>
-                    <p className="content-disclaimer-context [overflow-wrap:anywhere]"><strong>{storyTitle}</strong> · {chapterTitle}</p>
+                    <p className="content-disclaimer-context [overflow-wrap:anywhere]"><strong><bdi dir="auto">{storyTitle}</bdi></strong> · <bdi dir="auto">{chapterTitle}</bdi></p>
                     {warnings.length > 0 && <div className="content-warning-list">{warnings.map(w => <span key={w}>{warningLabel(w)}</span>)}</div>}
                     {distinctNotes ? <div className="space-y-3">
                         <div><p className="text-sm font-semibold">Story note</p><blockquote dir="auto">{story}</blockquote></div>
