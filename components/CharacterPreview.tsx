@@ -40,6 +40,7 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
     const revealIndex = released.findIndex(chapter => chapter.id === character?.spoilerChapterId);
     const currentIndex = released.findIndex(chapter => chapter.id === previewChapterId);
     const spoilerPermitted = !character.spoilerChapterId || (revealIndex >= 0 && currentIndex >= revealIndex);
+    const revealPosition = (chapters ?? []).findIndex(chapter => chapter.id === character.spoilerChapterId && chapter.status === 'published');
     return (
         <div className="ww-character-preview-overlay"
             onPointerDown={event => { backdropPress.current = event.target === event.currentTarget; }}
@@ -54,7 +55,15 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
                 <div className="ww-character-preview-identity"><ResilientImage src={character.imageUrl} alt="" aria-hidden="true" fallbackLabel={character.name} className="ww-character-preview-avatar" /><div>{character.role && <span><bdi dir="auto">{character.role}</bdi></span>}<h2 ref={identityHeading} id="character-preview-name" dir="auto" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{character.name}</h2></div></div>
                 {hasBackground && <section><h3>Background</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.description}</p></section>}
                 {hasGoal && <section className="ww-character-preview-goal"><h3>Current goal</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.goal}</p></section>}
-                {hasSpoiler && spoilerPermitted ? <section><details className="ww-character-preview-spoiler"><summary tabIndex={0} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p></details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>More details become available later in the story.</p></section> : null}
+                {hasSpoiler && spoilerPermitted ? <section><details className="ww-character-preview-spoiler" onKeyDown={event => {
+                    if (event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus();
+                }}><summary tabIndex={0} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p></details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>{revealIndex >= 0 && currentIndex >= 0 && revealPosition >= 0 && currentIndex < revealIndex
+                    ? `More details become available in Chapter ${(revealPosition + 1).toLocaleString()}.`
+                    : 'More details become available later in the story.'}</p></section> : null}
                 <ReaderStoryBible key={character.id} bookId={character.bookId} chapterId={previewChapterId} characterId={character.id} characters={characters} chapters={chapters} refreshKey={knownRevision} />
                 {!hasBackground && !hasGoal && <p className="ww-character-preview-empty">No initial background or goal has been shared for this character.</p>}
             </div>
