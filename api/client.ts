@@ -582,7 +582,7 @@ export async function getBooksByAuthor(authorId: string, excludeBookId?: string)
     const response = await fetch(`${API_BASE_URL}/books/author/${authorId}`, { headers: getHeaders() });
     let books: Book[] = (await handleResponse(response) || []).map(mapBackendBookToFrontend);
     if (excludeBookId) {
-        books = books.filter(b => b.id !== excludeBookId);
+        books = books.filter(b => b?.id !== excludeBookId);
     }
     return books;
 }
