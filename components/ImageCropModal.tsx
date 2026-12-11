@@ -69,6 +69,15 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     const [showGrid, setShowGrid] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
     const [exportError, setExportError] = useState('');
+    const exportButton = useRef<HTMLButtonElement>(null);
+    const returnToExportOnFailure = useRef(false);
+    useEffect(() => {
+        if (isExporting || !exportError || !returnToExportOnFailure.current) return;
+        returnToExportOnFailure.current = false;
+        if (document.activeElement === document.body || document.activeElement === exportButton.current) {
+            exportButton.current?.focus({ preventScroll: true });
+        }
+    }, [exportError, isExporting]);
     const [cursor, setCursor] = useState('default');
 
     // Refs
@@ -560,8 +569,9 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     // ── Export ────────────────────────────────────────────────────────────────
 
-    const handleConfirm = useCallback(async () => {
+    const handleConfirm = useCallback(async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!loaderImgRef.current || activeExport.current || isExporting || !loaded) return;
+        returnToExportOnFailure.current = event.detail === 0 && document.activeElement === event.currentTarget;
         const attempt = Symbol();
         activeExport.current = attempt;
         setExportError('');
@@ -619,7 +629,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
             if (activeExport.current !== attempt) return;
             activeExport.current = null;
             console.error('Crop export failed:', err);
-            setExportError('Could not create the cropped image. Your crop is kept. Select Done to try again.');
+            setExportError('Could not create the cropped image. Your crop is kept. Select Use image to try again.');
             setIsExporting(false);
         }
     }, [isExporting, loaded, rotation, natW, natH, dispW, dispH, crop, file.name]);
@@ -710,10 +720,11 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     </div>
                     <button
                         type="button"
+                        ref={exportButton}
                         onClick={handleConfirm}
                         disabled={isExporting || !loaded}
                         className="crop-modal-confirm-btn"
-                        aria-label={isExporting ? 'Processing image' : 'Use cropped image'}
+                        aria-label={isExporting ? 'Processing image' : 'Use image'}
                         aria-busy={isExporting}
                         title="Use cropped image"
                     >
@@ -880,7 +891,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
                             {origCropW > 0 && (
                                 <div className="crop-dimension-chip">
-                                    {origCropW} × {origCropH} px
+                                    {origCropW.toLocaleString()} × {origCropH.toLocaleString()} px
                                 </div>
                             )}
                         </div>
