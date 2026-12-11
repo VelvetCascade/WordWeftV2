@@ -1692,10 +1692,22 @@ export async function getPublicationImpact(bookId: string, chapterId: string, in
     if (includePublishedUpdates && result.privateUpdatesRemaining === undefined) throw new Error('The publishing service needs an update before it can review a complete story release. Try again after the update.');
     return result;
 }
+export class UnconfirmedReleaseError extends Error {
+    constructor() {
+        super('WordWeft didn’t confirm the release. Check the story’s public status before reviewing and trying again.');
+    }
+}
+
 export async function publishReviewed(bookId: string, chapterId: string, reviewToken: string, includePublishedUpdates = false): Promise<ManuscriptWriteResult> {
-    return manuscriptWriteResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/publish-reviewed`, {
+    const saved = await manuscriptWriteResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/publish-reviewed`, {
         method: 'POST', headers: getHeaders(), body: JSON.stringify({ reviewToken, includePublishedUpdates }),
     }));
+    const story = saved.writtenBooks?.find(book => book.id === bookId);
+    const chapter = story?.chapters.find(item => item.id === chapterId);
+    if (story?.publicationStatus !== 'published' || chapter?.status !== 'published' || chapter.hasUnpublishedChanges === true) {
+        throw new UnconfirmedReleaseError();
+    }
+    return saved;
 }
 
 // Private passage tools are account-scoped by the server, never part of public story data.
