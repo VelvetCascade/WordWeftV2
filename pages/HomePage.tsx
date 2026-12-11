@@ -48,7 +48,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const [selectedByKeyboard, setSelectedByKeyboard] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [incompleteSuggestions, setIncompleteSuggestions] = useState(false);
-  const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed' | 'still-incomplete' | 'complete'>('idle');
   const [resultQuery, setResultQuery] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGateRef = useRef(createLatestRequestGate());
@@ -119,11 +119,15 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
           return true;
         });
       };
-      setBooks(distinct(result.books || []));
-      setAuthors(distinct(result.authors || []));
+      const keepAvailable = <T extends { id: string }>(earlier: T[], incoming: T[], incomplete?: boolean) =>
+        distinct(preserveSuggestions && incomplete ? [...incoming, ...earlier] : incoming).slice(0, Math.max(12, earlier.length, incoming.length));
+      setBooks(earlier => keepAvailable(earlier, result.books, result.booksIncomplete));
+      setAuthors(earlier => keepAvailable(earlier, result.authors, result.authorsIncomplete));
+      setSelectedIndex(-1);
+      setSelectedByKeyboard(false);
       setIncompleteSuggestions(!!result.incompleteResults);
       setResultQuery(q.trim());
-      setPartialRetry('idle');
+      setPartialRetry(preserveSuggestions ? result.incompleteResults ? 'still-incomplete' : 'complete' : 'idle');
     } catch (e) {
       if (requestGateRef.current.isLatest(requestId)) {
         console.error('Autocomplete error:', e);
@@ -233,7 +237,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // IME uses Enter and arrows to pick a candidate before text is committed.
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+    if (composingQuery.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (meetsMinimumSearchLength(query)) setIsFocused(true);
@@ -500,13 +504,16 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               {hasCurrentResults && incompleteSuggestions && <div className="hero-search-empty">
                 <p role="status">{partialRetry === 'pending' ? 'Retrying missing suggestions. The earlier suggestions are still available.'
                   : partialRetry === 'failed' ? 'The missing suggestions still couldn’t load. The earlier suggestions are still available.'
+                  : partialRetry === 'still-incomplete' ? 'Some suggestions still couldn’t be shown after retrying.'
                   : 'Some quick suggestions couldn’t be shown.'}</p>
                 <button type="button" className="ww-recovery-action mt-2" aria-disabled={isLoading || undefined} onClick={event => {
                   if (isLoading) return;
                   if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
                   void fetchAutocomplete(query, true);
                 }}>Retry suggestions</button>
+                {totalResults === 0 && <button type="button" className="ww-recovery-action mt-2" onClick={navigateToFullSearch}>Search all fields</button>}
               </div>}
+              {hasCurrentResults && partialRetry === 'complete' && <p role="status" className="my-2 px-3 text-sm">Quick suggestions updated.</p>}
               {hasCurrentResults && !incompleteSuggestions && totalResults === 0 && (
                 <div className="hero-search-empty">
                   <p className="[overflow-wrap:anywhere]">No quick suggestions for "<bdi dir="auto">{query.trim()}</bdi>"</p>
