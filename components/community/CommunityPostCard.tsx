@@ -212,8 +212,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     <div className="community-post-meta"><a dir="auto" href={`/community/circle/${encodeURIComponent(post.circle.slug)}`}>{typeof post.circle.name === "string" && post.circle.name.trim() ? post.circle.name : "Open this circle"}</a><span className="community-format-label">{POST_LABELS[post.type] || "Community post"}</span>{post.pinned && <span><Pin size={12} /> Pinned</span>}{post.locked && <span><LockKeyhole size={12} /> Locked</span>}</div>
     {!showContent ? <p className="community-tombstone">This post has been {post.status === 'DELETED' ? 'deleted by its author' : 'removed by moderation'}.</p> : <>
       {!active && <p className="community-moderation-preview">Removed post · visible to moderators only</p>}
-      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><p id={warningSummaryId}>{post.contentWarnings.map(warning => WARNING_LABELS[warning] || 'Content note unavailable').join(' · ')}</p><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
-        {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle" ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content · {post.contentWarnings.map(warning => WARNING_LABELS[warning] || 'Content note unavailable').join(', ')}</button>}
+      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{post.contentWarnings.map((warning, i) => <li key={i}>{WARNING_LABELS[warning] || 'Content note unavailable'}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
+        {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle min-h-11" aria-describedby={visiblePostTitleId} ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content</button>}
         {!detail && !post.title?.trim() && post.type === 'UPDATE' && <h2 className="community-post-title"><a href={href}>Community update</a></h2>}
         {detail && !post.title?.trim() && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
           ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : post.attachment?.title?.trim() ? <>Recommendation: <bdi dir="auto">{post.attachment.title.trim()}</bdi></> : "Reading recommendation"}</h1>
@@ -249,7 +249,14 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         heading.scrollIntoView({ block: 'start' });
       } : undefined}><MessageCircle size={17} /><span>{isPollCount(post.commentCount) ? <>{post.commentCount.toLocaleString()} <span className="community-action-word">{post.commentCount === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={post.saved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{sharing ? 'Sharing…' : shared ? 'Copied' : 'Share'}</span></button></footer>}
     </>}
-    {manualShareUrl && <div className="px-4 pb-4">
+    {manualShareUrl && <div className="px-4 pb-4" onKeyDown={event => {
+      if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      shareAttempt.current++;
+      setManualShareUrl('');
+      shareButton.current?.focus();
+    }}>
       <label className="community-field">
         <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
         <input ref={manualShareLink} aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
