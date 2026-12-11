@@ -166,16 +166,18 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             const copy = notificationCopy(notification);
                             const target = getNotificationTarget(notification);
                             const actionable = !notification.read || !!target;
-                            const publicationHref = notification.read && ['AUTHOR_NEW_STORY', 'BOOK_UPDATE', 'AUTHOR_NEW_CHAPTER'].includes(notification.type)
+                            const notificationHref = notification.read && target?.name === 'community-post' && target.postId
+                                ? `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`
+                                : notification.read && ['AUTHOR_NEW_STORY', 'BOOK_UPDATE', 'AUTHOR_NEW_CHAPTER'].includes(notification.type)
                                 ? target?.name === 'book-details' && target.bookId
                                     ? `/book/${encodeURIComponent(target.bookId)}`
                                     : target?.name === 'reader' && target.bookId && target.chapterId
                                         ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
                                         : undefined
                                 : undefined;
-                            const Row = publicationHref ? 'a' : actionable ? 'button' : 'div';
-                            return <Row href={publicationHref} className={`v2-notification-item ww-arrive-quiet focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${notification.read ? '' : 'is-unread'}`} key={notification.id} data-notice-row={notification.id} tabIndex={actionable ? undefined : -1} onClick={actionable ? event => {
-                                if (publicationHref) {
+                            const Row = notificationHref ? 'a' : actionable ? 'button' : 'div';
+                            return <Row href={notificationHref} className={`v2-notification-item ww-arrive-quiet focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${notification.read ? '' : 'is-unread'}`} key={notification.id} data-notice-row={notification.id} tabIndex={actionable ? undefined : -1} onClick={actionable ? event => {
+                                if (notificationHref) {
                                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                                     event.preventDefault();
                                 }
