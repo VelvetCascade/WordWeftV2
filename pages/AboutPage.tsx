@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ResilientImage } from '../components/ResilientImage';
 import { Footer } from '../components/Footer';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import '../styles/support-v2.css';
@@ -18,7 +19,7 @@ export const AboutPage: React.FC = () => {
                     <p className="wv-lead">WordWeft is a reading and writing platform made around the simple act of sharing a story.</p>
                 </header>
                 <section className="wv-about-grid" aria-label="Reading and writing on WordWeft">
-                    <img className="wv-about-art" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
+                    <ResilientImage variant="cover" fallbackMessage="Artwork unavailable" className="wv-about-art" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
                     <div className="wv-about-copy">
                         <section><h2>A good place to read.</h2><p>Discover original fiction, save a place in your library, and follow the writers you enjoy. Reading preferences and chapter discussions help you stay close to the story.</p></section>
                         <section><h2>A clear place to write.</h2><p>Start with a draft. Keep chapters, characters, scenes and notes together. When you are ready, share your work with readers and keep ownership of what you create.</p></section>
