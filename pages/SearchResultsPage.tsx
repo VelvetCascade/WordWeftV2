@@ -31,12 +31,13 @@ function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; pa
 
 async function loadSearchPage(query: string, scope: SearchTab, page: number): Promise<SearchPageResult> {
     const raw = await api.searchFull(query, scope, page, 12);
-    const normalizePage = <T extends { page: number }>(section?: T): T | undefined => {
-        const value: unknown = section?.page;
-        if (!section || typeof value !== 'string' || !/^\d+$/.test(value.trim())) return section;
+    const numberFromSearch = (value: unknown) => {
+        if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) return undefined;
         const parsed = Number(value);
-        return Number.isSafeInteger(parsed) ? { ...section, page: parsed } : section;
+        return Number.isSafeInteger(parsed) ? parsed : undefined;
     };
+    const normalizePage = <T extends { page: number; total: number; totalPages: number }>(section?: T): T | undefined =>
+        section && { ...section, page: numberFromSearch(section.page) ?? section.page, total: numberFromSearch(section.total) ?? section.total, totalPages: numberFromSearch(section.totalPages) ?? section.totalPages };
     const data = raw && { ...raw, books: normalizePage(raw.books), authors: normalizePage(raw.authors) };
     const usable = (section: unknown): section is { items: unknown[] } =>
         !!section && typeof section === 'object' && 'items' in section && Array.isArray(section.items);
@@ -87,6 +88,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const [searchError, setSearchError] = useState('');
     const [inlineRetry, setInlineRetry] = useState(false);
     const inlineRetryButton = React.useRef<HTMLButtonElement>(null);
+    const inlineRetryReceipt = React.useRef<HTMLParagraphElement>(null);
     const [searchPasteWarning, setSearchPasteWarning] = useState(false);
     const resultsSearchInput = React.useRef<HTMLInputElement>(null);
     const searchRetryButton = React.useRef<HTMLButtonElement>(null);
@@ -150,6 +152,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         loadedPage++;
                     } catch (restoreError) {
                         if (!requestGateRef.current.isLatest(requestId)) return;
+                        if (keepReadable) throw restoreError;
                         setLoadingPage(loadedPage + 1);
                         setSearchError(restoreError instanceof Error ? restoreError.message : 'More results are unavailable. Please try again.');
                         break;
@@ -313,7 +316,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         }
         searchRetryFocus.current = null;
         if (!mayMove) return;
-        const target = (inlineRetry ? inlineRetryButton.current : null) ?? (searchError && loadingPage === 0 ? searchRetryButton.current
+        const target = (inlineRetry ? inlineRetryButton.current ?? inlineRetryReceipt.current : null) ?? (searchError && loadingPage === 0 ? searchRetryButton.current
             : resultsContainerRef.current?.querySelector<HTMLElement>('a[data-search-book-result], a.search-author-card, .search-results-empty h3'));
         if (target?.tagName === 'H3') target.tabIndex = -1;
         target?.focus();
@@ -530,8 +533,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                         searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
                                     }
+                                    if (activeTab !== 'all') restorePageRef.current = currentPage;
                                     void fetchResults(query, activeTab, 0, true);
                                 }}>Retry missing results</button></div>}
+                        {inlineRetry && !isLoading && !searchError && !results.unavailable && !results.books?.incompleteItems && !results.authors?.incompleteItems &&
+                            <p ref={inlineRetryReceipt} role="status" tabIndex={-1} className="wv-hint mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The missing search results are now available.</p>}
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
                             <div className="search-results-section">
