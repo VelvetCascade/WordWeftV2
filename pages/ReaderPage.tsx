@@ -1588,6 +1588,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 list.scrollTo({ top, behavior: 'instant' });
                 if (keyboard && !current.disabled) current.focus({ preventScroll: true });
             };
+            if (contentsQuery && entries.some(({ index }) => index === currentChapterIndex)) {
+                jump();
+                return;
+            }
             unfilteredContentsPlace.current = null;
             restoringUnfilteredContents.current = false;
             if (contentsQuery) { setContentsQuery(''); requestAnimationFrame(jump); }
