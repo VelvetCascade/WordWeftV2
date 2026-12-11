@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { navigatePath } from '../utils/navigation';
 import { readOptionalValue, removeOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
 import '../styles/writer-experience.css';
 import { writerMilestones, type WriterGuideProgress } from '../utils/writerExperience';
@@ -52,8 +51,8 @@ const STEPS: QuickStartStep[] = [
         id: 'publish-chapter',
         icon: CloudArrowUpIcon,
         title: 'Publish a Chapter',
-        description: 'Share your writing with the world. Hit Publish and let readers discover you!',
-        ctaLabel: 'Review publication →',
+        description: 'Open the chapter list, then select Publish beside a draft to review the release before confirming. Opening the list does not publish anything.',
+        ctaLabel: 'Open chapter list →',
     },
 ];
 
@@ -121,7 +120,8 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
         setIsHidden(false);
     }}>Show Studio guide</button>{visibilityWarning && <p role="status">The guide is hidden in this tab. This browser couldn’t save that choice.</p>}</>;
 
-    const guideBook = currentUser.writtenBooks?.find(candidate => candidate.chapters.some(chapter => chapter.status !== 'published')) || currentUser.writtenBooks?.[0];
+    const guideBook = currentUser.writtenBooks?.find(candidate => candidate.chapters.some(chapter => chapter.status === 'draft'))
+        || currentUser.writtenBooks?.[0];
     const guideBookTitle = typeof guideBook?.title === 'string' && guideBook.title.trim() ? guideBook.title : 'Untitled story';
     const stepDestination = (step: QuickStartStep) => {
         const book = guideBook;
@@ -182,20 +182,17 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
                             const field = guideFieldByStep[step.id];
                             const unchecked = hasUncheckedProgress && field !== undefined && typeof checkedProgress?.[field] !== 'boolean';
                             const StepIcon = step.icon;
-                            return (
-                                <button
-                                    key={step.id}
-                                    type="button"
-                                    className={`writer-qs-milestone ${isComplete ? 'is-complete' : ''} ${isNext ? 'is-next' : ''}`}
-                                    onClick={() => !isComplete && navigatePath(stepDestination(step))}
-                                    disabled={isComplete}
-                                    title={isComplete ? `${step.title} completed` : unchecked ? `${step.title}: not checked` : step.title}
-                                >
-                                    <span>{isComplete ? <CheckCircleIcon /> : <StepIcon />}</span>
-                                    <small>{unchecked ? 'Not checked' : (index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2 })}</small>
-                                    <strong>{step.title}</strong>
-                                </button>
-                            );
+                            const needsStory = !guideBook && step.id !== 'create-book';
+                            const className = `writer-qs-milestone ${isComplete ? 'is-complete' : ''} ${isNext ? 'is-next' : ''}`;
+                            const description = isComplete ? `${step.title} completed` : unchecked ? `${step.title}: not checked` : step.title;
+                            const content = <>
+                                <span>{isComplete ? <CheckCircleIcon /> : <StepIcon />}</span>
+                                <small>{needsStory ? 'Create a story first' : unchecked ? 'Not checked' : (index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2 })}</small>
+                                <strong>{step.title}</strong>
+                            </>;
+                            return isComplete || needsStory
+                                ? <button key={step.id} type="button" className={className} title={description} disabled>{content}</button>
+                                : <a key={step.id} className={className} title={description} href={stepDestination(step)}>{content}</a>;
                         })}
                     </div>
                 </div>
