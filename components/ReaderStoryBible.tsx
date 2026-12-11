@@ -15,7 +15,7 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
     const retryMessageId = useId();
     const retry = useRef<{ trigger: HTMLButtonElement; keyboard: boolean; started: boolean } | null>(null);
     const detailsHeading = useRef<HTMLHeadingElement>(null);
-    const rawEntries = Array.isArray(collection.data) ? collection.data : [];
+    const rawEntries = Array.isArray(collection.data) ? collection.data.filter(entry => entry?.visibility !== 'PRIVATE') : [];
     const seenDetails = new Set<string>();
     const readableEntries = rawEntries.filter(entry => {
         if (!entry || typeof entry.id !== 'string' || !entry.id.trim() || seenDetails.has(entry.id)) return false;
