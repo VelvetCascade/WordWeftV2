@@ -22,6 +22,13 @@ const safeDate = (value: string) => {
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 };
 
+const chapterFileSizeLabel = (size?: number) => {
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0) return "File size unavailable";
+  if (size < 1024) return `${size.toLocaleString()} ${size === 1 ? "byte" : "bytes"}`;
+  if (size < 1024 * 1024) return `${(size / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} KB`;
+  return `${(size / 1024 / 1024).toLocaleString(undefined, { maximumFractionDigits: 2 })} MB`;
+};
+
 const ExternalLink: React.FC<{ href?: string; children: React.ReactNode }> = ({ href, children }) => href
   ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
   : <>Not provided</>;
@@ -89,7 +96,7 @@ const ReviewCard: React.FC<{
       </summary>
       <div className="fw-admin-body">
         <dl className="fw-admin-details">
-          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p>{application.chapterFileName} · {((application.chapterFileSize || 0) / 1024 / 1024).toFixed(2)} MB</p><button className="fw-secondary-button" type="button" disabled={downloading} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p>{application.chapterFileName} · {chapterFileSizeLabel(application.chapterFileSize)}</p><button className="fw-secondary-button" type="button" disabled={downloading} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
           <div className="fw-admin-detail"><dt>Applicant</dt><dd>{application.fullName}</dd></div>
           <div className="fw-admin-detail"><dt>Pen name</dt><dd>{application.penName || 'Not provided'}</dd></div>
           <div className="fw-admin-detail"><dt>Country</dt><dd>{application.country}</dd></div>
@@ -187,11 +194,12 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
           {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
         </nav>
         {movedReview && <div ref={movedReviewRef} tabIndex={-1} className="fw-admin-message mb-4 rounded-lg">
-          <p role="status">Review saved. “{movedReview.storyTitle}” is now {statusLabels[movedReview.status].toLowerCase()}.</p>
+          <p role="status" className="[overflow-wrap:anywhere]">Review saved. “<bdi dir="auto">{movedReview.storyTitle}</bdi>” is now {statusLabels[movedReview.status].toLowerCase()}.</p>
           <button type="button" className="fw-secondary-button" onClick={() => chooseFilter(movedReview.status)}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
         </div>}
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
         {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button className="fw-secondary-button" type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
+        {!loading && !error && loadedFilter === filter && applications.length > 0 && <p role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
         {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2>No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
         {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
           <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
