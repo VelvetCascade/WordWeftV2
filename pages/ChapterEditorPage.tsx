@@ -230,7 +230,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 );
             }
             // Handle Footnotes
-            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-footnote']) {
+            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && Object.prototype.hasOwnProperty.call(domNode.attribs, 'data-footnote')) {
                 footnoteOrdinal += 1;
                 const legacyMarker = (domNode.children as DOMNode[]).map(child => child.type === 'text' ? child.data : '').join('');
                 const index = readerFootnoteNumber(domNode.attribs['data-footnote-index'], legacyMarker, footnoteOrdinal);
