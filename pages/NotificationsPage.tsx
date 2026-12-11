@@ -43,7 +43,7 @@ const FILTER_TABS = [
 
 // Match width variants while keeping meaningful accents outside Latin lettering.
 const normalizeNotificationSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase().normalize('NFD')
-    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ');
 
 const restoreNotificationView = (userId: string | undefined) => {
     const saved = userId ? readHistoryState().wordWeftNotificationView : null;
@@ -116,8 +116,10 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
     const entityId = notificationEntityId(n.entityId);
     if (communityTarget) return communityTarget;
     switch (n.type) {
-        case 'NEW_FOLLOWER':
-            return entityId ? { name: 'author', authorId: entityId } : null;
+        case 'NEW_FOLLOWER': {
+            const authorId = entityId || notificationEntityId(n.actorId);
+            return authorId ? { name: 'author', authorId } : null;
+        }
         case 'NEW_COMMENT':
         case 'COMMENT_REPLY':
         case 'AUTHOR_NEW_CHAPTER': {
