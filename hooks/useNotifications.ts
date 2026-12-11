@@ -10,6 +10,7 @@ interface UseNotificationsReturn {
     unreadCountStatus: 'loading' | 'known' | 'unavailable';
     isLoading: boolean;
     error: string;
+    failedReadNoticeId: string | null;
     hasMore: boolean;
     loadMoreError: boolean;
     toastNotification: AppNotification | null;
@@ -27,6 +28,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const [unreadCountStatus, setUnreadCountStatus] = useState<'loading' | 'known' | 'unavailable'>('loading');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [failedReadNoticeId, setFailedReadNoticeId] = useState<string | null>(null);
     const [loadMoreError, setLoadMoreError] = useState(false);
     const [hasMore, setHasMore] = useState(true);
     const [page, setPage] = useState(0);
@@ -210,6 +212,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (pendingAllRead.current || pendingRead.current.has(id) || !notificationsRef.current.some(n => n.id === id && !n.read)) return;
         const generation = generationRef.current;
         pendingRead.current.add(id);
+        setFailedReadNoticeId(null);
+        setError(previous => previous === 'That notification could not be marked as read. Try again.' ? '' : previous);
         notificationsRef.current = notificationsRef.current.map(n => n.id === id ? { ...n, read: true } : n);
         setNotifications(notificationsRef.current);
         setUnreadCount(prev => Math.max(0, prev - 1));
@@ -219,6 +223,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             if (generation !== generationRef.current) return;
             setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: false } : n));
             setUnreadCount(prev => prev + 1);
+            setFailedReadNoticeId(id);
             setError('That notification could not be marked as read. Try again.');
         } finally { if (generation === generationRef.current) pendingRead.current.delete(id); }
     }, []);
@@ -261,6 +266,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         unreadCountStatus: belongsToAccount ? unreadCountStatus : 'loading',
         isLoading,
         error,
+        failedReadNoticeId: belongsToAccount ? failedReadNoticeId : null,
         hasMore,
         loadMoreError: belongsToAccount && loadMoreError,
         toastNotification: belongsToAccount ? toastNotification : null,
