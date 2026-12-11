@@ -565,16 +565,16 @@ function bookSearchExcerpt(book: SearchBookResult, query: string): string {
     const fallback = readerPassageExcerpt(plainText(summary), 120);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
-    const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
-    // Keep an ordinary summary when the visible card already explains the match.
-    if ([book.title, ...(book.genres ?? []).slice(0, 3), fallback].some(text => literal.test(text))) return fallback;
+    // Prefer a regular excerpt when the visible card already explains the match.
+    if ([book.title, ...(book.genres ?? []).slice(0, 3), fallback].some(text => searchMatchRanges(text, term).length)) return fallback;
     for (const value of [book.summary, book.description]) {
         if (typeof value !== 'string') continue;
         const text = plainText(value);
-        const match = literal.exec(text);
+        const [match] = searchMatchRanges(text, term);
         if (!match) continue;
-        const start = Math.max(0, match.index - 26);
-        const safeStart = /[\uDC00-\uDFFF]/.test(text.charAt(start)) ? start - 1 : start;
+        const start = Math.max(0, match.start - 26);
+        const safeStart = highlightSegments?.segment(text).containing(start)?.index
+            ?? (/[\uDC00-\uDFFF]/.test(text.charAt(start)) ? start - 1 : start);
         return `${safeStart ? '…' : ''}${readerPassageExcerpt(text.slice(safeStart).trimStart(), 120)}`;
     }
     return fallback;
@@ -582,13 +582,13 @@ function bookSearchExcerpt(book: SearchBookResult, query: string): string {
 
 const highlightSegments = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 
-function highlightBookSearchMatch(value: string, query: string) {
+function searchMatchRanges(value: string, query: string): Array<{ start: number; end: number }> {
     const term = query.trim();
-    if (term.length < 2 || term.length > 90) return value;
+    if (term.length < 2 || term.length > 90) return [];
     const fold = (text: string) => text.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
         .normalize('NFC').toLocaleLowerCase().replace(/ς/gu, 'σ');
     const needle = fold(term);
-    if (!needle) return value;
+    if (!needle) return [];
     const offsets: Array<{ start: number; end: number }> = [];
     let matchingText: string;
     if (/^[\x00-\x7f]+$/.test(value)) {
@@ -607,18 +607,26 @@ function highlightBookSearchMatch(value: string, query: string) {
         }
         matchingText = chunks.join('');
     }
-    const pieces: React.ReactNode[] = [];
-    let endOfPrevious = 0;
+    const matches: Array<{ start: number; end: number }> = [];
     for (let match = matchingText.indexOf(needle); match >= 0; match = matchingText.indexOf(needle, match + needle.length)) {
         const start = offsets[match]?.start ?? match;
         const end = offsets[match + needle.length - 1]?.end ?? match + needle.length;
-        if (start < endOfPrevious) continue;
-        if (start > endOfPrevious) pieces.push(value.slice(endOfPrevious, start));
-        pieces.push(<mark key={start} className="rounded-sm bg-accent/15 text-inherit">{value.slice(start, end)}</mark>);
-        endOfPrevious = end;
+        if (start >= (matches.at(-1)?.end ?? 0)) matches.push({ start, end });
     }
-    if (!pieces.length) return value;
-    if (endOfPrevious < value.length) pieces.push(value.slice(endOfPrevious));
+    return matches;
+}
+
+function highlightBookSearchMatch(value: string, query: string) {
+    const matches = searchMatchRanges(value, query);
+    if (!matches.length) return value;
+    const pieces: React.ReactNode[] = [];
+    let after = 0;
+    for (const { start, end } of matches) {
+        if (start > after) pieces.push(value.slice(after, start));
+        pieces.push(<mark key={start} className="rounded-sm bg-accent/15 text-inherit">{value.slice(start, end)}</mark>);
+        after = end;
+    }
+    if (after < value.length) pieces.push(value.slice(after));
     return pieces;
 }
 
@@ -688,12 +696,12 @@ function authorSearchExcerpt(author: SearchAuthorResult, query: string): string 
     const fallback = readerPassageExcerpt(bio, 100);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
-    const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
-    if (literal.test(author.name) || literal.test(fallback)) return fallback;
-    const match = literal.exec(bio);
+    if (searchMatchRanges(author.name, term).length || searchMatchRanges(fallback, term).length) return fallback;
+    const [match] = searchMatchRanges(bio, term);
     if (!match) return fallback;
-    const start = Math.max(0, match.index - Math.min(24, 100 - match[0].length));
-    const safeStart = /[\uDC00-\uDFFF]/.test(bio.charAt(start)) ? start - 1 : start;
+    const start = Math.max(0, match.start - Math.max(0, Math.min(24, 100 - (match.end - match.start))));
+    const safeStart = highlightSegments?.segment(bio).containing(start)?.index
+        ?? (/[\uDC00-\uDFFF]/.test(bio.charAt(start)) ? start - 1 : start);
     return `${safeStart ? '…' : ''}${readerPassageExcerpt(bio.slice(Math.max(0, safeStart)).trimStart(), 100)}`;
 }
 
