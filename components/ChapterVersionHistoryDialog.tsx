@@ -145,7 +145,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     };
     const saveCheckpoint = async (checkpointLabel: string, reviewed = false) => {
         if (!canModifyHistory || busy || isLoading || !checkpointLabel) return;
-        setBusy('checkpoint'); setError(''); setCheckpointReviewError('');
+        setBusy('checkpoint'); setError(''); setCheckpointReviewError(''); setNotice('');
         try {
             const revision = await api.createChapterCheckpoint(bookId, chapterId, checkpointLabel, expectedRevision);
             setRevisions(previous => [revision, ...previous.filter(item => item.id !== revision.id)].slice(0, CHECKPOINT_HISTORY_LIMIT));
