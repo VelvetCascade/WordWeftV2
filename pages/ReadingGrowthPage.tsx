@@ -428,7 +428,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
-                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3><p>{challenge.metric === 'minutes'
+                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3><p dir="auto">{challenge.metric === 'minutes'
                             ? 'Finish chapters to earn estimated reading minutes. WordWeft estimates from words in finished chapters, not time on the page.'
                             : challenge.description}</p>
                         <div className="wv-challenge-progress">
