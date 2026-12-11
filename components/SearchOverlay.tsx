@@ -39,6 +39,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const requestGateRef = useRef<ReturnType<typeof createLatestRequestGate> | null>(null);
     if (!requestGateRef.current) requestGateRef.current = createLatestRequestGate();
 
+    const shortQuery = queryDraft === null && query.trim().length === 1;
     const totalResults = books.length + authors.length;
     const suggestionsPending = isLoading || resultQuery !== query.trim();
     const selectedLabel = !suggestionsPending && selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
@@ -197,7 +198,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                         type="search"
                         enterKeyHint="search"
                         maxLength={QUICK_SEARCH_LIMIT}
-                        aria-describedby={pasteWarning ? 'quick-search-paste-warning' : undefined}
+                        aria-describedby={[pasteWarning ? 'quick-search-paste-warning' : '', shortQuery ? 'quick-query-length' : ''].filter(Boolean).join(' ') || undefined}
                         onPaste={event => {
                             const field = event.currentTarget;
                             const inserted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
@@ -237,6 +238,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                     </button>
                     <button type="submit" className="ww-overlay-submit" disabled={query.trim().length < 2}>Search</button>
                 </form>
+                {shortQuery && <p id="quick-query-length" role="status" className="px-4 text-sm text-text-body dark:text-dark-text-body">Enter at least two characters to search.</p>}
                 {pasteWarning && <p id="quick-search-paste-warning" role="status" className="px-4 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Quick Search accepts up to {QUICK_SEARCH_LIMIT} characters.</p>}
                 <p className="ww-search-scope">Quick suggestions: story titles and usernames. Full search also checks genres, tags, summaries and descriptions, plus people’s bios.</p>
                 <div className="ww-search-progress" role="status">{showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span>Searching…</span></>}</div>
