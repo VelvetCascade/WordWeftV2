@@ -34,6 +34,7 @@ interface NotificationsPageProps {
     onRetry: () => void;
 }
 
+const NOTIFICATION_QUERY_LIMIT = 200;
 const FILTER_TABS = [
     { key: 'ALL', label: 'All' },
     { key: 'UNREAD', label: 'Unread' },
@@ -150,14 +151,19 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const [view, setView] = useState(() => restoreNotificationView(viewerId));
     const currentView = view.userId === viewerId ? view : restoreNotificationView(viewerId);
     const { filter: activeFilter, query: searchQuery } = currentView;
+    const [pasteWarningViewer, setPasteWarningViewer] = useState<string | null>(null);
+    const pasteWarning = Boolean(viewerId) && pasteWarningViewer === viewerId;
     const [composingSearch, setComposingSearch] = useState<{ viewerId: string | undefined; text: string } | null>(null);
     const composingCurrentSearch = composingSearch?.viewerId === viewerId ? composingSearch : null;
     const setActiveFilter = (filter: string) => setView(previous => ({
         ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), filter,
     }));
-    const setSearchQuery = (query: string) => setView(previous => ({
-        ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), query,
-    }));
+    const setSearchQuery = (query: string) => {
+        setPasteWarningViewer(null);
+        setView(previous => ({
+            ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), query,
+        }));
+    };
     useEffect(() => {
         if (view.userId !== viewerId) {
             setComposingSearch(null);
@@ -398,8 +404,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                 {error && (!loadMoreError || error !== 'Notifications could not be loaded. Please try again.') && (
                     <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
-                        <span>{error}</span>
-                        <button type="button" onClick={event => {
+                        <span id="notification-request-error" dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{error}</span>
+                        <button type="button" aria-describedby="notification-request-error" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) notificationSearch.current?.focus();
                             if (retrySingleRead) onMarkRead(retrySingleRead);
                             else if (retryAllRead) onMarkAllRead();
@@ -411,7 +417,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 <div className="ww-notification-workspace"><div className="ww-notification-filters">
                 {/* Filter Tabs */}
                 <div role="tablist" aria-label="Notification filters" aria-orientation={verticalFilters ? 'vertical' : 'horizontal'} onKeyDown={event => {
-                    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                    if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+                        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                     // Only arrows along the tablist axis switch filters. On phones, leave Up/Down for page scrolling.
                     const arrows = verticalFilters ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
                     if (event.key !== 'Home' && event.key !== 'End' && !arrows.includes(event.key)) return;
@@ -419,7 +426,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     const index = items.indexOf(event.target as HTMLButtonElement);
                     if (index < 0) return;
                     event.preventDefault();
-                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                    const rtl = !verticalFilters && getComputedStyle(event.currentTarget).direction === 'rtl';
+                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+                        : (index + (event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1) * (rtl ? -1 : 1) + items.length) % items.length;
                     items[next]?.click(); items[next]?.focus();
                 }} className="ww-notification-tabs flex gap-1 mb-4 bg-white dark:bg-dark-surface rounded-xl p-1 border border-gray-200 dark:border-dark-border shadow-sm overflow-x-auto scrollbar-hide">
                     {FILTER_TABS.map(tab => (
@@ -440,10 +449,20 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 {/* Search */}
                 <div className="ww-notification-search-row mb-4 flex items-center gap-2" role="search" aria-label="Find a notification">
                     <input
-                        type="text" dir="auto"
+                        type="text" dir="auto" maxLength={NOTIFICATION_QUERY_LIMIT}
                         value={composingCurrentSearch?.text ?? searchQuery}
+                        onPaste={event => {
+                            const input = event.currentTarget;
+                            const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                            const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
+                            if (input.value.length - selected + pasted.length > NOTIFICATION_QUERY_LIMIT) {
+                                event.preventDefault();
+                                setPasteWarningViewer(viewerId ?? null);
+                            }
+                        }}
                         onCompositionStart={event => setComposingSearch({ viewerId, text: event.currentTarget.value })}
                         onCompositionEnd={event => {
+                            if (!composingCurrentSearch) return;
                             setComposingSearch(null);
                             setSearchQuery(event.currentTarget.value);
                         }}
@@ -469,16 +488,20 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         aria-keyshortcuts={searchQuery ? normalizedSearch && filtered.length ? 'Escape Enter' : 'Escape' : undefined}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
-                        aria-describedby={[hasMore && 'notification-search-loaded-help', normalizedSearch && filtered.length > 0 && 'notification-search-keyboard-help'].filter(Boolean).join(' ') || undefined}
+                        aria-describedby={[hasMore && 'notification-search-loaded-help', normalizedSearch && filtered.length > 0 && 'notification-search-keyboard-help', pasteWarning && 'notification-search-paste-limit'].filter(Boolean).join(' ') || undefined}
                         ref={notificationSearch}
                         className="min-w-0 flex-1 px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
                     />
-                    {searchQuery && !composingCurrentSearch && <button type="button" className="ww-notification-clear-search shrink-0" onClick={() => {
+                    {(composingCurrentSearch?.text ?? searchQuery) && <button type="button" className="ww-notification-clear-search shrink-0" onClick={() => {
+                        setComposingSearch(null);
                         setSearchQuery('');
                         notificationSearch.current?.focus();
                     }}>Clear search</button>}
                 </div>
-                {hasMore && <p id="notification-search-loaded-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Search checks the notifications loaded here. Load older activity from All to search further back.</p>}
+                {pasteWarning && <p id="notification-search-paste-limit" className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Notification search supports up to {NOTIFICATION_QUERY_LIMIT.toLocaleString()} characters.</p>}
+                {hasMore && <p id="notification-search-loaded-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Search checks the notifications loaded here. {canLoadMoreInView
+                    ? 'Load older notifications below to search further back.'
+                    : 'Open All to load and search older activity.'}</p>}
 
                 {normalizedSearch && filtered.length > 0 && <p id="notification-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Press Enter in search to go to the first match.</p>}
                 </div>
@@ -500,12 +523,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p role="status" className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
+                                {unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? !normalizedSearch && activeFilter !== 'ALL' ? `No ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label.toLocaleLowerCase() || 'matching'} notifications in the latest activity` : 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
                             </p>
-                            <p className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
+                            <p id={unreadListIncomplete ? "notification-unread-refresh-context" : undefined} className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
                                 {unreadListIncomplete ? 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
                             </p>
-                            {unreadListIncomplete && <button type="button" className="ww-notification-clear-search" onClick={event => {
+                            {unreadListIncomplete && <button type="button" className="ww-notification-clear-search" aria-describedby="notification-unread-refresh-context" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardLoad.current = {
                                     previousIds: new Set(filtered.map(notice => notice.id)), trigger: event.currentTarget,
                                     filter: activeFilter, query: searchQuery,
