@@ -113,7 +113,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const summary: Partial<WriterAnalytics['summary']> = analytics.summary ?? {};
     const readerCount = isAnalyticsCount(summary.uniqueReaders) ? summary.uniqueReaders : null;
-    const completionNote = readerCount === null ? 'Reader count unavailable.'
+    const completedCountDisagrees = readerCount !== null && isAnalyticsCount(summary.completedReaders) && summary.completedReaders > readerCount;
+    const returningCountDisagrees = readerCount !== null && isAnalyticsCount(summary.returningReaders) && summary.returningReaders > readerCount;
+    const completionNote = completedCountDisagrees ? 'Completed-reader count exceeds the reader total.' : readerCount === null ? 'Reader count unavailable.'
         : readerCount === 0 ? 'No recorded readers to calculate a completion rate.'
         : isAnalyticsCount(summary.completedReaders)
             ? `${summary.completedReaders.toLocaleString()} distinct readers reached 90% of a story`
@@ -376,8 +378,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return labels;
     }, [ownedBooks, storyOptions]);
 
-    const hasReleasedChapters = ownedBooks?.some(book => (!selectedBookId || book.id === selectedBookId)
-        && book.publicationStatus === 'published' && book.chapters.some(chapter => chapter.status === 'published'));
+    const storiesInScope = ownedBooks?.filter(book => !selectedBookId || book.id === selectedBookId) ?? [];
+    const hasReleasedChapters = storiesInScope.some(book => book.publicationStatus === 'published'
+        && Array.isArray(book.chapters) && book.chapters.some(chapter => chapter.status === 'published'));
+    const releaseStatusKnown = storiesInScope.length > 0 && storiesInScope.every(book => book.publicationStatus === 'draft'
+        || (book.publicationStatus === 'published' && Array.isArray(book.chapters)
+            && book.chapters.every(chapter => chapter.status === 'published' || chapter.status === 'draft' || chapter.status === 'scheduled')));
     const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
     const allStoriesParams = new URLSearchParams(window.location.search);
     allStoriesParams.delete('book');
@@ -483,8 +489,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     <section className="ww-analytics-summary" aria-label="Analytics summary">
                         <MetricCard label="Unique readers" value={analyticsCountLabel(summary.uniqueReaders)} note="distinct readers in the last 400 days, plus saved progress" />
                         <MetricCard label="Chapter views" value={analyticsCountLabel(summary.views)} note="all-time chapter opens" />
-                        <MetricCard label="Completion" value={readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.completionRate) ? displayCompletion(summary.completionRate) : 'Unavailable'} note={completionNote} />
-                        <MetricCard label="Returning readers" value={analyticsCountLabel(summary.returningReaders)} note="reached two or more chapters" />
+                        <MetricCard label="Completion" value={completedCountDisagrees ? 'Unavailable' : readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.completionRate) ? displayCompletion(summary.completionRate) : 'Unavailable'} note={completionNote} />
+                        <MetricCard label="Returning readers" value={returningCountDisagrees ? 'Unavailable' : analyticsCountLabel(summary.returningReaders)} note={returningCountDisagrees ? 'Returning-reader count exceeds the reader total.' : 'reached two or more chapters'} />
                     </section>
 
                     <p className="text-sm mb-6">Chapter views are all-time chapter opens, including repeat visits. Reader counts combine recorded activity in the last 400 days with saved reading progress; they do not identify people. Completion means saved progress reached at least 90% of a story; Finished uses the same threshold for a chapter. The trend below covers only the last 14 days.</p>
@@ -577,7 +583,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                             {chapterFunnel.map(row => {
                                                 const hasNumber = isAnalyticsCount(row.chapterNumber) && row.chapterNumber > 0;
                                                 const title = (typeof row.title === 'string' ? row.title.trim() : '') || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
-                                                const ownedTitle = ownedBooks?.find(book => book.id === row.bookId)?.title;
+                                                const ownedStory = ownedBooks?.find(book => book.id === row.bookId);
+                                                const ownedTitle = ownedStory?.title;
+                                                const ownedChapters = Array.isArray(ownedStory?.chapters) ? ownedStory.chapters : [];
+                                                const knownPosition = ownedChapters.findIndex(chapter => chapter.id === row.chapterId);
+                                                const hasUnmeasuredLaterRelease = knownPosition >= 0
+                                                    && ownedChapters.slice(knownPosition + 1).some(chapter => chapter.status === 'published');
                                                 const storyTitle = storyOptions.find(story => story.bookId === row.bookId)?.title
                                                     || (typeof ownedTitle === 'string' && ownedTitle.trim()) || 'Story unavailable';
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
@@ -587,7 +598,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? 'No next chapter' : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : 'No next chapter') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
@@ -596,7 +607,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                 </ChapterFunnelScroll>
                             ) : <p className="ww-analytics-honest-empty">{hasReleasedChapters
                                 ? 'No chapter journey data yet. Check back after readers open a chapter.'
-                                : 'Publish a chapter to see its reader journey.'}</p>}
+                                : releaseStatusKnown ? 'Publish a chapter to see its reader journey.'
+                                    : 'No reader journey data could be shown. Check the story’s release status in Studio.'}</p>}
                             {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">Finished isn’t calculated when no recorded readers reached the chapter. {funnelIncomplete ? ' Next-chapter comparisons are unavailable until the full chapter list loads.' : ' Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%.'}</p>}
                         </section>
 
