@@ -83,6 +83,7 @@ const listCardGenreNames = (genres: Book['genres']) =>
 
 const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onClick }) => {
   const rawRating: unknown = book.rating;
+  const reviewCount = browseCount(book.reviewsCount);
   const numericRating = typeof rawRating === 'number' ? rawRating : typeof rawRating === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(rawRating) ? Number(rawRating) : NaN;
   const rating = Number.isFinite(numericRating) && numericRating >= 1 && numericRating <= 5 ? numericRating : null;
   return (
@@ -100,14 +101,14 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{publicBookTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
-        {book.reviewsCount === 0 ? <span>{rating !== null ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
+        {reviewCount === 0 ? <span>{rating !== null ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
           {rating !== null && <>
             <StarIcon className="w-4 h-4 text-amber-600 mr-1" aria-hidden="true" />
             <span><span aria-hidden="true">{rating.toLocaleString()} / {(5).toLocaleString()}</span><span className="sr-only">Rated {rating.toLocaleString()} out of {(5).toLocaleString()}</span></span>
-            {book.reviewsCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}
+            {reviewCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}
           </>}
-          {rating === null && <><span>Rating unavailable</span>{book.reviewsCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}</>}
-          {book.reviewsCount > 0 && <span>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</span>}
+          {rating === null && <><span>Rating unavailable</span>{reviewCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}</>}
+          {reviewCount > 0 && <span>{reviewCount.toLocaleString()} {reviewCount === 1 ? 'review' : 'reviews'}</span>}
         </>}
       </div>
       <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].map(value => typeof value === "string" ? plainText(value) : "").find(Boolean) || "No synopsis available."}</p>
@@ -534,7 +535,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     if (composingLibrarySearch.current || composingLibraryEnter.current) return;
     const query = libraryQuery.trim();
     if (!meetsMinimumSearchLength(query) || query.length > 200) {
-      setLibrarySearchError(!meetsMinimumSearchLength(query) ? 'Enter at least two characters to search.' : 'Use 200 characters or fewer to search.');
+      setLibrarySearchError(!meetsMinimumSearchLength(query) ? 'Enter at least two characters to search.' : `Use ${(200).toLocaleString()} characters or fewer to search.`);
       librarySearchInput.current?.focus();
       return;
     }
@@ -628,7 +629,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 const end = input.selectionEnd ?? start;
                 if (input.value.length - (end - start) + text.length > 200) {
                   event.preventDefault();
-                  setLibrarySearchError('Nothing was pasted. Use 200 characters or fewer to search.');
+                  setLibrarySearchError(`Nothing was pasted. Use ${(200).toLocaleString()} characters or fewer to search.`);
                 } else if (text !== raw) {
                   event.preventDefault();
                   input.setRangeText(text, start, end, 'end');
@@ -709,12 +710,15 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
             <div className="flex items-center gap-2 bg-gray-100 dark:bg-dark-surface-alt p-1 rounded-lg">
               {!isLoading && !loadError && <span className="hidden sm:inline px-2 text-xs text-gray-500">{storyCountLabel}</span>}
-              <button type="button" aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')} className={`p-2 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface shadow-sm' : 'text-gray-500'}`}>
-                <Squares2X2Icon className="w-5 h-5" />
+              <div role="group" aria-label="Story layout" className="flex items-center gap-2">
+                <span aria-hidden="true" className="px-1 text-xs font-medium text-text-body dark:text-dark-text-body">View</span>
+              <button type="button" aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface shadow-sm' : 'text-gray-500'}`}>
+                <Squares2X2Icon className="w-5 h-5" aria-hidden="true" />
               </button>
-              <button type="button" aria-label="List view" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')} className={`p-2 rounded-md transition-colors ${viewMode === 'list' ? 'bg-white dark:bg-dark-surface shadow-sm' : 'text-gray-500'}`}>
-                <Bars3Icon className="w-5 h-5" />
+              <button type="button" aria-label="List view" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${viewMode === 'list' ? 'bg-white dark:bg-dark-surface shadow-sm' : 'text-gray-500'}`}>
+                <Bars3Icon className="w-5 h-5" aria-hidden="true" />
               </button>
+              </div>
             </div>
           </div>
           {selectedGenres.length > 0 && (
@@ -778,7 +782,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         ) : (
           <div ref={catalogResults} className="flex flex-col gap-6">
             {books.map(book => (
-              <BookListItem key={book.id} book={book} onClick={() => navigatePath(`/book/${book.id}`)} />
+              <BookListItem key={book.id} book={book} onClick={() => navigatePath(`/book/${encodeURIComponent(book.id)}`)} />
             ))}
           </div>
         )}
