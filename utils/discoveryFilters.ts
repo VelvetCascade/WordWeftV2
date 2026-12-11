@@ -1,3 +1,11 @@
+const searchSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+export const meetsMinimumSearchLength = (value: string) => {
+    const text = value.trim();
+    const characters = searchSegmenter ? searchSegmenter.segment(text) : text;
+    const iterator = characters[Symbol.iterator]();
+    return !iterator.next().done && !iterator.next().done;
+};
+
 export interface AvailableGenre { name: string; bookCount: number; readCount: number }
 const normalize = (value: string) => value.trim().toLocaleLowerCase();
 
