@@ -1,3 +1,4 @@
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { plainText, publicBookTitle } from '../seo/metadata.mjs';
 import { useReleaseClock } from '../hooks/useReleaseClock';
@@ -293,6 +294,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const postedDate = formatReviewDate(review.date, true);
     const [isReplySending, setIsReplySending] = useState(false);
     const [replyError, setReplyError] = useState('');
+    const [replyErrorDetail, setReplyErrorDetail] = useState('');
     const replyInFlight = useRef(false);
     const replyTrigger = useRef<HTMLButtonElement>(null);
     const [replyPosted, setReplyPosted] = useState(false);
@@ -316,6 +318,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
         replyInFlight.current = true;
         setIsReplySending(true);
         setReplyError('');
+        setReplyErrorDetail('');
         try {
             await onReply(review.id, replyContent);
             if (submitTrigger && document.activeElement === submitTrigger) restoreReplyFocus.current = submitTrigger;
@@ -325,6 +328,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
             setAreRepliesExpanded(true);
             rememberExpanded(review.id, true);
         } catch (failure) {
+            setReplyErrorDetail(failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408 ? failure.message.trim() : '');
             setReplyError(failure instanceof ReviewReplyNotConfirmed
                 ? 'WordWeft didn’t confirm this reply. Your draft is still here. Check the thread before trying again.'
                 : 'Your reply could not be posted. Please try again.');
@@ -418,7 +422,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                         rows={2}
                                         autoFocus
                                     />
-                                    {replyError && <p id={`${repliesId}-reply-error`} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{replyError}</p>}
+                                    {replyError && <p id={`${repliesId}-reply-error`} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300 [overflow-wrap:anywhere]">{replyError}{replyErrorDetail && <span dir="auto" className="mt-1 block text-start">{replyErrorDetail}</span>}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
                                         <button type="button" disabled={isReplySending} onClick={event => {
                                             if (event.detail === 0 && document.activeElement === event.currentTarget) replyTrigger.current?.focus();
@@ -527,10 +531,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const savedReleaseDate = book?.nextScheduledReleaseAt;
     const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
     const releaseValue = typeof savedReleaseDate === 'string' ? savedReleaseDate.trim() : '';
-    const releaseDay = /^\d{4}-\d{2}-\d{2}$/.test(releaseValue) ? new Date(`${releaseValue}T00:00:00Z`) : null;
-    const releaseCalendarDate = releaseDay && Number.isFinite(releaseDay.getTime())
-        && releaseDay.toISOString().slice(0, 10) === releaseValue ? releaseDay : null;
-    const nextReleaseTime = !releaseDay && releaseValue ? Date.parse(releaseValue) : NaN;
+    const floatingRelease = /^\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/.test(releaseValue);
+    const dateOnlyRelease = /^\d{4}-\d{2}-\d{2}$/.test(releaseValue);
+    const releaseDayKey = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/.exec(releaseValue)?.[0];
+    const releaseDay = releaseDayKey ? new Date(`${releaseDayKey}T00:00:00Z`) : null;
+    const validReleaseDay = !releaseDay || (Number.isFinite(releaseDay.getTime()) && releaseDay.toISOString().slice(0, 10) === releaseDayKey);
+    const releaseCalendarDate = (dateOnlyRelease || floatingRelease) && validReleaseDay ? releaseDay : null;
+    const nextReleaseTime = !dateOnlyRelease && !floatingRelease && validReleaseDay && releaseValue ? Date.parse(releaseValue) : NaN;
     const releaseDateUnavailable = hasReleaseAnnouncement && !releaseCalendarDate && !Number.isFinite(nextReleaseTime);
     const releaseClock = useReleaseClock(nextReleaseTime);
     const releaseUpcoming = nextReleaseTime > releaseClock;
@@ -1356,7 +1363,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }
 
     const storyDisplayTitle = decodeLegacyStoryText(publicBookTitle(book));
-    const contentNote = typeof book.customDisclaimer === 'string' && book.customDisclaimer.trim() ? book.customDisclaimer : null;
+    const rawContentNote = typeof book.customDisclaimer === 'string' ? book.customDisclaimer.trim() : '';
+    const contentNote = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawContentNote)
+        ? manuscriptPlainText(rawContentNote) : decodeLegacyStoryText(rawContentNote);
     const storyWarningLabels = [...new Set((book.contentWarnings ?? []).map(displayContentWarning))];
     const tagKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
     const shownTagKeys = new Set(book.genres.map(tagKey));
@@ -1558,7 +1567,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         </dl>
                         <p className="ww-story-publication-meta">{releasedChapterLabel} · {readingStatusLabel}{hasUnknownReleaseStatus && ' · Some chapter release statuses are unavailable'}</p>
                         {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{!releaseUpcoming && 'Scheduled for '}<time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>{!releaseUpcoming && ' · This time has passed.'}</strong><small>{releaseUpcoming ? (storyAuthorName ? <>Scheduled by <bdi dir="auto">{storyAuthorName}</bdi></> : 'Scheduled chapter release') : 'You can check whether a new chapter has been released.'}</small></div>}
-                        {releaseCalendarDate && <div className="ww-next-release" role="status"><span>Next chapter announced</span><strong><time dateTime={releaseValue}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time></strong><small>No release time was provided.</small></div>}
+                        {releaseCalendarDate && <div className="ww-next-release" role="status"><span>Next chapter announced</span><strong><time dateTime={releaseDayKey}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time></strong><small>{floatingRelease ? 'Release time zone unavailable.' : 'No release time was provided.'}</small></div>}
                         {releaseDateUnavailable && <div className="ww-next-release" role="status"><span>Scheduled release</span><strong>Release date unavailable.</strong><small>You can still check for a new chapter.</small></div>}
                         {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || releaseCalendarDate || releaseDateUnavailable || currentReleaseCheck) && <div className="mb-4">
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} aria-busy={currentReleaseCheck === 'pending' || undefined} aria-describedby="story-release-check-status" onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
@@ -1648,11 +1657,17 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         aria-describedby={[hasAvailableChapterMatch && 'story-chapter-search-keyboard-help', chapterSearchPasteWarning && 'story-chapter-search-paste-limit'].filter(Boolean).join(' ') || undefined}
                                         onPaste={event => {
                                             const field = event.currentTarget;
-                                            const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                                            const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                                            if (field.value.length - selected + text.length > chapterSearchLimit) {
-                                                event.preventDefault();
-                                                setChapterSearchPasteWarning(true);
+                                            const raw = event.clipboardData.getData('text/plain');
+                                            const text = raw.replace(/[\r\n]+/g, ' ');
+                                            const start = field.selectionStart ?? field.value.length;
+                                            const end = field.selectionEnd ?? start;
+                                            const tooLong = field.value.length - (end - start) + text.length > chapterSearchLimit;
+                                            if (tooLong || raw !== text) event.preventDefault();
+                                            setChapterSearchPasteWarning(tooLong);
+                                            if (!tooLong && raw !== text) {
+                                                field.setRangeText(text, start, end, 'end');
+                                                if (chapterSearchComposing.current) setComposingChapterSearch(field.value);
+                                                else setChapterSearch(field.value);
                                             }
                                         }}
                                         onKeyDown={event => {
@@ -1761,7 +1776,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 }}>Retry missing reviews</button>
                             </div>}
                             {!reviewsLoading && !reviewsError && allReviews.length === 0 && (
-                                <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">{typeof book.reviewsCount === 'number' && Number.isSafeInteger(book.reviewsCount) && book.reviewsCount > 0
+                                <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">{(readStoryCounter(book.reviewsCount) ?? 0) > 0
                                     ? 'No reviews are available to read right now, though the story summary lists reviews.'
                                     : 'No reviews yet. Be the first to share what you thought of this story.'}</p>
                             )}
