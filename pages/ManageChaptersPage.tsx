@@ -28,6 +28,8 @@ interface ManageChaptersPageProps {
     onUserUpdate: (user: User) => void;
 }
 
+const foldGenreSearch = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+
 type Tab = 'chapters' | 'characters' | 'scenes' | 'notes' | 'bible';
 const chapterFilters = ['all', 'draft', 'published', 'scheduled'] as const;
 type ChapterFilter = typeof chapterFilters[number];
@@ -226,8 +228,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     if (!isOpen) return null;
 
-    const genreQuery = genreSearch.trim().toLowerCase();
-    const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreQuery));
+    const genreQuery = foldGenreSearch(genreSearch);
+    const filteredGenres = allGenres.filter(genre => foldGenreSearch(genre).includes(genreQuery));
 
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving && !isCoverUploading) requestClose(); }}>
