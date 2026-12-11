@@ -25,6 +25,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const resetInFlight = useRef(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [capsLockField, setCapsLockField] = useState<'new' | 'confirm' | null>(null);
+    const checkCapsLock = (field: 'new' | 'confirm') => (event: React.KeyboardEvent<HTMLInputElement>) =>
+        setCapsLockField(event.getModifierState('CapsLock') ? field : null);
     const newPasswordInput = useRef<HTMLInputElement>(null);
     const confirmPasswordInput = useRef<HTMLInputElement>(null);
     const resetConfirmationRef = useRef<HTMLHeadingElement>(null);
@@ -158,6 +161,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             type={showNewPassword ? "text" : "password"}
                                             autoComplete="new-password"
                                             id="newPassword"
+                                            onKeyDown={checkCapsLock('new')}
+                                            onKeyUp={checkCapsLock('new')}
+                                            onBlur={() => setCapsLockField(null)}
                                             ref={newPasswordInput}
                                             disabled={isLoading}
                                             placeholder="Create a new password"
@@ -166,7 +172,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             value={newPassword}
                                             onChange={e => { setNewPassword(e.target.value); if (requirementsError && validatePassword(e.target.value)) setError(null); }}
                                             aria-invalid={requirementsError || undefined}
-                                            aria-describedby={requirementsError ? "ww-reset-requirements-error ww-reset-requirements" : "ww-reset-requirements"}
+                                            aria-describedby={[requirementsError ? "ww-reset-requirements-error" : '', 'ww-reset-requirements', capsLockField === 'new' ? 'ww-new-password-caps' : ''].filter(Boolean).join(' ')}
                                         />
                                         <button
                                             type="button"
@@ -178,6 +184,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             {showNewPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
+                                    {capsLockField === 'new' && <p id="ww-new-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                     {requirementsError && <p id="ww-reset-requirements-error" role="alert" className="mt-2 text-xs font-semibold text-danger">{PASSWORD_REQUIREMENTS}</p>}
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
                                         <h3 className="mb-2 text-sm font-semibold">Password requirements</h3>
@@ -206,6 +213,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             type={showConfirmPassword ? "text" : "password"}
                                             autoComplete="new-password"
                                             id="confirmPassword"
+                                            onKeyDown={checkCapsLock('confirm')}
+                                            onKeyUp={checkCapsLock('confirm')}
+                                            onBlur={() => setCapsLockField(null)}
                                             ref={confirmPasswordInput}
                                             disabled={isLoading}
                                             placeholder="Re-enter your new password"
@@ -214,7 +224,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             value={confirmPassword}
                                             onChange={e => setConfirmPassword(e.target.value)}
                                             aria-invalid={mismatch || undefined}
-                                            aria-describedby={mismatch ? 'ww-reset-error' : undefined}
+                                            aria-describedby={[mismatch ? 'ww-reset-error' : '', capsLockField === 'confirm' ? 'ww-confirm-password-caps' : ''].filter(Boolean).join(' ') || undefined}
                                         />
                                         <button
                                             type="button"
@@ -228,6 +238,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                     </div>
                                 </div>
 
+                                {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                 {visibleError && <p id="ww-reset-error" role="alert" className="text-center text-xs text-danger font-sans pt-2 leading-tight">{visibleError}</p>}
 
 
