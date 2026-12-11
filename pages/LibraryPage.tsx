@@ -67,9 +67,10 @@ function readLibraryEntry(user: User): LibraryEntryState | null {
     };
 }
 
-const isMatureBook = (book: LibraryBook | Book) => (
-    !!(book.isMature || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21')
-);
+const isMatureBook = (book: LibraryBook | Book) => {
+    const flag: unknown = book.isMature;
+    return (flag !== 'false' && Boolean(flag)) || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21';
+};
 
 const isUnavailableSavedDraft = (book: LibraryBook, viewerId: string) =>
     book.publicationStatus === 'draft' && book.author?.id !== viewerId;
@@ -77,7 +78,7 @@ const isUnavailableSavedDraft = (book: LibraryBook, viewerId: string) =>
 // The service rounds overall progress down to a whole percent. A long story
 // can have a real reading place before that aggregate reaches 1%.
 const hasStartedReleasedChapter = (book: LibraryBook, progress?: BookProgress) =>
-    book.chapters.some(chapter => chapter.status === 'published' && (progress?.chapters?.[chapter.id]?.progress ?? 0) > 0);
+    book.chapters.some(chapter => chapter.status === 'published' && (knownChapterProgress(progress?.chapters?.[chapter.id]?.progress) ?? 0) > 0);
 const knownLibraryTimestamp = (value: unknown): number => {
     if (typeof value !== 'string' || !value.trim()) return NaN;
     const raw = value.trim();
@@ -87,7 +88,7 @@ const knownLibraryTimestamp = (value: unknown): number => {
         if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== calendarDay) return NaN;
         if (raw === calendarDay) return midnight.getTime() <= Date.now() + 60_000 ? midnight.getTime() : NaN;
     }
-    const parsed = readingTimestamp(raw.replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:\d{2})/, '$1T'));
+    const parsed = readingTimestamp(raw.replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:\d{2})/, '$1T').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
     return Number.isFinite(parsed) && parsed <= Date.now() + 60_000 ? parsed : NaN;
 };
 const knownLibraryReadTime = knownLibraryTimestamp;
@@ -174,6 +175,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [isProgressLoading, setIsProgressLoading] = useState(true);
     const [query, setQuery] = useState(entry?.query ?? '');
     const [composingQuery, setComposingQuery] = useState<string | null>(null);
+    const bookSearchComposing = React.useRef(false);
+    const librarySearchLimit = 200;
+    const [librarySearchPasteWarning, setLibrarySearchPasteWarning] = useState(false);
     const bookSearchInputRef = React.useRef<HTMLInputElement>(null);
     const [sort, setSort] = useState<LibrarySort>(entry?.sort ?? 'recent');
     const [visibleBookCount, setVisibleBookCount] = useState(entry?.visibleCount ?? LIBRARY_BATCH_SIZE);
@@ -435,7 +439,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     }, [actionStatus, isCreateShelfOpen]);
 
     const matureContentAllowed = useMemo(() => {
-        if (!user.allowMatureContent) return false;
+        if (user.allowMatureContent !== true) return false;
         if (!user.dateOfBirth) return true;
         const birthday = new Date(user.dateOfBirth);
         const now = new Date();
@@ -443,6 +447,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (now < new Date(now.getFullYear(), birthday.getMonth(), birthday.getDate())) age--;
         return age >= 18;
     }, [user.allowMatureContent, user.dateOfBirth]);
+    const hasHiddenMatureStories = !matureContentAllowed && user.library.some(shelf =>
+        shelf.id !== '1' && shelf.name !== 'My List' && shelf.books.some(isMatureBook));
 
     useEffect(() => {
         let active = true;
@@ -451,6 +457,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         api.getAllReadingProgress(user.id)
             .then(progress => {
                 if (!active) return;
+                if (!progress || typeof progress !== 'object' || Array.isArray(progress)) {
+                    throw new Error('WordWeft couldn’t read your saved reading progress.');
+                }
                 setAllProgress(progress);
                 if (loadAttempt === 0 && !viewChosen.current) {
                     const savedBooks = new Map(user.library
@@ -782,13 +791,37 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         statusTabs.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
                     }
                 }}>Dismiss</button></div>}
-                <nav ref={statusTabs} className="ww-library-status-tabs" aria-label="Reading status">{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true">{view.id === 'all' ? view.count.toLocaleString() : loadError ? '–' : isProgressLoading ? '…' : view.count.toLocaleString()}</span><span className="sr-only">{view.id !== 'all' && loadError ? 'Story count unavailable' : view.id !== 'all' && isProgressLoading ? 'Checking story count' : `${view.count.toLocaleString()} ${view.count === 1 ? 'story' : 'stories'}`}</span></span></button>)}</nav>
-                <div className="ww-library-tools-v2"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={bookSearchInputRef} value={composingQuery ?? query} onCompositionStart={event => setComposingQuery(event.currentTarget.value)} onCompositionEnd={event => {
+                {hasHiddenMatureStories && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">Some saved stories are hidden by your reading preferences. <a href="/edit-profile?section=preferences" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Review reading preferences</a></p>}
+                <nav ref={statusTabs} className="ww-library-status-tabs" aria-label="Reading status" onKeyDown={event => {
+                    if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+                    const index = buttons.indexOf(event.target as HTMLButtonElement);
+                    if (index < 0) return;
+                    const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+                        : event.key === 'ArrowRight' ? (index + direction + buttons.length) % buttons.length
+                        : event.key === 'ArrowLeft' ? (index - direction + buttons.length) % buttons.length : -1;
+                    if (next < 0) return;
+                    event.preventDefault();
+                    buttons[next].focus();
+                }}>{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true">{view.id === 'all' ? view.count.toLocaleString() : loadError ? '–' : isProgressLoading ? '…' : view.count.toLocaleString()}</span><span className="sr-only">{view.id !== 'all' && loadError ? 'Story count unavailable' : view.id !== 'all' && isProgressLoading ? 'Checking story count' : `${view.count.toLocaleString()} ${view.count === 1 ? 'story' : 'stories'}`}</span></span></button>)}</nav>
+                <div className="ww-library-tools-v2"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={bookSearchInputRef} value={composingQuery ?? query} maxLength={librarySearchLimit} onPaste={event => {
+                    const field = event.currentTarget;
+                    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                    const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                    if (field.value.length - selected + pasted.length > librarySearchLimit) {
+                        event.preventDefault();
+                        setLibrarySearchPasteWarning(true);
+                    }
+                }} onCompositionStart={event => { bookSearchComposing.current = true; setComposingQuery(event.currentTarget.value); }} onCompositionEnd={event => {
+                    if (!bookSearchComposing.current) { event.currentTarget.value = query; return; }
+                    bookSearchComposing.current = false;
                     setQuery(event.currentTarget.value);
                     setComposingQuery(null);
                 }} onChange={event => {
-                    if (composingQuery !== null) setComposingQuery(event.currentTarget.value);
-                    else setQuery(event.currentTarget.value);
+                    setLibrarySearchPasteWarning(false);
+                    if (bookSearchComposing.current) setComposingQuery(event.currentTarget.value);
+                    else if (!(event.nativeEvent as InputEvent).isComposing) setQuery(event.currentTarget.value);
                 }} onKeyDown={event => {
                     if ((event.key === 'Enter' || event.key === 'ArrowDown') && query.trim() && composingQuery === null && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                         const first = libraryBookListRef.current?.querySelector<HTMLAnchorElement>('a[data-library-story]');
@@ -803,12 +836,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
                     setQuery('');
-                }} aria-describedby={[hasSearchQuery && 'library-story-search-scope', query.trim() && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id)) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search your library" aria-label="Search your library" />
-                    {query && composingQuery === null && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
+                }} aria-describedby={[librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', query.trim() && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id)) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search your library" aria-label="Search your library" />
+                    {(composingQuery ?? query) && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
+                        bookSearchComposing.current = false;
+                        setLibrarySearchPasteWarning(false);
+                        setComposingQuery(null);
                         setQuery('');
                         bookSearchInputRef.current?.focus();
                     }}><XMarkIcon className="h-4 w-4" aria-hidden="true" /></button>}
                 </div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={progressSortUnavailable ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : isProgressLoading ? "Reading progress (loading…)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
+                {librarySearchPasteWarning && <p id="library-search-paste-warning" role="status" className="mb-3 text-sm">Nothing was pasted. Library search supports up to {librarySearchLimit.toLocaleString()} characters.</p>}
                 {hasSearchQuery && <p id="library-story-search-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
                     Searching {activeShelf.id === 'all' ? 'all shelves' : <>the shelf <bdi dir="auto">{activeShelf.name}</bdi></>} · {searchViewLabel[activeView]} view
                 </p>}
