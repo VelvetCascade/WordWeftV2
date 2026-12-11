@@ -228,6 +228,23 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     };
 
     const nudgeCrop = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if ((event.key === 'PageUp' || event.key === 'PageDown') && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            event.preventDefault();
+            const delta = (event.key === 'PageUp' ? 1 : -1) * (event.shiftKey ? 32 : 12);
+            setCrop(previous => {
+                if (previous.w <= 0 || previous.h <= 0 || dispW <= 0 || dispH <= 0) return previous;
+                const minScale = Math.min(1, Math.max(MIN_CROP_PX / previous.w, MIN_CROP_PX / previous.h));
+                const maxScale = Math.min(dispW / previous.w, dispH / previous.h);
+                const scale = Math.min(maxScale, Math.max(minScale, 1 + delta / Math.max(previous.w, previous.h)));
+                const w = previous.w * scale, h = previous.h * scale;
+                return {
+                    x: Math.max(0, Math.min(dispW - w, previous.x + (previous.w - w) / 2)),
+                    y: Math.max(0, Math.min(dispH - h, previous.y + (previous.h - h) / 2)),
+                    w, h,
+                };
+            });
+            return;
+        }
         const step = event.shiftKey ? 16 : 4;
         const dx = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
         const dy = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
@@ -797,7 +814,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
                                 {/* Crop border */}
                                 <div tabIndex={0} role="group" aria-label="Crop position" aria-describedby={cropHelpId}
-                                    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                                    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown"
                                     onKeyDown={nudgeCrop}
                                     className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-white"
                                     style={{
@@ -866,7 +883,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                             <p className="crop-tip-heading">Tips</p>
                             <div className="crop-tip-item">
                                 <Move className="w-3.5 h-3.5" />
-                                <span id={cropHelpId}>Drag to reposition, or focus the crop outline and use arrow keys</span>
+                                <span id={cropHelpId}>Drag to move, or focus the crop and use arrow keys. Page Up makes it larger; Page Down makes it smaller.</span>
                             </div>
                             <div className="crop-tip-item">
                                 <Maximize2 className="w-3.5 h-3.5" />
