@@ -8,6 +8,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 
 const PASSWORD_REQUIREMENTS = 'Password does not meet the requirements.';
 const PASSWORD_MISMATCH = 'Passwords do not match.';
+const UNCONFIRMED_RESET = 'WordWeft couldn’t confirm the password update. You can retry, or request a new reset link.';
 const EXPIRED_RESET_LINK = 'Invalid or expired reset link. Please request a new one.';
 
 interface ResetPasswordPageProps {
@@ -20,10 +21,22 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [confirmationChecked, setConfirmationChecked] = useState(false);
+    const [pasteLimitField, setPasteLimitField] = useState<'new' | 'confirm' | null>(null);
+    const guardPasswordPaste = (field: 'new' | 'confirm') => (event: React.ClipboardEvent<HTMLInputElement>) => {
+        const input = event.currentTarget;
+        const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+        const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
+        if (input.value.length - selected + pasted.length > 64) {
+            event.preventDefault();
+            setPasteLimitField(field);
+        }
+    };
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const resetInFlight = useRef(false);
+    const retryButton = useRef<HTMLButtonElement>(null);
+    const returnToRetry = useRef(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     useEffect(() => {
@@ -49,6 +62,11 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     useEffect(() => {
         if (expiredLink) expiredLinkHeading.current?.focus();
     }, [expiredLink]);
+    useEffect(() => {
+        if (isLoading || !returnToRetry.current) return;
+        returnToRetry.current = false;
+        if (error && !success && !expiredLink && document.activeElement === document.body) retryButton.current?.focus();
+    }, [isLoading, error, success, expiredLink]);
     const requirementsError = error === PASSWORD_REQUIREMENTS;
     const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
     const showConfirmationHint = !mismatch && confirmationChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword;
@@ -65,11 +83,13 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
     const requirements = [
         { label: "8-64 characters", valid: newPassword.length >= 8 && newPassword.length <= 64 },
-        { label: "One uppercase letter", valid: /[A-Z]/.test(newPassword) },
-        { label: "One lowercase letter", valid: /[a-z]/.test(newPassword) },
-        { label: "One number", valid: /\d/.test(newPassword) },
+        { label: "One uppercase letter (A–Z)", valid: /[A-Z]/.test(newPassword) },
+        { label: "One lowercase letter (a–z)", valid: /[a-z]/.test(newPassword) },
+        { label: "One digit (0–9)", valid: /\d/.test(newPassword) },
         { label: "One special char (@ $ ! % * ? &)", valid: /[@$!%*?&]/.test(newPassword) },
     ];
+
+    const metRequirements = requirements.filter(requirement => requirement.valid).length;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -89,10 +109,16 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
         setShowNewPassword(false);
         setShowConfirmPassword(false);
+        returnToRetry.current = document.activeElement === newPasswordInput.current || document.activeElement === confirmPasswordInput.current;
         resetInFlight.current = true;
         setIsLoading(true);
         try {
-            await api.resetPassword(token, newPassword);
+            const reply = await api.resetPassword(token, newPassword);
+            let confirmation: unknown;
+            try { confirmation = typeof reply === 'string' ? JSON.parse(reply) : reply; } catch { /* Older successful replies are plain text. */ }
+            if (confirmation && typeof confirmation === 'object' && 'success' in confirmation && confirmation.success === false) {
+                throw new Error(UNCONFIRMED_RESET);
+            }
             setSuccess(true);
         } catch (failure) {
             const message = failure instanceof Error ? failure.message : '';
@@ -161,7 +187,13 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 Enter your new password below.
                             </p>
 
-                            <form onSubmit={handleSubmit} className="space-y-4">
+                            <form onSubmit={handleSubmit} className="space-y-4" onKeyDown={event => {
+                                if (event.defaultPrevented || event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+                                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || (!showNewPassword && !showConfirmPassword)) return;
+                                event.preventDefault();
+                                setShowNewPassword(false);
+                                setShowConfirmPassword(false);
+                            }}>
                                 <div className="relative">
                                     <label htmlFor="newPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
                                         New Password
@@ -171,7 +203,11 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         <input
                                             type={showNewPassword ? "text" : "password"}
                                             autoComplete="new-password"
+                                            autoCapitalize="none"
+                                            autoCorrect="off"
+                                            spellCheck={false}
                                             id="newPassword"
+                                            onPaste={guardPasswordPaste('new')}
                                             onKeyDown={checkCapsLock('new')}
                                             onKeyUp={checkCapsLock('new')}
                                             onBlur={() => setCapsLockField(null)}
@@ -181,9 +217,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
                                             value={newPassword}
-                                            onChange={e => { setNewPassword(e.target.value); if (requirementsError && validatePassword(e.target.value)) setError(null); }}
+                                            onChange={e => { setPasteLimitField(null); setNewPassword(e.target.value); if (requirementsError && validatePassword(e.target.value)) setError(null); }}
                                             aria-invalid={requirementsError || undefined}
-                                            aria-describedby={[requirementsError ? "ww-reset-requirements-error" : '', 'ww-reset-requirements', capsLockField === 'new' ? 'ww-new-password-caps' : ''].filter(Boolean).join(' ')}
+                                            aria-describedby={[requirementsError ? "ww-reset-requirements-error" : '', 'ww-reset-requirements', pasteLimitField === 'new' ? 'ww-reset-paste-limit' : '',  capsLockField === 'new' ? 'ww-new-password-caps' : ''].filter(Boolean).join(' ')}
                                         />
                                         <button
                                             type="button"
@@ -199,6 +235,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                     {requirementsError && <p id="ww-reset-requirements-error" role="alert" className="mt-2 text-xs font-semibold text-danger">{PASSWORD_REQUIREMENTS}</p>}
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
                                         <h3 className="mb-2 text-sm font-semibold">Password requirements</h3>
+                                        <p role="status" className={newPassword ? "mb-2 text-xs font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{newPassword
+                                            ? `${metRequirements.toLocaleString()} of ${requirements.length.toLocaleString()} requirements met` : ''}</p>
                                         <ul className="space-y-1.5">
                                             {requirements.map(req => (
                                                 <li key={req.label} className={`text-xs flex flex-wrap items-center gap-x-2 gap-y-1 ${req.valid ? 'text-success font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
@@ -223,7 +261,11 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         <input
                                             type={showConfirmPassword ? "text" : "password"}
                                             autoComplete="new-password"
+                                            autoCapitalize="none"
+                                            autoCorrect="off"
+                                            spellCheck={false}
                                             id="confirmPassword"
+                                            onPaste={guardPasswordPaste('confirm')}
                                             onKeyDown={checkCapsLock('confirm')}
                                             onKeyUp={checkCapsLock('confirm')}
                                             onBlur={() => { setCapsLockField(null); setConfirmationChecked(true); }}
@@ -233,9 +275,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
                                             value={confirmPassword}
-                                            onChange={e => setConfirmPassword(e.target.value)}
+                                            onChange={e => { setPasteLimitField(null); setConfirmPassword(e.target.value); }}
                                             aria-invalid={mismatch || showConfirmationHint || undefined}
-                                            aria-describedby={[mismatch ? 'ww-reset-error' : '', showConfirmationHint ? 'ww-reset-confirmation-hint' : '', capsLockField === 'confirm' ? 'ww-confirm-password-caps' : ''].filter(Boolean).join(' ') || undefined}
+                                            aria-describedby={[mismatch ? 'ww-reset-error' : '', pasteLimitField === 'confirm' ? 'ww-reset-paste-limit' : '', showConfirmationHint ? 'ww-reset-confirmation-hint' : '', capsLockField === 'confirm' ? 'ww-confirm-password-caps' : ''].filter(Boolean).join(' ') || undefined}
                                         />
                                         <button
                                             type="button"
@@ -251,11 +293,13 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
                                 {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                 {showConfirmationHint && <p id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger">The confirmation doesn’t match your new password yet.</p>}
-                                {visibleError && <p id="ww-reset-error" role="alert" className="text-center text-xs text-danger font-sans pt-2 leading-tight">{visibleError}</p>}
+                                {pasteLimitField && <p id="ww-reset-paste-limit" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. The {pasteLimitField === 'new' ? 'new' : 'confirmation'} password can be up to {(64).toLocaleString()} characters.</p>}
+                                {visibleError && <p id="ww-reset-error" role="alert" dir="auto" className="text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}{visibleError === UNCONFIRMED_RESET && <> <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Request a new reset link</a></>}</p>}
 
 
                                 <button
                                     type="submit"
+                                    ref={retryButton}
                                     aria-describedby={isLoading ? "ww-reset-pending" : visibleError ? "ww-reset-error" : undefined}
                                     aria-disabled={isLoading || undefined}
                                     aria-busy={isLoading || undefined}
