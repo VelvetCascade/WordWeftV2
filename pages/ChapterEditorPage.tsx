@@ -420,7 +420,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const blocked = (event: Event) => {
             setExitError('Save online, keep a verified device draft, or explicitly discard your changes before leaving.');
             const target = (event as Event & { blockedHistoryDestination?: BlockedHistoryDestination }).blockedHistoryDestination;
-            requestExit(target?.path || `/write/book/${bookId}/manage`, target?.entryId);
+            requestExit(target?.path || `/write/book/${encodeURIComponent(bookId)}/manage`, target?.entryId);
         };
         window.addEventListener('wordweft:navigation-blocked', blocked);
         return () => window.removeEventListener('wordweft:navigation-blocked', blocked);
@@ -741,7 +741,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 setLocalRecovery(null);
             }
             if (isNewChapter && saveSucceededRef.current && status !== 'published') {
-                replaceHash(`/write/book/${bookId}/chapter/${chapterId}/edit`);
+                replaceHash(`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapterId)}/edit`);
             }
 
             if (status === 'published') {
@@ -935,7 +935,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             saveSucceededRef.current = scheduleVersion === editVersionRef.current;
             setSaveState(saveSucceededRef.current ? 'saved' : 'unsaved');
             if (saveSucceededRef.current) { releaseNavigationRef.current?.(); releaseNavigationRef.current = null; try { localStorage.removeItem(localDraftKey); } catch {} }
-            if (isNewChapter) replaceHash(`/write/book/${bookId}/chapter/${targetId}/edit`);
+            if (isNewChapter) replaceHash(`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(targetId)}/edit`);
         } catch (failure) {
             if (draftSaved && scheduleVersion === editVersionRef.current && (failure as { status?: number }).status !== 409) {
                 scheduleDraftReceipt.current = { owner: currentUser.id, bookId, chapterId, version: scheduleVersion, revision: expectedRevisionRef.current, snapshot };
@@ -1104,10 +1104,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const releaseNeedsBirthDate = !!publicationImpact &&
         ['MATURE_18', 'ADULT_21'].includes(publicationImpact.resultingAgeRating) && !currentUser.dateOfBirth;
     const publishNeedsText = !isLoadingContent && !contentLoadError && wordCount === 0;
-    const scheduledRelease = confirmScheduleCancellation && chapter?.scheduledAt ? new Date(chapter.scheduledAt) : null;
+    const cancellationDateOnly = typeof chapter?.scheduledAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(chapter.scheduledAt.trim());
+    const scheduledRelease = confirmScheduleCancellation && chapter?.scheduledAt && !cancellationDateOnly ? new Date(chapter.scheduledAt) : null;
     const scheduledReleaseTime = scheduledRelease && Number.isFinite(scheduledRelease.getTime()) ? scheduledRelease : null;
     const titleBlock = <div className="ww-editor-title-block">
-        <span>Chapter {chapterNumber.toLocaleString()} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : 'Private draft'}</span>
+        <span>Chapter {chapterNumber.toLocaleString()} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span>
         <textarea ref={attachTitleField} dir="auto" rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             const field = manuscriptStage.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
@@ -1117,11 +1118,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         {publishNeedsText && <p id="empty-chapter-publish-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Add chapter text before publishing.</p>}
     </div>;
     const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{displayWordCount !== null ? `About ${chapterWordCountLabel(displayWordCount)}` : chapterWordCountLabel(wordCount)}{chapterReadingTimeSuffix(displayWordCount ?? wordCount)}</span><span><LockKeyhole size={14} />{!hasKnownChapterVisibility ? 'Chapter visibility unavailable' : chapter?.status === 'published' ? 'Edits stay private until published' : chapter?.status === 'scheduled' ? 'Scheduled chapter · Not public yet' : 'Only you can see this draft'}</span></footer>;
-    const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
+    const normalizeManuscriptChapterSearch = (text: string) => text.trim().toLocaleLowerCase()
+        .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+    const chapterQuery = normalizeManuscriptChapterSearch(chapterSearch);
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
         !chapterQuery || searchedChapterNumber === index + 1 ||
-        editorChapterName(item.title, index).toLocaleLowerCase().includes(chapterQuery);
+        normalizeManuscriptChapterSearch(editorChapterName(item.title, index)).includes(chapterQuery);
     const manuscriptChapters = book.chapters.map(item =>
         item.id === chapterId && !isNewChapter && !isLoadingContent && !contentLoadError
             ? { ...item, title: title.trim() }
@@ -1200,7 +1203,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 setMobilePanel(null);
                 void leaveEditor(path);
             }}>{label}</a>;
-    })}{newChapterMatches && <div className="ww-editor-current-draft" aria-current="location"><span className="ww-editor-chapter-number">{chapterNumber.toLocaleString()}</span><span><bdi dir="auto">{newChapterTitle}</bdi><small>Private draft</small></span></div>}</nav>{chapterQuery && <p className="ww-editor-chapter-empty" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : <>No matching chapters for <bdi dir="auto" className="[overflow-wrap:anywhere]">“{chapterSearch.trim()}”</bdi>.</>}</p>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
+    })}{newChapterMatches && <div className="ww-editor-current-draft" aria-current="location"><span className="ww-editor-chapter-number">{chapterNumber.toLocaleString()}</span><span><bdi dir="auto">{newChapterTitle}</bdi><small>Private draft</small></span></div>}</nav>{chapterQuery && <p className="ww-editor-chapter-empty" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : <>No matching chapters for <bdi dir="auto" className="[overflow-wrap:anywhere]">“{chapterSearch.trim()}”</bdi>.</>}</p>}{chapterQuery && chapterMatchCount === 0 && <button type="button"
+        className="min-h-11 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2"
+        onClick={event => {
+            const input = event.currentTarget.closest('.ww-editor-chapter-rail, .ww-editor-mobile-sheet')?.querySelector<HTMLInputElement>('.ww-editor-chapter-search input');
+            input?.focus({ preventScroll: true });
+            input?.select();
+        }}>Edit manuscript search</button>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
     const hasMatureWarnings = contentWarnings.some(warning => matureWarnings.includes(warning));
     const unknownSavedWarningCount = contentWarnings.filter(warning => !Object.hasOwn(warningLabels, warning)).length;
     const scheduleNeedsProfile = !currentUser.dateOfBirth && (hasMatureWarnings || book.isMature || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21');
@@ -1212,7 +1221,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const scheduleBlockingLabel = scheduleBlockingTitle ? `Chapter ${scheduleBlockingNumberLabel}: ${scheduleBlockingTitle}` : `Chapter ${scheduleBlockingNumberLabel}`;
     const scheduleBlockedReason = !canReviewVisibility ? 'The chapter visibility is unavailable. Check its status before scheduling.' : wordCount === 0 ? 'Add chapter content before scheduling.' : scheduleBlockingChapter ? `Publish ${scheduleBlockingLabel} before scheduling this chapter.` : scheduleNeedsProfile ? 'Add your date of birth in Profile Settings before scheduling mature (18+/21+) content.' : undefined;
     const leaveScheduleFor = (path: string) => { closeSchedule(); setMobilePanel(null); void leaveEditor(path); };
-    const scheduleBlockedAction = !canReviewVisibility || wordCount === 0 ? undefined : scheduleBlockingChapter ? { label: `Open Chapter ${scheduleBlockingNumberLabel}`, onClick: () => leaveScheduleFor(`/write/book/${bookId}/chapter/${scheduleBlockingChapter.id}/edit`) } : scheduleNeedsProfile ? { label: 'Open Profile Settings', onClick: () => leaveScheduleFor('/edit-profile') } : undefined;
+    const scheduleBlockedAction = !canReviewVisibility || wordCount === 0 ? undefined : scheduleBlockingChapter ? { label: `Open Chapter ${scheduleBlockingNumberLabel}`, onClick: () => leaveScheduleFor(`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(scheduleBlockingChapter.id)}/edit`) } : scheduleNeedsProfile ? { label: 'Open Profile Settings', onClick: () => leaveScheduleFor('/edit-profile') } : undefined;
     const chapterDetailsUnavailable = isLoadingContent || !!contentLoadError;
     const withdrawalRoster = book.chapters.slice(chapterNumber - 1);
     const withdrawalRosterKnown = withdrawalRoster[0]?.id === chapterId && withdrawalRoster.every(item => item.status === 'draft' || item.status === 'scheduled' || item.status === 'published');
@@ -1389,7 +1398,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 onConfirm={confirmDiscardDeviceCopy}
                 onCancel={() => { setDiscardDeviceCopyTarget(null); setDiscardDeviceCopyError(''); }}
             />
-            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message={<>“<bdi dir="auto">{typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter'}</bdi>” returns to a private draft. Your chapter text is kept, and you can choose a new release time later. {scheduledReleaseTime && <>Scheduled for <time dateTime={scheduledReleaseTime.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(scheduledReleaseTime)}</time> in your time zone.</>}</>} cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
+            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message={<>“<bdi dir="auto">{typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter'}</bdi>” returns to a private draft. Your chapter text is kept, and you can choose a new release time later. {cancellationDateOnly && (editorScheduleDateLabel
+                ? <>Scheduled date: <time dateTime={editorScheduleDateOnly}>{editorScheduleDateLabel}</time>. Release time unavailable. </>
+                : <>Release date and time are unavailable. </>)}{scheduledReleaseTime && <>Scheduled for <time dateTime={scheduledReleaseTime.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(scheduledReleaseTime)}</time> in your time zone.</>}</>} cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
             <PublishedComparisonDialog open={isPublishedComparisonOpen} bookId={bookId} chapterId={chapterId} draft={{ title, content, contentWarnings, disclaimerNote }} onClose={() => setIsPublishedComparisonOpen(false)} />
             <ScheduleChapterDialog
                 isOpen={isScheduleOpen}
@@ -1528,7 +1539,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     <p className="font-semibold text-text-body dark:text-dark-text-body mb-1">'{publishedChapterTitle}' is now live.</p>
                     <p className="text-sm text-text-body dark:text-dark-text-body mb-6">Your chapter is ready for readers. Choose what comes next.</p>
                     <div className="flex flex-col gap-3">
-                        <button data-dialog-focus className="ww-writer-success-primary" onClick={() => { setShowPublishSuccess(false); void leaveEditor(`/book/${bookId}/chapter/${publishedChapterId || chapterId}`); }}><BookOpenText size={18} />View live chapter</button><button className="ww-writer-success-secondary" onClick={() => { setShowPublishSuccess(false); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={18} />Write next chapter</button><button className="ww-writer-success-secondary" onClick={() => setShowPublishSuccess(false)}>Continue editing</button>
+                        <button data-dialog-focus className="ww-writer-success-primary" onClick={() => { setShowPublishSuccess(false); void leaveEditor(`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(publishedChapterId || chapterId)}`); }}><BookOpenText size={18} />View live chapter</button><button className="ww-writer-success-secondary" onClick={() => { setShowPublishSuccess(false); void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/chapter/new/edit`); }}><Plus size={18} />Write next chapter</button><button className="ww-writer-success-secondary" onClick={() => setShowPublishSuccess(false)}>Continue editing</button>
                         <button
                             onClick={() => { setShowPublishSuccess(false); setIsChapterShareOpen(true); }}
                             className="w-full py-3 rounded-xl font-bold text-white bg-accent hover:bg-primary transition-colors flex items-center justify-center gap-2"
@@ -1536,7 +1547,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                             <ShareIcon className="w-5 h-5" /> Share this Chapter
                         </button>
                         <button
-                            onClick={() => { setShowPublishSuccess(false); replaceHash(`/write/book/${bookId}/manage`); }}
+                            onClick={() => { setShowPublishSuccess(false); replaceHash(`/write/book/${encodeURIComponent(bookId)}/manage`); }}
                             className="w-full py-2.5 rounded-xl font-semibold text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich transition-colors"
                         >
                             Back to studio
