@@ -56,7 +56,8 @@ const storyLabelKey = (label: string | undefined) => (label || '').trim().normal
 
 const readStoryDirectory = (stories: unknown): { items: WriterStoryAnalytics[]; incomplete: boolean } | null => {
     if (!Array.isArray(stories)) return null;
-    const items = stories.filter(story => story && typeof story.bookId === 'string' && story.bookId.trim() !== '');
+    const items = stories.filter(story => story && typeof story.bookId === 'string' && story.bookId.trim() !== '')
+        .map(story => ({ ...story, title: typeof story.title === 'string' ? story.title.trim() : '' }));
     return stories.length && !items.length ? null : { items, incomplete: items.length !== stories.length };
 };
 
@@ -253,11 +254,18 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             .join(' to ')
         : '';
     const funnelRecords = Array.isArray(analytics.chapterFunnel) ? analytics.chapterFunnel : null;
-    const chapterFunnel = funnelRecords?.filter(row => row
+    const readableFunnel = funnelRecords?.filter(row => row
         && typeof row.bookId === 'string' && row.bookId.trim()
         && typeof row.chapterId === 'string' && row.chapterId.trim()) ?? [];
+    const funnelKeys = new Set<string>();
+    const chapterFunnel = readableFunnel.filter(row => {
+        const key = JSON.stringify([row.bookId, row.chapterId]);
+        if (funnelKeys.has(key)) return false;
+        funnelKeys.add(key);
+        return true;
+    });
     const funnelAvailable = funnelRecords !== null && (funnelRecords.length === 0 || chapterFunnel.length > 0);
-    const funnelIncomplete = funnelAvailable && funnelRecords.length > chapterFunnel.length;
+    const funnelIncomplete = funnelAvailable && funnelRecords.length > readableFunnel.length;
     const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
     const referrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
     const referrersAvailable = referrerRecords !== null && (referrerRecords.length === 0 || referrers.length > 0);
@@ -276,6 +284,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
     const releasesByDate = useMemo(() => {
         const releases = new Map<string, { storyTitle?: string; chapterTitle: string }[]>();
+        const releaseKeys = new Set<string>();
         const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
@@ -286,6 +295,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             const instant = new Date(/^\d{4}-\d{2}-\d{2}T/.test(stamp) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? `${stamp}Z` : stamp);
             if (!Number.isFinite(instant.getTime())) return;
             const date = instant.toISOString().slice(0, 10);
+            if (typeof marker.bookId === 'string' && marker.bookId.trim() && typeof marker.chapterId === 'string' && marker.chapterId.trim()) {
+                const key = JSON.stringify([date, marker.bookId, marker.chapterId]);
+                if (releaseKeys.has(key)) return;
+                releaseKeys.add(key);
+            }
             const story = ownedById.get(marker.bookId);
             const savedTitle = story?.chapters?.find(chapter => chapter.id === marker.chapterId)?.title?.trim();
             const chapterTitle = (typeof marker.chapterTitle === 'string' && marker.chapterTitle.trim()) || savedTitle || 'Untitled chapter';
