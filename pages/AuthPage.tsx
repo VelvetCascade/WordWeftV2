@@ -35,17 +35,17 @@ const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> =
     ];
 
     return (
-        <div className="absolute bottom-full mb-3 left-0 right-0 bg-white dark:bg-dark-surface p-4 rounded-xl shadow-xl border border-gray-200 dark:border-dark-border z-30 animate-slide-in-bottom">
+        <div id="signup-password-requirements" className="absolute bottom-full mb-3 left-0 right-0 bg-white dark:bg-dark-surface p-4 rounded-xl shadow-xl border border-gray-200 dark:border-dark-border z-30 animate-slide-in-bottom">
             <h4 className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Password Requirements</h4>
             <ul className="space-y-1.5">
                 {requirements.map((req, i) => (
                     <li key={i} className={`text-xs flex items-center gap-2 transition-colors duration-200 ${req.valid ? 'text-success font-medium' : 'text-gray-500 dark:text-gray-400'}`}>
                         {req.valid ? (
-                            <CheckCircleIcon className="w-4 h-4 text-success flex-shrink-0" />
+                            <CheckCircleIcon className="w-4 h-4 text-success flex-shrink-0" aria-hidden="true" />
                         ) : (
                             <div className="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-600 flex-shrink-0" />
                         )}
-                        <span>{req.label}</span>
+                        <span className="grow">{req.label}</span>{password && <span className="shrink-0 text-text-body dark:text-dark-text-body">{req.valid ? 'Met' : 'Still needed'}</span>}
                     </li>
                 ))}
             </ul>
@@ -72,6 +72,7 @@ const InputField: React.FC<{
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     required?: boolean;
     autoComplete?: string;
+    extraDescription?: string;
     min?: string;
     max?: string;
     helpText?: string;
@@ -83,11 +84,11 @@ const InputField: React.FC<{
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, min, max, helpText, inputRef, errorText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
+}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, extraDescription, min, max, helpText, inputRef, errorText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
     const [capsLock, setCapsLock] = useState(false);
     const [pasteWarning, setPasteWarning] = useState(false);
     const maxLength = id === 'username' ? 20 : id === 'email' ? 50 : id.toLowerCase().includes('password') ? 64 : undefined;
-    const describe = [errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
+    const describe = [extraDescription, helpText ? `${id}-help` : undefined, errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
     const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState('CapsLock'));
     return (
     <div className="ww-account-field relative">
@@ -144,7 +145,7 @@ const InputField: React.FC<{
             )}
         </div>
         {showToggle && <p id={`${id}-caps-lock`} role="status" className={capsLock ? "mt-1 text-sm font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{capsLock ? "Caps Lock is on." : ""}</p>}
-        {helpText && <p className="mt-1 text-[10px] text-gray-500 font-sans leading-tight">{helpText}</p>}
+        {helpText && <p id={`${id}-help`} className="mt-1 text-xs font-sans leading-relaxed text-text-body dark:text-dark-text-body">{helpText}</p>}
         {errorText && <p id={`${id}-error`} className="ww-account-message error mt-2" role="alert">{errorText}</p>}
         {pasteWarning && <p id={`${id}-paste-warning`} className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. This field allows up to {maxLength} characters.</p>}
     </div>
@@ -472,6 +473,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return hasLength && hasUpper && hasLower && hasNumber && hasSpecial;
     };
     const passwordRequirementsError = view === 'signup' && showPasswordRequirementsError && !validatePassword(password);
+    const passwordChecklistVisible = view === 'signup' && (isPasswordFocused || passwordRequirementsError);
 
     const getFriendlyError = (err: any): string => {
         const msg = err?.message || '';
@@ -516,6 +518,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             return;
         }
         setShowPasswordMismatch(false);
+        if (view === 'login' || view === 'signup') {
+            setShowPassword(false);
+            setShowConfirmPassword(false);
+        }
         setIsLoading(true);
         setLoadingMessage(
             view === 'login' ? 'Signing you in…' :
@@ -800,7 +806,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     onClick={event => void handleResendOtp(event.detail === 0 ? event.currentTarget : null)}
                                     className={`text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center ${otpResendCooldown > 0 || resendingOtp ? 'text-gray-500 cursor-not-allowed' : 'text-accent hover:underline'}`}
                                 >
-                                    {resendingOtp ? 'Sending a new code…' : otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown}s` : 'Resend Code'}
+                                    {resendingOtp ? 'Sending a new code…' : otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown.toLocaleString()}s` : 'Resend Code'}
                                 </button>
                             </div>
                         )}
@@ -809,6 +815,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             <InputField
                                 id="password"
                                 autoComplete={view === 'signup' ? 'new-password' : 'current-password'}
+                                extraDescription={passwordChecklistVisible ? 'signup-password-requirements' : undefined}
                                 inputRef={passwordInput}
                                 errorText={passwordRequirementsError ? 'Password does not meet the requirements.' : undefined}
                                 label="Password"
@@ -823,7 +830,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 isPasswordVisible={showPassword}
                                 onToggleVisibility={() => setShowPassword(!showPassword)}
                             >
-                                <PasswordRequirements password={password} isVisible={view === 'signup' && (isPasswordFocused || passwordRequirementsError)} />
+                                <PasswordRequirements password={password} isVisible={passwordChecklistVisible} />
                             </InputField>
                         )}
 
@@ -880,7 +887,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 view === 'login' ? 'Sign In' :
                                     view === 'signup' ? 'Create an account' :
                                         view === 'otp' ? (resendingOtp ? 'Waiting for the new code…' : 'Verify') :
-                                        resetCooldown > 0 ? `${resetRequested ? 'Resend available' : 'Next request'} in ${resetCooldown}s` : resetRequested ? 'Resend reset link' : 'Send reset link'
+                                        resetCooldown > 0 ? `${resetRequested ? 'Resend available' : 'Next request'} in ${resetCooldown.toLocaleString()}s` : resetRequested ? 'Resend reset link' : 'Send reset link'
                             )}
                         </button>
                         </fieldset>
