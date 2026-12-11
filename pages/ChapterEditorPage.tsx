@@ -944,8 +944,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 releaseNavigationRef.current?.();
                 releaseNavigationRef.current = null;
                 try { localStorage.removeItem(localDraftKey); } catch {}
-                const detail = failure instanceof Error ? failure.message : '';
-                throw new Error(`Your draft was saved, but WordWeft couldn’t confirm the release time.${detail ? ` ${detail}` : ''}`);
+                throw new Error('Your draft was saved, but WordWeft couldn’t confirm the release time.', { cause: failure });
             }
             setSaveState('unsaved');
             if ((failure as { status?: number }).status === 409) { conflictRef.current = true; setSessionNotice('A newer server draft needs comparison. Your version is still here.'); }
