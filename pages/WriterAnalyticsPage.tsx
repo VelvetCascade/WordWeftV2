@@ -400,7 +400,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 <section className="ww-analytics-empty">
                     <span>01</span>
                     <h2>Publish your first story to begin.</h2>
-                    <p>Analytics will appear here as readers open chapters and save their progress.</p>
+                    <p>Analytics will appear here as readers open chapters and save their progress.</p><a href="/write?view=stories" className="mt-2 inline-flex min-h-11 items-center rounded-md underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Find your drafts in Studio</a>
                     <a href="/write/book/create" className="mt-4 inline-flex min-h-11 items-center rounded-[11px] bg-[var(--ww-brand-strong)] px-[18px] font-bold text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Create a story</a>
                 </section>
             ) : loadedBookId === selectedBookId ? (
@@ -416,7 +416,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
 
                     <section className="ww-analytics-panel ww-trend-panel">
                         <div className="ww-analytics-panel-head">
-                            <div><span>Last 14 days · UTC</span><h2>Reader momentum</h2>{trendYearRange && <p className="text-sm">{trendYearRange} · UTC</p>}</div>
+                            <div><span>Last {(14).toLocaleString()} days · UTC</span><h2>Reader momentum</h2>{trendYearRange && <p className="text-sm">{trendYearRange} · UTC</p>}</div>
                             {trendAvailable && !trendPartial && <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>}
                         </div>
                         {trendAvailable ? <>
@@ -425,13 +425,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${formatCountLabel(trendViewCount, 'chapter view')}.`} aria-describedby="ww-trend-data-help">
                             {trend.map((point, index) => {
                                 const releases = releasesByDate.get(point.date) || [];
+                                const pointDate = new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
                                 return (
                                     <div className="ww-trend-day" key={point.date}>
                                         <div className="ww-trend-bars" aria-label={`${point.date}: ${formatCountLabel(point.readers, 'reader')} and ${formatCountLabel(point.views, 'view')}`}>
-                                            <i title={`${formatCountLabel(point.readers, 'reader')}`} style={{ height: `${point.readers / axisMax * 100}%` }} />
-                                            <i title={`${formatCountLabel(point.views, 'view')}`} style={{ height: `${point.views / axisMax * 100}%` }} />
+                                            <i title={`${pointDate} (UTC) · ${formatCountLabel(point.readers, 'reader')}`} style={{ height: `${point.readers / axisMax * 100}%` }} />
+                                            <i title={`${pointDate} (UTC) · ${formatCountLabel(point.views, 'view')}`} style={{ height: `${point.views / axisMax * 100}%` }} />
                                             <span className="ww-trend-value" aria-hidden="true">{compactChartCount.format(point.views)}</span>
-                                            {releases.length > 0 && <b title={`Released: ${releases.map(({ storyTitle, chapterTitle }) => storyTitle ? `${storyTitle}: ${chapterTitle}` : chapterTitle).join(', ')}`} aria-hidden="true" />}
+                                            {releases.length > 0 && <b title={`Released:\n${releases.map(({ storyTitle, chapterTitle }) => storyTitle ? `${storyTitle}: ${chapterTitle}` : chapterTitle).join('\n')}`} aria-hidden="true" />}
                                         </div>
                                         <span>{index % 2 === 0 || index === trend.length - 1 ? new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }) : ''}</span>
                                     </div>
@@ -466,7 +467,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             </div>
                         </details>
                         {!trendPartial && !trend.some(point => point.readers > 0 || point.views > 0) && (
-                            <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last 14 days.</p>
+                            <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last {(14).toLocaleString()} days.</p>
                         )}
                         </> : <p className="ww-analytics-honest-empty" role="status">Daily reader activity unavailable. Other statistics are still shown.</p>}
                     </section>
@@ -507,7 +508,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                 <div className="ww-referrer-list">
                                     {referrersIncomplete && <p className="ww-analytics-honest-empty" role="status">Some reader sources couldn’t be shown.</p>}
                                     {!referrersAvailable ? <p className="ww-analytics-honest-empty" role="status">Reader source data unavailable.</p> : referrers.length ? referrers.map(source => (
-                                        <div key={source.source}><span>{sourceLabel(source.source)}</span><strong>{isAnalyticsCount(source.readers) ? formatCountLabel(source.readers, 'reader') : 'Reader count unavailable'}</strong><small>{isAnalyticsCount(source.views) ? formatCountLabel(source.views, 'view') : 'View count unavailable'}</small></div>
+                                        <div key={source.source}><span dir="auto">{sourceLabel(source.source)}</span><strong>{isAnalyticsCount(source.readers) ? formatCountLabel(source.readers, 'reader') : 'Reader count unavailable'}</strong><small>{isAnalyticsCount(source.views) ? formatCountLabel(source.views, 'view') : 'View count unavailable'}</small></div>
                                     )) : <p className="ww-analytics-honest-empty">Sources appear after readers arrive.</p>}
                                 </div>
                             </section>
