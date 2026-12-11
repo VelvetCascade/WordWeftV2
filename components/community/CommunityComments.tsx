@@ -100,7 +100,13 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
     setPending(true); setActionError('');
     try {
       if (action === 'DELETE') { await api.deleteComment(comment.id); onUpdate({ ...comment, body: '', status: 'DELETED', canEdit: false }); }
-      else onUpdate(await api.moderateComment(comment.id, action, reason.trim()));
+      else {
+        const updated = await api.moderateComment(comment.id, action, reason.trim());
+        if (updated?.id !== comment.id || updated.status !== (action === 'REMOVE' ? 'REMOVED' : 'ACTIVE')) {
+          throw new Error('WordWeft didn’t confirm this comment moderation change. Check the thread before trying again.');
+        }
+        onUpdate(updated);
+      }
       dismissAction();
     } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
   };
