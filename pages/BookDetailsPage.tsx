@@ -343,7 +343,9 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
 
 function StorySynopsis({ summary }: { summary: string }) {
     const paragraph = useRef<HTMLParagraphElement>(null);
+    const synopsisId = React.useId();
     const collapseTrigger = useRef<HTMLButtonElement | null>(null);
+    const moveToExpandedSynopsis = useRef(false);
     const [expanded, setExpanded] = useState(false);
     const [hasHiddenLines, setHasHiddenLines] = useState(false);
     // Short text remains fully visible at all sizes as before.
@@ -371,6 +373,12 @@ function StorySynopsis({ summary }: { summary: string }) {
         };
     }, [summary, canClamp]);
     useLayoutEffect(() => {
+        if (expanded && moveToExpandedSynopsis.current) {
+            moveToExpandedSynopsis.current = false;
+            paragraph.current?.focus({ preventScroll: true });
+            paragraph.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+            return;
+        }
         if (expanded || !collapseTrigger.current) return;
         const trigger = collapseTrigger.current;
         collapseTrigger.current = null;
@@ -380,13 +388,15 @@ function StorySynopsis({ summary }: { summary: string }) {
             trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
     }, [expanded]);
-    return <div className={`ww-story-summary ${expanded ? 'is-expanded' : ''}`} data-synopsis-clamp={canClamp || undefined}>
-        <p dir="auto" ref={paragraph}>{summary}</p>
-        {hasHiddenLines && <button type="button" aria-expanded={expanded} onClick={event => {
+    return <section aria-labelledby="story-synopsis-heading" className={`ww-story-summary ${expanded ? 'is-expanded' : ''}`} data-synopsis-clamp={canClamp || undefined}>
+        <h2 id="story-synopsis-heading" className="mb-2 text-sm font-semibold text-text-rich dark:text-dark-text-rich">Synopsis</h2>
+        <p id={synopsisId} dir="auto" ref={paragraph} tabIndex={-1} className="scroll-mt-24 whitespace-pre-line [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{summary}</p>
+        {hasHiddenLines && <button type="button" aria-controls={synopsisId} aria-expanded={expanded} onClick={event => {
             if (expanded) collapseTrigger.current = event.currentTarget;
+            else moveToExpandedSynopsis.current = event.detail === 0 && document.activeElement === event.currentTarget;
             setExpanded(value => !value);
         }}>{expanded ? 'Show less' : 'Read full synopsis'}</button>}
-    </div>;
+    </section>;
 }
 
 interface BookDetailsPageProps {
