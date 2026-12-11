@@ -279,15 +279,23 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const readableFunnel = scopedFunnel.filter(row => row
         && typeof row.bookId === 'string' && row.bookId.trim()
         && typeof row.chapterId === 'string' && row.chapterId.trim());
-    const funnelKeys = new Set<string>();
-    const chapterFunnel = readableFunnel.filter(row => {
+    const funnelByKey = new Map<string, (typeof readableFunnel)[number]>();
+    const conflictingFunnelKeys = new Set<string>();
+    for (const row of readableFunnel) {
         const key = JSON.stringify([row.bookId, row.chapterId]);
-        if (funnelKeys.has(key)) return false;
-        funnelKeys.add(key);
-        return true;
-    });
+        const earlier = funnelByKey.get(key);
+        if (!earlier) funnelByKey.set(key, row);
+        else if (earlier.reachedReaders !== row.reachedReaders || earlier.views !== row.views || earlier.completionRate !== row.completionRate
+            || earlier.continuationRate !== row.continuationRate || earlier.likes !== row.likes || earlier.comments !== row.comments) conflictingFunnelKeys.add(key);
+    }
+    const chapterFunnel = [...funnelByKey].flatMap(([key, row]) => conflictingFunnelKeys.has(key) ? [] : [row]);
+    const storyOrder = new Map<string, number>();
+    for (const row of chapterFunnel) if (!storyOrder.has(row.bookId)) storyOrder.set(row.bookId, storyOrder.size);
+    const chapterOrder = (number: unknown) => isAnalyticsCount(number) && number > 0 ? number : Number.MAX_SAFE_INTEGER;
+    chapterFunnel.sort((left, right) => (storyOrder.get(left.bookId)! - storyOrder.get(right.bookId)!)
+        || (chapterOrder(left.chapterNumber) - chapterOrder(right.chapterNumber)));
     const funnelAvailable = funnelRecords !== null && (funnelRecords.length === 0 || chapterFunnel.length > 0);
-    const funnelIncomplete = funnelAvailable && scopedFunnel.length > readableFunnel.length;
+    const funnelIncomplete = funnelAvailable && (scopedFunnel.length > readableFunnel.length || conflictingFunnelKeys.size > 0);
     const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
     const readableReferrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
     const sourcesByKey = new Map<string, { source: string; readers: unknown; views: unknown }>();
@@ -616,6 +624,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     && ownedChapters.slice(knownPosition + 1).some(chapter => chapter.status === 'published');
                                                 const storyTitle = storyOptions.find(story => story.bookId === row.bookId)?.title
                                                     || (typeof ownedTitle === 'string' && ownedTitle.trim()) || 'Story unavailable';
+                                                const releaseListKnown = ownedChapters.length > 0 && knownPosition >= 0;
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
@@ -623,7 +632,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : 'No next chapter') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
