@@ -179,6 +179,38 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         });
     }, [aspectRatio]);
 
+    useEffect(() => {
+        const area = canvasAreaRef.current;
+        if (!area || !loaded || !natW || !natH) return;
+        let previous = area.getBoundingClientRect();
+        let frame = 0;
+        const refit = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                const next = area.getBoundingClientRect();
+                if (!next.width || !next.height || (
+                    Math.abs(next.width - previous.width) < 1 && Math.abs(next.height - previous.height) < 1
+                )) return;
+                previous = next;
+                const { x, y, w, h } = cropRef.current;
+                const width = dispWRef.current;
+                const height = dispHRef.current;
+                const keep = width > 0 && height > 0
+                    ? { x: x / width, y: y / height, w: w / width, h: h / height }
+                    : undefined;
+                computeLayout(natW, natH, rotation, keep);
+            });
+        };
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(refit) : null;
+        if (observer) observer.observe(area);
+        else window.addEventListener('resize', refit);
+        return () => {
+            cancelAnimationFrame(frame);
+            observer?.disconnect();
+            if (!observer) window.removeEventListener('resize', refit);
+        };
+    }, [computeLayout, loaded, natW, natH, rotation]);
+
     const handleImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
         const img = e.currentTarget;
         setLoadError(false);
