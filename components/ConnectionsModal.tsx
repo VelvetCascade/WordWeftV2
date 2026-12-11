@@ -45,6 +45,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     }, [isOpen, notice]);
     const [retry, setRetry] = useState(0);
     const [connectionQuery, setConnectionQuery] = useState('');
+    const [namePasteWarning, setNamePasteWarning] = useState(false);
+    const nameSearchLimit = 200;
     const [keepNameSearch, setKeepNameSearch] = useState(false);
     const [connectionComposition, setConnectionComposition] = useState<string | null>(null);
     const composingConnectionQuery = useRef(false);
@@ -52,6 +54,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     const restoredVisit = useRef(false);
     useEffect(() => {
         setConnectionQuery(isOpen ? resumeVisit?.query ?? '' : '');
+        setNamePasteWarning(false);
         setKeepNameSearch(isOpen && !!resumeVisit?.query);
         restoredVisit.current = false;
         setConnectionComposition(null);
@@ -221,7 +224,17 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     {!showLoading && !error && (users.length > 8 || keepNameSearch) && <div className="p-3">
                         <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
                         <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} onFocus={() => setKeepNameSearch(true)} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
-                            aria-describedby={normalizedQuery && visibleUsers.length && !composingConnectionQuery.current ? 'connection-name-search-help' : undefined}
+                            maxLength={nameSearchLimit} aria-describedby={[normalizedQuery && visibleUsers.length && !composingConnectionQuery.current && 'connection-name-search-help',
+                                namePasteWarning && 'connections-name-paste-limit'].filter(Boolean).join(' ') || undefined}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                if (field.value.length - selected + text.length > nameSearchLimit) {
+                                    event.preventDefault();
+                                    setNamePasteWarning(true);
+                                }
+                            }}
                             onKeyDown={event => {
                                 if ((event.key === 'ArrowDown' || event.key === 'Enter') && normalizedQuery && visibleUsers.length
                                     && !event.nativeEvent.isComposing && !composingConnectionQuery.current && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
@@ -233,13 +246,24 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                 event.preventDefault();
                                 event.stopPropagation();
                                 setConnectionComposition(null);
+                                setNamePasteWarning(false);
                                 setConnectionQuery('');
                             }}
                             onCompositionStart={event => { composingConnectionQuery.current = true; setConnectionComposition(event.currentTarget.value); }}
-                            onCompositionEnd={event => { composingConnectionQuery.current = false; setConnectionComposition(null); setConnectionQuery(event.currentTarget.value); }}
-                            onChange={event => { if (composingConnectionQuery.current) setConnectionComposition(event.currentTarget.value); else setConnectionQuery(event.currentTarget.value); }} className="min-h-11 min-w-0 flex-1 rounded-md border border-current bg-transparent px-2 text-sm"/>
-                            {(connectionComposition ?? connectionQuery) && <button type="button" className="min-h-11 shrink-0 px-2 text-sm underline" onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear name search</button>}
+                            onCompositionEnd={event => {
+                                if (!composingConnectionQuery.current) {
+                                    event.currentTarget.value = connectionQuery;
+                                    return;
+                                }
+                                composingConnectionQuery.current = false;
+                                setConnectionComposition(null);
+                                setNamePasteWarning(false);
+                                setConnectionQuery(event.currentTarget.value);
+                            }}
+                            onChange={event => { setNamePasteWarning(false); if (composingConnectionQuery.current) setConnectionComposition(event.currentTarget.value); else setConnectionQuery(event.currentTarget.value); }} className="min-h-11 min-w-0 flex-1 rounded-md border border-current bg-transparent px-2 text-sm"/>
+                            {(connectionComposition ?? connectionQuery) && <button type="button" className="min-h-11 shrink-0 px-2 text-sm underline" onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setNamePasteWarning(false); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear name search</button>}
                         </div>
+                        {namePasteWarning && <p role="status" id="connections-name-paste-limit" className="mt-2 text-xs">Nothing was pasted. Name search supports up to {nameSearchLimit.toLocaleString()} characters.</p>}
                         {normalizedQuery && visibleUsers.length > 0 && !composingConnectionQuery.current && <p id="connection-name-search-help" className="mt-2 text-xs text-text-body dark:text-dark-text-body">Press Enter or Down Arrow to focus the first match.</p>}
                     </div>}
                     {!showLoading && !error && users.length > 0 && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{visibleUsers.length.toLocaleString()} {visibleUsers.length === 1 ? "profile" : "profiles"} shown</p>}
