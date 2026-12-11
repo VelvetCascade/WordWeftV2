@@ -1672,6 +1672,11 @@ export const searchAutocomplete = async (query: string): Promise<SearchAutocompl
     };
 };
 
+function normalizeSearchPageItems<T extends { id: string }>(items: T[], normalizer: (item: T) => T) {
+    const valid = items.filter(item => item && typeof item.id === 'string' && item.id.trim());
+    return { items: valid.map(normalizer), incompleteItems: valid.length !== items.length };
+}
+
 export const searchFull = async (
     query: string,
     type: 'all' | 'books' | 'authors' = 'all',
@@ -1689,8 +1694,8 @@ export const searchFull = async (
     if (!result) return result;
     return {
         ...result,
-        ...(Array.isArray(result?.books?.items) ? { books: { ...result.books, items: result.books.items.map(normalizeSearchBookDisplay) } } : {}),
-        ...(Array.isArray(result?.authors?.items) ? { authors: { ...result.authors, items: result.authors.items.map(normalizeSearchAuthorDisplay) } } : {}),
+        ...(Array.isArray(result?.books?.items) ? { books: { ...result.books, ...normalizeSearchPageItems(result.books.items, normalizeSearchBookDisplay) } } : {}),
+        ...(Array.isArray(result?.authors?.items) ? { authors: { ...result.authors, ...normalizeSearchPageItems(result.authors.items, normalizeSearchAuthorDisplay) } } : {}),
     };
 };
 
