@@ -1,6 +1,6 @@
 /* Four destinations should not leave one isolated icon beneath a row of three. */
 @media (max-width: 420px) {
-  html .ww-story-page.ww-story-v2 .ww-share-dialog .ww-share-channels {
+  html .ww-share-dialog .ww-share-channels {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
