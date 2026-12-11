@@ -76,7 +76,8 @@ const readNotificationHref = (notification: AppNotification, target: Page | null
         const chapter = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`;
         if (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY') {
             const params = new URLSearchParams({ discussion: 'all' });
-            if (notification.metadata?.commentId) params.set('comment', notification.metadata.commentId);
+            const commentId = notificationEntityId(notification.metadata?.commentId);
+            if (commentId) params.set('comment', commentId);
             return `${chapter}?${params}`;
         }
         if (notification.type === 'AUTHOR_NEW_CHAPTER') return chapter;
@@ -90,6 +91,8 @@ interface NotificationBellProps {
     unreadCount: number;
     unreadCountStatus: 'loading' | 'known' | 'unavailable';
     notifications: AppNotification[];
+    listIncomplete?: boolean;
+    olderNotice?: string;
     onMarkRead: (id: string) => void;
     onMarkAllRead: () => void;
     isMarkingAllRead: boolean;
@@ -102,13 +105,15 @@ interface NotificationBellProps {
 }
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({
-    unreadCount, unreadCountStatus, notifications, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
+    unreadCount, unreadCountStatus, notifications, listIncomplete, olderNotice, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
     hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [keepMarkAllResult, setKeepMarkAllResult] = useState(false);
-    const confirmedUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
-    const hasKnownUnread = confirmedUnreadCount > 0 || notifications.some(notification => !notification.read);
+    const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
+    const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
+    const confirmedUnreadCount = presentedUnreadStatus === 'known' ? unreadCount : 0;
+    const hasKnownUnread = confirmedUnreadCount > 0 || visibleUnreadCount > 0;
     const unreadDescriptionId = useId();
     const formattedUnreadCount = confirmedUnreadCount.toLocaleString();
     const present = usePresence(isOpen);
@@ -163,9 +168,9 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 
     return <>
         <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setIsOpen(true); }}
-            aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="notification-preview" aria-describedby={hasKnownUnread ? unreadDescriptionId : undefined}>
+            aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? 'notification-preview' : undefined} aria-describedby={hasKnownUnread ? unreadDescriptionId : undefined}>
             <Bell size={20} aria-hidden="true" />
-            {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{unreadCountStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? `${(99).toLocaleString()}+` : formattedUnreadCount}</span>}
+            {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{presentedUnreadStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? `${(99).toLocaleString()}+` : formattedUnreadCount}</span>}
             {hasKnownUnread && <span id={unreadDescriptionId} className="sr-only">{confirmedUnreadCount ? `${formattedUnreadCount} unread ${confirmedUnreadCount === 1 ? 'notification' : 'notifications'}` : 'Unread notifications'}</span>}
         </button>
         {present && createPortal(
@@ -179,7 +184,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <div><small>YOUR READING & WRITING</small><h2 ref={previewHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
-                    {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable' || keepMarkAllResult) && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' || keepMarkAllResult ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${formattedUnreadCount} unread` : hasKnownUnread ? 'Unread notifications' : 'No unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead || keepMarkAllResult) && <button type="button" aria-disabled={isLoading || isMarkingAllRead || !hasKnownUnread || undefined} aria-busy={isMarkingAllRead || undefined} tabIndex={!hasKnownUnread && !isMarkingAllRead ? -1 : 0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-75" onClick={event => {
+                    {(hasKnownUnread || isMarkingAllRead || presentedUnreadStatus === 'unavailable' || keepMarkAllResult) && <div className="v2-notifications-tools"><span role={isMarkingAllRead || presentedUnreadStatus !== 'known' || keepMarkAllResult ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : presentedUnreadStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${formattedUnreadCount} unread` : hasKnownUnread ? 'Unread notifications' : 'No unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead || keepMarkAllResult) && <button type="button" aria-disabled={isLoading || isMarkingAllRead || !hasKnownUnread || undefined} aria-busy={isMarkingAllRead || undefined} tabIndex={!hasKnownUnread && !isMarkingAllRead ? -1 : 0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-75" onClick={event => {
                         if (isLoading || isMarkingAllRead || !hasKnownUnread) return;
                         if (event.detail === 0 && document.activeElement === event.currentTarget) setKeepMarkAllResult(true);
                         onMarkAllRead();
@@ -189,6 +194,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         if (keyboardRetry.current) previewHeading.current?.focus({ preventScroll: true });
                         onRetry();
                     }} disabled={isLoading}>Try again</button>}</div>}
+                    {listIncomplete && <p className="v2-notifications-error" role="status">Some notifications couldn’t be shown. The available notices are below.</p>}
                     <div className="v2-notifications-list" aria-busy={isLoading}>
                         {notifications.map(notification => {
                             const Icon = getNotificationIcon(notification.type);
@@ -208,10 +214,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 }
                                 if (target) {
                                     setIsOpen(false);
-                                    if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
-                                        const params = new URLSearchParams({ discussion: 'all' });
-                                        if (notification.metadata?.commentId) params.set('comment', notification.metadata.commentId);
-                                        navigatePath(`/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}?${params}`);
+                                    if (notificationHref && target.name === 'reader' && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
+                                        navigatePath(notificationHref);
                                     } else onNavigate(target);
                                 }
                             } : undefined}>
@@ -221,6 +225,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             </Row>;
                         })}
                         {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : hasMore ? 'No notifications in this batch.' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : hasMore ? 'Older activity is still available.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
+                        {olderNotice && <p className="v2-notifications-empty" role="status">{olderNotice}</p>}
                         {hasMore && (notifications.length > 0 || !isLoading) && !error && <button type="button" className="v2-notifications-load focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
                             if (isLoading) return;
                             const last = notifications[notifications.length - 1];
