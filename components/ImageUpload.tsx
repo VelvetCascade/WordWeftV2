@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useLayoutEffect } from 'react';
 import { getImageKitAuth, reportImageUploadDiagnostic, uploadImageToImageKit } from '../api/client';
 import imageCompression from 'browser-image-compression';
 import { Upload, X, Loader2, AlertCircle, RotateCcw, ImageOff } from 'lucide-react';
@@ -44,6 +44,15 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     const [retryFile, setRetryFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const chooseImageButton = useRef<HTMLButtonElement>(null);
+    const retryUploadButton = useRef<HTMLButtonElement>(null);
+    const restoreKeyboardRetry = useRef(false);
+    useLayoutEffect(() => {
+        if (uploading || !restoreKeyboardRetry.current) return;
+        restoreKeyboardRetry.current = false;
+        if (error && retryFile && document.activeElement === document.body) {
+            retryUploadButton.current?.focus({ preventScroll: true });
+        }
+    }, [uploading, error, retryFile]);
     const uploadingRef = useRef(false);
     const [cropFile, setCropFile] = useState<File | null>(null);
     const [failedPreviewUrls, setFailedPreviewUrls] = useState<Set<string>>(() => new Set());
@@ -240,7 +249,10 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             <div className="image-upload-error text-red-500 text-xs mt-1" role="alert">
                                 <span><AlertCircle className="w-3 h-3" />{error}</span>
                                 {uploadReference && <small>Reference: {uploadReference.slice(0, 8)}</small>}
-                                {retryFile && <button type="button" onClick={() => processAndUpload(retryFile)} disabled={uploading}><RotateCcw className="w-3 h-3" /> Retry upload</button>}
+                                {retryFile && <button type="button" ref={retryUploadButton} onClick={event => {
+                                    restoreKeyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                                    void processAndUpload(retryFile);
+                                }} disabled={uploading || disabled} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><RotateCcw className="w-3 h-3" /> Retry upload</button>}
                             </div>
                         )}
                     </div>
