@@ -1,3 +1,4 @@
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { Book, BookProgress, LibraryBook, Shelf, User } from '../types';
 import { Footer } from '../components/Footer';
@@ -22,8 +23,8 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 
 const hasKnownShelfVisibility = (value: unknown) => value === 'PUBLIC' || value === 'PRIVATE';
 const shelfVisibilityName = (value: unknown) => value === 'PUBLIC' ? 'Public' : value === 'PRIVATE' ? 'Private' : 'Visibility unavailable';
-const libraryShelfName = (name: unknown) => typeof name === 'string' && name.trim() ? name.trim() : 'Untitled shelf';
-const libraryAuthorLabel = (name: unknown) => typeof name === 'string' && name.trim() ? name.trim() : 'Author unavailable';
+const libraryShelfName = (name: unknown) => knownLibraryTitle(name) || 'Untitled shelf';
+const libraryAuthorLabel = (name: unknown) => knownLibraryTitle(name) || 'Author unavailable';
 const knownLibraryTitle = (title: unknown) => {
     if (typeof title !== 'string') return '';
     const text = title.trim();
@@ -38,12 +39,12 @@ const savedSynopsis = (book: Pick<LibraryBook, 'summary' | 'description'>) =>
         if (typeof value !== 'string') return '';
         const summary = value.trim();
         const tagged = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(summary);
-        if (typeof document === 'undefined') return tagged ? plainText(summary) : summary;
-        const prose = tagged ? summary.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ') : summary;
-        if (!/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(prose)) return tagged ? prose.replace(/\s+/g, ' ').trim() : prose;
+        if (tagged) return manuscriptPlainText(summary);
+        if (typeof document === 'undefined') return summary;
+        if (!/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(summary)) return summary;
         const decoder = document.createElement('textarea');
-        decoder.innerHTML = prose.replace(/</g, '&lt;');
-        return tagged ? decoder.value.replace(/\s+/g, ' ').trim() : decoder.value;
+        decoder.innerHTML = summary.replace(/</g, '&lt;');
+        return decoder.value;
     }).find(Boolean) || 'No synopsis available.';
 const normalizedReadingStatus = (status: unknown) => typeof status === 'string' ? status.trim().toLowerCase() : '';
 
@@ -55,7 +56,7 @@ const normalizeLibrarySearch = (value: string) => value
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 const bookMatchesLibrarySearch = (book: LibraryBook, words: string[]) => {
-    const searchable = normalizeLibrarySearch([libraryStoryTitle(book.title), book.author?.name ?? '', ...(book.genres ?? [])].join(' '));
+    const searchable = normalizeLibrarySearch([libraryStoryTitle(book.title), knownLibraryTitle(book.author?.name), ...(book.genres ?? [])].join(' '));
     return words.every(word => searchable.includes(word));
 };
 
@@ -193,10 +194,10 @@ const LibraryBookCard: React.FC<{
         firstUnfinishedIndex = laterUnfinished < 0 ? -1 : chapterIndex + 1 + laterUnfinished;
     }
     const nextUnreadTitle = book.chapters[firstUnfinishedIndex]?.title;
-    const nextUnreadLabel = typeof nextUnreadTitle === "string" && nextUnreadTitle.trim() ? nextUnreadTitle.trim() : "";
+    const nextUnreadLabel = knownLibraryTitle(nextUnreadTitle);
     const hasEarlierUnfinished = firstUnfinishedIndex >= 0 && firstUnfinishedIndex < chapterIndex;
     const chapter = book.chapters[chapterIndex];
-    const currentChapterTitle = typeof chapter?.title === "string" ? chapter.title.trim() : "";
+    const currentChapterTitle = knownLibraryTitle(chapter?.title);
     const href = readingPlaceUnavailable ? `/book/${encodeURIComponent(book.id)}` : libraryStoryHref(book, progressInfo);
     const open = () => readingPlaceUnavailable ? navigatePath(href) : onOpen(book);
     const displayTitle = libraryStoryTitle(book.title);
@@ -214,7 +215,7 @@ const LibraryBookCard: React.FC<{
                 : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={displayTitle} variant="cover" className="w-full h-full object-cover" /></a>}
             <div className="ww-library-book-copy"><span className="ww-page-eyebrow [overflow-wrap:anywhere]" dir="auto">{book.genres?.[0] || 'A WordWeft story'}</span>{storyUnavailable
                 ? <div className="ww-library-book-title"><h3 dir="auto" tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3></div>
-                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3 dir="auto">{displayTitle}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(book.author?.name)}</bdi> · {displayStatus}</p>{!storyUnavailable && <p dir="auto" className="ww-library-book-summary text-start [overflow-wrap:anywhere]">{savedSynopsis(book)}</p>}
+                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3 dir="auto">{displayTitle}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(book.author?.name)}</bdi> · {displayStatus}</p>{!storyUnavailable && <p dir="auto" className="ww-library-book-summary whitespace-pre-line text-start [overflow-wrap:anywhere]">{savedSynopsis(book)}</p>}
                 {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{displayStatus === 'Completed' ? 'Finished story' : displayStatus === 'Hiatus' ? 'Caught up · Story on hiatus' : displayStatus === 'Ongoing' ? 'Caught up · Ongoing story' : 'Caught up · Story status unavailable'}</span> : hasStarted ? <div className="ww-library-book-progress">{overallProgress !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label={`Reading progress for ${displayTitle}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress} aria-valuetext={libraryProgressLabel(overallProgress)}><span style={{ width: `${overallProgress}%` }} /></div>}<p>{chapter ? <>{hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} {(chapterIndex + 1).toLocaleString()}{currentChapterTitle && <>: <bdi dir="auto">{currentChapterTitle}</bdi></>}</> : 'Reading in progress'} · {overallProgress === null ? 'Overall progress unavailable' : `${libraryProgressLabel(overallProgress)} read`}</p></div> : <p className="ww-library-book-chapters">{releasedChapterLabel} · {readingPlaceLoading ? 'Checking reading place…' : readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
             </div>
             {newChapterCount > 0 && <span className="ww-library-update-badge">{newReleasedChaptersLabel(newChapterCount)}</span>}
@@ -224,6 +225,21 @@ const LibraryBookCard: React.FC<{
     );
 };
 
+
+const libraryQueryPaste = (event: React.ClipboardEvent<HTMLInputElement>, limit: number) => {
+    const input = event.currentTarget;
+    const raw = event.clipboardData.getData('text/plain');
+    const pasted = raw.replace(/[\r\n]+/g, ' ');
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const tooLong = input.value.length - (end - start) + pasted.length > limit;
+    if (tooLong || raw !== pasted) event.preventDefault();
+    if (!tooLong && pasted !== raw) {
+        input.setRangeText(pasted, start, end, 'end');
+        return { tooLong, normalized: input.value };
+    }
+    return { tooLong, normalized: null };
+};
 
 const LIBRARY_BATCH_SIZE = 20;
 const LIBRARY_SELECTION_LIMIT = 100;
@@ -783,7 +799,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const resumeOverall = knownLibraryProgress(resumeProgress?.overallProgress);
     const resumeIndex = resumeBook ? libraryResumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
     const resumeChapter = resumeBook?.chapters[resumeIndex];
-    const resumeChapterTitle = typeof resumeChapter?.title === "string" ? resumeChapter.title.trim() : "";
+    const resumeChapterTitle = knownLibraryTitle(resumeChapter?.title);
     const rawResumeChapterProgress = resumeChapter ? resumeProgress?.chapters?.[resumeChapter.id]?.progress : undefined;
     const resumeChapterProgress = knownChapterProgress(rawResumeChapterProgress);
     const shelfBooks = reviewingSelection ? allBooks.filter(book => selectedBooks.has(book.id)) : resumeBook ? filteredBooks.filter(book => book.id !== resumeBook.id) : filteredBooks;
@@ -887,12 +903,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     buttons[next].focus();
                 }}>{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true">{view.id === 'all' ? view.count.toLocaleString() : loadError ? '–' : isProgressLoading ? '…' : view.count.toLocaleString()}</span><span className="sr-only">{view.id !== 'all' && loadError ? 'Story count unavailable' : view.id !== 'all' && isProgressLoading ? 'Checking story count' : `${view.count.toLocaleString()} ${view.count === 1 ? 'story' : 'stories'}`}</span></span></button>)}</nav>
                 <div className="ww-library-tools-v2"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={bookSearchInputRef} value={composingQuery ?? query} maxLength={librarySearchLimit} onPaste={event => {
-                    const field = event.currentTarget;
-                    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                    const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                    if (field.value.length - selected + pasted.length > librarySearchLimit) {
-                        event.preventDefault();
-                        setLibrarySearchPasteWarning(true);
+                    const { tooLong, normalized } = libraryQueryPaste(event, librarySearchLimit);
+                    setLibrarySearchPasteWarning(tooLong);
+                    if (normalized !== null) {
+                        if (bookSearchComposing.current) setComposingQuery(normalized);
+                        else setQuery(normalized);
                     }
                 }} onCompositionStart={event => { bookSearchComposing.current = true; setComposingQuery(event.currentTarget.value); }} onCompositionEnd={event => {
                     if (!bookSearchComposing.current) { event.currentTarget.value = query; return; }
@@ -948,13 +963,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                                 shelfSelectorRef.current?.scrollIntoView({ block: 'nearest' });
                             }}
                             onPaste={event => {
-                                const field = event.currentTarget;
-                                const incoming = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                                const start = field.selectionStart ?? field.value.length;
-                                const end = field.selectionEnd ?? start;
-                                if (field.value.length - end + start + incoming.length > shelfSearchLimit) {
-                                    event.preventDefault();
-                                    setShelfPasteTooLong(true);
+                                const { tooLong, normalized } = libraryQueryPaste(event, shelfSearchLimit);
+                                setShelfPasteTooLong(tooLong);
+                                if (normalized !== null) {
+                                    if (shelfQueryComposing.current) setShelfQueryDraft(normalized);
+                                    else setShelfQuery(normalized);
                                 }
                             }}
                             onCompositionStart={event => { shelfQueryComposing.current = true; setShelfQueryDraft(event.currentTarget.value); }}
