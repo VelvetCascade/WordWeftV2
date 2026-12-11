@@ -788,7 +788,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {view !== 'otp' && (
-                            <InputField id="email" label="Email Address" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                            <InputField id="email" label="Email Address" type="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); if (view === "login" && error) setError(null); }} />
                         )}
 
                         {view === 'otp' && (
@@ -798,6 +798,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         id="otp"
                                         inputRef={otpInput}
                                         label="Verification Code"
+                                        extraDescription={error ? "ww-auth-form-error" : undefined}
+                                        helpText={`${otp.length.toLocaleString()} of ${(6).toLocaleString()} digits entered. Keep any leading zero.`}
                                         type="text"
                                         placeholder="······"
                                         value={otp}
@@ -817,7 +819,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     onClick={event => void handleResendOtp(event.detail === 0 ? event.currentTarget : null)}
                                     className={`text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center ${otpResendCooldown > 0 || resendingOtp ? 'text-gray-500 cursor-not-allowed' : 'text-accent hover:underline'}`}
                                 >
-                                    {resendingOtp ? 'Sending a new code…' : otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown.toLocaleString()}s` : 'Resend Code'}
+                                    {resendingOtp ? 'Sending a new code…' : otpResendCooldown > 0 ? `Resend code in ${otpResendCooldown.toLocaleString()} ${otpResendCooldown === 1 ? "second" : "seconds"}` : 'Resend Code'}
                                 </button>
                             </div>
                         )}
@@ -833,7 +835,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 type="password"
                                 placeholder={view === 'login' ? "••••••••" : "Create a password"}
                                 value={password}
-                                onChange={(e) => setPassword(e.target.value)}
+                                onChange={(e) => { setPassword(e.target.value); if (view === "login" && error) setError(null); }}
                                 required={true}
                                 onFocus={() => setIsPasswordFocused(true)}
                                 onBlur={() => setIsPasswordFocused(false)}
@@ -870,9 +872,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     onToggleVisibility={() => setShowConfirmPassword(!showConfirmPassword)}
                                 />
                                 <div className="ww-auth-consents space-y-3 pt-2">
+                                    <p id="signup-required-agreements" className="text-sm font-semibold text-text-body dark:text-dark-text-body">Both agreements are required to create an account.</p>
                                     <div className="flex flex-wrap items-baseline gap-x-2">
                                         <label className="flex items-start gap-3 cursor-pointer">
-                                            <input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)}
+                                            <input type="checkbox" aria-describedby="signup-required-agreements" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)}
                                                 className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-accent focus:ring-accent" required />
                                             <span className="text-sm text-text-body dark:text-dark-text-body">I agree to the Terms and Conditions.</span>
                                         </label>
@@ -880,7 +883,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     </div>
                                     <div className="flex flex-wrap items-baseline gap-x-2">
                                         <label className="flex items-start gap-3 cursor-pointer">
-                                            <input type="checkbox" checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)}
+                                            <input type="checkbox" aria-describedby="signup-required-agreements" checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)}
                                                 className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-accent focus:ring-accent" required />
                                             <span className="text-sm text-text-body dark:text-dark-text-body">I accept the Privacy Policy.</span>
                                         </label>
@@ -898,7 +901,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 view === 'login' ? 'Sign In' :
                                     view === 'signup' ? 'Create an account' :
                                         view === 'otp' ? (resendingOtp ? 'Waiting for the new code…' : 'Verify') :
-                                        resetCooldown > 0 ? `${resetRequested ? 'Resend available' : 'Next request'} in ${resetCooldown.toLocaleString()}s` : resetRequested ? 'Resend reset link' : 'Send reset link'
+                                        resetCooldown > 0 ? `${resetRequested ? 'Resend available' : 'Next request'} in ${resetCooldown.toLocaleString()} ${resetCooldown === 1 ? "second" : "seconds"}` : resetRequested ? 'Resend reset link' : 'Send reset link'
                             )}
                         </button>
                         </fieldset>
