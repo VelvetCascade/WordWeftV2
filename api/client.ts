@@ -1110,7 +1110,12 @@ export async function cancelChapterSchedule(bookId: string, chapterId: string, e
         method: 'DELETE',
         headers: getHeaders()
     });
-    return manuscriptWriteResponse(response);
+    const saved = await manuscriptWriteResponse(response);
+    const chapter = saved.writtenBooks?.find(book => book.id === bookId)?.chapters.find(item => item.id === chapterId);
+    if (chapter?.status !== 'draft' || chapter.scheduledAt) {
+        throw new Error('WordWeft didn’t confirm the cancellation. The chapter may still be scheduled. Check its status before trying again.');
+    }
+    return saved;
 }
 
 export async function getChapterRevisions(bookId: string, chapterId: string): Promise<ChapterRevision[]> {
