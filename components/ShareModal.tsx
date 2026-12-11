@@ -6,7 +6,7 @@ import type { Book } from '../types';
 import { ShareIcon, LinkIcon, DocumentDuplicateIcon, XMarkIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { storyShareUrl } from '../utils/shareLinks';
-import { chapterPath } from '../seo/metadata.mjs';
+import { chapterPath, publicBookTitle } from '../seo/metadata.mjs';
 
 interface ShareModalProps {
     isOpen: boolean;
@@ -691,7 +691,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
     const linkLabel = chapterId ? 'Chapter link' : 'Story link';
 
-    const shareTitle = chapter ? `${book.title} - ${chapter.title}` : book.title;
+    const storyTitle = publicBookTitle(book);
+    const chapterTitle = typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter';
+    const shareTitle = chapter ? `${storyTitle} - ${chapterTitle}` : storyTitle;
     const authorName = book.author?.name || 'an unknown author';
 
     // Context-aware share text
@@ -700,17 +702,17 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         if (quoteText && activeTab === 'quote') {
             const quoteCharacters = canvasCharacters(quoteText);
             const excerpt = quoteCharacters.slice(0, 200).join('');
-            return `"${excerpt}${quoteCharacters.length > 200 ? '...' : ''}" — ${book.title} by ${authorName} #WordWeft #BookQuotes`;
+            return `"${excerpt}${quoteCharacters.length > 200 ? '...' : ''}" — ${storyTitle} by ${authorName} #WordWeft #BookQuotes`;
         }
         if (chapter) {
             const chapterIndex = book.chapters.findIndex(c => c.id === chapter.id);
-            return `Reading Chapter ${chapterIndex + 1}: '${chapter.title}' from '${book.title}'. #WordWeft`;
+            return `Reading Chapter ${chapterIndex + 1}: '${chapterTitle}' from '${storyTitle}'. #WordWeft`;
         }
         const stats = [];
         if (book.rating > 0) stats.push(`${book.rating} stars`);
         if (book.viewCount > 0) stats.push(`${book.viewCount.toLocaleString()} readers`);
         const statsStr = stats.length > 0 ? ` — ${stats.join(', ')} already` : '';
-        return `I just discovered '${book.title}' by ${authorName} on WordWeft${statsStr}.`;
+        return `I just discovered '${storyTitle}' by ${authorName} on WordWeft${statsStr}.`;
     };
 
     const shareText = getShareText();
@@ -872,7 +874,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             onClick={onClose}
         >
             <div
-                ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${book.title}`}
+                ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${storyTitle}`}
                 className={`ww-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all ${activeTab === 'story' ? 'ww-share-dialog-poster' : ''}`}
                 onClick={(e) => e.stopPropagation()}
             >
@@ -928,7 +930,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
                                 <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm" alt="" variant="cover" fallbackLabel={book.title} />
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{book.title}</bdi>{chapter ? <> · <bdi dir="auto">{chapter.title}</bdi></> : null}</h4>
+                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{storyTitle}</bdi>{chapter ? <> · <bdi dir="auto">{chapterTitle}</bdi></> : null}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">By <bdi dir="auto">{book.author?.name || 'Unknown Author'}</bdi></p>
                                 </div>
                             </div>
