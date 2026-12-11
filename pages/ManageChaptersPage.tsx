@@ -690,7 +690,7 @@ const chapterWords = (count: unknown) => isChapterMetric(count)
 const chapterReads = (count: unknown) => isChapterMetric(count)
     ? `${count.toLocaleString()} ${count === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, rowActionError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, rowActionError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, rowActionError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, rowActionError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span id={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center"><span className="sr-only">Chapter </span>{(index + 1).toLocaleString()}</span>
@@ -722,7 +722,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
             >
                 {isBusy ? 'Working…' : chapter.status === 'published' ? 'Unpublish' : chapter.status === 'scheduled' ? 'Cancel schedule' : 'Publish'}
             </button>}
-            {chapter.status === 'published' && (
+            {canSharePublicly && chapter.status === 'published' && (
                 <button
                     onClick={onShare}
                     className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors"
@@ -870,10 +870,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const hasConfirmedStoryStatus = isBookPublished || book?.publicationStatus === 'draft';
-    const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
+    const normalizeChapterSearchText = (text: string) => text.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+    const chapterQuery = normalizeChapterSearchText(chapterSearch);
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const chaptersMatchingSearch = (book?.chapters || []).filter((chapter, index) =>
-        chapterRowTitle(chapter, index).toLocaleLowerCase().includes(chapterQuery) || searchedChapterNumber === index + 1);
+        normalizeChapterSearchText(chapterRowTitle(chapter, index)).includes(chapterQuery) || searchedChapterNumber === index + 1);
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapter.status === chapterFilter);
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
     const countedChapters = book?.chapters.filter(chapter => isChapterMetric(chapter.wordCount)) ?? [];
@@ -1258,6 +1259,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         </div>
                         {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" aria-describedby={chapterSearch.trim() && visibleChapters.length ? "studio-chapter-search-keys" : undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
                             onKeyDown={event => {
+                                if (event.key === 'Escape' && chapterSearch && !event.defaultPrevented && !event.nativeEvent.isComposing
+                                    && event.nativeEvent.keyCode !== 229 && !composingChapterSearch.current
+                                    && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    changeChapterControls('', chapterFilter);
+                                    return;
+                                }
                                 if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 const chapter = event.currentTarget.closest('section')?.querySelector<HTMLAnchorElement>('.ww-manage-chapter-list a[href$="/edit"]');
                                 if (!chapter) return;
@@ -1293,6 +1302,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     key={chapter.id}
                                     chapter={chapter}
                                     bookId={book.id}
+                                    canSharePublicly={isBookPublished}
                                     index={book.chapters.indexOf(chapter)}
                                     isBusy={pendingAction !== null}
                                     rowActionError={chapterActionError?.bookId === book.id && chapterActionError.ownerId === currentUser.id && chapterActionError.chapterId === chapter.id ? chapterActionError.text : undefined}
