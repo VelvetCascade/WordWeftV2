@@ -1498,7 +1498,7 @@ function mapBackendUserToFrontend(backendData: any): User {
         website: backendData.website,
         joinDate: safeJoinDate,
         isEmailVerified: backendData.isEmailVerified ?? true,
-        publicReadingStats: backendData.publicReadingStats === true,
+        publicReadingStats: typeof backendData.publicReadingStats === 'boolean' ? backendData.publicReadingStats : undefined,
         stats: backendData.stats || {
             booksRead: 0,
             chaptersRead: 0,
