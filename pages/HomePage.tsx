@@ -255,7 +255,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
             <input
               ref={inputRef}
               type="text"
-              aria-label="Search books, writers, or genres"
+              dir="auto" aria-label="Search books, writers, or genres"
               value={queryDraft ?? query}
               onCompositionStart={event => {
                 composingQuery.current = true;
