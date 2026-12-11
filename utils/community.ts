@@ -57,8 +57,9 @@ export function discussLink(bookId: string, chapterId?: string | null, owned = f
 }
 export function communityNotificationPostId(notification: { type: string; entityType?: string; entityId: string; metadata?: Record<string, string> }): string | null {
   const isCommunityType = typeof notification.type === 'string' && notification.type.startsWith('COMMUNITY_');
-  if (notification.metadata?.postId && (isCommunityType || notification.type === 'CONTENT_REPORT_NOTICE' || notification.entityType === 'COMMUNITY_POST')) return notification.metadata.postId;
-  return notification.entityType === 'COMMUNITY_POST' || isCommunityType ? notification.entityId : null;
+  const postId = notification.metadata?.postId;
+  if (typeof postId === 'string' && postId.trim() && (isCommunityType || notification.type === 'CONTENT_REPORT_NOTICE' || notification.entityType === 'COMMUNITY_POST')) return postId;
+  return (notification.entityType === 'COMMUNITY_POST' || isCommunityType) && typeof notification.entityId === 'string' && notification.entityId.trim() ? notification.entityId : null;
 }
 export function communityNotificationPostTarget(notification: Parameters<typeof communityNotificationPostId>[0]) {
   const postId = communityNotificationPostId(notification);
