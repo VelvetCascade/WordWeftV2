@@ -494,7 +494,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 : discussionHref ? discussionHref
                                 : n.type === 'AUTHOR_NEW_CHAPTER' && target?.name === 'reader' && target.chapterId
                                     ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
-                                    : (n.type === 'AUTHOR_NEW_STORY' || n.type === 'BOOK_UPDATE') && target?.name === 'book-details' && target.bookId
+                                    : target?.name === 'book-details' && target.bookId
                                         ? `/book/${encodeURIComponent(target.bookId)}` : undefined;
                             const actionable = !n.read || !!target;
                             const Row = notificationHref ? 'a' : actionable ? 'button' : 'div';
@@ -546,7 +546,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                                 {/* Content */}
                                 <div className="ww-notification-copy flex-1 min-w-0 font-sans">
-                                    <p dir={copy.actor ? undefined : "auto"} className={`m-0 text-sm leading-relaxed ${!n.read ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
+                                    <p dir={copy.actor ? undefined : "auto"} className={`m-0 text-start text-sm leading-relaxed ${!n.read ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
                                         {copy.actor && (
                                             <bdi dir="auto" className="font-bold text-accent dark:text-accent mr-1">{copy.actor}</bdi>
                                         )}
@@ -558,14 +558,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                         </p>
                                     )}
                                     <NotificationTimestamp value={n.createdAt} />
-                                    {target ? <span className="ww-notification-action">{notificationAction(n.type)} →</span> : <>
+                                    {!n.read && <span className="mb-1 inline-block w-fit rounded-full border border-current px-2 py-0.5 text-xs font-semibold text-accent">Unread</span>}
+                                    {target ? <span className="ww-notification-action">{target.name === 'book-details' ? 'Open story' : notificationAction(n.type)} →</span> : <>
                                         {notificationDestinationExpected(n.type) && <span className="ww-notification-time block">Destination unavailable</span>}
                                         {!n.read && <span className="ww-notification-action">Mark as read</span>}
                                     </>}
                                 </div>
                                 {/* Unread dot */}
                                 {!n.read && (
-                                    <span className="w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0 mt-3"><span className="sr-only">Unread</span></span>
+                                    <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0 mt-3" />
                                 )}
                             </Row>;
                         })}</section>)
