@@ -36,7 +36,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  html .reader-experience.reader-v2 .reader-dock button {
+  html .reader-experience.reader-v2 .reader-dock :is(button,a) {
     grid-row: 2;
   }
 }
