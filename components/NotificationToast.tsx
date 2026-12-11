@@ -1,9 +1,9 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostTarget } from '../utils/community';
-import { navigatePath } from '../utils/navigation';
+import { isNavigationLocked, navigatePath, restoreLockedNavigation } from '../utils/navigation';
 import { notificationCopy, notificationDestinationExpected, notificationEntityId } from '../utils/notificationPresentation';
 import { ResilientImage } from './ResilientImage';
 import '../styles/notification-toast.css';
@@ -34,14 +34,23 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     const [isVisible, setIsVisible] = useState(false);
     const [isHovered, setIsHovered] = useState(false);
     const [hasFocus, setHasFocus] = useState(false);
+    const [blockedDestination, setBlockedDestination] = useState<string | null>(null);
+    const [pageHidden, setPageHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
+    useEffect(() => {
+        const update = () => setPageHidden(document.hidden);
+        document.addEventListener('visibilitychange', update);
+        update();
+        return () => document.removeEventListener('visibilitychange', update);
+    }, []);
 
     useEffect(() => {
-        if (!notification || isHovered || hasFocus) return;
+        if (!notification || isHovered || hasFocus || pageHidden) return;
         const timer = window.setTimeout(onDismiss, 5000);
         return () => window.clearTimeout(timer);
-    }, [notification, isHovered, hasFocus, onDismiss]);
+    }, [notification, isHovered, hasFocus, pageHidden, onDismiss]);
 
     useEffect(() => {
+        setBlockedDestination(null);
         if (notification) {
             // Small delay for enter animation
             requestAnimationFrame(() => setIsVisible(true));
@@ -52,6 +61,14 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         }
     }, [notification]);
 
+    const previousFocus = useRef<HTMLElement | null>(null);
+    const dismissFromKeyboard = () => {
+        const previous = previousFocus.current;
+        onDismiss();
+        requestAnimationFrame(() => {
+            if (document.activeElement === document.body && previous?.isConnected) previous.focus({ preventScroll: true });
+        });
+    };
     if (!notification) return null;
     const { actor, message } = notificationCopy(notification);
 
@@ -103,15 +120,28 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     const Body = href ? 'a' : 'div';
 
     return (
-            <div className="ww-notification-toast" data-visible={isVisible}
+            <div className="ww-notification-toast" data-visible={isVisible} onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                dismissFromKeyboard();
+            }}
                 onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}
-                onFocusCapture={() => setHasFocus(true)}
+                onFocusCapture={event => {
+                    if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) previousFocus.current = event.relatedTarget;
+                    setHasFocus(true);
+                }}
                 onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false); }}>
             <Body href={href} className="ww-notification-toast-open no-underline text-inherit"
                 aria-label={href ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : undefined}
                 onClick={href && target ? event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
+                    if (isNavigationLocked()) {
+                        restoreLockedNavigation();
+                        setBlockedDestination(notification.id);
+                        return;
+                    }
                     onDismiss();
                     if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
                         navigatePath(href);
@@ -137,6 +167,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 <span className="ww-notification-toast-copy" role="status">
                     {actor && <><strong><bdi dir="auto">{actor}</bdi></strong>{' '}</>}<bdi dir="auto">{message}</bdi>
                     {href && <small className="mt-1 block font-semibold underline underline-offset-2" aria-hidden="true">Open</small>}
+                    {blockedDestination === notification.id && <small className="mt-1 block">Save your changes before opening this notification.</small>}
                     {!target && notificationDestinationExpected(notification.type) && <small className="mt-1 block">Destination unavailable</small>}
                 </span>
             </Body>
@@ -144,7 +175,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 {/* Close button */}
                 <button
                     type="button" className="ww-notification-toast-dismiss" aria-label="Dismiss notification"
-                    onClick={(e) => { e.stopPropagation(); onDismiss(); }}
+                    onClick={(e) => { e.stopPropagation(); if (e.detail === 0) dismissFromKeyboard(); else onDismiss(); }}
                 >
                     ×
                 </button>
