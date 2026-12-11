@@ -1,5 +1,5 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark, Compass, Feather, MessageCircle, Plus, Settings2, ShieldCheck, Users } from 'lucide-react';
 import type { User } from '../types';
 import type { Circle, CommunityMe, FeedMode, PostType } from '../types/community';
@@ -62,7 +62,23 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     return () => cancelAnimationFrame(frame);
   }, [publishedPostId]);
   const [settings, setSettings] = useState(false);
+  const [interestsSavedFor, setInterestsSavedFor] = useState<string | null>(null);
   const viewerId = user?.id;
+  const [retryingInterestsFor, setRetryingInterestsFor] = useState<string | null>(null);
+  const interestsButton = useRef<HTMLButtonElement>(null);
+  const retryInterestsButton = useRef<HTMLButtonElement>(null);
+  const retryingInterests = !!viewerId && retryingInterestsFor === viewerId;
+  const retryInterests = () => {
+    if (!viewerId || meLoading) return;
+    setRetryingInterestsFor(viewerId);
+    setMeLoading(true);
+    setMeRetry(value => value + 1);
+  };
+  useLayoutEffect(() => {
+    if (!retryingInterests || meLoading) return;
+    if (me && document.activeElement === retryInterestsButton.current) interestsButton.current?.focus();
+    setRetryingInterestsFor(null);
+  }, [retryingInterests, meLoading, me]);
   const directoryConfirmed = directoryViewer === (viewerId ?? null) && !loadingCircles && !error;
   const [deskRequest, setDeskRequest] = useState(() => readCommunityDesk(viewerId));
   const canUseDesk = !!viewerId && permissionViewerId === viewerId && !!me?.canModerate;
@@ -192,8 +208,13 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           {publishedPostId && <div className="community-welcome-note mb-4" role="status">
             <p ref={publishedReceipt} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your post was published.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPostId)}`}>View published post</a>
           </div>}
-          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} disabled={meLoading} aria-describedby={meError ? 'community-interests-load-error' : undefined} onClick={() => { if (requireAuth()) { if (me) setSettings(true); else if (meError) setMeRetry(value => value + 1); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
-          {meError && <div className="community-error" id="community-interests-load-error"><p role="alert">{meError}</p><button type="button" className="community-button" onClick={() => setMeRetry(value => value + 1)}>Retry interests</button></div>}
+          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError ? 'community-interests-load-error' : undefined} onClick={() => { if (!meLoading && requireAuth()) { if (me) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
+          {(meError || retryingInterests) && <div className="community-error" id="community-interests-load-error">
+            {meError && <p role="alert">{meError}</p>}
+            <button ref={retryInterestsButton} type="button" className="community-button" aria-busy={retryingInterests || undefined}
+              aria-disabled={retryingInterests || undefined} onClick={retryInterests}>{retryingInterests ? 'Retrying interests…' : 'Retry interests'}</button>
+          </div>}
+          {!!viewerId && interestsSavedFor === viewerId && <p role="status" className="community-publish-audience">Your community interests were saved.</p>}
           {error && <CommunityError message={error} onRetry={() => setRetry(value => value + 1)} />}
           {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: type || undefined }} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); setType(''); }} />}
         </>}
@@ -204,7 +225,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       </aside>
     </div>
     {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => { focusPublishedReceipt.current = keyboard; setPublishedPostId(post.id); setRefreshKey(value => value + 1); changeDesk(false); }} />}
-    {settings && me && <CommunitySettings me={me} onSaved={setMe} onClose={() => setSettings(false)} />}
+    {settings && me && <CommunitySettings me={me} onSaved={value => { setMe(value); setInterestsSavedFor(viewerId || null); }} onClose={() => setSettings(false)} />}
   </div>;
 };
 export const CommunityPage: React.FC<Props> = ({ currentUser, onSignIn, ...props }) => <CommunitySession user={currentUser} onSignIn={onSignIn}><CommunityContent {...props} /></CommunitySession>;
