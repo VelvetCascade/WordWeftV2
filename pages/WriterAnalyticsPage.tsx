@@ -72,7 +72,7 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
     const [atLastColumns, setAtLastColumns] = useState(false);
     const syncScrollEnd = (element: HTMLElement) =>
         setAtLastColumns(element.scrollWidth > element.clientWidth + 1
-            && element.scrollWidth - element.clientWidth - element.scrollLeft < 2);
+            && element.scrollWidth - element.clientWidth - Math.abs(element.scrollLeft) < 2);
     useEffect(() => {
         const element = region.current;
         const table = element?.querySelector('table');
@@ -94,16 +94,17 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
     return <>
         {hasOverflow && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p id="ww-funnel-scroll-hint" className="text-xs text-text-body dark:text-dark-text-body" role="status">{atLastColumns ? "Showing the last columns. Scroll back for earlier statistics." : "Scroll sideways to see more columns."}</p>
-            <button type="button" aria-controls="ww-funnel-scroll-region" className="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-dark-border" onClick={() => {
+            <button type="button" aria-controls="ww-funnel-scroll-region" className="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-dark-border" onClick={event => {
                 const element = region.current;
                 if (!element) return;
                 element.scrollTo({
-                    left: atLastColumns ? 0 : element.scrollWidth,
+                    left: atLastColumns ? 0 : element.scrollWidth * (getComputedStyle(element).direction === 'rtl' ? -1 : 1),
                     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
                 });
+                if (event.detail === 0 && document.activeElement === event.currentTarget) element.focus({ preventScroll: true });
             }}>{atLastColumns ? 'Back to first columns' : 'Show last columns'}</button>
         </div>}
-        <div id="ww-funnel-scroll-region" ref={region} onScroll={event => syncScrollEnd(event.currentTarget)} className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={0}>
+        <div id="ww-funnel-scroll-region" ref={region} onScroll={event => syncScrollEnd(event.currentTarget)} className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={hasOverflow ? 0 : undefined}>
             {children}
         </div>
     </>;
@@ -354,6 +355,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     }, [analytics.releaseMarkers, selectedBookId, storyOptions, ownedBooks]);
     const visibleReleaseCount = trend.reduce((count, point) => count + (releasesByDate.get(point.date)?.length ?? 0), 0);
     const hasVisibleRelease = visibleReleaseCount > 0;
+    const countedDates = new Set(trend.map(point => point.date));
+    const releasesWithoutCounts = [...releasesByDate].filter(([date]) => trendDates.has(date) && !countedDates.has(date))
+        .sort(([a], [b]) => a.localeCompare(b));
 
     const storyOptionLabels = useMemo(() => {
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
@@ -409,7 +413,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         : typeof knownOwnedTitle === 'string' ? knownOwnedTitle.trim() : '';
 
     return (
-        <div className="ww-writer-analytics" aria-busy={isLoading}>
+        <div className="ww-writer-analytics">
             <header className="ww-analytics-header">
                 <div>
                     <span>Reader growth</span>
@@ -447,7 +451,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     setStoryListAttempt(value => value + 1);
                 }}>Retry story list</button></p>}
                 {storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
-                {error && <p role="alert"><span id="writer-statistics-error">Statistics could not load: {error}</span> <button type="button" aria-describedby="writer-statistics-error" onClick={event => {
+                {error && <p role="alert"><span id="writer-statistics-error" className="[overflow-wrap:anywhere]">Statistics could not load: <bdi dir="auto">{error}</bdi></span> <button type="button" aria-describedby="writer-statistics-error" onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) refreshButton.current?.focus({ preventScroll: true });
                     setIsLoading(true);
                     setRefreshKey(value => value + 1);
@@ -497,7 +501,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             heading.scrollIntoView({ block: 'start', behavior: 'instant' });
                         }}>{label}</a>)}
                     </nav>
-                    <section className="ww-analytics-summary" aria-label="Analytics summary">
+                    <section className="ww-analytics-summary" aria-label="Analytics summary" aria-busy={isLoading || undefined}>
                         <MetricCard label="Unique readers" value={analyticsCountLabel(summary.uniqueReaders)} note="distinct readers in the last 400 days, plus saved progress" />
                         <MetricCard label="Chapter views" value={analyticsCountLabel(summary.views)} note="all-time chapter opens" />
                         <MetricCard label="Completion" value={completedCountDisagrees ? 'Unavailable' : readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.completionRate) ? displayCompletion(summary.completionRate) : 'Unavailable'} note={completionNote} />
@@ -552,15 +556,17 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                 className="my-2 min-h-11 rounded-lg border border-current px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2">Newest dates first</button>}
                             {dailyTableClips && <div className="my-2 flex flex-wrap items-center gap-x-3">
                                 <p id="ww-daily-scroll-hint" className="text-sm">Scroll sideways to see chapter releases.</p>
-                                <button type="button" aria-controls="ww-analytics-daily-table" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                                <button type="button" aria-controls="ww-analytics-daily-table" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                                     const table = dailyTable.current;
                                     if (!table) return;
-                                    table.scrollLeft = dailyTableEnd ? 0 : table.scrollWidth;
-                                    setDailyTableEnd(!dailyTableEnd);
+                                    table.scrollLeft = dailyTableEnd ? 0 : table.scrollWidth * (getComputedStyle(table).direction === 'rtl' ? -1 : 1);
+                                    const offset = Math.abs(table.scrollLeft);
+                                    setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2);
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) table.focus({ preventScroll: true });
                                 }}>{dailyTableEnd ? 'Back to dates' : 'Jump to chapter releases'}</button>
                             </div>}
                             {releaseDataIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter releases couldn’t be dated. Confirmed releases are still shown.</p>}
-                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; setDailyTableEnd(table.scrollLeft > 0 && table.scrollLeft + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={0} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; const offset = Math.abs(table.scrollLeft); setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={dailyTableClips ? 0 : undefined} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
                                 <thead><tr><th scope="col" aria-sort={newestDailyFirst ? "descending" : "ascending"}>Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
@@ -580,6 +586,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last {(14).toLocaleString()} days.</p>
                         )}
                         </> : <p className="ww-analytics-honest-empty" role="status">Daily reader activity unavailable. Other statistics are still shown.</p>}
+                        {releasesWithoutCounts.length > 0 && <section className="mt-4" aria-labelledby="writer-releases-without-counts">
+                            <h3 id="writer-releases-without-counts">Confirmed releases on days without reader counts</h3>
+                            <ul className="space-y-1 [overflow-wrap:anywhere]">{releasesWithoutCounts.flatMap(([day, entries]) => entries.map((release, index) => <li key={`${day}-${index}`}>
+                                <time dateTime={day}>{new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric', timeZone:'UTC'})}</time>
+                                {' · '}{release.storyTitle && <><bdi dir="auto">{release.storyTitle}</bdi>: </>}<bdi dir="auto">{release.chapterTitle}</bdi>
+                            </li>))}</ul>
+                        </section>}
                     </section>
 
                     <div className="ww-analytics-grid">
