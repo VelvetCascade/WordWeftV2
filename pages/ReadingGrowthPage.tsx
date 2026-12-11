@@ -32,9 +32,20 @@ const challengeProgressLabel = (challenge: ReadingChallenge) => {
 };
 
 type DisplayEventTiming = GenreEvent['timing'] | 'unknown';
+const parseEventTime = (value: unknown, allowDateOnly = false): number => {
+    if (typeof value !== 'string' || !value.trim()) return NaN;
+    const text = value.trim();
+    if (!allowDateOnly && /^\d{4}-\d{2}-\d{2}$/u.test(text)) return NaN;
+    const calendarDay = text.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
+    if (calendarDay) {
+        const day = new Date(`${calendarDay}T00:00:00.000Z`);
+        if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== calendarDay) return NaN;
+    }
+    return Date.parse(text);
+};
 const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     if (event.timing !== 'active' && event.timing !== 'ended' && event.timing !== 'upcoming') return 'unknown';
-    const starts = Date.parse(event.startAt), ends = Date.parse(event.endAt);
+    const starts = parseEventTime(event.startAt), ends = parseEventTime(event.endAt);
     if (Number.isFinite(starts) && Number.isFinite(ends) && ends < starts) return 'unknown';
     if (event.timing === 'ended' || event.timing === 'upcoming') return event.timing;
     if (Number.isFinite(starts) && now < starts) return 'upcoming';
@@ -49,9 +60,12 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
     const ended = timing === 'ended';
     const starting = timing === 'upcoming';
     const recorded = starting ? event.startAt : event.endAt;
-    const date = typeof recorded === 'string' && recorded.trim() ? new Date(recorded) : null;
+    const dateOnly = typeof recorded === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(recorded.trim());
+    const timestamp = parseEventTime(recorded, true);
+    const date = Number.isFinite(timestamp) ? new Date(timestamp) : null;
     if (ended && (!date || !Number.isFinite(date.getTime()) || date.getTime() > now)) return 'Ended';
     if (!date || !Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
+    if (dateOnly) return <>{starting ? 'Scheduled start date:' : ended ? 'Scheduled closing date:' : 'Closing date:'} <time dateTime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time> · Time not specified</>;
     return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? date.getTime() <= now ? 'Scheduled start was' : 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
         month: 'short', day: 'numeric', year: date.getFullYear() !== new Date(now).getFullYear() ? 'numeric' : undefined,
         hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
@@ -116,7 +130,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [events, setEvents] = useState<GenreEvent[]>([]);
     const [eventClock, setEventClock] = useState(Date.now);
     useEffect(() => {
-        const boundaries = events.flatMap(event => [Date.parse(event.startAt), Date.parse(event.endAt) + 1]);
+        const boundaries = events.flatMap(event => [parseEventTime(event.startAt), parseEventTime(event.endAt) + 1]);
         const next = Math.min(...boundaries.filter(value => Number.isFinite(value) && value > eventClock));
         const updateClock = () => setEventClock(Date.now());
         const timer = Number.isFinite(next) ? window.setTimeout(updateClock, Math.min(2_147_483_647, Math.max(0, next - Date.now()))) : undefined;
@@ -252,7 +266,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     useEffect(() => {
         if (loadingEvents || eventError || loadedOpeningScope !== openingDirectoryScope || openingRequest.current) return;
         const due = events.filter(event => event.timing === 'upcoming'
-            && Date.parse(event.startAt) <= eventClock && !autoCheckedOpenings.current.has(openingKey(event)));
+            && parseEventTime(event.startAt) <= eventClock && !autoCheckedOpenings.current.has(openingKey(event)));
         if (due.length) void checkEventOpenings(due);
     }, [events, eventClock, loadingEvents, eventError, openingStatuses, loadedOpeningScope, openingDirectoryScope]);
     const challengeSection = useRef<HTMLElement>(null);
@@ -531,7 +545,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 : <p className="wv-hint mt-2">Tracking starts when you join.</p>}
                         </div>
                         {joinErrors[challenge.id] && <p id={joinErrorId} className="wv-error mt-3" role="alert">{joinErrors[challenge.id]}</p>}
-                        {!tracked && <button type="button" aria-disabled={joining.has(challenge.id) || undefined} aria-busy={joining.has(challenge.id) || undefined} aria-describedby={joinErrors[challenge.id] ? joinErrorId : undefined} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary max-w-full aria-disabled:cursor-wait aria-disabled:opacity-70"><span className="min-w-0 [overflow-wrap:anywhere]">{joining.has(challenge.id) ? 'Joining…' : <>{joinErrors[challenge.id] ? 'Retry joining ' : 'Join '}<bdi>{challenge.title}</bdi></>}</span></button>}
+                        {!tracked && <button type="button" aria-disabled={joining.has(challenge.id) || undefined} aria-busy={joining.has(challenge.id) || undefined} aria-describedby={joinErrors[challenge.id] ? joinErrorId : undefined} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary max-w-full aria-disabled:cursor-wait aria-disabled:opacity-70"><span className="min-w-0 [overflow-wrap:anywhere]">{joining.has(challenge.id) ? <>Joining <bdi dir="auto">{challenge.title}</bdi>…</> : <>{joinErrors[challenge.id] ? 'Retry joining ' : 'Join '}<bdi>{challenge.title}</bdi></>}</span></button>}
                     </article>; })}</div> : <div className="wv-empty"><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div>}
                 </section>
                 <section ref={eventSection} className="wv-growth-section" aria-labelledby="events-title">
@@ -570,7 +584,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
                         const earlierSubmitted = currentUser && (!open || eligible.length > 0 || receipt)
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
-                        const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
+                        const openingStatus = event.timing === 'upcoming' && parseEventTime(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
                         return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
@@ -590,7 +604,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
-                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“<bdi dir="auto">{receipt.title}</bdi>” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? Date.parse(event.startAt) <= eventClock ? 'The scheduled start has passed, but submissions aren’t confirmed open.' : 'Submissions open when the event begins.' : timing === 'ended' ? 'Submissions have closed.' : 'WordWeft couldn’t confirm when this event accepts submissions.'}</p>{openingStatus && <div>
+                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“<bdi dir="auto">{receipt.title}</bdi>” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? parseEventTime(event.startAt) <= eventClock ? 'The scheduled start has passed, but submissions aren’t confirmed open.' : 'Submissions open when the event begins.' : timing === 'ended' ? 'Submissions have closed.' : 'WordWeft couldn’t confirm when this event accepts submissions.'}</p>{openingStatus && <div>
                                 <p id={`event-opening-status-${encodeURIComponent(event.id)}`} role="status">{openingStatus === 'checking' ? 'Checking whether submissions are open…'
                                     : openingStatus === 'failed' ? 'Couldn’t check the event opening. You can try again.'
                                     : 'The opening hasn’t been confirmed yet.'}</p>
