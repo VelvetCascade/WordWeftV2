@@ -706,7 +706,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     </button>
                     <div className="crop-modal-title">
                         <Crop className="w-5 h-5" />
-                        <span>Crop {contextLabel}</span>
+                        <span role="heading" aria-level={2} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Crop {contextLabel}</span>
                     </div>
                     <button
                         type="button"
@@ -715,10 +715,10 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         className="crop-modal-confirm-btn"
                         aria-label={isExporting ? 'Processing image' : 'Use cropped image'}
                         aria-busy={isExporting}
-                        title="Confirm"
+                        title="Use cropped image"
                     >
                         <Check className="w-4 h-4" />
-                        <span>{isExporting ? 'Processing…' : 'Done'}</span>
+                        <span>{isExporting ? 'Processing…' : 'Use image'}</span>
                     </button>
                 </div>
 
@@ -905,7 +905,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 </div>
 
                 {/* ── Footer toolbar ────────────────────────────────────── */}
-                {loaded && <div className="crop-modal-footer" inert={isExporting}>
+                {loaded && <div className="crop-modal-footer" role="group" aria-label="Crop tools" inert={isExporting}>
 
                     {/* Rotate */}
                     <div className="crop-toolbar-group">
