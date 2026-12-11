@@ -7,6 +7,9 @@ import { ReportModal } from '../ReportModal';
 import { CommunityAuthor, CommunityEmpty, CommunityError, CommunityLoading, CommunityModal, useCommunitySession } from './CommunityShared';
 
 const COMMUNITY_COMMENT_LENGTH = 2000;
+const readableComment = (comment: CommunityComment, postId: string) => !!comment && typeof comment.id === 'string' && !!comment.id.trim()
+  && comment.postId === postId && typeof comment.body === 'string' && typeof comment.author?.id === 'string'
+  && typeof comment.author.name === 'string' && Array.isArray(comment.author.badges);
 
 const CommentForm: React.FC<{ postId: string; parentId?: string; replyAuthor?: string; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void; replyDraft?: string; onReplyDraftChange?: (value: string) => void }> = ({ postId, parentId, replyAuthor, onAdded, onCancel, onPendingChange, replyDraft = "", onReplyDraftChange }) => {
   const { user, requireAuth } = useCommunitySession();
@@ -131,7 +134,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       if (!loadingEarlier) onLookForParent(event.detail === 0 ? event.currentTarget : undefined);
     }}>{loadingEarlier ? 'Looking for the parent comment…' : 'Look for the parent comment'}</button></> : hasMore ? ' · Load more to find the full thread.' : ' · The parent comment is not available.'}</p>}
     {showContent ? <><CommunityAuthor author={comment.author} date={comment.createdAt} />{!active && <p className="community-moderation-preview">Removed comment · visible to moderators only</p>}<p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{typeof comment.body === "string" && comment.body.trim() ? comment.body : "Comment text unavailable."}</p></> : <p className="community-tombstone">{comment.status === 'DELETED' ? 'This comment was deleted by its author.' : 'This comment was removed by moderation.'}</p>}
-    <div className="community-comment-actions">{active && <><button aria-label={comment.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={comment.liked} aria-describedby={likeCountId} disabled={comment.author.id === user?.id} aria-disabled={pending || undefined} aria-busy={pending && pendingLike.current || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={like}><Heart size={14} fill={comment.liked ? 'currentColor' : 'none'} aria-hidden="true" />{formattedLikes ?? '—'}</button><span id={likeCountId} className="sr-only">{formattedLikes === null ? 'Like count unavailable' : `${formattedLikes} ${comment.likeCount === 1 ? 'like' : 'likes'}`}</span>{canReply && <button ref={replyButton} aria-expanded={reply} disabled={pending} aria-disabled={replyPending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={() => { if (!replyPending && requireAuth()) { if (reply) closeReply(); else setReply(true); } }}>{reply ? "Hide reply form" : "Reply"}</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{comment.author.id !== user?.id && <button aria-label={`Report comment by ${comment.author.name}`} onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && comment.status !== 'DELETED' && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
+    <div className="community-comment-actions">{active && <><button aria-label={comment.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={comment.liked} aria-describedby={likeCountId} disabled={comment.author.id === user?.id} aria-disabled={pending || undefined} aria-busy={pending && pendingLike.current || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={like}><Heart size={14} fill={comment.liked ? 'currentColor' : 'none'} aria-hidden="true" />{formattedLikes ?? '—'}</button><span id={likeCountId} className="sr-only">{formattedLikes === null ? 'Like count unavailable' : `${formattedLikes} ${comment.likeCount === 1 ? 'like' : 'likes'}`}</span>{canReply && <button ref={replyButton} aria-label={reply ? `Hide reply form for ${comment.author.name}` : user ? `Reply to ${comment.author.name}` : `Sign in to reply to ${comment.author.name}`} aria-expanded={reply} disabled={pending} aria-disabled={replyPending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={() => { if (!replyPending && requireAuth()) { if (reply) closeReply(); else setReply(true); } }}>{reply ? "Hide reply form" : "Reply"}</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{comment.author.id !== user?.id && <button aria-label={`Report comment by ${comment.author.name}`} onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && comment.status !== 'DELETED' && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
     {error && !action && <p className="community-error" role="alert">{error}</p>}
     {!reply && !!ownDraft.trim() && <div>
       <p role="status" className="community-muted">Unsent reply kept on this page.</p>
@@ -152,6 +155,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [incompleteComments, setIncompleteComments] = useState(false);
   const generation = useRef(0);
   const initialRead = useRef<{ postId: string; viewerId?: string; added: Map<string, CommunityComment> } | null>(null);
   const { user } = useCommunitySession();
@@ -159,10 +163,12 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     const controller = new AbortController(); generation.current += 1;
     const request = { postId: post.id, viewerId: user?.id, added: new Map<string, CommunityComment>() };
     initialRead.current = request;
-    setLoading(true); setError(''); setComments([]); setCursor(null); setMore(false);
+    setLoading(true); setError(''); setComments([]); setCursor(null); setMore(false); setIncompleteComments(false);
     api.getComments(post.id, undefined, controller.signal).then(page => {
       if (controller.signal.aborted) return;
-      setComments(mergeById(page.items, [...request.added.values()]));
+      const readable = page.items.filter(comment => readableComment(comment, post.id));
+      setIncompleteComments(readable.length !== page.items.length);
+      setComments(mergeById(readable, [...request.added.values()]));
       setCursor(page.nextCursor);
     }).catch(err => {
       if (!controller.signal.aborted) setError(communityError(err));
@@ -184,12 +190,14 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     try {
       const page = await api.getComments(post.id, cursor);
       if (current !== generation.current) return;
-      const newIds = page.items.filter(comment => !known.has(comment.id)).map(comment => comment.id);
+      const readable = page.items.filter(comment => readableComment(comment, post.id));
+      if (readable.length !== page.items.length) setIncompleteComments(true);
+      const newIds = readable.filter(comment => !known.has(comment.id)).map(comment => comment.id);
       if (!newIds.length && page.nextCursor === cursor) {
         throw new Error('The next page didn’t load. The comments already here haven’t changed.');
       }
       if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: newIds, failed: false };
-      setComments(previous => mergeById(previous, page.items));
+      setComments(previous => mergeById(previous, readable));
       setCursor(page.nextCursor);
       setError('');
     } catch (err) {
@@ -290,10 +298,11 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       }}>Go to linked comment</button>
     </div>}
     {linkedId && !loading && !more && !error && !linkedComment && <p className="community-locked-note" role="status">
-      {cursor ? 'The linked comment may be further down. Choose More comments to keep looking.' : 'The linked comment is not available in this discussion.'}
+      {cursor ? <>The linked comment may be further down. <button type="button" className="community-button min-h-11" onClick={event => void loadMore(event.detail === 0 ? event.currentTarget : undefined)}>Keep looking for the linked comment</button></> : 'The linked comment is not available in this discussion.'}
     </p>}
     {loading ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} linked={group.root === linkedComment} post={post} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} loadingEarlier={more} onLookForParent={group.orphan && cursor && !error ? loadMore : undefined} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} linked={comment === linkedComment} post={post} onUpdate={update} onAdded={added} />)}</div>}</div>)}
-    {!loading && !comments.length && !cursor && !error && (
+    {incompleteComments && !loading && <p role="status" className="community-muted">Some comments couldn’t be shown.</p>}
+    {!loading && !comments.length && !cursor && !error && !incompleteComments && (
       post.status !== 'ACTIVE' || post.locked
         ? <p className="community-muted">No comments have been posted.</p>
         : <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>
