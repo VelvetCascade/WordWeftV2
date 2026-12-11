@@ -4,6 +4,11 @@ import type { AppNotification } from '../types';
 import * as api from '../api/client';
 import { createReconnectController } from '../utils/runtimeLifecycle';
 
+const normalizeReadFlag = (notice: AppNotification): AppNotification => {
+    const value: unknown = notice?.read;
+    return value === 'true' || value === 'false' ? { ...notice, read: value === 'true' } : notice;
+};
+
 interface UseNotificationsReturn {
     notifications: AppNotification[];
     unreadCount: number;
@@ -83,14 +88,16 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             const streamVersionAtRequest = streamVersion.current;
             const data = await api.getNotifications(pageNum, 20);
             if (generation !== generationRef.current) return;
+            const rawPage: unknown = data?.currentPage;
+            const reportedPage = typeof rawPage === 'string' && /^\d+$/.test(rawPage.trim()) ? Number(rawPage) : rawPage;
             if (!Array.isArray(data?.notifications) ||
-                (Number.isSafeInteger(data.currentPage) && data.currentPage !== pageNum)) {
+                (rawPage != null && (!Number.isSafeInteger(reportedPage) || reportedPage !== pageNum))) {
                 throw new Error('Unexpected notification list format or page number.');
             }
             const rawHasNext: unknown = data.hasNext;
             const hasNext = typeof rawHasNext === 'boolean' ? rawHasNext
                 : rawHasNext === 'true' || rawHasNext !== 'false' && Number.isSafeInteger(data.totalPages) && pageNum + 1 < data.totalPages;
-            const readableBatch = data.notifications.filter(notice => notice && typeof notice.id === 'string' && notice.id.trim());
+            const readableBatch = data.notifications.filter(notice => notice && typeof notice.id === 'string' && notice.id.trim()).map(normalizeReadFlag);
             if (data.notifications.length && !readableBatch.length) throw new Error('Notification records are unreadable.');
             const incomplete = readableBatch.length !== data.notifications.length;
             setListIncomplete(previous => incomplete || (append && previous));
@@ -165,7 +172,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             es.addEventListener('notification', (event) => {
                 if (generation !== generationRef.current) return;
                 try {
-                    const notification: AppNotification = JSON.parse(event.data);
+                    const notification = normalizeReadFlag(JSON.parse(event.data) as AppNotification);
                     if (typeof notification?.id !== 'string' || !notification.id.trim()) return;
                     const seen = streamedNotices.current;
                     if (seen.has(notification.id) || notificationsRef.current.some(item => item.id === notification.id)) return;
@@ -175,10 +182,10 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                         if (oldest !== undefined) seen.delete(oldest);
                     }
                     setNotifications(prev => [notification, ...prev]);
-                    setUnreadCount(prev => prev + 1);
-
-                    // Show toast
-                    setToastNotification(notification);
+                    if (!notification.read) {
+                        setUnreadCount(prev => prev + 1);
+                        setToastNotification(notification);
+                    }
                 } catch (e) {
                     // Silently fail
                 }
