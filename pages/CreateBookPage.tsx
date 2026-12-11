@@ -130,6 +130,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         return () => { if (activeCreateView.current === view) activeCreateView.current = null; };
     }, [currentUser.id]);
 
+    const parsedTags = tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (isSubmittingRef.current || isCoverUploading) return;
@@ -177,7 +178,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             coverFileId,
             genres: selectedGenres,
             category: finalCategory,
-            tags: tags.trim() ? tags.split(',').map(tag => tag.trim()).filter(Boolean) : selectedGenres,
+            tags: parsedTags.length ? parsedTags : selectedGenres,
             ageRating,
             contentWarnings,
             customDisclaimer,
@@ -251,9 +252,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
                             </div>
                             <div className="ww-create-field">
-                                <label htmlFor="category">Format</label>
+                                <label htmlFor="category">Format <small>(optional)</small></label>
                                 <select id="category" value={category} onChange={e => { setCategory(e.target.value); setCustomFormatError(false); }}>
-                                    <option value="">Select a format</option>
+                                    <option value="">No format selected</option>
                                     {BOOK_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                                 </select>
                             </div>
@@ -282,7 +283,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <div><h2>Place it on the shelf</h2><p>Help the right readers discover it.</p></div>
                             </div>
                             <div className="ww-create-field">
-                                <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span>{selectedGenres.length} selected</span></div>
+                                <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span role="status" aria-atomic="true">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "genre" : "genres"} selected</span></div>
                                 <div className="flex flex-wrap items-center gap-2">
                                 <input className="flex-1 min-w-[12ch]" id="genre-search" ref={genreSearchInput} type="search" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
                                     onCompositionStart={event => { composingGenreSearch.current = true; setGenreSearchDraft(event.currentTarget.value); }}
@@ -332,7 +333,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     </div>
                                 </div>}
                             </div>
-                            <div className="ww-create-field"><label htmlFor="story-tags">Tags <small>(optional)</small></label><input id="story-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Homecoming, family, slow burn" /><small>Separate tags with commas to help readers find your story.</small></div>
+                            <div className="ww-create-field"><label htmlFor="story-tags">Tags <small>(optional)</small></label><input id="story-tags" dir="auto" value={tags} aria-describedby="story-tags-help" onKeyDown={event => {
+                                if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.preventDefault();
+                            }} onChange={event => setTags(event.target.value)} placeholder="Homecoming, family, slow burn" />
+                            <small id="story-tags-help">Separate tags with commas. Use Save as draft when you’re ready.</small>
+                            {parsedTags.length > 0 && <ul aria-label="Tag preview" className="mt-2 flex flex-wrap gap-2">
+                                {parsedTags.slice(0, 8).map((tag, index) => <li key={index} className="max-w-full rounded-full border border-current px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}
+                                {parsedTags.length > 8 && <li className="px-2 py-1 text-xs">+{(parsedTags.length - 8).toLocaleString()} more</li>}
+                            </ul>}{!parsedTags.length && selectedGenres.length > 0 && <small>Your selected genres will be used as tags if you leave this blank.</small>}</div>
                         </section>
 
                         <section className="ww-create-section">
@@ -364,7 +372,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             <div className="ww-create-field">
                                 <label>Content warnings</label>
                                 <div className="ww-create-genres">
-                                    {WARNING_OPTIONS.map(item => <button key={item.value} type="button" aria-pressed={contentWarnings.includes(item.value)} className={contentWarnings.includes(item.value) ? 'selected' : ''} onClick={() => setContentWarnings(prev => prev.includes(item.value) ? prev.filter(w => w !== item.value) : [...prev, item.value])}>{contentWarnings.includes(item.value) && <span>✓</span>}{item.label}</button>)}
+                                    <p role="status" aria-atomic="true" className="basis-full text-sm text-text-body dark:text-dark-text-body">
+                                        {contentWarnings.length.toLocaleString()} {contentWarnings.length === 1 ? 'warning' : 'warnings'} selected
+                                    </p>
+                                    {WARNING_OPTIONS.map(item => <button key={item.value} type="button" aria-pressed={contentWarnings.includes(item.value)} className={contentWarnings.includes(item.value) ? 'selected' : ''} onClick={() => setContentWarnings(prev => prev.includes(item.value) ? prev.filter(w => w !== item.value) : [...prev, item.value])}>{contentWarnings.includes(item.value) && <span aria-hidden="true">✓</span>}{item.label}</button>)}
                                 </div>
                             </div>
                             <div className="ww-create-field">
