@@ -96,7 +96,11 @@ const NotificationTimestamp = ({ value }: { value: unknown }) => {
     const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
     if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
     const date = new Date(timestamp);
-    return <time className={className} dateTime={date.toISOString()} title={preciseNotificationTime(date)}>{getTimeAgo(date)}</time>;
+    const precise = preciseNotificationTime(date);
+    const displayed = getTimeAgo(date);
+    return <time className={className} dateTime={date.toISOString()} title={precise}>{displayed === precise ? displayed : <>
+        <span aria-hidden="true">{displayed}</span><span className="sr-only">{displayed}. Recorded at {precise}.</span>
+    </>}</time>;
 };
 
 const getTypeCategory = (rawType: unknown): string => {
@@ -332,14 +336,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                 {/* Settings Panel */}
                 {showSettings && (
-                    <div id="notification-preferences" onKeyDown={event => {
+                    <div id="notification-preferences" role="region" aria-labelledby="notification-preferences-heading" onKeyDown={event => {
                         if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
                         event.stopPropagation();
                         setShowSettings(false);
                         preferencesToggle.current?.focus();
                     }} className="ww-notification-preferences bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border shadow-sm p-5 mb-5 animate-fade-in">
-                        <h3 ref={preferencesHeading} tabIndex={-1} className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                        <h3 id="notification-preferences-heading" ref={preferencesHeading} tabIndex={-1} className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             Notification Preferences
                         </h3>
                         {[
@@ -425,7 +429,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 </div>
 
                 {/* Search */}
-                <div className="ww-notification-search-row mb-4 flex items-center gap-2">
+                <div className="ww-notification-search-row mb-4 flex items-center gap-2" role="search" aria-label="Find a notification">
                     <input
                         type="text" dir="auto"
                         value={composingCurrentSearch?.text ?? searchQuery}
@@ -486,6 +490,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 };
                                 onRetry();
                             }}>Refresh notifications</button>}
+                            {normalizedSearch && !isLoading && <button type="button" className="ww-notification-clear-search min-h-11" onClick={() => {
+                                notificationSearch.current?.focus();
+                                notificationSearch.current?.select();
+                            }}>Edit notification search</button>}
                             {(allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={() => {
                                 setActiveFilter('ALL');
                                 allFilter.current?.focus({ preventScroll: true });
@@ -583,7 +591,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     )}
 
                     {/* Load More */}
-                    {loadMoreError && !noUnreadToFind && <p role="alert" className="border-t border-danger/30 bg-danger/5 px-4 py-3 text-center text-sm text-danger">Older notifications could not be loaded. Your search and filters are unchanged.</p>}
+                    {loadMoreError && !noUnreadToFind && <p id="notification-older-load-error" role="alert" className="border-t border-danger/30 bg-danger/5 px-4 py-3 text-center text-sm text-danger">Older notifications could not be loaded. Your search and filters are unchanged.</p>}
                     {canLoadMoreInView && (
                         <button
                             onClick={event => {
@@ -598,6 +606,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             }}
                             aria-disabled={isLoading || undefined}
                             aria-busy={isLoading}
+                            aria-describedby={loadMoreError ? "notification-older-load-error" : undefined}
                             className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent aria-disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                         >
                             {isLoading ? 'Loading...' : loadMoreError ? 'Retry loading older notifications' : 'Load older notifications'}
