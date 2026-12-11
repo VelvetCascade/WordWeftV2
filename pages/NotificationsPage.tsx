@@ -25,6 +25,8 @@ interface NotificationsPageProps {
     unreadCountStatus: 'loading' | 'known' | 'unavailable';
     hasMore: boolean;
     loadMoreError: boolean;
+    listIncomplete?: boolean;
+    olderNotice?: string;
     onLoadMore: () => void;
     isLoading: boolean;
     error: string;
@@ -140,7 +142,7 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
-    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, onLoadMore, isLoading, error, failedReadNoticeId, onRetry,
+    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, listIncomplete, olderNotice, onLoadMore, isLoading, error, failedReadNoticeId, onRetry,
 }) => {
     const viewerId = currentUser?.id;
     const retrySingleRead = error === 'That notification could not be marked as read. Try again.' ? failedReadNoticeId : null;
@@ -485,6 +487,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 {(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread && <p id="notification-mark-all-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
                     Mark all read includes notifications outside this search or filter.
                 </p>}
+                {listIncomplete && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">Some notifications couldn’t be shown. The available activity is still listed below.</p>}
                 {/* Notification List */}
                 {(!error || loadMoreError || filtered.length > 0) && <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
                     {filtered.length === 0 ? activeFilter === 'UNREAD' && isMarkingAllRead ? (
@@ -618,6 +621,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                     }}>Back to notification search</button>}
                     {/* Load More */}
+                    {olderNotice && <p role="status" className="border-t px-4 py-3 text-center text-sm text-text-body dark:text-dark-text-body">{olderNotice}</p>}
                     {loadMoreError && !noUnreadToFind && <p id="notification-older-load-error" role="alert" className="border-t border-danger/30 bg-danger/5 px-4 py-3 text-center text-sm text-danger">Older notifications could not be loaded. Your search and filters are unchanged.</p>}
                     {canLoadMoreInView && (
                         <button
