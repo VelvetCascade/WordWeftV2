@@ -10,6 +10,7 @@ import { GoogleProfileCompletion } from '../components/GoogleProfileCompletion';
 import { ModernBirthdaySelector } from '../components/ModernBirthdaySelector';
 import { LegalTermsContent, TERMS_EFFECTIVE_DATE } from '../components/LegalTermsContent';
 import type { ReaderAuthView } from '../utils/readerAuthIntent';
+import { goBackOrReplace } from '../utils/navigation';
 
 
 // Module-level flag: Google GIS must only be initialized ONCE per page session.
@@ -157,16 +158,16 @@ const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string
         <div className="account-v2-dialog fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="account-legal-title" className="bg-surface dark:bg-dark-surface w-full max-w-2xl max-h-[80vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-300">
                 <div className="p-6 border-b border-gray-100 dark:border-dark-border flex justify-between items-center">
-                    <h3 id="account-legal-title" className="text-xl font-sans font-bold text-text-rich dark:text-dark-text-rich">{title}</h3>
-                    <button type="button" onClick={onClose} aria-label="Close legal terms" className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+                    <h3 id="account-legal-title" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-xl font-sans font-bold text-text-rich dark:text-dark-text-rich">{title}</h3>
+                    <button type="button" onClick={onClose} aria-label="Close legal terms" className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-2 focus-visible:outline focus-visible:outline-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                         <XMarkIcon className="w-6 h-6" />
                     </button>
                 </div>
-                <div className="p-8 overflow-y-auto font-serif text-text-body dark:text-dark-text-body prose prose-sm dark:prose-invert">
+                <div role="region" aria-labelledby="account-legal-title" tabIndex={0} className="p-8 overflow-y-auto overscroll-contain font-serif text-text-body dark:text-dark-text-body prose prose-sm dark:prose-invert focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
                     {content}
                 </div>
                 <div className="p-6 border-t border-gray-100 dark:border-dark-border flex justify-end">
-                    <button onClick={onClose} className="bg-accent text-white px-6 py-2 rounded-xl font-sans font-semibold hover:bg-primary transition-colors">Close</button>
+                    <button onClick={onClose} className="min-h-[44px] min-w-[44px] bg-accent text-white px-6 py-2 rounded-xl font-sans font-semibold hover:bg-primary transition-colors focus-visible:outline focus-visible:outline-2">Close</button>
                 </div>
             </div>
         </div>
@@ -706,7 +707,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     )}
                     <button
                         type="button"
-                        onClick={() => window.location.hash = '/'}
+                        onClick={() => goBackOrReplace('/')}
                         disabled={isLoading}
                         className="ww-auth-close absolute top-4 right-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors"
                         aria-label="Close sign in"
@@ -849,30 +850,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     onToggleVisibility={() => setShowConfirmPassword(!showConfirmPassword)}
                                 />
                                 <div className="ww-auth-consents space-y-3 pt-2">
-                                    <label className="flex items-start gap-3 cursor-pointer group">
-                                        <input
-                                            type="checkbox"
-                                            checked={termsAccepted}
-                                            onChange={e => setTermsAccepted(e.target.checked)}
-                                            className="mt-1 w-4 h-4 rounded border-gray-300 text-accent focus:ring-accent"
-                                            required
-                                        />
-                                        <span className="text-sm text-text-body dark:text-dark-text-body font-sans">
-                                            I agree to the <button type="button" onClick={showTerms} className="text-accent font-semibold hover:underline">Terms and Conditions</button>
-                                        </span>
-                                    </label>
-                                    <label className="flex items-start gap-3 cursor-pointer group">
-                                        <input
-                                            type="checkbox"
-                                            checked={privacyAccepted}
-                                            onChange={e => setPrivacyAccepted(e.target.checked)}
-                                            className="mt-1 w-4 h-4 rounded border-gray-300 text-accent focus:ring-accent"
-                                            required
-                                        />
-                                        <span className="text-sm text-text-body dark:text-dark-text-body font-sans">
-                                            I accept the <button type="button" onClick={showPrivacy} className="text-accent font-semibold hover:underline">Privacy Policy</button>
-                                        </span>
-                                    </label>
+                                    <div className="flex flex-wrap items-baseline gap-x-2">
+                                        <label className="flex items-start gap-3 cursor-pointer">
+                                            <input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)}
+                                                className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-accent focus:ring-accent" required />
+                                            <span className="text-sm text-text-body dark:text-dark-text-body">I agree to the Terms and Conditions.</span>
+                                        </label>
+                                        <button type="button" onClick={showTerms} className="inline-flex !min-h-[44px] !min-w-[44px] items-center rounded px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2">Read terms</button>
+                                    </div>
+                                    <div className="flex flex-wrap items-baseline gap-x-2">
+                                        <label className="flex items-start gap-3 cursor-pointer">
+                                            <input type="checkbox" checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)}
+                                                className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-accent focus:ring-accent" required />
+                                            <span className="text-sm text-text-body dark:text-dark-text-body">I accept the Privacy Policy.</span>
+                                        </label>
+                                        <button type="button" onClick={showPrivacy} className="inline-flex !min-h-[44px] !min-w-[44px] items-center rounded px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2">Read Privacy Policy</button>
+                                    </div>
                                 </div>
                             </>
                         )}
