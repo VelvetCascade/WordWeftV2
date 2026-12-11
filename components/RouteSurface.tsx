@@ -72,6 +72,8 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
 const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: boolean; onRetry: () => void }> = ({ details, assetFailure, onRetry }) => {
   const [copyStatus, setCopyStatus] = useState('');
   const [copying, setCopying] = useState(false);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const copyFallback = useRef<HTMLPreElement>(null);
   const reload = () => {
     if (isNavigationLocked()) {
       window.dispatchEvent(new CustomEvent('wordweft:navigation-blocked', { detail: 'Save your changes before reloading.' }));
@@ -85,7 +87,20 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
     try {
       await navigator.clipboard.writeText(JSON.stringify(details, null, 2));
       setCopyStatus('Error details copied.');
-    } catch { setCopyStatus('Select the details below to copy them.'); }
+    } catch {
+      setCopyStatus('Automatic copy isn’t available. The details below are ready to copy.');
+      const target = copyFallback.current;
+      const active = document.activeElement;
+      if (target && (active === copyButton.current || active === document.body)) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'nearest' });
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    }
     finally { setCopying(false); }
   };
   return <section className="v2-load-state ww-error-recovery" role="alert">
@@ -98,9 +113,9 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
     </div>
     {details && <details className="ww-error-details"><summary>Error details</summary>
       <p>Incident {details.incidentId}. Includes the screen, app version and anonymous interaction timing. Review before sharing.</p>
-      <button type="button" className="v2-button secondary" onClick={() => void copyDetails()} disabled={copying}>Copy error details</button>
+      <button ref={copyButton} type="button" className="v2-button secondary" onClick={() => void copyDetails()} disabled={copying}>Copy error details</button>
       {copyStatus && <p role="status">{copyStatus}</p>}
-      <pre tabIndex={0}>{JSON.stringify(details, null, 2)}</pre>
+      <pre ref={copyFallback} tabIndex={0} aria-label="Error details text">{JSON.stringify(details, null, 2)}</pre>
     </details>}
   </section>;
 };
