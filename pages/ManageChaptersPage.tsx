@@ -83,6 +83,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [notePasteWarning, setNotePasteWarning] = useState(false);
     const [customDisclaimer, setCustomDisclaimer] = useState(book.customDisclaimer || '');
     const [isSaving, setIsSaving] = useState(false);
+    const savingDetails = useRef(false);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [discardDestination, setDiscardDestination] = useState<'close' | 'profile' | null>(null);
@@ -176,7 +177,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isSaving || isCoverUploading) return;
+        if (savingDetails.current || isSaving || isCoverUploading) return;
         setSaveError('');
         if (!title.trim()) {
             setTitleError(true);
@@ -193,6 +194,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             return;
         }
         try {
+            savingDetails.current = true;
             setIsSaving(true);
             await onUpdate({
                 title: title.trim(),
@@ -213,6 +215,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         } catch (error) {
             setSaveError(error instanceof Error ? error.message : 'Story details could not be saved. Please try again.');
         } finally {
+            savingDetails.current = false;
             setIsSaving(false);
         }
     };
@@ -430,7 +433,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                 <div className="p-6 border-t dark:border-dark-border flex justify-end gap-3">
                     {saveError && <p className="mr-auto max-w-sm text-xs font-semibold text-red-600 dark:text-red-400" role="alert">{saveError}</p>}
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50">Cancel</button>
-                    <button form="edit-book-form" type="submit" disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50">
+                    <button form="edit-book-form" type="submit" disabled={isCoverUploading} aria-disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50 aria-disabled:opacity-50">
                         {isCoverUploading ? 'Uploading cover…' : isSaving ? 'Saving…' : 'Save Changes'}
                     </button>
                 </div>
