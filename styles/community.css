@@ -367,3 +367,5 @@
     .community-compact-rules > .community-rules { padding: 0 15px 15px; }
     .community-compact-rules .community-rules > a { min-height: 44px; margin-top: 8px; }
 }
+
+.dark .community-interest-options label { background: var(--ww-paper-strong); color: var(--ww-ink); }
