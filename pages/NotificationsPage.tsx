@@ -7,7 +7,7 @@ import { communityNotificationPostTarget } from '../utils/community';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction, notificationTimestamp } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction, notificationTimestamp, notificationCalendarDay } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
@@ -84,6 +84,7 @@ const getTimeAgo = (date: Date): string => {
 };
 
 const readableNotificationDay = (label: string, value: string | undefined) => {
+    if (notificationCalendarDay(value)) return label;
     const date = new Date(notificationTimestamp(value));
     if (!Number.isFinite(date.getTime())) return label;
     const activeDay = date.toDateString();
@@ -102,6 +103,8 @@ const NotificationTimestamp = ({ value }: { value: unknown }) => {
     const timestamp = notificationTimestamp(value);
     if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
     const date = new Date(timestamp);
+    const calendarDay = notificationCalendarDay(value);
+    if (calendarDay) return <time className={className} dateTime={calendarDay}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>;
     const precise = preciseNotificationTime(date);
     const displayed = getTimeAgo(date);
     return <time className={className} dateTime={date.toISOString()} title={precise}>{displayed === precise ? displayed : <>
