@@ -10,6 +10,7 @@ function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: Diff
         if (focusRow === undefined || !open) return;
         details.current?.querySelector<HTMLElement>('.ww-diff-row[tabindex="-1"]')?.focus();
     }, [focusRow]);
+    const nextCount = Math.min(100, rows.length - limit);
     return <details ref={details} className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)} onKeyDown={event => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
         event.preventDefault();
@@ -17,7 +18,7 @@ function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: Diff
         event.currentTarget.open = false;
         event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
     }}><summary>{open ? "Hide" : "Show"} {rows.length.toLocaleString()} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
-        {open && <>{render(rows.slice(0, limit), focusRow)}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={event => { if (event.detail === 0) setFocusRow(limit); setLimit(value => value + 100); }}>Show next {Math.min(100, rows.length - limit).toLocaleString()} unchanged lines</button>}</>}
+        {open && <>{render(rows.slice(0, limit), focusRow)}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={event => { if (event.detail === 0) setFocusRow(limit); setLimit(value => value + 100); }}>Show next {nextCount.toLocaleString()} unchanged {nextCount === 1 ? 'line' : 'lines'}</button>}</>}
     </details>;
 }
 
@@ -74,7 +75,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
         <span className="ww-diff-number">{row.after ? <><span className="sr-only">{afterLabel} line {lineNumber.format(row.after)}</span><span aria-hidden="true">{lineNumber.format(row.after)}</span></> : null}</span>
         <span className="ww-diff-sign"><span className="sr-only">{row.kind === 'add' ? 'Added: ' : row.kind === 'delete' ? 'Deleted: ' : 'Unchanged: '}</span><span aria-hidden="true">{row.kind === 'add' ? '+' : row.kind === 'delete' ? '−' : ' '}</span></span>
         <div className="ww-diff-prose">{row.line.annotations.length > 0 && <small>{row.line.annotations.join(' · ')}</small>}
-            <span dir="auto" className="[unicode-bidi:plaintext]">{highlights.has(row) ? highlights.get(row)!.map((part, i) => part.changed ? <mark key={i}>{part.text}</mark> : part.text) : row.line.text || <em>Empty paragraph</em>}</span>
+            <span dir="auto" className="[unicode-bidi:plaintext]">{highlights.has(row) ? highlights.get(row)!.map((part, i) => part.changed ? <mark key={i}>{part.text}</mark> : part.text) : row.line.text.trim() ? row.line.text : <em>Empty paragraph</em>}</span>
         </div>
     </div>);
     return <section className="ww-chapter-diff" aria-label="Chapter differences">
