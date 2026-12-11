@@ -172,12 +172,17 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 && latest.some(item => item.id === keyboardEventId && (item.timing === 'active' || item.timing === 'ended'))) {
                 openingFocus.current = { eventId: keyboardEventId, trigger: keyboardTrigger };
             }
-            setEvents(previous => previous.map(event => {
-                if (event.timing !== 'upcoming' || !targetKeys.has(openingKey(event))) return event;
-                const confirmed = latest.find(candidate => candidate.id === event.id);
-                return confirmed && ['upcoming', 'active', 'ended'].includes(confirmed.timing) ? confirmed : event;
-            }));
-            showStatus('pending');
+            const confirmedEvents = new Map(latest.filter(candidate =>
+                ['upcoming', 'active', 'ended'].includes(candidate.timing)).map(candidate => [candidate.id, candidate]));
+            setEvents(previous => previous.map(event => event.timing === 'upcoming' && targetKeys.has(openingKey(event))
+                ? confirmedEvents.get(event.id) ?? event : event));
+            setOpeningStatuses(previous => {
+                const updated = { ...previous };
+                for (const target of targets) {
+                    updated[openingKey(target)] = confirmedEvents.has(target.id) ? 'pending' : 'failed';
+                }
+                return updated;
+            });
         } catch {
             if (openingRequest.current === request) showStatus('failed');
         } finally {
