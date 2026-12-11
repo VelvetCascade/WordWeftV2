@@ -1,5 +1,10 @@
 import type { Circle, CommunityComment, CreatePostInput, FeedMode, PostDraft, PostType } from '../types/community';
 
+export function knownCommunityBadges(value: unknown): ('VERIFIED_CREATOR' | 'EDITORIAL_STAFF' | 'COMMUNITY_MODERATOR')[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((badge): badge is 'VERIFIED_CREATOR' | 'EDITORIAL_STAFF' | 'COMMUNITY_MODERATOR' =>
+    badge === 'VERIFIED_CREATOR' || badge === 'EDITORIAL_STAFF' || badge === 'COMMUNITY_MODERATOR'))];
+}
 export const pollChoiceKey = (choice: string) => choice.trim().normalize('NFC').toLowerCase();
 export const POST_LABELS: Record<PostType, string> = { UPDATE: 'Update', RELEASE: 'Release', POLL: 'Poll', WORKSHOP: 'Workshop', RECOMMENDATION: 'Recommendation' };
 export const WARNING_LABELS: Record<string, string> = { SPOILERS: 'Spoilers', VIOLENCE: 'Violence', SEXUAL_CONTENT: 'Sexual content', STRONG_LANGUAGE: 'Strong language', SENSITIVE_THEMES: 'Sensitive themes' };
