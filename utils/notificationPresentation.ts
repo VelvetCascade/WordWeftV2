@@ -17,10 +17,21 @@ export function notificationCopy(notification: { message?: unknown; metadata?: {
     return { actor, message: remainder || message };
 }
 
+export function notificationTimestamp(value: unknown): number {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (!text || /^\d+$/u.test(text)) return NaN;
+    const day = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(text)?.[0];
+    if (day) {
+        const calendar = new Date(day + 'T00:00:00Z');
+        if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) return NaN;
+    }
+    return Date.parse(text);
+}
+
 export function groupNotificationDays<T extends {createdAt: string}>(notifications: T[]): Array<{day: string; items: T[]}> {
     const groups = new Map<string, T[]>();
     const byDate = notifications
-        .map(notification => ({ notification, timestamp: typeof notification.createdAt === 'string' && notification.createdAt.trim() ? Date.parse(notification.createdAt) : NaN }))
+        .map(notification => ({ notification, timestamp: notificationTimestamp(notification.createdAt) }))
         .sort((a, b) => {
             if (Number.isNaN(a.timestamp)) return Number.isNaN(b.timestamp) ? 0 : 1;
             if (Number.isNaN(b.timestamp)) return -1;
