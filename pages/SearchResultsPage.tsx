@@ -635,9 +635,9 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
             className="search-author-card-avatar"
         />
         <div className="search-author-card-info">
-            <h3 className="search-author-card-name">{author.name}</h3>
+            <h3 dir="auto" className="search-author-card-name">{author.name}</h3>
             {author.bio && (
-                <p className="search-author-card-bio">
+                <p dir="auto" className="search-author-card-bio">
                     {authorSearchExcerpt(author, query)}
                 </p>
             )}
