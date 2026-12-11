@@ -1549,6 +1549,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const finishedReleasedChapters = book.chapters.filter(chapter =>
             chapter.status === 'published' && (readingProgress?.chapters?.[chapter.id]?.progress ?? 0) >= 90).length;
         const searchable = book.chapters.length > 12;
+        const chapterOrdinal = new Intl.NumberFormat(undefined, { minimumIntegerDigits: 2, useGrouping: false });
         const contentsChapterTitle = (title: unknown) => typeof title === 'string' && title.trim() ? title : 'Untitled chapter';
         const normalize = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
         const query = searchable ? normalize(contentsQuery) : '';
@@ -1618,8 +1619,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <span dir="auto" className="block text-start [overflow-wrap:anywhere]">{storyDisplayTitle}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
                             <p>{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} finished`} · {book.chapters.length > 12
-                                ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {currentChapterIndex + 1}</button>
-                                : <>Chapter {currentChapterIndex + 1} now</>}</p>
+                                ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {(currentChapterIndex + 1).toLocaleString()}</button>
+                                : <>Chapter {(currentChapterIndex + 1).toLocaleString()} now</>}</p>
                         </div>
                         <button onClick={closeContents} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>
@@ -1672,8 +1673,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 'data-dialog-focus': !contentsReturnedFromBible && index === currentChapterIndex && released ? true : undefined,
                             };
                             const label = <>
-                                    <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress}% read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
+                                    <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : (index + 1).toLocaleString()}</span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {chapterOrdinal.format(index + 1)}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress}% read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
                             return <li key={chap.id}>{released ? (
@@ -1691,7 +1692,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         setIsTocVisible(false);
                         requestAnimationFrame(() => setIsStoryBibleOpen(true));
                     }}>Open Story Bible</button>
-                    <button className="reader-toc-return" onClick={closeContents}>Return to chapter {currentChapterIndex + 1}</button>
+                    <button className="reader-toc-return" onClick={closeContents}>Return to chapter {(currentChapterIndex + 1).toLocaleString()}</button>
                 </div>
             </div>
         );
