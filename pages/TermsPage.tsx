@@ -7,9 +7,12 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import '../styles/support-v2.css';
 
 const TermsLinks = ({ activeSection }: { activeSection: string }) => <ol>{TERMS_SECTIONS.map(([id, title], index) => <li key={id}><a href={`#terms-${id}`} aria-current={activeSection === `#terms-${id}` ? 'location' : undefined} className={activeSection === `#terms-${id}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => {
-    if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const contents = event.currentTarget.closest<HTMLDetailsElement>('.wv-policy-mobile');
+    if (contents?.open) contents.open = false;
+    if (!contents && event.detail !== 0) return;
     requestAnimationFrame(() => document.getElementById(`terms-${id}-heading`)?.focus({ preventScroll: true }));
-}}>{index + 1}. {title}</a></li>)}</ol>;
+}}>{(index + 1).toLocaleString()}. {title}</a></li>)}</ol>;
 
 export const TermsPage: React.FC = () => {
     const [activeSection, setActiveSection] = useState('');
@@ -35,7 +38,7 @@ export const TermsPage: React.FC = () => {
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="terms-contents" className="wv-policy-nav scroll-mt-32">
                     <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks activeSection={activeSection} /></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="Terms sections"><TermsLinks activeSection={activeSection} /></nav></details>
+                    <details className="wv-policy-mobile"><summary>On this page <span className="font-normal">({(TERMS_SECTIONS.length).toLocaleString()} sections)</span></summary><nav aria-label="Terms sections"><TermsLinks activeSection={activeSection} /></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
                     <LegalTermsContent contentsId="terms-contents" />
