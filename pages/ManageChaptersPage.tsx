@@ -928,6 +928,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setDeleteBookError('');
         try {
             const updatedUser = await api.deleteBook(bookId);
+            if (updatedUser.id !== currentUser.id) {
+                setDeleteBookError('WordWeft didn’t confirm the story was deleted. Check Studio before trying again.');
+                return;
+            }
             setShowDeleteBookConfirm(false);
             onUserUpdate(updatedUser);
             window.location.hash = '/write';
