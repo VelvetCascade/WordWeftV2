@@ -15,6 +15,7 @@ import { searchGenreCatalog } from '../utils/discoveryFilters';
 import { plainText } from '../seo/metadata.mjs';
 
 const SEEN_KEY = 'ww_hook_feed_seen';
+const HOOK_GENRE_QUERY_LIMIT = 200;
 
 interface HookFeedPageProps {
     currentUser: User | null;
@@ -112,9 +113,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [genresPending, setGenresPending] = useState(true);
     const [genresFailed, setGenresFailed] = useState(false);
     const [genresAttempt, setGenresAttempt] = useState(0);
-    const [appliedTaste, setAppliedTaste] = useState<string[]>(initialJourney?.taste ?? currentUser?.favoriteGenres ?? []);
+    const [appliedTaste, setAppliedTaste] = useState<string[]>(displayOpeningGenres(initialJourney?.taste ?? currentUser?.favoriteGenres).slice(0, MAX_FAVORITE_GENRES));
     const [taste, setTaste] = useState<string[]>(appliedTaste);
     const [genreQuery, setGenreQuery] = useState('');
+    const [genrePasteTooLong, setGenrePasteTooLong] = useState(false);
     const [genreComposition, setGenreComposition] = useState<string | null>(null);
     const composingGenre = useRef(false);
     const [editingTaste, setEditingTaste] = useState(false);
@@ -335,7 +337,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             const readable = openingGenres(items);
             const incomplete = readable.length !== items.length;
             setGenresFailed(incomplete);
-            setGenres(incomplete && !readable.length ? shortGenreList : readable);
+            setGenres(incomplete && !readable.length ? shortGenreList : displayOpeningGenres(readable));
         }).catch(() => {
             if (!active) return;
             setGenresFailed(true);
@@ -357,7 +359,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         journeyRef.current = writeHookFeedJourney({ card: { ...current, liked: liked.has(currentOpeningKey) }, taste: appliedTaste, pendingLike });
     }, [current, currentOpeningKey, loading, liked, appliedTaste, writeHookFeedJourney]);
 
-    const retryMissingOpenings = async () => {
+    const retryMissingOpenings = async (keyboardTrigger?: HTMLButtonElement) => {
         if (partialRequest.current || loading || !current) return;
         const token = Symbol();
         const generation = feedGenerationRef.current;
@@ -381,8 +383,16 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             if (newCards.some(card => card.liked === true)) {
                 setLiked(previous => new Set([...previous, ...newCards.filter(card => card.liked === true).map(hookOpeningKey)]));
             }
-            setFeedIncomplete(readable.length < result.items.length);
+            const stillIncomplete = readable.length < result.items.length;
+            const shouldRestoreFocus = !stillIncomplete && keyboardTrigger && document.activeElement === keyboardTrigger;
+            setFeedIncomplete(stillIncomplete);
             setPartialRetry('idle');
+            if (shouldRestoreFocus) requestAnimationFrame(() => {
+                if (feedGenerationRef.current === generation && (document.activeElement === document.body || document.activeElement === keyboardTrigger)) {
+                    cardRef.current?.focus({ preventScroll: true });
+                    cardRef.current?.scrollIntoView({ block: 'nearest' });
+                }
+            });
         } catch {
             if (feedGenerationRef.current === generation && partialRequest.current === token) setPartialRetry('failed');
         } finally {
@@ -460,7 +470,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         setSavingTaste(true);
         setTasteError('');
         try {
-            const saved = await api.saveReaderTaste(taste);
+            const result = await api.saveReaderTaste(taste);
+            const saved = displayOpeningGenres(result);
+            const requested = new Set(taste.map(genre => genre.trim().normalize('NFC').toLocaleLowerCase()));
+            if (!Array.isArray(result) || saved.length !== requested.size ||
+                saved.some(genre => !requested.has(genre.normalize('NFC').toLocaleLowerCase()))) {
+                throw new Error('WordWeft couldn’t confirm those genres. Your choices are still here so you can retry.');
+            }
             onUserUpdate({ ...currentUser, favoriteGenres: saved });
             clearPreviewsForTaste(saved);
             setAppliedTaste(saved);
@@ -498,7 +514,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         try {
             const updated = await api.toggleChapterLike(current.bookId, current.chapterId);
             const chapter = updated.chapters.find(item => item.id === current.chapterId);
-            if (!chapter) throw new Error('The server could not confirm your reaction. Please retry.');
+            if (updated.id !== current.bookId || !chapter || typeof chapter.isLiked !== 'boolean' || chapter.isLiked === wasLiked) {
+                throw new Error('The server could not confirm your reaction. Please retry.');
+            }
             setCards(previous => previous.map(card => hookOpeningKey(card) === currentOpeningKey ? { ...card, likesCount: chapter.likesCount, liked: chapter.isLiked } : card));
             setLiked(previous => { const next = new Set(previous); chapter.isLiked ? next.add(currentOpeningKey) : next.delete(currentOpeningKey); return next; });
             const currentJourney = readHookFeedJourney(viewerId);
@@ -553,6 +571,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         focusTasteSearchOnOpen.current = event.detail === 0;
         setTaste(appliedTaste);
         setGenreQuery('');
+        setGenrePasteTooLong(false);
         setGenreComposition(null);
         composingGenre.current = false;
         setTasteError('');
@@ -579,11 +598,22 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" disabled={savingTaste} onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
-                        <input ref={tasteSearch} type="search" dir="auto" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreComposition ?? genreQuery}
+                        <input ref={tasteSearch} type="search" dir="auto" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreComposition ?? genreQuery} maxLength={HOOK_GENRE_QUERY_LIMIT}
+                            aria-describedby={genrePasteTooLong ? "hook-genre-paste-limit" : undefined}
+                            onPaste={event => {
+                                const input = event.currentTarget;
+                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
+                                if (input.value.length - selected + text.length > HOOK_GENRE_QUERY_LIMIT) {
+                                    event.preventDefault();
+                                    setGenrePasteTooLong(true);
+                                }
+                            }}
                             onCompositionStart={event => { composingGenre.current = true; setGenreComposition(event.currentTarget.value); }}
                             onCompositionEnd={event => { composingGenre.current = false; setGenreQuery(event.currentTarget.value); setGenreComposition(null); }}
-                            onChange={event => { if (composingGenre.current) setGenreComposition(event.currentTarget.value); else setGenreQuery(event.currentTarget.value); }} />{genreComposition === null && genreQuery && <button type="button" disabled={savingTaste} className="wv-button mt-2 min-h-11" onClick={event => {
+                            onChange={event => { setGenrePasteTooLong(false); if (composingGenre.current) setGenreComposition(event.currentTarget.value); else setGenreQuery(event.currentTarget.value); }} />{genrePasteTooLong && <p id="hook-genre-paste-limit" role="status" className="wv-hint">Nothing was pasted. Genre search supports up to {HOOK_GENRE_QUERY_LIMIT.toLocaleString()} characters.</p>}{genreComposition === null && genreQuery && <button type="button" disabled={savingTaste} className="wv-button mt-2 min-h-11" onClick={event => {
                             setGenreQuery('');
+                            setGenrePasteTooLong(false);
                             if (event.detail === 0) tasteSearch.current?.focus({ preventScroll: true });
                         }}>Clear genre search</button>}<div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map((genre, index) => <button type="button" key={genre} disabled={savingTaste} onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) removedTasteChip.current = { index, trigger: event.currentTarget };
@@ -613,7 +643,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         : partialRetry === 'failed' ? 'The missing openings still couldn’t load. Your current opening is still here.'
                         : 'Some openings couldn’t load. You can still read these.'}</p>
                     <button type="button" className="wv-button wv-button-plain" aria-disabled={partialRetry === 'pending' || undefined}
-                        aria-describedby="hook-missing-openings-status" onClick={() => void retryMissingOpenings()}>Retry missing openings</button>
+                        aria-describedby="hook-missing-openings-status" onClick={event => void retryMissingOpenings(event.detail === 0 ? event.currentTarget : undefined)}>Retry missing openings</button>
                 </div>}
                 {loading ? <section className="wv-hook-loading" role="status"><p>{likingOpeningKey ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${openingTitle}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${openingTitle}`} fallbackLabel={openingTitle} fallbackMessage="Cover unavailable" variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
@@ -627,11 +657,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             ? <HookExcerpt key={currentOpeningKey} text={openingExcerpt} restoredExpansion={restoreExpanded} rememberExpansion={rememberExpansion} />
                             : <div className="wv-hook-excerpt-wrap"><p className="wv-hint">Opening preview unavailable</p></div>}
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{previewOpeningGenres.map(genre => <span key={genre}><bdi dir="auto">{genre}</bdi></span>)}</div><button type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} aria-describedby={reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId ? "hook-opening-reaction-error" : undefined} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={currentUser ? liked.has(currentOpeningKey) : undefined} aria-label={!currentUser ? 'Sign in to like this opening' : liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={openingLikeCount === null ? 'Like total unavailable' : `${openingLikeCount} ${current.likesCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {currentUser ? openingLikeCount ?? (liked.has(currentOpeningKey) ? 'Liked' : 'Like') : 'Sign in to like'}{currentLikePending && <span>Saving…</span>}</button></div>
-                            {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p id="hook-opening-reaction-error" className="wv-error" role="alert">{reactionError.message}</p>}
+                            {reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId && <p id="hook-opening-reaction-error" className="wv-error [overflow-wrap:anywhere]" role="alert" dir="auto">{reactionError.message}</p>}
                             <div className="wv-hook-actions"><button type="button" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) restoreOpeningFocus.current = event.currentTarget;
                                 advance();
-                            }} className="wv-button"><X size={16} /> Not for me</button><a ref={openStoryLink} href={`/book/${encodeURIComponent(current.bookId)}`} onClick={event => {
+                            }} className="wv-button"><X size={16} /> Not for me</button><a ref={openStoryLink} href={`/book/${encodeURIComponent(current.bookId)}`} aria-label={`Open story: ${openingTitle}`} onClick={event => {
                                 if (event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                                     saveOpeningReturn(event.detail === 0 && document.activeElement === event.currentTarget ? 'link' : undefined);
                                     rememberSeen(current.bookId);
