@@ -242,7 +242,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const storySearchInput = useRef<HTMLInputElement>(null);
     const storySearchQuery = normalizeStorySearch(search);
     const matchingStoryTitles = allBooks.filter(book => normalizeStorySearch(studioStoryTitle(book.title)).includes(storySearchQuery));
-    const visibleStatusFilters = unknownPublication > 0 || filter === 'unknown' ? storyStatusFilters : storyStatusFilters.filter(value => value !== 'unknown');
+    const visibleStatusFilters: readonly StoryStatusFilter[] = unknownPublication > 0 || filter === 'unknown' ? storyStatusFilters : storyStatusFilters.filter(value => value !== 'unknown');
     const hasStoryStatus = (book: Book, value: StoryStatusFilter) => value === 'unknown'
         ? book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'
         : book.publicationStatus === value;
