@@ -24,6 +24,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [data, setData] = useState<any>(null);
     const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
+    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState(false);
+    useEffect(() => { setReturnedStoryUnavailable(false); }, [path]);
     const catalog = useRef<HTMLElement>(null);
     const catalogHeading = useRef<HTMLHeadingElement>(null);
     const retryPathFromKeyboard = useRef<string | null>(null);
@@ -41,13 +43,17 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.path !== path ||
             typeof destination.bookId !== 'string') return;
         const target = catalog.current?.querySelector<HTMLAnchorElement>(`a[data-catalog-story="${CSS.escape(destination.bookId)}"]`);
-        if (!target) return;
+        const visibleCards = catalog.current?.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]');
+        const fallbackCard = visibleCards?.length && Number.isSafeInteger(destination.position) && destination.position >= 0
+            ? visibleCards[Math.min(visibleCards.length - 1, destination.position)] : null;
+        const nextFocus = target ?? fallbackCard ?? catalog.current?.querySelector<HTMLElement>('[data-catalog-empty]') ?? catalogHeading.current;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftCatalogReturn: null });
-            if (!target.isConnected || document.activeElement !== document.body) return;
-            target.focus({ preventScroll: true });
-            const bounds = target.getBoundingClientRect();
-            if (bounds.top < 96 || bounds.top >= window.innerHeight) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            if (!target) setReturnedStoryUnavailable(true);
+            if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
+            nextFocus.focus({ preventScroll: true });
+            const bounds = nextFocus.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.top >= window.innerHeight) nextFocus.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
     }, [data, path]);
@@ -83,11 +89,12 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 {data.incompleteStories && <p className="wv-hint" role="status">Some stories on this page could not be shown.</p>}
-                <div className="wv-catalog-grid">{data.books.map(book => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
+                {returnedStoryUnavailable && <p className="wv-hint" role="status">That story is no longer listed on this page.</p>}
+                <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     const entryId = readHistoryState().wordWeftEntryId;
                     updateHistoryState({ wordWeftCatalogReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId
-                        ? { entryId, path, bookId: book.id } : null });
+                        ? { entryId, path, bookId: book.id, position } : null });
                 }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{publicBookTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="[unicode-bidi:plaintext]">{catalogSynopsis(book)}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
