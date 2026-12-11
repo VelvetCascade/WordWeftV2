@@ -898,8 +898,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const chapter = book?.chapters[currentChapterIndex];
     const isWordCount = (value: unknown): value is number =>
         typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-    const suppliedWordCount = isWordCount(chapterContent?.fullWordCount) ? chapterContent.fullWordCount
-        : isWordCount(chapter?.wordCount) ? chapter.wordCount : null;
+    const readWordCount = (raw: unknown): number | null => {
+        const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
+        return isWordCount(value) ? value : null;
+    };
+    const suppliedWordCount = readWordCount(chapterContent?.fullWordCount) ?? readWordCount(chapter?.wordCount);
     const estimatedWordCount = useMemo(() => {
         if (suppliedWordCount !== null || chapterContent?.access !== 'FULL' || chapterContent.obfuscated || !chapterContent.content) return null;
         const plainChapterText = chapterContent.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
@@ -2110,14 +2113,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const id = domNode.attribs['data-id'];
                 const label = domNode.attribs['data-label'];
                 const character = characters.find(c => c.id === id);
+                const mentionLabel = typeof label === 'string' && label.trim() ? label : character?.name || 'Unknown character';
+                if (!character && characterSnapshot?.context === characterContext) return <span dir="auto"><bdi>{mentionLabel}</bdi> <small className="opacity-80">(guide entry unavailable)</small></span>;
                 return (
                     <button type="button"
                         onClick={() => character && setViewingCharacter(character)}
                         disabled={!character}
                         className="reader-character-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                        aria-label={character ? `View ${label || character.name}` : undefined}
+                        aria-label={character ? `View ${mentionLabel}` : undefined}
                     >
-                        {label || (character ? character.name : 'Unknown')}
+                        <bdi>{mentionLabel}</bdi>
                     </button>
                 );
             }
@@ -2154,7 +2159,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
 
             // Handle Footnotes
-            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-footnote']) {
+            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && Object.prototype.hasOwnProperty.call(domNode.attribs, 'data-footnote')) {
                 footnoteOrdinal += 1;
                 const storedMarker = domNode.attribs['data-footnote-index'];
                 const legacyMarker = domNode.children.map(child => child.type === 'text' ? child.data : '').join('');
