@@ -47,9 +47,11 @@ const eventDateLabel = (event: GenreEvent, timing: GenreEvent['timing'], now: nu
     })}</time></>;
 };
 
+const hasEventStoryId = (story: GenreEvent['stories'][number]) =>
+    Boolean(story && typeof story.bookId === 'string' && story.bookId.trim());
+
 const knownEventStories = (event: GenreEvent): GenreEvent['stories'] | null =>
-    Array.isArray(event.stories) && event.stories.every(story => story && typeof story.bookId === 'string' && story.bookId.trim())
-        ? event.stories : null;
+    Array.isArray(event.stories) && event.stories.every(hasEventStoryId) ? event.stories : null;
 
 const displayEventStoryTitle = (value: unknown) =>
     typeof value === 'string' && value.trim() ? value : 'Untitled story';
@@ -448,6 +450,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
                         setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
                         const stories = knownEventStories(event);
+                        const shownStories = stories ?? (Array.isArray(event.stories) ? event.stories.filter(hasEventStoryId) : []);
                         const submittedIds = new Set(stories?.map(story => story.bookId));
                         const eligible = eligibleBooks(event);
                         const matchingDrafts = writtenBooks.filter(book => book.publicationStatus === 'draft' && matchesEventGenre(book, event));
@@ -468,14 +471,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             {!stories && <div className="wv-hint">
                                 <p role="status">{storyRefreshStatus[event.id] === 'checking' ? 'Loading this event’s stories…'
                                     : storyRefreshStatus[event.id] === 'failed' ? 'WordWeft still couldn’t load the stories for this event. Try again.'
-                                    : 'The story list is unavailable.'}</p>
+                                    : shownStories.length ? 'Some stories couldn’t be shown.' : 'The story list is unavailable.'}</p>
                                 <button type="button" className="wv-button wv-button-plain"
                                     aria-disabled={storyRefreshStatus[event.id] === 'checking' || undefined}
                                     aria-busy={storyRefreshStatus[event.id] === 'checking' || undefined}
                                     onClick={click => void refreshEventStories(event.id, click.detail === 0 ? click.currentTarget : undefined)}>
                                     {storyRefreshStatus[event.id] === 'checking' ? 'Loading stories…' : 'Retry this event’s stories'}
                                 </button>
-                            </div>}{stories && stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
+                            </div>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{shownStories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
