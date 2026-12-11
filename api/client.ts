@@ -1220,7 +1220,11 @@ export async function deleteBook(bookId: string): Promise<User> {
         method: 'DELETE',
         headers: getHeaders()
     });
-    return mapBackendUserToFrontend(await handleResponse(response));
+    const data = await handleResponse(response);
+    if (!Array.isArray(data?.writtenBooks) || data.writtenBooks.some((item: { id?: string } | null) => typeof item?.id !== 'string' || item.id === bookId)) {
+        throw new Error('WordWeft didn’t confirm the story was deleted. It may still be in Studio. Check before trying again.');
+    }
+    return mapBackendUserToFrontend(data);
 }
 
 export async function deleteChapter(bookId: string, chapterId: string): Promise<User> {
