@@ -1,3 +1,4 @@
+import { profileSocialLink } from '../utils/profilePresentation';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
@@ -246,18 +247,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   const validateUrl = (url: string, type: 'twitter' | 'instagram' | 'threads') => {
     if (!url) return '';
-    const patterns = {
-      twitter: /^https?:\/\/(www\.)?(twitter|x)\.com\/[a-zA-Z0-9_]{1,15}\/?$/i,
-      instagram: /^https?:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9_.]+\/?$/i,
-      threads: /^https?:\/\/(www\.)?threads\.(?:com|net)\/@[a-zA-Z0-9_.]+\/?$/i
-    };
-
     const examples = {
       twitter: 'Use an X or Twitter profile link, such as https://x.com/username.',
       instagram: 'Use an Instagram profile link, such as https://instagram.com/username.',
       threads: 'Use a Threads profile link with @ before the username, such as https://threads.com/@username.',
     };
-    return patterns[type].test(url) ? '' : examples[type];
+    return profileSocialLink(type, url) ? '' : examples[type];
   };
 
   const socialFields = useRef<Record<'twitter' | 'instagram' | 'threads', HTMLInputElement | null>>({
