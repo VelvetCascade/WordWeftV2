@@ -1236,11 +1236,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-36 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
                                     {chapterSearch && composingChapterSearch === null && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
-                                {chapterQuery && <p className="mt-2 text-sm" role="status">{matchingChapters.length} {matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}</p>}
+                                <p className={chapterQuery ? 'mt-2 text-sm' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? 'No chapters match that title or number.' : `${matchingChapters.length} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}</p>
                             </div>}
                             <div ref={fullChapterListRef} className="ww-story-full-contents">
                                 {book.chapters.length === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.</p>}
-                                {chapterQuery && matchingChapters.length === 0 && <p>No chapters match that title or number.</p>}
                                 {matchingChapters.map(({ chapter, index: i }) => {
                                     const chapterProgress = chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0;
                                     return (
