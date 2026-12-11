@@ -51,7 +51,7 @@ const StatCard: React.FC<{
         : <div className={className}>{content}</div>;
 };
 
-const connectionCountLabel = (count: unknown) =>
+const profileCountLabel = (count: unknown) =>
     typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count.toLocaleString() : 'Unavailable';
 
 const formatReadingTime = (rawMinutes: unknown) => {
@@ -190,9 +190,9 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     <div className="ww-profile-stats mt-12 grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
                         <StatCard icon={<TrophyIcon className="h-6 w-6" />} value={user.stats?.readerLevel || 'Novice'} label="Reader rank" subLabel="Based on words read" />
                         <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes)} label="Time reading" />
-                        <StatCard icon={<DocumentPlusIcon className="h-6 w-6" />} value={(user.stats?.totalWordsRead || 0).toLocaleString()} label="Words read" />
-                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={connectionCountLabel(user.followersCount)} label={user.followersCount === 1 ? "Follower" : "Followers"} buttonRef={followersTrigger} onClick={() => setConnectionModalType('followers')} />
-                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={connectionCountLabel(user.followingCount)} label="Following" buttonRef={followingTrigger} onClick={() => setConnectionModalType('following')} />
+                        <StatCard icon={<DocumentPlusIcon className="h-6 w-6" />} value={profileCountLabel(user.stats?.totalWordsRead)} label="Words read" />
+                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={profileCountLabel(user.followersCount)} label={user.followersCount === 1 ? "Follower" : "Followers"} buttonRef={followersTrigger} onClick={() => setConnectionModalType('followers')} />
+                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={profileCountLabel(user.followingCount)} label="Following" buttonRef={followingTrigger} onClick={() => setConnectionModalType('following')} />
                     </div>
                 </div>
             </header>
