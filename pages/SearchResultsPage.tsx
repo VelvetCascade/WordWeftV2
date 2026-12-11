@@ -301,6 +301,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
         }
     };
+    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState(false);
+    useEffect(() => { setReturnedResultUnavailable(false); }, [query, inputValue, activeTab, viewerId]);
     const rememberKeyboardResult = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result]') : null;
@@ -317,13 +319,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.path !== window.location.href ||
             destination.viewerId !== viewerId || typeof destination.bookId !== 'string') return;
         const target = resultsContainerRef.current?.querySelector<HTMLAnchorElement>(`a[data-search-book-result="${CSS.escape(destination.bookId)}"]`);
-        if (!target) return;
+        const nextFocus = target ?? resultsContainerRef.current?.querySelector<HTMLInputElement>('.search-results-bar input');
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftSearchReturn: null });
-            if (!target.isConnected || document.activeElement !== document.body) return;
-            target.focus({ preventScroll: true });
-            const bounds = target.getBoundingClientRect();
-            if (bounds.top < 96 || bounds.top >= window.innerHeight) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            if (!target) setReturnedResultUnavailable(true);
+            if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
+            nextFocus.focus({ preventScroll: true });
+            const bounds = nextFocus.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.top >= window.innerHeight) nextFocus.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
     }, [results, activeTab, isLoading, searchError, viewerId]);
@@ -392,6 +395,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
                 {query.trim().length < 2 && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
+                {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That story is no longer in these results. Your search is still here.</p>}
                 {/* Tabs */}
                 <div className="search-results-tabs">
                     {tabs.map((tab) => (
