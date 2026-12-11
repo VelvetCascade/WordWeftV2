@@ -15,13 +15,17 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
     const retryMessageId = useId();
     const retry = useRef<{ trigger: HTMLButtonElement; keyboard: boolean; started: boolean } | null>(null);
     const detailsHeading = useRef<HTMLHeadingElement>(null);
-    const rawEntries = Array.isArray(collection.data) ? collection.data.filter(entry => entry?.visibility !== 'PRIVATE') : [];
+    const entries = Array.isArray(collection.data) ? collection.data : [];
+    const privateIds = new Set(entries.filter(entry => entry?.visibility === 'PRIVATE' && typeof entry.id === 'string' && (typeof entry.bookId !== 'string' || !entry.bookId.trim() || entry.bookId.trim() === bookId)).map(entry => entry.id.trim()));
+    const rawEntries = entries.filter(entry => entry?.visibility !== 'PRIVATE');
+
     const seenDetails = new Set<string>();
     const readableEntries = rawEntries.filter(entry => {
-        if (!entry || entry.visibility !== 'PUBLIC' || typeof entry.id !== 'string' || !entry.id.trim() || seenDetails.has(entry.id)) return false;
+        if (!entry || (typeof entry.bookId === 'string' && entry.bookId.trim() && entry.bookId.trim() !== bookId) || entry.visibility !== 'PUBLIC' || typeof entry.id !== 'string' || !entry.id.trim() || privateIds.has(entry.id.trim()) || seenDetails.has(entry.id)) return false;
         seenDetails.add(entry.id);
         return true;
     });
+    const localCast = Array.isArray(cast.data) ? cast.data.filter(character => character && (typeof character.bookId !== 'string' || !character.bookId.trim() || character.bookId.trim() === bookId)) : [];
     const partialEntries = !Array.isArray(collection.data) || readableEntries.length !== rawEntries.length;
     useLayoutEffect(() => {
         const pending = retry.current;
@@ -43,7 +47,7 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
         {collection.loading && <p role="status" className="ww-planning-load">Loading story details…</p>}
         {(collection.loadError || partialEntries || (collection.loading && retry.current)) && (
             <div className="ww-studio-alert ww-planning-load">
-                {collection.loadError && <p id={retryMessageId} role="alert">{collection.loadError}</p>}
+                {collection.loadError && <p id={retryMessageId} role="alert" dir="auto" className="[overflow-wrap:anywhere]">{collection.loadError}</p>}
                 {!collection.loading && !collection.loadError && partialEntries && <p id={retryMessageId} role="status">Some story details couldn’t be shown.</p>}
                 <button type="button" className="ww-bible-retry rounded underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-describedby={collection.loadError || (!collection.loading && partialEntries) ? retryMessageId : undefined} aria-disabled={collection.loading || undefined} onClick={event => {
                     if (collection.loading || retry.current) return;
@@ -56,7 +60,7 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
         {!collection.loading && !collection.loadError && readableEntries.length > 0 && <p role="status" className="ww-bible-help">{readableEntries.length.toLocaleString()} {readableEntries.length === 1 ? "story detail" : "story details"} available</p>}
         {cast.loading && <p role="status" className="ww-planning-load">Loading linked characters…</p>}
         {cast.loadError && <PlanningLoadState loading={false} error={cast.loadError} retry={cast.retry} label="character links" />}
-        <StoryBibleEntries entries={readableEntries} characters={cast.data} chapters={chapters} showUnavailableCast={!cast.loading && !cast.loadError} />
+        <StoryBibleEntries entries={readableEntries} characters={localCast} chapters={chapters} showUnavailableCast={!cast.loading && !cast.loadError} />
     </section>;
 }
 export function ReaderStoryBibleDialog({ onClose, isOpen, ...props }: React.ComponentProps<typeof ReaderStoryBible> & { isOpen: boolean; onClose: () => void }) {
