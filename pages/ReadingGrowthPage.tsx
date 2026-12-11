@@ -420,7 +420,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         <div className="wv-support wv-reading-growth">
             <main className="wv-support-shell">
                 <header className="wv-pagehead"><p className="wv-eyebrow">Read at your own pace</p><h1>A little direction.<br />A new story to discover.</h1><p className="wv-lead">Choose a private reading goal or explore a curated genre event. Your pace and your progress stay yours.</p></header>
-                <nav className="wv-growth-nav" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
+                <nav id="reading-growth-shortcuts" tabIndex={-1} className="wv-growth-nav scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 ref={challengeHeading} id="challenges-title" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {currentUser && !loadingChallenges && !challengeError && challengeIncomplete && <p role="status" className="wv-hint">Some reading challenges couldn’t load.</p>}
@@ -431,7 +431,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
                         const reportedPercent = challenge.progressPercent;
-                        const percent = reportedPercent === 100 && !challenge.completed && isChallengeCount(challenge.progress) && isChallengeCount(challenge.target)
+                        const reportedPercentUnavailable = typeof reportedPercent !== 'number' || !Number.isFinite(reportedPercent) || reportedPercent < 0 || reportedPercent > 100;
+                        const percent = (reportedPercent === 100 || reportedPercentUnavailable) && !challenge.completed && isChallengeCount(challenge.progress) && isChallengeCount(challenge.target)
                             && challenge.progress < challenge.target ? (challenge.progress / challenge.target) * 100 : reportedPercent;
                         const joinErrorId = `challenge-join-error-${encodeURIComponent(challenge.id)}`;
                         const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && (!challenge.completed || percent === 100);
@@ -479,7 +480,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const earlierSubmitted = currentUser && (timing === 'ended' || (open && (eligible.length > 0 || receipt)))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
-                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{event.genre}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
+                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{event.genre}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
                         }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote dir="auto">“{event.prompt}”</blockquote>}<p dir="auto">{event.description}</p></header>
@@ -503,7 +504,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     : 'The opening hasn’t been confirmed yet.'}</p>
                                 <button type="button" className="wv-button wv-button-plain" aria-disabled={openingStatus === 'checking' || undefined}
                                     onClick={click => void checkEventOpenings([event], click.detail === 0 ? click.currentTarget : undefined)}>Check whether submissions are open</button>
-                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser ? <button type="button" onClick={() => onSignInToEvent(event.id)} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div>{selectedStory && <p id={`event-submit-destination-${event.id}`} className="mb-2 [overflow-wrap:anywhere]">
+                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser ? <button type="button" onClick={() => onSignInToEvent(event.id)} aria-describedby={`event-title-${encodeURIComponent(event.id)}`} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} /></button> : eligible.length > 0 ? <div>{selectedStory && <p id={`event-submit-destination-${event.id}`} className="mb-2 [overflow-wrap:anywhere]">
                                 Submitting to: <strong><bdi dir="auto">{event.title}</bdi></strong>
                             </p>}<label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
                                 setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }));
@@ -532,6 +533,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         </article>;
                     })}</div>}
                 </section>
+                {events.length > 0 && <a href="#reading-growth-shortcuts" className="wv-button wv-button-plain mt-5" onClick={event => {
+                    if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.detail === 0) {
+                        requestAnimationFrame(() => document.getElementById("reading-growth-shortcuts")?.focus({ preventScroll: true }));
+                    }
+                }}>Back to reading goals and events shortcuts</a>}
             </main><Footer />
         </div>
     );
