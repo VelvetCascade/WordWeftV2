@@ -131,7 +131,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     // A date-only value is a calendar day, not midnight in the viewer's time zone.
     const joinedDateIsCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(user.joinDate);
     const joinedDateLabel = user.joinDate && Number.isFinite(joinedAt.getTime())
-        ? joinedAt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
+        ? joinedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
         : null;
 
     useEffect(() => {
@@ -156,7 +156,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     <span className="ww-page-eyebrow">Your profile</span>
                     <div className="ww-profile-identity mt-5 flex flex-col items-start gap-8 md:flex-row">
                         <div className="ww-profile-avatar relative shrink-0">
-                            <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="h-32 w-32 rounded-3xl border-4 border-white object-cover shadow-lifted dark:border-dark-surface" />
+                            <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={user.name} className="h-32 w-32 rounded-3xl border-4 border-white object-cover shadow-lifted dark:border-dark-surface" />
                             {readerLevel && <div className="absolute -bottom-3 -right-3 rounded-xl bg-white p-1.5 shadow-md dark:bg-dark-surface">
                                 <span className="block rounded-lg bg-[#EAF1ED] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-yellow-900">{readerLevel}</span>
                             </div>}
@@ -170,13 +170,13 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
                                         {joinedDateLabel && <p>Joined {joinedDateLabel}</p>}
                                         {profileLocation && <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">Based in <bdi dir="auto">{profileLocation}</bdi></p>}
-                                        {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label}</a>}
+                                        {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label} <span className="whitespace-nowrap text-xs">(new tab)</span></a>}
                                     </div>
                                     <div className="mt-6 flex flex-wrap items-center gap-3">
                                         {twitterLink && <a href={twitterLink} target="_blank" rel="noreferrer" aria-label="Open Twitter profile" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
                                         {instagramLink && <a href={instagramLink} target="_blank" rel="noreferrer" aria-label="Open Instagram profile" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
                                         {threadsLink && <a href={threadsLink} target="_blank" rel="noreferrer" aria-label="Open Threads profile" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
-                                        {!!user.favoriteGenres?.length && <div className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{user.favoriteGenres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigatePath(event.currentTarget.getAttribute("href")!); }} className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-500 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400">{genre}</a>)}</div>}
+                                        {!!user.favoriteGenres?.length && <div className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{user.favoriteGenres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigatePath(event.currentTarget.getAttribute("href")!); }} className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-500 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></a>)}</div>}
                                     </div>
                                 </div>
 
