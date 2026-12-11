@@ -343,6 +343,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [isFocusMode, setIsFocusMode] = useState(false);
     const [sideTab, setSideTab] = useState<'details' | 'notes'>('details');
     const [chapterSearch, setChapterSearch] = useState('');
+    const [composingChapterQuery, setComposingChapterQuery] = useState<string | null>(null);
+    const composingChapterSearch = useRef(false);
     const [manuscriptNotice, setManuscriptNotice] = useState('');
     const [mobilePanel, setMobilePanel] = useState<'chapters' | 'details' | 'notes' | null>(null);
     const [isPublishReviewOpen, setIsPublishReviewOpen] = useState(false);
@@ -1056,7 +1058,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const scheduledReleaseTime = scheduledRelease && Number.isFinite(scheduledRelease.getTime()) ? scheduledRelease : null;
     const titleBlock = <div className="ww-editor-title-block">
         <span>Chapter {chapterNumber} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : 'Private draft'}</span>
-        <textarea ref={attachTitleField} rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); document.querySelector<HTMLElement>('.ProseMirror')?.focus(); } }} placeholder="Untitled chapter" aria-label="Chapter title" disabled={isLoadingContent || !!contentLoadError} />
+        <textarea ref={attachTitleField} dir="auto" rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); document.querySelector<HTMLElement>('.ProseMirror')?.focus(); } }} placeholder="Untitled chapter" aria-label="Chapter title" disabled={isLoadingContent || !!contentLoadError} />
         {publishNeedsText && <p id="empty-chapter-publish-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Add chapter text before publishing.</p>}
     </div>;
     const manuscriptFooter = <footer className="ww-editor-manuscript-footer"><span>{chapterWordCountLabel(wordCount)}{chapterReadingTimeSuffix(wordCount)}</span><span><LockKeyhole size={14} />{chapter?.status === 'published' ? 'Edits stay private until published' : 'Only you can see this draft'}</span></footer>;
@@ -1072,7 +1074,26 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     );
     const newChapterTitle = title || 'Untitled chapter';
     const newChapterMatches = isNewChapter && matchesChapterSearch({ title: newChapterTitle }, chapterNumber - 1);
-    const chapterNavigation = <><span className="ww-studio-eyebrow">{book.title}</span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} aria-label="Search manuscript chapters" placeholder="Find a chapter" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} />{chapterSearch && <button type="button" aria-label="Clear manuscript chapter search" className="min-h-11 min-w-11 shrink-0 rounded px-1 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+    const chapterMatchCount = manuscriptChapters.filter(matchesChapterSearch).length + Number(newChapterMatches);
+    const chapterNavigation = <><span className="ww-studio-eyebrow">{book.title}</span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} aria-label="Search manuscript chapters" placeholder="Find a chapter" value={composingChapterQuery ?? chapterSearch}
+        onKeyDown={event => {
+            if (event.key !== 'Escape') return;
+            if (event.nativeEvent.isComposing || composingChapterSearch.current || event.nativeEvent.keyCode === 229) { event.stopPropagation(); return; }
+            if (!chapterSearch) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setChapterSearch('');
+        }}
+        onCompositionStart={event => { composingChapterSearch.current = true; setComposingChapterQuery(event.currentTarget.value); }}
+        onCompositionEnd={event => {
+            if (!composingChapterSearch.current) return;
+            composingChapterSearch.current = false;
+            setComposingChapterQuery(null);
+            setChapterSearch(event.currentTarget.value);
+        }}
+        onChange={event => { if (composingChapterSearch.current) setComposingChapterQuery(event.target.value); else setChapterSearch(event.target.value); }} />{(composingChapterQuery ?? chapterSearch) && <button type="button" aria-label="Clear manuscript chapter search" className="min-h-11 min-w-11 shrink-0 rounded px-1 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+        composingChapterSearch.current = false;
+        setComposingChapterQuery(null);
         setChapterSearch('');
         event.currentTarget.parentElement?.querySelector('input')?.focus({ preventScroll: true });
     }}>Clear</button>}</div><nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
@@ -1089,7 +1110,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 setMobilePanel(null);
                 void leaveEditor(path);
             }}>{label}</a>;
-    })}{newChapterMatches && <button className="active" type="button"><span className="ww-editor-chapter-number">{chapterNumber}</span><span>{newChapterTitle}<small>Private draft</small></span></button>}</nav>{chapterQuery && !newChapterMatches && !manuscriptChapters.some(matchesChapterSearch) && <p className="ww-editor-chapter-empty" role="status">No matching chapters.</p>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
+    })}{newChapterMatches && <button className="active" type="button"><span className="ww-editor-chapter-number">{chapterNumber}</span><span>{newChapterTitle}<small>Private draft</small></span></button>}</nav>{chapterQuery && <p className="ww-editor-chapter-empty" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : 'No matching chapters.'}</p>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${bookId}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
     const hasMatureWarnings = contentWarnings.some(warning => matureWarnings.includes(warning));
     const scheduleNeedsProfile = !currentUser.dateOfBirth && (hasMatureWarnings || book.isMature || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21');
     const scheduleBlockingIndex = book.chapters.slice(0, chapterNumber - 1).findIndex(item => item.status !== 'published');
@@ -1140,7 +1161,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         <div className={`ww-editor-shell ${isFocusMode ? 'is-focus-mode' : ''}`}>
             <header className="ww-editor-topbar">
                 <div className="ww-editor-context"><button onClick={() => void leaveEditor(`/write/book/${bookId}/manage`)} aria-label="Back to story studio" disabled={saveState === 'saving'}><ArrowLeftIcon className="w-5 h-5" /></button><div><strong>{book.title}</strong><span>Chapter {chapterNumber} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : 'Private draft'}</span><small className={`ww-editor-mobile-save ${saveState}`} aria-live="polite">{getSaveText()}</small></div></div>
-                <div className="ww-editor-actions"><div className={`ww-editor-save-state ${saveState}`} role="status" aria-live="polite"><Cloud size={17} />{getSaveText()}</div><button className="ww-editor-focus" onClick={() => setIsFocusMode(!isFocusMode)} title={isFocusMode ? 'Exit focus mode' : 'Focus mode'} aria-label={isFocusMode ? 'Exit focus mode' : 'Focus mode'}>{isFocusMode ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button className="ww-editor-preview" onClick={openPreview} disabled={isLoadingContent || !!contentLoadError}><EyeIcon className="w-4 h-4" /><span>Preview</span></button><button className="ww-editor-publish-button" aria-describedby={publishNeedsText ? 'empty-chapter-publish-hint' : undefined} disabled={publishState === 'publishing' || saveState === 'saving' || isLoadingContent || !!contentLoadError || wordCount === 0} onClick={() => void openPublicationReview()}>{publishState === 'publishing' ? 'Publishing…' : chapter?.status === 'published' ? 'Publish updates' : 'Publish'}<ArrowRight size={18} /></button></div>
+                <div className="ww-editor-actions"><div className={`ww-editor-save-state ${saveState}`} role="status" aria-live="polite"><Cloud size={17} />{getSaveText()}</div><button className="ww-editor-focus" onClick={() => setIsFocusMode(!isFocusMode)} title={isFocusMode ? 'Exit focus mode' : 'Focus mode'} aria-label="Focus mode" aria-pressed={isFocusMode}>{isFocusMode ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button className="ww-editor-preview" onClick={openPreview} disabled={isLoadingContent || !!contentLoadError}><EyeIcon className="w-4 h-4" /><span>Preview</span></button><button className="ww-editor-publish-button" aria-describedby={publishNeedsText ? 'empty-chapter-publish-hint' : undefined} disabled={publishState === 'publishing' || saveState === 'saving' || isLoadingContent || !!contentLoadError || wordCount === 0} onClick={() => void openPublicationReview()}>{publishState === 'publishing' ? 'Publishing…' : chapter?.status === 'published' ? 'Publish updates' : 'Publish'}<ArrowRight size={18} /></button></div>
             </header>
             {saveError && <div className="ww-editor-save-error" role="alert"><span>{saveError}</span>{saveError.includes('date of birth') ? <button onClick={() => void leaveEditor('/edit-profile')}>Open Profile Settings</button> : <button onClick={() => handleSave('preserve', content, title)} disabled={saveState === 'saving'}>Retry save</button>}</div>}
             {keptDeviceCopy && <div className="ww-editor-session-notice"><span role="status">Your previous version is kept on this device.</span><button type="button" onClick={() => exportDraft('html', keptDeviceCopy)}>Download previous device copy</button></div>}
