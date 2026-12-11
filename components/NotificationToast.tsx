@@ -61,6 +61,17 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         }
     }, [notification]);
 
+    const toastBody = useRef<HTMLAnchorElement & HTMLDivElement>(null);
+    const [scrollableMessage, setScrollableMessage] = useState(false);
+    useEffect(() => {
+        const node = toastBody.current;
+        if (!notification || !node) return;
+        const update = () => setScrollableMessage(node.scrollHeight > node.clientHeight + 1);
+        const observer = new ResizeObserver(update);
+        observer.observe(node);
+        update();
+        return () => observer.disconnect();
+    }, [notification]);
     const previousFocus = useRef<HTMLElement | null>(null);
     const dismissFromKeyboard = () => {
         const previous = previousFocus.current;
@@ -117,11 +128,16 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
             if (commentId) params.set('comment', commentId);
             return `${chapter}?${params}`;
         })() : undefined;
+    const destinationLabel = target?.name === 'author' ? 'Open profile'
+        : target?.name === 'community-post' ? (target.commentFragment ? 'Open comment' : 'Open discussion')
+        : target?.name === 'book-details' ? 'Open story'
+        : target?.name === 'reader' ? (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY' ? 'Open comment' : 'Open chapter')
+        : 'Open';
     const Body = href ? 'a' : 'div';
 
     return (
             <div className="ww-notification-toast" data-visible={isVisible} onKeyDown={event => {
-                if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+                if (event.key !== 'Escape' || event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
                 event.preventDefault();
                 event.stopPropagation();
                 dismissFromKeyboard();
@@ -132,8 +148,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                     setHasFocus(true);
                 }}
                 onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false); }}>
-            <Body href={href} className="ww-notification-toast-open no-underline text-inherit"
-                aria-label={href ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : undefined}
+            <Body ref={toastBody} href={href} tabIndex={!href && scrollableMessage ? 0 : undefined} role={!href && scrollableMessage ? "region" : undefined} className="ww-notification-toast-open no-underline text-inherit focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"
+                aria-label={href ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : scrollableMessage ? 'Scrollable notification' : undefined}
                 onClick={href && target ? event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
@@ -166,9 +182,9 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 {/* Content */}
                 <span className="ww-notification-toast-copy" role="status">
                     {actor && <><strong><bdi dir="auto">{actor}</bdi></strong>{' '}</>}<bdi dir="auto">{message}</bdi>
-                    {href && <small className="mt-1 block font-semibold underline underline-offset-2" aria-hidden="true">Open</small>}
+                    {href && <small className="mt-1 block font-semibold underline underline-offset-2" aria-hidden="true">{destinationLabel}</small>}
                     {blockedDestination === notification.id && <small className="mt-1 block">Save your changes before opening this notification.</small>}
-                    {!target && notificationDestinationExpected(notification.type) && <small className="mt-1 block">Destination unavailable</small>}
+                    {!target && notificationDestinationExpected(notification.type) && <small className="mt-1 block">Destination unavailable. <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-2" href="/notifications">View notifications</a></small>}
                 </span>
             </Body>
 
