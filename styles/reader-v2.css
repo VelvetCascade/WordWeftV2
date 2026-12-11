@@ -78,7 +78,8 @@
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 > :is(button, a.ww-story-read-action, a.ww-story-preview-action) { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 16px; font: 600 12px/1.4 Rubik, sans-serif; border-radius: 7px; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-read-action { background: #6B432F; color: #fff; box-shadow: 0 2px 3px #191C1C14; }
-.ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-preview-action { border: 1px solid var(--reading-line); color: var(--reading-ink); }
+.ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-preview-action { border: 1px solid var(--reading-line); color: var(--reading-ink); min-width: 0; max-width: 100%; text-align: start; }
+.ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-preview-action bdi { min-width: 0; overflow-wrap: anywhere; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-read-action.is-resume { background: #28675E; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-save-action { background: var(--reading-panel); border: 1px solid var(--reading-line); color: var(--reading-ink); box-shadow: 0 2px 3px #191C1C09; }
 .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-share-action { color: var(--reading-umber); padding-inline: 8px; }
