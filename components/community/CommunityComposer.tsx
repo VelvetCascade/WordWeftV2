@@ -293,7 +293,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {attachmentComposition === null && query && <button type="button" className="community-text-button !min-h-[44px] !min-w-[44px] rounded underline focus-visible:outline focus-visible:outline-2"
           aria-label="Clear published story search" onClick={() => { setQuery(''); attachmentSearch.current?.focus({ preventScroll: true }); }}>Clear search</button>}
         {lookupOverLimit > 0 && <p id={lookupLimitId} role="status" className="community-field-error">
-          Search is {lookupOverLimit} {lookupOverLimit === 1 ? 'character' : 'characters'} over the {lookupLimit}-character limit.
+          Search is {lookupOverLimit.toLocaleString()} {lookupOverLimit === 1 ? 'character' : 'characters'} over the {lookupLimit.toLocaleString()}-character limit.
         </p>}
         {!lookupOverLimit && lookupLoading && <p role="status">Looking up stories…</p>}
         {!lookupOverLimit && (lookupError || retryingLookup) && <div className="community-field-error">
@@ -331,15 +331,15 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
         {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
         {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => (
-          <option key={chapter.id} value={chapter.id}>{typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${chapter.index + 1}` : 'Untitled chapter'}</option>
-        ))}</select></label>}{errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
+          <option key={chapter.id} value={chapter.id}>{typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : 'Untitled chapter'}</option>
+        ))}</select></label>}{draft.attachment && draft.chapterId && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{draft.attachment.chapters.find(chapter => chapter.id === draft.chapterId)?.title?.trim() || "Untitled chapter"}</bdi></small>}{errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}
       <fieldset className="community-warning-options"><legend>Content guidance</legend><p>Marked content stays hidden until a reader chooses to reveal it.</p><div>{Object.entries(WARNING_LABELS).map(([warning, label]) => <label key={warning}><input type="checkbox" checked={draft.contentWarnings?.includes(warning)} onChange={event => patch({ contentWarnings: event.target.checked ? [...draft.contentWarnings!, warning] : draft.contentWarnings?.filter(item => item !== warning) })} />{label}</label>)}</div></fieldset>
       {error && <p className="community-error" role="alert">{error}</p>}
       <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
       {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>Not published. {Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
-      <p className="community-publish-audience">{selectedCircle && !draftCircleBlocked ? `Publishing to ${selectedCircle.name} · Visible to the community` : 'Choose where your conversation belongs before publishing.'}</p>
+      <p className="community-publish-audience">{selectedCircle && !draftCircleBlocked ? <>Publishing to <bdi dir="auto">{selectedCircle.name}</bdi> · Visible to the community</> : 'Choose where your conversation belongs before publishing.'}</p>
       <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className="community-button primary" disabled={pending || bodyOverLimit > 0 || draftCircleBlocked}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
       </fieldset>
     </form>
