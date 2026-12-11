@@ -13,6 +13,8 @@ interface UseNotificationsReturn {
     failedReadNoticeId: string | null;
     hasMore: boolean;
     loadMoreError: boolean;
+    listIncomplete: boolean;
+    olderNotice: string;
     toastNotification: AppNotification | null;
     loadMore: () => void;
     markAsRead: (id: string) => void;
@@ -30,6 +32,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const [error, setError] = useState('');
     const [failedReadNoticeId, setFailedReadNoticeId] = useState<string | null>(null);
     const [loadMoreError, setLoadMoreError] = useState(false);
+    const [listIncomplete, setListIncomplete] = useState(false);
+    const [olderNotice, setOlderNotice] = useState('');
     const [hasMore, setHasMore] = useState(true);
     const [page, setPage] = useState(0);
     const [toastNotification, setToastNotification] = useState<AppNotification | null>(null);
@@ -75,15 +79,27 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         setIsLoading(true);
         setError('');
         setLoadMoreError(false);
+        setOlderNotice('');
         try {
             const streamVersionAtRequest = streamVersion.current;
             const data = await api.getNotifications(pageNum, 20);
             if (generation !== generationRef.current) return;
-            if (!Array.isArray(data?.notifications)) throw new Error('Unexpected notification list format.');
+            if (!Array.isArray(data?.notifications) ||
+                (Number.isSafeInteger(data.currentPage) && data.currentPage !== pageNum)) {
+                throw new Error('Unexpected notification list format or page number.');
+            }
+            const readableBatch = data.notifications.filter(notice => notice && typeof notice.id === 'string' && notice.id.trim());
+            if (data.notifications.length && !readableBatch.length) throw new Error('Notification records are unreadable.');
+            const incomplete = readableBatch.length !== data.notifications.length;
+            setListIncomplete(previous => incomplete || (append && previous));
             if (append) {
+                const alreadyVisible = new Set(notificationsRef.current.map(notice => notice.id));
+                if (readableBatch.length && readableBatch.every(notice => alreadyVisible.has(notice.id))) {
+                    setOlderNotice(data.hasNext ? 'That page repeated notices already shown. You can keep loading older activity.' : 'No new notices were added. You’ve reached the end of the list.');
+                }
                 setNotifications(prev => {
                     const seen = new Set(prev.map(notification => notification.id));
-                    const older = data.notifications.filter(notification => {
+                    const older = readableBatch.filter(notification => {
                         if (seen.has(notification.id)) return false;
                         seen.add(notification.id);
                         return true;
@@ -91,13 +107,13 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                     return [...prev, ...older];
                 });
             } else {
-                const returned = new Set(data.notifications.map(notification => notification.id));
+                const returned = new Set(readableBatch.map(notification => notification.id));
                 const newer = [...streamedNotices.current.values()]
                     .filter(item => item.version > streamVersionAtRequest && !returned.has(item.notice.id))
                     .reverse();
                 setNotifications(previous => [
                     ...newer.map(({ notice }) => previous.find(item => item.id === notice.id) ?? notice),
-                    ...data.notifications,
+                    ...readableBatch,
                 ]);
             }
             setHasMore(data.hasNext);
@@ -118,6 +134,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         streamedNotices.current.clear(); streamVersion.current = 0;
         notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
         setLoadMoreError(false);
+        setListIncomplete(false);
+        setOlderNotice('');
         setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setUnreadCountStatus('loading'); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
@@ -269,6 +287,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         failedReadNoticeId: belongsToAccount ? failedReadNoticeId : null,
         hasMore,
         loadMoreError: belongsToAccount && loadMoreError,
+        listIncomplete: stateOwnerRef.current === identity && listIncomplete,
+        olderNotice: stateOwnerRef.current === identity ? olderNotice : '',
         toastNotification: belongsToAccount ? toastNotification : null,
         loadMore,
         markAsRead,
