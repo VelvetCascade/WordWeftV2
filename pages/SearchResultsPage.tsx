@@ -30,7 +30,14 @@ function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; pa
 }
 
 async function loadSearchPage(query: string, scope: SearchTab, page: number): Promise<SearchPageResult> {
-    const data = await api.searchFull(query, scope, page, 12);
+    const raw = await api.searchFull(query, scope, page, 12);
+    const normalizePage = <T extends { page: number }>(section?: T): T | undefined => {
+        const value: unknown = section?.page;
+        if (!section || typeof value !== 'string' || !/^\d+$/.test(value.trim())) return section;
+        const parsed = Number(value);
+        return Number.isSafeInteger(parsed) ? { ...section, page: parsed } : section;
+    };
+    const data = raw && { ...raw, books: normalizePage(raw.books), authors: normalizePage(raw.authors) };
     const usable = (section: unknown): section is { items: unknown[] } =>
         !!section && typeof section === 'object' && 'items' in section && Array.isArray(section.items);
     const matchesAllPage = (section: { page: number }) => scope !== 'all' || !Number.isSafeInteger(section.page) || section.page === page;
@@ -48,7 +55,7 @@ async function loadSearchPage(query: string, scope: SearchTab, page: number): Pr
     }
     const unavailable = scope === 'all' && !books ? 'books'
         : scope === 'all' && !authors ? 'authors' : undefined;
-    return { books: books ? uniqueSearchSection(books) : undefined, authors: authors ? uniqueSearchSection(authors) : undefined, unavailable };
+    return { books: books && scope !== 'authors' ? uniqueSearchSection(books) : undefined, authors: authors && scope !== 'books' ? uniqueSearchSection(authors) : undefined, unavailable };
 }
 
 function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
