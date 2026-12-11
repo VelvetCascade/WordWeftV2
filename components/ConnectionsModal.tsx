@@ -18,10 +18,11 @@ interface ConnectionsModalProps {
     viewerId?: string;
     onSignIn?: () => void;
     onOwnUnfollow?: (targetId: string) => void;
-    onOpenProfile?: () => void;
+    onOpenProfile?: (visit: { targetId: string; query: string; keyboard: boolean }) => void;
+    resumeVisit?: { targetId: string; query: string; keyboard: boolean };
 }
 
-export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, subjectName, userId, type, viewerId, onOwnUnfollow, onOpenProfile, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, subjectName, userId, type, viewerId, onOwnUnfollow, onOpenProfile, resumeVisit, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
     const listScope = JSON.stringify([userId, type, viewerId ?? null]);
     const [loadedScope, setLoadedScope] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     const [partialFailed, setPartialFailed] = useState(false);
     const partialRetry = useRef<{ scope: string; trigger: HTMLButtonElement } | null>(null);
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
-    const [notice, setNotice] = useState('');
+    const [notice, setNotice] = useState<{ name: string; action: 'followed' | 'unfollowed' | 'removed' } | null>(null);
     const noticeRef = useRef<HTMLParagraphElement>(null);
     const focusNotice = useRef(false);
     useEffect(() => {
@@ -48,12 +49,14 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     const [connectionComposition, setConnectionComposition] = useState<string | null>(null);
     const composingConnectionQuery = useRef(false);
     const connectionInput = useRef<HTMLInputElement>(null);
+    const restoredVisit = useRef(false);
     useEffect(() => {
-        setConnectionQuery('');
-        setKeepNameSearch(false);
+        setConnectionQuery(isOpen ? resumeVisit?.query ?? '' : '');
+        setKeepNameSearch(isOpen && !!resumeVisit?.query);
+        restoredVisit.current = false;
         setConnectionComposition(null);
         composingConnectionQuery.current = false;
-    }, [isOpen, userId, type]);
+    }, [isOpen, userId, type, resumeVisit]);
     const [pendingUsers, setPendingUsers] = useState<Set<string>>(new Set());
     const followRequests = useRef(new Set<string>());
     const activeListRefresh = useRef<{ viewerId: string | undefined; changes: Map<string, boolean> } | null>(null);
@@ -76,7 +79,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                 setError('');
                 setPartialConnections(false);
                 setFollowErrors({});
-                setNotice('');
+                setNotice(null);
                 focusNotice.current = false;
             }
             const fetchFn = type === 'followers' ? api.getUserFollowers : api.getUserFollowing;
@@ -114,6 +117,20 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     }, [isOpen, listScope, retry]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    useEffect(() => {
+        if (!isOpen || showLoading || error || !resumeVisit?.keyboard || restoredVisit.current) return;
+        const frame = requestAnimationFrame(() => {
+            restoredVisit.current = true;
+            const current = document.activeElement;
+            const heading = dialogRef.current?.querySelector('[data-dialog-focus]');
+            if (current !== document.body && current !== heading) return;
+            const path = `/author/${encodeURIComponent(resumeVisit.targetId)}`;
+            const link = Array.from(dialogRef.current?.querySelectorAll<HTMLAnchorElement>('a.ww-connection-profile') ?? [])
+                .find(anchor => anchor.getAttribute('href') === path);
+            (link ?? connectionInput.current)?.focus();
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [dialogRef, isOpen, showLoading, error, resumeVisit]);
     const retryLoadingStatus = useRef<HTMLDivElement>(null);
     const retryFocus = useRef<{ trigger: HTMLButtonElement; userId: string; type: typeof type } | null>(null);
     useEffect(() => {
@@ -141,7 +158,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
         followRequests.current.add(user.id);
         const nextFollowing = !user.isFollowing;
         setFollowErrors(previous => ({ ...previous, [user.id]: '' }));
-        setNotice('');
+        setNotice(null);
         setPendingUsers(previous => new Set(previous).add(user.id));
         try {
             const confirmed = user.isFollowing ? await api.unfollowUser(user.id) : await api.followUser(user.id);
@@ -161,10 +178,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                 if (initiatedInOwnFollowing) {
                     focusNotice.current = keyboard && !!dialogRef.current?.contains(trigger)
                         && (document.activeElement === trigger || document.activeElement === document.body);
-                    setNotice(user.name);
+                    setNotice({ name: user.name, action: 'removed' });
                 }
             } else {
                 setUsers(previous => previous.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
+                if (current.userId === userId && current.type === type) setNotice({ name: user.name, action: nextFollowing ? 'followed' : 'unfollowed' });
             }
         } catch (failure) {
             const current = activeList.current;
@@ -233,7 +251,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                             setRetry(value => value + 1);
                         }}>{partialLoading ? 'Retrying missing connections…' : 'Retry missing connections'}</button>
                     </div>}
-                    {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Unfollowed <bdi dir="auto">{notice}</bdi>. They are no longer in your Following list.</p>}
+                    {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice.action === 'followed' ? 'Following' : 'Unfollowed'} <bdi dir="auto">{notice.name}</bdi>.{notice.action === 'removed' && ' They are no longer in your Following list.'}</p>}
                     {showLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
                     ) : error ? (
@@ -244,14 +262,28 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     ) : visibleUsers.length === 0 ? (
                         <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 [overflow-wrap:anywhere] focus:outline focus:outline-2 focus:outline-inset">{normalizedQuery ? <>{partialConnections ? 'No loaded connections match' : 'No connections match'} <bdi dir="auto">“{connectionQuery.trim()}”</bdi>.</> : emptyMessage}</div>
                     ) : (
-                        <div className="space-y-1" role="list" aria-label="Profiles shown">
+                        <div className="space-y-1" role="list" aria-label="Profiles shown" onKeyDown={event => {
+                            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || event.nativeEvent.isComposing
+                                || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.defaultPrevented || !(event.target instanceof Element)) return;
+                            const current = event.target.closest<HTMLAnchorElement>('a.ww-connection-profile');
+                            if (!current) return;
+                            const options = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a.ww-connection-profile'));
+                            const index = options.indexOf(current);
+                            if (index < 0) return;
+                            const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+                                : Math.max(0, Math.min(options.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+                            event.preventDefault();
+                            options[next]?.focus();
+                        }}>
                             {visibleUsers.map((user, index) => (
                                 <div role="listitem" key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
                                     <a data-connection-retry-result={index === 0 ? true : undefined} className="ww-connection-profile focus:outline focus:outline-2 focus:outline-offset-2" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
                                         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
                                         event.preventDefault();
                                         onClose();
-                                        onOpenProfile?.();
+                                        onOpenProfile?.({
+                                            targetId: user.id, query: connectionQuery, keyboard: event.detail === 0 && document.activeElement === event.currentTarget,
+                                        });
                                         navigatePath(event.currentTarget.getAttribute('href')!);
                                     }}>
                                         <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />
