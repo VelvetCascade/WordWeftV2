@@ -357,12 +357,18 @@ export async function updateUserProfile(userId: string, updatedData: Partial<Use
         headers: getHeaders(),
         body: JSON.stringify(updatedData)
     });
-    const updated = mapBackendUserToFrontend(await handleResponse(response));
+    const profile = await handleResponse(response);
+    const updated = mapBackendUserToFrontend(profile);
     if (updated.id !== userId) {
         throw new Error('WordWeft didn’t confirm this profile save. Your changes are still in the form.');
     }
     if (typeof updatedData.name === 'string' && updated.name?.trim() !== updatedData.name.trim()) {
         throw new Error('WordWeft didn’t confirm the new display name. The name you entered is still here.');
+    }
+    if (typeof updatedData.publicReadingStats === 'boolean' && profile?.publicReadingStats !== updatedData.publicReadingStats) {
+        throw new Error(updatedData.publicReadingStats
+            ? 'WordWeft didn’t confirm the visibility change. Your reading statistics may still be private.'
+            : 'WordWeft didn’t confirm the visibility change. Your reading statistics may still be visible on your public profile.');
     }
     return updated;
 }
