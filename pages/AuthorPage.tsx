@@ -445,7 +445,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 {profileLocation && (
                                     <span className="flex min-w-0 max-w-full items-start gap-1.5">
                                         <MapPinIcon className="w-4 h-4 shrink-0" />
-                                        <span className="min-w-0 [overflow-wrap:anywhere]">{profileLocation}</span>
+                                        <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{profileLocation}</span>
                                     </span>
                                 )}
                                 {website && (
@@ -455,7 +455,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         rel="noopener noreferrer"
                                         className="flex items-center gap-1.5 text-accent hover:text-primary hover:underline transition-colors"
                                     >
-                                        <LinkIcon className="w-4 h-4" /> {website.label}
+                                        <LinkIcon className="w-4 h-4" /> <span>{website.label} <small className="whitespace-nowrap">(new tab)</small></span>
                                     </a>
                                 )}
                                 {listedBooks.length > 0 && (
@@ -544,7 +544,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
             <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
-            {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words"><bdi>{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi>{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
+            {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words"><bdi>{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi>{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable ? <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
                 {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{author.name}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
@@ -594,7 +594,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <div className="flex flex-col items-center justify-center py-20 bg-gray-50 dark:bg-dark-surface rounded-3xl border-2 border-dashed border-gray-200 dark:border-dark-border">
                                 <QuillIcon className="w-12 h-12 text-gray-300 dark:text-dark-border mb-4" />
                                 <p className="font-sans font-semibold text-text-body dark:text-dark-text-body text-lg mb-1">{page > 1 ? 'No stories on this page' : 'No published works yet'}</p>
-                                {page > 1 ? <p className="text-sm text-text-body dark:text-dark-text-body"><a href={authorPath(author.id)}>Return to the first page of this portfolio.</a></p> : <>
+                                {page > 1 ? <p className="text-sm text-text-body dark:text-dark-text-body"><a href={authorPath(author.id)}>Return to the first page of this portfolio.</a>{listedBooks.length > 0 && <span className="block">This portfolio has {countLabel(Math.ceil(listedBooks.length / pageSize), "page", "pages")}.</span>}</p> : <>
                                     {author.publicShelves?.some(shelf => !shelf.booksUnavailable && shelf.books.length > 0) && <p className="text-center text-sm text-text-body dark:text-dark-text-body">You can still browse this member’s public shelves above.</p>}
                                     <button type="button" className="mt-2 min-h-11 rounded-sm px-3 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                                         setActiveTab('posts');
@@ -663,7 +663,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicStats.totalWordsRead)}</p>
-                                        <p className="text-xs text-gray-500 mt-1 font-medium">Words Read</p>
+                                        <p className="text-xs text-gray-500 mt-1 font-medium">{publicStats.totalWordsRead === 1 ? "Word Read" : "Words Read"}</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicStats.readingTimeMinutes)}</p>
@@ -671,7 +671,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicStats.booksRead)}</p>
-                                        <p className="text-xs text-gray-500 mt-1 font-medium">Books Read</p>
+                                        <p className="text-xs text-gray-500 mt-1 font-medium">{publicStats.booksRead === 1 ? "Book Read" : "Books Read"}</p>
                                     </div>
                                 </div>
                             </div>
@@ -693,7 +693,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     {profileLocation && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <MapPinIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                                            <span className="min-w-0 [overflow-wrap:anywhere]">{profileLocation}</span>
+                                            <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{profileLocation}</span>
                                         </div>
                                     )}
                                     {website && (
@@ -705,7 +705,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                                 rel="noopener noreferrer"
                                                 className="text-accent hover:underline hover:text-primary transition-colors"
                                             >
-                                                {website.label}
+                                                {website.label} <small className="whitespace-nowrap">(new tab)</small>
                                             </a>
                                         </div>
                                     )}
