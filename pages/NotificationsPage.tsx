@@ -7,7 +7,7 @@ import { communityNotificationPostTarget } from '../utils/community';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction, notificationTimestamp } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
@@ -84,7 +84,7 @@ const getTimeAgo = (date: Date): string => {
 };
 
 const readableNotificationDay = (label: string, value: string | undefined) => {
-    const date = new Date(typeof value === 'string' ? value : '');
+    const date = new Date(notificationTimestamp(value));
     if (!Number.isFinite(date.getTime())) return label;
     const activeDay = date.toDateString();
     const now = new Date();
@@ -99,7 +99,7 @@ const preciseNotificationTime = (date: Date) => date.toLocaleString(undefined, {
 
 const NotificationTimestamp = ({ value }: { value: unknown }) => {
     const className = 'ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block';
-    const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    const timestamp = notificationTimestamp(value);
     if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
     const date = new Date(timestamp);
     const precise = preciseNotificationTime(date);
@@ -510,12 +510,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         }}
                         onCompositionStart={event => setComposingSearch({ viewerId, text: event.currentTarget.value })}
                         onCompositionEnd={event => {
-                            if (!composingCurrentSearch) return;
+                            if (!composingCurrentSearch) { event.currentTarget.value = searchQuery; return; }
                             setComposingSearch(null);
                             setSearchQuery(event.currentTarget.value);
                         }}
                         onChange={event => {
                             if (composingCurrentSearch) setComposingSearch({ viewerId, text: event.currentTarget.value });
+                            else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = searchQuery;
                             else setSearchQuery(event.currentTarget.value);
                         }}
                         onKeyDown={event => {
@@ -555,7 +556,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 </div>
                 <div id="notification-filter-results" role="tabpanel" aria-labelledby={`notification-filter-${activeFilter}`} className="min-w-0">
                 {normalizedSearch && !isLoading && (!error || retrySingleRead || retryAllRead) && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
-                    {filtered.length.toLocaleString()} {filtered.length === 1 ? 'match' : 'matches'} in {hasMore ? 'loaded notifications' : 'notifications'}
+                    {filtered.length.toLocaleString()} {filtered.length === 1 ? 'match' : 'matches'} in {hasMore || listIncomplete ? 'loaded notifications' : 'notifications'}
                 </p>}
                 {(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread && <p id="notification-mark-all-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
                     Mark all read includes notifications outside this search or filter.
@@ -571,12 +572,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <p role="status" className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
-                                {unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? !normalizedSearch && activeFilter !== 'ALL' ? `No ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label.toLocaleLowerCase() || 'matching'} notifications in the latest activity` : 'No matches in the latest notifications' : normalizedSearch ? 'No matching notifications' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
+                                {unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? !normalizedSearch && activeFilter !== 'ALL' ? `No ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label.toLocaleLowerCase() || 'matching'} notifications in the latest activity` : 'No matches in the latest notifications' : normalizedSearch ? listIncomplete ? 'No matches in the notifications that loaded' : 'No matching notifications' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
                             </p>
                             <p id={unreadListIncomplete ? "notification-unread-refresh-context" : undefined} className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {unreadListIncomplete ? listIncomplete ? 'Some activity couldn’t be loaded. Refresh to check for unread notifications.' : 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? 'Try a different search term' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
+                                {unreadListIncomplete ? listIncomplete ? 'Some activity couldn’t be loaded. Refresh to check for unread notifications.' : 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? listIncomplete ? 'Some notifications didn’t load. Refresh to check again, or try a different search term.' : 'Try a different search term' : categoryIsEmpty ? 'Your other activity is still available in All.' : "You're all caught up!"}
                             </p>
-                            {unreadListIncomplete && <button type="button" className="ww-notification-clear-search" aria-describedby="notification-unread-refresh-context" onClick={event => {
+                            {(unreadListIncomplete || normalizedSearch && listIncomplete && !hasMore) && <button type="button" className="ww-notification-clear-search" aria-describedby={unreadListIncomplete ? "notification-unread-refresh-context" : undefined} onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardLoad.current = {
                                     previousIds: new Set(filtered.map(notice => notice.id)), trigger: event.currentTarget,
                                     filter: activeFilter, query: searchQuery,
