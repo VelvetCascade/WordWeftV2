@@ -122,6 +122,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || showKnownPortfolioRecovery || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
     const website = profileWebsiteLink(user.website);
+    const profileLocation = typeof user.location === 'string' ? user.location.trim() : '';
     const twitterLink = profileSocialLink('twitter', user.socials?.twitter);
     const instagramLink = profileSocialLink('instagram', user.socials?.instagram);
     const threadsLink = profileSocialLink('threads', user.socials?.threads);
@@ -167,7 +168,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                     <p dir="auto" className="max-w-2xl whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext] text-lg leading-relaxed text-text-body dark:text-dark-text-body">{user.bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
                                         {joinedDateLabel && <p>Joined {joinedDateLabel}</p>}
-                                        {user.location && <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">Based in {user.location}</p>}
+                                        {profileLocation && <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">Based in {profileLocation}</p>}
                                         {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label}</a>}
                                     </div>
                                     <div className="mt-6 flex flex-wrap items-center gap-3">
