@@ -293,7 +293,7 @@
 .reader-experience.reader-v2 .reader-margin-progress i { display: block; width: 2px; height: 220px; background: var(--reader-line); }
 .reader-experience.reader-v2 .reader-margin-progress i span { display: block; width: 100%; background: #B88A43; }
 .reader-experience.reader-v2 .reader-dock { box-shadow: 0 3px 16px #191C1C0C; background: var(--reader-panel-solid); border-radius: 12px; padding: 5px; }
-.reader-experience.reader-v2 .reader-dock button { width: 44px; height: 44px; }
+.reader-experience.reader-v2 .reader-dock :is(button,a) { width: 44px; height: 44px; }
 .reader-experience.reader-v2 .reader-aa { font-family: Rubik, sans-serif; font-size: 15px; }
 .reader-experience.reader-v2 .reader-settings-panel { width: 340px; left: auto; right: max(28px, calc((100vw - 1320px) / 2)); bottom: auto; top: 108px; padding: 22px; max-height: calc(100dvh - 132px); overflow-y: auto; border: 1px solid var(--reader-line); border-radius: 13px; box-shadow: var(--reader-shadow); }
 .reader-experience.reader-v2 .reader-settings-backdrop { background: #191C1C0A; backdrop-filter: none; }
@@ -490,7 +490,7 @@
   .reader-experience.reader-v2 .reader-chapter-end h2 { font-size: 27px !important; }
   .reader-experience.reader-v2 .reader-end-primary-actions :is(button, .reader-next-chapter-link) { width: 100%; }
   .reader-experience.reader-v2 .reader-dock-progress { grid-template-columns: 14px 34px 14px; gap: 3px; }
-  .reader-experience.reader-v2 .reader-dock button { width: 44px; flex-shrink: 0; }
+  .reader-experience.reader-v2 .reader-dock :is(button,a) { width: 44px; flex-shrink: 0; }
   .reader-experience.reader-v2 .reader-dock { gap: 0; padding: 4px; max-width: calc(100% - 16px); }
   .reader-experience.reader-v2 .reader-dock-divider { margin-inline: 0; }
   .reader-experience.reader-v2 .reader-settings-panel { top: auto; bottom: 0; right: 0; left: 0; width: 100%; max-height: 85dvh; border-radius: 20px 20px 0 0; padding: 22px 24px max(24px, env(safe-area-inset-bottom)); }
@@ -591,8 +591,8 @@
 /* Touch readers need stable controls while scrolling; focus mode still hides them. */
 @media (hover: none), (pointer: coarse) {
   .reader-experience.reader-v2 .reader-dock { transform: translate(-50%, 0); opacity: 1; }
-  .reader-experience.reader-v2 .reader-dock button::after { display: none; }
-  .reader-experience.reader-v2 .reader-dock button:active:not(:disabled) { color: var(--reader-accent); background: var(--reader-accent-soft); }
+  .reader-experience.reader-v2 .reader-dock :is(button,a)::after { display: none; }
+  .reader-experience.reader-v2 .reader-dock :is(button,a):active:not(:disabled) { color: var(--reader-accent); background: var(--reader-accent-soft); }
 }
 @media (min-width: 721px) {
   .reader-experience.reader-v2 .ww-character-preview-panel > header {
@@ -841,8 +841,8 @@
 }
 
 /* Match pointer labels for keyboard readers without requiring a mouse. */
-.reader-experience.reader-v2 .reader-dock button::after { font-size: .72rem; white-space: nowrap; }
-.reader-experience.reader-v2 .reader-dock button:focus-visible::after { transform: translate(-50%, 0); opacity: 1; }
+.reader-experience.reader-v2 .reader-dock :is(button,a)::after { font-size: .72rem; white-space: nowrap; }
+.reader-experience.reader-v2 .reader-dock :is(button,a):focus-visible::after { transform: translate(-50%, 0); opacity: 1; }
 
 .reader-experience.reader-v2 .reader-dock [data-chapter-destination]::after {
     width: max-content;
