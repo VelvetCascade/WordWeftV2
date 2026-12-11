@@ -31,6 +31,19 @@ const SORT_OPTIONS: Array<[SortOption, string]> = [
 const GenreStoryCount = ({ count }: { count: number }) =>
   <small>{count.toLocaleString()}<span className="sr-only">{count === 1 ? ' story' : ' stories'}</span></small>;
 
+const browsePageNumber = (value: unknown) => {
+  if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) return value;
+  const numeric = Number(value);
+  return Number.isSafeInteger(numeric) ? numeric : value;
+};
+
+const browseCount = (value: unknown) => {
+  const count = browsePageNumber(value);
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : NaN;
+};
+
+const browseMore = (value: unknown) => value === 'true' ? true : value === 'false' ? false : value;
+
 const readableBrowseBooks = (items: Book[]) => items.filter(book => book && typeof book.id === 'string' && !!book.id.trim());
 
 const appendBrowsePage = (current: Book[], incoming: Book[]) => {
@@ -126,7 +139,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [catalogPartial, setCatalogPartial] = useState(false);
-  const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed' | 'still-incomplete'>('idle');
   const partialRetryRequest = useRef<{ genre?: string; sort: SortOption; page: number } | null>(null);
   const partialReloadInFlight = useRef<symbol | null>(null);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
@@ -273,8 +286,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
       if (!Array.isArray(res?.content)) throw new Error("Stories could not be loaded. Please try again.");
-      if (res.page != null && res.page !== 0) throw new Error('The first page of stories didn’t load. Try again for the first results.');
-      if (!res.content.length && (res.hasMore === true || Number.isSafeInteger(res.totalElements) && res.totalElements > 0)) {
+      if (res.page != null && browsePageNumber(res.page) !== 0) throw new Error('The first page of stories didn’t load. Try again for the first results.');
+      if (!res.content.length && (browseMore(res.hasMore) === true || browseCount(res.totalElements) > 0)) {
         throw new Error('The catalogue reports stories, but none were returned for this page. Try again.');
       }
       const firstPage = readableBrowseBooks(res.content);
@@ -288,10 +301,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       });
       partial = partial || content.length < firstPage.length;
       let loadedPage = 0;
-      while (loadedPage < restorePage && res.hasMore === true && active && requestSequence === requestSequenceRef.current) {
+      while (loadedPage < restorePage && browseMore(res.hasMore) === true && active && requestSequence === requestSequenceRef.current) {
         try {
           const next = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
-          if (!Array.isArray(next?.content) || (Number.isInteger(next.page) && next.page !== loadedPage + 1)) throw new Error("This page of stories could not be loaded.");
+          if (!Array.isArray(next?.content) || (next.page != null && browsePageNumber(next.page) !== loadedPage + 1)) throw new Error("This page of stories could not be loaded.");
           const available = readableBrowseBooks(next.content);
           if (next.content.length && !available.length) throw new Error('This page of stories could not be loaded.');
           partial = partial || available.length < next.content.length;
@@ -302,19 +315,20 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           loadedPage++;
         } catch {
           if (!active || requestSequence !== requestSequenceRef.current) return;
+          if (keepReadable) throw new Error('The requested page still couldn’t be loaded.');
           setLoadMoreFailed(true);
           break;
         }
       }
       if (!active || requestSequence !== requestSequenceRef.current) return;
       restoringPageRef.current = 0;
-      setPartialRetry('idle');
-      setBooks(content);
+      setPartialRetry(keepReadable && partial ? 'still-incomplete' : 'idle');
+      setBooks(previous => keepReadable && partial ? appendBrowsePage(content, previous) : content);
       setCatalogPartial(partial);
       setPage(loadedPage);
-      setHasMore(res.hasMore === true);
-      setPagingUnconfirmed(typeof res.hasMore !== "boolean");
-      setTotalBooks(res.totalElements);
+      setHasMore(browseMore(res.hasMore) === true);
+      setPagingUnconfirmed(typeof browseMore(res.hasMore) !== "boolean");
+      setTotalBooks(browseCount(res.totalElements));
       setIsLoading(false);
       if (window.location.pathname === '/category') applyMetadata(metadataFor(parseRoute('/category'), { books: content.filter(isPublicBook) }));
     };
@@ -352,22 +366,22 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     setLoadMoreFailed(false);
     try {
       const response = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: nextPage, size: 20 });
-      if (!Array.isArray(response?.content) || (Number.isInteger(response.page) && response.page !== nextPage)) throw new Error("This page of stories could not be loaded.");
+      if (!Array.isArray(response?.content) || (response.page != null && browsePageNumber(response.page) !== nextPage)) throw new Error("This page of stories could not be loaded.");
       if (requestSequence !== requestSequenceRef.current) return;
       const available = readableBrowseBooks(response.content);
       if (response.content.length && !available.length) throw new Error('This page of stories could not be loaded.');
       const currentIds = new Set(books.map(book => book.id));
       const appended = available.find(book => !currentIds.has(book.id));
-      if (!appended && response.hasMore !== false) throw new Error("The next page didn’t add any stories.");
+      if (!appended && browseMore(response.hasMore) !== false) throw new Error("The next page didn’t add any stories.");
       if (keyboardTrigger) {
-        if (appended || response.hasMore !== true) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
+        if (appended || browseMore(response.hasMore) !== true) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
       }
       setBooks(current => appendBrowsePage(current, available));
       if (available.length < response.content.length || appendBrowsePage(books, available).length < books.length + available.length) setCatalogPartial(true);
       setPage(nextPage);
-      setHasMore(response.hasMore === true);
-      setPagingUnconfirmed(typeof response.hasMore !== "boolean");
-      setTotalBooks(response.totalElements);
+      setHasMore(browseMore(response.hasMore) === true);
+      setPagingUnconfirmed(typeof browseMore(response.hasMore) !== "boolean");
+      setTotalBooks(browseCount(response.totalElements));
     } catch {
       if (requestSequence === requestSequenceRef.current) setLoadMoreFailed(true);
     } finally {
@@ -700,6 +714,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         {!isLoading && !loadError && catalogPartial && <div className="mb-3 text-sm">
           <p id="browse-partial-status" role="status">{partialRetry === 'pending' ? 'Retrying missing stories. You can still open the available stories below.'
             : partialRetry === 'failed' ? 'The missing stories still couldn’t be loaded. Your earlier results are still below.'
+            : partialRetry === 'still-incomplete' ? 'Some stories still couldn’t be shown after retrying. Your earlier results are still below.'
             : 'Some stories couldn’t be shown. The available stories are below.'}</p>
           <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby="browse-partial-status"
             aria-disabled={partialRetry === 'pending' || isLoadingMore || undefined} aria-busy={partialRetry === 'pending' || undefined} onClick={event => {
