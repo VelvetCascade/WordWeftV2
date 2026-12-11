@@ -36,7 +36,7 @@ const isStoryCounter = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number; current?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, onToggleLike, isLikePending, currentChapterLinkRef }) => {
-    const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
+    const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
     const isCompleted = progress >= 90;
     const accessLabel = chapter.accessLabel ?? 'FULL';
     const likeCount = isStoryCounter(chapter.likesCount) ? chapter.likesCount.toLocaleString() : null;
@@ -46,16 +46,16 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
     const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? chapterProgressText : index === 0 ? 'Start here' : 'Unread';
     return (
         <article className={`ww-chapter-timeline-row ww-arrive-quiet ${isCompleted ? 'is-finished' : ''} ${current ? 'is-current' : ''} ${chapter.status !== 'published' ? 'is-unreleased' : ''}`}>
-            <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : index + 1}</span>
+            <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : (index + 1).toLocaleString()}</span>
             <div className="ww-chapter-timeline-content">
-                <div className="ww-chapter-timeline-meta"><span>Chapter {String(index + 1).padStart(2, '0')}</span><span>{actionLabel}</span></div>
+                <div className="ww-chapter-timeline-meta"><span>Chapter {(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><span>{actionLabel}</span></div>
                 <h4 className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-chapter-read={chapter.id} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0 && document.activeElement === event.currentTarget); } }}><bdi>{chapterName}</bdi></a> : <bdi>{chapterName}</bdi>}</h4>
                 <div className="ww-chapter-timeline-stats">
                     {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-pressed={chapter.isLiked} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{likeCount ?? (chapter.isLiked ? 'Liked' : 'Like')}</button>
                         : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" />{likeCount === null ? 'Likes unavailable' : <><span className="sr-only">Likes: </span>{likeCount}</>}</span>}
                     <span><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" />{viewCount === null ? 'Views unavailable' : `${viewCount.toLocaleString()} ${viewCount === 1 ? 'view' : 'views'}`}</span>
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" aria-hidden="true" />{commentCount === null ? 'Comments unavailable' : `${commentCount.toLocaleString()} ${commentCount === 1 ? 'comment' : 'comments'}`}</span>
-                    {!!chapter.wordCount && <span>· {Math.max(1, Math.ceil(chapter.wordCount / 230))} min</span>}
+                    {isStoryCounter(chapter.wordCount) && chapter.wordCount > 0 && <span>· {Math.ceil(chapter.wordCount / 230).toLocaleString()} min</span>}
                 </div>
                 {progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, progress))} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
             </div>
@@ -1176,12 +1176,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             </div>
 
             <div className="container mx-auto px-4 sm:px-6 py-12">
-                <nav className="ww-story-breadcrumb" aria-label="Breadcrumb"><a href="/category">Read</a><span>›</span>{book.genres[0] && <><a href={`/genre/${encodeURIComponent(book.genres[0])}`}>{book.genres[0]}</a><span>›</span></>}<span>{storyDisplayTitle}</span></nav>
+                <nav className="ww-story-breadcrumb" aria-label="Breadcrumb"><a href="/category">Read</a><span>›</span>{book.genres[0] && <><a dir="auto" href={`/genre/${encodeURIComponent(book.genres[0])}`}>{book.genres[0]}</a><span>›</span></>}<span dir="auto">{storyDisplayTitle}</span></nav>
                 <section className="ww-story-hero-v2">
                     <div className="ww-story-art-column">
-                        <ResilientImage src={book.coverUrl} alt={storyDisplayTitle} fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
+                        <ResilientImage src={book.coverUrl} alt="" aria-hidden="true" fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
                         <div className="ww-story-art-caption"><span className="ww-page-eyebrow">The story at a glance</span></div>
-                        <div className="ww-story-genre-tags"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated && <AIBadge />}{book.genres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`}>{genre}</a>)}<span>{book.readingStatus}</span></div>
+                        <div className="ww-story-genre-tags"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated && <AIBadge />}{book.genres.map(genre => <a dir="auto" key={genre} href={`/genre/${encodeURIComponent(genre)}`}>{genre}</a>)}<span>{book.readingStatus}</span></div>
                     </div>
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
