@@ -127,9 +127,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const saved = readHistoryState().wordWeftAnalyticsDailyData;
         return saved?.path === routePath() && saved.open === true;
     });
-    const [newestDailyFirst, setNewestDailyFirst] = useState(false);
+    const [newestDailyFirst, setNewestDailyFirst] = useState(() => {
+        const saved = readHistoryState().wordWeftAnalyticsDailySort;
+        return saved?.path === routePath() && saved.newestFirst === true;
+    });
     const dailyTable = React.useRef<HTMLDivElement>(null);
     const [dailyTableClips, setDailyTableClips] = useState(false);
+    const [dailyTableEnd, setDailyTableEnd] = useState(false);
     useEffect(() => {
         const table = dailyTable.current;
         if (!showDailyData || !table) { setDailyTableClips(false); return; }
@@ -447,17 +451,29 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             if (window.location.pathname === '/write/analytics') updateHistoryState({ wordWeftAnalyticsDailyData: { path: routePath(), open } });
                         }}>
                             <summary>View daily data · {trendViewsLabel} {trendPartial ? "in available days" : "in this period"}</summary>
-                            {trend.length > 1 && <button type="button" onClick={() => setNewestDailyFirst(value => !value)} aria-pressed={newestDailyFirst}
+                            {trend.length > 1 && <button type="button" onClick={() => {
+                                const newestFirst = !newestDailyFirst;
+                                setNewestDailyFirst(newestFirst);
+                                if (window.location.pathname === '/write/analytics') updateHistoryState({ wordWeftAnalyticsDailySort: { path: routePath(), newestFirst } });
+                            }} aria-pressed={newestDailyFirst}
                                 className="my-2 min-h-11 rounded-lg border border-current px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2">Newest dates first</button>}
-                            {dailyTableClips && <p id="ww-daily-scroll-hint" className="mt-2 text-sm">Scroll sideways to see chapter releases.</p>}
-                            <div ref={dailyTable} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={0} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                            {dailyTableClips && <div className="my-2 flex flex-wrap items-center gap-x-3">
+                                <p id="ww-daily-scroll-hint" className="text-sm">Scroll sideways to see chapter releases.</p>
+                                <button type="button" aria-controls="ww-analytics-daily-table" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                                    const table = dailyTable.current;
+                                    if (!table) return;
+                                    table.scrollLeft = dailyTableEnd ? 0 : table.scrollWidth;
+                                    setDailyTableEnd(!dailyTableEnd);
+                                }}>{dailyTableEnd ? 'Back to dates' : 'Jump to chapter releases'}</button>
+                            </div>}
+                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; setDailyTableEnd(table.scrollLeft > 0 && table.scrollLeft + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={0} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
                                 <thead><tr><th scope="col" aria-sort={newestDailyFirst ? "descending" : "ascending"}>Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
                                 <tbody>{(newestDailyFirst ? trend.slice().reverse() : trend).map(point => {
                                     const releases = releasesByDate.get(point.date) || [];
                                     return <tr key={point.date}>
-                                        <th scope="row">{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { year: trendSpansYears ? 'numeric' : undefined, month: 'short', day: 'numeric', timeZone: 'UTC' })}</th>
+                                        <th scope="row"><time dateTime={point.date}>{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { year: trendSpansYears ? 'numeric' : undefined, month: 'short', day: 'numeric', timeZone: 'UTC' })}</time></th>
                                         <td>{point.readers.toLocaleString()}</td>
                                         <td>{point.views.toLocaleString()}</td>
                                         <td>{releases.length ? <ul className="m-0 list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">{releases.map((release, index) => <li key={index}>{release.storyTitle && <><bdi dir="auto">{release.storyTitle}</bdi>: </>}<bdi dir="auto">{release.chapterTitle}</bdi></li>)}</ul> : Array.isArray(analytics.releaseMarkers) ? 'No releases recorded' : 'Release data unavailable'}</td>
@@ -487,7 +503,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
-                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : '—'}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}>{title}</strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></div></th>
+                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : '—'}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyOptions.find(story => story.bookId === row.bookId)?.title}>{storyOptions.find(story => story.bookId === row.bookId)?.title || 'Story unavailable'}</small>}</span></div></th>
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
@@ -505,12 +521,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         <aside className="ww-analytics-side">
                             <section className="ww-analytics-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Discovery</span><h2>Reader sources</h2></div></div>
-                                <div className="ww-referrer-list">
-                                    {referrersIncomplete && <p className="ww-analytics-honest-empty" role="status">Some reader sources couldn’t be shown.</p>}
-                                    {!referrersAvailable ? <p className="ww-analytics-honest-empty" role="status">Reader source data unavailable.</p> : referrers.length ? referrers.map(source => (
-                                        <div key={source.source}><span dir="auto">{sourceLabel(source.source)}</span><strong>{isAnalyticsCount(source.readers) ? formatCountLabel(source.readers, 'reader') : 'Reader count unavailable'}</strong><small>{isAnalyticsCount(source.views) ? formatCountLabel(source.views, 'view') : 'View count unavailable'}</small></div>
-                                    )) : <p className="ww-analytics-honest-empty">Sources appear after readers arrive.</p>}
-                                </div>
+                                {referrersIncomplete && <p className="ww-analytics-honest-empty" role="status">Some reader sources couldn’t be shown.</p>}
+                                {!referrersAvailable ? <p className="ww-analytics-honest-empty" role="status">Reader source data unavailable.</p> : referrers.length ? (
+                                    <div className="ww-referrer-list" role="list" aria-label="Reader sources">{referrers.map(source => (
+                                        <div role="listitem" key={source.source}><span dir="auto">{sourceLabel(source.source)}</span><strong>{isAnalyticsCount(source.readers) ? formatCountLabel(source.readers, 'reader') : 'Reader count unavailable'}</strong><small>{isAnalyticsCount(source.views) ? formatCountLabel(source.views, 'view') : 'View count unavailable'}</small></div>
+                                    ))}</div>
+                                ) : <p className="ww-analytics-honest-empty">Sources appear after readers arrive.</p>}
                             </section>
                             <section className="ww-analytics-panel ww-engagement-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Engagement</span><h2>Story response</h2></div></div>
