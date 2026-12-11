@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Bell, BookOpen, CheckCheck, MessageCircle, Reply, Settings, UserRound, X } from 'lucide-react';
 import type { AppNotification, NavigateTo } from '../types';
@@ -83,6 +83,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const [keepMarkAllResult, setKeepMarkAllResult] = useState(false);
     const confirmedUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
     const hasKnownUnread = confirmedUnreadCount > 0 || notifications.some(notification => !notification.read);
+    const unreadDescriptionId = useId();
+    const formattedUnreadCount = confirmedUnreadCount.toLocaleString();
     const present = usePresence(isOpen);
     const dialogRef = useDialog(isOpen, () => setIsOpen(false));
     const keyboardReadRow = useRef<string | null>(null);
@@ -135,9 +137,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 
     return <>
         <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setIsOpen(true); }}
-            aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="notification-preview">
+            aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="notification-preview" aria-describedby={hasKnownUnread ? unreadDescriptionId : undefined}>
             <Bell size={20} aria-hidden="true" />
             {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{unreadCountStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? '99+' : confirmedUnreadCount}</span>}
+            {hasKnownUnread && <span id={unreadDescriptionId} className="sr-only">{confirmedUnreadCount ? `${formattedUnreadCount} unread ${confirmedUnreadCount === 1 ? 'notification' : 'notifications'}` : 'Unread notifications'}</span>}
         </button>
         {present && createPortal(
             <div className="v2-notifications-scrim ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => { if (event.target === event.currentTarget) setIsOpen(false); }}>
@@ -150,7 +153,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <div><small>YOUR READING & WRITING</small><h2 ref={previewHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
-                    {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable' || keepMarkAllResult) && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' || keepMarkAllResult ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${confirmedUnreadCount} unread` : hasKnownUnread ? 'Unread notifications' : 'No unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead || keepMarkAllResult) && <button type="button" aria-disabled={isLoading || isMarkingAllRead || !hasKnownUnread || undefined} aria-busy={isMarkingAllRead || undefined} tabIndex={!hasKnownUnread && !isMarkingAllRead ? -1 : 0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-75" onClick={event => {
+                    {(hasKnownUnread || isMarkingAllRead || unreadCountStatus === 'unavailable' || keepMarkAllResult) && <div className="v2-notifications-tools"><span role={isMarkingAllRead || unreadCountStatus !== 'known' || keepMarkAllResult ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${formattedUnreadCount} unread` : hasKnownUnread ? 'Unread notifications' : 'No unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead || keepMarkAllResult) && <button type="button" aria-disabled={isLoading || isMarkingAllRead || !hasKnownUnread || undefined} aria-busy={isMarkingAllRead || undefined} tabIndex={!hasKnownUnread && !isMarkingAllRead ? -1 : 0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-75" onClick={event => {
                         if (isLoading || isMarkingAllRead || !hasKnownUnread) return;
                         if (event.detail === 0 && document.activeElement === event.currentTarget) setKeepMarkAllResult(true);
                         onMarkAllRead();
