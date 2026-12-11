@@ -80,7 +80,7 @@ const getTimeAgo = (date: Date): string => {
 };
 
 const readableNotificationDay = (label: string, value: string | undefined) => {
-    const date = new Date(value ?? '');
+    const date = new Date(typeof value === 'string' ? value : '');
     if (!Number.isFinite(date.getTime())) return label;
     const activeDay = date.toDateString();
     const now = new Date();
@@ -266,8 +266,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         selectedFilter?.focus();
     }, [activeFilter, filtered, hasMore, isLoading, searchQuery]);
 
-    const shownUnreadCount = unreadCountStatus === 'known' ? unreadCount : 0;
-    const hasConfirmedUnread = shownUnreadCount > 0 || notifications.some(notification => !notification.read);
+    const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
+    const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
+    const shownUnreadCount = presentedUnreadStatus === 'known' ? unreadCount : 0;
+    const hasConfirmedUnread = shownUnreadCount > 0 || visibleUnreadCount > 0;
     useEffect(() => {
         if (!viewerId || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
@@ -309,9 +311,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             Notifications
                         </h1>
                         <p className="mt-2 text-sm text-gray-500">New chapters, replies, and the people around your stories.</p>
-                        {(shownUnreadCount > 0 || (hasConfirmedUnread && unreadCountStatus !== 'known')) && (
-                            <p role={unreadCountStatus === 'known' ? undefined : 'status'} className="font-sans mt-1 text-[13px] font-medium text-gray-500 dark:text-gray-400">
-                                {unreadCountStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : `${shownUnreadCount.toLocaleString()} unread`}
+                        {(shownUnreadCount > 0 || (hasConfirmedUnread && presentedUnreadStatus !== 'known')) && (
+                            <p role={presentedUnreadStatus === 'known' ? undefined : 'status'} className="font-sans mt-1 text-[13px] font-medium text-gray-500 dark:text-gray-400">
+                                {presentedUnreadStatus === 'unavailable' ? 'Unread total unavailable' : presentedUnreadStatus === 'loading' ? 'Checking unread total…' : `${shownUnreadCount.toLocaleString()} unread`}
                             </p>
                         )}
                     </div>
