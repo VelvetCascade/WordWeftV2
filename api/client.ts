@@ -558,11 +558,14 @@ export async function getAuthorById(id: string): Promise<Author | null> {
         joinDate: safeJoinDate,
         stats: data.stats || undefined,
         publicReadingStats: data.publicReadingStats === true,
+        publicShelfListComplete: Array.isArray(data.publicShelves) && data.publicShelves.every(shelf => shelf && typeof shelf.id === 'string' && shelf.id.trim()),
         publicShelves: Array.isArray(data.publicShelves) ? data.publicShelves.filter(shelf => shelf && typeof shelf.id === 'string').map(shelf => ({
             ...shelf,
-            books: Array.isArray(shelf.books) ? shelf.books.map(mapBackendBookToFrontend) : [],
+            books: Array.isArray(shelf.books) ? shelf.books.map(book =>
+                mapBackendBookToFrontend(book && !Array.isArray(book.chapters) ? { ...book, chapters: [] } : book),
+            ) : [],
             booksUnavailable: !Array.isArray(shelf.books),
-        })) : [],
+        })) : undefined,
         socials: data.socials || {},
         favoriteGenres: data.favoriteGenres || [],
         followersCount: knownConnectionCount(data.followersCount),
