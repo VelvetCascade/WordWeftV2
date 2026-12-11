@@ -22,6 +22,7 @@ interface ConnectionsModalProps {
 
 export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onOwnUnfollow, onOpenProfile, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
+    const connectionNamePrefix = React.useId();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
@@ -34,6 +35,15 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
         noticeRef.current?.focus();
     }, [isOpen, notice]);
     const [retry, setRetry] = useState(0);
+    const [connectionQuery, setConnectionQuery] = useState('');
+    const [connectionComposition, setConnectionComposition] = useState<string | null>(null);
+    const composingConnectionQuery = useRef(false);
+    const connectionInput = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        setConnectionQuery('');
+        setConnectionComposition(null);
+        composingConnectionQuery.current = false;
+    }, [isOpen, userId, type]);
     const [pendingUsers, setPendingUsers] = useState<Set<string>>(new Set());
     const activeList = useRef({ isOpen, userId, type, viewerId });
     activeList.current = { isOpen, userId, type, viewerId };
@@ -121,6 +131,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     };
 
     if (!isOpen) return null;
+    const searchableName = (value: string) => value.trim().toLocaleLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
+    const normalizedQuery = searchableName(connectionQuery);
+    const visibleUsers = normalizedQuery ? users.filter(user => searchableName(user.name ?? "").includes(normalizedQuery)) : users;
     const isOwnList = !!viewerId && viewerId === userId;
     const emptyMessage = type === 'followers'
         ? (isOwnList ? 'No followers yet. Your people will find you.' : 'No followers to show for this profile.')
@@ -136,6 +149,16 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2">
+                    {!isLoading && !error && users.length > 8 && <div className="p-3">
+                        <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
+                        <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
+                            onCompositionStart={event => { composingConnectionQuery.current = true; setConnectionComposition(event.currentTarget.value); }}
+                            onCompositionEnd={event => { composingConnectionQuery.current = false; setConnectionComposition(null); setConnectionQuery(event.currentTarget.value); }}
+                            onChange={event => { if (composingConnectionQuery.current) setConnectionComposition(event.currentTarget.value); else setConnectionQuery(event.currentTarget.value); }} className="min-h-11 min-w-0 flex-1 rounded-md border border-current bg-transparent px-2 text-sm"/>
+                            {(connectionComposition ?? connectionQuery) && <button type="button" className="min-h-11 shrink-0 px-2 text-sm underline" onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear name search</button>}
+                        </div>
+                    </div>}
+                    {!isLoading && !error && users.length > 0 && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{visibleUsers.length.toLocaleString()} {visibleUsers.length === 1 ? "profile" : "profiles"} shown</p>}
                     {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice}</p>}
                     {isLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
@@ -144,11 +167,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                             retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
                             setRetry(value => value + 1);
                         }}>Try again</button></div>
-                    ) : users.length === 0 ? (
-                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 focus:outline focus:outline-2 focus:outline-inset">{emptyMessage}</div>
+                    ) : visibleUsers.length === 0 ? (
+                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 focus:outline focus:outline-2 focus:outline-inset">{normalizedQuery ? "No connections match this name." : emptyMessage}</div>
                     ) : (
                         <div className="space-y-1">
-                            {users.map((user, index) => (
+                            {visibleUsers.map((user, index) => (
                                 <React.Fragment key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
                                     <a data-connection-retry-result={index === 0 ? true : undefined} className="ww-connection-profile focus:outline focus:outline-2 focus:outline-offset-2" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
                                         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
@@ -157,10 +180,10 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         onOpenProfile?.();
                                         navigatePath(event.currentTarget.getAttribute('href')!);
                                     }}>
-                                        <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />
+                                        <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />
                                         <div className="min-w-0">
-                                            <h4 dir="auto" className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}</h4>
-                                            {user.bio && <p className="text-xs text-gray-500 line-clamp-2 max-w-[150px] [overflow-wrap:anywhere]">{user.bio}</p>}
+                                            <h4 id={`${connectionNamePrefix}-${encodeURIComponent(user.id)}`} dir="auto" className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}</h4>
+                                            {user.bio && <p dir="auto" className="text-xs text-gray-500 line-clamp-2 max-w-[150px] [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{user.bio}</p>}
                                         </div>
                                     </a>
                                     {user.id !== viewerId && <button
@@ -168,7 +191,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                         onClick={event => void handleFollowToggle(user, event.currentTarget, event.detail === 0)}
                                         aria-disabled={pendingUsers.has(user.id) || undefined}
                                         aria-busy={pendingUsers.has(user.id)}
-                                        aria-describedby={followErrors[user.id] ? `follow-error-${user.id}` : undefined}
+                                        aria-describedby={`${connectionNamePrefix}-${encodeURIComponent(user.id)}${followErrors[user.id] ? ` follow-error-${user.id}` : ""}`}
                                         className={`px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait ${
                                             user.isFollowing
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
