@@ -1290,7 +1290,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         return <section className="ww-manage-book-page ww-manage-empty" aria-labelledby="ww-missing-manuscript-title">
             <h1 id="ww-missing-manuscript-title">This story isn’t available in Studio.</h1>
             <p>Check that you’re using the right account, or open another manuscript from your stories.</p>
-            <a href="/write" className="ww-studio-primary">Back to your stories</a>
+            <a href="/write?view=stories" className="ww-studio-primary">Open all your stories</a>
         </section>;
     }
 
