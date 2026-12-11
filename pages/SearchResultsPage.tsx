@@ -303,28 +303,35 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
         }
     };
-    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState(false);
-    useEffect(() => { setReturnedResultUnavailable(false); }, [query, inputValue, activeTab, viewerId]);
+    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<'story' | 'profile' | null>(null);
+    useEffect(() => { setReturnedResultUnavailable(null); }, [query, inputValue, activeTab, viewerId]);
     const rememberKeyboardResult = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result]') : null;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result], a[data-search-author-result]') : null;
         const bookId = link?.dataset.searchBookResult;
-        if (!bookId) return;
+        const authorId = link?.dataset.searchAuthorResult;
+        if (!bookId && !authorId) return;
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftSearchReturn: event.detail === 0 && document.activeElement === link && entryId
-            ? { entryId, path: window.location.href, viewerId, bookId } : null });
+            ? { entryId, path: window.location.href, viewerId, ...(bookId ? { bookId } : { authorId }) } : null });
     };
     useEffect(() => {
         if (!isCurrentHistoryTraversal() || isLoading || searchError) return;
         const state = readHistoryState();
         const destination = state.wordWeftSearchReturn;
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.path !== window.location.href ||
-            destination.viewerId !== viewerId || typeof destination.bookId !== 'string') return;
-        const target = resultsContainerRef.current?.querySelector<HTMLAnchorElement>(`a[data-search-book-result="${CSS.escape(destination.bookId)}"]`);
+            destination.viewerId !== viewerId) return;
+        const isStory = typeof destination.bookId === 'string';
+        // On Back, wait for this result group before deciding that a card is gone.
+        if (isStory ? !results.books : !results.authors) return;
+        const id = isStory ? destination.bookId : destination.authorId;
+        if (typeof id !== 'string' || !id) return;
+        const attribute = isStory ? 'data-search-book-result' : 'data-search-author-result';
+        const target = resultsContainerRef.current?.querySelector<HTMLAnchorElement>(`a[${attribute}="${CSS.escape(id)}"]`);
         const nextFocus = target ?? resultsContainerRef.current?.querySelector<HTMLInputElement>('.search-results-bar input');
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftSearchReturn: null });
-            if (!target) setReturnedResultUnavailable(true);
+            if (!target) setReturnedResultUnavailable(isStory ? 'story' : 'profile');
             if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
             nextFocus.focus({ preventScroll: true });
             const bounds = nextFocus.getBoundingClientRect();
@@ -397,7 +404,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
                 {query.trim().length < 2 && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
-                {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That story is no longer in these results. Your search is still here.</p>}
+                {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable} is no longer in these results. Your search is still here.</p>}
                 {/* Tabs */}
                 <div className="search-results-tabs">
                     {tabs.map((tab) => (
@@ -616,6 +623,7 @@ function authorSearchExcerpt(author: SearchAuthorResult, query: string): string 
 const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; query: string }> = ({ author, index, query }) => (
     <a
         href={`/author/${encodeURIComponent(author.id)}`}
+        data-search-author-result={author.id}
         className="search-author-card"
         style={{ animationDelay: `${Math.min(index * 80, 180)}ms` }}
     >
