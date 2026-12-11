@@ -227,13 +227,15 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                         }}
                         onKeyDown={handleKeyDown}
                         placeholder="Search story titles or people…"
-                        className="search-overlay-input"
+                        className="search-overlay-input [&::-webkit-search-cancel-button]:appearance-none"
                         autoComplete="off"
                         spellCheck={false}
                         dir="auto" aria-label="Search stories and people"
                         aria-busy={isLoading}
                         data-dialog-focus
                     />
+                    {queryDraft === null && query && <button type="button" aria-label="Clear quick search" className="shrink-0 min-h-11 px-2 rounded-md text-xs font-semibold underline underline-offset-2"
+                        onClick={() => { updateQuery(''); inputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
                     <button type="button" onClick={onClose} className="search-overlay-close-btn" aria-label="Close search">
                         <X size={20} aria-hidden="true" />
                     </button>
@@ -244,7 +246,11 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 <p className="ww-search-scope">Quick suggestions: story titles and usernames. Full search also checks genres, tags, summaries and descriptions, plus people’s bios.</p>
                 <div className="ww-search-progress" role="status">{showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span>Searching…</span></>}</div>
 
-                <p role="status" aria-atomic="true" className="px-4 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{selectedLabel && `${selectedIndex + 1} of ${totalResults} · ${selectedLabel}`}</p>
+                <p role="status" aria-atomic="true" className="px-4 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                    {selectedLabel ? `${(selectedIndex + 1).toLocaleString()} of ${totalResults.toLocaleString()} · ${selectedLabel}`
+                        : !suggestionsPending && !searchError && !incompleteSuggestions && totalResults > 0
+                            ? `${totalResults.toLocaleString()} quick ${totalResults === 1 ? 'suggestion' : 'suggestions'}` : null}
+                </p>
 
                 {/* Results */}
                 {!searchError && (books.length > 0 || authors.length > 0 || isLoading) && (
@@ -278,7 +284,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                         <div className="search-overlay-item-text">
                                             <div dir="auto" className="search-overlay-item-title">{book.title}</div>
                                             <div className="search-overlay-item-subtitle">
-                                                {book.author?.name && <span>by {book.author.name}</span>}
+                                                {book.author?.name && <span>by <bdi dir="auto">{book.author.name}</bdi></span>}
                                                 {book.rating > 0 && (
                                                     <span className="search-overlay-rating">
                                                         <StarIcon className="w-3 h-3" />
@@ -332,13 +338,14 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             <div className="search-overlay-item-text">
                                                 <div dir="auto" className="search-overlay-item-title">{author.name}</div>
                                                 {author.bio && (
-                                                    <div className="search-overlay-item-subtitle">
-                                                        {author.bio.length > 60 ? author.bio.slice(0, 60) + '…' : author.bio}
+                                                    <div dir="auto" className="search-overlay-item-subtitle !line-clamp-2 [overflow-wrap:anywhere]">
+                                                        {author.bio}
                                                     </div>
                                                 )}
-                                                <div className="search-overlay-item-meta">
-                                                    {author.followersCount} followers
-                                                </div>
+                                                {Number.isSafeInteger(author.followersCount) && author.followersCount >= 0 &&
+                                                    <div className="search-overlay-item-meta">
+                                                        {author.followersCount.toLocaleString()} {author.followersCount === 1 ? 'follower' : 'followers'}
+                                                    </div>}
                                             </div>
                                             <svg className="search-overlay-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                                 <path d="m9 18 6-6-6-6" />
