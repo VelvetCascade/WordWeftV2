@@ -49,13 +49,27 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.closePath();
 }
 
+const posterCharacters = (text: string): string[] => typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), part => part.segment)
+    : Array.from(text);
+
+function fitPosterName(ctx: CanvasRenderingContext2D, name: string, maxWidth: number) {
+    if (ctx.measureText(name).width <= maxWidth) return name;
+    const chars = posterCharacters(name);
+    let lo = 0, hi = chars.length;
+    while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (ctx.measureText(chars.slice(0, mid).join('') + '…').width <= maxWidth) lo = mid;
+        else hi = mid - 1;
+    }
+    return chars.slice(0, lo).join('').trimEnd() + '…';
+}
+
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
     const lines: string[] = [];
     let currentLine = '';
     
-    const chars = typeof Intl.Segmenter === 'function'
-        ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), part => part.segment)
-        : Array.from(text);
+    const chars = posterCharacters(text);
     for (let i = 0; i < chars.length; i++) {
         const char = chars[i];
         
@@ -99,8 +113,15 @@ function loadImage(src?: string | null): Promise<HTMLImageElement | null> {
     return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
+        const finish = (result: HTMLImageElement | null) => {
+            window.clearTimeout(timeout);
+            img.onload = null;
+            img.onerror = null;
+            resolve(result);
+        };
+        const timeout = window.setTimeout(() => finish(null), 6000);
+        img.onload = () => finish(img);
+        img.onerror = () => finish(null);
         img.src = src;
     });
 }
@@ -136,69 +157,22 @@ async function drawAuthorPoster(
     // Load avatar first for background color extraction
     const avatarImg = await loadImage(author.avatarUrl);
 
-    // ── 1. Background Generation ──
-    let bgImgSrc = avatarImg;
-    
-    // Try to get their first book cover for a more thematic background
-    if (authorBooks && authorBooks.length > 0 && authorBooks[0].coverUrl) {
-        const coverImg = await loadImage(authorBooks[0].coverUrl);
-        if (coverImg) {
-            bgImgSrc = coverImg;
-        }
-    }
-
-    if (bgImgSrc) {
-        // Draw the image scaled to cover the canvas (object-cover semantics)
-        const imgRatio = bgImgSrc.width / bgImgSrc.height;
-        const canvasRatio = W / H;
-        let drawW = W;
-        let drawH = H;
-        let drawX = 0;
-        let drawY = 0;
-
-        if (imgRatio > canvasRatio) {
-            drawW = H * imgRatio;
-            drawX = (W - drawW) / 2;
-        } else {
-            drawH = W / imgRatio;
-            drawY = (H - drawH) / 2;
-        }
-
-        // Apply a heavy cinematic blur
-        ctx.filter = 'blur(60px) brightness(0.6)';
-        // Scale up slightly to prevent blurred edges from bleeding white
-        ctx.drawImage(bgImgSrc, drawX - 100, drawY - 100, drawW + 200, drawH + 200);
-        ctx.filter = 'none';
-        
-        // Add a sleek dark/purple overlay to ensure the glass card pops
-        const overlayGrad = ctx.createLinearGradient(0, 0, W, H);
-        overlayGrad.addColorStop(0, 'rgba(46, 12, 58, 0.5)'); // deep wordweft purple
-        overlayGrad.addColorStop(1, 'rgba(10, 10, 26, 0.8)'); // very dark
-        ctx.fillStyle = overlayGrad;
-        ctx.fillRect(0, 0, W, H);
-    } else {
-        // Fallback if absolutely no image loaded
-        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-        bgGrad.addColorStop(0, '#2e0c3a');
-        bgGrad.addColorStop(1, '#0a0a1a'); 
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    // ── 2. Glassmorphism Card ──
+    // An editorial card: plain paper, restrained brown ink and the original portrait.
+    ctx.fillStyle = '#f3eadc';
+    ctx.fillRect(0, 0, W, H);
     const cardMargin = 50;
-    const cardW = W - (cardMargin * 2);
+    const cardW = W - cardMargin * 2;
     const footerH = 100;
-    const cardH = H - (cardMargin * 2) - footerH;
-    
+    const cardH = H - cardMargin * 2 - footerH;
+
     ctx.save();
     roundRect(ctx, cardMargin, cardMargin, cardW, cardH, 40);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fillStyle = '#fbf7ef';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.strokeStyle = '#cdb9a7';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.clip(); // Clip all content to within the glass card
+    ctx.clip();
 
     let currentY = cardMargin + 80;
 
@@ -217,9 +191,22 @@ async function drawAuthorPoster(
         // Avatar glowing ring
         ctx.beginPath();
         ctx.arc(W / 2, currentY + avatarRadius, avatarRadius + 4, 0, Math.PI * 2);
-        ctx.strokeStyle = '#a78bfa'; // Accent color
+        ctx.strokeStyle = '#825b43';
         ctx.lineWidth = 8;
         ctx.stroke();
+    } else {
+        const initials = author.name.trim().split(/\s+/u).slice(0, 2).map((name: string) => posterCharacters(name)[0] || '').join('').toLocaleUpperCase() || 'WW';
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(W / 2, currentY + avatarRadius, avatarRadius, 0, Math.PI * 2);
+        ctx.fillStyle = '#eaddce';
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 76px "Inter", sans-serif';
+        ctx.fillStyle = '#4d3327';
+        ctx.fillText(initials, W / 2, currentY + avatarRadius, avatarRadius * 1.6);
+        ctx.restore();
     }
     currentY += avatarRadius * 2 + 50;
 
@@ -227,19 +214,19 @@ async function drawAuthorPoster(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.font = 'bold 54px "Inter", sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(author.name, W / 2, currentY, cardW - 120);
+    ctx.fillStyle = '#2f2118';
+    ctx.fillText(fitPosterName(ctx, author.name, cardW - 120), W / 2, currentY, cardW - 120);
     currentY += 70;
     
     ctx.font = 'bold 24px "Inter", sans-serif';
-    ctx.fillStyle = '#a78bfa';
+    ctx.fillStyle = '#70472f';
     ctx.fillText('WORDWEFT AUTHOR', W / 2, currentY);
     currentY += 80;
 
     // ── 5. Bio ──
     if (author.bio) {
         ctx.font = '28px "Inter", sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.fillStyle = '#5c4737';
         const bioLines = wrapText(ctx, author.bio, cardW - 160);
         
         bioLines.slice(0, 3).forEach(line => {
@@ -260,13 +247,6 @@ async function drawAuthorPoster(
     const statBoxH = 130;
     currentY = Math.min(currentY, cardMargin + cardH - statBoxH * 3 - gridSpacing * 2 - 18);
     
-    // Background glowing orb behind stats
-    const glowGrad = ctx.createRadialGradient(W/2, currentY + 150, 0, W/2, currentY + 150, 400);
-    glowGrad.addColorStop(0, 'rgba(167, 139, 250, 0.15)'); // accent color glow
-    glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = glowGrad;
-    ctx.fillRect(0, currentY, W, 400);
-
     const startX = cardMargin + 60;
 
     // Helper to draw an exciting stat box
@@ -274,47 +254,19 @@ async function drawAuthorPoster(
         // Box background
         roundRect(ctx, x, y, w, h, 24);
         
-        const boxGrad = ctx.createLinearGradient(x, y, x + w, y + h);
-        if (isAccent) {
-            boxGrad.addColorStop(0, 'rgba(167, 139, 250, 0.2)');
-            boxGrad.addColorStop(1, 'rgba(167, 139, 250, 0.05)');
-        } else {
-            boxGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-            boxGrad.addColorStop(1, 'rgba(255, 255, 255, 0.02)');
-        }
-        ctx.fillStyle = boxGrad;
+        ctx.fillStyle = isAccent ? '#604130' : '#f1e8da';
         ctx.fill();
-        
-        // Box border
-        ctx.strokeStyle = isAccent ? 'rgba(167, 139, 250, 0.5)' : 'rgba(255, 255, 255, 0.15)';
+        ctx.strokeStyle = isAccent ? '#604130' : '#d7c5b2';
         ctx.lineWidth = 1;
         ctx.stroke();
-        
-        // Tech accent corner (top right)
-        ctx.beginPath();
-        ctx.moveTo(x + w - 30, y);
-        ctx.lineTo(x + w - 20, y);
-        ctx.arcTo(x + w, y, x + w, y + 20, 24);
-        ctx.lineTo(x + w, y + 30);
-        ctx.strokeStyle = isAccent ? '#a78bfa' : 'rgba(255,255,255,0.4)';
-        ctx.lineWidth = 3;
-        ctx.stroke();
 
-        // Text
         ctx.textAlign = 'center';
-        
-        // Value with glow if accent
-        if (isAccent) {
-            ctx.shadowColor = '#a78bfa';
-            ctx.shadowBlur = 15;
-        }
         ctx.font = 'bold 46px "Inter", sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(val, x + w / 2, y + 25);
-        ctx.shadowBlur = 0; // reset shadow
-        
+        ctx.fillStyle = isAccent ? '#ffffff' : '#2f2118';
+        ctx.fillText(val, x + w / 2, y + 25, w - 32);
+
         ctx.font = '600 18px "Inter", sans-serif';
-        ctx.fillStyle = isAccent ? '#e9d5ff' : '#a0a0c0';
+        ctx.fillStyle = isAccent ? '#f5e8da' : '#624735';
         ctx.fillText(label.toUpperCase(), x + w / 2, y + 85);
     };
 
@@ -348,18 +300,19 @@ async function drawAuthorPoster(
     ctx.beginPath();
     ctx.moveTo(60, footerY);
     ctx.lineTo(W - 60, footerY);
-    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.strokeStyle = '#cdb9a7';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.font = 'bold 28px "Inter", sans-serif';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#2f2118';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('WORDWEFT', 60, footerY + footerH / 2);
 
     ctx.font = '300 22px "Inter", sans-serif';
     ctx.fillStyle = '#a0a0c0';
+    ctx.fillStyle = '#5c4737';
     ctx.textAlign = 'right';
     ctx.fillText('wordweftstudio.com', W - 60, footerY + footerH / 2);
 }
