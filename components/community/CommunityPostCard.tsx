@@ -189,6 +189,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const postActionTitleId = React.useId();
   const warningSummaryId = React.useId();
   const visiblePostTitleId = showContent && !hidden && post.title?.trim() ? postActionTitleId : undefined;
+  const circle = post.circle;
+  const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
   const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
   return <article className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>
     <header className="community-post-header"><CommunityAuthor author={post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
@@ -198,7 +200,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       setMenuOpen(false);
       menuTrigger.current?.focus({ preventScroll: true });
     }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu"><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for <bdi dir="auto" className="[overflow-wrap:anywhere]">{post.title}</bdi></> : "Post actions"}</p>
-      {post.canEdit && post.status === 'ACTIVE' && <><button onClick={() => { setMenuOpen(false); setEditing(true); }}>Edit post</button><button onClick={event => prepareAction('DELETE', event)}>Delete post</button></>}
+      {post.canEdit && post.status === 'ACTIVE' && <>{circle && <button onClick={() => { setMenuOpen(false); setEditing(true); }}>Edit post</button>}<button onClick={event => prepareAction('DELETE', event)}>Delete post</button></>}
       {!own && post.status === 'ACTIVE' && <button onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           menuTrigger.current?.focus({ preventScroll: true });
@@ -209,7 +211,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       {post.canModerate && <>{(post.status === 'ACTIVE' ? [post.pinned ? 'UNPIN' : 'PIN', post.locked ? 'UNLOCK' : 'LOCK', 'REMOVE'] : ['RESTORE']).map(value => <button key={value} disabled={pending} onClick={event => prepareAction(value as PostModerationAction, event)}>{value === 'PIN' ? 'Pin in circle' : value === 'UNPIN' ? 'Unpin post' : value === 'LOCK' ? 'Lock discussion' : value === 'UNLOCK' ? 'Unlock discussion' : value === 'REMOVE' ? 'Remove post' : 'Restore post'}</button>)}</>}
       <a href={href}>Open discussion</a>
     </div>}</div></header>
-    <div className="community-post-meta"><a className="max-w-full [overflow-wrap:anywhere]" dir="auto" href={`/community/circle/${encodeURIComponent(post.circle.slug)}`}>{typeof post.circle.name === "string" && post.circle.name.trim() ? post.circle.name : "Open this circle"}</a><span className="community-format-label">{POST_LABELS[post.type] || "Community post"}</span>{post.pinned && <span><Pin size={12} /> Pinned</span>}{post.locked && <span><LockKeyhole size={12} /> Locked</span>}</div>
+    <div className="community-post-meta">{circleSlug ? <a className="max-w-full [overflow-wrap:anywhere]" dir="auto" href={`/community/circle/${encodeURIComponent(circleSlug)}`}>{typeof circle?.name === "string" && circle.name.trim() ? circle.name : "Open this circle"}</a> : <span>Circle unavailable</span>}<span className="community-format-label">{POST_LABELS[post.type] || "Community post"}</span>{post.pinned && <span><Pin size={12} /> Pinned</span>}{post.locked && <span><LockKeyhole size={12} /> Locked</span>}</div>
     {!showContent ? <p className="community-tombstone">This post has been {post.status === 'DELETED' ? 'deleted by its author' : 'removed by moderation'}.</p> : <>
       {!active && <p className="community-moderation-preview">Removed post · visible to moderators only</p>}
       {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{post.contentWarnings.map((warning, i) => <li key={i}>{WARNING_LABELS[warning] || 'Content note unavailable'}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
@@ -268,7 +270,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       }}>Hide link</button>
     </div>}
     {error && !action && <p className="community-error" role="alert">{error}</p>}
-    {editing && <CommunityComposer circles={[post.circle]} editing={post} onClose={() => setEditing(false)} onSaved={updated => onUpdate(updated)} />}
+    {editing && circle && <CommunityComposer circles={[circle]} editing={post} onClose={() => setEditing(false)} onSaved={updated => onUpdate(updated)} />}
     <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={post.title || `Post by ${post.author.name}`} />
     {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea required={action === 'REMOVE'} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
   </article>;
