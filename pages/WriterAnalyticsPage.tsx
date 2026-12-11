@@ -184,9 +184,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const trend = useMemo(() => trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [], [analytics.dailyTrend, trendAvailable]);
     const trendSpansYears = trend[0]?.date.slice(0, 4) !== trend[trend.length - 1]?.date.slice(0, 4);
     const funnelAvailable = Array.isArray(analytics.chapterFunnel) && analytics.chapterFunnel.every(row => row && typeof row.bookId === 'string' && typeof row.chapterId === 'string');
-    const referrersAvailable = Array.isArray(analytics.referrers) && analytics.referrers.every(row => row && typeof row.source === 'string');
+    const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
+    const referrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
+    const referrersAvailable = referrerRecords !== null && (referrerRecords.length === 0 || referrers.length > 0);
+    const referrersIncomplete = referrersAvailable && referrerRecords.length > referrers.length;
     const chapterFunnel = funnelAvailable ? analytics.chapterFunnel : [];
-    const referrers = referrersAvailable ? analytics.referrers : [];
     const lastChapterNumberByBook = useMemo(() => {
         const finalChapters = new Map<string, number>();
         for (const row of chapterFunnel) {
@@ -411,6 +413,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             <section className="ww-analytics-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Discovery</span><h2>Reader sources</h2></div></div>
                                 <div className="ww-referrer-list">
+                                    {referrersIncomplete && <p className="ww-analytics-honest-empty" role="status">Some reader sources couldn’t be shown.</p>}
                                     {!referrersAvailable ? <p className="ww-analytics-honest-empty" role="status">Reader source data unavailable.</p> : referrers.length ? referrers.map(source => (
                                         <div key={source.source}><span>{sourceLabel(source.source)}</span><strong>{isAnalyticsCount(source.readers) ? formatCountLabel(source.readers, 'reader') : 'Reader count unavailable'}</strong><small>{isAnalyticsCount(source.views) ? formatCountLabel(source.views, 'view') : 'View count unavailable'}</small></div>
                                     )) : <p className="ww-analytics-honest-empty">Sources appear after readers arrive.</p>}
