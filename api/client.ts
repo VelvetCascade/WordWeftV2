@@ -1094,11 +1094,14 @@ export async function preflightManuscript(bookId: string, file: File): Promise<M
     });
 }
 
-export async function undoManuscriptImport(bookId: string, importId: string): Promise<User> {
+export async function undoManuscriptImport(bookId: string, importId: string, expectedCount: number): Promise<User> {
     const response = await fetch(`${API_BASE_URL}/books/${bookId}/import/undo`, {
         method: 'POST', headers: getHeaders(), body: JSON.stringify({ importId }),
     });
     const result = await handleResponse(response);
+    if (result?.removedChapters !== expectedCount) {
+        throw new Error('WordWeft didn’t confirm the imported chapters were removed. Check the chapter list before trying again.');
+    }
     return mapBackendUserToFrontend(result.user);
 }
 
