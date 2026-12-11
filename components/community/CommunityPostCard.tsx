@@ -12,6 +12,10 @@ import { bookPath, chapterPath } from '../../seo/metadata.mjs';
 
 const isPollCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const readPollCount = (value: unknown): number | null => {
+  const n = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  return isPollCount(n) ? n : null;
+};
 const pollPercentage = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 const pollCountLabel = (value: number) => `${value.toLocaleString()} ${value === 1 ? 'vote' : 'votes'}`;
 
@@ -201,6 +205,19 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     seenPollOptions.add(id);
     return true;
   }) : [];
+  const optionCounts = new Map<string, number | null>();
+  const conflictingOptionIds = new Set<string>();
+  for (const option of Array.isArray(post.pollOptions) ? post.pollOptions : []) {
+    if (!option || typeof option.id !== 'string' || !option.id.trim()) continue;
+    const count = readPollCount(option.voteCount);
+    if (count === null) continue;
+    if (optionCounts.has(option.id) && optionCounts.get(option.id) !== count) conflictingOptionIds.add(option.id);
+    else optionCounts.set(option.id, count);
+  }
+  const totalVotes = readPollCount(post.voteCount);
+  const optionVoteSum = readablePollOptions.reduce((sum, option) =>
+    sum + (conflictingOptionIds.has(option.id) ? 0 : optionCounts.get(option.id) ?? 0), 0);
+  const mismatchedVoteTotal = totalVotes !== null && optionVoteSum > totalVotes;
   const incompletePollOptions = !Array.isArray(post.pollOptions) || readablePollOptions.length < post.pollOptions.length;
   const attachedBookId = typeof post.attachment?.bookId === 'string' && post.attachment.bookId.trim() ? post.attachment.bookId.trim() : null;
   const attachedChapterId = typeof post.attachment?.chapterId === 'string' && post.attachment.chapterId.trim() ? post.attachment.chapterId.trim() : null;
@@ -248,21 +265,21 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
           <ResilientImage src={post.attachment.coverUrl} alt="" fallbackLabel={attachedStoryTitle} variant="cover" className="community-book-placeholder" />
           <span><small>{post.type === 'RELEASE' ? 'New release' : post.type === 'RECOMMENDATION' ? 'Recommended reading' : attachedChapterLabel ? 'Chapter conversation' : 'On the bookshelf'} · {(['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(post.attachment.ageRating ?? '') ? releaseRatingLabel(post.attachment.ageRating!) : 'Rating unavailable')}</small><strong><bdi dir="auto">{attachedStoryTitle}</bdi></strong><span>{attachedChapterUnavailable ? 'Attached chapter unavailable · Open story' : attachedChapterLabel || (typeof post.attachment.authorName === "string" && post.attachment.authorName.trim() ? <>by <bdi dir="auto">{post.attachment.authorName.trim()}</bdi></> : "Author unavailable")}</span></span><ArrowUpRight size={18} aria-hidden="true" />
         </a>}
-        {post.type === 'POLL' && <div className="community-poll" role="group" aria-label={postTitle || 'Community poll'}>{incompletePollOptions && <p role="status" className="community-muted">Some poll options couldn’t be shown.</p>}{readablePollOptions.map(option => {
-          const optionCount = isPollCount(option.voteCount) ? option.voteCount : null;
-          const total = isPollCount(post.voteCount) ? post.voteCount : null;
-          const percentage = optionCount !== null && total !== null && optionCount <= total
+        {post.type === 'POLL' && <div className="community-poll" role="group" aria-label={postTitle || 'Community poll'}>{incompletePollOptions && <p role="status" className="community-muted">Some poll options couldn’t be shown.</p>}{showResults && conflictingOptionIds.size > 0 && <p role="status" className="community-muted">Some vote counts disagree. Those counts are unavailable.</p>}{showResults && mismatchedVoteTotal && <p role="status" className="community-muted">Option counts exceed the vote total, so percentages are unavailable.</p>}{readablePollOptions.map(option => {
+          const optionCount = conflictingOptionIds.has(option.id) ? null : optionCounts.get(option.id) ?? null;
+          const total = totalVotes;
+          const percentage = !mismatchedVoteTotal && optionCount !== null && total !== null && optionCount <= total
             ? (total ? optionCount / total * 100 : 0) : null;
           const rounded = percentage === null ? null : Math.round(percentage);
-          const percentageLabel = rounded === null ? null : rounded === 0 && option.voteCount > 0 ? `<${pollPercentage.format(0.01)}`
-            : rounded === 100 && option.voteCount < post.voteCount ? `>${pollPercentage.format(0.99)}` : pollPercentage.format(rounded / 100);
+          const percentageLabel = rounded === null ? null : rounded === 0 && (optionCount ?? 0) > 0 ? `<${pollPercentage.format(0.01)}`
+            : rounded === 100 && optionCount !== null && total !== null && optionCount < total ? `>${pollPercentage.format(0.99)}` : pollPercentage.format(rounded / 100);
           return showResults ? <div key={option.id} className={`community-poll-result ${post.votedOptionId === option.id ? 'selected' : ''}`}>
             {percentage !== null && <span className="community-poll-bar" style={{ width: `${percentage}%` }} />}
             <span className="flex-wrap"><bdi dir="auto">{option.text}</bdi>{post.votedOptionId === option.id && <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold"><Check size={14} aria-hidden="true" /> Your vote</span>}</span>
             <strong>{percentageLabel === null ? <small>{optionCount === null ? 'Votes unavailable' : pollCountLabel(optionCount)}</small>
               : <>{percentageLabel} <small>({optionCount?.toLocaleString()})</small></>}</strong>
           </div> : <button key={option.id} className="community-poll-option aria-disabled:opacity-70" disabled={own || postLocked || (pending && pendingVoteId !== option.id)} aria-disabled={pendingVoteId === option.id || undefined} aria-busy={pendingVoteId === option.id || undefined} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}><bdi dir="auto">{option.text}</bdi></button>;
-        })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{isPollCount(post.voteCount) ? pollCountLabel(post.voteCount) : 'Vote total unavailable'}{post.votedOptionId ? <> · Your vote: <bdi dir="auto">{readablePollOptions.find(option => option.id === post.votedOptionId)?.text || 'Recorded'}</bdi></> : ' · Results'}</> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
+        })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{readPollCount(post.voteCount) !== null ? pollCountLabel(readPollCount(post.voteCount)!) : 'Vote total unavailable'}{post.votedOptionId ? <> · Your vote: <bdi dir="auto">{readablePollOptions.find(option => option.id === post.votedOptionId)?.text || 'Recorded'}</bdi></> : ' · Results'}</> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
       {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{isPollCount(post.likeCount) ? post.likeCount.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{isPollCount(post.likeCount) ? `${post.likeCount.toLocaleString()} ${post.likeCount === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{isPollCount(post.commentCount) ? <>{post.commentCount.toLocaleString()} <span className="community-action-word">{post.commentCount === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? event => {
         if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
