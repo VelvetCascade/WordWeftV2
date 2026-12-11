@@ -36,13 +36,23 @@ const storyPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximu
 const isStoryCounter = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
+const readStoryCounter = (raw: unknown): number | null => {
+    const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
+    return isStoryCounter(value) ? value : null;
+};
+
 const storyChapterRows = (chapters: Book['chapters']): Book['chapters'] => {
     const seen = new Set<string>();
     return chapters.filter(chapter => {
         if (!chapter || typeof chapter.id !== 'string' || !chapter.id.trim() || seen.has(chapter.id)) return false;
         seen.add(chapter.id);
         return true;
-    }).map(chapter => typeof chapter.title === 'string' ? chapter : { ...chapter, title: '' });
+    }).map(chapter => ({ ...chapter, title: typeof chapter.title === 'string' ? chapter.title : '',
+        likesCount: readStoryCounter(chapter.likesCount) ?? chapter.likesCount,
+        viewCount: readStoryCounter(chapter.viewCount) ?? chapter.viewCount,
+        commentCount: readStoryCounter(chapter.commentCount) ?? chapter.commentCount,
+        wordCount: readStoryCounter(chapter.wordCount) ?? chapter.wordCount,
+    }));
 };
 
 function normalizeStoryChapterProgress(progress: BookProgress | null): BookProgress | null {
@@ -1303,7 +1313,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (!updatedChapter || typeof updatedChapter.isLiked !== 'boolean' || updatedChapter.isLiked === !!prevIsLiked) {
                 throw new Error('WordWeft didn’t confirm this chapter reaction. Try again.');
             }
-            updateChapterLike(updatedChapter.isLiked, updatedChapter.likesCount);
+            updateChapterLike(updatedChapter.isLiked, readStoryCounter(updatedChapter.likesCount) ?? updatedChapter.likesCount);
         } catch (e) {
             // A failed reaction must not undo other chapters’ completed reactions.
             console.error("Failed to like chapter", e);
@@ -1390,13 +1400,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const showContinueChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading && !isFinished && resumeIndex !== null && resumeIndex >= contentsPreviewLimit;
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
     const canShareStory = book.publicationStatus === 'published';
-    const reviewTotal = isStoryCounter(book.reviewsCount) ? book.reviewsCount : null;
-    const formattedRating = Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5
-        ? book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null;
-    const formatMetric = (value: unknown) => isStoryCounter(value) ? value.toLocaleString() : 'Unavailable';
+    const reviewTotal = readStoryCounter(book.reviewsCount);
+    const rawRating: unknown = book.rating;
+    const rating = typeof rawRating === 'string' && /^\d+(?:\.\d+)?$/.test(rawRating.trim()) ? Number(rawRating) : rawRating;
+    const formattedRating = typeof rating === 'number' && Number.isFinite(rating) && rating >= 1 && rating <= 5
+        ? rating < 5 && rating >= 4.995 ? `Almost ${(5).toLocaleString()}` : rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : null;
+    const formatMetric = (value: unknown) => readStoryCounter(value)?.toLocaleString() ?? 'Unavailable';
     const displayStoryGenres = book.genres.map(genre => genre.trim()).filter((genre, index, genres) =>
         genres.findIndex(other => other.trim().normalize('NFC').toLowerCase() === genre.trim().normalize('NFC').toLowerCase()) === index);
-    const readingStatusLabel = ['Ongoing', 'Hiatus', 'Completed'].includes(book.readingStatus) ? book.readingStatus : 'Status unavailable';
+    const readingStatusKey = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
+    const readingStatusLabel = readingStatusKey === 'ongoing' ? 'Ongoing' : readingStatusKey === 'hiatus' ? 'Hiatus' : readingStatusKey === 'completed' ? 'Completed' : 'Status unavailable';
     const storyAuthor = book.author;
     const storyAuthorName = typeof storyAuthor?.name === "string" ? storyAuthor.name.trim() : "";
     const isStoryAuthor = Boolean(storyAuthor?.id && currentUser?.id === storyAuthor.id);
