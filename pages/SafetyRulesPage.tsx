@@ -14,9 +14,12 @@ const returnToRuleContents = (number: string, event: React.MouseEvent<HTMLAnchor
     const mobile = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
     const useMobile = !!mobile?.getClientRects().length;
     if (mobile && useMobile) mobile.open = true;
+    const keyboard = event.detail === 0;
     requestAnimationFrame(() => {
-        const target = useMobile ? mobile?.querySelector('summary') : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#safety-${number}']`);
+        const target = useMobile ? (keyboard ? mobile?.querySelector<HTMLElement>(`a[href='#safety-${number}']`) : null) ?? mobile?.querySelector('summary')
+            : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#safety-${number}']`);
         target?.focus({ preventScroll: true });
+        if (useMobile && keyboard) target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     });
 };
 
@@ -38,7 +41,7 @@ const Section: React.FC<{ number: string; title: string; children: React.ReactNo
         <div className="text-text-body dark:text-dark-text-body leading-relaxed space-y-3 pl-1">
             {children}
         </div>
-        {number !== "16" && <a href="#safety-rule-contents" onClick={event => returnToRuleContents(number, event)} className="mt-3 hidden min-h-11 items-center text-sm font-semibold underline max-[900px]:inline-flex">Back to rule contents</a>}
+        {number !== "16" && <a href="#safety-rule-contents" aria-label={`Back to rule contents from ${title}`} onClick={event => returnToRuleContents(number, event)} className="mt-3 hidden min-h-11 items-center text-sm font-semibold underline max-[900px]:inline-flex">Back to rule contents</a>}
     </section>
 );
 
@@ -334,7 +337,7 @@ export const SafetyRulesPage: React.FC = () => {
                     <p className="font-medium text-text-rich dark:text-dark-text-rich">Continued use = acceptance.</p>
                 </Section>
 
-                <a href="#safety-rule-contents" onClick={event => returnToRuleContents("16", event)} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline">
+                <a href="#safety-rule-contents" aria-label="Back to rule contents from Changes to Rules" onClick={event => returnToRuleContents("16", event)} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline">
                     Back to rule contents
                 </a>
 
@@ -343,10 +346,10 @@ export const SafetyRulesPage: React.FC = () => {
                     <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Contact</h2>
                     <div className="bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl p-5 space-y-2">
                         <p className="font-medium text-text-rich dark:text-dark-text-rich">
-                            🛡️ Report content: <a aria-label="Report content by email: wordweftstudio@gmail.com" href="mailto:wordweftstudio@gmail.com" className="text-accent hover:underline">wordweftstudio@gmail.com</a>
+                            🛡️ Report content: <a aria-label="Report content by email: wordweftstudio@gmail.com" href="mailto:wordweftstudio@gmail.com" className="inline-flex min-h-11 max-w-full items-center text-accent [overflow-wrap:anywhere] hover:underline focus-visible:outline focus-visible:outline-2">wordweftstudio@gmail.com</a>
                         </p>
                         <p className="font-medium text-text-rich dark:text-dark-text-rich">
-                            📩 Appeals: <a aria-label="Appeal by email: wordweftstudio@gmail.com" href="mailto:wordweftstudio@gmail.com" className="text-accent hover:underline">wordweftstudio@gmail.com</a>
+                            📩 Appeals: <a aria-label="Appeal by email: wordweftstudio@gmail.com" href="mailto:wordweftstudio@gmail.com" className="inline-flex min-h-11 max-w-full items-center text-accent [overflow-wrap:anywhere] hover:underline focus-visible:outline focus-visible:outline-2">wordweftstudio@gmail.com</a>
                         </p>
                     </div>
                 </section>
