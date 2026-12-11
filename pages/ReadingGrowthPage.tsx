@@ -431,10 +431,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const earlierSubmitted = currentUser && (timing === 'ended' || (open && (eligible.length > 0 || receipt)))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
-                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 tabIndex={-1} data-event-recovery-target ref={node => {
+                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span>{event.genre}</span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
-                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote>“{event.prompt}”</blockquote>}<p>{event.description}</p></header>
+                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote dir="auto">“{event.prompt}”</blockquote>}<p dir="auto">{event.description}</p></header>
                             {!stories && <p className="wv-hint">The story list is unavailable.</p>}{stories && stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
