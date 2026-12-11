@@ -2,7 +2,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 
 import '../styles/discovery-controls.css';
-import { searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
+import { meetsMinimumSearchLength, searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
 import React, { useState, useEffect, useCallback } from 'react';
 import type { SearchBookResult, SearchAuthorResult, SearchFullResponse } from '../types';
 import * as api from '../api/client';
@@ -22,13 +22,6 @@ type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 const SEARCH_QUERY_LIMIT = 200;
-const searchSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
-const meetsMinimumSearchLength = (value: string) => {
-    const text = value.trim();
-    const characters = searchSegmenter ? searchSegmenter.segment(text) : text;
-    const iterator = characters[Symbol.iterator]();
-    return !iterator.next().done && !iterator.next().done;
-};
 
 function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; page: number; totalPages: number; total: number; incompleteItems?: boolean }) {
     const items = mergeSearchPage([], section.items);
