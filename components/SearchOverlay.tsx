@@ -13,6 +13,14 @@ import { X } from 'lucide-react';
 import { ResilientImage } from './ResilientImage';
 
 const QUICK_SEARCH_LIMIT = 200;
+const distinctSuggestions = <T extends { id: string },>(items: T[]) => {
+    const ids = new Set<string>();
+    return items.filter(item => {
+        if (ids.has(item.id)) return false;
+        ids.add(item.id);
+        return true;
+    });
+};
 
 interface SearchOverlayProps {
     isOpen: boolean;
@@ -42,7 +50,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
     const shortQuery = queryDraft === null && Boolean(query.trim()) && !meetsMinimumSearchLength(query);
     const totalResults = books.length + authors.length;
-    const suggestionsPending = isLoading || resultQuery !== query.trim();
+    const suggestionsPending = queryDraft !== null || isLoading || resultQuery !== query.trim();
     const selectedLabel = !suggestionsPending && selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
         ? (selectedIndex < books.length ? `Story: ${books[selectedIndex].title}` : `Writer: ${authors[selectedIndex - books.length].name}`) : '';
 
@@ -82,8 +90,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         try {
             const result = await api.searchAutocomplete(q);
             if (!requestGateRef.current?.isLatest(requestId)) return;
-            setBooks(result.books || []);
-            setAuthors(result.authors || []);
+            setBooks(distinctSuggestions(result.books || []));
+            setAuthors(distinctSuggestions(result.authors || []));
             setIncompleteSuggestions(!!result.incompleteResults);
             setResultQuery(q.trim());
         } catch (e) {
@@ -152,7 +160,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         // IME uses Enter and arrows to pick a candidate before text is committed.
-        if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+        if (composingQuery.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
         if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
         if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (suggestionsPending || totalResults === 0)) return;
         if (e.key === 'ArrowDown') {
@@ -251,7 +259,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 {shortQuery && <p id="quick-query-length" role="status" className="px-4 text-sm text-text-body dark:text-dark-text-body">Enter at least two characters to search.</p>}
                 {pasteWarning && <p id="quick-search-paste-warning" role="status" className="px-4 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Quick Search accepts up to {QUICK_SEARCH_LIMIT} characters.</p>}
                 <p className="ww-search-scope">Quick suggestions: story titles and usernames. Full search also checks genres, tags, summaries and descriptions, plus people’s bios.</p>
-                <div className="ww-search-progress" role="status">{showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span>Searching…</span></>}</div>
+                <div className="ww-search-progress" role="status">{queryDraft !== null ? <span>Finish typing to update suggestions.</span> : showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span className="min-w-0 truncate">Searching for <bdi dir="auto">“{query.trim()}”</bdi>…</span></>}</div>
 
                 <p role="status" aria-atomic="true" className="px-4 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
                     {selectedLabel ? `${(selectedIndex + 1).toLocaleString()} of ${totalResults.toLocaleString()} · ${selectedLabel}`
@@ -294,8 +302,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                                 {book.author?.name && <span>by <bdi dir="auto">{book.author.name}</bdi></span>}
                                                 {book.rating > 0 && (
                                                     <span className="search-overlay-rating">
-                                                        <StarIcon className="w-3 h-3" />
-                                                        {book.rating.toFixed(1)}
+                                                        <StarIcon className="w-3 h-3" aria-hidden="true" />
+                                                        {book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / {(5).toLocaleString()}
                                                     </span>
                                                 )}
                                             </div>
@@ -365,25 +373,30 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
                         {/* Footer hint */}
                         {totalResults > 0 && (
-                            <button className="search-overlay-footer" onClick={navigateToFullSearch}>
+                            <a className="search-overlay-footer" href={queryDraft === null ? `/search?q=${encodeURIComponent(query.trim())}` : undefined} aria-disabled={queryDraft !== null || undefined} onClick={event => {
+                                if (composingQuery.current || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                event.preventDefault();
+                                navigateToFullSearch();
+                            }}>
                                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <circle cx="11" cy="11" r="8" />
                                     <path d="m21 21-4.35-4.35" />
                                 </svg>
-                                <span>See all results for <strong>"{query}"</strong></span>
-                            </button>
+                                <span className="min-w-0 [overflow-wrap:anywhere]">See all results for <strong><bdi dir="auto">“{query.trim()}”</bdi></strong></span>
+                            </a>
                         )}
                     </div>
                 )}
 
                 {searchError && (
                     <div className="search-overlay-error" role="alert">
-                        <strong>Search could not be loaded.</strong>
-                        <span>{searchError}</span>
-                        <button type="button" onClick={event => {
+                        <strong>Quick suggestions could not be loaded.</strong>
+                        <span id="quick-suggestions-error" className="max-w-full [overflow-wrap:anywhere]">{searchError}</span>
+                        <button type="button" aria-describedby="quick-suggestions-error" onClick={event => {
                             if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
                             void fetchAutocomplete(query);
                         }}>Try again</button>
+                        <button type="button" className="ww-recovery-action" onClick={navigateToFullSearch}>Search all fields instead</button>
                     </div>
                 )}
 
