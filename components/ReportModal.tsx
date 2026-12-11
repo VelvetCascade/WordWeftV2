@@ -33,6 +33,8 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const [ticket, setTicket] = useState('');
     const [receiptUnconfirmed, setReceiptUnconfirmed] = useState(false);
     const [copyStatus, setCopyStatus] = useState('');
+    const [copyingReference, setCopyingReference] = useState(false);
+    const copyingReferenceToken = useRef<symbol | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const submittingGuard = useRef(false);
     const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -45,7 +47,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
         if (confirmDiscard) {
             returnToDraft.current = true;
             setConfirmDiscard(false);
-        } else if (!ticket && (category || description)) {
+        } else if (!ticket && (category || description.trim())) {
             const activeField = document.activeElement;
             returnToReason.current = !!category && (Boolean(reasonsRef.current?.contains(activeField)) || (!description && activeField !== noteRef.current));
             setConfirmDiscard(true);
@@ -83,12 +85,17 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
         successHeadingRef.current?.focus({ preventScroll: true });
     }, [dialogRef, isOpen, ticket]);
 
-    useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setPasteWarning(''); setError(''); setTicket(''); setReceiptUnconfirmed(false); setCopyStatus(''); setConfirmDiscard(false); returnToDraft.current = false; } }, [isOpen, targetId]);
+    useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setPasteWarning(''); setError(''); setTicket(''); setReceiptUnconfirmed(false); setCopyStatus(''); setCopyingReference(false); copyingReferenceToken.current = null; setConfirmDiscard(false); returnToDraft.current = false; } }, [isOpen, targetId]);
     if (!isOpen) return null;
 
     const copyTicket = async (source: HTMLButtonElement) => {
+        if (copyingReferenceToken.current) return;
+        const token = Symbol();
+        copyingReferenceToken.current = token;
+        setCopyingReference(true);
+        setCopyStatus('Copying reference…');
         const reference = ticketRef.current;
-        const stillShowingTicket = () => !!reference?.isConnected && reference === ticketRef.current && reference.textContent === ticket;
+        const stillShowingTicket = () => copyingReferenceToken.current === token && !!reference?.isConnected && reference === ticketRef.current && reference.textContent === ticket;
         try {
             await navigator.clipboard.writeText(ticket);
             if (stillShowingTicket()) setCopyStatus('Reference copied.');
@@ -105,6 +112,11 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                 setCopyStatus('Reference selected. Use your keyboard or copy menu to copy it.');
             } else {
                 setCopyStatus('Couldn’t copy automatically. Select the reference to copy it.');
+            }
+        } finally {
+            if (copyingReferenceToken.current === token) {
+                copyingReferenceToken.current = null;
+                if (reference?.isConnected) setCopyingReference(false);
             }
         }
     };
@@ -128,12 +140,13 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
 
     return (
         <div className="report-modal-backdrop" onMouseDown={e => e.target === e.currentTarget && !submitting && closeOrKeepDraft()}>
-            <section className="report-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="report-title" aria-busy={submitting}>
+            <section className="report-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="report-title">
                 {!confirmDiscard && <div className="report-modal-dismiss"><button type="button" className="report-modal-close max-[640px]:min-h-11 max-[640px]:min-w-11 focus-visible:outline focus-visible:outline-2" disabled={submitting} onClick={closeOrKeepDraft} aria-label="Close report form"><XMarkIcon className="w-5 h-5" /></button></div>}
                 {confirmDiscard ? <div>
                     <p className="report-eyebrow">Unsent report</p>
                     <h2 id="report-title">Discard this report draft?</h2>
-                    <p>Your chosen reason and notes will be lost.</p>
+                    <p>{category && description.trim() ? 'Your chosen reason and notes will be lost.'
+                        : category ? 'Your chosen reason will be lost.' : 'Your notes will be lost.'}</p>
                     <div className="report-actions">
                         <button type="button" className="primary" ref={keepEditingRef} onClick={closeOrKeepDraft}>Keep editing</button>
                         <button type="button" onClick={onClose}>Discard draft</button>
@@ -144,14 +157,14 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     <p>Our moderation queue now has your report. Keep this reference in case you need to follow up.</p>
                     <strong ref={ticketRef} tabIndex={-1} className="max-w-full min-w-0 select-text [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{ticket}</strong>
                     <div className="report-actions flex-wrap justify-center gap-2">
-                        <button type="button" onClick={event => void copyTicket(event.currentTarget)}>Copy reference</button>
+                        <button type="button" aria-busy={copyingReference || undefined} aria-disabled={copyingReference || undefined} onClick={event => void copyTicket(event.currentTarget)}>Copy reference</button>
                         <button type="button" className="primary" onClick={onClose}>Done</button>
                     </div>
                     <p role="status">{copyStatus}</p>
                 </div> : <form onSubmit={submit}>
                     <p className="report-eyebrow">Private report</p><h2 id="report-title">Tell us what’s wrong.</h2>
                     <p className="report-target [overflow-wrap:anywhere]">Reporting: <strong>{targetLabel && `${targetLabel}: `}<bdi dir="auto">{targetTitle}</bdi></strong></p>
-                    <fieldset ref={reasonsRef} disabled={submitting}><legend>Choose the closest reason</legend><div className="report-reasons">
+                    <fieldset ref={reasonsRef} aria-busy={submitting || undefined} disabled={submitting}><legend>Choose the closest reason</legend><div className="report-reasons">
                         {CATEGORIES.map(item => <label key={item.value} className={category === item.value ? 'selected' : ''}>
                             <input type="radio" name="report-category" aria-labelledby={`${reasonPrefix}-${item.value}-label`} aria-describedby={`${reasonPrefix}-${item.value}-help`} value={item.value} checked={category === item.value} onChange={() => { setCategory(item.value); if (!receiptUnconfirmed) setError(''); }} />
                             <span><strong id={`${reasonPrefix}-${item.value}-label`}>{item.label}</strong><small id={`${reasonPrefix}-${item.value}-help`}>{item.help}</small></span>
@@ -163,17 +176,18 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                         const selected = field.selectionEnd - field.selectionStart;
                         if (incoming && field.value.length - selected + incoming.length > REPORT_NOTE_LIMIT) {
                             event.preventDefault();
-                            setPasteWarning('The pasted text would exceed 1,500 characters. Nothing was added. Shorten the text or replace some of your note.');
+                            setPasteWarning(`The pasted text would exceed ${REPORT_NOTE_LIMIT.toLocaleString()} characters. Nothing was added. Shorten the text or replace some of your note.`);
                         }
                     }} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small id={noteLimitId}>{description.length.toLocaleString()} of {REPORT_NOTE_LIMIT.toLocaleString()} characters</small>{noteAtLimit && <small role="status" className="block font-semibold">Note limit reached. Remove text to add more.</small>}{pasteWarning && <small id={pasteWarningId} role="status" className="report-error">{pasteWarning}</small>}</label>
                     <p className="report-privacy">Your identity is not shared with the reported user. Deliberately false or abusive reports may lead to account action.</p>
-                    {error && <p ref={errorRef} className="report-error" role="alert" id={reportErrorId} tabIndex={-1}>{error}</p>}
-                    {receiptUnconfirmed && <a href="/contact" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Ask support to check the report</a>}
+                    {error && <p ref={errorRef} dir="auto" className="report-error [overflow-wrap:anywhere]" role="alert" id={reportErrorId} tabIndex={-1}>{error}</p>}
+                    {receiptUnconfirmed && <a href="/contact" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Ask support to check the report (opens in a new tab)</a>}
                     {!category && <button type="button" className="min-h-11 text-left text-sm font-semibold text-accent underline" onClick={() => {
                         const firstReason = reasonsRef.current?.querySelector<HTMLInputElement>('input[type="radio"]');
                         firstReason?.focus({ preventScroll: true });
                         firstReason?.scrollIntoView({ block: 'center' });
                     }}>Choose a reason to enable Submit report</button>}
+                    {submitting && <p role="status" className="report-privacy">Sending your report…</p>}
                     <div className="report-actions max-[600px]:!flex-col"><button type="button" disabled={submitting} onClick={closeOrKeepDraft}>Cancel</button><button type="submit" aria-describedby={error ? reportErrorId : undefined} className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2" disabled={!category || receiptUnconfirmed} aria-disabled={submitting || undefined} aria-busy={submitting || undefined} onClick={event => { if (!submittingGuard.current) keyboardSubmit.current = event.detail === 0; }}>{submitting ? 'Sending…' : receiptUnconfirmed ? 'Receipt not confirmed' : error ? 'Retry report' : 'Submit report'}</button></div>
                 </form>}
             </section>
