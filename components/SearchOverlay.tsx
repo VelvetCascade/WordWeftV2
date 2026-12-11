@@ -27,6 +27,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const present = usePresence(isOpen);
     const showLoading = useDelayedFlag(isLoading);
     const [searchError, setSearchError] = useState('');
+    const [incompleteSuggestions, setIncompleteSuggestions] = useState(false);
     const [pasteWarning, setPasteWarning] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(-1);
     const [selectedByKeyboard, setSelectedByKeyboard] = useState(false);
@@ -77,6 +78,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
             if (!requestGateRef.current?.isLatest(requestId)) return;
             setBooks(result.books || []);
             setAuthors(result.authors || []);
+            setIncompleteSuggestions(!!result.incompleteResults);
             setResultQuery(q.trim());
         } catch (e) {
             if (requestGateRef.current?.isLatest(requestId)) {
@@ -351,7 +353,14 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 )}
 
                 {/* No results */}
-                {query.trim().length >= 2 && !isLoading && !searchError && totalResults === 0 && (
+                {query.trim().length >= 2 && !suggestionsPending && !searchError && incompleteSuggestions && <div className="search-overlay-empty">
+                    <p role="status">Some quick suggestions couldn’t be shown.</p>
+                    <button type="button" className="ww-recovery-action" onClick={event => {
+                        if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
+                        void fetchAutocomplete(query);
+                    }}>Retry suggestions</button>
+                </div>}
+                {query.trim().length >= 2 && !suggestionsPending && !searchError && !incompleteSuggestions && totalResults === 0 && (
                     <div className="search-overlay-empty">
                         <svg className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                             <circle cx="11" cy="11" r="8" />
