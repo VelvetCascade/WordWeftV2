@@ -741,7 +741,7 @@ const App: React.FC = () => {
             <PageErrorBoundary key={`${routeSurfaceKey}:${currentUser?.id || 'guest'}`} route={routeSurfaceKey}><RouteSurface key={routeSurfaceKey}><Suspense fallback={<PageLoadingFallback />}>{renderPage()}</Suspense></RouteSurface></PageErrorBoundary>
           </WriterLayout>
         ) : (
-          <main id="main-content" tabIndex={-1} className={`ww-app-main ww-page-${page.name} ${showNavbar ? 'ww-app-main-with-nav pb-24 xl:pb-0' : ''}`}>
+          <main id="main-content" aria-labelledby={page.name === 'not-found' ? 'ww-unavailable-title' : page.name === 'discovery-landing' ? 'ww-discovery-heading' : undefined} tabIndex={-1} className={`ww-app-main ww-page-${page.name} ${showNavbar ? 'ww-app-main-with-nav pb-24 xl:pb-0' : ''}`}>
             <PageErrorBoundary key={`${routeSurfaceKey}:${currentUser?.id || 'guest'}`} route={routeSurfaceKey}><RouteSurface key={routeSurfaceKey} reader={page.name === 'reader'}><Suspense fallback={<PageLoadingFallback />}>{renderPage()}</Suspense></RouteSurface></PageErrorBoundary>
           </main>
         )}
