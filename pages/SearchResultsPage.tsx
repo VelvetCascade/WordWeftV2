@@ -22,6 +22,7 @@ type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 const SEARCH_QUERY_LIMIT = 200;
+const unconfirmedSearchPage = 'WordWeft couldn’t confirm which results page it received.';
 const canRunSearch = (query: string) => query.trim().length <= SEARCH_QUERY_LIMIT && meetsMinimumSearchLength(query);
 
 function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; page: number; totalPages: number; total: number; incompleteItems?: boolean }) {
@@ -49,6 +50,9 @@ async function loadSearchPage(query: string, scope: SearchTab, page: number): Pr
         throw new Error('The search response couldn’t be read. Please try again.');
     }
     const scopedPage = scope === 'books' ? books : scope === 'authors' ? authors : undefined;
+    if (scopedPage && page > 0 && !Number.isSafeInteger(scopedPage.page)) {
+        throw new Error(unconfirmedSearchPage);
+    }
     if (scopedPage && Number.isSafeInteger(scopedPage.page) && scopedPage.page !== page) {
         if (page === 0) throw new Error('WordWeft received a different search page. Try loading the first results again.');
         throw new Error(scopedPage.page < page
@@ -625,11 +629,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                         }}>Back to search field</button>}
                         {activeTab !== 'all' && emptyFinalPage && !emptyResults && canRunSearch(query)
-                            && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these search results.</p>}
+                            && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(activeTab === 'books' ? results.books?.incompleteItems : results.authors?.incompleteItems)
+                                ? 'Some results couldn’t be shown. There are no more result pages to load.'
+                                : 'You’ve reached the end of these search results.'}</p>}
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
-                                {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">More results couldn’t be loaded. Your current results are still here.</p>}
+                                {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{searchError === unconfirmedSearchPage ? unconfirmedSearchPage : 'More results couldn’t be loaded.'} Your current results are still here.</p>}
                                 <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn aria-disabled:cursor-wait aria-disabled:opacity-70">
                                     {isLoading ? `Loading more ${activeTab === 'books' ? 'books' : 'users'}…` : searchError
                                         ? `Retry loading more ${activeTab === 'books' ? 'books' : 'users'}`
