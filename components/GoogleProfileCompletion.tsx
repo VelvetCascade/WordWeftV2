@@ -14,6 +14,7 @@ interface GoogleProfileCompletionProps {
 
 export function GoogleProfileCompletion({ user, onComplete, onCancel }: GoogleProfileCompletionProps) {
     const [username, setUsername] = useState('');
+    const [usernameCleaned, setUsernameCleaned] = useState(false);
     const [bio, setBio] = useState('');
     const [birthday, setBirthday] = useState('');
     const [accepted, setAccepted] = useState(false);
@@ -52,13 +53,13 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
 
     return (
         <div className="account-v2-dialog fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="google-profile-heading" className="bg-surface dark:bg-dark-surface ww-google-completion rounded-2xl p-8 max-w-md w-full shadow-2xl relative border border-primary/20 dark:border-dark-border animate-slide-in-bottom">
+            <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="google-profile-heading" className="bg-surface dark:bg-dark-surface ww-google-completion rounded-2xl p-5 sm:p-8 max-w-md w-full shadow-2xl relative border border-primary/20 dark:border-dark-border animate-slide-in-bottom">
 
                 <div className="text-center mb-8">
                     <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-primary dark:text-dark-text-rich">
                         <Book className="w-8 h-8" />
                     </div>
-                    <h2 id="google-profile-heading" className="text-2xl font-bold font-serif text-text-rich dark:text-dark-text-rich mb-2">
+                    <h2 id="google-profile-heading" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 text-2xl font-bold font-serif text-text-rich dark:text-dark-text-rich mb-2">
                         Make yourself at home
                     </h2>
                     <p className="text-text-body dark:text-dark-text-body">
@@ -87,12 +88,17 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                                 type="text"
                                 required
                                 value={username}
-                                onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''))}
+                                aria-describedby={usernameCleaned ? "google-username-rules google-username-cleaned" : "google-username-rules"}
+                                onChange={e => {
+                                    const clean = e.target.value.replace(/[^a-zA-Z0-9_]/g, '');
+                                    setUsernameCleaned(clean !== e.target.value);
+                                    setUsername(clean);
+                                }}
                                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50"
                                 placeholder="creative_writer42"
                             />
                         </div>
-                        <p className="text-xs text-text-body mt-2">3–20 letters, numbers, or underscores.</p>
+                        <p id="google-username-rules" className="text-xs text-text-body mt-2">3–20 letters, numbers, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}
                     </div>
 
                     <div>
@@ -101,12 +107,13 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                         </label>
                         <textarea
                             id="google-profile-bio"
+                            dir="auto" aria-describedby="google-profile-bio-limit"
                             maxLength={1000}
                             value={bio}
                             onChange={(e) => setBio(e.target.value)}
                             className="w-full px-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50 h-24 resize-none"
                             placeholder="Tell others a bit about your writing..."
-                        />
+                        /><p id="google-profile-bio-limit" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{bio.length.toLocaleString()} / {(1000).toLocaleString()} characters</p>
                     </div>
 
                     <ModernBirthdaySelector value={birthday} onChange={setBirthday} />
@@ -124,8 +131,8 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                         </button>
                         <button
                             type="submit"
-                            disabled={isLoading || username.length < 3}
-                            className="flex-1 bg-primary text-surface py-3 rounded-xl font-medium hover:bg-primary/90 transition-all shadow-md active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+                            disabled={username.length < 3} aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined}
+                            className="flex-1 aria-disabled:cursor-wait aria-disabled:opacity-60 bg-primary text-surface py-3 rounded-xl font-medium hover:bg-primary/90 transition-all shadow-md active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
                         >
                             {isLoading ? 'Saving...' : 'Complete Profile'}
                         </button>
