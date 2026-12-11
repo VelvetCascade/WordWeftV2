@@ -374,7 +374,7 @@ const App: React.FC = () => {
         targetPage = { name: 'discovery-landing', path: cleanPath };
       } else if (publicRoute.kind === 'chapter') {
         targetPage = { name: 'reader', bookId: publicRoute.id, chapterId: publicRoute.chapterId, chapterIndex: -1 };
-      } else if (publicRoute.kind === 'catalog' && (publicRoute.filter || publicRoute.page > 1)) {
+      } else if (publicRoute.kind === 'catalog' && (publicRoute.filter || publicRoute.page > 1 || publicRoute.page === 0)) {
         targetPage = { name: 'public-catalog', path: '/' + hash };
       } else if (publicRoute.kind === 'missing' || publicRoute.page === 0) {
         targetPage = { name: 'not-found' };
