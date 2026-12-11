@@ -662,6 +662,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setShelfQueryDraft(null);
     }, [isManageShelvesModalOpen]);
     const shelfSearchInput = useRef<HTMLInputElement>(null);
+    const clearShelfSearch = () => {
+        composingShelfQuery.current = false;
+        setShelfQueryDraft(null);
+        setShelfQuery('');
+        setRevealedCreatedShelfId(null);
+        shelfSearchInput.current?.focus();
+    };
     const [revealedCreatedShelfId, setRevealedCreatedShelfId] = useState<string | null>(null);
     const [shelfSort, setShelfSort] = useState<'name'|'recent'>('name');
     const [newShelfName, setNewShelfName] = useState('');
@@ -671,6 +678,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [newShelfVisibility, setNewShelfVisibility] = useState<'PRIVATE'|'PUBLIC'>('PRIVATE');
     const [shelfError, setShelfError] = useState('');
     const [shelfStatus, setShelfStatus] = useState('');
+    const [shelfSavedFor, setShelfSavedFor] = useState<{ bookId: string; viewerId: string } | null>(null);
     const customShelves = (currentUser?.library ?? [])
         .filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List')
         .map(shelf => ({ ...shelf, name: typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name.trim() : 'Untitled shelf' }));
@@ -733,6 +741,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setNewShelfName('');
         setNewShelfVisibility('PRIVATE');
         setShelfError('');
+        setShelfStatus('');
+        setShelfSavedFor(null);
         setIsManageShelvesModalOpen(true);
     };
 
@@ -744,7 +754,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             const updatedUser = await api.updateBookShelves(currentUser.id, bookId, Array.from(selectedShelfIds));
             onUserUpdate(updatedUser);
             setIsManageShelvesModalOpen(false);
-            setShelfStatus('Shelves saved online.');
+            setShelfSavedFor({ bookId, viewerId: currentUser.id });
         } catch (e) {
             setShelfError('Your shelf choices could not be saved. Your selections are still here; try again.');
         } finally {
@@ -1233,7 +1243,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                             event.preventDefault();
                             handleReadClick();
-                        }}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></a> : <button ref={readingPlaceAction} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}{alternateGuestPreview && <a className="ww-story-preview-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(alternateGuestPreview.id)}`}>Read an open preview</a>}<button className="ww-story-save-action aria-disabled:cursor-wait" onClick={handleToggleLibrary} aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button>{!storyIsPrivateDraft && <button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>}{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>
+                        }}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></a> : <button ref={readingPlaceAction} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}{alternateGuestPreview && <a className="ww-story-preview-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(alternateGuestPreview.id)}`}>Read an open preview</a>}<button className="ww-story-save-action aria-disabled:cursor-wait" onClick={handleToggleLibrary} aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button>{!storyIsPrivateDraft && <button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>}{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>{isBookInLibrary && shelfSavedFor?.bookId === bookId && shelfSavedFor.viewerId === currentUser?.id && <p className="ww-shelf-help" role="status">Your shelf choices were saved.</p>}
                         {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status">Your saved reading place could not load. <button type="button" className="font-semibold underline underline-offset-4 max-[720px]:inline-flex max-[720px]:min-h-11 max-[720px]:items-center" ref={readingPlaceRetry} onClick={event => {
                             keyboardReadingPlaceRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
                                 ? { ownerId: currentUser.id, bookId, trigger: event.currentTarget } : null;
@@ -1476,16 +1486,24 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             {/* Manage Shelves Modal */}
             {isManageShelvesModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-                    <div ref={shelvesDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="manage-shelves-title" className="ww-story-shelves-panel bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6 transform transition-all scale-100">
+                    <div ref={shelvesDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="manage-shelves-title" aria-describedby="manage-shelves-story" className="ww-story-shelves-panel bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6 transform transition-all scale-100">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 id="manage-shelves-title" className="text-xl font-bold font-sans text-text-rich dark:text-dark-text-rich">Manage shelves</h3>
+                            <h3 id="manage-shelves-title" tabIndex={-1} data-dialog-focus className="rounded-sm text-xl font-bold font-sans text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Manage shelves</h3>
                             <button aria-label="Close manage shelves" disabled={isSavingShelves} onClick={() => setIsManageShelvesModalOpen(false)} className="inline-flex shrink-0 items-center justify-center rounded-lg max-[720px]:min-h-11 max-[720px]:min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
                                 <XMarkIcon className="w-6 h-6" />
                             </button>
                         </div>
 
+                        <p id="manage-shelves-story" className="ww-shelf-help [overflow-wrap:anywhere]">Organizing <bdi dir="auto" className="font-semibold">{storyDisplayTitle}</bdi></p>
                         <p className="ww-shelf-help">Private shelves are visible only to you. Public shelves appear on your public profile.</p>
                         <div className="ww-shelf-picker-tools"><label>Find a shelf<input ref={shelfSearchInput} type="search" dir="auto" disabled={isSavingShelves} value={shelfQueryDraft ?? shelfQuery}
+                            onKeyDown={event => {
+                                if (event.key === 'Escape' && !event.nativeEvent.isComposing && !composingShelfQuery.current && shelfQuery) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    clearShelfSearch();
+                                }
+                            }}
                             onCompositionStart={event => { composingShelfQuery.current = true; setShelfQueryDraft(event.currentTarget.value); }}
                             onCompositionEnd={event => {
                                 composingShelfQuery.current = false; setShelfQueryDraft(null);
@@ -1502,7 +1520,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 : <p>Create your first shelf below.</p>)}
                             {shelfSearchTerm && <button type="button" disabled={isSavingShelves}
                                 className="min-h-11 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                                onClick={() => { composingShelfQuery.current = false; setShelfQueryDraft(null); setShelfQuery(''); setRevealedCreatedShelfId(null); shelfSearchInput.current?.focus(); }}>Clear shelf search</button>}
+                                onClick={clearShelfSearch}>Clear shelf search</button>}
                             {pickerShelves.map(shelf => (
                                 <label key={shelf.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-dark-surface-alt cursor-pointer transition-colors border border-transparent hover:border-gray-200 dark:hover:border-dark-border">
                                     <input
@@ -1525,15 +1543,17 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                         <details className="ww-shelf-inline-create"><summary>New shelf</summary><label>Shelf name<input dir="auto" aria-describedby="inline-shelf-name-limit" aria-invalid={shelfNameTooLong || undefined} disabled={isSavingShelves} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><p id="inline-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'text-xs text-danger dark:text-red-300' : 'ww-shelf-help'}>{shelfNameLength.toLocaleString()} of {shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ' · Shorten the name before creating this shelf.' : ''}</p><fieldset disabled={isSavingShelves}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!shelfNameLength || shelfNameTooLong || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
                         {isSavingShelves && <p role="status" className="ww-shelf-help">Wait for this change to finish before editing your shelves.</p>}
-                        {shelfError && <p role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
+                        {shelfError && <p id="story-shelf-save-error" role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
                         {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
                             Saving will show this story on your public profile in {newlySelectedPublicShelves.map((shelf, index) => <React.Fragment key={shelf.id}>{index > 0 && ", "}<bdi dir="auto" className="[overflow-wrap:anywhere]">“{shelf.name}”</bdi></React.Fragment>)}.
                         </p>}
                         <div className="flex flex-col gap-3">
                             <button
                                 onClick={handleSaveShelves}
-                                disabled={isSavingShelves}
-                                className="w-full py-3 font-bold text-white bg-accent hover:bg-primary disabled:opacity-70 disabled:cursor-not-allowed rounded-xl transition-colors shadow-lg shadow-accent/20"
+                                aria-disabled={isSavingShelves || undefined}
+                                aria-busy={isSavingShelves || undefined}
+                                aria-describedby={shelfError ? "story-shelf-save-error" : undefined}
+                                className="w-full py-3 font-bold text-white bg-accent hover:bg-primary aria-disabled:opacity-70 aria-disabled:cursor-wait rounded-xl transition-colors shadow-lg shadow-accent/20"
                             >
                                 {isSavingShelves ? 'Saving...' : 'Save Changes'}
                             </button>
