@@ -75,6 +75,7 @@ function ReaderCommentCount({ id, value }: { id: string; value: string }) {
     const excess = value.length - MAX_READER_COMMENT_LENGTH;
     return <p id={id} className="mb-2 text-xs">
         {value.length.toLocaleString()} / {MAX_READER_COMMENT_LENGTH.toLocaleString()} characters
+        {value.length > 0 && !value.trim() && <span role="status" className="block font-semibold">Add some text before posting.</span>}
         {excess > 0 && <span role="status" className="block font-semibold">{excess.toLocaleString()} {excess === 1 ? 'character' : 'characters'} over the limit. Shorten your draft to post.</span>}
     </p>;
 }
@@ -192,11 +193,11 @@ const CommentItem: React.FC<{
                             {identity.href ? <a
                                 className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent"
                                 href={identity.href}
-                            ><span className="block [overflow-wrap:anywhere]">{identity.name}</span></a>
-                                : <span className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{identity.name}</span>}
+                            ><bdi dir="auto" className="block [overflow-wrap:anywhere]">{identity.name}</bdi></a>
+                                : <span className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]" dir="auto">{identity.name}</span>}
                             <ReaderCommentDate className="shrink-0 whitespace-nowrap text-[10px] text-gray-400" value={comment.createdAt} />
                         </div>
-                        {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
+                        {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to <bdi dir="auto">{parentName}</bdi></p>}
                         <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words text-start [unicode-bidi:plaintext]">{comment.content}</p>
                     </div>
                 </div>
@@ -224,7 +225,7 @@ const CommentItem: React.FC<{
                 {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">{isReplying && replyContent ? 'An earlier reply was posted. Your new draft is still here.' : 'Reply posted.'}</p>}
                 {isReplying && !onSignInToReply && (
                     <form id={`reader-reply-form-${encodeURIComponent(comment.id)}`} onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
-                        {replyError && <p role="alert" className="reader-thread-error">{replyError}</p>}
+                        {replyError && <p id={`reader-reply-error-${encodeURIComponent(comment.id)}`} role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{replyError}</p>}
                         <label className="sr-only" htmlFor={`reply-${comment.id}`}>Reply to {identity.name}</label>
                         <textarea
                             id={`reply-${comment.id}`}
@@ -242,10 +243,11 @@ const CommentItem: React.FC<{
                             <button type="button" disabled={isSubmitting} onClick={event => {
                                 restoreReplyFocus.current = event.detail === 0;
                                 setIsReplying(false);
-                            }} className="text-xs px-3 py-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border rounded disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
+                            }} className="text-xs px-3 py-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border rounded disabled:opacity-50 disabled:cursor-not-allowed">{replyContent.trim() ? 'Hide reply (keeps draft)' : 'Cancel'}</button>
                             <button
                                 type="submit"
                                 ref={submitReplyRef}
+                                aria-describedby={replyError ? `reader-reply-error-${encodeURIComponent(comment.id)}` : undefined}
                                 onClick={event => { keyboardReplySubmit.current = event.detail === 0; }}
                                 disabled={!isSubmitting && (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH)}
                                 aria-disabled={isSubmitting || undefined}
@@ -1111,14 +1113,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             .then(result => {
                 if (!active) return;
                 // Keep comments posted while this older server snapshot was in flight.
-                const returnedIds = new Set(result.map(item => item.id));
+                const byId = new Map(result.map(item => [item.id, normalizeReaderComment(item)] as const));
 
-                setComments([...request.additions.filter(item => !returnedIds.has(item.id)), ...result.map(normalizeReaderComment)]);
+                setComments([...new Map(request.additions.filter(item => !byId.has(item.id)).map(item => [item.id, item] as const)).values(), ...byId.values()]);
                 setConfirmedCommentsScope(commentsScope);
                 const pending = pendingDiscussionResume.current;
                 if (pending?.chapterId === chapter.id) {
                     pendingDiscussionResume.current = null;
-                    if (returnedIds.has(pending.commentId)) {
+                    if (byId.has(pending.commentId)) {
                         setDiscussionScope('all');
                         setActiveParagraphIndex(null);
                         setDiscussionOriginPassage(null);
@@ -1467,7 +1469,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const newComment = normalizeReaderComment(await api.addChapterComment(bookId, chapter.id, activeParagraphIndex, content, parentId));
         if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
             if (commentsRequestRef.current?.chapterId === chapter.id) commentsRequestRef.current.additions.unshift(newComment);
-            setComments(prev => [newComment, ...prev]);
+            setComments(prev => [newComment, ...prev.filter(item => item.id !== newComment.id)]);
         }
         triggerFeedback('COMMENT_SYSTEM', 3000);
     };
