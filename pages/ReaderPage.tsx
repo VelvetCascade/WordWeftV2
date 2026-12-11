@@ -1601,7 +1601,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div>
                             <span className="block [overflow-wrap:anywhere]">{storyDisplayTitle}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p>{!currentUser ? 'Sign in to track finished chapters' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters} finished`} · {book.chapters.length > 12
+                            <p>{!currentUser ? 'Sign in to track finished chapters' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} finished`} · {book.chapters.length > 12
                                 ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {currentChapterIndex + 1}</button>
                                 : <>Chapter {currentChapterIndex + 1} now</>}</p>
                         </div>
@@ -1623,7 +1623,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             }} placeholder="Title or chapter number" />
                             {contentsQuery && <button type="button" onClick={() => { updateContentsQuery(''); contentsSearchInput.current?.focus({ preventScroll: true }); }}>Clear search</button>}
                         </div>
-                        {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}</p>}
+                        {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}</p>}
                     </div>}
                     {currentUser && knownOverall && <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>}
                     {currentUser && readingProgress && !knownOverall && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall progress unavailable</p>}
