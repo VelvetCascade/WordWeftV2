@@ -110,11 +110,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [isFollowLoading, setIsFollowLoading] = useState(false);
     const [followError, setFollowError] = useState('');
     const [followReceipt, setFollowReceipt] = useState<'followed' | 'unfollowed' | null>(null);
+    const resumedPublicConnectionVisit = useRef<{ targetId: string; query: string; keyboard: boolean } | undefined>(undefined);
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(() => {
         if (!isCurrentHistoryTraversal()) return null;
         const saved = readHistoryState().wordWeftPublicAuthorConnections;
-        return saved?.authorId === authorId && saved.viewerId === (currentUser?.id ?? null)
-            && (saved.list === 'followers' || saved.list === 'following') ? saved.list : null;
+        if (saved?.authorId !== authorId || saved.viewerId !== (currentUser?.id ?? null)
+            || (saved.list !== 'followers' && saved.list !== 'following')) return null;
+        const visit = saved.visit;
+        if (visit && typeof visit.targetId === 'string' && typeof visit.query === 'string' && typeof visit.keyboard === 'boolean') {
+            resumedPublicConnectionVisit.current = visit;
+        }
+        return saved.list;
     });
     const [activeTab, setActiveTab] = useState<'published' | 'about' | 'posts'>(() => {
         const saved = readHistoryState()?.wordWeftAuthor;
@@ -885,16 +891,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             <ConnectionsModal 
                 isOpen={!!connectionModalType}
-                onClose={() => setConnectionModalType(null)}
+                onClose={() => { resumedPublicConnectionVisit.current = undefined; setConnectionModalType(null); }}
+                resumeVisit={resumedPublicConnectionVisit.current}
                 title={connectionModalType === 'followers' ? 'Followers' : 'Following'}
                 subjectName={authorName}
                 userId={author.id}
                 viewerId={currentUser?.id}
                 onSignIn={onSignIn}
                 type={connectionModalType || 'followers'}
-                onOpenProfile={() => {
+                onOpenProfile={visit => {
                     if (connectionModalType && window.location.pathname === authorPath(authorId)) {
-                        updateHistoryState({ wordWeftPublicAuthorConnections: { authorId, viewerId: currentUser?.id ?? null, list: connectionModalType } });
+                        updateHistoryState({ wordWeftPublicAuthorConnections: { authorId, viewerId: currentUser?.id ?? null, list: connectionModalType, visit } });
                     }
                 }}
             />
