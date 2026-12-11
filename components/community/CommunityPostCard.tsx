@@ -148,7 +148,19 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     setPending(true); setActionError('');
     try {
       if (action === 'DELETE') { await api.deletePost(post.id); onDelete(post.id); }
-      else onUpdate(await api.moderatePost(post.id, action, reason.trim() || undefined));
+      else {
+        const updated = await api.moderatePost(post.id, action, reason.trim() || undefined);
+        const confirmed = updated?.id === post.id && (
+          action === 'PIN' ? updated.pinned === true :
+          action === 'UNPIN' ? updated.pinned === false :
+          action === 'LOCK' ? updated.locked === true :
+          action === 'UNLOCK' ? updated.locked === false :
+          action === 'REMOVE' ? updated.status === 'REMOVED' :
+          updated.status === 'ACTIVE'
+        );
+        if (!confirmed) throw new Error('WordWeft didn’t confirm this moderation change. Check the post before trying again.');
+        onUpdate(updated);
+      }
       dismissAction(); setReason('');
     } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
   };
