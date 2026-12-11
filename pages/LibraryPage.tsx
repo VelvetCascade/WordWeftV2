@@ -212,6 +212,31 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     };
     const [createShelfError, setCreateShelfError] = useState('');
     const [actionStatus, setActionStatus] = useState('');
+    const [privacyReceipt, setPrivacyReceipt] = useState<{ name: string; visibility: 'PUBLIC' | 'PRIVATE' } | null>(null);
+    const [privacyToCheck, setPrivacyToCheck] = useState<{ shelfId: string; userId: string } | null>(null);
+    const [checkingPrivacy, setCheckingPrivacy] = useState(false);
+    const verifyShelfVisibility = async (trigger: HTMLButtonElement) => {
+        if (!privacyToCheck || privacyToCheck.userId !== user.id || shelfMutationInFlight.current) return;
+        const { shelfId, userId } = privacyToCheck;
+        shelfMutationInFlight.current = true;
+        setCheckingPrivacy(true);
+        try {
+            const fresh = await api.getMe();
+            const shelf = fresh?.library?.find(item => item.id === shelfId);
+            if (!fresh || fresh.id !== userId || !hasKnownShelfVisibility(shelf?.visibility)) throw new Error('Visibility unavailable');
+            onUserUpdate(fresh);
+            setPrivacyReceipt({ name: libraryShelfName(shelf?.name), visibility: shelf!.visibility as 'PUBLIC' | 'PRIVATE' });
+            setActionStatus('Shelf visibility checked.');
+            setActionError('');
+            setPrivacyToCheck(null);
+            if (document.activeElement === trigger) requestAnimationFrame(() => actionStatusRef.current?.focus());
+        } catch {
+            setActionError('The shelf’s visibility still couldn’t be checked. Try again before relying on the change.');
+        } finally {
+            shelfMutationInFlight.current = false;
+            setCheckingPrivacy(false);
+        }
+    };
     const actionStatusRef = React.useRef<HTMLParagraphElement>(null);
     const focusRemovalReceipt = React.useRef(false);
     const [createdShelf, setCreatedShelf] = useState<{ id: string; name: string; visibility: 'PUBLIC' | 'PRIVATE' } | null>(null);
@@ -237,6 +262,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [bulkShelfId, setBulkShelfId] = useState('');
     const [bulkAction, setBulkAction] = useState<{ kind: 'ADD' | 'REMOVE' | 'PUBLIC' | 'PRIVATE'; shelfId: string } | null>(null);
     const bulkBusy = bulkAction !== null;
+    const shelfMutationInFlight = React.useRef(false);
     const [pendingPublicAdd, setPendingPublicAdd] = useState<PendingPublicAdd | null>(null);
     const [publicAddError, setPublicAddError] = useState('');
     const [pendingShelfRemoval, setPendingShelfRemoval] = useState<Pick<PendingPublicAdd, 'shelfId' | 'shelfName' | 'bookIds'> | null>(null);
@@ -268,7 +294,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const shelfId = confirmed?.shelfId ?? bulkShelfId;
         const shelfName = customShelves.find(shelf => shelf.id === shelfId)?.name;
         const bookIds = confirmed?.bookIds ?? (operation === 'REMOVE' ? removableSelected : addableSelected);
-        if (!bookIds.length || !shelfId || bulkBusy) return;
+        if (!bookIds.length || !shelfId || shelfMutationInFlight.current) return;
+        shelfMutationInFlight.current = true;
         const retryOrigin = keyboardTrigger ? { userId: user.id, shelfId: activeShelfId, trigger: keyboardTrigger } : null;
         setBulkAction({ kind: operation, shelfId }); setActionError(''); setPublicAddError(''); setShelfRemovalError(''); setActionStatus('Saving shelf choices…');
         try {
@@ -298,7 +325,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             else if (confirmed) setPublicAddError(message);
             else setActionError(message, retryOrigin);
             setActionStatus('');
-        } finally { setBulkAction(null); }
+        } finally { shelfMutationInFlight.current = false; setBulkAction(null); }
     };
     const removeSelectionFromShelf = (event: React.MouseEvent<HTMLButtonElement>) => {
         const shelf = customShelves.find(item => item.id === bulkShelfId);
@@ -319,7 +346,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
     };
     const changeShelfVisibility = async (shelfId: string, visibility: 'PUBLIC' | 'PRIVATE', trigger?: HTMLButtonElement) => {
-        if (bulkBusy || !customShelves.some(shelf => shelf.id === shelfId)) return;
+        if (shelfMutationInFlight.current || !customShelves.some(shelf => shelf.id === shelfId)) return;
+        shelfMutationInFlight.current = true;
+        setPrivacyToCheck(null);
         setBulkAction({ kind: visibility, shelfId }); setActionError(''); setPublicShelfError(''); setActionStatus('');
         try {
             const updatedUser = await api.toggleShelfVisibility(shelfId, visibility);
@@ -328,6 +357,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 if (visibility === 'PUBLIC') {
                     setPublicShelfError('WordWeft didn’t confirm your shelf is public. Check its visibility before sharing.');
                 } else {
+                    setPrivacyToCheck({ shelfId, userId: user.id });
                     setActionError('WordWeft didn’t confirm your shelf is private. It may still be public. Check its visibility before relying on the change.',
                         trigger ? { userId: user.id, shelfId, trigger } : null);
                 }
@@ -335,12 +365,18 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             }
             onUserUpdate(updatedUser);
             setPendingPublicShelfId(null);
-            setActionStatus(`“${confirmedShelf.name}” is now ${visibility === 'PUBLIC' ? 'public. It appears on your public profile.' : 'private. Only you can see it.'} Saved online.`);
+            setPrivacyReceipt({ name: libraryShelfName(confirmedShelf.name), visibility });
+            setActionStatus('Shelf visibility saved online.');
         } catch {
-            const message = 'Shelf visibility could not be changed. Your existing privacy choice remains in place.';
+            const message = visibility === 'PRIVATE'
+                ? 'WordWeft couldn’t confirm that this shelf is private. It may still be public. Reload your library to check before relying on this change.'
+                : 'WordWeft couldn’t confirm that this shelf is public. Reload your library to check before sharing.';
             if (visibility === 'PUBLIC') setPublicShelfError(message);
-            else setActionError(message, trigger ? { userId: user.id, shelfId, trigger } : null);
-        } finally { setBulkAction(null); }
+            else {
+                setPrivacyToCheck({ shelfId, userId: user.id });
+                setActionError(message, trigger ? { userId: user.id, shelfId, trigger } : null);
+            }
+        } finally { shelfMutationInFlight.current = false; setBulkAction(null); }
     };
     const [libraryAction, setLibraryAction] = useState<{ kind: 'remove' | 'restart'; bookId: string } | null>(null);
     const [libraryActionBusy, setLibraryActionBusy] = useState(false);
@@ -615,7 +651,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             });
             setLibraryAction(null);
         } catch {
-            setLibraryActionError(libraryAction.kind === 'remove' ? 'The book was not removed. You can try again.' : 'Reading progress could not be restarted. You can try again.');
+            setLibraryActionError(libraryAction.kind === 'remove'
+                ? 'WordWeft couldn’t confirm whether the story was removed. Check your library before trying again.'
+                : 'Reading progress could not be restarted. You can try again.');
         } finally {
             setLibraryActionBusy(false);
         }
@@ -722,10 +760,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     setIsProgressLoading(true);
                     setLoadAttempt(attempt => attempt + 1);
                 }}>Retry</button></div>}
-                {actionError && <div role="alert" className="ww-library-error"><span>{actionError}</span><button type="button" onClick={event => {
+                {actionError && <div role="alert" className="ww-library-error"><span id="library-action-error">{actionError}</span>{privacyToCheck?.userId === user.id && <button type="button" aria-describedby="library-action-error" aria-disabled={checkingPrivacy || bulkBusy || undefined} aria-busy={checkingPrivacy || undefined} onClick={event => void verifyShelfVisibility(event.currentTarget)}>{checkingPrivacy ? 'Checking visibility…' : 'Check shelf visibility'}</button>}<button type="button" disabled={checkingPrivacy} onClick={event => {
                     const origin = actionErrorOrigin.current;
                     const keyboard = event.detail === 0 && event.currentTarget === document.activeElement;
                     setActionError('');
+                    setPrivacyToCheck(null);
                     if (!keyboard) return;
                     if (origin?.userId === user.id && origin.shelfId === activeShelfId && origin.trigger.isConnected && origin.trigger.getClientRects().length) {
                         origin.trigger.focus();
@@ -814,7 +853,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     if (event.detail === 0) organizeToggle.current?.focus();
                 }}>Clear selection</button>}<label>Shelf<select value={bulkShelfId} disabled={bulkBusy} onChange={event => setBulkShelfId(event.target.value)}><option value="">Choose a shelf</option>{customShelves.map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} · {shelfVisibilityName(shelf.visibility)}</option>)}</select></label>{bulkShelf && <p role="status" className="w-full text-sm font-medium [overflow-wrap:anywhere]">{hasKnownShelfVisibility(bulkShelf.visibility) ? `${shelfVisibilityName(bulkShelf.visibility)} shelf` : 'Visibility unavailable'} · <bdi>{bulkShelf.name}</bdi></p>}<button type="button" disabled={!addableSelected.length || !bulkShelfId || !hasKnownShelfVisibility(bulkShelf?.visibility)} aria-disabled={bulkBusy || undefined} aria-describedby={bulkShelf && addableSelected.length && removableSelected.length ? "library-shelf-membership-split" : undefined} aria-busy={bulkAction?.kind === 'ADD' || undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={addSelectionToShelf}>{bulkAction?.kind === 'ADD' ? 'Adding to shelf…' : 'Add to shelf'}</button><button type="button" disabled={!removableSelected.length || !bulkShelfId} aria-disabled={bulkBusy || undefined} aria-busy={bulkAction?.kind === "REMOVE" || undefined} aria-describedby={bulkShelf && addableSelected.length && removableSelected.length ? "library-shelf-membership-split" : undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={removeSelectionFromShelf}>{bulkAction?.kind === 'REMOVE' ? 'Removing from shelf…' : 'Remove from shelf'}</button>{bulkShelf && addableSelected.length > 0 && removableSelected.length > 0 && <p id="library-shelf-membership-split" role="status" className="w-full text-sm">{addableSelected.length.toLocaleString()} selected {addableSelected.length === 1 ? 'story can' : 'stories can'} be added. {removableSelected.length.toLocaleString()} selected {removableSelected.length === 1 ? 'story is' : 'stories are'} already on this shelf.</p>}{blockedPublicDraftCount > 0 && <p role="status" className="w-full text-sm">{blockedPublicDraftCount.toLocaleString()} selected {blockedPublicDraftCount === 1 ? 'draft can’t' : 'drafts can’t'} be added to a public shelf. Choose a private shelf to keep {blockedPublicDraftCount === 1 ? 'it' : 'them'}.</p>}{bulkShelfId && selectedBooks.size > 0 && selectedNotOnShelf.length === 0 && <p className="w-full text-sm">All selected stories are already on this shelf.</p>}{bulkShelfId && selectedBooks.size > 0 && removableSelected.length === 0 && <p className="w-full text-sm">None of the selected stories is on this shelf.</p>}</>}</div>
                 </details>
-                {actionStatus && <div className="ww-library-action-status"><p ref={actionStatusRef} role="status" tabIndex={-1} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{createdShelf && actionStatus === 'Shelf created. Saved online.' ? <>“<bdi dir="auto">{createdShelf.name}</bdi>” was saved as a {createdShelf.visibility === 'PUBLIC' ? 'public' : 'private'} shelf.</> : actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 max-w-full text-start font-semibold underline [overflow-wrap:anywhere]" onClick={event => {
+                {actionStatus && <div className="ww-library-action-status"><p ref={actionStatusRef} role="status" tabIndex={-1} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{createdShelf && actionStatus === 'Shelf created. Saved online.' ? <>“<bdi dir="auto">{createdShelf.name}</bdi>” was saved as a {createdShelf.visibility === 'PUBLIC' ? 'public' : 'private'} shelf.</> : privacyReceipt && actionStatus === 'Shelf visibility checked.' ? <>“<bdi dir="auto">{privacyReceipt.name}</bdi>” is currently {privacyReceipt.visibility === 'PUBLIC' ? 'public' : 'private'}.</> : privacyReceipt && actionStatus === 'Shelf visibility saved online.' ? <>“<bdi dir="auto">{privacyReceipt.name}</bdi>” is now {privacyReceipt.visibility === 'PUBLIC' ? 'public. It appears on your public profile.' : 'private. Only you can see it.'} Saved online.</> : actionStatus}</p>{createdShelf && actionStatus === 'Shelf created. Saved online.' && <button type="button" className="min-h-11 max-w-full text-start font-semibold underline [overflow-wrap:anywhere]" onClick={event => {
                     setActiveShelfId(createdShelf.id);
                     chooseView('all');
                     resetShelfSearch();
