@@ -46,7 +46,8 @@ const storyChapterRows = (chapters: Book['chapters']): Book['chapters'] => {
 
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number; current?: boolean; signedIn: boolean; readingPlaceStatus?: 'checking' | 'ready' | 'unavailable'; likeError?: string; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, signedIn, readingPlaceStatus = 'ready', likeError, onToggleLike, isLikePending, currentChapterLinkRef }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
-    const isCompleted = progress >= 90;
+    const invalidProgress = typeof progress !== 'number' || !Number.isFinite(progress) || progress < 0 || progress > 100;
+    const isCompleted = !invalidProgress && progress >= 90;
     const accessLabel = signedIn && chapter.accessLabel === 'SIGN_IN' ? 'FULL' : chapter.accessLabel ?? 'FULL';
     const likeCountDescription = React.useId();
     const likeErrorDescription = React.useId();
@@ -55,22 +56,22 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
     const commentCount = isStoryCounter(chapter.commentCount) ? chapter.commentCount : null;
     const chapterProgressText = progress > 0 && progress < 1 ? `Less than ${(1).toLocaleString()}% read`
         : progress >= 89.5 && progress < 90 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(progress).toLocaleString()}% read`;
-    const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? chapterProgressText : signedIn && readingPlaceStatus !== 'ready' ? (readingPlaceStatus === 'checking' ? 'Checking progress…' : 'Progress unavailable') : index === 0 ? 'Start here' : !signedIn ? 'Progress not tracked' : 'Unread';
+    const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : invalidProgress ? 'Progress unavailable' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? chapterProgressText : signedIn && readingPlaceStatus !== 'ready' ? (readingPlaceStatus === 'checking' ? 'Checking progress…' : 'Progress unavailable') : index === 0 ? 'Start here' : !signedIn ? 'Progress not tracked' : 'Unread';
     return (
         <article className={`ww-chapter-timeline-row ww-arrive-quiet ${isCompleted ? 'is-finished' : ''} ${current ? 'is-current' : ''} ${chapter.status !== 'published' ? 'is-unreleased' : ''}`}>
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : (index + 1).toLocaleString()}</span>
             <div className="ww-chapter-timeline-content">
                 <div className="ww-chapter-timeline-meta"><span>Chapter {(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><span>{actionLabel}</span></div>
                 <h4 className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-chapter-read={chapter.id} aria-current={current ? "location" : undefined} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0 && document.activeElement === event.currentTarget); } }}><bdi>{chapterName}</bdi></a> : <bdi>{chapterName}</bdi>}</h4>
-                <div className="ww-chapter-timeline-stats">
+                {chapter.status === 'published' && <div className="ww-chapter-timeline-stats">
                     {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={`${!signedIn ? 'Sign in to like' : chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-describedby={[likeCount === null ? undefined : likeCountDescription, likeError ? likeErrorDescription : undefined].filter(Boolean).join(' ') || undefined} aria-pressed={signedIn ? !!chapter.isLiked : undefined} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 max-[640px]:!min-h-11 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{!signedIn && <span aria-hidden="true">Sign in to like</span>}{likeCount === null ? (signedIn ? (chapter.isLiked ? 'Liked' : 'Like') : null) : <><span aria-hidden="true">{likeCount}</span><span id={likeCountDescription} className="sr-only">{likeCount} {chapter.likesCount === 1 ? 'like' : 'likes'}</span></>}</button>
                         : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" />{likeCount === null ? 'Likes unavailable' : <><span className="sr-only">Likes: </span>{likeCount}</>}</span>}
                     <span><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" />{viewCount === null ? 'Views unavailable' : `${viewCount.toLocaleString()} ${viewCount === 1 ? 'view' : 'views'}`}</span>
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" aria-hidden="true" />{commentCount === null ? 'Comments unavailable' : `${commentCount.toLocaleString()} ${commentCount === 1 ? 'comment' : 'comments'}`}</span>
                     {isStoryCounter(chapter.wordCount) && chapter.wordCount > 0 && <span>· {Math.ceil(chapter.wordCount / 230).toLocaleString()} min</span>}
-                </div>
+                </div>}
                 {likeError && <p id={likeErrorDescription} role="alert" className="mt-2 text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{likeError}</p>}
-                {progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progress)} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
+                {!invalidProgress && progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progress)} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
             </div>
             {chapter.status !== 'published' || accessLabel === 'SIGN_IN' ? <LockClosedIcon className="ww-chapter-access-icon w-4 h-4" /> : null}
         </article>
@@ -1383,6 +1384,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             heading?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
                         });
                     }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>
+                    {!currentUser && openingChapter && resumeIndex !== null && resumeIndex >= contentsPreviewLimit && <a className="ww-story-view-contents min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(openingChapter.id)}`} onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        handleReadChapterClick(resumeIndex, event.detail === 0);
+                    }}>Open first released chapter ({(resumeIndex + 1).toLocaleString()})<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></a>}
                     {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" onClick={showSavedChapterInContents}>Show chapter {(resumeIndex + 1).toLocaleString()} in contents<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>No published chapters yet.</p>}</aside>
                 </section>
 
