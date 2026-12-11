@@ -28,6 +28,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const [retry, setRetry] = useState(0);
   const generation = useRef(0);
   const loadedPages = useRef(0);
+  const loadedCursors = useRef(new Set<string>());
   const restoration = useRef(isCurrentHistoryTraversal() ? readHistoryState().wordWeftCommunityPages : null);
   const feed = useRef<HTMLDivElement>(null);
   const emptyHeading = useRef<HTMLHeadingElement>(null);
@@ -100,6 +101,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     failedPageFocus.current = null;
     setPosts([]); setCursor(null); setError(''); setLoadingMore(false);
     loadedPages.current = 0;
+    loadedCursors.current.clear();
     if (restricted) { setLoading(false); return; }
     setLoading(true);
     const saved = restoration.current;
@@ -126,7 +128,10 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
           restoration.current = null;
           loadedPages.current = count;
           setPosts(items);
-          setCursor(next);
+          const repeated = next !== null && seenCursors.has(next);
+          loadedCursors.current = seenCursors;
+          setCursor(repeated ? null : next);
+          if (repeated) setError('WordWeft could not confirm another page. The conversations loaded so far are still here.');
           setLoading(false);
         }
       }
@@ -152,7 +157,8 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         if (!hasNewPosts && nextCursor === cursor) {
           throw new Error('The next page of conversations didn’t load. The conversations already here haven’t changed.');
         }
-        const repeatedCursor = nextCursor === cursor;
+        loadedCursors.current.add(cursor);
+        const repeatedCursor = nextCursor !== null && loadedCursors.current.has(nextCursor);
         const reachedEnd = !nextCursor && !hasNewPosts && renderedPosts.current.length > 0;
         setEmptyEnd(reachedEnd);
         setAddedConversations(newCount);
