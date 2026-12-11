@@ -24,7 +24,7 @@ export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rati
 }
 
 export function StoryCardAuthor({ author, prefix = false, linkClassName }: { author?: Book['author'] | null; prefix?: boolean; linkClassName?: string }) {
-  const name = author?.name?.trim();
+  const name = typeof author?.name === "string" ? author.name.trim() : "";
   if (!name) return <>Author unavailable</>;
   return <>{prefix && 'by '}{author?.id
     ? <a href={`/author/${encodeURIComponent(author.id)}`} className={linkClassName}><bdi>{name}</bdi></a>
@@ -35,13 +35,13 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
   const title = publicBookTitle(book);
   const primaryGenre = book.genres?.[0];
   const viewsKnown = Number.isSafeInteger(book.viewCount) && book.viewCount >= 0;
-  const authorName = book.author?.name?.trim();
+  const titleId = React.useId();
 
   return (
-    <div
+    <article
       className="ww-book-card ww-arrive group"
       onClick={event => { if (!(event.target instanceof Element && event.target.closest('a,button'))) onClick(); }}
-      aria-label={`Open ${title}${authorName ? ` by ${authorName}` : ''}`}
+      aria-labelledby={titleId}
     >
       <div className="ww-book-cover-wrap">
         <a href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Read about ${title}`} tabIndex={coverTabStop ? undefined : -1} aria-hidden={coverTabStop ? undefined : true}><ResilientImage
@@ -55,21 +55,21 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
           height={300}
         /></a>
         <div className="ww-book-cover-shade pointer-events-none" />
-        {primaryGenre && <a className="ww-book-genre focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenre} stories`}>{primaryGenre}</a>}
+        {primaryGenre && <a dir="auto" title={primaryGenre} className="ww-book-genre !max-w-[calc(100%_-_3.5rem)] !whitespace-normal text-start [overflow-wrap:anywhere] [-webkit-line-clamp:3] [-webkit-box-orient:vertical] [display:-webkit-box] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenre} stories`}>{primaryGenre}</a>}
         <div className="ww-book-age"><AgeRatingBadge rating={book.ageRating} compact /></div>
         {book.isAIGenerated && <div className="ww-book-ai"><AIBadge /></div>}
         <span className="ww-book-open pointer-events-none">View story <span aria-hidden="true">→</span></span>
       </div>
 
       <div className="ww-book-info">
-        <h3><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{title}</bdi></a></h3>
+        <h3 id={titleId}><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{title}</bdi></a></h3>
         <p><StoryCardAuthor author={book.author} /></p>
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
-          <span title="Views"><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" /> {viewsKnown ? book.viewCount.toLocaleString() : "Views unavailable"}</span>
+          <span title="Views"><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" /> {viewsKnown ? <>{book.viewCount.toLocaleString()}<span className="sr-only"> {book.viewCount === 1 ? "view" : "views"}</span></> : "Views unavailable"}</span>
           <span className="ww-book-status">{book.readingStatus}</span>
         </div>
       </div>
-    </div>
+    </article>
   );
 };
