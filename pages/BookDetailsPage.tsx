@@ -113,7 +113,7 @@ const ReviewRating: React.FC<{ rating: number }> = ({ rating }) => {
                 <StarIcon key={index} className={`w-4 h-4 ${index < rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
             ))}
         </span>
-        <span>{rating} of 5 stars</span>
+        <span>{rating.toLocaleString()} of {(5).toLocaleString()} stars</span>
     </span>
     );
 };
@@ -123,7 +123,7 @@ const formatReviewDate = (value: unknown, long = false): string | null => {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return null;
     return long
-        ? date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+        ? date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
         : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
@@ -131,8 +131,8 @@ const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: strin
     const name = typeof user?.name === 'string' && user.name.trim() ? user.name : null;
     const id = typeof user?.id === 'string' && user.id.trim() ? user.id : null;
     return name && id
-        ? <a href={`/author/${encodeURIComponent(id)}`} className={`${className} hover:text-accent`}>{name}</a>
-        : <span className={className}>{name || fallback}</span>;
+        ? <a href={`/author/${encodeURIComponent(id)}`} dir="auto" className={`${className} hover:text-accent`}>{name}</a>
+        : <span dir="auto" className={className}>{name || fallback}</span>;
 };
 
 class ReviewReplyNotConfirmed extends Error {}
@@ -156,7 +156,26 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
 
 const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void>; restoreExpanded: boolean; rememberExpanded: (id: string, open: boolean) => void }> = ({ review, currentUser, onReply, restoreExpanded, rememberExpanded }) => {
     const [isReplying, setIsReplying] = useState(false);
-    const [replyContent, setReplyContent] = useState('');
+    const readReplyDrafts = () => {
+        const state = readHistoryState();
+        const saved = state.wordWeftReviewReplyDrafts;
+        const drafts: Array<{ id: string; text: string }> = state.wordWeftEntryId && saved?.entryId === state.wordWeftEntryId
+            && saved.bookId === review.bookId && saved.viewerId === currentUser?.id && Array.isArray(saved.drafts)
+            ? saved.drafts.filter((draft: { id?: unknown; text?: unknown } | null): draft is { id: string; text: string } =>
+                Boolean(draft && typeof draft.id === 'string' && typeof draft.text === 'string'))
+            : [];
+        return { entryId: state.wordWeftEntryId, drafts };
+    };
+    const [replyContent, setReplyContent] = useState(() => readReplyDrafts().drafts.find(draft => draft.id === review.id)?.text ?? '');
+    const updateReplyContent = (text: string) => {
+        setReplyContent(text);
+        if (!currentUser?.id || window.location.pathname !== `/book/${encodeURIComponent(review.bookId)}`) return;
+        const { entryId, drafts } = readReplyDrafts();
+        if (!entryId) return;
+        const next = drafts.filter(draft => draft.id !== review.id);
+        if (text) next.push({ id: review.id, text });
+        updateHistoryState({ wordWeftReviewReplyDrafts: next.length ? { entryId, bookId: review.bookId, viewerId: currentUser.id, drafts: next.slice(-20) } : undefined });
+    };
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(restoreExpanded);
     const repliesId = React.useId();
     const repliesCount = review.replies?.length ?? 0;
@@ -189,7 +208,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
             await onReply(review.id, replyContent);
             if (submitTrigger && document.activeElement === submitTrigger) restoreReplyFocus.current = submitTrigger;
             setReplyPosted(true);
-            setReplyContent('');
+            updateReplyContent('');
             setIsReplying(false);
             setAreRepliesExpanded(true);
             rememberExpanded(review.id, true);
@@ -225,11 +244,13 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         {currentUser && (
                             <button
                                 ref={replyTrigger}
+                                aria-expanded={isReplying}
+                                aria-controls={isReplying ? `${repliesId}-composer` : undefined}
                                 disabled={isReplySending}
                                 onClick={() => { setReplyError(''); setReplyPosted(false); setIsReplying(!isReplying); }}
                                 className="text-sm font-semibold text-gray-500 hover:text-accent dark:text-gray-400 dark:hover:text-accent flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                <ArrowUturnLeftIcon className="w-4 h-4" /> Reply
+                                <ArrowUturnLeftIcon className="w-4 h-4" aria-hidden="true" /> {isReplying ? 'Hide reply' : 'Reply'}
                             </button>
                         )}
 
@@ -249,7 +270,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                     {replyPosted && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Reply posted.</p>}
 
                     {isReplying && (
-                        <form onSubmit={handleSubmitReply} className="mt-4 animate-slide-in-bottom">
+                        <form id={`${repliesId}-composer`} onSubmit={handleSubmitReply} className="mt-4 animate-slide-in-bottom">
                             <div className="flex gap-3">
                                 <span aria-hidden="true" className="hidden h-8 w-8 shrink-0 sm:inline-grid"><ResilientImage src={currentUser?.avatarUrl} fallbackLabel={currentUser?.name || "Reader"} alt="" className="h-8 w-8 rounded-full" loading="eager" /></span>
                                 <div className="flex-1">
@@ -258,7 +279,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                         id={`${repliesId}-draft`}
                                         dir="auto"
                                         value={replyContent}
-                                        onChange={e => { setReplyContent(e.target.value); setReplyError(''); }}
+                                        onChange={e => { updateReplyContent(e.target.value); setReplyError(''); }}
                                         readOnly={isReplySending}
                                         placeholder="Write a reply..."
                                         className="w-full p-3 rounded-xl border border-gray-300 dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body focus:ring-2 focus:ring-accent text-sm resize-none"
@@ -1350,7 +1371,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             <div className="space-y-6">
                                 {allReviews.filter(review => review.userId !== currentUser?.id).map(review => (
                                     <ReviewItem
-                                        key={review.id}
+                                        key={`${storyViewerId ?? 'guest'}:${review.id}`}
                                         review={review}
                                         currentUser={currentUser}
                                         onReply={handleReplyToReview}
