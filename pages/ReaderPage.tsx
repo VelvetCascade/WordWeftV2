@@ -2084,7 +2084,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const releasedChapters = book.chapters.filter(item => item.status === 'published');
     const releasedPosition = releasedChapters.findIndex(item => item.id === chapter.id);
-    const labeledPreview = releasedChapters.find(item => item.accessLabel === 'PREVIEW');
+    const labeledPreview = releasedChapters.find(item => item.id !== chapter.id && item.accessLabel === 'PREVIEW');
     // Older story responses may omit access labels. In that case the first
     // released chapter remains the legacy preview, not the first draft row.
     const availablePreview = labeledPreview ?? (releasedChapters[0]?.accessLabel == null ? releasedChapters[0] : undefined);
@@ -2410,11 +2410,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
                         locked
+                        onRetryAccess={currentUser ? keyboard => {
+                            if (keyboard) keyboardChapterTarget.current = chapter.id;
+                            setChapterContentAttempt(attempt => attempt + 1);
+                        } : undefined}
+                        storyHref={`/book/${encodeURIComponent(book.id)}`}
                         bookTitle={storyDisplayTitle}
                         chapterTitle={chapterDisplayTitle}
                         onAuthenticate={handleAuthenticate}
                         preview={availablePreview && previewChapterIndex >= 0 ? {
                             href: readerChapterPath(book.id, availablePreview.id),
+                            verified: availablePreview.accessLabel === 'PREVIEW',
                             title: knownChapterTitle(availablePreview.title) || `Chapter ${(previewChapterIndex + 1).toLocaleString()}`,
                             onOpen: keyboard => goToChapter(previewChapterIndex, keyboard),
                         } : undefined}
