@@ -67,7 +67,7 @@ const formatJoinDate = (dateStr?: string) => {
     if (!dateStr) return null;
     const date = new Date(dateStr);
     if (!Number.isFinite(date.getTime())) return null;
-    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' });
+    return { label: date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' }), month: date.toISOString().slice(0, 7) };
 };
 
 // ── Main Component ──
@@ -333,6 +333,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const joinDate = formatJoinDate(author.joinDate);
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
+    const websiteLabel = website && (website.label.length > 64 ? new URL(website.href).host : website.label);
     const profileLocation = typeof author.location === 'string' ? author.location.trim() : '';
     const twitterLink = profileSocialLink('twitter', author.socials?.twitter);
     const instagramLink = profileSocialLink('instagram', author.socials?.instagram);
@@ -420,7 +421,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         </>
                                     ) : (
                                         <>
-                                            <PlusIcon className="w-4 h-4" /> Follow
+                                            <PlusIcon className="w-4 h-4" aria-hidden="true" /> {currentUser ? 'Follow' : 'Sign in to follow'}
                                         </>
                                     )}
                                 </button>}
@@ -433,7 +434,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     <ShareIcon className="w-5 h-5" />
                                     <span>Share</span>
                                 </button>
-                                {!isOwnProfile && <button onClick={() => currentUser ? setIsReportOpen(true) : onSignIn()} className="px-3 py-2.5 rounded-full text-xs font-semibold text-gray-500 hover:text-danger" title="Report profile">Report</button>}
+                                {!isOwnProfile && <button onClick={() => currentUser ? setIsReportOpen(true) : onSignIn()} className="min-h-11 rounded-full px-3 py-2.5 text-xs font-semibold text-gray-500 hover:text-danger focus-visible:outline focus-visible:outline-2" title={currentUser ? "Report profile" : undefined}>{currentUser ? "Report" : "Sign in to report"}</button>}
                             </div>
                             {followError && <p id="author-follow-error" role="alert" className="mb-3 text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>}
 
@@ -448,7 +449,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-5 gap-y-2 text-sm text-gray-500 dark:text-gray-400">
                                 {joinDate && (
                                     <span className="flex items-center gap-1.5">
-                                        <CalendarIcon className="w-4 h-4" /> Joined {joinDate}
+                                        <CalendarIcon className="w-4 h-4" /> Joined <time dateTime={joinDate.month}>{joinDate.label}</time>
                                     </span>
                                 )}
                                 {profileLocation && (
@@ -462,9 +463,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         href={website.href}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex items-center gap-1.5 text-accent hover:text-primary hover:underline transition-colors"
+                                        className="flex min-w-0 max-w-full items-start gap-1.5 text-accent hover:text-primary hover:underline transition-colors"
                                     >
-                                        <LinkIcon className="w-4 h-4" /> <span>{website.label} <small className="whitespace-nowrap">(new tab)</small></span>
+                                        <LinkIcon className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="ltr" title={website.href}>{websiteLabel}</bdi> <small className="whitespace-nowrap">(new tab)</small></span>
                                     </a>
                                 )}
                                 {listedBooks.length > 0 && (
@@ -716,7 +717,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     {joinDate && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
                                             <CalendarIcon className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                                            <span>Member since <strong className="text-text-rich dark:text-dark-text-rich">{joinDate}</strong></span>
+                                            <span>Member since <strong className="text-text-rich dark:text-dark-text-rich"><time dateTime={joinDate.month}>{joinDate.label}</time></strong></span>
                                         </div>
                                     )}
                                     {profileLocation && (
@@ -732,9 +733,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                                 href={website.href}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="text-accent hover:underline hover:text-primary transition-colors"
+                                                className="min-w-0 [overflow-wrap:anywhere] text-accent hover:underline hover:text-primary transition-colors"
                                             >
-                                                {website.label} <small className="whitespace-nowrap">(new tab)</small>
+                                                <bdi dir="ltr" title={website.href}>{websiteLabel}</bdi> <small className="whitespace-nowrap">(new tab)</small>
                                             </a>
                                         </div>
                                     )}
