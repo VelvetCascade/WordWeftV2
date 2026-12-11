@@ -127,8 +127,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
                     {!token.trim() ? (
                         <div className="text-center py-8">
-                            <h1 className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3">Request a password reset link</h1>
-                            <p className="text-text-body dark:text-dark-text-body mb-6">This page needs the reset link from your email. Open that link, or request a new one below.</p>
+                            <h1 aria-describedby="missing-reset-link-guidance" className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3">Request a password reset link</h1>
+                            <p id="missing-reset-link-guidance" className="text-text-body dark:text-dark-text-body mb-6">This page needs the reset link from your email. Open that link, or request a new one below.</p>
                             <a href="/auth?view=forgot" className="v2-button">Request a new reset link</a>
                         </div>
                     ) : expiredLink ? (
@@ -193,7 +193,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             onClick={() => setShowNewPassword(!showNewPassword)}
                                             disabled={isLoading}
                                             className="ww-reset-password-toggle"
-                                            aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                                            aria-controls="newPassword" aria-label={showNewPassword ? "Hide new password" : "Show new password"}
                                         >
                                             {showNewPassword ? 'Hide' : 'Show'}
                                         </button>
@@ -245,7 +245,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                                             disabled={isLoading}
                                             className="ww-reset-password-toggle"
-                                            aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
+                                            aria-controls="confirmPassword" aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
                                         >
                                             {showConfirmPassword ? 'Hide' : 'Show'}
                                         </button>
@@ -259,6 +259,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
                                 <button
                                     type="submit"
+                                    aria-describedby={visibleError ? "ww-reset-error" : undefined}
                                     aria-disabled={isLoading || undefined}
                                     aria-busy={isLoading || undefined}
                                     className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:bg-gray-400 aria-disabled:scale-100 aria-disabled:cursor-wait"
