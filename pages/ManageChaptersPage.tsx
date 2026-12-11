@@ -3,6 +3,7 @@ import { storyUnpublishScheduleNotice } from '../utils/publishing';
 import { ReleaseImpactDialog } from '../components/ReleaseImpactDialog';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { User, Chapter, Book, AgeRating, ContentWarning, StoryStatus } from '../types';
+import { displayContentWarning } from '../components/ChapterDisclaimerModal';
 import { ArrowLeftIcon, PlusIcon, PencilIcon, CheckCircleIcon, XMarkIcon, Cog6ToothIcon, TrashIcon, ShareIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
@@ -404,7 +405,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             )}
                             <p id="story-details-content-warnings" className="block text-sm font-bold mt-4 mb-2 dark:text-dark-text-body">Content warnings</p>
                             <div className="flex flex-wrap gap-2" role="group" aria-labelledby="story-details-content-warnings">
-                                {(['VIOLENCE','GORE','STRONG_LANGUAGE','SEXUAL_CONTENT','ABUSE','SELF_HARM','SUBSTANCE_USE','GRIEF','DISCRIMINATION','OTHER'] as ContentWarning[]).map(w => <button key={w} type="button" aria-pressed={contentWarnings.includes(w)} onClick={() => setContentWarnings(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])} className={`px-3 py-1 rounded-full text-xs ${contentWarnings.includes(w) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt'}`}>{w.replaceAll('_',' ')}</button>)}
+                                {(['VIOLENCE','GORE','STRONG_LANGUAGE','SEXUAL_CONTENT','ABUSE','SELF_HARM','SUBSTANCE_USE','GRIEF','DISCRIMINATION','OTHER'] as ContentWarning[]).map(w => <button key={w} type="button" aria-pressed={contentWarnings.includes(w)} onClick={() => setContentWarnings(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])} className={`px-3 py-1 rounded-full text-xs ${contentWarnings.includes(w) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt'}`}>{displayContentWarning(w)}</button>)}
                             </div>
                             <label htmlFor="story-details-note" className="block text-sm font-bold mt-4 mb-1 dark:text-dark-text-body">Author’s content note</label>
                             <textarea id="story-details-note" dir="auto" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-limit story-details-note-paste' : 'story-details-note-limit'} onChange={event => {
@@ -1228,7 +1229,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount.toLocaleString()} of {book.chapters.length.toLocaleString()} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" aria-describedby={chapterSearch.trim() && visibleChapters.length ? "studio-chapter-search-keys" : undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
+                            onKeyDown={event => {
+                                if (event.key !== 'Enter' || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                const chapter = event.currentTarget.closest('section')?.querySelector<HTMLAnchorElement>('.ww-manage-chapter-list a[href$="/edit"]');
+                                if (!chapter) return;
+                                event.preventDefault();
+                                chapter.focus({ preventScroll: true });
+                                chapter.scrollIntoView({ block: 'center' });
+                            }}
                             onCompositionStart={event => {
                                 composingChapterSearch.current = true;
                                 setChapterSearchDraft(event.currentTarget.value);
@@ -1248,6 +1257,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             }}>Clear</button>}</div><label>Status<select aria-label="Chapter status"  value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length === book.chapters.length
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
+                        {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">Press Enter to focus the first matching chapter.</p>}
                         {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
                         {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>Private draft created: “<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">
@@ -1286,7 +1296,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : 'Try another title, chapter number, or status.'}</p><button type="button" onClick={event => {
                             changeChapterControls(canExpandChapterSearch ? chapterSearch : '', 'all');
                             if (event.detail === 0 && document.activeElement === event.currentTarget) chapterSearchInput.current?.focus();
-                        }}>{canExpandChapterSearch ? 'Search all statuses' : 'Show all chapters'}</button></div>}
+                        }}>{canExpandChapterSearch ? 'Search all statuses' : 'Show all chapters'}</button>{chapterSearch.trim() && <button type="button" className="ml-2 min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            chapterSearchInput.current?.focus();
+                            chapterSearchInput.current?.select();
+                        }}>Edit chapter search</button>}</div>}
                     </section>
                 )}
 
