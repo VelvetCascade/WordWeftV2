@@ -1371,8 +1371,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const shownTagKeys = new Set(book.genres.map(tagKey));
     const displayTags = (Array.isArray(book.tags) ? book.tags : [book.tags])
         .filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
-        .map(tag => tag.trim())
+        .map(tag => tag.trim().replace(/^#+\s*/, ''))
         .filter(tag => {
+            if (!tag) return false;
             const key = tagKey(tag);
             if (shownTagKeys.has(key)) return false;
             shownTagKeys.add(key);
@@ -1388,7 +1389,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const hasStoryProgressPercent = typeof storyProgressPercent === 'number' && Number.isFinite(storyProgressPercent)
         && storyProgressPercent >= 0 && storyProgressPercent <= 100;
     const storyProgressLabel = !hasStoryProgressPercent ? 'Overall progress unavailable'
-        : Math.round(storyProgressPercent) === 0 ? `Less than ${storyPercent.format(0.01)}`
+        : storyProgressPercent === 0 ? storyPercent.format(0)
+            : Math.round(storyProgressPercent) === 0 ? `Less than ${storyPercent.format(0.01)}`
             : storyProgressPercent >= 99.5 && storyProgressPercent < 100 ? `More than ${storyPercent.format(0.99)}`
                 : storyPercent.format(storyProgressPercent / 100);
     const isFinished = isReadingFinished(book.chapters, readingProgress);
@@ -1418,7 +1420,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const mainButtonText = resumeIndex === null ? chapterRosterIncomplete && book.chapters.length === 0 ? 'Chapters unavailable' : hasUnknownReleaseStatus ? 'Release status unavailable' : 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : openingNeedsSignIn ? 'Sign in to read from the beginning' : openingAccessUnknown ? 'Check access to the first chapter' : !currentUser && openingChapter?.accessLabel === 'FULL' ? 'Read first chapter' : 'Read from beginning';
     const resumeChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !isFinished && resumeIndex !== null && resumeChapter?.status === 'published'
-        ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || `Chapter ${(resumeIndex + 1).toLocaleString()}`
+        ? (typeof resumeChapter.title === 'string' && decodeLegacyStoryText(resumeChapter.title.trim())) || `Chapter ${(resumeIndex + 1).toLocaleString()}`
         : undefined;
     const showContinueChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading && !isFinished && resumeIndex !== null && resumeIndex >= contentsPreviewLimit;
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
@@ -1578,10 +1580,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 handleReadChapterClick(firstNewChapterIndex);
                             }}>{!currentUser && firstNewChapter.accessLabel === 'PREVIEW' ? 'Preview new chapter' : !currentUser && firstNewChapter.accessLabel === 'SIGN_IN' ? 'Sign in to read new chapter' : firstNewChapter.accessLabel !== undefined && !['FULL', 'PREVIEW', 'SIGN_IN'].includes(firstNewChapter.accessLabel) ? 'Check access to new chapter' : 'Read new chapter'} {(firstNewChapterIndex + 1).toLocaleString()}{firstNewChapter.title?.trim() && <>: <bdi dir="auto">{firstNewChapter.title.trim()}</bdi></>}</a>}
                         </div>}
-                        {(storyWarningLabels.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{storyWarningLabels.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{storyWarningLabels.map(label => <li key={label} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{label}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}</section>}
+                        {(storyWarningLabels.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{storyWarningLabels.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{storyWarningLabels.map(label => <li key={label} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{label}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}{storyWarningLabels.includes('Warning details unavailable') && <a className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" href="/safety#safety-12">How WordWeft labels sensitive content</a>}</section>}
                         {!storyIsPrivateDraft && <a href={discussLink(book.id, null, isStoryAuthor)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>}
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
-                        {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
+                        {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span role="status">{canShareStory ? "Saved to your library. Share this story?" : "Saved to your library."}</span>{canShareStory && <button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button>}</div>}
                     </div>
                     <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}{chapterRosterIncomplete && book.chapters.length > 0 ? ' shown' : ''}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
