@@ -944,6 +944,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             setPendingAction('book-status');
             setReturnDraftError('');
             const updatedUser = await api.setBookStatus(currentUser.id, bookId, 'draft');
+            const updatedStory = updatedUser.writtenBooks?.find(story => story.id === bookId);
+            if (updatedUser.id !== currentUser.id || updatedStory?.publicationStatus !== 'draft') {
+                setReturnDraftError('WordWeft didn’t confirm the return to draft. This story may still be public. Check its status before trying again.');
+                return;
+            }
             onUserUpdate(updatedUser);
             setShowReturnDraftConfirm(false);
             setErrorMsg(null);
