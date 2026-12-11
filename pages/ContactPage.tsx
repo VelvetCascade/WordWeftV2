@@ -17,9 +17,9 @@ const helpTopics = [
     ['Why do I have to tap more than once?', 'Wait for the current action’s loading or saving state to finish before retrying. Check your connection and close any open menu or dialog. If taps still do not respond, tell us your device, browser and the control involved. Real-device touch issues are still being investigated.'],
     ['An image or manuscript upload failed.', 'Keep your original file. Check the file type and size shown by the upload control and your connection, then retry once the previous attempt finishes. An upload is complete only after its success state appears. Tell support the file type, size and error message; do not send private manuscript content.'],
     ['How do I save a story to my library?', 'Sign in, open a story and use its library control to save it. You can find your saved stories in Your library.'],
-    ['Can I publish a story somewhere else too?', 'Yes. Publishing on WordWeft is non-exclusive and you keep ownership of your original work. Read the Terms of Service for the licence needed to host and display your work.'],
+    ['Can I publish a story somewhere else too?', 'Yes. Publishing on WordWeft is non-exclusive and you keep ownership of your original work. Read the Terms of Service for the licence needed to host and display your work.', { href: '/terms', label: 'Read the Terms of Service' }],
     ['How do paragraph comments work?', 'Open the comment control beside a passage to discuss that part of the chapter. Chapter discussions are also available after the story text. Keep comments respectful and mark spoilers.'],
-    ['How do I mark a story as mature?', 'Choose the appropriate age rating and content warnings in your story details before publishing. Mature 18+ and Adult 21+ stories require an eligible writer account. See the Safety & Content Rules for the complete requirements.'],
+    ['How do I mark a story as mature?', 'Choose the appropriate age rating and content warnings in your story details before publishing. Mature 18+ and Adult 21+ stories require an eligible writer account. See the Safety & Content Rules for the complete requirements.', { href: '/safety', label: 'Read the Safety & Content Rules' }],
     ['Can I unpublish a chapter?', 'Use your story’s chapter management controls to change its publication status. Keep your own copy of your manuscript and check the chapter’s status before sharing a link.'],
 ] as const;
 const MESSAGE_LIMIT = 5000;
@@ -141,6 +141,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const submitted = receiptKey ? receipt === 'sent' : localSent;
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     const [referenceCopy, setReferenceCopy] = useState<{ reference: string; success: boolean } | null>(null);
+    const referenceCopyButton = useRef<HTMLButtonElement>(null);
+    const manualReferenceField = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        if (!referenceCopy || referenceCopy.success || referenceCopy.reference !== contactReference) return;
+        if (document.activeElement !== referenceCopyButton.current && document.activeElement !== manualReferenceField.current) return;
+        manualReferenceField.current?.focus();
+        manualReferenceField.current?.select();
+    }, [referenceCopy, contactReference]);
     const copyReference = async (reference: string) => {
         try {
             await navigator.clipboard.writeText(reference);
@@ -264,7 +272,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
                 <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
-                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" aria-label="Search help topics" value={queryComposition ?? query}
+                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" value={queryComposition ?? query}
                     onCompositionStart={event => { composingHelp.current = true; setQueryComposition(event.currentTarget.value); }}
                     onCompositionEnd={event => {
                         if (!composingHelp.current) return;
@@ -280,7 +288,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             {query.trim() && !keywords.length ? <p className="mb-3 text-sm font-medium">Enter a word to search help topics.</p>
                                 : keywords.length > 0 && topics.length > 0 ? <p className="mb-3 text-sm font-medium">{topics.length.toLocaleString()} matching help {topics.length === 1 ? 'topic' : 'topics'}</p> : null}
                         </div>
-                        <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty">
+                        <div className="wv-faq-list">{topics.map(([question, answer, policy]) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-accent underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
                             <div role="status"><h3>No matching help topics</h3><p>Try another word, or get help from WordWeft.</p></div>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
                         </div>}</div>
@@ -299,13 +307,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         onSignIn();
                     }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button">Email support instead</a></div></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1}>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p>{contactReference && <div>
                             <p className="[overflow-wrap:anywhere]">Reference: {contactReference}</p>
-                            <button type="button" className="wv-button mt-2 min-h-11" onClick={() => void copyReference(contactReference)}>Copy reference</button>
+                            <button ref={referenceCopyButton} type="button" className="wv-button mt-2 min-h-11" onClick={() => void copyReference(contactReference)}>Copy reference</button>
                             {referenceCopy?.reference === contactReference && (referenceCopy.success
                                 ? <p role="status">Reference copied.</p>
                                 : <label className="wv-field mt-2">Copy the reference from this field
-                                    <input readOnly value={contactReference} onFocus={event => event.currentTarget.select()} />
+                                    <input ref={manualReferenceField} readOnly value={contactReference} onFocus={event => event.currentTarget.select()} />
                                   </label>)}
                         </div>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' }); setIncludeIncident(false); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                            <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
                                 <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input dir="auto" id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || undefined} aria-describedby={nameError ? 'contact-name-error' : undefined} /></label>{nameError && <p id="contact-name-error" className="wv-error mt-2" role="alert">{nameError}</p>}</div>
@@ -317,7 +326,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
                             {sendErrorText && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
-                            <button type="submit" onClick={event => {
+                            {messageTooLong && <p id="contact-send-length-reason" className="wv-hint">{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, 'message')}</p>}
+                            <button type="submit" aria-describedby={messageTooLong ? 'contact-send-length-reason' : undefined} onClick={event => {
                                 if (isSubmitting) { event.preventDefault(); return; }
                                 const active = document.activeElement;
                                 // Do not send a support message from Enter in another form field.
@@ -327,7 +337,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                     return;
                                 }
                                 keyboardSubmit.current = event.detail === 0;
-                            }} disabled={messageTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">{isSubmitting ? 'Sending this message. You can edit it again if sending fails.' : incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
+                            }} disabled={messageTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button>{isSubmitting && <p className="wv-hint">Sending this message. You can edit it again if sending fails.</p>}
                         </form>}
                     </section>
                 </div>
