@@ -276,7 +276,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 }} aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
             </header>
             <div className="ww-analytics-feedback" aria-live="polite">
-                {isLoading && <p role="status">Gathering your reader signals…</p>}
+                {isLoading && <p role="status">{lastLoadedAt && loadedBookId === selectedBookId
+                    ? 'Showing last loaded statistics while refreshing.' : 'Gathering your reader signals…'}</p>}
                 {storyListState === 'failed' && <p role="alert">The full story list could not load. <button type="button" ref={storyListRetryButton} onClick={event => {
                     storyListFocusRecovery.current = event.detail === 0 && document.activeElement === event.currentTarget ? selectedBookId : null;
                     if (storyListFocusRecovery.current !== null) storyPicker.current?.focus({ preventScroll: true });
