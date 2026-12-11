@@ -331,7 +331,9 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             const available = items.filter(item => item && typeof item.id === 'string' && item.id.trim());
             if (items.length && !available.length) { setEventError(true); return; }
             setEventIncomplete(available.length < items.length);
-            setEvents(available);
+            const uniqueEvents = new Map<string, GenreEvent>();
+            for (const item of available) if (!uniqueEvents.has(item.id)) uniqueEvents.set(item.id, item);
+            setEvents([...uniqueEvents.values()]);
             setEventClock(Date.now());
             setLoadedOpeningScope(openingDirectoryScope);
         })
@@ -367,12 +369,18 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const writtenBooks = useMemo(() => currentUser?.writtenBooks || [], [currentUser?.writtenBooks]);
 
     const matchesEventGenre = (book: Book, event: GenreEvent) =>
-        typeof event.genre === "string" && !!event.genre.trim() && book.genres.some(genre => genre.toLowerCase() === event.genre.trim().toLowerCase());
+        typeof event.genre === "string" && !!event.genre.trim() && book.genres.some(genre => genre.trim().toLowerCase() === event.genre.trim().toLowerCase());
     const matchingPublishedBooks = (event: GenreEvent): Book[] => writtenBooks.filter(book =>
         book.publicationStatus === 'published' && matchesEventGenre(book, event));
     const eligibleBooks = (event: GenreEvent): Book[] => {
         const stories = knownEventStories(event);
-        return stories ? matchingPublishedBooks(event).filter(book => !stories.some(story => story.bookId === book.id)) : [];
+        if (!stories) return [];
+        const listed = new Set(stories.map(story => story.bookId));
+        return matchingPublishedBooks(event).filter(book => {
+            if (listed.has(book.id)) return false;
+            listed.add(book.id);
+            return true;
+        });
     };
 
     const join = async (challengeId: string, keyboardTrigger: HTMLButtonElement | null) => {
@@ -421,7 +429,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             if (updated?.id !== event.id || !knownEventStories(updated)?.some(story => story.bookId === bookId)) {
                 throw new Error('WordWeft couldn’t confirm your submission. Your selected story is still here.');
             }
-            setEvents(previous => previous.map(item => item.id === updated.id ? updated : item));
+            setEvents(previous => previous.map(item => item.id === updated.id ? { ...item, ...updated } : item));
             setSelectedStories(previous => ({ ...previous, [event.id]: '' }));
             setSubmissionReceipts(previous => ({ ...previous, [event.id]: { bookId, title: displayEventStoryTitle(selectedBook.title) } }));
         } catch (submitError) {
@@ -511,13 +519,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
-                        const earlierSubmitted = currentUser && (timing === 'ended' || (open && (eligible.length > 0 || receipt)))
+                        const earlierSubmitted = currentUser && (!open || eligible.length > 0 || receipt)
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
                         return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
-                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{typeof event.prompt === "string" && event.prompt.trim() && <blockquote dir="auto" className="whitespace-pre-line">“{event.prompt}”</blockquote>}<p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{event.description}</p></header>
+                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{typeof event.prompt === "string" && event.prompt.trim() && <blockquote dir="auto" className="whitespace-pre-line">“{event.prompt}”</blockquote>}{typeof event.description === "string" && event.description.trim() && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{event.description}</p>}</header>
                             {!stories && <div className="wv-hint">
                                 <p role="status">{storyRefreshStatus[event.id] === 'checking' ? 'Loading this event’s stories…'
                                     : storyRefreshStatus[event.id] === 'failed' ? 'WordWeft still couldn’t load the stories for this event. Try again.'
@@ -543,11 +551,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 <p id={`event-guest-requirements-${encodeURIComponent(event.id)}`} className="[overflow-wrap:anywhere]">{eventGenre ? <>To submit, you’ll need a published story in <bdi dir="auto">{eventGenre}</bdi>.</> : "You’ll need a published story in the event’s genre to submit."}</p>
                                 <button type="button" onClick={() => onSignInToEvent(event.id)} aria-describedby={`event-title-${encodeURIComponent(event.id)} event-guest-requirements-${encodeURIComponent(event.id)}`} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} aria-hidden="true" /></button>
                             </div> : eligible.length > 0 ? <div>{selectedStory && <p id={`event-submit-destination-${event.id}`} className="mb-2 [overflow-wrap:anywhere]">
-                                Submitting to: <strong><bdi dir="auto">{event.title}</bdi></strong>
-                            </p>}<label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
+                                Submitting to: <strong><bdi dir="auto">{displayTitle}</bdi></strong>
+                            </p>}<label htmlFor={`event-story-${event.id}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${event.id}`} dir="auto" disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
                                 setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }));
                                 setSubmissionErrors(previous => previous[event.id] ? { ...previous, [event.id]: '' } : previous);
-                            }}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} value={book.id}>{choiceLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</option>)}</select><button type="button" disabled={!eligible.some(book => book.id === selectedStories[event.id])} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} aria-describedby={selectedStory ? `event-submit-destination-${event.id}` : undefined} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : submissionErrors[event.id] ? 'Retry submission' : 'Submit story'}</button></div>{selectedStory && <div className="mt-2">
+                            }}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} dir="auto" value={book.id}>{choiceLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</option>)}</select><button type="button" disabled={!eligible.some(book => book.id === selectedStories[event.id])} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} aria-describedby={selectedStory ? `event-submit-destination-${event.id} event-selected-story-${event.id}${submissionErrors[event.id] ? ` event-submission-error-${event.id}` : ""}` : undefined} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : submissionErrors[event.id] ? 'Retry submission' : 'Submit story'}</button></div>{selectedStory && <div className="mt-2">
                                 <p id={`event-selected-story-${event.id}`} className="[overflow-wrap:anywhere]">Selected story: <strong><bdi dir="auto">{choiceLabels.get(selectedStory.id) ?? displayEventStoryTitle(selectedStory.title)}</bdi></strong></p>
                                 <a href={`/book/${encodeURIComponent(selectedStory.id)}`} target="_blank" rel="noopener" aria-describedby={`event-selected-story-${event.id}`} className="wv-button wv-button-plain">Check selected story (opens in a new tab) <ArrowRight size={15} aria-hidden="true" /></a>
                             </div>}</div> : receipt ? null : alreadySubmitted.length > 0 ? <>
@@ -567,7 +575,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 <ul className="mt-2 space-y-1">
                                     {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</bdi><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>
-                            </section>}{submissionErrors[event.id] && <p className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</footer>
+                            </section>}{submissionErrors[event.id] && <p id={`event-submission-error-${event.id}`} className="wv-error mt-3" role="alert">{submissionErrors[event.id]}</p>}</footer>
                         </article>;
                     })}</div>}
                 </section>
