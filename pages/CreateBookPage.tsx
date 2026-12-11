@@ -142,7 +142,15 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     }, [currentUser.id]);
 
     const [showAllTagPreviews, setShowAllTagPreviews] = useState(false);
-    const parsedTags = tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
+    const enteredTags = tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
+    const tagKeys = new Set<string>();
+    const parsedTags = enteredTags.filter(tag => {
+        const key = tag.normalize('NFC');
+        if (tagKeys.has(key)) return false;
+        tagKeys.add(key);
+        return true;
+    });
+    const repeatedTagCount = enteredTags.length - parsedTags.length;
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (isSubmittingRef.current || isCoverUploading) return;
@@ -355,6 +363,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.preventDefault();
                             }} onChange={event => setTags(event.target.value)} placeholder="Homecoming, family, slow burn" />
                             <small id="story-tags-help">Separate tags with commas. Use Save as draft when you’re ready.</small>
+                            {repeatedTagCount > 0 && <p role="status" className="text-sm">{repeatedTagCount.toLocaleString()} repeated {repeatedTagCount === 1 ? 'tag will' : 'tags will'} only be used once.</p>}
                             {parsedTags.length > 0 && <ul id="create-story-tag-preview" aria-label="Tag preview" className="mt-2 flex flex-wrap gap-2">
                                 {(showAllTagPreviews ? parsedTags : parsedTags.slice(0, 8)).map((tag, index) => <li key={index} className="max-w-full rounded-full border border-current px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}
                             </ul>}{parsedTags.length > 8 && <button type="button" aria-expanded={showAllTagPreviews} aria-controls="create-story-tag-preview" onClick={() => setShowAllTagPreviews(value => !value)} className="mt-1 min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{showAllTagPreviews ? 'Show fewer tags' : `Show all ${parsedTags.length.toLocaleString()} tags`}</button>}{!parsedTags.length && selectedGenres.length > 0 && <small>Your selected genres will be used as tags if you leave this blank.</small>}</div>
