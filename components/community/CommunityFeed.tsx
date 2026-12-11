@@ -8,6 +8,7 @@ import { readHistoryState, updateHistoryState } from '../../utils/historyEntrySt
 import { isCurrentHistoryTraversal } from '../../utils/navigation';
 
 const MAX_RESTORED_COMMUNITY_PAGES = 12;
+const readableFeedCursor = (cursor: unknown): string | null => typeof cursor === 'string' && cursor.trim() ? cursor : null;
 const readableFeedItems = (items: CommunityPost[]) => {
   if (!Array.isArray(items)) throw new Error('The conversations in this feed could not be read.');
   const readable = items.filter(post => post && typeof post.id === 'string' && post.id.trim()
@@ -29,6 +30,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const loadedPages = useRef(0);
   const restoration = useRef(isCurrentHistoryTraversal() ? readHistoryState().wordWeftCommunityPages : null);
   const feed = useRef<HTMLDivElement>(null);
+  const emptyHeading = useRef<HTMLHeadingElement>(null);
   const initialRetryGeneration = useRef<number | null>(null);
   const failedPageFocus = useRef<{ trigger: HTMLButtonElement; generation: number } | null>(null);
   useLayoutEffect(() => {
@@ -47,7 +49,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     const target = error
       ? element.querySelector<HTMLElement>(':scope > .community-error > button')
       : element.querySelector<HTMLElement>(':scope > .community-post .community-post-title a, :scope > .community-post .community-warning-gate button, :scope > .community-post .community-post-actions a');
-    target?.focus();
+    (target || emptyHeading.current)?.focus();
   }, [loading, error, posts]);
   const renderedPosts = useRef(posts);
   const [emptyEnd, setEmptyEnd] = useState(false);
@@ -62,7 +64,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     pendingMoreFocus.current = null;
     if (next.generation !== generation.current ||
       (document.activeElement !== next.trigger && document.activeElement !== document.body)) return;
-    if (next.index === null) { endOfFeed.current?.focus(); return; }
+    if (next.index === null) { (endOfFeed.current || emptyHeading.current)?.focus(); return; }
     const card = feed.current?.querySelectorAll<HTMLElement>(':scope > .community-post')[next.index];
     (card?.querySelector<HTMLElement>('.community-post-title a, .community-warning-gate button, .community-post-actions a'))?.focus();
   }, [posts]);
@@ -114,7 +116,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
           const { readable, incomplete } = readableFeedItems(result.items);
           if (incomplete) setIncompleteFeed(true);
           items = mergeById(items, readable);
-          next = result.nextCursor;
+          next = readableFeedCursor(result.nextCursor);
           count++;
         } while (next && !seenCursors.has(next) && count < target);
       } catch (failure) {
@@ -143,21 +145,24 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         const { readable, incomplete } = readableFeedItems(page.items);
         if (incomplete) setIncompleteFeed(true);
         const pageItems = mode === 'saved' ? readable.filter(post => !confirmedRemovals.current.has(post.id)) : readable;
+        const nextCursor = readableFeedCursor(page.nextCursor);
         const previousIds = new Set(renderedPosts.current.map(existing => existing.id));
         const newCount = new Set(pageItems.filter(post => !previousIds.has(post.id)).map(post => post.id)).size;
         const hasNewPosts = newCount > 0;
-        if (!hasNewPosts && page.nextCursor === cursor) {
+        if (!hasNewPosts && nextCursor === cursor) {
           throw new Error('The next page of conversations didn’t load. The conversations already here haven’t changed.');
         }
-        const reachedEnd = !page.nextCursor && !hasNewPosts && renderedPosts.current.length > 0;
+        const repeatedCursor = nextCursor === cursor;
+        const reachedEnd = !nextCursor && !hasNewPosts && renderedPosts.current.length > 0;
         setEmptyEnd(reachedEnd);
         setAddedConversations(newCount);
-        if (keyboardTrigger && (hasNewPosts || reachedEnd)) {
+        const becameEmpty = !nextCursor && !hasNewPosts && renderedPosts.current.length === 0;
+        if (keyboardTrigger && (hasNewPosts || reachedEnd || becameEmpty)) {
           pendingMoreFocus.current = { index: hasNewPosts ? renderedPosts.current.length : null, trigger: keyboardTrigger, generation: current };
         }
         setPosts(previous => mergeById(previous, pageItems));
-        setCursor(page.nextCursor);
-        setError('');
+        setCursor(repeatedCursor ? null : nextCursor);
+        setError(repeatedCursor ? 'WordWeft could not confirm another page. The conversations loaded so far are still here.' : '');
         loadedPages.current++;
         if (journeyKey && requestEntryId && requestEntryId === window.history.state?.wordWeftEntryId &&
             window.location.pathname + window.location.search === entryPath) {
@@ -184,7 +189,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   return <div ref={feed} role="region" aria-label="Community conversations" tabIndex={-1} className="community-feed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-busy={loading || loadingMore}>
     {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
         ? previous.map(item => item.id === updated.id ? updated : item)
-        : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
+        : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
     {incompleteFeed && !loading && <p role="status" className="community-muted mt-4">Some conversations couldn’t be shown.</p>}
     {error && <CommunityError message={error} retryLabel={cursor ? "Retry more conversations" : undefined} retryPending={!!cursor && loadingMore} onRetry={event => {
       if (cursor) {
