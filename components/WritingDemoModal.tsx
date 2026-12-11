@@ -104,7 +104,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                     </div>
                 </div>
                 <footer className="ww-writing-tour-footer">
-                    <span>{step + 1} of {topics.length}</span>
+                    <span>Step {(step + 1).toLocaleString()} of {topics.length.toLocaleString()}</span>
                     <div><button type="button" className="ww-writing-tour-back" disabled={step === 0} onClick={event => {
                         firstStepKeyboardBack.current = step === 1 && event.detail === 0;
                         setStep(value => Math.max(0, value - 1));
