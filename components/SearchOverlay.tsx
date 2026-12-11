@@ -1,3 +1,4 @@
+import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
 import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { useDelayedFlag, usePresence } from '../hooks/usePresence';
@@ -39,7 +40,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const requestGateRef = useRef<ReturnType<typeof createLatestRequestGate> | null>(null);
     if (!requestGateRef.current) requestGateRef.current = createLatestRequestGate();
 
-    const shortQuery = queryDraft === null && query.trim().length === 1;
+    const shortQuery = queryDraft === null && Boolean(query.trim()) && !meetsMinimumSearchLength(query);
     const totalResults = books.length + authors.length;
     const suggestionsPending = isLoading || resultQuery !== query.trim();
     const selectedLabel = !suggestionsPending && selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
@@ -69,7 +70,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     }, []);
 
     const fetchAutocomplete = useCallback(async (q: string) => {
-        if (!isOpen || q.trim().length < 2) {
+        if (!isOpen || !meetsMinimumSearchLength(q)) {
             setBooks([]);
             setAuthors([]);
             setIsLoading(false);
@@ -95,19 +96,19 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         }
     }, [isOpen]);
 
-    useEffect(() => { if (isOpen && query.trim().length >= 2) void fetchAutocomplete(query); }, [isOpen, fetchAutocomplete]);
+    useEffect(() => { if (isOpen && meetsMinimumSearchLength(query)) void fetchAutocomplete(query); }, [isOpen, fetchAutocomplete]);
 
     const updateQuery = (val: string) => {
         setPasteWarning(false);
         requestGateRef.current?.invalidate();
         setQuery(val);
-        if (val.trim().length < 2) { setBooks([]); setAuthors([]); }
+        if (!meetsMinimumSearchLength(val)) { setBooks([]); setAuthors([]); }
         setSearchError('');
-        setIsLoading(val.trim().length >= 2);
+        setIsLoading(meetsMinimumSearchLength(val));
         setSelectedIndex(-1);
         setSelectedByKeyboard(false);
         if (debounceTimer.current) clearTimeout(debounceTimer.current);
-        if (val.trim().length >= 2) debounceTimer.current = setTimeout(() => fetchAutocomplete(val), 250);
+        if (meetsMinimumSearchLength(val)) debounceTimer.current = setTimeout(() => fetchAutocomplete(val), 250);
     };
 
     const navigateToBook = (bookId: string) => {
@@ -121,7 +122,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     };
 
     const navigateToFullSearch = () => {
-        if (!composingQuery.current && query.trim().length >= 2) {
+        if (!composingQuery.current && meetsMinimumSearchLength(query)) {
             onClose();
             navigatePath(`/search?q=${encodeURIComponent(query.trim())}`);
         }
@@ -152,14 +153,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const handleKeyDown = (e: React.KeyboardEvent) => {
         // IME uses Enter and arrows to pick a candidate before text is committed.
         if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) return;
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (suggestionsPending || totalResults === 0)) return;
         if (e.key === 'ArrowDown') {
             e.preventDefault();
-            if (suggestionsPending) return;
             moveKeyboardSelection(Math.min(selectedIndex + 1, totalResults - 1));
         } else if (e.key === 'ArrowUp') {
             e.preventDefault();
-            if (suggestionsPending) return;
             moveKeyboardSelection(Math.max(selectedIndex - 1, -1));
         } else if (e.key === 'Enter') {
             e.preventDefault();
@@ -239,7 +239,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                     <button type="button" onClick={onClose} className="search-overlay-close-btn" aria-label="Close search">
                         <X size={20} aria-hidden="true" />
                     </button>
-                    <button type="submit" className="ww-overlay-submit" disabled={query.trim().length < 2}>Search</button>
+                    <button type="submit" className="ww-overlay-submit" disabled={!meetsMinimumSearchLength(query)}>Search</button>
                 </form>
                 {shortQuery && <p id="quick-query-length" role="status" className="px-4 text-sm text-text-body dark:text-dark-text-body">Enter at least two characters to search.</p>}
                 {pasteWarning && <p id="quick-search-paste-warning" role="status" className="px-4 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Quick Search accepts up to {QUICK_SEARCH_LIMIT} characters.</p>}
@@ -381,14 +381,14 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 )}
 
                 {/* No results */}
-                {query.trim().length >= 2 && !suggestionsPending && !searchError && incompleteSuggestions && <div className="search-overlay-empty">
+                {meetsMinimumSearchLength(query) && !suggestionsPending && !searchError && incompleteSuggestions && <div className="search-overlay-empty">
                     <p role="status">Some quick suggestions couldn’t be shown.</p>
                     <button type="button" className="ww-recovery-action" onClick={event => {
                         if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
                         void fetchAutocomplete(query);
                     }}>Retry suggestions</button>
                 </div>}
-                {query.trim().length >= 2 && !suggestionsPending && !searchError && !incompleteSuggestions && totalResults === 0 && (
+                {meetsMinimumSearchLength(query) && !suggestionsPending && !searchError && !incompleteSuggestions && totalResults === 0 && (
                     <div className="search-overlay-empty">
                         <svg className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                             <circle cx="11" cy="11" r="8" />
