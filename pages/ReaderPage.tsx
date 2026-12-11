@@ -1628,7 +1628,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>}
                     {currentUser && knownOverall && <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>}
                     {currentUser && readingProgress && !knownOverall && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall progress unavailable</p>}
-                    <ul id="reader-contents-chapter-list" className="reader-toc-list">
+                    <span id="reader-contents-keyboard-hint" className="sr-only">On a chapter link, Home and End move to the first or last available chapter in this list.</span>
+                    <ul id="reader-contents-chapter-list" aria-describedby="reader-contents-keyboard-hint" className="reader-toc-list" onKeyDown={event => {
+                        if ((event.key !== 'Home' && event.key !== 'End') || event.altKey || event.ctrlKey || event.shiftKey
+                            || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented
+                            || !(event.target instanceof Element) || !event.target.closest('a[data-contents-chapter-id]')) return;
+                        const links = event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter-id][href]');
+                        const target = event.key === 'Home' ? links[0] : links[links.length - 1];
+                        if (!target) return;
+                        event.preventDefault();
+                        target.focus({ preventScroll: true });
+                        target.scrollIntoView({ block: 'nearest' });
+                    }}>
                         {entries.map(({chapter: chap, index}) => {
                             const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
                             const completed = chap.status === 'published' && chapterProgress >= 90;
