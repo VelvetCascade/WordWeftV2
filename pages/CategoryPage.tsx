@@ -109,6 +109,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [genresStatus, setGenresStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [genreAttempt, setGenreAttempt] = useState(0);
+  const [genresIncomplete, setGenresIncomplete] = useState(false);
   const [genreSearch, setGenreSearch] = useState(journey.genreSearch);
   const [draftGenreSearch, setDraftGenreSearch] = useState('');
   const [libraryQuery, setLibraryQuery] = useState(journey.libraryQuery);
@@ -211,7 +212,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     let active = true;
     api.getGenres().then(value => {
       if (!active) return;
-      setAllGenres(value);
+      const readable = value.filter(genre => typeof genre === 'string' && genre.trim());
+      setAllGenres(readable);
+      setGenresIncomplete(readable.length !== value.length);
       setGenresStatus('ready');
     }).catch(() => { if (active) setGenresStatus('error'); });
     return () => { active = false; };
@@ -219,7 +222,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   useEffect(() => {
     let active = true;
-    api.getGenresRanked().then(value => { if (active) setRankedGenres(value.filter(item => typeof item?.name === "string" && item.name.trim())); }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
+    api.getGenresRanked().then(value => { if (active) setRankedGenres(value.filter(item => typeof item?.name === "string" && item.name.trim() && Number.isSafeInteger(item.bookCount) && item.bookCount >= 0)); }).catch(() => { /* Omit unavailable shortcuts; taxonomy still works. */ });
     return () => { active = false; };
   }, []);
 
@@ -316,7 +319,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   useEffect(() => {
     const target = loadMoreRef.current;
-    if (!target || !hasMore || isLoading || loadMoreFailed) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (!target || !hasMore || isLoading || loadMoreFailed || connection?.saveData === true) return;
     const observer = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting) void loadNextPage();
     }, { rootMargin: '500px 0px' });
@@ -465,7 +469,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
               </button>
             ))}
           </div>
-          {genreFeedback(filteredDraftGenres.length, true)}
+          {genreFeedback(filteredDraftGenres.length, true)}{genresStatus === 'ready' && genresIncomplete && <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Some genres couldn’t be shown.</p>}
           {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong><bdi dir="auto">{draftGenre[0]}</bdi></strong></p>
             <button type="button" className="min-h-11 rounded px-2 text-sm text-accent hover:underline" onClick={event => {
@@ -479,7 +483,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="flex flex-wrap gap-2">{SORT_OPTIONS.map(([value, label]) => <button type="button" key={value} aria-pressed={draftSort === value} onClick={() => setDraftSort(value)} className={`min-h-11 min-w-11 px-3 py-1.5 rounded-full text-sm font-sans font-medium ${draftSort === value ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>{label}</button>)}</div>
         </div>
         {hasDraftFilterChanges && <p id="browse-filters-pending" role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Changes aren’t applied yet. Select Apply Filters to update the stories.</p>}
-        <button type="button" aria-describedby={hasDraftFilterChanges ? 'browse-filters-pending' : undefined} onClick={event => { focusAfterFilterApply.current = event.detail === 0 && document.activeElement === event.currentTarget; setSelectedGenres(draftGenre); setSortOption(draftSort); setIsFilterOpen(false); }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl">Apply Filters</button>
+        <button type="button" aria-describedby={hasDraftFilterChanges ? 'browse-filters-pending' : undefined} onClick={event => {
+            if (hasDraftFilterChanges) {
+              focusAfterFilterApply.current = event.detail === 0 && document.activeElement === event.currentTarget;
+              if (draftGenre[0] !== selectedGenres[0]) setSelectedGenres(draftGenre);
+              if (draftSort !== sortOption) setSortOption(draftSort);
+            }
+            setIsFilterOpen(false);
+          }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl">{hasDraftFilterChanges ? 'Apply Filters' : 'Done'}</button>
       </div>
     </div>
   );
@@ -527,7 +538,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" dir="auto" aria-label="Search genres" aria-keyshortcuts={genreSearch ? 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget.value, false)} onChange={event => changeGenreSearch(event.currentTarget.value, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
               const count = genreCount(item);
               return <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{count !== undefined && <GenreStoryCount count={count} />}</label>;
-            })}{genreFeedback(filteredGenres.length)}</fieldset>
+            })}{genreFeedback(filteredGenres.length)}{genresStatus === 'ready' && genresIncomplete && <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Some genres couldn’t be shown.</p>}</fieldset>
             <fieldset><legend>Sort stories</legend>{SORT_OPTIONS.map(([value,label]) => <label key={value}><input type="radio" name="browse-sort" checked={sortOption === value} onChange={() => setSortOption(value)} />{label}</label>)}</fieldset>
             {selectedGenres.length > 0 && <button type="button" onClick={event => {
               setSelectedGenres([]);
@@ -590,7 +601,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <CatalogPlaceholder view={viewMode} />
         ) : loadError ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-danger/20 bg-white p-8 text-center shadow-soft dark:bg-dark-surface" role="alert">
-            <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich">The library couldn’t be loaded.</h2>
+            <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{selectedGenres[0] ? <>Couldn’t load <bdi dir="auto">{selectedGenres[0]}</bdi> stories.</> : "The library couldn’t be loaded."}</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{loadError}</p>
             <button ref={retryCatalogButton} onClick={event => {
               keyboardCatalogRetry.current = event.detail === 0 ? { filter: selectedGenres[0], sort: sortOption, trigger: event.currentTarget } : null;
@@ -624,9 +635,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         {!isLoading && !loadError && books.length > 0 && (
           <div ref={loadMoreRef} className="flex min-h-28 flex-col items-center justify-center gap-3 py-8" aria-live={loadMoreFailed ? undefined : "polite"}>
-            {loadMoreFailed && <p role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">More stories couldn’t be loaded. Your current results are still here.</p>}
+            {loadMoreFailed && <p id="browse-load-more-error" role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">More stories couldn’t be loaded. Your current results are still here.</p>}
             {hasMore ? (
-              <button type="button" onClick={event => void loadNextPage(event.detail === 0 ? event.currentTarget : undefined)} aria-disabled={isLoadingMore || undefined} aria-busy={isLoadingMore || undefined} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 aria-disabled:opacity-60 aria-disabled:cursor-wait focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 dark:bg-dark-surface">
+              <button type="button" aria-describedby={loadMoreFailed ? "browse-load-more-error" : undefined} onClick={event => void loadNextPage(event.detail === 0 ? event.currentTarget : undefined)} aria-disabled={isLoadingMore || undefined} aria-busy={isLoadingMore || undefined} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 aria-disabled:opacity-60 aria-disabled:cursor-wait focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 dark:bg-dark-surface">
                 {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : 'Load more stories'}
               </button>
             ) : (
