@@ -475,8 +475,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [book, setBook] = useState<Book | null>(null);
     const savedReleaseDate = book?.nextScheduledReleaseAt;
     const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
-    const nextReleaseTime = typeof savedReleaseDate === 'string' ? Date.parse(savedReleaseDate) : NaN;
-    const releaseDateUnavailable = hasReleaseAnnouncement && !Number.isFinite(nextReleaseTime);
+    const releaseValue = typeof savedReleaseDate === 'string' ? savedReleaseDate.trim() : '';
+    const releaseDay = /^\d{4}-\d{2}-\d{2}$/.test(releaseValue) ? new Date(`${releaseValue}T00:00:00Z`) : null;
+    const releaseCalendarDate = releaseDay && Number.isFinite(releaseDay.getTime())
+        && releaseDay.toISOString().slice(0, 10) === releaseValue ? releaseDay : null;
+    const nextReleaseTime = !releaseDay && releaseValue ? Date.parse(releaseValue) : NaN;
+    const releaseDateUnavailable = hasReleaseAnnouncement && !releaseCalendarDate && !Number.isFinite(nextReleaseTime);
     const releaseClock = useReleaseClock(nextReleaseTime);
     const releaseUpcoming = nextReleaseTime > releaseClock;
     const [isLoading, setIsLoading] = useState(true);
@@ -502,7 +506,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (releaseRequest.current !== request) return;
             if (!fresh || fresh.id !== bookId || !Array.isArray(fresh.chapters)) throw new Error('Chapter list unavailable');
             const freshChapters = storyChapterRows(fresh.chapters);
-            if (fresh.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim())) {
+            if (fresh.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim()
+                || (previouslyPublished.has(chapter.id) && !['published', 'scheduled', 'draft'].includes(chapter.status)))) {
                 throw new Error('Chapter list unavailable');
             }
             const newRelease = freshChapters.find(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
@@ -1296,7 +1301,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const firstNewChapter = firstNewChapterIndex >= 0 ? book.chapters[firstNewChapterIndex] : undefined;
     const contentsPreviewLimit = 8;
     const releasedChapterCount = book.chapters.filter(chapter => chapter.status === 'published').length;
-    const releasedChapterLabel = releasedChapterCount === 0 ? 'No released chapters yet' : `${releasedChapterCount.toLocaleString()} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
+    const hasUnknownReleaseStatus = book.chapters.some(chapter => !['published', 'draft', 'scheduled'].includes(chapter.status));
+    const releasedChapterLabel = releasedChapterCount === 0 ? hasUnknownReleaseStatus ? 'No releases confirmed' : 'No released chapters yet' : `${releasedChapterCount.toLocaleString()} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
     const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : openingNeedsSignIn ? 'Sign in to read from the beginning' : 'Read from beginning';
     const resumeChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !isFinished && resumeIndex !== null && resumeChapter?.status === 'published'
@@ -1338,7 +1344,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             : title.includes(chapterQuery) || equivalentNumericTitle;
     });
 
-    const unreleasedChapterMatches = chapterQuery ? matchingChapters.filter(({ chapter }) => chapter.status !== "published").length : 0;
+    const unreleasedChapterMatches = chapterQuery ? matchingChapters.filter(({ chapter }) => chapter.status === 'draft' || chapter.status === 'scheduled').length : 0;
+    const unknownChapterMatches = chapterQuery ? matchingChapters.filter(({ chapter }) => !['published', 'draft', 'scheduled'].includes(chapter.status)).length : 0;
     const hasAvailableChapterMatch = !!chapterQuery && matchingChapters.some(({ chapter }) => chapter.status === 'published');
     const savedChapterHiddenBySearch = showContinueChapter && !!chapterQuery
         && !matchingChapters.some(({ index }) => index === resumeIndex);
@@ -1422,17 +1429,18 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             <div><dt>Likes</dt><dd>{formatMetric(book.likesCount)}</dd></div>
                             <div><dt>Comments</dt><dd>{formatMetric(book.commentCount)}</dd></div>
                         </dl>
-                        <p className="ww-story-publication-meta">{releasedChapterLabel} · {readingStatusLabel}</p>
+                        <p className="ww-story-publication-meta">{releasedChapterLabel} · {readingStatusLabel}{hasUnknownReleaseStatus && ' · Some chapter release statuses are unavailable'}</p>
                         {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{!releaseUpcoming && 'Scheduled for '}<time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>{!releaseUpcoming && ' · This time has passed.'}</strong><small>{releaseUpcoming ? (storyAuthorName ? <>Scheduled by <bdi dir="auto">{storyAuthorName}</bdi></> : 'Scheduled chapter release') : 'You can check whether a new chapter has been released.'}</small></div>}
+                        {releaseCalendarDate && <div className="ww-next-release" role="status"><span>Next chapter announced</span><strong><time dateTime={releaseValue}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time></strong><small>No release time was provided.</small></div>}
                         {releaseDateUnavailable && <div className="ww-next-release" role="status"><span>Scheduled release</span><strong>Release date unavailable.</strong><small>You can still check for a new chapter.</small></div>}
-                        {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || releaseDateUnavailable || currentReleaseCheck) && <div className="mb-4">
+                        {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || releaseCalendarDate || releaseDateUnavailable || currentReleaseCheck) && <div className="mb-4">
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} aria-busy={currentReleaseCheck === 'pending' || undefined} aria-describedby="story-release-check-status" onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
                             <p id="story-release-check-status" className="mt-2 text-sm" role="status">{currentReleaseCheck === 'pending' ? 'Checking the latest chapter list.' : currentReleaseCheck === 'failed' ? 'Couldn’t check for new chapters. Your previous chapter list is still shown.' : currentReleaseCheck === 'new' ? 'The chapter list now includes a new release.' : currentReleaseCheck === 'checked' ? 'Chapter list checked. No new release was found.' : ''}</p>
                             {firstNewChapter && <a className="mt-2 inline-block max-w-full min-h-11 content-center [overflow-wrap:anywhere] font-semibold underline" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(firstNewChapter.id)}`} onClick={event => {
                                 if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 event.preventDefault();
                                 handleReadChapterClick(firstNewChapterIndex);
-                            }}>{!currentUser && firstNewChapter.accessLabel === 'PREVIEW' ? 'Preview new chapter' : !currentUser && firstNewChapter.accessLabel === 'SIGN_IN' ? 'Sign in to read new chapter' : 'Read new chapter'} {(firstNewChapterIndex + 1).toLocaleString()}{firstNewChapter.title?.trim() && <>: <bdi dir="auto">{firstNewChapter.title.trim()}</bdi></>}</a>}
+                            }}>{!currentUser && firstNewChapter.accessLabel === 'PREVIEW' ? 'Preview new chapter' : !currentUser && firstNewChapter.accessLabel === 'SIGN_IN' ? 'Sign in to read new chapter' : firstNewChapter.accessLabel !== undefined && !['FULL', 'PREVIEW', 'SIGN_IN'].includes(firstNewChapter.accessLabel) ? 'Check access to new chapter' : 'Read new chapter'} {(firstNewChapterIndex + 1).toLocaleString()}{firstNewChapter.title?.trim() && <>: <bdi dir="auto">{firstNewChapter.title.trim()}</bdi></>}</a>}
                         </div>}
                         {(book.contentWarnings?.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{book.contentWarnings?.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{book.contentWarnings.map(warning => <li key={warning} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{displayContentWarning(warning)}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}</section>}
                         {!storyIsPrivateDraft && <a href={discussLink(book.id, null, isStoryAuthor)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>}
@@ -1532,7 +1540,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-36 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
                                     {chapterSearch && composingChapterSearch === null && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
-                                <p className={chapterQuery ? 'mt-2 text-sm' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? 'No chapters match that title or number.' : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}</p>
+                                <p className={chapterQuery ? 'mt-2 text-sm [overflow-wrap:anywhere]' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? <>No chapters match <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</> : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}{unknownChapterMatches > 0 && ` · ${unknownChapterMatches.toLocaleString()} with release status unavailable`}</p>
                                 {chapterQuery && matchingChapters.length === 0 && <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                                     chapterSearchRef.current?.focus({ preventScroll: true });
                                     chapterSearchRef.current?.select();
@@ -1552,7 +1560,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 chapters[next]?.focus({ preventScroll: true });
                                 chapters[next]?.scrollIntoView({ block: "nearest" });
                             }}>
-                                {releasedChapterCount === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.{book.chapters.length > 0 && ' Unreleased chapters are shown below.'}</p>}
+                                {releasedChapterCount === 0 && <p className="text-text-body dark:text-dark-text-body">{hasUnknownReleaseStatus
+                                    ? 'No releases could be confirmed. Some chapter release statuses are unavailable.'
+                                    : <>No chapters have been released yet.{book.chapters.length > 0 && ' Unreleased chapters are shown below.'}</>}</p>}
                                 {matchingChapters.map(({ chapter, index: i }) => {
                                     const chapterProgress = chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0;
                                     return (
