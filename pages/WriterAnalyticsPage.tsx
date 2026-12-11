@@ -43,8 +43,11 @@ const EMPTY_ANALYTICS: WriterAnalytics = {
 
 const storyLabelKey = (label: string | undefined) => (label || '').trim().normalize('NFC').toLocaleLowerCase();
 
-const hasStoryList = (stories: unknown): stories is WriterStoryAnalytics[] =>
-    Array.isArray(stories) && stories.every(story => story && typeof story.bookId === 'string' && story.bookId.trim() !== '');
+const readStoryDirectory = (stories: unknown): { items: WriterStoryAnalytics[]; incomplete: boolean } | null => {
+    if (!Array.isArray(stories)) return null;
+    const items = stories.filter(story => story && typeof story.bookId === 'string' && story.bookId.trim() !== '');
+    return stories.length && !items.length ? null : { items, incomplete: items.length !== stories.length };
+};
 
 const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) => {
     const region = React.useRef<HTMLDivElement>(null);
@@ -101,7 +104,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
     const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
     const [storyOptions, setStoryOptions] = useState<WriterStoryAnalytics[]>([]);
-    const [storyListState, setStoryListState] = useState<'idle' | 'loading' | 'failed' | 'ready'>('idle');
+    const [storyListState, setStoryListState] = useState<'idle' | 'loading' | 'failed' | 'partial' | 'ready'>('idle');
     const [storyListAttempt, setStoryListAttempt] = useState(0);
     const storyListReady = storyListState === 'ready';
     const [selectedBookId, setSelectedBookId] = useState(() => new URLSearchParams(window.location.search).get('book') || '');
@@ -128,7 +131,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         if (storyListState === 'loading') return;
         storyListFocusRecovery.current = null;
         if (document.activeElement !== storyPicker.current) return;
-        if (storyListState === 'failed') storyListRetryButton.current?.focus();
+        if (storyListState === 'failed' || storyListState === 'partial') storyListRetryButton.current?.focus();
     }, [selectedBookId, storyListState]);
 
     useEffect(() => {
@@ -144,12 +147,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         setStoryListState('loading');
         api.getWriterAnalytics().then(result => {
             if (!active) return;
-            if (!hasStoryList(result.stories)) {
+            const directory = readStoryDirectory(result.stories);
+            if (!directory) {
                 setStoryListState('failed');
                 return;
             }
-            setStoryOptions(result.stories);
-            setStoryListState('ready');
+            setStoryOptions(directory.items);
+            setStoryListState(directory.incomplete ? 'partial' : 'ready');
         }).catch(() => { if (active) setStoryListState('failed'); });
         return () => { active = false; };
     }, [selectedBookId, refreshKey, storyListAttempt, storyListReady]);
@@ -172,15 +176,16 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 setAnalytics(result);
                 setLoadedBookId(selectedBookId);
                 setLastLoadedAt(new Date().toISOString());
+                const directory = readStoryDirectory(result.stories);
                 if (!selectedBookId) {
-                    if (hasStoryList(result.stories)) {
-                        setStoryOptions(result.stories);
-                        setStoryListState('ready');
+                    if (directory) {
+                        setStoryOptions(directory.items);
+                        setStoryListState(directory.incomplete ? 'partial' : 'ready');
                     } else {
                         setStoryListState('failed');
                     }
-                } else if (hasStoryList(result.stories)) {
-                    setStoryOptions(previous => previous.length ? previous : result.stories);
+                } else if (directory) {
+                    setStoryOptions(previous => previous.length ? previous : directory.items);
                 }
             })
             .catch(failure => {
@@ -317,7 +322,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             <div className="ww-analytics-feedback" aria-live="polite">
                 {isLoading && <p role="status">{lastLoadedAt && loadedBookId === selectedBookId
                     ? 'Showing last loaded statistics while refreshing.' : 'Gathering your reader signals…'}</p>}
-                {storyListState === 'failed' && <p role="alert">The full story list could not load. <button type="button" ref={storyListRetryButton} onClick={event => {
+                {(storyListState === 'failed' || storyListState === 'partial') && <p role="alert">{storyListState === 'partial' ? 'Some stories couldn’t be shown in the story picker.' : 'The full story list could not load.'} <button type="button" ref={storyListRetryButton} onClick={event => {
                     storyListFocusRecovery.current = event.detail === 0 && document.activeElement === event.currentTarget ? selectedBookId : null;
                     if (storyListFocusRecovery.current !== null) storyPicker.current?.focus({ preventScroll: true });
                     setStoryListAttempt(value => value + 1);
