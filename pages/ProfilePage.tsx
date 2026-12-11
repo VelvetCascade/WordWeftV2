@@ -37,7 +37,7 @@ const StatCard: React.FC<{
         <>
             <div>
                 <div className="mb-3 text-accent">{icon}</div>
-                <p className="font-sans text-3xl font-bold tracking-tight text-text-rich dark:text-dark-text-rich">{value}</p>
+                <p className="font-sans text-3xl font-bold tracking-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{value}</p>
             </div>
             <div>
                 <p className="text-sm font-medium text-text-body dark:text-dark-text-body">{label}</p>
@@ -159,13 +159,20 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
         setProfileLoadError('');
         api.getBooksByAuthor(user.id)
             .then(books => {
-                if (active) setWrittenBooks(books);
+                if (!active) return;
+                const readable = [...new Map(books.filter(book => book && typeof book.id === 'string'
+                    && book.id.trim() && book.publicationStatus === 'published').map(book => [book.id, book] as const)).values()];
+                if (!readable.length && hasKnownPublishedWork) {
+                    setProfileLoadError('Your published stories are missing from this list. Try loading them again.');
+                    return;
+                }
+                setWrittenBooks(readable);
             })
             .catch(() => {
                 if (active) setProfileLoadError('Your published stories could not be loaded.');
             }).finally(() => { if (active) setPortfolioLoading(false); });
         return () => { active = false; };
-    }, [user.id, loadAttempt]);
+    }, [user.id, loadAttempt, hasKnownPublishedWork]);
 
     return (
         <div className="account-v2-profile ww-profile-page">
@@ -176,8 +183,8 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     <div className="ww-profile-identity mt-5 flex flex-col items-start gap-8 md:flex-row">
                         <div className="ww-profile-avatar relative shrink-0">
                             <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={user.name} className="h-32 w-32 rounded-3xl border-4 border-white object-cover shadow-lifted dark:border-dark-surface" />
-                            {readerLevel && <div className="absolute -bottom-3 -right-3 rounded-xl bg-white p-1.5 shadow-md dark:bg-dark-surface">
-                                <span className="block rounded-lg bg-[#EAF1ED] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-yellow-900">{readerLevel}</span>
+                            {readerLevel && <div className="absolute -bottom-3 start-0 max-w-36 rounded-xl bg-white p-1.5 shadow-md dark:bg-dark-surface">
+                                <bdi dir="auto" className="block rounded-lg bg-[#EAF1ED] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-yellow-900 [overflow-wrap:anywhere]">{readerLevel}</bdi>
                             </div>}
                         </div>
 
@@ -185,7 +192,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                             <div className="flex flex-col gap-5 md:flex-row md:justify-between">
                                 <div className="min-w-0">
                                     <h1 dir="auto" className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{user.name}</h1>
-                                    <p dir="auto" className="max-w-2xl whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext] text-lg leading-relaxed text-text-body dark:text-dark-text-body">{user.bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
+                                    <p dir="auto" className="max-w-2xl whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext] text-lg leading-relaxed text-text-body dark:text-dark-text-body">{typeof user.bio === 'string' && user.bio.trim() ? user.bio : 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
                                         {joinedDateLabel && joinedMonth && <p>Joined <time dateTime={joinedMonth}>{joinedDateLabel}</time></p>}
                                         {profileLocation && <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">Based in <bdi dir="auto">{profileLocation}</bdi></p>}
@@ -217,21 +224,21 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                 </div>
             </header>
 
-            {profileLoadError && !writingProfile && <div role="alert" className="container mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm text-danger"><span>{profileLoadError}</span><button ref={readerRetryButton} type="button" className="inline-flex min-h-11 items-center rounded-md px-2 font-bold underline focus-visible:outline focus-visible:outline-2" onClick={event => {
+            {profileLoadError && !writingProfile && <div role="alert" className="container mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm text-danger"><span id="your-profile-stories-error">{profileLoadError}</span><button ref={readerRetryButton} type="button" aria-describedby="your-profile-stories-error" className="inline-flex min-h-11 items-center rounded-md px-2 font-bold underline focus-visible:outline focus-visible:outline-2" onClick={event => {
                 readerRetryOwner.current = event.detail === 0 && document.activeElement === event.currentTarget ? user.id : null;
                 if (readerRetryOwner.current !== null) readingHeading.current?.focus();
                 setLoadAttempt(attempt => attempt + 1);
             }}>Retry</button></div>}
 
             <main className="container mx-auto px-4 py-10 sm:px-6">
-                <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading" ref={readingHeading} tabIndex={-1} className="focus-visible:!outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories you choose to share</h2><p>Your reading history and chapter progress stay private. Visitors can see shelves you mark public and, if you turn on public reading statistics, totals like time spent reading.</p></div><a href={`/author/${encodeURIComponent(user.id)}`} className="font-semibold text-accent">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words"><bdi dir="auto">{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi> · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><a href="/library" className="ww-profile-action-link">Open your library</a></div>}<p className="mt-4 text-sm">{user.publicReadingStats === true ? 'Your reading statistics are public.' : user.publicReadingStats === false ? 'Your reading statistics are private.' : 'WordWeft couldn’t confirm whether your reading statistics are public.'} <a href="/edit-profile?section=security" className="text-accent underline">Manage profile visibility</a>.</p></section>
+                <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading" ref={readingHeading} tabIndex={-1} className="focus-visible:!outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories you choose to share</h2><p>Your reading history and chapter progress stay private. Visitors can see shelves you mark public and, if you turn on public reading statistics, totals like time spent reading.</p></div><a href={`/author/${encodeURIComponent(user.id)}`} className="font-semibold text-accent">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words"><bdi dir="auto">{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi> · {countLabel(shelf.books.length, 'story', 'stories')}</h3>{shelf.books.length === 0 && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">This shelf has no published stories to show. <a href="/library" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Manage shelves in Library</a></p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><a href="/library" className="ww-profile-action-link">Open your library</a></div>}<p className="mt-4 text-sm">{user.publicReadingStats === true ? 'Your reading statistics are public.' : user.publicReadingStats === false ? 'Your reading statistics are private.' : 'WordWeft couldn’t confirm whether your reading statistics are public.'} <a href="/edit-profile?section=security" className="text-accent underline">Manage profile visibility</a>.</p></section>
                 {writingProfile && <section aria-labelledby="portfolio-heading">
                     <div className="ww-profile-section-head">
                         <div><span>Written by you</span><h2 id="portfolio-heading" ref={portfolioHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your published work</h2><p>This is the work readers see when they visit your portfolio.</p></div>
                         <a href="/write/book/create" className="ww-profile-action-link"><PlusIcon className="h-4 w-4" /> New story</a>
                     </div>
                     {portfolioLoading ? <p role="status" className="py-8 text-sm">Loading your published work…</p>
-                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p>{profileLoadError}</p><button ref={portfolioRetryButton} type="button" className="min-h-11 font-bold underline" onClick={event => {
+                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p id="your-profile-portfolio-error">{profileLoadError}</p><button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-error" className="min-h-11 font-bold underline" onClick={event => {
                         retryOwner.current = event.detail === 0 && document.activeElement === event.currentTarget ? user.id : null;
                         if (retryOwner.current !== null) portfolioHeading.current?.focus({ preventScroll: true });
                         setPortfolioLoading(true);
