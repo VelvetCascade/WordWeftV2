@@ -52,5 +52,6 @@ export function ReaderStoryBibleDialog({ onClose, isOpen, ...props }: React.Comp
     const ref = useDialog(isOpen, onClose);
     const present = usePresence(isOpen);
     if (!present) return null;
-    return <div className="ww-bible-overlay ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}><div ref={ref} className="ww-bible-panel" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-bible-title"><header><h2 id="reader-bible-title">Story Bible</h2><button type="button" aria-label="Close Story Bible" onClick={onClose}><X size={20}/></button></header><ReaderStoryBible {...props}/></div></div>;
+    const current = props.chapters?.find(chapter => chapter.id === props.chapterId && chapter.status === "published");
+    return <div className="ww-bible-overlay ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}><div ref={ref} className="ww-bible-panel" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-bible-title"><header><h2 id="reader-bible-title">Story Bible</h2><button type="button" aria-label="Close Story Bible" onClick={onClose}><X size={20}/></button></header>{current?.title && <p className="ww-bible-help [overflow-wrap:anywhere]">For chapter: <bdi dir="auto">{current.title}</bdi></p>}<ReaderStoryBible {...props}/></div></div>;
 }
