@@ -1680,12 +1680,15 @@ export const getNotificationStreamUrl = (): string => {
 // --- Search API ---
 
 // Search cards omit unrated stories; normalize decimal strings without making up a rating.
-const normalizeSearchBookDisplay = <T extends { title: string; rating: number }>(book: T) => {
+const normalizeSearchBookDisplay = <T extends { title: string; rating: number; genres: unknown }>(book: T) => {
     const raw: unknown = book.rating;
     const value = typeof raw === 'number' ? raw
         : typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : NaN;
     const title = typeof book.title === 'string' && book.title.trim() ? book.title : 'Untitled story';
-    return { ...book, title, rating: Number.isFinite(value) && value >= 0 && value <= 5 ? value : 0 };
+    const genres = Array.isArray(book.genres)
+        ? book.genres.filter((genre): genre is string => typeof genre === 'string' && !!genre.trim())
+        : [];
+    return { ...book, title, genres, rating: Number.isFinite(value) && value >= 0 && value <= 5 ? value : 0 };
 };
 
 const normalizeSearchAuthorDisplay = <T extends { name: string }>(author: T) => ({
