@@ -35,6 +35,15 @@ import { ReturnNavigation } from '../components/ReturnNavigation';
 const isStoryCounter = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
+const storyChapterRows = (chapters: Book['chapters']): Book['chapters'] => {
+    const seen = new Set<string>();
+    return chapters.filter(chapter => {
+        if (!chapter || typeof chapter.id !== 'string' || !chapter.id.trim() || seen.has(chapter.id)) return false;
+        seen.add(chapter.id);
+        return true;
+    }).map(chapter => typeof chapter.title === 'string' ? chapter : { ...chapter, title: '' });
+};
+
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number; current?: boolean; signedIn: boolean; readingPlaceStatus?: 'checking' | 'ready' | 'unavailable'; likeError?: string; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, signedIn, readingPlaceStatus = 'ready', likeError, onToggleLike, isLikePending, currentChapterLinkRef }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
     const isCompleted = progress >= 90;
@@ -438,14 +447,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             const fresh = await api.getBookById(bookId);
             if (releaseRequest.current !== request) return;
             if (!fresh || fresh.id !== bookId || !Array.isArray(fresh.chapters)) throw new Error('Chapter list unavailable');
-            const newRelease = fresh.chapters.find(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
+            const freshChapters = storyChapterRows(fresh.chapters);
+            const newRelease = freshChapters.find(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
             setBook(previous => {
                 if (previous?.id !== bookId) return previous;
                 const known = new Map(previous.chapters.map(chapter => [chapter.id, chapter]));
                 return {
                     ...previous,
                     nextScheduledReleaseAt: fresh.nextScheduledReleaseAt,
-                    chapters: fresh.chapters.map(chapter => {
+                    chapters: freshChapters.map(chapter => {
                         const same = known.get(chapter.id);
                         return same && same.status === chapter.status ? { ...chapter, likesCount: same.likesCount, isLiked: same.isLiked } : chapter;
                     }),
@@ -850,7 +860,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setLoadError(null);
         api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
-            setBook(fetchedBook);
+            setBook(fetchedBook ? { ...fetchedBook, chapters: storyChapterRows(fetchedBook.chapters) } : null);
             setLoadedBookAccessKey(bookAccessKey);
             if (fetchedBook) {
                 trackEvent('content', 'book_view', fetchedBook.title, undefined, { bookId, authorId: fetchedBook.author?.id, genre: fetchedBook.genres[0] });
@@ -1297,7 +1307,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             </div>
 
             <div className="container mx-auto px-4 sm:px-6 py-12">
-                <nav className="ww-story-breadcrumb max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center" aria-label="Breadcrumb"><a href="/category">Read</a><span>›</span>{book.genres[0] && <><a dir="auto" href={`/genre/${encodeURIComponent(book.genres[0])}`}>{book.genres[0]}</a><span>›</span></>}<span dir="auto">{storyDisplayTitle}</span></nav>
+                <nav className="ww-story-breadcrumb max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center" aria-label="Breadcrumb"><a href="/category">Read</a><span aria-hidden="true">›</span>{book.genres[0] && <><a dir="auto" href={`/genre/${encodeURIComponent(book.genres[0])}`}>{book.genres[0]}</a><span aria-hidden="true">›</span></>}<span dir="auto" aria-current="page">{storyDisplayTitle}</span></nav>
                 <section className="ww-story-hero-v2">
                     <div className="ww-story-art-column">
                         <ResilientImage src={book.coverUrl} alt="" aria-hidden="true" fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
@@ -1455,7 +1465,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 chapters[next]?.focus({ preventScroll: true });
                                 chapters[next]?.scrollIntoView({ block: "nearest" });
                             }}>
-                                {book.chapters.length === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.</p>}
+                                {releasedChapterCount === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.{book.chapters.length > 0 && ' Unreleased chapters are shown below.'}</p>}
                                 {matchingChapters.map(({ chapter, index: i }) => {
                                     const chapterProgress = chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0;
                                     return (
