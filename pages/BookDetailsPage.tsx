@@ -422,7 +422,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
-    const nextReleaseTime = book?.nextScheduledReleaseAt ? Date.parse(book.nextScheduledReleaseAt) : NaN;
+    const savedReleaseDate = book?.nextScheduledReleaseAt;
+    const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
+    const nextReleaseTime = typeof savedReleaseDate === 'string' ? Date.parse(savedReleaseDate) : NaN;
+    const releaseDateUnavailable = hasReleaseAnnouncement && !Number.isFinite(nextReleaseTime);
     const releaseClock = useReleaseClock(nextReleaseTime);
     const releaseUpcoming = nextReleaseTime > releaseClock;
     const [isLoading, setIsLoading] = useState(true);
@@ -1323,7 +1326,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi>{storyDisplayTitle}</bdi></h1>
-                        {storyAuthor?.id && storyAuthorName ? <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(storyAuthor.id)}`}><ResilientImage src={storyAuthor.avatarUrl} alt="" fallbackLabel={storyAuthorName} className="w-11 h-11 rounded-full" /><span><strong><bdi>{storyAuthorName}</bdi></strong><small>Writer</small></span></a>
+                        {storyAuthor?.id && storyAuthorName ? <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(storyAuthor.id)}`}><ResilientImage src={storyAuthor.avatarUrl} alt="" aria-hidden="true" fallbackLabel={storyAuthorName} className="w-11 h-11 rounded-full" /><span><strong><bdi>{storyAuthorName}</bdi></strong><small>Writer</small></span></a>
                             : <div className="ww-story-author-v2"><span><strong>{storyAuthorName || 'Author unavailable'}</strong></span></div>}
                         <div className="ww-story-actions-v2">{guestPreviewHref ? <a className="ww-story-read-action" href={guestPreviewHref} onClick={event => {
                             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -1342,7 +1345,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                         <dl className="ww-story-stats-v2">
                             <div><dt>Reader rating</dt><dd>
-                                {reviewTotal === 0 ? <small>No ratings yet</small> : <>
+                                {reviewTotal === 0 ? <small>{formattedRating ? 'Rating unavailable: the rating and review count don’t match.' : 'No ratings yet'}</small> : <>
                                     {formattedRating ? <><StarIcon className="w-4 h-4" aria-hidden="true" /><span><span aria-hidden="true">{formattedRating} / {(5).toLocaleString()}</span><span className="sr-only">{formattedRating} out of {(5).toLocaleString()}</span></span></> : <small>Rating unavailable</small>}
                                     {reviewTotal !== null && <small>{reviewTotal.toLocaleString()} {reviewTotal === 1 ? 'review' : 'reviews'}</small>}
                                 </>}
@@ -1353,7 +1356,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         </dl>
                         <p className="ww-story-publication-meta">{releasedChapterLabel} · {readingStatusLabel}</p>
                         {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time> : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? (storyAuthorName ? <>Scheduled by <bdi dir="auto">{storyAuthorName}</bdi></> : 'Scheduled chapter release') : 'You can check whether a new chapter has been released.'}</small></div>}
-                        {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || currentReleaseCheck) && <div className="mb-4">
+                        {releaseDateUnavailable && <div className="ww-next-release" role="status"><span>Scheduled release</span><strong>Release date unavailable.</strong><small>You can still check for a new chapter.</small></div>}
+                        {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || releaseDateUnavailable || currentReleaseCheck) && <div className="mb-4">
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} aria-busy={currentReleaseCheck === 'pending' || undefined} aria-describedby="story-release-check-status" onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
                             <p id="story-release-check-status" className="mt-2 text-sm" role="status">{currentReleaseCheck === 'pending' ? 'Checking the latest chapter list.' : currentReleaseCheck === 'failed' ? 'Couldn’t check for new chapters. Your previous chapter list is still shown.' : currentReleaseCheck === 'new' ? 'The chapter list now includes a new release.' : currentReleaseCheck === 'checked' ? 'Chapter list checked. No new release was found.' : ''}</p>
                             {firstNewChapter && <a className="mt-2 inline-block max-w-full min-h-11 content-center [overflow-wrap:anywhere] font-semibold underline" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(firstNewChapter.id)}`} onClick={event => {
