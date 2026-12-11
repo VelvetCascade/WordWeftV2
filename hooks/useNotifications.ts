@@ -87,6 +87,9 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 (Number.isSafeInteger(data.currentPage) && data.currentPage !== pageNum)) {
                 throw new Error('Unexpected notification list format or page number.');
             }
+            const rawHasNext: unknown = data.hasNext;
+            const hasNext = typeof rawHasNext === 'boolean' ? rawHasNext
+                : rawHasNext === 'true' || rawHasNext !== 'false' && Number.isSafeInteger(data.totalPages) && pageNum + 1 < data.totalPages;
             const readableBatch = data.notifications.filter(notice => notice && typeof notice.id === 'string' && notice.id.trim());
             if (data.notifications.length && !readableBatch.length) throw new Error('Notification records are unreadable.');
             const incomplete = readableBatch.length !== data.notifications.length;
@@ -94,7 +97,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             if (append) {
                 const alreadyVisible = new Set(notificationsRef.current.map(notice => notice.id));
                 if (readableBatch.length && readableBatch.every(notice => alreadyVisible.has(notice.id))) {
-                    setOlderNotice(data.hasNext ? 'That page repeated notices already shown. You can keep loading older activity.' : 'No new notices were added. You’ve reached the end of the list.');
+                    setOlderNotice(hasNext ? 'That page repeated notices already shown. You can keep loading older activity.' : 'No new notices were added. You’ve reached the end of the list.');
                 }
                 setNotifications(prev => {
                     const seen = new Set(prev.map(notification => notification.id));
@@ -115,7 +118,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                     ...readableBatch,
                 ]);
             }
-            setHasMore(data.hasNext);
+            setHasMore(hasNext);
             setPage(pageNum);
         } catch (e) {
             if (generation === generationRef.current) {
