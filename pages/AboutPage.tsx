@@ -3,6 +3,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { Footer } from '../components/Footer';
+import { ReturnNavigation } from '../components/ReturnNavigation';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import '../styles/support-v2.css';
 
@@ -13,6 +14,7 @@ export const AboutPage: React.FC = () => {
     return (
         <div className="wv-support">
             <main className="wv-support-shell">
+                <ReturnNavigation />
                 <header className="wv-pagehead">
                     <p className="wv-eyebrow">About WordWeft</p>
                     <h1>A place for stories<br />and the people behind them.</h1>
@@ -45,7 +47,14 @@ export const AboutPage: React.FC = () => {
                     if (window.location.pathname === '/about') updateHistoryState({ wordWeftAboutOriginOpen: event.currentTarget.open });
                 }}>
                     <summary>Why we started WordWeft <ChevronDown size={18} aria-hidden="true" /></summary>
-                    <div><p>We started WordWeft after seeing writers spend years building an audience on platforms where a change in policy or discovery rules could make that audience difficult to reach.</p><p>We want writers to have clear publishing tools, understandable policies and a direct way to build relationships with readers. We also want readers to have a calm place to find stories they enjoy.</p><p>WordWeft is built for readers and writers around the world. We are building it carefully, listening to the people using it and being open about what is available now and what is planned for later.</p></div>
+                    <div><p>We started WordWeft after seeing writers spend years building an audience on platforms where a change in policy or discovery rules could make that audience difficult to reach.</p><p>We want writers to have clear publishing tools, understandable policies and a direct way to build relationships with readers. We also want readers to have a calm place to find stories they enjoy.</p><p>WordWeft is built for readers and writers around the world. We are building it carefully, listening to the people using it and being open about what is available now and what is planned for later.</p><button type="button" className="wv-button" onClick={event => {
+                        const disclosure = event.currentTarget.closest('details');
+                        if (!disclosure) return;
+                        disclosure.open = false;
+                        const summary = disclosure.querySelector('summary');
+                        summary?.focus({ preventScroll: true });
+                        summary?.scrollIntoView({ block: 'nearest' });
+                    }}>Close why we started WordWeft</button></div>
                 </details>
             </main>
             <Footer />
