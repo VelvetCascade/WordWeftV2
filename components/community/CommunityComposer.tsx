@@ -41,13 +41,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const titleLengthId = useId();
   const titlePasteWarningId = useId();
   const titleErrorId = useId();
-  const [titlePasteWarning, setTitlePasteWarning] = useState(false);
+  const [titlePasteWarning, setTitlePasteWarning] = useState(0);
   const bodyLengthId = useId();
   const bodyErrorId = useId();
   const bodyLength = draft.body.trim().length;
   const bodyOverLimit = Math.max(0, bodyLength - 5000);
   const pollOptionsErrorId = useId();
   const [pollPasteWarningIndex, setPollPasteWarningIndex] = useState<number | null>(null);
+  const [pollPasteExcess, setPollPasteExcess] = useState(0);
   const lookupLimitId = useId();
   const attachmentList = useRef<HTMLDivElement>(null);
   const attachmentOptions = () => Array.from(attachmentList.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
@@ -240,17 +241,17 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         <input dir="auto" id={titleInputId} value={draft.title} maxLength={POST_TITLE_LIMIT}
           aria-describedby={[titleLengthId, titlePasteWarning && titlePasteWarningId, errors.title && titleErrorId].filter(Boolean).join(' ')}
           aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'}
-          onChange={event => { setTitlePasteWarning(false); patch({ title: event.target.value }); }}
+          onChange={event => { setTitlePasteWarning(0); patch({ title: event.target.value }); }}
           onPaste={event => {
             const field = event.currentTarget;
             const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
             const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-            const exceeds = field.value.length - selected + pasted.length > POST_TITLE_LIMIT;
-            setTitlePasteWarning(exceeds);
-            if (exceeds) event.preventDefault();
+            const excess = Math.max(0, field.value.length - selected + pasted.length - POST_TITLE_LIMIT);
+            setTitlePasteWarning(excess);
+            if (excess) event.preventDefault();
           }} />
         <small id={titleLengthId}>{draft.title.length.toLocaleString()}/{POST_TITLE_LIMIT.toLocaleString()} characters</small>
-        {titlePasteWarning && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten what you copied or make room in the title first.</small>}
+        {titlePasteWarning > 0 && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten the title by {titlePasteWarning.toLocaleString()} {titlePasteWarning === 1 ? 'character' : 'characters'} to fit.</small>}
         {errors.title && <small id={titleErrorId} className="community-field-error">{errors.title}</small>}
       </div>
       <div className="community-field"><label htmlFor={`${bodyLengthId}-field`}>{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}</label><textarea id={`${bodyLengthId}-field`} dir="auto" className="[unicode-bidi:plaintext]" rows={6} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={errors.body ? bodyLengthId + " " + bodyErrorId : bodyLengthId} /><small id={bodyLengthId} role={bodyOverLimit ? 'status' : undefined}>{bodyLength.toLocaleString()}/{(5000).toLocaleString()} · Plain text{bodyOverLimit ? ` · Shorten your post by ${bodyOverLimit.toLocaleString()} ${bodyOverLimit === 1 ? 'character' : 'characters'} before saving.` : ''}</small>{errors.body && <small id={bodyErrorId} className="community-field-error">{errors.body}</small>}</div>
@@ -260,10 +261,11 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           const field = event.currentTarget;
           const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
           const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-          const overLimit = field.value.length - selected + pasted.length > 100;
-          setPollPasteWarningIndex(overLimit ? index : null);
-          if (overLimit) event.preventDefault();
-        }} />{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. A poll option can have up to 100 characters.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${(index + 1).toLocaleString()}`} onClick={event => {
+          const excess = field.value.length - selected + pasted.length - 100;
+          setPollPasteExcess(Math.max(0, excess));
+          setPollPasteWarningIndex(excess > 0 ? index : null);
+          if (excess > 0) event.preventDefault();
+        }} />{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. Shorten this option by {pollPasteExcess.toLocaleString()} {pollPasteExcess === 1 ? 'character' : 'characters'} to fit.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${(index + 1).toLocaleString()}`} onClick={event => {
         const options = draft.pollOptions!;
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           pollOptionFocus.current = { index: Math.min(index, options.length - 2), trigger: event.currentTarget };
@@ -278,6 +280,16 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       }}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small id={pollOptionsErrorId} className="community-field-error">{errors.pollOptions}</small>}<small role="status" className="community-muted">{draft.pollOptions!.length.toLocaleString()} of {(6).toLocaleString()} options.{draft.pollOptions!.length === 6 ? ' Remove one to add another.' : ''}</small><small>One vote per person. Votes cannot be changed.</small></fieldset>}
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
         <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={attachmentSearch} value={attachmentComposition ?? query}
+          onPaste={event => {
+            const raw = event.clipboardData.getData('text/plain');
+            const pasted = raw.replace(/[\r\n]+/g, ' ');
+            if (pasted === raw) return;
+            event.preventDefault();
+            const input = event.currentTarget;
+            input.setRangeText(pasted, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, 'end');
+            if (composingAttachmentQuery.current) setAttachmentComposition(input.value);
+            else setQuery(input.value);
+          }}
           onCompositionStart={event => { composingAttachmentQuery.current = true; setAttachmentComposition(event.currentTarget.value); }}
           onCompositionEnd={event => {
             if (!composingAttachmentQuery.current) { event.currentTarget.value = query; return; }
@@ -346,8 +358,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         ))}</select></label>}{draft.attachment && draft.chapterId && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{draft.attachment.chapters.find(chapter => chapter.id === draft.chapterId)?.title?.trim() || "Untitled chapter"}</bdi></small>}{errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}
-      <fieldset className="community-warning-options"><legend>Content guidance</legend><p>Marked content stays hidden until a reader chooses to reveal it.</p><div>{Object.entries(WARNING_LABELS).map(([warning, label]) => <label key={warning}><input type="checkbox" checked={draft.contentWarnings?.includes(warning)} onChange={event => patch({ contentWarnings: event.target.checked ? [...draft.contentWarnings!, warning] : draft.contentWarnings?.filter(item => item !== warning) })} />{label}</label>)}</div></fieldset>
-      {error && <p className="community-error" role="alert"><strong>{editing ? "Changes weren’t confirmed." : "Publication wasn’t confirmed."}</strong> {error}</p>}
+      <fieldset className="community-warning-options"><legend>Content guidance</legend><p>A content warning hides the post and its attachment until a reader chooses to reveal them.</p><div>{Object.entries(WARNING_LABELS).map(([warning, label]) => <label key={warning}><input type="checkbox" checked={draft.contentWarnings?.includes(warning)} onChange={event => patch({ contentWarnings: event.target.checked ? [...draft.contentWarnings!, warning] : draft.contentWarnings?.filter(item => item !== warning) })} />{label}</label>)}</div></fieldset>
+      {error && <p className="community-error [overflow-wrap:anywhere]" role="alert"><strong>{editing ? "Changes weren’t confirmed." : "Publication wasn’t confirmed."}</strong><span dir="auto" className="mt-1 block text-start">{error}</span></p>}
       <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
       {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>Not published. {Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
       <p id={audienceId} className="community-publish-audience">{selectedCircle && !draftCircleBlocked ? <>Publishing to <bdi dir="auto">{selectedCircle.name}</bdi> · Visible to the community</> : 'Choose where your conversation belongs before publishing.'}</p>
