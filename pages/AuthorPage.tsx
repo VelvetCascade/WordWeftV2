@@ -359,8 +359,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
     // Aggregate stats from the stories this portfolio actually lists
     const bookStats = useMemo(() => {
-        const totalViews = summarizeStoryCount(listedBooks, 'viewCount');
-        const totalLikes = summarizeStoryCount(listedBooks, 'likesCount');
+        const normalizedMetrics = listedBooks.map(book => ({
+            viewCount: publicReadingNumber(book.viewCount),
+            likesCount: publicReadingNumber(book.likesCount),
+        }));
+        const totalViews = summarizeStoryCount(normalizedMetrics, 'viewCount');
+        const totalLikes = summarizeStoryCount(normalizedMetrics, 'likesCount');
         let chapterCountIncomplete = false;
         const totalChapters = listedBooks.reduce((sum, book) => {
             if (!Array.isArray(book.chapters)) { chapterCountIncomplete = true; return sum; }
@@ -380,7 +384,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         }, 0);
         const totalWords = listedBooks.reduce((sum, b) => sum + (b.chapters?.reduce((ws, c) => ws + (c.wordCount || 0), 0) || 0), 0);
         const { average: avgRating, reviews: totalReviews } = authorRating(listedBooks);
-        const partialRating = listedBooks.some(book => Number.isSafeInteger(book.reviewsCount) && book.reviewsCount > 0
+        const reviewCountIncomplete = listedBooks.some(book =>
+            typeof book.reviewsCount !== 'number' || !Number.isSafeInteger(book.reviewsCount) || book.reviewsCount < 0);
+        const partialRating = reviewCountIncomplete || listedBooks.some(book => Number.isSafeInteger(book.reviewsCount) && book.reviewsCount > 0
             && (!Number.isFinite(book.rating) || book.rating < 1 || book.rating > 5));
         const genres: string[] = [];
         const seenGenres = new Set<string>();
@@ -389,7 +395,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             const key = genre.normalize('NFC').toLowerCase();
             if (genre && !seenGenres.has(key)) { seenGenres.add(key); genres.push(genre); }
         }
-        return { totalViews, totalLikes, totalChapters, chapterCountIncomplete, totalWords, avgRating, totalReviews, partialRating, genres };
+        return { totalViews, totalLikes, totalChapters, chapterCountIncomplete, totalWords, avgRating, totalReviews, reviewCountIncomplete, partialRating, genres };
     }, [listedBooks]);
 
     useEffect(() => {
@@ -457,8 +463,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const joinDate = formatJoinDate(author.joinDate);
     const favoriteGenres = Array.isArray(author.favoriteGenres) ? author.favoriteGenres
         .filter(genre => typeof genre === 'string' && genre.trim())
-        .map(genre => genre.trim())
-        .filter((genre, index, genres) => genres.findIndex(other => other.trim().toLowerCase() === genre.trim().toLowerCase()) === index)
+        .map(genre => genre.trim().normalize('NFC'))
+        .filter((genre, index, genres) => genres.findIndex(other => other.toLowerCase() === genre.toLowerCase()) === index)
         : [];
     const hasFavoriteGenres = favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
@@ -494,8 +500,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         ...shelf,
         incompleteBooks: shelf.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()
             || book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
+        hasStoriesOutsideGuestView: !currentUser && shelf.books.some(book => book?.publicationStatus === 'published' && !isPublicBook(book)),
         books: [...new Map(shelf.books
-            .filter(book => book && typeof book.id === 'string' && book.id.trim() && book.publicationStatus === 'published')
+            .filter(book => book && typeof book.id === 'string' && book.id.trim() && book.publicationStatus === 'published'
+                && (currentUser || isPublicBook(book)))
             .map(book => [book.id, book] as const)).values()],
     }));
     const publicShelfNames = publicShelves.map(shelf => publicShelfLabel(shelf.name));
@@ -542,8 +550,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             />
                             {/* Reader level badge */}
                             {readerLevel && (
-                                <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-white dark:bg-dark-surface px-3 py-1 rounded-full shadow-md border border-gray-100 dark:border-dark-border">
-                                    <span className="text-[10px] font-extrabold text-accent uppercase tracking-widest whitespace-nowrap">
+                                <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-max max-w-[min(10rem,calc(100vw-2rem))] text-center bg-white dark:bg-dark-surface px-3 py-1 rounded-xl shadow-md border border-gray-100 dark:border-dark-border">
+                                    <span className="block text-[10px] font-extrabold text-accent uppercase tracking-widest [overflow-wrap:anywhere]">
                                         <bdi dir="auto">{readerLevel}</bdi>
                                     </span>
                                 </div>
@@ -683,8 +691,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookListIncomplete || bookStats.chapterCountIncomplete ? (bookStats.totalChapters === 1 ? 'Known chapter' : 'Known chapters') : bookStats.totalChapters === 1 ? 'Chapter' : 'Chapters'} />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookListIncomplete || bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookListIncomplete || bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
-                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? `${bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / ${(5).toLocaleString()}` : bookStats.totalReviews > 0 ? 'Rating unavailable' : 'No reviews'} label={(bookListIncomplete || bookStats.partialRating) && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
-                            <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.totalReviews} label={bookListIncomplete ? (bookStats.totalReviews === 1 ? 'Known review' : 'Known reviews') : bookStats.totalReviews === 1 ? 'Review' : 'Reviews'} />
+                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? `${bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / ${(5).toLocaleString()}` : bookStats.totalReviews > 0 || bookStats.reviewCountIncomplete ? 'Rating unavailable' : 'No reviews'} label={(bookListIncomplete || bookStats.partialRating) && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
+                            <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.reviewCountIncomplete && bookStats.totalReviews === 0 ? 'Unavailable' : bookStats.totalReviews} label={bookListIncomplete || bookStats.reviewCountIncomplete ? (bookStats.totalReviews === 1 ? 'Known review' : 'Known reviews') : bookStats.totalReviews === 1 ? 'Review' : 'Reviews'} />
                         </div>
                     )}
                 </div>
@@ -733,7 +741,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     ? shelfRefresh.failed ? 'This shelf still couldn’t load. The rest of the portfolio remains available.' : 'Reloading stories on this shelf…'
                     : shelf.incompleteBooks && shelf.books.length ? 'Some stories on this shelf couldn’t be shown. The available stories are still here.' : 'Stories on this shelf could not be loaded.'}</p>
                 <button type="button" aria-describedby={`${publicShelfHeadingId(shelf.id)}-refresh`} aria-disabled={shelfRefresh?.authorId === authorId && !shelfRefresh.failed || undefined} className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => void refreshPublicShelf(shelf.id, event.currentTarget)}>Retry loading <bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}</button>
-            </div> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{publicShelves.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+            </div> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">{shelf.hasStoriesOutsideGuestView ? 'No stories are available on this shelf in this view.' : 'No stories on this shelf yet.'}</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{publicShelves.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     const link = document.querySelector<HTMLAnchorElement>(`#author-shelf-shortcuts a[href="#${publicShelfHeadingId(shelf.id)}"]`);
                     if (!link) return;
