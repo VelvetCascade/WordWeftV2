@@ -8,12 +8,12 @@ import { knownCommunityBadges } from '../../utils/community';
 import { ResilientImage } from '../ResilientImage';
 import '../../styles/community.css';
 
-export const CommunityModal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; busy?: boolean }> = ({ title, onClose, children, busy = false }) => {
+export const CommunityModal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; busy?: boolean; focusHeading?: boolean }> = ({ title, onClose, children, busy = false, focusHeading = false }) => {
   const titleId = useId();
   const panel = useDialog(true, onClose, !busy);
   return createPortal(<div className="community-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <div ref={panel} tabIndex={-1} className="community-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <header className="community-modal-header"><h2 id={titleId}>{title}</h2><button type="button" className="community-icon-button" disabled={busy} onClick={onClose} aria-label="Close dialog"><X size={20} /></button></header>
+      <header className="community-modal-header"><h2 id={titleId} tabIndex={focusHeading ? -1 : undefined} data-dialog-focus={focusHeading || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{title}</h2><button type="button" className="community-icon-button" disabled={busy} onClick={onClose} aria-label="Close dialog"><X size={20} /></button></header>
       {children}
     </div>
   </div>, document.body);
