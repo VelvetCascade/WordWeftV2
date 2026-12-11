@@ -51,7 +51,7 @@ const STEPS: QuickStartStep[] = [
         id: 'publish-chapter',
         icon: CloudArrowUpIcon,
         title: 'Publish a Chapter',
-        description: 'Open the chapter list, then select Publish beside a draft to review the release before confirming. Opening the list does not publish anything.',
+        description: 'Open the chapter list, then select Review release beside a draft to check the release before confirming. Opening the list does not publish anything.',
         ctaLabel: 'Open chapter list →',
     },
 ];
