@@ -1,6 +1,7 @@
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useDialog } from '../hooks/useDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 
 export type ModalMode = 'detail' | 'exit' | 'power_user';
 
@@ -20,22 +21,38 @@ interface Props {
 
 export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, onOpenFullForm }) => {
     const [text, setText] = useState('');
+    const feedbackInputId = useId();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
     const [sendError, setSendError] = useState('');
-    const dialogRef = useDialog(Boolean(config), onDismiss);
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const feedbackDraft = useRef<HTMLTextAreaElement>(null);
+    const dismissIfIdle = () => {
+        if (isSubmitting) return;
+        if (!submitted && text.trim()) setConfirmDiscard(true);
+        else onDismiss();
+    };
+    const keepEditing = () => {
+        setConfirmDiscard(false);
+        requestAnimationFrame(() => feedbackDraft.current?.focus());
+    };
+    const dialogRef = useDialog(Boolean(config), dismissIfIdle, !isSubmitting);
     const activeConfig = useRef(config);
     const pendingConfig = useRef<ModalConfig | null>(null);
-    const doneTimer = useRef<number | undefined>(undefined);
+    const confirmationText = useRef<HTMLParagraphElement>(null);
     activeConfig.current = config;
 
     useEffect(() => {
         setText('');
         setSendError('');
+        setConfirmDiscard(false);
         setSubmitted(false);
         setIsSubmitting(false);
-        return () => window.clearTimeout(doneTimer.current);
     }, [config]);
+
+    useEffect(() => {
+        if (submitted && !isSubmitting) confirmationText.current?.focus();
+    }, [submitted, isSubmitting]);
 
     if (!config) return null;
 
@@ -49,9 +66,6 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
             await onSubmit(config.feedbackType, data);
             if (activeConfig.current !== config) return;
             setSubmitted(true);
-            doneTimer.current = window.setTimeout(() => {
-                if (activeConfig.current === config) onDismiss();
-            }, 1500);
         } catch {
             if (activeConfig.current === config) setSendError('Your feedback wasn’t sent. Your text is still here. Try again when you’re ready.');
         } finally {
@@ -65,10 +79,10 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
         onOpenFullForm();
     };
 
-    return (
+    return <>
         <div className="ww-feedback-modal fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-label={config.title}>
             {/* Backdrop */}
-            <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={onDismiss} />
+            <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={dismissIfIdle} />
 
             {/* Modal */}
             <div ref={dialogRef} tabIndex={-1} className="ww-feedback-modal-card relative bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-2xl w-full max-w-md overflow-y-auto">
@@ -83,8 +97,9 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                         )}
                     </div>
                     <button
-                        onClick={onDismiss}
-                        className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors p-1"
+                        onClick={dismissIfIdle}
+                        disabled={isSubmitting}
+                        className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md p-1 focus-visible:outline focus-visible:outline-2"
                         aria-label="Close"
                     >
                         <svg className="w-5 h-5" viewBox="0 0 12 12" fill="none">
@@ -102,7 +117,8 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                     <path d="M5 13L9 17L19 7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                                 </svg>
                             </div>
-                            <p className="text-sm text-text-body dark:text-dark-text-body">Thank you for your feedback.</p>
+                            <p ref={confirmationText} tabIndex={-1} className="text-sm text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">Thank you for your feedback.</p>
+                            <button type="button" onClick={onDismiss} className="mt-4 min-h-11 rounded-xl bg-accent px-5 font-semibold text-white focus-visible:outline focus-visible:outline-2">Done</button>
                         </div>
                     ) : config.mode === 'power_user' ? (
                         <div className="space-y-4 pt-2">
@@ -124,7 +140,11 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                         </div>
                     ) : (
                         <div className="space-y-4 pt-2">
+                            <label htmlFor={feedbackInputId} className="block text-sm font-semibold text-text-body dark:text-dark-text-body">Your feedback</label>
                             <textarea
+                                id={feedbackInputId}
+                                ref={feedbackDraft}
+                                dir="auto"
                                 value={text}
                                 readOnly={isSubmitting}
                                 onChange={e => setText(e.target.value)}
@@ -140,15 +160,18 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                             {sendError && <p role="alert" className="text-sm text-danger">{sendError}</p>}
                             <div className="flex gap-3">
                                 <button
-                                    onClick={onDismiss}
+                                    onClick={dismissIfIdle}
+                                    disabled={isSubmitting}
                                     className="flex-1 py-2.5 rounded-xl text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 border border-gray-200 dark:border-dark-border hover:border-gray-300 transition-all"
                                 >
                                     Skip
                                 </button>
                                 <button
                                     onClick={handleSubmit}
-                                    disabled={isSubmitting || !text.trim()}
-                                    className="flex-1 bg-accent text-white font-semibold py-2.5 rounded-xl hover:bg-primary transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500"
+                                    disabled={!text.trim()}
+                                    aria-disabled={isSubmitting || undefined}
+                                    aria-busy={isSubmitting || undefined}
+                                    className="flex-1 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 bg-accent text-white font-semibold py-2.5 rounded-xl hover:bg-primary transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500"
                                 >
                                     {isSubmitting ? 'Sending...' : 'Submit'}
                                 </button>
@@ -158,5 +181,9 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                 </div>
             </div>
         </div>
-    );
+        <ConfirmDialog isOpen={confirmDiscard} title="Discard your feedback draft?"
+            message="Your feedback hasn’t been sent. Keep editing or discard the draft."
+            cancelLabel="Keep editing" confirmLabel="Discard draft" onCancel={keepEditing}
+            onConfirm={() => { setConfirmDiscard(false); onDismiss(); }} />
+    </>;
 };
