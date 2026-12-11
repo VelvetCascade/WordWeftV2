@@ -63,7 +63,14 @@ export async function loadWriterComments(
         if (leftKnown && rightKnown) return b.timestamp - a.timestamp;
         return Number(rightKnown) - Number(leftKnown);
     });
-    return { comments: newestFirst.map(entry => entry.comment), partialFailure };
+    const shown = new Set<string>();
+    const comments = newestFirst.flatMap(({ comment }) => {
+        const key = commentScopeKey(comment, comment.id);
+        if (shown.has(key)) return [];
+        shown.add(key);
+        return [comment];
+    });
+    return { comments, partialFailure };
 }
 
 export type WriterInboxFilter = 'all' | 'new' | 'unanswered' | 'replied';
