@@ -111,7 +111,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const [refreshKey, setRefreshKey] = useState(0);
     const storyPicker = React.useRef<HTMLSelectElement>(null);
     useEffect(() => {
-        if (isLoading || selectedBookId || readHistoryState().wordWeftAnalyticsFocusPicker !== true) return;
+        if (isLoading || readHistoryState().wordWeftAnalyticsFocusPicker !== true) return;
         updateHistoryState({ wordWeftAnalyticsFocusPicker: undefined });
         const active = document.activeElement;
         if (active === document.body || active?.id === "ww-story-statistics-heading") {
@@ -292,7 +292,15 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 </div>
                 <label>
                     Story
-                    <select ref={storyPicker} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Story" value={selectedBookId} onChange={event => { const params = new URLSearchParams(window.location.search); if (event.target.value) params.set('book', event.target.value); else params.delete('book'); navigatePath(`/write/analytics${params.size ? `?${params}` : ''}`); }}>
+                    <select ref={storyPicker} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Story" value={selectedBookId} onChange={event => {
+                        const keyboard = document.activeElement === event.currentTarget && event.currentTarget.matches(':focus-visible');
+                        const params = new URLSearchParams(window.location.search);
+                        if (event.target.value) params.set('book', event.target.value);
+                        else params.delete('book');
+                        const destination = `/write/analytics${params.size ? `?${params}` : ''}`;
+                        navigatePath(destination);
+                        if (keyboard && routePath() === destination) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
+                    }}>
                         <option value="">All stories</option>
                         {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option value={selectedBookId}>Selected story</option>}
                         {storyOptions.map(story => <option key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
