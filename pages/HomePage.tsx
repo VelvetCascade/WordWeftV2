@@ -12,8 +12,8 @@ import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, isPublicBook, publicChapters } from '../seo/metadata.mjs';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
-import { navigatePath } from '../utils/navigation';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
 import { countLabel } from '../utils/profilePresentation';
@@ -47,6 +47,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const requestGateRef = useRef(createLatestRequestGate());
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const returnSuggestion = useRef<{ id: string; kind: 'book' | 'author'; query: string } | null>(null);
+
   const suggestionsRef = useRef<HTMLDivElement>(null);
 
   const hasCurrentResults = !isLoading && !searchError && resultQuery === query.trim();
@@ -164,6 +166,42 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     else if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
   };
 
+  const rememberKeyboardSuggestion = (kind: 'book' | 'author', id: string) => {
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!entryId) return;
+    updateHistoryState({ wordWeftHomeSearchReturn: { entryId, viewerId, kind, id, query } });
+    flushHistoryState();
+  };
+
+  useEffect(() => {
+    if (!isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftHomeSearchReturn;
+    if (!saved || saved.entryId !== state.wordWeftEntryId || saved.viewerId !== viewerId || saved.query !== query ||
+      (saved.kind !== 'book' && saved.kind !== 'author') || typeof saved.id !== 'string') return;
+    const active = document.activeElement;
+    if (active !== document.body && active?.id !== 'main-content' && active !== inputRef.current) return;
+    returnSuggestion.current = saved;
+    setIsFocused(true);
+    void fetchAutocomplete(query);
+    inputRef.current?.focus({ preventScroll: true });
+    inputRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [fetchAutocomplete, viewerId]);
+
+  useEffect(() => {
+    const saved = returnSuggestion.current;
+    if (!saved) return;
+    if (saved.query === query && !hasCurrentResults && !searchError) return;
+    returnSuggestion.current = null;
+    updateHistoryState({ wordWeftHomeSearchReturn: undefined });
+    if (saved.query !== query || !hasCurrentResults || document.activeElement !== inputRef.current) return;
+    const index = saved.kind === 'book'
+      ? books.findIndex(book => book.id === saved.id)
+      : authors.findIndex(author => author.id === saved.id);
+    if (index < 0) return;
+    moveKeyboardSelection(saved.kind === 'book' ? index : index + books.length);
+  }, [authors, books, hasCurrentResults, query, searchError]);
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // IME uses Enter and arrows to pick a candidate before text is committed.
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) return;
@@ -179,8 +217,10 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       e.preventDefault();
       if (selectedIndex >= 0 && selectedIndex < totalResults) {
         if (selectedIndex < books.length) {
+          rememberKeyboardSuggestion("book", books[selectedIndex].id);
           navigateToBook(books[selectedIndex].id);
         } else {
+          rememberKeyboardSuggestion("author", authors[selectedIndex - books.length].id);
           navigateToAuthor(authors[selectedIndex - books.length].id);
         }
       } else {
@@ -283,7 +323,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               }}
               onFocus={() => {
                 setIsFocused(true);
-                if (!isLoading && query.trim().length >= 2 && resultQuery !== query.trim()) updateQuery(query);
+                if (!returnSuggestion.current && !isLoading && query.trim().length >= 2 && resultQuery !== query.trim()) updateQuery(query);
               }}
               onKeyDown={handleKeyDown}
               placeholder="Search for books, users, or genres..."
