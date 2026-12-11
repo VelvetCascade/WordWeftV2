@@ -256,6 +256,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
       if (!Array.isArray(res?.content)) throw new Error("Stories could not be loaded. Please try again.");
+      if (res.page != null && res.page !== 0) throw new Error('The first page of stories didn’t load. Try again for the first results.');
       const firstPage = readableBrowseBooks(res.content);
       if (res.content.length && !firstPage.length) throw new Error('Stories could not be loaded. Please try again.');
       let partial = firstPage.length < res.content.length;
@@ -388,7 +389,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true });
   const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true });
   const genreFeedback = (matchingCount: number, mobile = false) => genresStatus === 'error'
-    ? <div className="my-2" role="status"><p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Genre filters couldn’t be loaded.</p><button className="ww-recovery-action" type="button" onClick={event => {
+    ? <div className="my-2"><p role="status" id={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} className="mb-2 text-sm text-text-body dark:text-dark-text-body">Genre filters couldn’t be loaded.</p><button className="ww-recovery-action" type="button" aria-describedby={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           (mobile ? draftGenreSearchRef.current : sidebarGenreSearchRef.current)?.focus();
         }
@@ -396,7 +397,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       }}>Retry genres</button></div>
     : genresStatus === 'loading'
       ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Loading genres…</p>
-      : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">No genres match.</p> : (mobile ? draftGenreSearch : genreSearch).trim() ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">{matchingCount.toLocaleString()} {matchingCount === 1 ? "matching genre" : "matching genres"}</p> : null;
+      : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" role="status">{(mobile ? draftGenreSearch : genreSearch).trim()
+        ? <>No genres match <bdi dir="auto">“{(mobile ? draftGenreSearch : genreSearch).trim()}”</bdi>.</>
+        : 'No genre filters are available.'}</p> : (mobile ? draftGenreSearch : genreSearch).trim() ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">{matchingCount.toLocaleString()} {matchingCount === 1 ? "matching genre" : "matching genres"}</p> : null;
   const clearGenreButton = (mobile: boolean) => (mobile ? draftGenreSearch : genreSearch) && <button className="ww-recovery-action shrink-0" type="button" aria-label="Clear genre search" onClick={() => {
     if (composingGenreSearch.current === mobile) {
       composingGenreSearch.current = null;
@@ -430,6 +433,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     changeGenreSearch(value, mobile);
   };
   const clearGenreSearchOnEscape = (event: React.KeyboardEvent<HTMLInputElement>, mobile = false) => {
+    if ((event.key === 'ArrowDown' || event.key === 'Enter') && (mobile ? draftGenreSearch : genreSearch).trim()
+        && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+        && composingGenreSearch.current !== mobile && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+      const group = event.currentTarget.closest(mobile ? '#browse-mobile-filters' : 'fieldset');
+      const first = group?.querySelector<HTMLElement>('[data-browse-genre-match]');
+      if (first) { event.preventDefault(); first.focus(); }
+      return;
+    }
     if (event.key !== 'Escape' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (composingGenreSearch.current === mobile || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
       event.stopPropagation();
@@ -466,7 +477,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       <div className="absolute bottom-0 left-0 right-0 ww-catalog-filter-sheet max-h-[85dvh] overflow-y-auto bg-white dark:bg-dark-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={e => e.stopPropagation()} ref={filterRef} tabIndex={-1} id="browse-mobile-filters" role="dialog" aria-modal="true" aria-labelledby="mobile-filter-heading">
         <div className="flex justify-between items-center mb-4">
           <h3 id="mobile-filter-heading" className="font-sans text-xl font-bold dark:text-dark-text-rich">Filters</h3>
-          <button type="button" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 focus-visible:outline focus-visible:outline-2" aria-label="Close filters" onClick={() => setIsFilterOpen(false)}><span className="text-sm font-semibold">Close</span><XMarkIcon className="h-5 w-5 dark:text-dark-text-body" aria-hidden="true" /></button>
+          <button type="button" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 focus-visible:outline focus-visible:outline-2" aria-label={hasDraftFilterChanges ? 'Close without applying filters' : 'Close filters'} onClick={() => setIsFilterOpen(false)}><span className="text-sm font-semibold">{hasDraftFilterChanges ? 'Discard changes' : 'Close'}</span><XMarkIcon className="h-5 w-5 dark:text-dark-text-body" aria-hidden="true" /></button>
         </div>
         <div>
           <h4 className="font-sans font-semibold mb-3 dark:text-dark-text-rich">Genres</h4>
@@ -477,7 +488,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             placeholder="Search genres..."
             aria-label="Search genres"
             data-dialog-focus
-            aria-keyshortcuts={draftGenreSearch ? 'Escape' : undefined}
+            aria-keyshortcuts={draftGenreSearch ? filteredDraftGenres.length ? 'Escape ArrowDown Enter' : 'Escape' : undefined}
             onKeyDown={event => clearGenreSearchOnEscape(event, true)}
             ref={draftGenreSearchRef}
             value={visibleGenreQuery(true)}
@@ -490,7 +501,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
           <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
             {filteredDraftGenres.map(g => (
-              <button type="button" key={g} aria-pressed={draftGenre.includes(g)} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${draftGenre.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
+              <button type="button" key={g} data-browse-genre-match aria-pressed={draftGenre.includes(g)} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${draftGenre.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
                 {g}
               </button>
             ))}
@@ -532,12 +543,35 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           Choose a story. Follow your curiosity.
         </p>
         <div className="ww-library-discovery">
-          <form onSubmit={handleLibrarySearch} className="ww-library-search">
+          <form onSubmit={handleLibrarySearch} className="ww-library-search" role="search" aria-label="Find stories in WordWeft">
             <SearchIcon className="w-5 h-5" />
-            <input ref={librarySearchInput} dir="auto" value={libraryQuery} enterKeyHint="search" aria-invalid={!!librarySearchError || undefined}
+            <input ref={librarySearchInput} type="search" className="[&::-webkit-search-cancel-button]:appearance-none" dir="auto" value={libraryQuery} maxLength={200} enterKeyHint="search"
+              onPaste={event => {
+                const input = event.currentTarget;
+                const raw = event.clipboardData.getData('text/plain');
+                const text = raw.replace(/[\r\n]+/g, ' ');
+                const start = input.selectionStart ?? input.value.length;
+                const end = input.selectionEnd ?? start;
+                if (input.value.length - (end - start) + text.length > 200) {
+                  event.preventDefault();
+                  setLibrarySearchError('Nothing was pasted. Use 200 characters or fewer to search.');
+                } else if (text !== raw) {
+                  event.preventDefault();
+                  input.setRangeText(text, start, end, 'end');
+                  setLibraryQuery(input.value);
+                  setLibrarySearchError('');
+                }
+              }} aria-invalid={!!librarySearchError || undefined}
               onCompositionStart={() => { composingLibrarySearch.current = true; }}
               onCompositionEnd={() => { composingLibrarySearch.current = false; }}
               onKeyDown={event => {
+                if (event.key === 'Escape' && libraryQuery && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+                    && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !composingLibrarySearch.current) {
+                  event.preventDefault();
+                  setLibraryQuery('');
+                  setLibrarySearchError('');
+                  return;
+                }
                 if (event.key !== 'Enter') return;
                 window.clearTimeout(composingLibraryTimer.current);
                 composingLibraryEnter.current = composingLibrarySearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
@@ -561,9 +595,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <div className="v2-browse-layout">
           <aside className="v2-browse-filters" aria-label="Story filters">
-            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" dir="auto" aria-label="Search genres" aria-keyshortcuts={genreSearch ? 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget.value, false)} onChange={event => changeGenreSearch(event.currentTarget.value, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
+            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" dir="auto" aria-label="Search genres" aria-keyshortcuts={genreSearch ? filteredGenres.length ? 'Escape ArrowDown Enter' : 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget.value, false)} onChange={event => changeGenreSearch(event.currentTarget.value, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
               const count = genreCount(item);
-              return <label key={item}><input type="radio" name="browse-genre" checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{count !== undefined && <GenreStoryCount count={count} />}</label>;
+              return <label key={item}><input type="radio" name="browse-genre" data-browse-genre-match checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{count !== undefined && <GenreStoryCount count={count} />}</label>;
             })}{genreFeedback(filteredGenres.length)}{genresStatus === 'ready' && genresIncomplete && <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Some genres couldn’t be shown.</p>}</fieldset>
             <fieldset><legend>Sort stories</legend>{SORT_OPTIONS.map(([value,label]) => <label key={value}><input type="radio" name="browse-sort" checked={sortOption === value} onChange={() => setSortOption(value)} />{label}</label>)}</fieldset>
             {selectedGenres.length > 0 && <button type="button" onClick={event => {
@@ -629,8 +663,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         ) : loadError ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-danger/20 bg-white p-8 text-center shadow-soft dark:bg-dark-surface" role="alert">
             <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{selectedGenres[0] ? <>Couldn’t load <bdi dir="auto">{selectedGenres[0]}</bdi> stories.</> : "The library couldn’t be loaded."}</h2>
-            <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{loadError}</p>
-            <button ref={retryCatalogButton} onClick={event => {
+            <p id="browse-catalog-error" className="mt-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{loadError}</p>
+            <button type="button" aria-describedby="browse-catalog-error" ref={retryCatalogButton} onClick={event => {
               keyboardCatalogRetry.current = event.detail === 0 ? { filter: selectedGenres[0], sort: sortOption, trigger: event.currentTarget } : null;
               if (keyboardCatalogRetry.current && document.activeElement === event.currentTarget) catalogSummary.current?.focus();
               setLoadAttempt(value => value + 1);
