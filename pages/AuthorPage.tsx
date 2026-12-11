@@ -355,6 +355,20 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return { totalViews, totalLikes, totalChapters, totalWords, avgRating, totalReviews, partialRating, genres };
     }, [listedBooks]);
 
+    useEffect(() => {
+        if (!author || author.id !== authorId || isLoading || activeTab !== 'published') return;
+        const fragment = window.location.hash.slice(1);
+        if (!fragment.startsWith('author-shelf-') || fragment === 'author-shelf-shortcuts') return;
+        const frame = requestAnimationFrame(() => {
+            const heading = document.getElementById(fragment);
+            if (!heading || !heading.closest('section[aria-label="Public shelves"]')) return;
+            if (isCurrentHistoryTraversal() || (document.activeElement !== document.body && document.activeElement !== authorResultHeading.current)) return;
+            heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+            heading.focus({ preventScroll: true });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [author?.id, authorId, isLoading, activeTab]);
+
     // --- Loading skeleton ---
     if (isLoading) {
         return (
@@ -420,6 +434,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const publicShelfLabel = (name: unknown) => typeof name === "string" && name.trim() ? name.trim().normalize('NFC') : "Untitled public shelf";
     const publicShelfHeadingId = (id: string) => "author-shelf-" + encodeURIComponent(id);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
+    const readerLevel = typeof publicStats?.readerLevel === 'string' ? publicStats.readerLevel.trim() : '';
     const showReadingActivity = !!publicStats && [publicStats.booksRead, publicStats.totalWordsRead, publicStats.readingTimeMinutes]
         .some(value => typeof value === 'number' && Number.isFinite(value) && value > 0);
     const hasAuthorBio = typeof author.bio === "string" && !!author.bio.trim();
@@ -481,10 +496,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 className="w-36 h-36 rounded-full object-cover ring-4 ring-white dark:ring-dark-surface shadow-lifted transition-transform duration-300 group-hover:scale-105"
                             />
                             {/* Reader level badge */}
-                            {publicStats?.readerLevel && (
+                            {readerLevel && (
                                 <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-white dark:bg-dark-surface px-3 py-1 rounded-full shadow-md border border-gray-100 dark:border-dark-border">
                                     <span className="text-[10px] font-extrabold text-accent uppercase tracking-widest whitespace-nowrap">
-                                        {publicStats.readerLevel}
+                                        <bdi dir="auto">{readerLevel}</bdi>
                                     </span>
                                 </div>
                             )}
@@ -567,7 +582,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 )}
                                 {listedBooks.length > 0 && (
                                     <span className="flex items-center gap-1.5">
-                                        <QuillIcon className="w-4 h-4" /> {countLabel(listedBooks.length, 'story', 'stories')} published
+                                        <QuillIcon className="w-4 h-4" aria-hidden="true" /> {countLabel(listedBooks.length, 'story', 'stories')} {bookListIncomplete ? 'shown' : 'published'}
                                     </span>
                                 )}
                             </div>
@@ -661,6 +676,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         const heading = document.getElementById(publicShelfHeadingId(shelf.id));
                         if (!heading) return;
                         event.preventDefault();
+                        const fragment = `#${heading.id}`;
+                        if (window.location.hash !== fragment) window.location.hash = fragment;
                         heading.focus({ preventScroll: true });
                         heading.scrollIntoView({ block: 'start' });
                     }}><bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}{shelf.booksUnavailable && <small className="block font-normal">Shelf unavailable</small>}</a>)}
@@ -716,8 +733,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <p ref={storiesLoadingStatus} tabIndex={-1} role="status" className="py-8 text-center text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">Loading published stories…</p>
                         ) : booksLoadError ? (
                             <div className="ww-author-stories-error rounded-2xl border border-border px-6 py-8 text-center dark:border-dark-border">
-                                <p role="alert">Couldn’t load published stories by <bdi dir="auto">{authorName}</bdi>{page > 1 ? <> on page {page.toLocaleString()}</> : null}.</p>
-                                <button type="button" ref={retryStoriesButton} onClick={event => {
+                                <p id="author-published-stories-error" role="alert" className="[overflow-wrap:anywhere]">Couldn’t load published stories by <bdi dir="auto">{authorName}</bdi>{page > 1 ? <> on page {page.toLocaleString()}</> : null}.</p>
+                                <button type="button" ref={retryStoriesButton} aria-describedby="author-published-stories-error" onClick={event => {
                                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                         retryStoriesFocus.current = { authorId, trigger: event.currentTarget };
                                     }
@@ -801,7 +818,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 </h3>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{typeof publicStats.readerLevel === 'string' && publicStats.readerLevel.trim() ? publicStats.readerLevel : 'Unavailable'}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{readerLevel ? <bdi dir="auto">{readerLevel}</bdi> : 'Unavailable'}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Reader Level</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
