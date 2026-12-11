@@ -167,13 +167,16 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     const previewShape = cropShape === 'circle' ? 'rounded-full' : 'rounded-xl';
     const previewSource = [value, fallbackUrl].find(url => !!url && !failedPreviewUrls.has(url));
     const selectedPreviewFailed = disclosePreviewFailure && !!value && failedPreviewUrls.has(value);
-    const retrySelectedPreview = () => {
+    const retrySelectedPreview = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!value || !selectedPreviewFailed) return;
         setFailedPreviewUrls(previous => {
             const next = new Set(previous);
             next.delete(value);
             return next;
         });
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            chooseImageButton.current?.focus({ preventScroll: true });
+        }
     };
 
     return (
