@@ -9,6 +9,7 @@ import { storyShareUrl } from '../utils/shareLinks';
 import { chapterPath, publicBookTitle } from '../seo/metadata.mjs';
 
 interface ShareModalProps {
+    dialogId?: string;
     isOpen: boolean;
     onClose: () => void;
     book: Book;
@@ -662,7 +663,7 @@ async function drawQuoteCard(
 // ============================
 
 export const ShareModal: React.FC<ShareModalProps> = ({
-    isOpen, onClose, book, chapter, url,
+    dialogId, isOpen, onClose, book, chapter, url,
     initialTab = 'quick', quoteText, quickShareOnly = false, shareTextOverride,
 }) => {
     const { theme } = useTheme();
@@ -787,7 +788,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                     return;
                 }
             }
-            setCopyError('Your browser could not copy the link. Select the link below to copy it manually.');
+            setCopyError(`Your browser could not copy the link. Select the ${linkLabel.toLowerCase()} to copy it manually.`);
         } finally {
             if (attempt === copyAttempt.current) {
                 copyPendingRef.current = false;
@@ -887,10 +888,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             onClick={onClose}
         >
             <div
-                ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${storyTitle}`}
+                ref={dialogRef} id={dialogId} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${storyTitle}`} aria-describedby={chapter ? `${shareLinkId}-chapter` : undefined}
                 className={`ww-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all ${activeTab === 'story' ? 'ww-share-dialog-poster' : ''}`}
                 onClick={(e) => e.stopPropagation()}
             >
+                {chapter && <p id={`${shareLinkId}-chapter`} className="sr-only">Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>}
                 {/* Header */}
                 <div className="flex justify-between items-center p-6 pb-4 border-b border-gray-200/50 dark:border-dark-border/50">
                     <h3 className="font-sans font-bold text-xl flex items-center gap-2 text-text-rich dark:text-dark-text-rich">
@@ -952,13 +954,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             {typeof navigator !== 'undefined' && navigator.share && (
                                 <button
                                     onClick={handleNativeShare} aria-busy={nativeSharePending || undefined} aria-disabled={nativeSharePending || undefined}
+                                    aria-describedby={nativeShareError ? `${shareLinkId}-device-error` : undefined}
                                     className="w-full py-3.5 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-md flex items-center justify-center gap-2"
                                 >
                                     <ShareIcon className="w-5 h-5" />
                                     {nativeSharePending ? 'Opening share options…' : 'Share via…'}
                                 </button>
                             )}
-                            {nativeShareError && <p role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
+                            {nativeShareError && <p id={`${shareLinkId}-device-error`} role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
 
                             <div className="ww-share-channels grid grid-cols-4 gap-3">
                                 <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
@@ -996,9 +999,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             <div className="flex flex-col gap-2">
                                 <label htmlFor={shareLinkId} className="text-xs font-semibold uppercase tracking-wider text-gray-500">{linkLabel}</label>
                                 <div className="flex gap-2">
-                                    <input id={shareLinkId} ref={pageLinkInput} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                    <input id={shareLinkId} ref={pageLinkInput} dir="ltr" readOnly value={publicUrl} aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
                                     <button
                                         onClick={handleCopyLink} aria-disabled={copyPending || undefined} aria-busy={copyPending || undefined}
+                                        aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined}
                                         aria-label={copyPending ? `Copying ${linkLabel.toLowerCase()}` : copied ? `${linkLabel} copied` : `Copy ${linkLabel.toLowerCase()}`}
                                         className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}
                                     >
@@ -1006,7 +1010,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                     </button>
                                 </div>
                                 <span className={copyPending ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copyPending ? 'Copying link…' : copied ? `${linkLabel} copied` : ''}</span>
-                                {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
+                                {copyError && <p role="alert" id={`${shareLinkId}-copy-error`} className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>
                     )}
