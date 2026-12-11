@@ -1011,8 +1011,23 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const exportDraft = (format: 'html' | 'text' = 'html', snapshot = { title, content }) => {
         const { title, content } = snapshot;
         const html = `<!doctype html><meta charset="utf-8"><title>Manuscript draft</title><h1>${title.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</h1>${content}`;
-        const url = URL.createObjectURL(new Blob([format === 'text' ? `${title}\n\n${manuscriptPlainText(content)}` : html], { type: format === 'text' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8' }));
-        const link = document.createElement('a'); link.href = url; link.download = `${title.trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').slice(0, 70) || 'wordweft-draft'}.${format === 'text' ? 'txt' : 'html'}`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        let url: string | undefined;
+        try {
+            const body = format === 'text' ? `${title}\n\n${manuscriptPlainText(content)}` : html;
+            const objectUrl = URL.createObjectURL(new Blob([body], { type: format === 'text' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8' }));
+            url = objectUrl;
+            const link = document.createElement('a');
+            link.href = objectUrl;
+            const cleanedTitle = title.trim().normalize('NFC').replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '');
+            const filename = Array.from(cleanedTitle).slice(0, 70).join('') || 'wordweft-draft';
+            link.download = `${filename}.${format === 'text' ? 'txt' : 'html'}`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+            setManuscriptNotice('Download requested. Check your browser’s downloads.');
+        } catch {
+            if (url) URL.revokeObjectURL(url);
+            setManuscriptNotice('Couldn’t start the download. Your draft is still here.');
+        }
     };
     const copyManuscript = async () => navigator.clipboard.writeText(`${title}\n\n${manuscriptPlainText(content)}`);
     const copyManuscriptWithFeedback = async (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -1029,7 +1044,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         }
     };
     const sidebarKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
         const next = event.key === 'Home' ? 'details' : event.key === 'End' ? 'notes' : sideTab === 'details' ? 'notes' : 'details';
         setSideTab(next);
@@ -1091,7 +1106,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const chapterMatchCount = manuscriptChapters.filter(matchesChapterSearch).length + Number(newChapterMatches);
     const chapterNavigation = <><span className="ww-studio-eyebrow"><bdi dir="auto">{storyPresentationTitle}</bdi></span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} dir="auto" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={composingChapterQuery ?? chapterSearch}
         onKeyDown={event => {
-            if (event.key !== 'Escape') return;
+            if (event.key !== 'Escape' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
             if (event.nativeEvent.isComposing || composingChapterSearch.current || event.nativeEvent.keyCode === 229) { event.stopPropagation(); return; }
             if (!chapterSearch) return;
             event.preventDefault();
@@ -1114,8 +1129,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const active = item.id === chapterId;
         const busy = saveState === 'saving' || isLoadingContent;
         const hidden = !matchesChapterSearch(item, index);
-        const path = `/write/book/${bookId}/chapter/${item.id}/edit`;
-        const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : (index + 1).toLocaleString()}</span><span>{editorChapterName(item.title, index)}<small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : 'Private draft'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span></>;
+        const path = `/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(item.id)}/edit`;
+        const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : (index + 1).toLocaleString()}</span><span>{editorChapterName(item.title, index)}<small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : item.status === 'draft' ? 'Private draft' : 'Visibility unavailable'}{item.hasUnpublishedChanges ? ' · New edits' : ''}</small></span></>;
         return active || busy
             ? <button type="button" key={item.id} hidden={hidden} disabled={busy} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => setMobilePanel(null)}>{label}</button>
             : <a key={item.id} href={path} hidden={hidden} onClick={event => {
