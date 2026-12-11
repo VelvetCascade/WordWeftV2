@@ -20,7 +20,7 @@ export function notificationCopy(notification: { message?: unknown; metadata?: {
 export function groupNotificationDays<T extends {createdAt: string}>(notifications: T[]): Array<{day: string; items: T[]}> {
     const groups = new Map<string, T[]>();
     const byDate = notifications
-        .map(notification => ({ notification, timestamp: Date.parse(notification.createdAt) }))
+        .map(notification => ({ notification, timestamp: typeof notification.createdAt === 'string' && notification.createdAt.trim() ? Date.parse(notification.createdAt) : NaN }))
         .sort((a, b) => {
             if (Number.isNaN(a.timestamp)) return Number.isNaN(b.timestamp) ? 0 : 1;
             if (Number.isNaN(b.timestamp)) return -1;
