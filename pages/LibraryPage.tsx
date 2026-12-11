@@ -431,9 +431,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
     const allBooks = useMemo(() => {
         const explicitAllShelf = shelves.find(shelf => shelf.id === 'all');
-        if (explicitAllShelf) return [...explicitAllShelf.books];
-        const unique = new Map<string, LibraryBook>();
-        shelves.forEach(shelf => shelf.books.forEach(book => unique.set(book.id, book)));
+        const unique = new Map<string, LibraryBook>(explicitAllShelf?.books.map(book => [book.id, book]) ?? []);
+        shelves.forEach(shelf => shelf.books.forEach(book => {
+            if (!unique.has(book.id)) unique.set(book.id, book);
+        }));
         return Array.from(unique.values());
     }, [shelves]);
 
@@ -721,12 +722,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         setQuery('');
                         bookSearchInputRef.current?.focus();
                     }}><XMarkIcon className="h-4 w-4" aria-hidden="true" /></button>}
-                </div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={loadError ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
+                </div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={progressSortUnavailable ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : isProgressLoading ? "Reading progress (loading…)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
                 {query.trim() && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id)) && <p id="library-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Press Enter to focus the first available matching story.</p>}
                 {activeShelf && customShelves.some(shelf => shelf.id === activeShelf.id) && <p role="status" className="mb-3 text-sm font-medium [overflow-wrap:anywhere]">Viewing: <bdi>{activeShelf.name}</bdi> · {hasKnownShelfVisibility(activeShelf.visibility) ? `${shelfVisibilityName(activeShelf.visibility)} shelf` : 'Visibility unavailable'}</p>}
                 {hasUnknownSortedProgress && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">Stories with unknown overall progress are listed last.</p>}
-                {loadError && <p id="library-progress-sort-status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
-                    {sort === 'progress' ? 'Reading progress is unavailable. Showing Recently added until progress loads.' : 'Sorting by reading progress is currently unavailable.'}
+                {progressSortUnavailable && <p id="library-progress-sort-status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
+                    {isProgressLoading
+                        ? sort === 'progress' ? 'Showing Recently added while we load reading progress.' : 'Sorting by reading progress will be available when it loads.'
+                        : sort === 'progress' ? 'Reading progress is unavailable. Showing Recently added until progress loads.' : 'Sorting by reading progress is currently unavailable.'}
                 </p>}
                 {customShelves.length > 6 && <>
                     <div className="flex flex-wrap items-end gap-2">
@@ -785,7 +788,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         : <a href={`/book/${encodeURIComponent(restartedBook.id)}`}>Story details</a>}
                 </div>}
                 <div className="ww-library-results-content">
-                    {hasSearchQuery && !composingQuery && !isProgressLoading && !loadError && shelfBooks.length === 0 && <p role="status" className="sr-only">
+                    {hasSearchQuery && composingQuery === null && (activeView === 'all' || (!isProgressLoading && !loadError)) && shelfBooks.length === 0 && <p role="status" className="sr-only">
                         {searchMatchesOtherStatuses ? 'No matches in this reading view.' : searchMatchesAllShelves ? 'No matches on this shelf.' : 'No stories match your search.'}
                     </p>}
                     {isProgressLoading && activeView === 'all' && <p role="status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Your saved stories are available while we check your reading place.</p>}
