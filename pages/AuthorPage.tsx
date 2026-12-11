@@ -217,7 +217,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         setAuthor({
             ...author,
             isFollowing: isNowFollowing,
-            followersCount: Math.max(0, (author.followersCount || 0) + (isNowFollowing ? 1 : -1))
+            followersCount: author.followersCount === undefined ? undefined : Math.max(0, author.followersCount + (isNowFollowing ? 1 : -1))
         });
         
         setFollowError('');
@@ -459,15 +459,15 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     onClick={() => setConnectionModalType('followers')}
                                     className="flex items-center gap-2 group max-[480px]:min-w-0 max-[480px]:flex-col max-[480px]:gap-0"
                                 >
-                                    <span className="font-extrabold text-2xl text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors">{(author.followersCount ?? 0).toLocaleString()}</span>
-                                    <span className="text-sm text-gray-500 group-hover:text-accent transition-colors">{(author.followersCount || 0) === 1 ? 'Follower' : 'Followers'}</span>
+                                    <span className={`font-extrabold ${author.followersCount === undefined ? 'text-sm' : 'text-2xl'} text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors`}>{author.followersCount?.toLocaleString() ?? 'Unavailable'}</span>
+                                    <span className="text-sm text-gray-500 group-hover:text-accent transition-colors">{author.followersCount === 1 ? 'Follower' : 'Followers'}</span>
                                 </button>
                                 <div className="w-px h-6 bg-gray-200 dark:bg-dark-border" />
                                 <button 
                                     onClick={() => setConnectionModalType('following')}
                                     className="flex items-center gap-2 group max-[480px]:min-w-0 max-[480px]:flex-col max-[480px]:gap-0"
                                 >
-                                    <span className="font-extrabold text-2xl text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors">{(author.followingCount ?? 0).toLocaleString()}</span>
+                                    <span className={`font-extrabold ${author.followingCount === undefined ? 'text-sm' : 'text-2xl'} text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors`}>{author.followingCount?.toLocaleString() ?? 'Unavailable'}</span>
                                     <span className="text-sm text-gray-500 group-hover:text-accent transition-colors">Following</span>
                                 </button>
                             </div>
