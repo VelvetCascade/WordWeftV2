@@ -279,21 +279,30 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
         <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={attachmentSearch} value={attachmentComposition ?? query}
           onCompositionStart={event => { composingAttachmentQuery.current = true; setAttachmentComposition(event.currentTarget.value); }}
-          onCompositionEnd={event => { composingAttachmentQuery.current = false; setQuery(event.currentTarget.value); setAttachmentComposition(null); }}
+          onCompositionEnd={event => {
+            if (!composingAttachmentQuery.current) { event.currentTarget.value = query; return; }
+            composingAttachmentQuery.current = false; setQuery(event.currentTarget.value); setAttachmentComposition(null);
+          }}
           onChange={event => {
             if (composingAttachmentQuery.current) setAttachmentComposition(event.currentTarget.value);
+            else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query;
             else setQuery(event.currentTarget.value);
           }} aria-keyshortcuts="ArrowDown" aria-invalid={lookupOverLimit > 0 || !!errors.attachment || undefined}
             aria-describedby={[lookupOverLimit > 0 && lookupLimitId, errors.attachment && attachmentErrorId].filter(Boolean).join(' ') || undefined} onKeyDown={event => {
             if (composingAttachmentQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
             // Searching for an optional attachment must never submit the post.
             if (event.key === 'Enter') { event.preventDefault(); return; }
-            if (event.key !== 'ArrowDown') return;
+            if (event.key !== 'ArrowDown' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             const first = attachmentOptions()[0];
             if (first) { event.preventDefault(); first.focus(); }
           }} placeholder="Search stories by title…" /></label>
-        {attachmentComposition === null && query && <button type="button" className="community-text-button !min-h-[44px] !min-w-[44px] rounded underline focus-visible:outline focus-visible:outline-2"
-          aria-label="Clear published story search" onClick={() => { setQuery(''); attachmentSearch.current?.focus({ preventScroll: true }); }}>Clear search</button>}
+        {(attachmentComposition ?? query) && <button type="button" className="community-text-button !min-h-[44px] !min-w-[44px] rounded underline focus-visible:outline focus-visible:outline-2"
+          aria-label="Clear published story search" onClick={() => {
+            composingAttachmentQuery.current = false;
+            setAttachmentComposition(null);
+            setQuery('');
+            attachmentSearch.current?.focus({ preventScroll: true });
+          }}>Clear search</button>}
         {lookupOverLimit > 0 && <p id={lookupLimitId} role="status" className="community-field-error">
           Search is {lookupOverLimit.toLocaleString()} {lookupOverLimit === 1 ? 'character' : 'characters'} over the {lookupLimit.toLocaleString()}-character limit.
         </p>}
