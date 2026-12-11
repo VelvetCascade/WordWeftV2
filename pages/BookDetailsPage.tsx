@@ -156,8 +156,25 @@ const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: strin
 
 class ReviewReplyNotConfirmed extends Error {}
 
-const readableReviewReplies = (value: unknown): NonNullable<Review['replies']> => Array.isArray(value)
-    ? value.filter(reply => reply && typeof reply.id === 'string' && reply.id.trim() && typeof reply.content === 'string') : [];
+const distinctStoryReviews = (reviews: Review[]) => {
+    const seen = new Set<string>();
+    return reviews.filter(review => {
+        if (seen.has(review.id)) return false;
+        seen.add(review.id);
+        return true;
+    });
+};
+
+const isReadableReviewReply = (reply: NonNullable<Review['replies']>[number] | null | undefined) =>
+    Boolean(reply && typeof reply.id === 'string' && reply.id.trim() && typeof reply.content === 'string');
+const readableReviewReplies = (value: unknown): NonNullable<Review['replies']> => {
+    const seen = new Set<string>();
+    return Array.isArray(value) ? value.filter(reply => {
+        if (!isReadableReviewReply(reply) || seen.has(reply.id)) return false;
+        seen.add(reply.id);
+        return true;
+    }) : [];
+};
 
 const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
     <div className="mt-4 space-y-4 pl-4 sm:pl-8 max-[420px]:ps-2 border-l-2 border-gray-100 dark:border-dark-border/50">
@@ -202,7 +219,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const repliesId = React.useId();
     const readableReplies = readableReviewReplies(review.replies);
     const repliesCount = readableReplies.length;
-    const partialReplies = Array.isArray(review.replies) && repliesCount < review.replies.length;
+    const partialReplies = Array.isArray(review.replies) && review.replies.some(reply => !isReadableReviewReply(reply));
     const postedDate = formatReviewDate(review.date, true);
     const [isReplySending, setIsReplySending] = useState(false);
     const [replyError, setReplyError] = useState('');
@@ -709,6 +726,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // Share nudge state
     const [showLibraryNudge, setShowLibraryNudge] = useState(false);
     const [showReviewShareNudge, setShowReviewShareNudge] = useState(false);
+    const [deletedReviewReceipt, setDeletedReviewReceipt] = useState<{bookId: string; reviewerId: string} | null>(null);
     const [updatedReviewReceipt, setUpdatedReviewReceipt] = useState<{ bookId: string; reviewerId: string; reviewId: string } | null>(null);
 
     const currentUserReview = useMemo(() => {
@@ -901,7 +919,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (!Array.isArray(result)) throw new Error('Reviews could not be loaded.');
             const readable = result.filter(review => review && typeof review.id === 'string' && review.id.trim() && typeof review.comment === 'string');
             if (result.length > 0 && readable.length === 0) throw new Error('Reviews could not be loaded.');
-            setAllReviews(readable);
+            setAllReviews(distinctStoryReviews(readable));
             setPartialReviews(readable.length < result.length);
         })
             .catch(error => { if (active) setReviewsError(error instanceof Error ? error.message : 'Reviews could not be loaded.'); })
@@ -1046,9 +1064,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const applyConfirmedReviewList = (reviews: Review[]) => {
-        setAllReviews(reviews);
-        const reviewsCount = reviews.length;
-        const knownRatings = reviews.map(review => review.rating).filter(value => Number.isInteger(value) && value >= 1 && value <= 5);
+        const distinct = distinctStoryReviews(reviews);
+        setAllReviews(distinct);
+        const reviewsCount = distinct.length;
+        const knownRatings = distinct.map(review => review.rating).filter(value => Number.isInteger(value) && value >= 1 && value <= 5);
         const average = knownRatings.length ? knownRatings.reduce((sum, value) => sum + value, 0) / knownRatings.length : 0;
         const rating = Math.round(average * 10) / 10;
         setBook(previous => previous?.id === bookId ? { ...previous, rating, reviewsCount } : previous);
@@ -1078,6 +1097,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             }
             trackEvent('social', 'write_review', book?.title, userRating, { bookId, reviewLength: reviewCharacterCount });
             applyConfirmedReviewList(updatedReviews);
+            setDeletedReviewReceipt(null);
             setIsEditingReview(false);
             setIsReviewComposeOpen(false);
             if (newReview) {
@@ -1106,6 +1126,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 throw new Error('WordWeft didn’t confirm the deletion. Your review may still be visible. Check before trying again.');
             }
             applyConfirmedReviewList(updatedReviews);
+            setDeletedReviewReceipt({ bookId, reviewerId: currentUser.id });
             setUserRating(0);
             setUserComment('');
             setConfirmation(null);
@@ -1527,6 +1548,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     {activeTab === 'Reviews' && (
                         <section className="animate-fade-in" aria-busy={reviewsLoading}>
                             <h3 ref={reviewRecoveryHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Community Reviews</h3>
+                            {deletedReviewReceipt?.bookId === bookId && deletedReviewReceipt.reviewerId === currentUser?.id && !currentUserReview && <p role="status" className="mb-4 font-medium">Your review was deleted.</p>}
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" ref={reviewRetryButton} className="v2-button secondary" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) {
@@ -1534,7 +1556,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 }
                                 setReviewsAttempt(value => value + 1);
                             }}>Retry reviews</button></div>}
-                            {!reviewsLoading && !reviewsError && partialReviews && <p role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">Some reviews couldn’t be shown.</p>}
+                            {!reviewsLoading && !reviewsError && partialReviews && <div className="ww-section-retry">
+                                <p role="status">Some reviews couldn’t be shown.</p><button type="button" ref={reviewRetryButton} className="v2-button secondary min-h-11" onClick={event => {
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                        keyboardReviewRetry.current = { bookId, viewerId: storyViewerId, trigger: event.currentTarget };
+                                    }
+                                    setReviewsAttempt(value => value + 1);
+                                }}>Retry missing reviews</button>
+                            </div>}
                             {!reviewsLoading && !reviewsError && allReviews.length === 0 && (
                                 <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">No reviews yet. Be the first to share what you thought of this story.</p>
                             )}
@@ -1547,7 +1576,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             <summary>{readable.length.toLocaleString()} {readable.length === 1 ? 'reply' : 'replies'} to your review</summary>
                                             <ReviewReplies replies={readable} />
                                         </details>}
-                                        {readable.length < currentUserReview.replies.length && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Some replies to your review couldn’t be shown.</p>}</>;
+                                        {currentUserReview.replies.some(reply => !isReadableReviewReply(reply)) && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Some replies to your review couldn’t be shown.</p>}</>;
                                     })()}
                                 </div> : <div><p>What stayed with you?</p><button onClick={event => openReviewComposer(false, event.currentTarget)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
                             </div>}
