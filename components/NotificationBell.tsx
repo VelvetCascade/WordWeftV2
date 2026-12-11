@@ -26,11 +26,11 @@ const getTimeAgo = (date: Date): string => {
     if (recordedTime) return recordedTime;
     const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
     if (minutes < 1) return 'Just now';
-    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 60) return `${minutes.toLocaleString()}m ago`;
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h ago`;
+    if (hours < 24) return `${hours.toLocaleString()}h ago`;
     const days = Math.floor(hours / 24);
-    return days < 7 ? `${days}d ago` : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    return days < 7 ? `${days.toLocaleString()}d ago` : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
 const NoticeTime = ({ value }: { value: string }) => {
@@ -45,7 +45,10 @@ const getNotificationTarget = (notification: AppNotification): Page | null => {
     const entityId = notificationEntityId(notification.entityId);
     if (communityTarget) return communityTarget;
     switch (notification.type) {
-        case 'NEW_FOLLOWER': return entityId ? { name: 'author', authorId: entityId } : null;
+        case 'NEW_FOLLOWER': {
+            const authorId = entityId || notificationEntityId(notification.actorId);
+            return authorId ? { name: 'author', authorId } : null;
+        }
         case 'NEW_COMMENT':
         case 'COMMENT_REPLY':
         case 'AUTHOR_NEW_CHAPTER': {
@@ -55,13 +58,16 @@ const getNotificationTarget = (notification: AppNotification): Page | null => {
             return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
         }
         case 'AUTHOR_NEW_STORY':
-        case 'BOOK_UPDATE': return entityId ? { name: 'book-details', bookId: entityId } : null;
+        case 'BOOK_UPDATE': {
+            const storyId = entityId || notificationEntityId(notification.metadata?.bookId);
+            return storyId ? { name: 'book-details', bookId: storyId } : null;
+        }
         default: return null;
     }
 };
 
 const readNotificationHref = (notification: AppNotification, target: Page | null): string | undefined => {
-    if (!notification.read || !target) return;
+    if (!target) return;
     if (target.name === 'author' && target.authorId) return `/author/${encodeURIComponent(target.authorId)}`;
     if (target.name === 'community-post' && target.postId) return `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`;
     if (target.name === 'reader' && target.bookId && target.chapterId) {
@@ -207,7 +213,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                     } else onNavigate(target);
                                 }
                             } : undefined}>
-                                {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" fallbackLabel={copy.actor || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
+                                {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" aria-hidden="true" fallbackLabel={copy.actor || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
                                 <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} />{!notification.read && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
                                 {!notification.read && <span className="v2-notification-unread" aria-hidden="true" />}
                             </Row>;
