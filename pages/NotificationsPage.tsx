@@ -43,7 +43,7 @@ const FILTER_TABS = [
 
 // Match width variants while keeping meaningful accents outside Latin lettering.
 const normalizeNotificationSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase().normalize('NFD')
-    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ');
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ').replace(/[‘’]/g, "'");
 
 const restoreNotificationView = (userId: string | undefined) => {
     const saved = userId ? readHistoryState().wordWeftNotificationView : null;
@@ -448,15 +448,24 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             else setSearchQuery(event.currentTarget.value);
                         }}
                         onKeyDown={event => {
-                            if (event.key !== 'Escape' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !searchQuery || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-                            event.preventDefault();
-                            event.stopPropagation();
-                            setSearchQuery('');
+                            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !searchQuery || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                            if (event.key === 'Enter') {
+                                if (!normalizedSearch || !filtered.length) return;
+                                const firstResult = notificationsMain.current?.querySelector<HTMLElement>('#notification-filter-results .ww-notification-row');
+                                if (!firstResult) return;
+                                event.preventDefault();
+                                firstResult.focus();
+                            }
+                            if (event.key === 'Escape') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setSearchQuery('');
+                            }
                         }}
-                        aria-keyshortcuts={searchQuery ? 'Escape' : undefined}
+                        aria-keyshortcuts={searchQuery ? normalizedSearch && filtered.length ? 'Escape Enter' : 'Escape' : undefined}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
-                        aria-describedby={hasMore ? "notification-search-loaded-help" : undefined}
+                        aria-describedby={[hasMore && 'notification-search-loaded-help', normalizedSearch && filtered.length > 0 && 'notification-search-keyboard-help'].filter(Boolean).join(' ') || undefined}
                         ref={notificationSearch}
                         className="min-w-0 flex-1 px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
                     />
@@ -467,6 +476,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 </div>
                 {hasMore && <p id="notification-search-loaded-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Search checks the notifications loaded here. Load older activity from All to search further back.</p>}
 
+                {normalizedSearch && filtered.length > 0 && <p id="notification-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Press Enter in search to go to the first match.</p>}
                 </div>
                 <div id="notification-filter-results" role="tabpanel" aria-labelledby={`notification-filter-${activeFilter}`} className="min-w-0">
                 {normalizedSearch && !isLoading && (!error || retrySingleRead || retryAllRead) && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
@@ -516,8 +526,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             const target = getNotificationTarget(n);
                             const copy = notificationCopy(n);
                             const bookTitle = typeof n.metadata?.bookTitle === 'string' ? n.metadata.bookTitle.trim() : '';
+                            const commentId = notificationEntityId(n.metadata?.commentId);
                             const discussionHref = target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)
-                                ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}` : undefined;
+                                ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${commentId ? `&comment=${encodeURIComponent(commentId)}` : ''}` : undefined;
                             const notificationHref = target?.name === 'author' && target.authorId ? `/author/${encodeURIComponent(target.authorId)}`
                                 : target?.name === 'community-post' && target.postId ? `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`
                                 : discussionHref ? discussionHref
