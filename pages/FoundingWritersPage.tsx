@@ -106,12 +106,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const synopsisLimit = 1000;
   const synopsisTooLong = form.storyDescription.length > synopsisLimit;
   const applicantEmailRef = useRef<HTMLInputElement>(null);
+  const publicProfileRef = useRef<HTMLInputElement>(null);
+  const [publicProfileValid, setPublicProfileValid] = useState(true);
+  React.useLayoutEffect(() => {
+    setPublicProfileValid(publicProfileRef.current?.validity.valid !== false);
+  }, [form.instagramProfileUrl]);
   const [applicantEmailValid, setApplicantEmailValid] = useState(false);
   React.useLayoutEffect(() => {
     setApplicantEmailValid(applicantEmailRef.current?.validity.valid === true);
   }, [form.email, currentUser?.id]);
   const completedSections = [
-    !!(form.fullName.trim() && applicantEmailValid && form.country.trim()),
+    !!(form.fullName.trim() && applicantEmailValid && publicProfileValid && form.country.trim()),
     !!(form.genre && form.storyTitle.trim() && form.storyDescription.trim() && !synopsisTooLong),
     !!(chapterFileConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
@@ -342,7 +347,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                 <h3 ref={receiptHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Application received</h3>
                 <p>We’ll review it and normally respond within 3–4 business days using the email address you provided.</p>
                 <div className="fw-success-actions">
-                  <a className="fw-primary-button" href="/auth?view=signup">Create a WordWeft account</a>
+                  {!currentUser && <a className="fw-primary-button" href="/auth?view=signup">Create a WordWeft account</a>}
                   <a className="fw-secondary-button" href="/">Return to WordWeft</a>
                 </div>
               </div>
@@ -357,7 +362,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     <label className="fw-field">Pen name <small>Optional</small><input dir="auto" maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
                     <label className="fw-field">Email address <b>*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
                     <label className="fw-field">Country <b>*</b><input dir="auto" {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
-                    <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input type="url" maxLength={500} placeholder="https://"
+                    <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input ref={publicProfileRef} type="url" maxLength={500} placeholder="https://"
                       aria-invalid={profileLinkInvalid || undefined} aria-describedby={profileLinkInvalid ? 'fw-public-profile-error' : undefined}
                       value={form.instagramProfileUrl}
                       onBlur={event => setProfileLinkInvalid(event.currentTarget.validity.typeMismatch)}
@@ -375,7 +380,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <legend>Story information</legend>
                   <div className="fw-field-grid">
                     <label className="fw-field">Primary genre <b>*</b><select required value={form.genre} onChange={event => setField('genre', event.target.value)}><option value="">Choose a genre</option>{genres.map(genre => <option key={genre}>{genre}</option>)}</select></label>
-                    <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} required maxLength={STORY_TITLE_LIMIT}
+                    <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} dir="auto" required maxLength={STORY_TITLE_LIMIT}
                       aria-describedby={['fw-story-title-length', storyTitlePasteBlocked ? 'fw-story-title-paste' : '', blankField === 'storyTitle' ? 'fw-storyTitle-blank' : ''].filter(Boolean).join(' ')}
                       value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)}
                       onPaste={event => {
@@ -415,8 +420,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                       <div className="fw-confirmations"><label><input id="fw-confirm-chapter-file" required type="checkbox" checked={chapterFileConfirmed} disabled={!chapterFile} aria-describedby={!chapterFile ? 'fw-upload-help' : undefined} onChange={event => changeChapterConfirmation(event.target.checked ? chapterFile : null)} /><span>{chapterFile ? 'I confirm that this file contains at least three chapters.' : 'Choose a file, then confirm it contains at least three chapters.'}</span></label></div>
                     </div>
                     <label className="fw-field fw-field-wide">Where do you currently publish? <small>Optional</small><input dir="auto" maxLength={300} placeholder="Platform, publication or website" value={form.existingPublishingPlatform} onChange={event => setField('existingPublishingPlatform', event.target.value)} /></label>
-                    <label className="fw-field">Chapters already drafted <b>*</b><input required type="number" min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => setField('draftedChapterCount', event.target.value)} /></label>
-                    <label className="fw-field">Estimated total chapters <b>*</b><input id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={showChapterPlanError || undefined} aria-describedby={showChapterPlanError ? 'fw-planned-count-error' : undefined} onChange={event => setField('plannedChapterCount', event.target.value)} />{showChapterPlanError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role={plannedChapterCountError ? "alert" : undefined}>Estimated total chapters must include the chapters you have already drafted.</span>}</label>
+                    <label className="fw-field">Chapters already drafted <b>*</b><input required type="number" aria-describedby="fw-count-range" min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => setField('draftedChapterCount', event.target.value)} /></label>
+                    <label className="fw-field">Estimated total chapters <b>*</b><input id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={showChapterPlanError || undefined} aria-describedby={showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onChange={event => setField('plannedChapterCount', event.target.value)} />{showChapterPlanError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role={plannedChapterCountError ? "alert" : undefined}>Estimated total chapters must include the chapters you have already drafted.</span>}</label>
+                    <p id="fw-count-range" className="fw-field-wide text-sm">Use a whole number from 3 to 10,000 in each chapter count.</p>
                     <label className="fw-field fw-field-wide">Expected time to complete the story <b>*</b><select required value={form.expectedCompletionPeriod} onChange={event => setField('expectedCompletionPeriod', event.target.value as FoundingWriterCompletionPeriod)}><option value="">Choose a timeframe</option>{completionPeriods.map(period => <option value={period.value} key={period.value}>{period.label}</option>)}</select></label>
                   </div>
                 </fieldset>
@@ -428,7 +434,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                       <label key={field} className={form[field] ? 'is-checked' : ''}><input required type="checkbox" checked={form[field]} onChange={event => setField(field, event.target.checked)} /><span>{label}</span></label>
                     ))}
                     <label className={form.termsConfirmed ? 'is-checked' : ''}><input required type="checkbox" checked={form.termsConfirmed} onChange={event => setField('termsConfirmed', event.target.checked)} /><span>I agree to the WordWeft Terms of Service, Privacy Policy and Safety &amp; Content Rules.</span></label>
-                    <nav aria-label="Application policies" className="ml-7 flex flex-wrap gap-x-4 gap-y-1">
+                    <p id="fw-policy-new-tab" className="ml-7 text-sm">Policy links open in a new tab. Your application stays here.</p>
+                    <nav aria-label="Application policies" aria-describedby="fw-policy-new-tab" className="ml-7 flex flex-wrap gap-x-4 gap-y-1">
                       {[['/terms', 'Terms of Service'], ['/privacy', 'Privacy Policy'], ['/safety', 'Safety & Content Rules']].map(([href, name]) => (
                         <a key={href} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-sm text-xs font-semibold text-text-body focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body">{name}</a>
                       ))}
