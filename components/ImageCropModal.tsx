@@ -228,7 +228,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     };
 
     const nudgeCrop = (event: React.KeyboardEvent<HTMLDivElement>) => {
-        if ((event.key === 'PageUp' || event.key === 'PageDown') && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === 'PageUp' || event.key === 'PageDown') {
             event.preventDefault();
             const delta = (event.key === 'PageUp' ? 1 : -1) * (event.shiftKey ? 32 : 12);
             setCrop(previous => {
@@ -271,6 +272,12 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         }
         setRotation(next);
         if (natW && natH) computeLayout(natW, natH, next, keep);
+    };
+
+    const resetCrop = () => {
+        setRotation(0);
+        setZoom(1);
+        if (natW && natH) computeLayout(natW, natH, 0);
     };
 
     // ── Document-level pointer listeners for drag ────────────────────────────
@@ -898,7 +905,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 </div>
 
                 {/* ── Footer toolbar ────────────────────────────────────── */}
-                <div className="crop-modal-footer">
+                {loaded && <div className="crop-modal-footer" inert={isExporting}>
 
                     {/* Rotate */}
                     <div className="crop-toolbar-group">
@@ -912,6 +919,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     </div>
 
                     <div className="crop-toolbar-divider" />
+
+                    <button type="button" onClick={resetCrop} className="crop-toolbar-btn" title="Reset crop" aria-label="Reset crop"><Maximize2 className="w-4 h-4" aria-hidden="true" /><span className="crop-toolbar-btn-label">Reset</span></button>
 
                     {/* Grid */}
                     <button
@@ -946,7 +955,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                             step="0.1"
                             value={zoom}
                             onChange={e => setZoom(parseFloat(e.target.value))}
-                            className="crop-zoom-slider"
+                            className="crop-zoom-slider focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-4 focus-visible:!outline-current"
                             aria-label="Zoom level"
                             aria-valuetext={`${Math.round(zoom * 100).toLocaleString()} percent`}
                         />
@@ -960,10 +969,10 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         >
                             <ZoomIn className="w-4 h-4" />
                         </button>
-                        <span className="crop-zoom-label">{Math.round(zoom * 100).toLocaleString()}%</span>
+                        <span className="crop-zoom-label !text-text-body dark:!text-dark-text-body">{Math.round(zoom * 100).toLocaleString()}%</span>
                     </div>
 
-                </div>
+                </div>}
             </div>
         </div>
     );
