@@ -2405,7 +2405,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group">
                         <label>Typeface</label>
-                        <div className="reader-segmented"><button onClick={() => changeAppearance(() => setReaderFont('literary'))} aria-pressed={readerFont === 'literary'} className={readerFont === 'literary' ? 'active' : ''}>Literary</button><button onClick={() => changeAppearance(() => setReaderFont('modern'))} aria-pressed={readerFont === 'modern'} className={readerFont === 'modern' ? 'active' : ''}>Modern</button></div>
+                        <div className="reader-segmented" role="group" aria-label="Typeface"><button onClick={() => changeAppearance(() => setReaderFont('literary'))} aria-pressed={readerFont === 'literary'} className={readerFont === 'literary' ? 'active' : ''}>{readerFont === 'literary' && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Literary</button><button onClick={() => changeAppearance(() => setReaderFont('modern'))} aria-pressed={readerFont === 'modern'} className={readerFont === 'modern' ? 'active' : ''}>{readerFont === 'modern' && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Modern</button></div>
                     </div>
                     <div className="reader-setting-group">
                         <label>Page width</label>
@@ -2421,7 +2421,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Line spacing</label>
-                        <div className="reader-segmented"><button onClick={() => changeAppearance(() => setLineHeight(1.65))} aria-pressed={lineHeight === 1.65} className={lineHeight === 1.65 ? 'active' : ''}>Compact</button><button onClick={() => changeAppearance(() => setLineHeight(1.85))} aria-pressed={lineHeight === 1.85} className={lineHeight === 1.85 ? 'active' : ''}>Comfortable</button><button onClick={() => changeAppearance(() => setLineHeight(2.05))} aria-pressed={lineHeight === 2.05} className={lineHeight === 2.05 ? 'active' : ''}>Airy</button></div>
+                        <div className="reader-segmented" role="group" aria-label="Line spacing"><button onClick={() => changeAppearance(() => setLineHeight(1.65))} aria-pressed={lineHeight === 1.65} className={lineHeight === 1.65 ? 'active' : ''}>{lineHeight === 1.65 && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Compact</button><button onClick={() => changeAppearance(() => setLineHeight(1.85))} aria-pressed={lineHeight === 1.85} className={lineHeight === 1.85 ? 'active' : ''}>{lineHeight === 1.85 && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Comfortable</button><button onClick={() => changeAppearance(() => setLineHeight(2.05))} aria-pressed={lineHeight === 2.05} className={lineHeight === 2.05 ? 'active' : ''}>{lineHeight === 2.05 && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Airy</button></div>
                     </div>
                 </div>
                 <div className="reader-setting-group mt-5">
