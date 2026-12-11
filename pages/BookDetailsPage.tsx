@@ -448,6 +448,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (releaseRequest.current !== request) return;
             if (!fresh || fresh.id !== bookId || !Array.isArray(fresh.chapters)) throw new Error('Chapter list unavailable');
             const freshChapters = storyChapterRows(fresh.chapters);
+            if (fresh.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim())) {
+                throw new Error('Chapter list unavailable');
+            }
             const newRelease = freshChapters.find(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
             setBook(previous => {
                 if (previous?.id !== bookId) return previous;
@@ -1241,10 +1244,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const formattedRating = Number.isFinite(book.rating) && book.rating > 0 && book.rating <= 5
         ? book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null;
     const formatMetric = (value: unknown) => isStoryCounter(value) ? value.toLocaleString() : 'Unavailable';
+    const displayStoryGenres = book.genres.filter((genre, index, genres) =>
+        genres.findIndex(other => other.trim().normalize('NFC').toLowerCase() === genre.trim().normalize('NFC').toLowerCase()) === index);
+    const readingStatusLabel = ['Ongoing', 'Hiatus', 'Completed'].includes(book.readingStatus) ? book.readingStatus : 'Status unavailable';
     const storyAuthor = book.author;
-    const storyAuthorName = storyAuthor?.name?.trim();
+    const storyAuthorName = typeof storyAuthor?.name === "string" ? storyAuthor.name.trim() : "";
     const isStoryAuthor = Boolean(storyAuthor?.id && currentUser?.id === storyAuthor.id);
-    const storySummary = book.description?.trim() || (book.summary?.trim() ? book.summary : '');
+    const storySummary = (typeof book.description === 'string' ? book.description.trim() : '') || (typeof book.summary === 'string' && book.summary.trim() ? book.summary : '');
     const showChapterFinder = book.chapters.length > 12;
     // Fold Latin accents without merging distinct letters in other scripts.
     const normalizeChapterTitle = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
@@ -1312,7 +1318,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div className="ww-story-art-column">
                         <ResilientImage src={book.coverUrl} alt="" aria-hidden="true" fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
                         <div className="ww-story-art-caption"><span className="ww-page-eyebrow">The story at a glance</span></div>
-                        <div className="ww-story-genre-tags max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated && <AIBadge />}{book.genres.map(genre => <a dir="auto" key={genre} href={`/genre/${encodeURIComponent(genre)}`}>{genre}</a>)}<span>{book.readingStatus}</span></div>
+                        <div className="ww-story-genre-tags max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated && <AIBadge />}{displayStoryGenres.map(genre => <a dir="auto" key={genre} href={`/genre/${encodeURIComponent(genre)}`}>{genre}</a>)}<span>{readingStatusLabel}</span></div>
                     </div>
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
@@ -1345,7 +1351,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             <div><dt>Likes</dt><dd>{formatMetric(book.likesCount)}</dd></div>
                             <div><dt>Comments</dt><dd>{formatMetric(book.commentCount)}</dd></div>
                         </dl>
-                        <p className="ww-story-publication-meta">{releasedChapterLabel} · {book.readingStatus}</p>
+                        <p className="ww-story-publication-meta">{releasedChapterLabel} · {readingStatusLabel}</p>
                         {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{releaseUpcoming ? <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time> : 'The scheduled time has passed.'}</strong><small>{releaseUpcoming ? (storyAuthorName ? <>Scheduled by <bdi dir="auto">{storyAuthorName}</bdi></> : 'Scheduled chapter release') : 'You can check whether a new chapter has been released.'}</small></div>}
                         {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || currentReleaseCheck) && <div className="mb-4">
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} aria-busy={currentReleaseCheck === 'pending' || undefined} aria-describedby="story-release-check-status" onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
