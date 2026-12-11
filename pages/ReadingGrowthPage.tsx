@@ -148,6 +148,36 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const openingFocus = useRef<{ eventId: string; trigger: HTMLButtonElement } | null>(null);
     const autoCheckedOpenings = useRef(new Set<string>());
     const [openingStatuses, setOpeningStatuses] = useState<Record<string, 'checking' | 'pending' | 'failed'>>({});
+    const [storyRefreshStatus, setStoryRefreshStatus] = useState<Record<string, 'checking' | 'failed' | undefined>>({});
+    const storyRefreshes = useRef(new Map<string, symbol>());
+    useEffect(() => {
+        setStoryRefreshStatus({});
+        return () => { storyRefreshes.current.clear(); };
+    }, [openingDirectoryScope]);
+    const refreshEventStories = async (eventId: string, keyboardTrigger?: HTMLButtonElement) => {
+        if (storyRefreshes.current.has(eventId) || loadedOpeningScope !== openingDirectoryScope) return;
+        const request = Symbol();
+        storyRefreshes.current.set(eventId, request);
+        setStoryRefreshStatus(previous => ({ ...previous, [eventId]: 'checking' }));
+        try {
+            const latest = await api.getGenreEvents();
+            if (storyRefreshes.current.get(eventId) !== request) return;
+            const found = isDirectoryResponse(latest) ? latest.find(event => event.id === eventId) : undefined;
+            const stories = found && knownEventStories(found);
+            if (!stories) throw new Error('Event stories unavailable');
+            if (keyboardTrigger && document.activeElement === keyboardTrigger) {
+                openingFocus.current = { eventId, trigger: keyboardTrigger };
+            }
+            setEvents(previous => previous.map(event => event.id === eventId ? { ...event, stories } : event));
+            setStoryRefreshStatus(previous => ({ ...previous, [eventId]: undefined }));
+        } catch {
+            if (storyRefreshes.current.get(eventId) === request) {
+                setStoryRefreshStatus(previous => ({ ...previous, [eventId]: 'failed' }));
+            }
+        } finally {
+            if (storyRefreshes.current.get(eventId) === request) storyRefreshes.current.delete(eventId);
+        }
+    };
     useLayoutEffect(() => {
         autoCheckedOpenings.current.clear();
         setOpeningStatuses({});
@@ -435,7 +465,17 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
                         }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote dir="auto">“{event.prompt}”</blockquote>}<p dir="auto">{event.description}</p></header>
-                            {!stories && <p className="wv-hint">The story list is unavailable.</p>}{stories && stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
+                            {!stories && <div className="wv-hint">
+                                <p role="status">{storyRefreshStatus[event.id] === 'checking' ? 'Loading this event’s stories…'
+                                    : storyRefreshStatus[event.id] === 'failed' ? 'WordWeft still couldn’t load the stories for this event. Try again.'
+                                    : 'The story list is unavailable.'}</p>
+                                <button type="button" className="wv-button wv-button-plain"
+                                    aria-disabled={storyRefreshStatus[event.id] === 'checking' || undefined}
+                                    aria-busy={storyRefreshStatus[event.id] === 'checking' || undefined}
+                                    onClick={click => void refreshEventStories(event.id, click.detail === 0 ? click.currentTarget : undefined)}>
+                                    {storyRefreshStatus[event.id] === 'checking' ? 'Loading stories…' : 'Retry this event’s stories'}
+                                </button>
+                            </div>}{stories && stories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${event.title}`}><h4>Stories in this event</h4><div>{stories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
