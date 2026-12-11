@@ -632,7 +632,11 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
         headingRef.current?.focus();
         onRetry();
     };
-    const wordCount = preview?.chapters.reduce((sum, chapter) => sum + chapter.wordCount, 0) ?? 0;
+    const knownWordCounts = preview?.chapters.filter(chapter => Number.isSafeInteger(chapter.wordCount) && chapter.wordCount >= 0) ?? [];
+    const wordCount = knownWordCounts.reduce((sum, chapter) => sum + chapter.wordCount, 0);
+    const wordCountLabel = preview?.chapters.length && (!knownWordCounts.length || !Number.isSafeInteger(wordCount))
+        ? 'Word count unavailable'
+        : `${wordCount.toLocaleString()} ${knownWordCounts.length < (preview?.chapters.length ?? 0) ? 'known ' : ''}${wordCount === 1 ? 'word' : 'words'}`;
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="import-preview-title" className="ww-import-preview bg-white dark:bg-dark-surface rounded-2xl p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto">
@@ -643,7 +647,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 {error && <p role="alert">{error} <button type="button" className="ww-studio-text-link" onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
                     <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
-                    <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}{preview.embeddedImages ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ''}</p>
+                    <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ''}</p>
                     {preview.chapters.length > 0 ? <p id="import-preview-draft-scope">These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p> : <p role="status">No chapters were found. Choose another manuscript to continue; your current chapters stay saved.</p>}
                     {preview.warnings.length > 0 && <section aria-labelledby="import-warning-heading">
                         <h3 id="import-warning-heading" className="font-semibold">Import warnings</h3>
@@ -656,7 +660,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                             item?.scrollIntoView({ block: 'nearest' });
                         }}>Jump to {which} chapter</button>)}
                     </div>}
-                    {preview.chapters.length > 0 && <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2"><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title?.trim() || "Untitled chapter"}</bdi></span><small>{chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? 'word' : 'words'}</small></li>)}</ol>}
+                    {preview.chapters.length > 0 && <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2"><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{(typeof chapter.title === "string" && chapter.title.trim()) || "Untitled chapter"}</bdi></span><small>{Number.isSafeInteger(chapter.wordCount) && chapter.wordCount >= 0 ? `${chapter.wordCount.toLocaleString()} ${chapter.wordCount === 1 ? 'word' : 'words'}` : 'Word count unavailable'}</small></li>)}</ol>}
                     {preview.chapters.length > 0 && <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>}
                 </>}
                 <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-white py-3 dark:border-dark-border dark:bg-dark-surface">
@@ -864,6 +868,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     // Derived state
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
+    const hasConfirmedStoryStatus = isBookPublished || book?.publicationStatus === 'draft';
     const chapterQuery = chapterSearch.trim().toLocaleLowerCase();
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const chaptersMatchingSearch = (book?.chapters || []).filter((chapter, index) =>
@@ -985,7 +990,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     };
 
     const handleBookPublishToggle = async () => {
-        if (!book || pendingAction) return;
+        if (!book || pendingAction || !hasConfirmedStoryStatus) return;
         if (!isBookPublished) {
             setResumeReleaseSelection(undefined);
             setShowPublishStoryDialog(true);
@@ -1055,7 +1060,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             return;
         }
         setStagedImport({ file, preview: null, error: '', needsAnotherFile: false });
-        try { const preview = await api.preflightManuscript(bookId, file); if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '', needsAnotherFile: false }); }
+        try {
+            const preview = await api.preflightManuscript(bookId, file);
+            if (!preview || !Array.isArray(preview.chapters) || !Array.isArray(preview.warnings)
+                || preview.chapters.some(chapter => !chapter || typeof chapter !== 'object')
+                || preview.warnings.some(warning => typeof warning !== 'string')) {
+                throw new Error('The manuscript preview couldn’t be confirmed. Your current chapters are unchanged.');
+            }
+            if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '', needsAnotherFile: false });
+        }
         catch (failure) { if (sequence === preflightSequence.current) setStagedImport({ file, preview: null, error: failure instanceof Error ? failure.message : 'Could not check this manuscript.', needsAnotherFile: failure instanceof Error && 'status' in failure && failure.status === 400 }); }
     };
     const cancelPreflight = () => { preflightSequence.current++; setStagedImport(null); };
@@ -1223,7 +1236,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     <button onClick={() => setIsEditModalOpen(true)}>Story details</button>
                     <a href={`/write/analytics?book=${encodeURIComponent(bookId)}`}>Statistics</a>
                 </nav>
-                <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${book.publicationStatus}`}>{isBookPublished ? 'Published' : 'Private story'}</span><a className="ww-studio-text-link" href={`/book/${encodeURIComponent(book.id)}`} target="_blank" rel="noopener">{isBookPublished ? 'Preview story' : 'Preview private story'}<span className="sr-only"> (opens in a new tab)</span> <ExternalLink size={16} aria-hidden="true" /></a><DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => { setResumeReleaseSelection(undefined); setShowPublishStoryDialog(true); }} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button><button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button><button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => setShowDeleteBookConfirm(true)} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" tabIndex={-1} aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
+                <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${hasConfirmedStoryStatus ? book.publicationStatus : "unknown"}`}>{isBookPublished ? 'Published' : hasConfirmedStoryStatus ? 'Private story' : 'Publication status unavailable'}</span>{hasConfirmedStoryStatus && <a className="ww-studio-text-link" href={`/book/${encodeURIComponent(book.id)}`} target="_blank" rel="noopener">{isBookPublished ? 'Preview story' : 'Preview private story'}<span className="sr-only"> (opens in a new tab)</span> <ExternalLink size={16} aria-hidden="true" /></a>}<DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => { setResumeReleaseSelection(undefined); setShowPublishStoryDialog(true); }} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button>{hasConfirmedStoryStatus && <button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button>}<button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => setShowDeleteBookConfirm(true)} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" tabIndex={-1} aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
                 {activeTab !== 'chapters' && <div className="ww-manage-guide-note">Private notes stay visible only to you. Public character fields linked in your manuscript appear in the reader’s story guide. Private fields stay hidden; spoiler details follow their reveal rules.</div>}
                 {activeTab === 'chapters' && (
                     <section className="ww-manage-chapters">
