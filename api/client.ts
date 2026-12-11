@@ -1696,12 +1696,11 @@ const normalizeSearchAuthorDisplay = <T extends { name: string }>(author: T) => 
 export const searchAutocomplete = async (query: string): Promise<SearchAutocompleteResponse> => {
     const response = await fetch(`${API_BASE_URL}/search/autocomplete?q=${encodeURIComponent(query)}`, { headers: getHeaders(), cache: 'no-store' });
     const result: SearchAutocompleteResponse = await handleResponse(response);
-    if (!result) return result;
-    return {
-        ...result,
-        ...(Array.isArray(result?.books) ? { books: result.books.map(normalizeSearchBookDisplay) } : {}),
-        ...(Array.isArray(result?.authors) ? { authors: result.authors.map(normalizeSearchAuthorDisplay) } : {}),
-    };
+    const books = Array.isArray(result?.books)
+        ? normalizeSearchPageItems(result.books, normalizeSearchBookDisplay) : { items: [], incompleteItems: true };
+    const authors = Array.isArray(result?.authors)
+        ? normalizeSearchPageItems(result.authors, normalizeSearchAuthorDisplay) : { items: [], incompleteItems: true };
+    return { books: books.items, authors: authors.items, incompleteResults: books.incompleteItems || authors.incompleteItems || undefined };
 };
 
 function normalizeSearchPageItems<T extends { id: string }>(items: T[], normalizer: (item: T) => T) {
