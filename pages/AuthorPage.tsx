@@ -68,18 +68,28 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [author, setAuthor] = useState<Author | null>(null);
     const [shelfRefresh, setShelfRefresh] = useState<{ authorId: string; shelfId: string; failed: boolean } | null>(null);
     const shelfRefreshRequest = useRef<symbol | null>(null);
+    const [removedShelfNotice, setRemovedShelfNotice] = useState<{ authorId: string; name: string } | null>(null);
     useEffect(() => () => { shelfRefreshRequest.current = null; }, [authorId]);
     const refreshPublicShelf = async (shelfId: string, trigger: HTMLButtonElement) => {
         if (shelfRefreshRequest.current) return;
         const request = Symbol();
         shelfRefreshRequest.current = request;
+        setRemovedShelfNotice(null);
         setShelfRefresh({ authorId, shelfId, failed: false });
         try {
             const refreshed = await api.getAuthorById(authorId);
             if (shelfRefreshRequest.current !== request) return;
             if (!refreshed || refreshed.id !== authorId || !Array.isArray(refreshed.publicShelves)) throw new Error('Shelf list unavailable');
             const replacement = refreshed.publicShelves.find(shelf => shelf.id === shelfId);
-            if (replacement?.booksUnavailable || replacement?.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim())) throw new Error('Shelf still unavailable');
+            if (!replacement) {
+                if (!refreshed.publicShelfListComplete) throw new Error('Shelf list incomplete');
+                const removed = author?.publicShelves?.find(shelf => shelf.id === shelfId);
+                setRemovedShelfNotice({ authorId, name: publicShelfLabel(removed?.name) });
+            }
+            if (replacement?.booksUnavailable || replacement?.books.some(book =>
+                !book || typeof book.id !== 'string' || !book.id.trim()
+                || (book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
+            )) throw new Error('Shelf still unavailable');
             if (document.activeElement === trigger) {
                 const target = document.getElementById(replacement ? publicShelfHeadingId(shelfId) : 'author-published-stories');
                 target?.focus({ preventScroll: true });
@@ -685,6 +695,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
             <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
+            {selectedTab === 'published' && removedShelfNotice?.authorId === authorId && <p role="status" className="container mx-auto px-6 text-sm text-text-body dark:text-dark-text-body">The shelf <bdi dir="auto">{removedShelfNotice.name}</bdi> is no longer listed on this public profile.</p>}
             {selectedTab === 'published' && publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 id="author-public-shelves" tabIndex={-1} className="font-sans text-2xl mb-4 scroll-mt-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Chosen public shelves</h2>{listedBooks.length > 0 && <a href="#author-published-stories" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => publishedPageHeading.current?.focus({ preventScroll: true }));
                 }}>Skip to published stories</a>}{publicShelves.length > 1 && <nav id="author-shelf-shortcuts" aria-label="Jump to a public shelf" className="mb-4 flex flex-wrap gap-2">
