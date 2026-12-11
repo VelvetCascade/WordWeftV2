@@ -1,4 +1,4 @@
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { CalendarDays as CalendarIcon, MapPin as MapPinIcon, Link as LinkIcon, Feather as QuillIcon, Search } from 'lucide-react';
 import '../styles/account-v2.css';
 
@@ -17,7 +17,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ReportModal } from '../components/ReportModal';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
-import { navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
 import { authorRating, countLabel, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
@@ -124,6 +124,37 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
     const publishedPageHeading = useRef<HTMLHeadingElement>(null);
     const paginationTrigger = useRef<HTMLAnchorElement | null>(null);
+    const publishedStoryGrid = useRef<HTMLDivElement>(null);
+    const rememberPublishedStory = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey ||
+            event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
+        const link = event.target.closest<HTMLAnchorElement>('a[href^="/book/"]');
+        const href = link?.getAttribute('href');
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (!link || document.activeElement !== link || !href || !entryId) return;
+        updateHistoryState({ wordWeftAuthorStoryReturn: { authorId, entryId, page, href, titleLink: !!link.closest('h3') } });
+        flushHistoryState();
+    };
+    useEffect(() => {
+        if (isLoading || booksLoading || booksLoadError || activeTab !== 'published' || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftAuthorStoryReturn;
+        if (!saved || saved.authorId !== authorId || saved.entryId !== state.wordWeftEntryId || saved.page !== page) return;
+        const links = Array.from(publishedStoryGrid.current?.querySelectorAll<HTMLAnchorElement>('a[href^="/book/"]') ?? []);
+        const target = links.find(link => link.getAttribute('href') === saved.href && !!link.closest('h3') === saved.titleLink);
+        if (!target) return;
+        const frame = requestAnimationFrame(() => {
+            if (!target.isConnected) return;
+            updateHistoryState({ wordWeftAuthorStoryReturn: undefined });
+            const active = document.activeElement;
+            if (active !== document.body && active?.id !== 'main-content' && active !== authorResultHeading.current) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 70 || bounds.bottom > window.innerHeight - 80) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [activeTab, authorId, booksLoadError, booksLoading, isLoading, page, pageBooks]);
+
     const onStoryPage = (event: React.MouseEvent<HTMLAnchorElement>, destinationPage: number) => {
         if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey ||
             event.metaKey || event.shiftKey || document.activeElement !== event.currentTarget) return;
@@ -552,7 +583,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 }} className="mt-3 min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white">Retry stories</button>
                             </div>
                         ) : pageBooks.length > 0 ? (
-                            <div className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
+                            <div ref={publishedStoryGrid} onClickCapture={rememberPublishedStory} className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
                                 {pageBooks.map(book => (
                                     <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`}/>
                                 ))}
