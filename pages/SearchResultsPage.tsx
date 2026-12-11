@@ -583,8 +583,10 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             <div className="search-book-card-meta">
                 {book.rating > 0 && (
                     <span className="search-book-card-rating">
-                        <StarIcon className="w-4 h-4 text-amber-500" />
-                        {book.rating.toFixed(1)}
+                        <StarIcon aria-hidden="true" className="w-4 h-4 text-amber-500" />
+                        <span className="sr-only">Rated </span>
+                        {book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                        <span className="sr-only"> out of {(5).toLocaleString()}</span>
                     </span>
                 )}
                 {book.readingStatus && (
@@ -596,7 +598,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             {book.genres && book.genres.length > 0 && (
                 <div className="search-book-card-genres">
                     {book.genres.slice(0, 3).map((g) => (
-                        <span key={g} className="search-genre-pill min-w-0 max-w-full [overflow-wrap:anywhere]">{g}</span>
+                        <span key={g} dir="auto" className="search-genre-pill text-start min-w-0 max-w-full [overflow-wrap:anywhere]">{g}</span>
                     ))}
                 </div>
             )}
@@ -630,7 +632,8 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
     >
         <ResilientImage
             src={author.avatarUrl}
-            alt={author.name}
+            alt=""
+            aria-hidden="true"
             fallbackLabel={author.name}
             variant="avatar"
             className="search-author-card-avatar"
@@ -638,7 +641,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         <div className="search-author-card-info">
             <h3 dir="auto" className="search-author-card-name">{author.name}</h3>
             {typeof author.bio === 'string' && author.bio.trim() && (
-                <p dir="auto" className="search-author-card-bio">
+                <p dir="auto" className="search-author-card-bio text-start">
                     {authorSearchExcerpt(author, query)}
                 </p>
             )}
@@ -646,7 +649,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
                 {Number.isInteger(author.followersCount) && author.followersCount >= 0 && <span className="search-author-card-followers">{countLabel(author.followersCount, 'follower')}</span>}
                 {author.favoriteGenres && author.favoriteGenres.length > 0 && (
                     <span className="search-author-card-genres">
-                        {author.favoriteGenres.slice(0, 2).join(', ')}
+                        {author.favoriteGenres.slice(0, 2).map((genre, index) => <React.Fragment key={index}>{index > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
                     </span>
                 )}
             </div>
