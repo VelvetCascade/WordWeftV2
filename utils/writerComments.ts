@@ -23,6 +23,17 @@ export function writerCommentTargets(books: readonly Book[]): ChapterCommentTarg
     );
 }
 
+export function writerCommentTimestamp(value: unknown): number {
+    const source = typeof value === 'string' ? value.trim() : '';
+    if (!source) return NaN;
+    const prefix = /^\d{4}-\d{2}-\d{2}(?=$|T)/.exec(source)?.[0];
+    if (prefix) {
+        const calendar = new Date(prefix + 'T00:00:00Z');
+        if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== prefix) return NaN;
+    }
+    return Date.parse(source);
+}
+
 export async function loadWriterComments(
     targets: readonly ChapterCommentTarget[],
     read: (bookId: string, chapterId: string) => Promise<Comment[]>,
@@ -39,7 +50,10 @@ export async function loadWriterComments(
             const target = targets[index];
             try {
                 const received = await read(target.bookId, target.chapterId);
-                const readable = received.filter(comment => comment && typeof comment.id === 'string' && comment.id.trim() && typeof comment.content === 'string');
+                const readable = received.filter(comment => comment && typeof comment.id === 'string' && comment.id.trim()
+                    && typeof comment.content === 'string'
+                    && (typeof comment.bookId !== 'string' || !comment.bookId.trim() || comment.bookId === target.bookId)
+                    && (typeof comment.chapterId !== 'string' || !comment.chapterId.trim() || comment.chapterId === target.chapterId));
                 if (readable.length < received.length) partialFailure = true;
                 results[index] = readable.map(comment => ({
                     ...comment,
@@ -56,7 +70,7 @@ export async function loadWriterComments(
     await Promise.all(Array.from({ length: Math.min(4, targets.length) }, worker));
     const newestFirst = results.flat().map(comment => ({
         comment,
-        timestamp: typeof comment.createdAt === 'string' ? Date.parse(comment.createdAt) : NaN,
+        timestamp: writerCommentTimestamp(comment.createdAt),
     })).sort((a, b) => {
         const leftKnown = Number.isFinite(a.timestamp);
         const rightKnown = Number.isFinite(b.timestamp);
@@ -114,12 +128,13 @@ export function writerThreadReplies(comments: readonly ReaderComment[]) {
 
 /** Replies by other readers do not resolve the writer's inbox. New means reader activity since the previous visit. */
 export function filterWriterComments(comments: readonly ReaderComment[], writerId: string, filter: WriterInboxFilter, bookId = '', lastVisit: string | null = null, repliesByThread = writerThreadReplies(comments)): ReaderComment[] {
+    const priorVisit = writerCommentTimestamp(lastVisit);
     return comments.filter(comment => !comment.parentId && comment.userId !== writerId && (!bookId || comment.bookId === bookId)).filter(comment => {
         const replies = repliesByThread.get(comment)?.map(reply => reply.comment) ?? [];
         const replied = replies.some(reply => reply.userId === writerId);
         if (filter === 'replied') return replied;
         if (filter === 'unanswered') return !replied;
-        if (filter === 'new') return [comment, ...replies].some(activity => activity.userId !== writerId && (!lastVisit || Date.parse(activity.createdAt) > Date.parse(lastVisit)));
+        if (filter === 'new') return [comment, ...replies].some(activity => activity.userId !== writerId && (!Number.isFinite(priorVisit) || writerCommentTimestamp(activity.createdAt) > priorVisit));
         return true;
     });
 }
