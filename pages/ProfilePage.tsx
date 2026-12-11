@@ -69,10 +69,15 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const [portfolioLoading, setPortfolioLoading] = useState(true);
     const readerLevel = typeof user.stats?.readerLevel === 'string' ? user.stats.readerLevel.trim() : '';
     type ConnectionList = 'followers' | 'following';
+    const resumeOwnConnectionVisit = useRef<{ targetId: string; query: string; keyboard: boolean } | undefined>(undefined);
     const [restoredConnections] = useState<ConnectionList | null>(() => {
         if (typeof window === 'undefined' || window.location.pathname !== '/profile' || !isCurrentHistoryTraversal()) return null;
         const saved = readHistoryState().wordWeftOwnConnections;
-        return saved?.viewerId === user.id && (saved.list === 'followers' || saved.list === 'following') ? saved.list : null;
+        if (saved?.viewerId !== user.id || (saved.list !== 'followers' && saved.list !== 'following')) return null;
+        if (saved.visit && typeof saved.visit.targetId === 'string' && typeof saved.visit.query === 'string' && typeof saved.visit.keyboard === 'boolean') {
+            resumeOwnConnectionVisit.current = saved.visit;
+        }
+        return saved.list;
     });
     const [connectionList, setConnectionList] = useState<{ viewerId: string; list: ConnectionList } | null>(
         () => restoredConnections ? { viewerId: user.id, list: restoredConnections } : null,
@@ -121,7 +126,19 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const hasKnownPublishedWork = user.writtenBooks?.some(book => book.publicationStatus === 'published') ?? false;
     const showKnownPortfolioRecovery = hasKnownPublishedWork && (portfolioLoading || !!profileLoadError);
     const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || showKnownPortfolioRecovery || intent === 'writer' || intent === 'both';
-    const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
+    const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC').map(shelf => ({
+        ...shelf,
+        books: [...new Map(shelf.books.filter(book => book && typeof book.id === 'string' && book.id.trim()
+            && book.publicationStatus !== 'draft').map(book => [book.id, book] as const)).values()],
+    }));
+    const genreLabels = new Map<string, string>();
+    if (Array.isArray(user.favoriteGenres)) for (const raw of user.favoriteGenres) {
+        if (typeof raw !== 'string' || !raw.trim()) continue;
+        const label = raw.trim();
+        const key = label.normalize('NFC').toLocaleLowerCase();
+        if (!genreLabels.has(key)) genreLabels.set(key, label);
+    }
+    const favoriteGenres = [...genreLabels.values()];
     const website = profileWebsiteLink(user.website);
     const profileLocation = typeof user.location === 'string' ? user.location.trim() : '';
     const twitterLink = profileSocialLink('twitter', user.socials?.twitter);
@@ -175,10 +192,10 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                         {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label} <span className="whitespace-nowrap text-xs">(new tab)</span></a>}
                                     </div>
                                     <div className="mt-6 flex flex-wrap items-center gap-3">
-                                        {twitterLink && <a href={twitterLink} target="_blank" rel="noreferrer" aria-label="Open Twitter profile" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
-                                        {instagramLink && <a href={instagramLink} target="_blank" rel="noreferrer" aria-label="Open Instagram profile" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
-                                        {threadsLink && <a href={threadsLink} target="_blank" rel="noreferrer" aria-label="Open Threads profile" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
-                                        {!!user.favoriteGenres?.length && <div className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{user.favoriteGenres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigatePath(event.currentTarget.getAttribute("href")!); }} className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-500 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></a>)}</div>}
+                                        {twitterLink && <a href={twitterLink} target="_blank" rel="noreferrer" aria-label="Open X profile (new tab)" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
+                                        {instagramLink && <a href={instagramLink} target="_blank" rel="noreferrer" aria-label="Open Instagram profile (new tab)" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
+                                        {threadsLink && <a href={threadsLink} target="_blank" rel="noreferrer" aria-label="Open Threads profile (new tab)" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
+                                        {!!favoriteGenres.length && <div className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{favoriteGenres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigatePath(event.currentTarget.getAttribute("href")!); }} className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-500 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></a>)}</div>}
                                     </div>
                                 </div>
 
@@ -224,12 +241,12 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                 </section>}
             </main>
 
-            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} onOpenProfile={() => {
+            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => { resumeOwnConnectionVisit.current = undefined; setConnectionModalType(null); }} resumeVisit={resumeOwnConnectionVisit.current} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} onOpenProfile={visit => {
                 if (connectionModalType && window.location.pathname === '/profile') {
-                    updateHistoryState({ wordWeftOwnConnections: { viewerId: user.id, list: connectionModalType } });
+                    updateHistoryState({ wordWeftOwnConnections: { viewerId: user.id, list: connectionModalType, visit } });
                 }
             }} />
-            <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} />
+            <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} authorBooksStatus={portfolioLoading ? 'loading' : profileLoadError ? 'error' : 'ready'} />
             <Footer />
         </div>
     );
