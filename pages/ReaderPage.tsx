@@ -945,13 +945,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         let active = true;
         setIsLoading(true);
-        setBookEntryFailure(null);
         startReadingTimer();
         readerEntryQueryRef.current = new URLSearchParams(window.location.hash.includes('?') ? window.location.hash.split('?')[1] : window.location.search);
         if (readerEntryQueryRef.current.has('paragraph')) setResumedChapterId(chapterId ?? null);
         const bookRequest = api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
             setBook(fetchedBook);
+            setBookEntryFailure(null);
             const resolvedIndex = chapterId ? fetchedBook?.chapters.findIndex(ch => ch.id === chapterId) ?? -1 : chapterIndex;
             setCurrentChapterIndex(resolvedIndex);
             const selected = fetchedBook?.chapters[resolvedIndex];
@@ -1830,13 +1830,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [book, bookId, bookEntryFailure, isLoading]);
 
     const showChapterRetry = !chapterContent && !!book && !!chapter && retryableChapter?.bookId === book.id && retryableChapter?.chapterId === chapter.id;
-    if (isLoading || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
+    const showBookRetry = !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
+    if ((isLoading && !showBookRetry) || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
-            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading">
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading" aria-describedby="missing-chapter-explanation">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle}</p>
                 <h1 id="missing-chapter-heading">This chapter isn’t available</h1>
-                <p>This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
+                <p id="missing-chapter-explanation">This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
                 <div className="reader-sign-in-gate-actions">
                     <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold">Back to story</a>
                 </div>
@@ -1848,12 +1849,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-book-entry-status">
                 <h1 id="reader-book-entry-status">{canRetry ? 'This story couldn’t load' : 'This story isn’t available'}</h1>
-                <p>{canRetry ? 'Try loading the story again without losing this chapter’s address.' : 'Check the link, or browse for another story.'}</p>
+                <p id="reader-story-retry-state" role="status">{canRetry && isLoading ? 'Loading this story again. You can still browse other stories.' : canRetry ? 'Try loading the story again without losing this chapter’s address.' : 'Check the link, or browse for another story.'}</p>
                 <div className="reader-sign-in-gate-actions">
-                    {canRetry && <button type="button" ref={bookRetryButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    {canRetry && <button type="button" ref={bookRetryButton} aria-busy={isLoading || undefined} aria-disabled={isLoading || undefined} aria-describedby="reader-story-retry-state" className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (isLoading) return;
+                        setIsLoading(true);
                         bookRetryFocus.current = event.detail === 0 ? bookId : null;
                         setBookEntryAttempt(value => value + 1);
-                    }}>Retry story</button>}
+                    }}>{isLoading ? 'Retrying story…' : 'Retry story'}</button>}
                     <a href="/category">Browse stories</a>
                 </div>
             </section>
@@ -1897,7 +1900,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <h1 id="unavailable-chapter-title" ref={unavailableChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter is no longer available</h1>
                 <p>It may have moved or been unpublished. You can still open the story and check its released chapters.</p>
                 <div className="reader-sign-in-gate-actions">
-                    <a className="reader-sign-in-preview-link inline-flex items-center justify-center" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
+                    <a className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
                 </div>
             </section>
         </main>
