@@ -61,7 +61,9 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const back = getReturnNavigation('/community', 'Back to community');
   const circle = post?.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
-  const circleRules = Array.isArray(circle?.rules) ? circle.rules.filter(rule => typeof rule === 'string' && rule.trim()) : [];
+  const suppliedCircleRules = Array.isArray(circle?.rules) ? circle.rules : [];
+  const circleRules = suppliedCircleRules.filter(rule => typeof rule === 'string' && rule.trim());
+  const circleName = typeof circle?.name === 'string' && circle.name.trim() ? circle.name.trim() : null;
   return <CommunitySession user={currentUser} onSignIn={onSignIn}>
     <div ref={detail} className="community-post-page">
       <a href={back.href} className="community-back focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
@@ -82,8 +84,8 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         })} onDelete={() => { setPost(null); setPostDeleted(true); }} onWarningRevealChange={revealed => setRevealedWarningKey(revealed ? warningKey : null)} />
           {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
         </main>
-        <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{typeof circle?.name === "string" && circle.name.trim() ? circle.name : "Discussion circle"}</h2><p dir="auto" className="[unicode-bidi:plaintext]">{typeof circle?.description === "string" && circle.description.trim() ? circle.description : "No circle description is available."}</p>{circleSlug ? <a className="community-button" href={`/community/circle/${encodeURIComponent(circleSlug)}`}>Explore circle</a> : <a className="community-button" href="/community">Browse circles</a>}
-          {circleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2><ol>{circleRules.map((rule, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span><p>{rule}</p></li>)}</ol></section>}
+        <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{circleName || 'Discussion circle'}</h2><p dir="auto" className="[unicode-bidi:plaintext]">{typeof circle?.description === "string" && circle.description.trim() ? circle.description : "No circle description is available."}</p>{circleSlug ? <a className="community-button" href={`/community/circle/${encodeURIComponent(circleSlug)}`}><span>Explore {circleName ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{circleName}</bdi> : 'circle'}</span></a> : <a className="community-button" href="/community">Browse circles</a>}
+          {suppliedCircleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2>{circleRules.length < suppliedCircleRules.length && <p role="status" className="community-muted">Some circle rules couldn’t be shown.</p>}<ol>{circleRules.map((rule, index) => <li key={index}><span>{(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 text-start [overflow-wrap:anywhere]">{rule}</p></li>)}</ol></section>}
         </aside>
       </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted." headingRef={deletedReceiptHeading}>
         This post is no longer visible in the community. <a className="community-button" href="/community">Browse discussions</a>
