@@ -123,8 +123,9 @@
 /* Story details and manuscript workspace. */
 .ww-writer-v2 .ww-create-book-page { padding: 46px 52px 70px; }
 .ww-writer-v2 .ww-create-book-shell { width: 100%; max-width: 1120px; }
-.ww-writer-v2 .ww-create-book-heading { display: block; margin-bottom: 36px; }
-.ww-writer-v2 .ww-create-back { display: none; }
+.ww-writer-v2 .ww-create-book-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 36px; }
+.ww-writer-v2 .ww-create-back { display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; min-height: 44px; border: 1px solid var(--studio-line); border-radius: 7px; color: var(--studio-ink); background: var(--studio-paper); }
+.ww-writer-v2 .ww-create-back:focus-visible { outline: 2px solid var(--studio-blue); }
 .ww-writer-v2 .ww-create-book-heading h1 { margin: 19px 0 12px; font: 700 40px/1.15 Rubik,sans-serif !important; letter-spacing: -.04em !important; }
 .ww-writer-v2 .ww-create-book-heading p { font-size: 14px; }
 .ww-writer-v2 .ww-create-form { grid-template-columns: 238px minmax(0,1fr); gap: 42px; }
@@ -173,7 +174,7 @@
 .ww-writer-v2 .ww-manage-chapter-copy { min-width: 0; }
 .ww-writer-v2 .ww-manage-chapter-meta { flex-wrap: wrap; }
 .ww-writer-v2 .ww-manage-chapter-main { flex: 1; align-items: center; gap: 17px; }
-.ww-writer-v2 .ww-manage-chapter-main > span { flex: 0 0 21px; color: #879ab8; font-size: 13px; }
+.ww-writer-v2 .ww-manage-chapter-main > span { flex: 0 0 21px; color: var(--studio-muted); font-size: 13px; }
 .ww-writer-v2 .ww-manage-chapter-copy h4 { font: 500 14px/1.4 Rubik,sans-serif; color: var(--studio-ink); }
 .ww-writer-v2 .ww-manage-chapter-meta p { font-size: 12px; color: var(--studio-muted); }
 .ww-writer-v2 .ww-manage-chapter-meta > span { padding: 3px 6px; border-radius: 3px; font-size: 10px; background: var(--studio-blue-soft); color: var(--studio-blue); }
@@ -663,3 +664,7 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
 .ww-character-suggestion-context q { color: var(--studio-ink); font-size: 13px; }
 .ww-character-suggestions > .ww-character-suggestions-more { text-align: center; font-size: 13px; }
 .ww-editor-scanner-empty button { display: block; margin-top: 12px; min-height: 44px; color: var(--studio-blue); text-decoration: underline; }
+
+.ww-writer-v2 .ww-manage-chapter-filters :is(input, select):focus-visible { outline: 2px solid var(--studio-blue) !important; outline-offset: 3px; }
+
+.ww-writer-v2 .ww-studio-story-filters input:focus-visible { outline: 2px solid var(--studio-blue) !important; outline-offset: 3px; }
