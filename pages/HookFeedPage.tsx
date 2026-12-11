@@ -270,13 +270,17 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     setCards([]);
                     throw new Error('The opening you selected is no longer available. Try again to discover other stories.');
                 }
-                opening = { ...resume.card, title: book.title, chapterTitle: chapter.title, authorId: book.author.id, authorName: book.author.name, coverUrl: book.coverUrl, genres: book.genres, matchedGenres: book.genres.filter(genre => requestedTaste.some(tasteGenre => tasteGenre.toLowerCase() === genre.toLowerCase())), likesCount: chapter.likesCount, liked: chapter.isLiked };
+                opening = { ...resume.card, title: book.title, chapterTitle: chapter.title, authorId: typeof book.author?.id === 'string' ? book.author.id : '', authorName: typeof book.author?.name === 'string' ? book.author.name : '', coverUrl: book.coverUrl, genres: book.genres, matchedGenres: book.genres.filter(genre => requestedTaste.some(tasteGenre => tasteGenre.toLowerCase() === genre.toLowerCase())), likesCount: chapter.likesCount, liked: chapter.isLiked };
             }
-            const items = opening ? [opening, ...available.filter(card => hookOpeningKey(card) !== hookOpeningKey(opening!))] : available;
+            const storiesInBatch = new Set<string>();
+            const items = (opening ? [opening, ...available] : available).filter(card => {
+                if (storiesInBatch.has(card.bookId)) return false;
+                storiesInBatch.add(card.bookId);
+                return true;
+            });
             setFeedIncomplete(readable.length < result.items.length);
             setCards(items);
-            setLiked(new Set(available.filter(card => card.liked).map(hookOpeningKey)));
-            if (opening?.liked) setLiked(previous => new Set(previous).add(hookOpeningKey(opening!)));
+            setLiked(new Set(items.filter(card => card.liked).map(hookOpeningKey)));
             setIndex(0);
             if (resume?.pendingLike && currentUser && opening) {
                 if (opening.liked) {
@@ -482,7 +486,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         }
     };
 
-    const catalog = useMemo(() => searchGenreCatalog(genres, taste, genreQuery, { foldLatinAccents: true }), [genres, taste, genreQuery]);
+    const catalog = useMemo(() => searchGenreCatalog(genres, taste, genreQuery, { foldLatinAccents: true, matchWordsInAnyOrder: true }), [genres, taste, genreQuery]);
     const tasteLimitReached = taste.length >= MAX_FAVORITE_GENRES;
 
     useEffect(() => {
