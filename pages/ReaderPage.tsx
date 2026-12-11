@@ -1563,8 +1563,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const savedProgressChecking = !!currentUser && (progressLoadState === 'loading' || progressLoadState === 'retrying') && !readingProgress;
         const overall = readingProgress?.overallProgress;
         const knownOverall = typeof overall === 'number' && Number.isFinite(overall) && overall >= 0 && overall <= 100;
+        const knownChapterProgress = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
         const finishedReleasedChapters = book.chapters.filter(chapter =>
-            chapter.status === 'published' && (readingProgress?.chapters?.[chapter.id]?.progress ?? 0) >= 90).length;
+            chapter.status === 'published' && (knownChapterProgress(readingProgress?.chapters?.[chapter.id]?.progress) ?? 0) >= 90).length;
         const searchable = book.chapters.length > 12;
         const canFilterUnreleased = searchable && book.chapters.some(chapter => chapter.status !== "published");
         const onlyReleased = canFilterUnreleased && releasedContentsBook === book.id;
@@ -1574,8 +1575,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const chapterNumber = chapterSearchNumber(query);
         const explicitOrdinal = /^(?:chapter\s+|#\s*)/u.test(query);
         const exactOrdinal = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
-        const entries = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
-            if (onlyReleased && chapter.status !== "published") return false;
+        const matches = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
             if (!query) return true;
             const title = normalize(contentsChapterTitle(chapter.title));
             const equivalentNumericTitle = !explicitOrdinal && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title)
@@ -1583,6 +1583,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (!exactOrdinal) return title.includes(query) || equivalentNumericTitle;
             return chapterNumber === index + 1 || (!explicitOrdinal && (title === query || equivalentNumericTitle));
         });
+        const entries = onlyReleased ? matches.filter(({ chapter }) => chapter.status === 'published') : matches;
+        const hiddenUnreleasedMatches = Boolean(query && onlyReleased && !entries.length && matches.length);
         const unreleasedMatches = query ? entries.filter(({ chapter }) => chapter.status !== 'published').length : 0;
         const updateContentsQuery = (next: string) => {
             const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
@@ -1655,7 +1657,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     {searchable && <div className="reader-toc-finder">
                         <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
-                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby="reader-toc-search-shortcut" dir="auto" id="reader-toc-chapter-search" onKeyDown={event => {
+                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby={entries.some(({ chapter }) => chapter.status === 'published') ? "reader-toc-search-shortcut" : undefined} dir="auto" id="reader-toc-chapter-search"  onKeyDown={event => {
                             if (event.key !== "ArrowDown" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented || composingContentsQuery.current || event.nativeEvent.isComposing) return;
                             const target = contentsDialogRef.current?.querySelector<HTMLAnchorElement>(".reader-toc-list a[data-contents-chapter-id][href]");
                             if (!target) return;
@@ -1674,26 +1676,38 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 if (composingContentsQuery.current) setContentsQueryDraft(event.currentTarget.value);
                                 else updateContentsQuery(event.currentTarget.value);
                             }} placeholder="Title or chapter number" />
-                            {contentsQuery && <button type="button" onClick={() => { updateContentsQuery(''); contentsSearchInput.current?.focus({ preventScroll: true }); }}>Clear search</button>}
+                            {contentsQuery && <button type="button" onClick={() => {
+                                composingContentsQuery.current = false;
+                                setContentsQueryDraft(null);
+                                updateContentsQuery('');
+                                contentsSearchInput.current?.focus({ preventScroll: true });
+                            }}>Clear search</button>}
                         </div>
                         {canFilterUnreleased && <button type="button" aria-pressed={onlyReleased} className="mt-1 rounded-md border border-[var(--reader-line)] px-3 aria-pressed:border-[var(--reader-accent)] aria-pressed:font-bold" onClick={() => setReleasedContentsBook(onlyReleased ? null : book.id)}>{onlyReleased && <span aria-hidden="true">✓ </span>}Released only</button>}
                         <span id="reader-toc-search-shortcut" className="sr-only">Press Down Arrow to focus the first available chapter in these results.</span>
-                        {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
+                        {query && <p role="status">{entries.length === 0 ? hiddenUnreleasedMatches ? 'Only unreleased chapters match this search.' : 'No chapters match this search.' : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
                             {unreleasedMatches > 0 && (entries.length === 1 ? ' · Not released yet' : ` · ${unreleasedMatches.toLocaleString()} not released yet`)}</p>}
+                        {hiddenUnreleasedMatches && <button type="button" onClick={event => {
+                            setReleasedContentsBook(null);
+                            if (event.detail === 0) contentsSearchInput.current?.focus({ preventScroll: true });
+                        }}>Show unreleased matches</button>}
                     </div>}
                     {currentUser && knownOverall && <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>}
                     {currentUser && readingProgress && !knownOverall && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall progress unavailable</p>}
                     <span id="reader-contents-keyboard-hint" className="sr-only">On a chapter link, Up and Down move between available chapters. Home and End move to the first or last.</span>
                     <ul id="reader-contents-chapter-list" aria-describedby="reader-contents-keyboard-hint" className="reader-toc-list" onKeyDown={handleChapterListKeys}>
                         {entries.map(({chapter: chap, index}) => {
-                            const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
+                            const recordedProgress = readingProgress?.chapters?.[chap.id]?.progress;
+                            const validatedProgress = knownChapterProgress(recordedProgress);
+                            const chapterProgress = validatedProgress ?? 0;
+                            const invalidProgress = recordedProgress != null && validatedProgress === null;
                             const completed = chap.status === 'published' && chapterProgress >= 90;
                             const released = chap.status === 'published';
                             const needsSignIn = index === currentChapterIndex ? chapterContent?.access === "AUTH_REQUIRED" : !currentUser && chap.accessLabel === "SIGN_IN";
                             const previewOnly = index === currentChapterIndex ? chapterContent?.access === "PREVIEW" : !currentUser && chap.accessLabel === "PREVIEW";
-                            const likesLabel = Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
+                            const likesLabel = released && Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
                                 ? ` · ${chap.likesCount.toLocaleString()} ${chap.likesCount === 1 ? 'like' : 'likes'}` : '';
-                            const timeLabel = Number.isSafeInteger(chap.wordCount) && chap.wordCount > 0
+                            const timeLabel = released && Number.isSafeInteger(chap.wordCount) && chap.wordCount > 0
                                 ? ` · ${Math.ceil(chap.wordCount / 230).toLocaleString()} min` : '';
 
                             const item = {
@@ -1704,7 +1718,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             };
                             const label = <>
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : (index + 1).toLocaleString()}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {chapterOrdinal.format(index + 1)}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress.toLocaleString()}% read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : chapterProgress >= 89.5 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {chapterOrdinal.format(index + 1)}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress.toLocaleString()}% read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : chapterProgress >= 89.5 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable || invalidProgress ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
                             return <li key={chap.id}>{released ? (
@@ -2318,7 +2332,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     const released = item.status === 'published';
                     const current = index === currentChapterIndex ? 'page' : undefined;
                     const needsSignIn = index === currentChapterIndex ? chapterContent.access === 'AUTH_REQUIRED' : !currentUser && item.accessLabel === 'SIGN_IN';
-                    const row = <><span>CHAPTER {(index + 1).toLocaleString()}{!released ? ' · NOT RELEASED' : needsSignIn ? ' · SIGN IN TO READ' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
+                    const previewOnly = index === currentChapterIndex ? chapterContent.access === 'PREVIEW' : !currentUser && item.accessLabel === 'PREVIEW';
+                    const row = <><span>CHAPTER {(index + 1).toLocaleString()}{!released ? ' · NOT RELEASED' : needsSignIn ? ' · SIGN IN TO READ' : previewOnly ? ' · PREVIEW' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
                     return released ? <a key={item.id} data-contents-chapter-id={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {
                         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                         event.preventDefault();
