@@ -12,6 +12,7 @@ interface ConnectionsModalProps {
     isOpen: boolean;
     onClose: () => void;
     title: string;
+    subjectName?: string;
     userId: string;
     type: 'followers' | 'following';
     viewerId?: string;
@@ -20,11 +21,14 @@ interface ConnectionsModalProps {
     onOpenProfile?: () => void;
 }
 
-export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, userId, type, viewerId, onOwnUnfollow, onOpenProfile, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onClose, title, subjectName, userId, type, viewerId, onOwnUnfollow, onOpenProfile, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
+    const listScope = JSON.stringify([userId, type, viewerId ?? null]);
+    const [loadedScope, setLoadedScope] = useState<string | null>(null);
     const connectionNamePrefix = React.useId();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const showLoading = isLoading || (loadedScope !== listScope && !error);
     const [partialConnections, setPartialConnections] = useState(false);
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
     const [notice, setNotice] = useState('');
@@ -67,6 +71,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                 if (data.length && !readable.length) throw new Error('These connections could not be loaded.');
                 setPartialConnections(readable.length < data.length);
                 setUsers(readable);
+                setLoadedScope(listScope);
             }).catch(failure => {
                 if (active) setError(failure instanceof Error ? failure.message : 'These connections could not be loaded.');
             }).finally(() => {
@@ -74,7 +79,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             });
             return () => { active = false; };
         }
-    }, [isOpen, userId, type, retry]);
+    }, [isOpen, listScope, retry]);
 
     const dialogRef = useDialog(isOpen, onClose);
     const retryLoadingStatus = useRef<HTMLDivElement>(null);
@@ -119,7 +124,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                 if (initiatedInOwnFollowing) {
                     focusNotice.current = keyboard && !!dialogRef.current?.contains(trigger)
                         && (document.activeElement === trigger || document.activeElement === document.body);
-                    setNotice(`Unfollowed ${user.name}. They are no longer in your Following list.`);
+                    setNotice(user.name);
                 }
             } else {
                 setUsers(previous => previous.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
@@ -149,15 +154,15 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
 
     return (
         <div className="account-v2-dialog fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose}>
-            <div ref={dialogRef} tabIndex={-1} className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-labelledby="connections-modal-title" onClick={event => event.stopPropagation()}>
+            <div ref={dialogRef} tabIndex={-1} className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-labelledby="connections-modal-title" aria-describedby={subjectName && !isOwnList ? "connections-modal-owner" : undefined} onClick={event => event.stopPropagation()}>
                 <div className="p-4 border-b border-gray-100 dark:border-dark-border flex justify-between items-center">
-                    <h3 id="connections-modal-title" className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich">{title}</h3>
+                    <div className="min-w-0"><h3 id="connections-modal-title" tabIndex={-1} data-dialog-focus className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h3>{subjectName && !isOwnList && <p id="connections-modal-owner" className="text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{type === "followers" ? "People following " : "People followed by "}<bdi dir="auto">{subjectName}</bdi></p>}</div>
                     <button type="button" onClick={onClose} aria-label="Close connections" className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                         <XMarkIcon className="w-5 h-5 text-gray-500" />
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2">
-                    {!isLoading && !error && users.length > 8 && <div className="p-3">
+                    {!showLoading && !error && users.length > 8 && <div className="p-3">
                         <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
                         <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
                             onCompositionStart={event => { composingConnectionQuery.current = true; setConnectionComposition(event.currentTarget.value); }}
@@ -166,10 +171,10 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                             {(connectionComposition ?? connectionQuery) && <button type="button" className="min-h-11 shrink-0 px-2 text-sm underline" onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear name search</button>}
                         </div>
                     </div>}
-                    {!isLoading && !error && users.length > 0 && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{visibleUsers.length.toLocaleString()} {visibleUsers.length === 1 ? "profile" : "profiles"} shown</p>}
-                    {!isLoading && !error && partialConnections && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Some connections couldn’t be shown.</p>}
-                    {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice}</p>}
-                    {isLoading ? (
+                    {!showLoading && !error && users.length > 0 && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{visibleUsers.length.toLocaleString()} {visibleUsers.length === 1 ? "profile" : "profiles"} shown</p>}
+                    {!showLoading && !error && partialConnections && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Some connections couldn’t be shown.</p>}
+                    {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Unfollowed <bdi dir="auto">{notice}</bdi>. They are no longer in your Following list.</p>}
+                    {showLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
                     ) : error ? (
                         <div className="p-8 text-center" role="alert"><p className="text-sm text-danger">{error}</p><button type="button" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
