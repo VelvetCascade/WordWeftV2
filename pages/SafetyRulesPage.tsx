@@ -1,5 +1,5 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import AdUnit from '../components/AdUnit';
@@ -21,8 +21,12 @@ const returnToRuleContents = (event: React.MouseEvent<HTMLAnchorElement>) => {
 };
 
 const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    requestAnimationFrame(() => document.getElementById(`safety-${number}-heading`)?.focus({ preventScroll: true }));
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const contents = event.currentTarget.closest<HTMLDetailsElement>('.wv-policy-mobile');
+    if (contents?.open) contents.open = false;
+    if (contents || event.detail === 0) {
+        requestAnimationFrame(() => document.getElementById(`safety-${number}-heading`)?.focus({ preventScroll: true }));
+    }
 };
 
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
@@ -56,6 +60,13 @@ const SubSection: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
 );
 
 export const SafetyRulesPage: React.FC = () => {
+    const [activeSection, setActiveSection] = useState('');
+    useEffect(() => {
+        const update = () => setActiveSection(window.location.hash);
+        update();
+        window.addEventListener('hashchange', update);
+        return () => window.removeEventListener('hashchange', update);
+    }, []);
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'policy_view', 'safety'); }, []);
     return (
@@ -90,8 +101,8 @@ export const SafetyRulesPage: React.FC = () => {
             {/* Content */}
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="safety-rule-contents" className="wv-policy-nav scroll-mt-28">
-                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
+                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
+                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 
