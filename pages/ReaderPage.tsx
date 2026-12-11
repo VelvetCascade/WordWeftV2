@@ -575,6 +575,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [unavailableChapter, setUnavailableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const restrictedChapterHeading = useRef<HTMLHeadingElement>(null);
     const unavailableChapterHeading = useRef<HTMLHeadingElement>(null);
+    const unclassifiedChapterHeading = useRef<HTMLHeadingElement>(null);
     const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
@@ -1033,6 +1034,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 if (!active) return;
                 if (!result || !['FULL', 'PREVIEW', 'AUTH_REQUIRED'].includes(result.access)) {
                     throw new Error('WordWeft could not confirm this chapter’s reading status.');
+                }
+                if ((typeof result.bookId === 'string' && result.bookId.trim() && result.bookId !== book.id)
+                    || (typeof result.chapterId === 'string' && result.chapterId.trim() && result.chapterId !== selectedChapterId)) {
+                    throw new Error('WordWeft could not confirm this chapter belongs to the story you opened.');
+                }
+                if (result.access !== 'AUTH_REQUIRED' && typeof result.content !== 'string') {
+                    throw new Error('WordWeft could not read the text of this chapter.');
                 }
                 setRetryableChapter(null);
                 setChapterContent(result);
@@ -1879,6 +1887,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const chapterIsLiked = rawChapterLike === true || rawChapterLike === 'true';
     const showChapterRetry = !chapterContent && !!book && !!chapter && retryableChapter?.bookId === book.id && retryableChapter?.chapterId === chapter.id;
     const showBookRetry = !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
+    useLayoutEffect(() => {
+        if (document.activeElement === document.body) unclassifiedChapterHeading.current?.focus();
+    }, [book?.id, chapter?.id, isLoading, isChapterLoading, chapterContent, showChapterRetry, restrictedChapterId, unavailableChapter]);
     if ((isLoading && !showBookRetry) || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} />;
     if (book && !chapter && chapterId) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
@@ -1941,11 +1952,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (showChapterRetry) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
-                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
+                <p id="reader-retry-chapter-context" className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
                 <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
                 <p id="reader-retry-state" role="status">{isChapterLoading ? 'Loading this chapter again. You can still go back to the story.' : 'Try loading this chapter again, or go back to the story.'}</p>
                 <div className="reader-sign-in-gate-actions">
-                    <button type="button" ref={chapterRetryButton} aria-describedby="reader-retry-state" aria-busy={isChapterLoading || undefined} aria-disabled={isChapterLoading || undefined} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    <button type="button" ref={chapterRetryButton} aria-describedby="reader-retry-chapter-context reader-retry-state" aria-busy={isChapterLoading || undefined} aria-disabled={isChapterLoading || undefined} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         if (isChapterLoading) return;
                         keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
                         setIsChapterLoading(true);
@@ -1972,7 +1983,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-unclassified-chapter-title" aria-describedby="reader-unclassified-chapter-help">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
-                <h1 id="reader-unclassified-chapter-title">This chapter couldn’t open</h1>
+                <h1 id="reader-unclassified-chapter-title" ref={unclassifiedChapterHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This chapter couldn’t open</h1>
                 <p id="reader-unclassified-chapter-help">You can return to the story and choose another chapter.</p>
                 <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Back to story</a>
             </section>
