@@ -585,6 +585,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
     const [resumeAnnouncement, setResumeAnnouncement] = useState('');
+    const defaultReaderTextSize = () => window.matchMedia('(min-width: 721px)').matches ? 19 : readReaderPreferences(null, globalTheme).fontSize;
     const [fontSize, setFontSize] = useState(initialReaderPreferences.fontSize);
     const [singleKeyShortcuts, setSingleKeyShortcuts] = useState(() => {
         try { return localStorage.getItem('ww_reader_single_key_shortcuts') !== 'off'; }
@@ -1391,7 +1392,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const isAppearanceSizeShortcut = dialog === preferencesDialogRef.current && (event.key === '[' || event.key === ']');
             if (dialog && !isAppearanceSizeShortcut) return;
 
-            if ((!singleKeyShortcuts || event.isComposing) && ['f', '[', ']'].includes(event.key.toLowerCase())) return;
+            if ((!singleKeyShortcuts || event.isComposing || event.keyCode === 229) && ['f', '[', ']'].includes(event.key.toLowerCase())) return;
 
             if (event.key.toLowerCase() === 'f') {
                 if (event.repeat) return;
@@ -2610,7 +2611,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <div ref={preferencesDialogRef} tabIndex={-1} id="reader-appearance-sheet" className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
                 <div className="reader-settings-heading">
                     <div><span role="heading" aria-level={2} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Reading preferences</span><p role="status">{canSaveAppearance
-                        ? canSaveAtmosphere && canSaveQuietControls && canSaveSingleKeyShortcuts ? 'Saved automatically on this device' : 'Reading preferences apply right away.'
+                        ? canSaveAtmosphere && canSaveQuietControls && canSaveSingleKeyShortcuts ? 'Saved automatically on this device' : 'Some settings apply now but couldn’t be saved on this device.'
                         : 'Appearance changes apply here, but this browser couldn’t save them.'}</p></div>
                     <button onClick={() => setIsSettingsPanelVisible(false)} aria-label="Close preferences"><XMarkIcon className="w-5 h-5" /></button>
                 </div>
@@ -2641,11 +2642,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group">
                         <label>Type size</label>
-                        <div className="reader-stepper" role="group" aria-label="Type size">
+                        <div className="reader-stepper" role="group" aria-label="Type size" aria-describedby="reader-text-size-range">
                             <button type="button" aria-label="Decrease text size" aria-describedby={fontSize <= MIN_READER_TEXT_SIZE ? "reader-min-text-size" : undefined} aria-disabled={fontSize <= MIN_READER_TEXT_SIZE || undefined} tabIndex={fontSize <= MIN_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize <= MIN_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1))); }}>A−</button>
                             <strong aria-live="polite">{fontSize.toLocaleString()}px</strong>
                             <button type="button" aria-label="Increase text size" aria-describedby={fontSize >= MAX_READER_TEXT_SIZE ? "reader-max-text-size" : undefined} aria-disabled={fontSize >= MAX_READER_TEXT_SIZE || undefined} tabIndex={fontSize >= MAX_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize >= MAX_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1))); }}>A+</button>
                         </div>
+                        <button type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" aria-disabled={fontSize === defaultReaderTextSize() || undefined} onClick={() => { const defaultSize = defaultReaderTextSize(); if (fontSize !== defaultSize) changeAppearance(() => setFontSize(defaultSize)); }}>Reset text size</button>
+                        <p id="reader-text-size-range">Text size ranges from {MIN_READER_TEXT_SIZE.toLocaleString()} to {MAX_READER_TEXT_SIZE.toLocaleString()} pixels.</p>
                         {fontSize <= MIN_READER_TEXT_SIZE && <p id="reader-min-text-size">Minimum text size</p>}
                         {fontSize >= MAX_READER_TEXT_SIZE && <p id="reader-max-text-size">Maximum text size</p>}
                     </div>
@@ -2655,7 +2658,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group">
                         <label>Page width</label>
-                        <div className="reader-segmented reader-width-options" role="group" aria-label="Page width"
+                        <div className="reader-segmented reader-width-options focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="group" aria-label="Page width" tabIndex={readerWidthFitsViewport ? 0 : undefined}
                             aria-describedby={readerWidthFitsViewport ? 'reader-width-fitted' : undefined}>
                             {(['narrow', 'standard', 'wide'] as const).map(width => <button key={width} type="button"
                                 onClick={() => changeAppearance(() => setReaderWidth(width))} disabled={readerWidthFitsViewport}
