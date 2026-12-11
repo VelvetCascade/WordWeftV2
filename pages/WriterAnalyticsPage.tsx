@@ -284,6 +284,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const confirmedDays = [...confirmedByDate.values()].flatMap(day => day ? [day] : []);
     const trendPartial = confirmedDays.length > 0
         && (readableDays.length < inScope.length || confirmedDays.length < confirmedByDate.size);
+    const allTrendRowsOutsidePeriod = !!trendRecords?.length && inScope.length === 0;
     const trendAvailable = trendRecords !== null && (trendRecords.length === 0 || confirmedDays.length > 0);
     const trend = trendPartial
         ? [...new Map(confirmedDays.map(day => [day.date, day])).values()].sort((a, b) => a.date.localeCompare(b.date))
@@ -299,7 +300,15 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         || !row.bookId.trim() || row.bookId === selectedBookId) ?? [];
     const readableFunnel = scopedFunnel.filter(row => row
         && typeof row.bookId === 'string' && row.bookId.trim()
-        && typeof row.chapterId === 'string' && row.chapterId.trim());
+        && typeof row.chapterId === 'string' && row.chapterId.trim()).map(row => ({
+            ...row,
+            chapterNumber: readAnalyticsNumber(row.chapterNumber, true) ?? row.chapterNumber,
+            reachedReaders: readAnalyticsNumber(row.reachedReaders, true) ?? row.reachedReaders,
+            views: readAnalyticsNumber(row.views, true) ?? row.views,
+            likes: readAnalyticsNumber(row.likes, true) ?? row.likes,
+            comments: readAnalyticsNumber(row.comments, true) ?? row.comments,
+            completionRate: readAnalyticsNumber(row.completionRate, false) ?? row.completionRate,
+        }));
     const funnelByKey = new Map<string, (typeof readableFunnel)[number]>();
     const conflictingFunnelKeys = new Set<string>();
     for (const row of readableFunnel) {
@@ -618,7 +627,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         {!trendPartial && !trend.some(point => point.readers > 0 || point.views > 0) && (
                             <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last {(14).toLocaleString()} days.</p>
                         )}
-                        </> : <p className="ww-analytics-honest-empty" role="status">Daily reader activity unavailable. Other statistics are still shown.</p>}
+                        </> : <p className="ww-analytics-honest-empty" role="status">{allTrendRowsOutsidePeriod ? `No dated reader entries were returned for the last ${(14).toLocaleString()} days. Other periods may have activity.` : 'Daily reader activity unavailable. Other statistics are still shown.'}</p>}
                         {releasesWithoutCounts.length > 0 && <section className="mt-4" aria-labelledby="writer-releases-without-counts">
                             <h3 id="writer-releases-without-counts">Confirmed releases on days without reader counts</h3>
                             <ul className="space-y-1 [overflow-wrap:anywhere]">{releasesWithoutCounts.flatMap(([day, entries]) => entries.map((release, index) => <li key={`${day}-${index}`}>
