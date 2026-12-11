@@ -10,7 +10,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
 import { DisclosureMenu } from '../components/DisclosureMenu';
 import { navigatePath } from '../utils/navigation';
-import { loadWriterComments, writerCommentTargets, filterWriterComments, writerThreadReplies, writerCommentPath, isWriterCommentPassage, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
+import { loadWriterComments, writerCommentTimestamp, writerCommentTargets, filterWriterComments, writerThreadReplies, writerCommentPath, isWriterCommentPassage, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
 
 import { WriterReplyForm } from '../components/WriterReplyForm';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
@@ -29,14 +29,15 @@ function InboxReaderMessage({ text, context }: { text: string; context: string }
     const [expanded, setExpanded] = useState(false);
     const messageId = React.useId();
     const shortened = text.length > 1200;
+    const displayText = shortened && !expanded ? readerPassageExcerpt(text, 1199) : text;
     return <>
-        <p id={messageId} dir="auto" className={`ww-studio-comment-content ${shortened && !expanded ? 'line-clamp-6' : ''}`}>{text}</p>
+        <p id={messageId} dir="auto" className={`ww-studio-comment-content ${shortened && !expanded ? 'line-clamp-6' : ''}`}>{displayText}</p>
         {shortened && <button type="button" aria-expanded={expanded} aria-controls={messageId} aria-describedby={context} onClick={() => setExpanded(value => !value)} className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{expanded ? 'Show less of this comment' : 'Read full comment'}</button>}
     </>;
 }
 
 function InboxCommentDate({ value }: { value: string | null | undefined }) {
-    const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    const timestamp = writerCommentTimestamp(value);
     if (!Number.isFinite(timestamp) || typeof value !== 'string') return <span className="ww-studio-comment-date">Date unavailable</span>;
     const date = new Date(timestamp);
     const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
@@ -75,6 +76,7 @@ const storyShelfState = (ownerId: string): { filter: StoryStatusFilter; search: 
         search: typeof saved.search === 'string' ? saved.search : '',
     };
 };
+const inboxCommentContextId = (comment: ReaderComment) => encodeURIComponent(JSON.stringify([comment.bookId, comment.chapterId, comment.id]));
 const studioReaderName = (comment: ReaderComment): string =>
     typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name.trim() : 'Reader unavailable';
 
@@ -352,19 +354,22 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         const heading = section?.closest('.ww-writer-dashboard')?.querySelector('.ww-studio-pagehead h1');
         if (document.activeElement === document.body || document.activeElement === heading) target?.focus();
     }, [view, commentsLoading, resolvedConversationSource, commentsSourceKey, commentsError, inboxComments, currentUser.id]);
-    const inboxThreadKey = inboxThread ? JSON.stringify([currentUser.id, inboxThread]) : '';
+    const threadScope = new URLSearchParams(window.location.search);
+    const threadBook = threadScope.get('threadBook');
+    const threadChapter = threadScope.get('threadChapter');
+    const inboxThreadKey = inboxThread ? JSON.stringify([currentUser.id, inboxThread, threadBook, threadChapter]) : '';
     const linkedThread = inboxThread && resolvedConversationSource === commentsSourceKey
-        ? filterWriterComments(comments, currentUser.id, 'all', '', null, repliesByThread).find(comment => comment.id === inboxThread)
+        ? filterWriterComments(comments, currentUser.id, 'all', '', null, repliesByThread).find(comment => comment.id === inboxThread && (!threadBook || comment.bookId === threadBook) && (!threadChapter || comment.chapterId === threadChapter))
         : undefined;
     useLayoutEffect(() => {
         if (view !== 'comments' || commentsLoading || !linkedThread || positionedThread.current === inboxThreadKey) return;
         if (inboxBookId && inboxBookId !== linkedThread.bookId) { setInboxBookId(''); return; }
-        if (!inboxComments.some(comment => comment.id === linkedThread.id)) { setInboxFilter('all'); return; }
+        if (!inboxComments.some(comment => inboxCommentContextId(comment) === inboxCommentContextId(linkedThread))) { setInboxFilter('all'); return; }
         positionedThread.current = inboxThreadKey;
         const routeHeading = inboxSection.current?.closest('.ww-writer-dashboard')?.querySelector('.ww-studio-pagehead h1');
         if (document.activeElement !== document.body && document.activeElement !== routeHeading) return;
         const links = inboxSection.current?.querySelectorAll<HTMLButtonElement>('button[data-writer-reply-thread]') || [];
-        const reply = Array.from(links).find(button => button.dataset.writerReplyThread === linkedThread.id);
+        const reply = Array.from(links).find(button => button.closest('article')?.id === `inbox-thread-${inboxCommentContextId(linkedThread)}`);
         reply?.closest('article')?.scrollIntoView({ block: 'center', behavior: 'instant' });
         reply?.focus({ preventScroll: true });
     }, [view, commentsLoading, linkedThread, inboxThreadKey, inboxBookId, inboxComments]);
@@ -463,7 +468,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                         overviewConversationHeadingRef.current?.focus({ preventScroll: true });
                     }
                     setCommentsRefresh(value => value + 1);
-                }}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered', '', null, repliesByThread).slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={comment.id}><small id={`studio-preview-${encodeURIComponent(comment.id)}`} className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(comment)}</bdi> · <bdi dir="auto">{comment.bookTitle}</bdi> · <bdi dir="auto">{comment.chapterTitle}</bdi></small><small><InboxCommentDate value={comment.createdAt} /></small><p dir="auto" className="text-start">{readerPassageExcerpt(comment.content, 140)}</p><a href={`/write?view=comments&thread=${encodeURIComponent(comment.id)}`} className="ww-studio-text-link" aria-describedby={`studio-preview-${encodeURIComponent(comment.id)}`}>Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{drafts.length.toLocaleString()} private {drafts.length === 1 ? 'story' : 'stories'} · {published.length.toLocaleString()} published{unknownPublication > 0 && <> · {unknownPublication.toLocaleString()} with publication status unavailable</>}</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
+                }}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered', '', null, repliesByThread).slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={inboxCommentContextId(comment)}><small id={`studio-preview-${inboxCommentContextId(comment)}`} className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(comment)}</bdi> · <bdi dir="auto">{comment.bookTitle}</bdi> · <bdi dir="auto">{comment.chapterTitle}</bdi></small><small><InboxCommentDate value={comment.createdAt} /></small><p dir="auto" className="text-start">{readerPassageExcerpt(comment.content, 140)}</p><a href={`/write?view=comments&thread=${encodeURIComponent(comment.id)}&threadBook=${encodeURIComponent(comment.bookId)}&threadChapter=${encodeURIComponent(comment.chapterId)}`} className="ww-studio-text-link" aria-describedby={`studio-preview-${inboxCommentContextId(comment)}`}>Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{drafts.length.toLocaleString()} private {drafts.length === 1 ? 'story' : 'stories'} · {published.length.toLocaleString()} published{unknownPublication > 0 && <> · {unknownPublication.toLocaleString()} with publication status unavailable</>}</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
                 <div className="ww-studio-quickstart"><WriterQuickStart currentUser={currentUser} /></div>
             </>}
 
@@ -537,18 +542,18 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                         setInboxFilter('replied');
                     }}>View replied <ArrowRight size={16} /></button>
                 </div>}
-                {inboxComments.map(comment=><article className="ww-studio-comment ww-arrive-quiet" key={comment.id}><header><span aria-hidden="true" className="ww-studio-avatar">{studioReaderInitials(comment)}</span><div><strong id={`inbox-reader-${encodeURIComponent(comment.id)}`}><bdi dir="auto">{studioReaderName(comment)}</bdi></strong><p id={`inbox-thread-destination-${encodeURIComponent(comment.id)}`}><bdi>{comment.bookTitle}</bdi> · <bdi>{comment.chapterTitle}</bdi></p><a aria-describedby={`inbox-thread-destination-${encodeURIComponent(comment.id)}`} href={writerCommentPath(comment)} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" data-writer-inbox-thread-link onClick={event => {
+                {inboxComments.map(comment=><article className="ww-studio-comment ww-arrive-quiet" id={`inbox-thread-${inboxCommentContextId(comment)}`} key={inboxCommentContextId(comment)}><header><span aria-hidden="true" className="ww-studio-avatar">{studioReaderInitials(comment)}</span><div><strong id={`inbox-reader-${inboxCommentContextId(comment)}`}><bdi dir="auto">{studioReaderName(comment)}</bdi></strong><p id={`inbox-thread-destination-${inboxCommentContextId(comment)}`}><bdi>{comment.bookTitle}</bdi> · <bdi>{comment.chapterTitle}</bdi></p><a aria-describedby={`inbox-thread-destination-${inboxCommentContextId(comment)}`} href={writerCommentPath(comment)} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" data-writer-inbox-thread-link onClick={event => {
                     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                     if (event.detail === 0 && document.activeElement === event.currentTarget && !readInboxThread()) {
                         updateHistoryState({ wordWeftWriterInboxReturn: { ownerId: currentUser.id, path: writerCommentPath(comment) } });
                     }
                     flushHistoryState();
-                }}>{isWriterCommentPassage(comment.paragraphIndex)?`Open passage ${(comment.paragraphIndex + 1).toLocaleString()} thread`:'Open chapter thread'}</a></div><InboxCommentDate value={comment.createdAt} /></header><InboxReaderMessage text={comment.content} context={`inbox-reader-${encodeURIComponent(comment.id)} inbox-thread-destination-${encodeURIComponent(comment.id)}`} />{Boolean(repliesByThread.get(comment)?.length) && <details open className="ww-inbox-replies" onKeyDown={event => {
+                }}>{isWriterCommentPassage(comment.paragraphIndex)?`Open passage ${(comment.paragraphIndex + 1).toLocaleString()} thread`:'Open chapter thread'}</a></div><InboxCommentDate value={comment.createdAt} /></header><InboxReaderMessage text={comment.content} context={`inbox-reader-${inboxCommentContextId(comment)} inbox-thread-destination-${inboxCommentContextId(comment)}`} />{Boolean(repliesByThread.get(comment)?.length) && <details open className="ww-inbox-replies" onKeyDown={event => {
                     if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                     event.preventDefault();
                     event.currentTarget.open = false;
                     event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
-                }}><summary className="min-h-11 cursor-pointer py-2 font-semibold underline decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2">{(repliesByThread.get(comment)?.length || 0).toLocaleString()} {repliesByThread.get(comment)?.length === 1 ? "reply" : "replies"}</summary>{repliesByThread.get(comment)?.map(({ comment: reply, parentName })=><div className="ww-studio-comment-reply" key={reply.id}><div className="mb-1 flex flex-wrap items-center gap-x-3"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(reply)}</bdi></strong><span className="text-xs text-[var(--studio-muted)]"><InboxCommentDate value={reply.createdAt} /></span></div>{parentName && <small className="block text-text-body dark:text-dark-text-body">Reply to <bdi dir="auto">{parentName}</bdi></small>}<p dir="auto" className="whitespace-pre-wrap">{reply.content}</p></div>)}</details>}{replyTarget?.id===comment.id?<WriterReplyForm key={comment.id} ownerId={currentUser.id} thread={comment} onCancel={event=>{ if (event.detail === 0) replyReturnThread.current=comment.id; setReplyTarget(null); }} onSent={(reply, restoreFocus)=>{if (restoreFocus && activeReplyScope.current === replyScope && inboxFilter !== 'unanswered') replyReturnThread.current = comment.id; setComments(current=>[...current,{...reply,bookTitle:comment.bookTitle,chapterTitle:comment.chapterTitle}]);setReplyTarget(current=>current===replyTarget?null:current);if(inboxFilter==='unanswered' && activeReplyScope.current===replyScope)setMovedReply({ scope: replyScope, threadId: comment.id });}}/>:<button className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" data-writer-reply-thread={comment.id} aria-describedby={`inbox-reader-${encodeURIComponent(comment.id)}`} onClick={()=>setReplyTarget({id:comment.id})}><MessageCircle size={16}/>Reply</button>}</article>)}
+                }}><summary className="min-h-11 cursor-pointer py-2 font-semibold underline decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2">{(repliesByThread.get(comment)?.length || 0).toLocaleString()} {repliesByThread.get(comment)?.length === 1 ? "reply" : "replies"}</summary>{repliesByThread.get(comment)?.map(({ comment: reply, parentName })=><div className="ww-studio-comment-reply" key={reply.id}><div className="mb-1 flex flex-wrap items-center gap-x-3"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(reply)}</bdi></strong><span className="text-xs text-[var(--studio-muted)]"><InboxCommentDate value={reply.createdAt} /></span></div>{parentName && <small className="block text-text-body dark:text-dark-text-body">Reply to <bdi dir="auto">{parentName}</bdi></small>}<p dir="auto" className="whitespace-pre-wrap">{reply.content}</p></div>)}</details>}{replyTarget?.id===inboxCommentContextId(comment)?<WriterReplyForm key={inboxCommentContextId(comment)} ownerId={currentUser.id} thread={comment} onCancel={event=>{ if (event.detail === 0) replyReturnThread.current=inboxCommentContextId(comment); setReplyTarget(null); }} onSent={(reply, restoreFocus)=>{if (restoreFocus && activeReplyScope.current === replyScope && inboxFilter !== 'unanswered') replyReturnThread.current = inboxCommentContextId(comment); setComments(current=>[...current,{...reply,bookTitle:comment.bookTitle,chapterTitle:comment.chapterTitle}]);setReplyTarget(current=>current===replyTarget?null:current);if(inboxFilter==='unanswered' && activeReplyScope.current===replyScope)setMovedReply({ scope: replyScope, threadId: inboxCommentContextId(comment) });}}/>:<button className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" data-writer-reply-thread={inboxCommentContextId(comment)} aria-describedby={`inbox-reader-${inboxCommentContextId(comment)}`} onClick={()=>setReplyTarget({id:inboxCommentContextId(comment)})}><MessageCircle size={16}/>Reply</button>}</article>)}
                 {inboxComments.length > 0 && <button type="button" className="ww-studio-text-link min-h-11" onClick={event => {
                     const section = event.currentTarget.closest('section');
                     const activeFilter = section?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter][aria-pressed="true"]');
