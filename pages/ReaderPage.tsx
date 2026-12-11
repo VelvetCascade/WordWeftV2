@@ -828,6 +828,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const restoringUnfilteredContents = useRef(false);
     const contentsSearchInput = useRef<HTMLInputElement>(null);
     const [contentsQuery, setContentsQuery] = useState('');
+    const contentsQueryLimit = 200;
+    const [contentsPasteTooLong, setContentsPasteTooLong] = useState(false);
     const [releasedContentsBook, setReleasedContentsBook] = useState<string | null>(null);
     const composingContentsQuery = useRef(false);
     const [contentsQueryDraft, setContentsQueryDraft] = useState<string | null>(null);
@@ -839,6 +841,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         composingContentsQuery.current = false;
         setContentsQueryDraft(null);
         setContentsQuery('');
+        setContentsPasteTooLong(false);
         setContentsReturnedFromBible(false);
         setIsTocVisible(true);
     };
@@ -1601,7 +1604,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!book) return null;
         const savedProgressUnavailable = !!currentUser && progressLoadState === 'error' && !readingProgress;
         const savedProgressChecking = !!currentUser && (progressLoadState === 'loading' || progressLoadState === 'retrying') && !readingProgress;
-        const overall = readingProgress?.overallProgress;
+        const rawOverall: unknown = readingProgress?.overallProgress;
+        const overall = typeof rawOverall === 'string' && /^\d+(?:\.\d+)?$/.test(rawOverall.trim()) ? Number(rawOverall) : rawOverall;
         const knownOverall = typeof overall === 'number' && Number.isFinite(overall) && overall >= 0 && overall <= 100;
         const knownChapterProgress = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
         const finishedReleasedChapters = book.chapters.filter(chapter =>
@@ -1697,35 +1701,49 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     {searchable && <div className="reader-toc-finder">
                         <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
-                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby={entries.some(({ chapter }) => chapter.status === 'published') ? "reader-toc-search-shortcut" : undefined} dir="auto" id="reader-toc-chapter-search"  onKeyDown={event => {
-                            if (event.key !== "ArrowDown" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented || composingContentsQuery.current || event.nativeEvent.isComposing) return;
+                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby={[entries.some(({ chapter }) => chapter.status === 'published') ? "reader-toc-search-shortcut" : "", contentsPasteTooLong ? "reader-toc-paste-limit" : ""].filter(Boolean).join(" ") || undefined} dir="auto" id="reader-toc-chapter-search"  onKeyDown={event => {
+                            if ((event.key !== "ArrowDown" && (event.key !== "Enter" || !query)) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented || composingContentsQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                             const target = contentsDialogRef.current?.querySelector<HTMLAnchorElement>(".reader-toc-list a[data-contents-chapter-id][href]");
                             if (!target) return;
                             event.preventDefault();
                             target.focus({ preventScroll: true });
                             target.scrollIntoView({ block: "nearest" });
-                        }} ref={contentsSearchInput} type="search" value={contentsQueryDraft ?? contentsQuery}
+                        }} ref={contentsSearchInput} type="search" value={contentsQueryDraft ?? contentsQuery} maxLength={contentsQueryLimit}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const begin = field.selectionStart ?? field.value.length;
+                                const end = field.selectionEnd ?? begin;
+                                if (field.value.length - (end - begin) + text.length > contentsQueryLimit) {
+                                    event.preventDefault();
+                                    setContentsPasteTooLong(true);
+                                }
+                            }}
                             onCompositionStart={event => { composingContentsQuery.current = true; setContentsQueryDraft(event.currentTarget.value); }}
                             onCompositionEnd={event => {
-                                if (!composingContentsQuery.current) return;
+                                if (!composingContentsQuery.current) { event.currentTarget.value = contentsQuery; return; }
                                 composingContentsQuery.current = false;
                                 setContentsQueryDraft(null);
                                 updateContentsQuery(event.currentTarget.value);
                             }}
                             onChange={event => {
+                                setContentsPasteTooLong(false);
                                 if (composingContentsQuery.current) setContentsQueryDraft(event.currentTarget.value);
+                                else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = contentsQuery;
                                 else updateContentsQuery(event.currentTarget.value);
                             }} placeholder="Title or chapter number" />
-                            {contentsQuery && <button type="button" onClick={() => {
+                            {(contentsQueryDraft ?? contentsQuery) && <button type="button" onClick={() => {
                                 composingContentsQuery.current = false;
                                 setContentsQueryDraft(null);
                                 updateContentsQuery('');
+                                setContentsPasteTooLong(false);
                                 contentsSearchInput.current?.focus({ preventScroll: true });
                             }}>Clear search</button>}
                         </div>
+                        {contentsPasteTooLong && <p id="reader-toc-paste-limit" role="status">Nothing was pasted. Chapter search supports up to {contentsQueryLimit.toLocaleString()} characters.</p>}
                         {canFilterUnreleased && <button type="button" aria-pressed={onlyReleased} className="mt-1 rounded-md border border-[var(--reader-line)] px-3 aria-pressed:border-[var(--reader-accent)] aria-pressed:font-bold" onClick={() => setReleasedContentsBook(onlyReleased ? null : book.id)}>{onlyReleased && <span aria-hidden="true">✓ </span>}Released only</button>}
-                        <span id="reader-toc-search-shortcut" className="sr-only">Press Down Arrow to focus the first available chapter in these results.</span>
-                        {query && <p role="status">{entries.length === 0 ? hiddenUnreleasedMatches ? 'Only unreleased chapters match this search.' : 'No chapters match this search.' : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
+                        <span id="reader-toc-search-shortcut" className="sr-only">{query ? 'Press Enter or Down Arrow to focus the first available chapter in these results.' : 'Press Down Arrow to focus the first available chapter.'}</span>
+                        {query && <p role="status">{entries.length === 0 ? hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>No chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
                             {unreleasedMatches > 0 && (entries.length === 1 ? ' · Not released yet' : ` · ${unreleasedMatches.toLocaleString()} not released yet`)}</p>}
                         {hiddenUnreleasedMatches && <button type="button" onClick={event => {
                             setReleasedContentsBook(null);
