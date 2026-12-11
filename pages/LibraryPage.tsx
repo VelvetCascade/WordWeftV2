@@ -24,7 +24,14 @@ const hasKnownShelfVisibility = (value: unknown) => value === 'PUBLIC' || value 
 const shelfVisibilityName = (value: unknown) => value === 'PUBLIC' ? 'Public' : value === 'PRIVATE' ? 'Private' : 'Visibility unavailable';
 const libraryShelfName = (name: unknown) => typeof name === 'string' && name.trim() ? name.trim() : 'Untitled shelf';
 const libraryAuthorLabel = (name: unknown) => typeof name === 'string' && name.trim() ? name.trim() : 'Author unavailable';
-const knownLibraryTitle = (title: unknown) => typeof title === 'string' ? title.trim() : '';
+const knownLibraryTitle = (title: unknown) => {
+    if (typeof title !== 'string') return '';
+    const text = title.trim();
+    if (typeof document === 'undefined' || !/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(text)) return text;
+    const decoder = document.createElement('textarea');
+    decoder.innerHTML = text.replace(/</g, '&lt;');
+    return decoder.value.trim();
+};
 const libraryStoryTitle = (title: unknown) => knownLibraryTitle(title) || 'Untitled saved story';
 const savedSynopsis = (book: Pick<LibraryBook, 'summary' | 'description'>) =>
     [book.summary, book.description].map(value => {
@@ -125,7 +132,7 @@ function normalizeLibraryChapterProgress(progress: BookProgress): BookProgress {
 
 const libraryPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 const newReleasedChaptersLabel = (count: number) => count === 1 ? 'New chapter released' : `${count.toLocaleString()} new chapters released`;
-const libraryProgressLabel = (percent: number) => percent < 1 ? `Less than ${libraryPercent.format(0.01)}`
+const libraryProgressLabel = (percent: number) => percent > 0 && percent < 1 ? `Less than ${libraryPercent.format(0.01)}`
     : percent >= 99.5 && percent < 100 ? `More than ${libraryPercent.format(0.99)}` : libraryPercent.format(percent / 100);
 
 const hasLibraryChapterId = (chapter: LibraryBook['chapters'][number]) =>
