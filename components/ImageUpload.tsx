@@ -189,7 +189,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     <div className="relative group shrink-0">
                         {previewSource ? <img
                             src={previewSource}
-                            alt={!value && emptySelectionDescription ? "" : selectedPreviewFailed ? "Placeholder preview" : "Preview"}
+                            alt={!value && emptySelectionDescription ? "" : selectedPreviewFailed ? "Placeholder preview" : cropShape === "circle" ? "Portrait preview" : "Story cover preview"}
                             className={`w-24 h-24 ${previewShape} object-cover ring-2 ring-gray-100 dark:ring-dark-border bg-gray-50 flex-shrink-0`}
                             onError={() => setFailedPreviewUrls(previous => new Set(previous).add(previewSource))}
                         /> : <span role="img" aria-label={value ? 'Image preview unavailable' : 'No image selected'} className={`grid h-24 w-24 content-center justify-items-center gap-1 ${previewShape} bg-gray-50 text-text-muted ring-2 ring-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-muted dark:ring-dark-border`}>
@@ -223,7 +223,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             type="button"
                             disabled={uploading || disabled}
                             aria-label={cropShape === 'circle' ? (uploading ? 'Processing portrait' : 'Choose portrait image') : (uploading ? 'Processing image' : 'Choose story cover image')}
-                            aria-describedby={error ? `${uniqueId.current}-error` : undefined}
+                            aria-describedby={[`${uniqueId.current}-requirements`, error && `${uniqueId.current}-error`].filter(Boolean).join(" ")}
                             onClick={() => fileInputRef.current?.click()}
                             ref={chooseImageButton}
                             className={`inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:opacity-50 [@media(pointer:coarse)]:min-h-11`}
@@ -231,7 +231,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4" />}
                             {uploading ? 'Processing...' : 'Choose Image'}
                         </button>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
+                        <p id={`${uniqueId.current}-requirements`} className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
                         {!value && !uploading && emptySelectionDescription && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">{emptySelectionDescription}</p>}
                         {selectedPreviewFailed && <div className="text-sm text-text-body dark:text-dark-text-body">
                             <p role="status">The selected image preview is unavailable. Your image selection is unchanged.</p>
