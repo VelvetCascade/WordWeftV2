@@ -61,11 +61,11 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     <a className="ww-list-cover-link rounded-xl" href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">
       <ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="size-full object-cover rounded-xl" />
     </a>
-    <div className="flex-1">
+    <div className="min-w-0 flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
         {book.genres.map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} className="text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{g}</a>)}
       </div>
-      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.title}</a></h3>
+      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{book.title}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
         {book.reviewsCount === 0 ? <span>No ratings yet</span> : <>
@@ -77,7 +77,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
           {book.reviewsCount > 0 && <span>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</span>}
         </>}
       </div>
-      <p className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4">{book.summary}</p>
+      <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{book.summary}</p>
       <button type="button" tabIndex={-1} onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
     </div>
   </div>
@@ -415,6 +415,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     navigatePath(`/search?q=${encodeURIComponent(query)}`);
   };
 
+  const hasDraftFilterChanges = draftSort !== sortOption || draftGenre[0] !== selectedGenres[0];
   const filterDrawer = (
     <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setIsFilterOpen(false)}>
       <div className="absolute bottom-0 left-0 right-0 ww-catalog-filter-sheet max-h-[85dvh] overflow-y-auto bg-white dark:bg-dark-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={e => e.stopPropagation()} ref={filterRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="mobile-filter-heading">
@@ -461,7 +462,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <h4 className="font-sans font-semibold mb-3 dark:text-dark-text-rich">Sort stories</h4>
           <div className="flex flex-wrap gap-2">{SORT_OPTIONS.map(([value, label]) => <button type="button" key={value} aria-pressed={draftSort === value} onClick={() => setDraftSort(value)} className={`min-h-11 min-w-11 px-3 py-1.5 rounded-full text-sm font-sans font-medium ${draftSort === value ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>{label}</button>)}</div>
         </div>
-        <button type="button" onClick={event => { focusAfterFilterApply.current = event.detail === 0 && document.activeElement === event.currentTarget; setSelectedGenres(draftGenre); setSortOption(draftSort); setIsFilterOpen(false); }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl">Apply Filters</button>
+        {hasDraftFilterChanges && <p id="browse-filters-pending" role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Changes aren’t applied yet. Select Apply Filters to update the stories.</p>}
+        <button type="button" aria-describedby={hasDraftFilterChanges ? 'browse-filters-pending' : undefined} onClick={event => { focusAfterFilterApply.current = event.detail === 0 && document.activeElement === event.currentTarget; setSelectedGenres(draftGenre); setSortOption(draftSort); setIsFilterOpen(false); }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl">Apply Filters</button>
       </div>
     </div>
   );
@@ -520,10 +522,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             {/* Desktop Filters */}
             <div className="hidden md:flex items-center gap-4">
               <div ref={sortDropdownRef} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setIsSortOpen(false); }}>
-                <button ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if (event.key === 'ArrowDown' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+                <button id="browse-sort-control" ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if (event.key === 'ArrowDown' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                   Sort by: {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]} <ChevronDownIcon className={`w-4 h-4 transition-transform duration-200 ${isSortOpen ? 'rotate-180' : ''}`} />
                 </button>
-                {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu" onKeyDown={handleSortMenuKeys}>
+                {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu" aria-labelledby="browse-sort-control" onKeyDown={handleSortMenuKeys}>
                   {SORT_OPTIONS.map(([val, label]) => (
                     <button type="button" role="menuitemradio" tabIndex={-1} aria-checked={sortOption === val} key={val} onClick={() => { setSortOption(val); closeSortMenu(); }} className="block w-full px-4 py-2 text-left text-sm text-text-body dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt">{label}</button>
                   ))}
@@ -534,7 +536,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             {/* Mobile Filter Button */}
             <div className="md:hidden">
               <button ref={mobileFiltersTrigger} type="button" onClick={openFilters} className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg bg-gray-100 dark:bg-dark-surface-alt">
-                <FunnelIcon className="w-4 h-4" /> Filters
+                <FunnelIcon className="w-4 h-4" aria-hidden="true" /> Filters{selectedGenres.length > 0 && <><span aria-hidden="true" className="rounded-full bg-accent/10 px-2 font-semibold text-accent">{selectedGenres.length.toLocaleString()}</span><span className="sr-only">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "filter applied" : "filters applied"}</span></>}
               </button>
             </div>
 
