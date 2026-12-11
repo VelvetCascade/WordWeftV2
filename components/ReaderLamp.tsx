@@ -37,6 +37,8 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
         if (mode === 'pointer') window.addEventListener('pointermove', move, { passive: true });
         window.addEventListener('scroll', scroll, { passive: true });
         window.addEventListener('resize', schedule);
+        window.addEventListener('blur', scroll);
+        document.addEventListener('pointerleave', scroll);
         document.addEventListener('selectionchange', scroll);
         reduced.addEventListener('change', scroll);
         return () => {
@@ -44,6 +46,8 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
             window.removeEventListener('pointermove', move);
             window.removeEventListener('scroll', scroll);
             window.removeEventListener('resize', schedule);
+            window.removeEventListener('blur', scroll);
+            document.removeEventListener('pointerleave', scroll);
             document.removeEventListener('selectionchange', scroll);
             reduced.removeEventListener('change', scroll);
         };
