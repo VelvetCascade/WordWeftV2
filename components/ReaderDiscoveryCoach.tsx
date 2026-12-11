@@ -104,6 +104,7 @@ interface ReaderDiscoveryCoachProps {
     hasMentions?: boolean;
     hasSpoilers?: boolean;
     hasFullChapterActions?: boolean;
+    signedIn?: boolean;
     paused?: boolean;
 }
 
@@ -111,10 +112,12 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
     hasMentions = false,
     hasSpoilers = false,
     hasFullChapterActions = true,
+    signedIn = false,
     paused = false,
 }) => {
     const [activeNudge, setActiveNudge] = useState<CoachNudge | null>(null);
     const session = useRef<number | null>(null);
+    const showingTip = useRef<string | null>(null);
     const sessionNudges = useRef<CoachNudge[]>([]);
     const focusedTip = useRef<string | null>(null);
     const focusBeforeTip = useRef<HTMLElement | null>(null);
@@ -147,22 +150,29 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
 
         // Schedule nudges sequentially
         const timers: number[] = [];
-        sessionNudges.current.forEach((nudge) => {
+        sessionNudges.current.forEach((nudge, index) => {
             const showWhenSafe = () => {
                 if (expiredTips.current.has(nudge.id) || dismissed.current.has(nudge.id)) return;
-                if (pausedRef.current || !canOfferOptionalPrompt() || focusedTip.current) {
+                if (pausedRef.current || !canOfferOptionalPrompt() || focusedTip.current || showingTip.current
+                    || sessionNudges.current.slice(0, index).some(earlier => !dismissed.current.has(earlier.id) && !expiredTips.current.has(earlier.id))) {
                     timers.push(window.setTimeout(showWhenSafe, 500));
                     return;
                 }
+                showingTip.current = nudge.id;
                 setActiveNudge(nudge);
+                const hideWhenSafe = () => {
+                    if (dismissed.current.has(nudge.id)) return;
+                    if (pausedRef.current || document.hidden || focusedTip.current === nudge.id) {
+                        timers.push(window.setTimeout(hideWhenSafe, 500));
+                        return;
+                    }
+                    expiredTips.current.add(nudge.id);
+                    if (showingTip.current === nudge.id) showingTip.current = null;
+                    setActiveNudge(prev => prev?.id === nudge.id ? null : prev);
+                };
+                timers.push(window.setTimeout(hideWhenSafe, nudge.durationMs));
             };
             timers.push(window.setTimeout(showWhenSafe, nudge.delayMs));
-
-            const hideTimer = window.setTimeout(() => {
-                expiredTips.current.add(nudge.id);
-                if (focusedTip.current !== nudge.id) setActiveNudge(prev => prev?.id === nudge.id ? null : prev);
-            }, nudge.delayMs + nudge.durationMs);
-            timers.push(hideTimer);
         });
 
         return () => timers.forEach(t => clearTimeout(t));
@@ -170,6 +180,7 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
 
     const handleDismiss = (nudgeId: string, isKeyboard: boolean) => {
         focusedTip.current = null;
+        if (showingTip.current === nudgeId) showingTip.current = null;
         setActiveNudge(null);
         dismissed.current.add(nudgeId);
         writeOptionalTip(DISMISSED_KEY, JSON.stringify(Array.from(dismissed.current)));
@@ -180,8 +191,13 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
         focusBeforeTip.current = null;
     };
 
+    const nudgeMessage = activeNudge?.id === 'paragraph-comment' && !signedIn
+        ? 'Select a paragraph to open its discussion. Sign in to leave a comment.'
+        : activeNudge?.id === 'chapter-like' && !signedIn
+          ? 'The heart is at the end of the chapter. Sign in to leave a like.'
+          : activeNudge?.message;
     return <>
-        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{!paused ? activeNudge?.message : null}</div>
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{!paused ? nudgeMessage : null}</div>
         <AnimatePresence>
             {activeNudge && !paused && (
                 <motion.div
@@ -190,6 +206,12 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
                     animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.95 }}
                     transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 25, stiffness: 300 }}
+                    onKeyDown={event => {
+                        if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        handleDismiss(activeNudge.id, true);
+                    }}
                     onFocus={event => {
                         if (!event.currentTarget.contains(event.relatedTarget)) {
                             focusBeforeTip.current = event.relatedTarget instanceof HTMLElement && event.relatedTarget !== document.body ? event.relatedTarget : null;
@@ -209,17 +231,18 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
                 >
                     <div className="reader-coach-nudge-inner">
                         <span className="reader-coach-nudge-icon">{activeNudge.icon}</span>
-                        <p className="reader-coach-nudge-text">{activeNudge.message}</p>
+                        <p className="reader-coach-nudge-text">{nudgeMessage}</p>
                         <button
                             type="button"
-                            className="reader-coach-nudge-dismiss"
+                            className="reader-coach-nudge-dismiss !w-auto shrink-0 min-h-11 px-2 text-[0.7rem] font-semibold underline focus-visible:outline focus-visible:outline-2"
                             onClick={event => handleDismiss(activeNudge.id, event.detail === 0)}
                             aria-label="Dismiss tip"
                         >
-                            ✕
+                            Dismiss
                         </button>
                     </div>
 
+                    {sessionNudges.current.length > 1 && <p className="px-3 pt-1 text-xs">Tip {(sessionNudges.current.findIndex(n => n.id === activeNudge.id) + 1).toLocaleString()} of {sessionNudges.current.length.toLocaleString()}</p>}
                     {/* Progress dots */}
                     <div className="reader-coach-progress" aria-hidden="true">
                         {sessionNudges.current.map(n => (
