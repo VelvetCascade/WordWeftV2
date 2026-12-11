@@ -153,11 +153,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [eventError, setEventError] = useState(false);
     const [eventIncomplete, setEventIncomplete] = useState(false);
     const [challengeReload, setChallengeReload] = useState(0);
-    const [partialChallengesStatus, setPartialChallengesStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
+    const [partialChallengesStatus, setPartialChallengesStatus] = useState<'idle' | 'pending' | 'failed' | 'still-incomplete'>('idle');
     const [partialChallengesReload, setPartialChallengesReload] = useState(0);
     const partialChallengesRequest = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement | null } | null>(null);
     const [eventReload, setEventReload] = useState(0);
-    const [partialEventsStatus, setPartialEventsStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
+    const [partialEventsStatus, setPartialEventsStatus] = useState<'idle' | 'pending' | 'failed' | 'still-incomplete'>('idle');
     const [partialEventsReload, setPartialEventsReload] = useState(0);
     const partialEventsRequest = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement | null } | null>(null);
     const pendingJoins = useRef(new Set<string>());
@@ -379,11 +379,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             setEventIncomplete(available.length < items.length);
             const uniqueEvents = new Map<string, GenreEvent>();
             for (const item of available) if (!uniqueEvents.has(item.id)) uniqueEvents.set(item.id, item);
-            setEvents([...uniqueEvents.values()]);
+            setEvents(previous => [
+                ...uniqueEvents.values(),
+                ...(preserve && available.length < items.length ? previous.filter(item => !uniqueEvents.has(item.id)) : []),
+            ]);
             setEventClock(Date.now());
             setLoadedOpeningScope(openingDirectoryScope);
             if (preserve) {
-                setPartialEventsStatus('idle');
+                setPartialEventsStatus(available.length < items.length ? 'still-incomplete' : 'idle');
                 if (available.length === items.length && document.activeElement === partialRequest.trigger) eventHeading.current?.focus({ preventScroll: true });
             }
         })
@@ -430,9 +433,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 if (!first || (!hasJoinedChallenge(first) && hasJoinedChallenge(item))
                     || (item.completed === true && first.completed !== true)) byId.set(item.id, item);
             }
-            setChallenges([...byId.values()]);
+            setChallenges(previous => [
+                ...byId.values(),
+                ...(preserve && available.length < items.length ? previous.filter(item => !byId.has(item.id)) : []),
+            ]);
             if (preserve) {
-                setPartialChallengesStatus('idle');
+                setPartialChallengesStatus(available.length < items.length ? 'still-incomplete' : 'idle');
                 if (available.length === items.length && document.activeElement === partialRequest.trigger) challengeHeading.current?.focus({ preventScroll: true });
             }
         })
@@ -525,7 +531,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 ref={challengeHeading} id="challenges-title" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {currentUser && !loadingChallenges && !challengeError && challengeIncomplete && <div className="wv-hint">
-                        <p role="status" id="challenge-partial-status">{partialChallengesStatus === 'failed' ? 'Couldn’t load the missing challenges. The available challenges are still below.' : 'Some reading challenges couldn’t load.'}</p>
+                        <p role="status" id="challenge-partial-status">{partialChallengesStatus === 'failed' ? 'Couldn’t load the missing challenges. The available challenges are still below.' : partialChallengesStatus === 'still-incomplete' ? 'Some challenges still couldn’t load. The goals already loaded are still here.' : 'Some reading challenges couldn’t load.'}</p>
                         <button type="button" className="wv-button wv-button-plain" aria-describedby="challenge-partial-status" aria-disabled={partialChallengesStatus === 'pending' || undefined} aria-busy={partialChallengesStatus === 'pending' || undefined} onClick={click => {
                             if (partialChallengesStatus === 'pending' || partialChallengesRequest.current) return;
                             partialChallengesRequest.current = { ownerId, trigger: click.detail === 0 ? click.currentTarget : null };
@@ -571,7 +577,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Curated by WordWeft</p><h2 id="events-title" ref={eventHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Genre events</h2><p>A prompt and a collection of stories, with a clear moment for writers to share their work.</p></div></div>
                     {missingReturnedEvent && !eventError && <p className="wv-hint" role="status">That event is no longer listed. You can browse the other genre events below.</p>}
                     {!loadingEvents && !eventError && eventIncomplete && <div className="wv-hint mb-3">
-                        <p role="status" id="event-partial-status">{partialEventsStatus === 'failed' ? 'Couldn’t load the missing events. The available events are still below.' : 'Some genre events couldn’t be shown. The available events are listed below.'}</p>
+                        <p role="status" id="event-partial-status">{partialEventsStatus === 'failed' ? 'Couldn’t load the missing events. The available events are still below.' : partialEventsStatus === 'still-incomplete' ? 'Some events still couldn’t be shown. The events already loaded are still here.' : 'Some genre events couldn’t be shown. The available events are listed below.'}</p>
                         <button type="button" className="wv-button wv-button-plain" aria-describedby="event-partial-status" aria-disabled={partialEventsStatus === 'pending' || undefined} aria-busy={partialEventsStatus === 'pending' || undefined} onClick={click => {
                             if (partialEventsStatus === 'pending' || partialEventsRequest.current) return;
                             partialEventsRequest.current = { ownerId, trigger: click.detail === 0 ? click.currentTarget : null };
