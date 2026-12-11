@@ -42,7 +42,9 @@ export const AboutPage: React.FC = () => {
                     if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                     event.preventDefault();
                     event.currentTarget.open = false;
-                    event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                    const summary = event.currentTarget.querySelector('summary');
+                    summary?.focus({ preventScroll: true });
+                    summary?.scrollIntoView({ block: 'nearest' });
                 }} onToggle={event => {
                     if (window.location.pathname === '/about') updateHistoryState({ wordWeftAboutOriginOpen: event.currentTarget.open });
                 }}>
