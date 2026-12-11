@@ -49,6 +49,19 @@ import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue 
 type ContentTheme = 'light' | 'dark' | 'sepia';
 type ReaderFont = 'literary' | 'modern';
 type ReaderWidth = 'narrow' | 'standard' | 'wide';
+const handleChapterListKeys = (event: React.KeyboardEvent<HTMLElement>) => {
+            if (!['Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key) || event.altKey || event.ctrlKey || event.shiftKey
+                || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented
+                || !(event.target instanceof Element) || !event.target.closest('a[data-contents-chapter-id]')) return;
+            const links = event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter-id][href]');
+            const focused = Array.from(links).indexOf(event.target.closest<HTMLAnchorElement>('a[data-contents-chapter-id]')!);
+            const targetIndex = event.key === 'Home' ? 0 : event.key === 'End' ? links.length - 1 : Math.min(links.length - 1, Math.max(0, focused + (event.key === 'ArrowDown' ? 1 : -1)));
+            const target = links[targetIndex];
+            if (!target) return;
+            event.preventDefault();
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'nearest' });
+        };
 const contentsChapterTitle = (title: unknown) => typeof title === 'string' && title.trim() ? title : 'Untitled chapter';
 
 const MIN_READER_TEXT_SIZE = 12;
@@ -1565,8 +1578,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (onlyReleased && chapter.status !== "published") return false;
             if (!query) return true;
             const title = normalize(contentsChapterTitle(chapter.title));
-            if (!exactOrdinal) return title.includes(query);
-            return chapterNumber === index + 1 || (!explicitOrdinal && title === query);
+            const equivalentNumericTitle = !explicitOrdinal && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title)
+                && chapterSearchNumber(title) === chapterNumber;
+            if (!exactOrdinal) return title.includes(query) || equivalentNumericTitle;
+            return chapterNumber === index + 1 || (!explicitOrdinal && (title === query || equivalentNumericTitle));
         });
         const unreleasedMatches = query ? entries.filter(({ chapter }) => chapter.status !== 'published').length : 0;
         const updateContentsQuery = (next: string) => {
@@ -1668,37 +1683,27 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {currentUser && knownOverall && <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>}
                     {currentUser && readingProgress && !knownOverall && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall progress unavailable</p>}
                     <span id="reader-contents-keyboard-hint" className="sr-only">On a chapter link, Up and Down move between available chapters. Home and End move to the first or last.</span>
-                    <ul id="reader-contents-chapter-list" aria-describedby="reader-contents-keyboard-hint" className="reader-toc-list" onKeyDown={event => {
-                        if (!['Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key) || event.altKey || event.ctrlKey || event.shiftKey
-                            || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented
-                            || !(event.target instanceof Element) || !event.target.closest('a[data-contents-chapter-id]')) return;
-                        const links = event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter-id][href]');
-                        const focused = Array.from(links).indexOf(event.target.closest<HTMLAnchorElement>('a[data-contents-chapter-id]')!);
-                        const targetIndex = event.key === 'Home' ? 0 : event.key === 'End' ? links.length - 1 : Math.min(links.length - 1, Math.max(0, focused + (event.key === 'ArrowDown' ? 1 : -1)));
-                        const target = links[targetIndex];
-                        if (!target) return;
-                        event.preventDefault();
-                        target.focus({ preventScroll: true });
-                        target.scrollIntoView({ block: 'nearest' });
-                    }}>
+                    <ul id="reader-contents-chapter-list" aria-describedby="reader-contents-keyboard-hint" className="reader-toc-list" onKeyDown={handleChapterListKeys}>
                         {entries.map(({chapter: chap, index}) => {
                             const chapterProgress = readingProgress?.chapters?.[chap.id]?.progress ?? 0;
                             const completed = chap.status === 'published' && chapterProgress >= 90;
                             const released = chap.status === 'published';
+                            const needsSignIn = index === currentChapterIndex ? chapterContent?.access === "AUTH_REQUIRED" : !currentUser && chap.accessLabel === "SIGN_IN";
+                            const previewOnly = index === currentChapterIndex ? chapterContent?.access === "PREVIEW" : !currentUser && chap.accessLabel === "PREVIEW";
                             const likesLabel = Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
                                 ? ` · ${chap.likesCount.toLocaleString()} ${chap.likesCount === 1 ? 'like' : 'likes'}` : '';
                             const timeLabel = Number.isSafeInteger(chap.wordCount) && chap.wordCount > 0
                                 ? ` · ${Math.ceil(chap.wordCount / 230).toLocaleString()} min` : '';
 
                             const item = {
-                                className: `reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${!released || chap.accessLabel === 'SIGN_IN' ? 'reader-toc-item-locked' : ''}`,
+                                className: `reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${!released || needsSignIn ? 'reader-toc-item-locked' : ''}`,
                                 'data-contents-chapter-id': chap.id,
                                 'aria-current': index === currentChapterIndex ? 'page' as const : undefined,
                                 'data-dialog-focus': !contentsReturnedFromBible && index === currentChapterIndex && released ? true : undefined,
                             };
                             const label = <>
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : (index + 1).toLocaleString()}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {chapterOrdinal.format(index + 1)}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress.toLocaleString()}% read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {chapterOrdinal.format(index + 1)}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollProgress.toLocaleString()}% read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : chapterProgress >= 89.5 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
                             return <li key={chap.id}>{released ? (
@@ -2282,7 +2287,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             </main>
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser ? !!chapter.isLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
-                <div><span>YOUR CURRENT READ</span><h2>{storyDisplayTitle}</h2>
+                <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>
                     {book.chapters.length > 12 && <button type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         const list = outlineChapterList.current;
                         const current = list?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
@@ -2293,11 +2298,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         if (event.detail === 0) current.focus({ preventScroll: true });
                     }}>Jump to current chapter</button>}
                 </div>
-                <nav ref={outlineChapterList} aria-label="Chapter outline">{book.chapters.map((item, index) => {
+                <nav ref={outlineChapterList} aria-label="Chapter outline" onKeyDown={handleChapterListKeys}>{book.chapters.map((item, index) => {
                     const released = item.status === 'published';
                     const current = index === currentChapterIndex ? 'page' : undefined;
-                    const row = <><span>CHAPTER {(index + 1).toLocaleString()}{!released ? ' · NOT RELEASED' : item.accessLabel === 'SIGN_IN' ? ' · SIGN IN TO READ' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
-                    return released ? <a key={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {
+                    const needsSignIn = index === currentChapterIndex ? chapterContent.access === 'AUTH_REQUIRED' : !currentUser && item.accessLabel === 'SIGN_IN';
+                    const row = <><span>CHAPTER {(index + 1).toLocaleString()}{!released ? ' · NOT RELEASED' : needsSignIn ? ' · SIGN IN TO READ' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
+                    return released ? <a key={item.id} data-contents-chapter-id={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {
                         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                         event.preventDefault();
                         goToChapter(index, event.detail === 0);
