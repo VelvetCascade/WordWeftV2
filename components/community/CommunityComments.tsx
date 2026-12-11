@@ -79,11 +79,13 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
   const dismissAction = () => { setAction(null); setReason(''); setActionError(''); };
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const pendingLike = useRef(false);
   const active = comment.status === 'ACTIVE';
   const canReply = active && post.status === 'ACTIVE' && !post.locked;
   const showContent = canShowCommunityContent(comment.status, comment.canModerate);
   const like = async () => {
-    if (!requireAuth() || pending) return;
+    if (pendingLike.current || pending || comment.author.id === user?.id || !requireAuth()) return;
+    pendingLike.current = true;
     const active = !comment.liked;
     setPending(true); setError(''); onUpdate(optimisticReaction(comment, 'like', active));
     try {
@@ -93,7 +95,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       }
       onUpdate(updated);
     } catch (err) { onUpdate(comment); setError(communityError(err)); }
-    finally { setPending(false); }
+    finally { pendingLike.current = false; setPending(false); }
   };
   const confirm = async (event: React.FormEvent) => {
     event.preventDefault(); if (!action || pending) return;
@@ -117,7 +119,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       parent?.scrollIntoView({ block: 'center' });
     }}>Go to parent comment</button></> : hasMore ? ' · Load more to find the full thread.' : ' · The parent comment is not available.'}</p>}
     {showContent ? <><CommunityAuthor author={comment.author} date={comment.createdAt} />{!active && <p className="community-moderation-preview">Removed comment · visible to moderators only</p>}<p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{comment.body}</p></> : <p className="community-tombstone">{comment.status === 'DELETED' ? 'This comment was deleted by its author.' : 'This comment was removed by moderation.'}</p>}
-    <div className="community-comment-actions">{active && <><button aria-label={comment.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={comment.liked} disabled={pending || comment.author.id === user?.id} onClick={like}><Heart size={14} fill={comment.liked ? 'currentColor' : 'none'} />{comment.likeCount}</button>{canReply && <button ref={replyButton} aria-expanded={reply} disabled={pending} aria-disabled={replyPending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={() => { if (!replyPending && requireAuth()) { if (reply) closeReply(); else setReply(true); } }}>Reply</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{comment.author.id !== user?.id && <button onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && comment.status !== 'DELETED' && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
+    <div className="community-comment-actions">{active && <><button aria-label={comment.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={comment.liked} disabled={comment.author.id === user?.id} aria-disabled={pending || undefined} aria-busy={pending && pendingLike.current || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={like}><Heart size={14} fill={comment.liked ? 'currentColor' : 'none'} />{comment.likeCount}</button>{canReply && <button ref={replyButton} aria-expanded={reply} disabled={pending} aria-disabled={replyPending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={() => { if (!replyPending && requireAuth()) { if (reply) closeReply(); else setReply(true); } }}>Reply</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{comment.author.id !== user?.id && <button onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && comment.status !== 'DELETED' && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
     {error && !action && <p className="community-error" role="alert">{error}</p>}
     {reply && canReply && <div ref={replyComposer}><CommentForm postId={post.id} parentId={communityReplyTargetId(comment)} onAdded={onAdded} onCancel={closeReply} onPendingChange={setReplyPending} /></div>}
     <ReportModal isOpen={report} onClose={() => setReport(false)} targetType="COMMUNITY_COMMENT" targetId={comment.id} targetTitle={`Comment by ${comment.author.name}`} />
