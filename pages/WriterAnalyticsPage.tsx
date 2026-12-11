@@ -331,7 +331,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         {trendAvailable ? <>
                         <div className="ww-trend-chart-frame">
                         <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value}>{value.toLocaleString()}</span>)}</div>
-                        <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${formatCountLabel(trendViewCount, 'chapter view')}. Daily values are in the table below.`}>
+                        <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${formatCountLabel(trendViewCount, 'chapter view')}.`} aria-describedby="ww-trend-data-help">
                             {trend.map((point, index) => {
                                 const releases = releasesByDate.get(point.date) || [];
                                 return (
@@ -348,6 +348,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             })}
                         </div>
                         </div>
+                        <p id="ww-trend-data-help" className="mt-3 text-sm">Open View daily data for exact counts and chapter releases.</p>
                         <details className="ww-trend-data">
                             <summary>View daily data · {trendViewsLabel} in this period</summary>
                             <table>
