@@ -1,3 +1,4 @@
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { useDialog } from '../hooks/useDialog';
 import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -517,6 +518,9 @@ async function drawStoryPoster(
     ctx.fillText('wordweftstudio.com', W - 80, footerY + 44);
 }
 
+const quoteCredit = (value: unknown) => typeof value === 'string'
+    ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : '';
+
 async function drawQuoteCard(
     canvas: HTMLCanvasElement,
     quoteText: string,
@@ -633,12 +637,12 @@ async function drawQuoteCard(
         });
     };
     if (chapter) {
-        drawCredit(chapter.title, 600, 32, 42, t.subtext);
-        drawCredit(`from "${publicBookTitle(book)}"`, 500, 28, 38, t.subtext);
+        drawCredit(quoteCredit(chapter.title) || 'Untitled chapter', 600, 32, 42, t.subtext);
+        drawCredit(`from "${quoteCredit(publicBookTitle(book)) || 'Untitled story'}"`, 500, 28, 38, t.subtext);
     } else {
-        drawCredit(publicBookTitle(book), 600, 34, 42, t.text);
+        drawCredit(quoteCredit(publicBookTitle(book)) || 'Untitled story', 600, 34, 42, t.text);
     }
-    drawCredit(`by ${book.author?.name || 'Unknown Author'}`, 500, 28, 35, t.subtext);
+    drawCredit(`by ${quoteCredit(book.author?.name) || 'Unknown Author'}`, 500, 28, 35, t.subtext);
 
     // --- Footer branding ---
     const brandText = 'WORDWEFT';
@@ -683,6 +687,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const [imageExportError, setImageExportError] = useState('');
     const [imageExportNotice, setImageExportNotice] = useState('');
     const [quoteCardTruncated, setQuoteCardTruncated] = useState(false);
+    const [quotePreview, setQuotePreview] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [quotePreviewAttempt, retryQuotePreview] = useState(0);
     const imageExportAttempt = useRef(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -746,18 +752,23 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         await drawStoryPoster(canvasRef.current, book, chapter, posterTheme);
     }, [book, chapter, posterTheme, activeTab]);
 
-    const drawQuote = useCallback(async () => {
-        if (!quoteCanvasRef.current || activeTab !== 'quote' || !quoteText) return;
-        setQuoteCardTruncated(await drawQuoteCard(quoteCanvasRef.current, quoteText, book, chapter, posterTheme));
-    }, [book, chapter, posterTheme, activeTab, quoteText]);
-
     useEffect(() => {
         if (isOpen && activeTab === 'story') drawPoster();
     }, [isOpen, drawPoster, activeTab]);
 
     useEffect(() => {
-        if (isOpen && activeTab === 'quote') drawQuote();
-    }, [isOpen, drawQuote, activeTab]);
+        const canvas = quoteCanvasRef.current;
+        if (!isOpen || activeTab !== 'quote' || !quoteText || !canvas) return;
+        let active = true;
+        setQuotePreview('loading');
+        setQuoteCardTruncated(false);
+        drawQuoteCard(canvas, quoteText, book, chapter, posterTheme).then(truncated => {
+            if (!active) return;
+            setQuoteCardTruncated(truncated);
+            setQuotePreview('ready');
+        }).catch(() => { if (active) setQuotePreview('error'); });
+        return () => { active = false; };
+    }, [isOpen, activeTab, book, chapter, posterTheme, quoteText, quotePreviewAttempt]);
 
     const dialogRef = useDialog(isOpen, onClose);
 
@@ -824,7 +835,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         }
     };
 
-    const handleDownloadCanvas = async (canvas: HTMLCanvasElement | null, filenamePrefix: string) => {
+    const handleDownloadCanvas = async (canvas: HTMLCanvasElement | null, filenamePrefix: string, shareOnDevice = false) => {
         if (isGenerating) return;
         setImageExportError('');
         setImageExportNotice('');
@@ -839,7 +850,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             if (!dataUrl.startsWith('data:image/png')) throw new Error('No image was exported');
 
             // Try Web Share API with files first
-            if (navigator.canShare) {
+            if (shareOnDevice && navigator.canShare && navigator.share) {
                 try {
                     const blob = await (await fetch(dataUrl)).blob();
                     if (attempt !== imageExportAttempt.current) return;
@@ -858,10 +869,18 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 }
             }
 
+            if (shareOnDevice) {
+                if (attempt === imageExportAttempt.current) setImageExportError('Your device couldn’t share this card. You can download the PNG instead.');
+                return;
+            }
+
             // A closed share dialog must not download a file on a late response.
             if (attempt !== imageExportAttempt.current) return;
             const link = document.createElement('a');
-            link.download = `wordweft-${storyTitle.replace(/\s+/g, '-').toLowerCase()}-${filenamePrefix}.png`;
+            const cleanTitle = (quoteCredit(storyTitle) || storyTitle).normalize('NFKC')
+                .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]+/gu, ' ').trim().toLocaleLowerCase().replace(/\s+/gu, '-');
+            const label = canvasCharacters(cleanTitle).slice(0, 64).join('').replace(/^[.\-]+|[.\-]+$/g, '') || 'story';
+            link.download = `wordweft-${label}-${filenamePrefix}.png`;
             link.href = dataUrl;
             link.click();
             if (filenamePrefix === 'quote') setImageExportNotice('Quote card download started. Check your browser’s downloads.');
@@ -1027,7 +1046,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                     {THEME_KEYS.map(tk => (
                                         <button
                                             key={tk}
-                                            onClick={() => setPosterTheme(tk)}
+                                            onClick={() => { if (posterTheme !== tk) setQuotePreview('loading'); setPosterTheme(tk); }}
                                             className={posterTheme === tk ? 'active' : ''}
                                             aria-pressed={posterTheme === tk}
                                         >
@@ -1072,7 +1091,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                         key={tk}
                                         type="button"
                                         aria-pressed={posterTheme === tk}
-                                        onClick={() => setPosterTheme(tk)}
+                                        onClick={() => { if (posterTheme !== tk) setQuotePreview('loading'); setPosterTheme(tk); }}
                                         className={`inline-flex min-h-11 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${posterTheme === tk
                                             ? 'bg-accent text-white shadow-md scale-105'
                                             : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
@@ -1085,7 +1104,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             </div>
 
                             <details className="mb-4 w-full rounded-xl border border-border px-3 py-2 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
-                                <summary className="cursor-pointer py-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Read selected passage</summary>
+                                <summary className="min-h-11 cursor-pointer content-center py-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Read selected passage</summary>
                                 <blockquote dir="auto" className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{quoteText}</blockquote>
                             </details>
 
@@ -1096,21 +1115,31 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             >
                                 <canvas
                                     ref={quoteCanvasRef}
+                                    aria-hidden={quotePreview !== 'ready' || undefined}
                                     className="w-full h-full"
                                     style={{ display: 'block' }}
                                 />
                             </div>
 
+                            {quotePreview === 'error' && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 p-3 text-sm">The quote card preview couldn’t load. <button type="button" className="min-h-11 font-semibold underline" onClick={() => retryQuotePreview(value => value + 1)}>Retry preview</button></p>}
                             {imageExportNotice && <p role="status" className="mt-3 w-full rounded-lg border border-gray-200 dark:border-dark-border p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportNotice}</p>}
                             {imageExportError && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
                             <button
-                                onClick={() => handleDownloadCanvas(quoteCanvasRef.current, 'quote')}
+                                onClick={() => { if (quotePreview === 'ready') void handleDownloadCanvas(quoteCanvasRef.current, 'quote'); }}
+                                disabled={quotePreview !== 'ready'}
                                 aria-disabled={isGenerating || undefined}
                                 aria-busy={isGenerating || undefined}
                                 className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl aria-disabled:opacity-50 aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex items-center justify-center gap-2"
                             >
-                                {isGenerating ? 'Generating...' : 'Download Quote Card'}
+                                {isGenerating ? 'Generating…' : quotePreview === 'loading' ? 'Preparing quote card…' : 'Download Quote Card'}
                             </button>
+                            {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && <button
+                                type="button"
+                                className="mt-2 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm font-semibold text-text-body outline-offset-2 focus-visible:outline dark:border-dark-border dark:text-dark-text-body"
+                                disabled={quotePreview !== 'ready'}
+                                aria-disabled={isGenerating || undefined}
+                                onClick={() => { if (quotePreview === 'ready') void handleDownloadCanvas(quoteCanvasRef.current, 'quote', true); }}
+                            >Share Quote Card…</button>}
                         </div>
                     )}
                 </div>
