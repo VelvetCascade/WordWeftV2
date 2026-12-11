@@ -1521,6 +1521,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
             <ChapterScannerModal
                 isOpen={isScannerOpen}
+                chapterTitle={title}
                 htmlContent={content}
                 existingCharacters={characters}
                 castAvailability={castAvailability}
