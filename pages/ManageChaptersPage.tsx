@@ -735,12 +735,13 @@ const chapterRowTitle = (chapter: Chapter, index: number) =>
 
 const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
     const when = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
-    const prefix = typeof value === 'string' ? /^\d{4}-\d{2}-\d{2}(?=$|T)/.exec(value.trim())?.[0] : undefined;
+    const prefix = typeof value === 'string' ? /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(value.trim())?.[0] : undefined;
     const calendar = prefix ? new Date(prefix + 'T00:00:00Z') : null;
     const validCalendar = !calendar || (Number.isFinite(calendar.getTime()) && calendar.toISOString().slice(0, 10) === prefix);
     const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-    if (dateOnly && validCalendar && prefix && calendar) return <span className="ww-manage-scheduled-time">
-        <time dateTime={prefix}>{calendar.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time> · Release time unavailable
+    const floatingTime = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value.trim());
+    if ((dateOnly || floatingTime) && validCalendar && prefix && calendar) return <span className="ww-manage-scheduled-time">
+        <time dateTime={prefix}>{calendar.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time> · {floatingTime ? 'Release time zone unavailable' : 'Release time unavailable'}
     </span>;
     if (!validCalendar || !Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
     const passed = when <= Date.now();
@@ -774,7 +775,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span id={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center"><span className="sr-only">Chapter </span>{(index + 1).toLocaleString()}</span>
             <div className="ww-manage-chapter-copy">
-                <a aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}/edit`}><h4 tabIndex={-1} id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
+                <a aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}><h4 tabIndex={-1} id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status === 'draft' ? 'Private draft' : chapter.status === 'published' ? 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Status unavailable'}
@@ -792,7 +793,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
         <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index)}`}>
             <a
-                href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}/edit`}
+                href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}
                 className="flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-body dark:text-dark-text-body"
             >
                 <PencilIcon className="w-4 h-4" aria-hidden="true" /> Edit
@@ -1409,7 +1410,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
                         {chapterSearchPasteWarning && <p id="studio-chapter-paste-limit" role="status" className="ww-planning-help">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
-                        {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">Press Enter or Down Arrow to focus the first matching chapter.</p>}
+                        {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">{visibleChapters.some(chapter => typeof chapter.id === 'string' && chapter.id.trim())
+                            ? 'Press Enter or Down Arrow to focus the first matching chapter.'
+                            : 'Matching chapters don’t have an editor address yet.'}</p>}
                         {chapterOrderNotice?.bookId === bookId && <div className="ww-planning-help mb-3">
                             <p className="font-semibold" role="status">“<bdi dir="auto">{chapterOrderNotice.title}</bdi>” moved to chapter {chapterOrderNotice.position.toLocaleString()}.</p>
                             {visibleChapters.some(chapter => chapter.id === chapterOrderNotice.chapterId) && <button type="button" className="ww-studio-text-link min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
