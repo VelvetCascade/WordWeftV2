@@ -42,7 +42,7 @@ export function notificationAction(rawType: unknown): string {
 }
 
 export const notificationEntityId = (value: unknown): string | undefined =>
-    typeof value === 'string' && value.trim() ? value : undefined;
+    typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
 export const notificationDestinationExpected = (type: string): boolean =>
     ['NEW_FOLLOWER', 'NEW_COMMENT', 'COMMENT_REPLY', 'AUTHOR_NEW_CHAPTER', 'AUTHOR_NEW_STORY', 'BOOK_UPDATE', 'COMMUNITY_COMMENT', 'COMMUNITY_REPLY', 'COMMUNITY_RELEASE'].includes(type);
