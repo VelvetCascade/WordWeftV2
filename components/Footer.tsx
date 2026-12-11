@@ -20,7 +20,6 @@ const footerGroups = [
       ['Founding Writers', '/founding-writers'],
       ['World-building tools', '/world-building-tools'],
       ['Writer studio', '/write'],
-      ['Start a story', '/write/book/create'],
       ['Share feedback', '/feedback'],
     ],
   },
@@ -29,14 +28,14 @@ const footerGroups = [
     links: [
       ['About', '/about'],
       ['Contact', '/contact'],
-      ['Safety', '/safety'],
+      ['Safety & Content Rules', '/safety'],
     ],
   },
   {
     title: 'Legal',
     links: [
-      ['Terms', '/terms'],
-      ['Privacy', '/privacy'],
+      ['Terms of Service', '/terms'],
+      ['Privacy Policy', '/privacy'],
     ],
   },
 ] as const;
