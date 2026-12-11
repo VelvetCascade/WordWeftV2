@@ -127,8 +127,10 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
             return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
         }
         case 'AUTHOR_NEW_STORY':
-        case 'BOOK_UPDATE':
-            return entityId ? { name: 'book-details', bookId: entityId } : null;
+        case 'BOOK_UPDATE': {
+            const storyId = entityId || notificationEntityId(n.metadata?.bookId);
+            return storyId ? { name: 'book-details', bookId: storyId } : null;
+        }
         default:
             return null;
     }
@@ -502,7 +504,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 setActiveFilter('ALL');
                                 allFilter.current?.focus({ preventScroll: true });
                             }}>Search all activity</button>}
-                            {(allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={() => {
+                            {!normalizedSearch && (allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={() => {
                                 setActiveFilter('ALL');
                                 allFilter.current?.focus({ preventScroll: true });
                             }}>View all activity</button>}
@@ -514,8 +516,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             const bookTitle = typeof n.metadata?.bookTitle === 'string' ? n.metadata.bookTitle.trim() : '';
                             const discussionHref = target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)
                                 ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${n.metadata?.commentId ? `&comment=${encodeURIComponent(n.metadata.commentId)}` : ''}` : undefined;
-                            const notificationHref = !n.read ? undefined
-                                : target?.name === 'author' && target.authorId ? `/author/${encodeURIComponent(target.authorId)}`
+                            const notificationHref = target?.name === 'author' && target.authorId ? `/author/${encodeURIComponent(target.authorId)}`
                                 : target?.name === 'community-post' && target.postId ? `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`
                                 : discussionHref ? discussionHref
                                 : n.type === 'AUTHOR_NEW_CHAPTER' && target?.name === 'reader' && target.chapterId
