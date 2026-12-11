@@ -189,6 +189,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const confirmationPasswordInput = useRef<HTMLInputElement>(null);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    useEffect(() => {
+        const onVisibility = () => {
+            if (!document.hidden) return;
+            setShowPassword(false);
+            setShowConfirmPassword(false);
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, []);
     const [username, setUsername] = useState('');
     const [birthday, setBirthday] = useState('');
     const [birthdayError, setBirthdayError] = useState('');
@@ -879,10 +888,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             </>
                         )}
 
-                        {error && <p role="alert" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
+                        {error && <p id="ww-auth-form-error" role="alert" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
                         {successMsg && (view !== 'forgot' || resetRequested) && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
 
-                        <button type="submit" onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                        <button type="submit" aria-describedby={error ? "ww-auth-form-error" : undefined} onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             {isLoading ? 'Processing...' : (
                                 view === 'login' ? 'Sign In' :
                                     view === 'signup' ? 'Create an account' :
