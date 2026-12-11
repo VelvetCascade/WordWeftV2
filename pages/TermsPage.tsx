@@ -38,7 +38,12 @@ export const TermsPage: React.FC = () => {
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="terms-contents" className="wv-policy-nav scroll-mt-32">
                     <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks activeSection={activeSection} /></nav>
-                    <details className="wv-policy-mobile"><summary>On this page <span className="font-normal">({(TERMS_SECTIONS.length).toLocaleString()} sections)</span></summary><nav aria-label="Terms sections"><TermsLinks activeSection={activeSection} /></nav></details>
+                    <details className="wv-policy-mobile" onKeyDown={event => {
+                        if (event.key !== "Escape" || !event.currentTarget.open) return;
+                        event.preventDefault();
+                        event.currentTarget.open = false;
+                        event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+                    }}><summary>On this page <span className="font-normal">({(TERMS_SECTIONS.length).toLocaleString()} sections)</span></summary><nav aria-label="Terms sections"><TermsLinks activeSection={activeSection} /></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
                     <LegalTermsContent contentsId="terms-contents" />
