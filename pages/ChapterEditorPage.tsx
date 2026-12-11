@@ -34,7 +34,7 @@ import { navigatePath, lockNavigation, type BlockedHistoryDestination } from '..
 import { AlertTriangle, ArrowRight, BookOpenText, Check, ChevronDown, Cloud, History, List, LockKeyhole, Maximize2, Minimize2, NotebookPen, Plus, Search, Settings2, UsersRound, X } from 'lucide-react';
 import { NoteList } from '../components/NoteList';
 import { useDialog } from '../hooks/useDialog';
-import { publicationStatusLabel } from '../utils/publishing';
+import { publicationStatusLabel, releaseRatingLabel, releaseNotificationSummary } from '../utils/publishing';
 import { manuscriptSessionId, verifyDeviceDraft } from '../utils/manuscriptSession';
 import { manuscriptPlainText, manuscriptWordCount } from '../utils/manuscriptText';
 import { usePresence } from '../hooks/usePresence';
@@ -347,6 +347,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [mobilePanel, setMobilePanel] = useState<'chapters' | 'details' | 'notes' | null>(null);
     const [isPublishReviewOpen, setIsPublishReviewOpen] = useState(false);
     const reviewPreviewTrigger = useRef<HTMLButtonElement>(null);
+    const releaseRefreshButton = useRef<HTMLButtonElement>(null);
+    const releaseExpiredFromInside = useRef(false);
     const reviewCharactersTrigger = useRef<HTMLButtonElement>(null);
     const [confirmScheduleCancellation, setConfirmScheduleCancellation] = useState(false);
     const [scheduleCancellationPending, setScheduleCancellationPending] = useState(false);
@@ -360,6 +362,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setReviewError('');
     };
     const publishDialogRef = useDialog(isPublishReviewOpen, closePublicationReview, publishState !== 'publishing');
+    React.useLayoutEffect(() => {
+        if (!isPublishReviewOpen || reviewLoading || publicationImpact || !releaseExpiredFromInside.current) return;
+        releaseExpiredFromInside.current = false;
+        releaseRefreshButton.current?.focus({ preventScroll: true });
+    }, [isPublishReviewOpen, reviewLoading, publicationImpact]);
     const focusChapterSearchOnOpen = useRef(false);
     const showActiveChapterOnOpen = useRef(false);
     const mobileDialogRef = useDialog(mobilePanel !== null, () => setMobilePanel(null));
@@ -1180,18 +1187,19 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                         {publicationImpact && <>
                             <h3>{publicationImpact.chapters.length} {publicationImpact.chapters.length === 1 ? 'chapter' : 'chapters'} in this release</h3>
                             <p>{publicationImpact.storyBecomesPublic ? 'Your private story becomes public and can appear in discovery.' : 'Your story stays public. Readers will see these released versions immediately.'}</p>
-                            <p>Story age rating after release: <strong>{publicationImpact.resultingAgeRating.replaceAll('_', ' ').toLowerCase()}</strong>{publicationImpact.resultingAgeRating !== book.ageRating && ' · This raises the story’s rating.'}</p>
-                            <ReleaseChangesList bookId={bookId} releaseChapterId={chapterId} impact={publicationImpact} disabled={publishState === 'publishing'} onStale={message => { setReviewError(message); setPublicationImpact(null); setReleaseConfirmed(false); setArtworkConfirmed(false); }} />
+                            <p>Story age rating after release: <strong>{releaseRatingLabel(publicationImpact.resultingAgeRating)}</strong>{publicationImpact.resultingAgeRating !== book.ageRating && ' · This raises the story’s rating.'}</p>
+                            <ReleaseChangesList bookId={bookId} releaseChapterId={chapterId} impact={publicationImpact} disabled={publishState === 'publishing'} onStale={message => { releaseExpiredFromInside.current = !!publishDialogRef.current?.contains(document.activeElement); setReviewError(message); setPublicationImpact(null); setReleaseConfirmed(false); setArtworkConfirmed(false); }} />
                             <label className="ww-editor-artwork-check"><input type="checkbox" checked={releaseConfirmed} onChange={event => setReleaseConfirmed(event.target.checked)} />I approve every chapter, visibility change, rating and schedule change listed above.</label>
                             <label className="ww-editor-artwork-check"><input type="checkbox" checked={artworkConfirmed} onChange={event => setArtworkConfirmed(event.target.checked)} />Artwork in this story is mine or used with permission.</label>
-                            <p className="ww-editor-publication-note">A new story or chapter release notifies followers. Publishing updates to an already published chapter does not send another notification. Sharing a community release is a separate action.</p>
+                            <p className="ww-editor-publication-note">{releaseNotificationSummary(publicationImpact)} Sharing a community release is a separate action.</p>
                         </>}
                         {releaseNeedsBirthDate && <div className="ww-studio-alert">
                             <p id="chapter-release-profile-requirement" role="status">Add your date of birth in Profile Settings before publishing this {publicationImpact?.resultingAgeRating === 'ADULT_21' ? '21+' : '18+'} release.</p>
                             <button type="button" className="ww-studio-text-link" onClick={() => { closePublicationReview(); void leaveEditor('/edit-profile'); }}>Open Profile Settings</button>
                         </div>}
+                        {publicationImpact && !publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED') && <p role="status">No new chapters or saved edits are included in this release. Change the chapter selection or save an edit first.</p>}
                         {(reviewError || saveError) && <p className="ww-studio-alert" role="alert">{reviewError || saveError}</p>}
-                        <div className="ww-editor-review-actions"><button ref={reviewCharactersTrigger} className="ww-editor-publish-button" aria-describedby={releaseNeedsBirthDate ? 'chapter-release-profile-requirement' : undefined} disabled={releaseNeedsBirthDate || !artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
+                        <div className="ww-editor-review-actions"><button ref={reviewCharactersTrigger} className="ww-editor-publish-button" aria-describedby={releaseNeedsBirthDate ? 'chapter-release-profile-requirement' : undefined} disabled={releaseNeedsBirthDate || !artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button ref={releaseRefreshButton} disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
                     </section><aside><span className="ww-studio-eyebrow">Reader preview</span><img src={book.coverUrl} alt="" /><h3>{title.trim() || `Chapter ${chapterNumber}`}</h3><p>Chapter {chapterNumber}{chapterReadingTimeSuffix(wordCount)}</p><button ref={reviewPreviewTrigger} type="button" className="ww-studio-text-link disabled:opacity-50 disabled:cursor-not-allowed" disabled={publishState === 'publishing'} onClick={() => { if (!publicationImpact || impactVersionRef.current !== editVersionRef.current) closePublicationReview(); setArtworkConfirmed(false); setReleaseConfirmed(false); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
                 </div>
             </div>}
