@@ -74,7 +74,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [genreSearch, setGenreSearch] = useState('');
     const genreSearchInput = useRef<HTMLInputElement>(null);
     const [genreAttempt, setGenreAttempt] = useState(0);
-    const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+    const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'partial' | 'failed'>('loading');
     const [ageRating, setAgeRating] = useState<AgeRating>(book.ageRating || 'ALL_AGES');
     const [contentWarnings, setContentWarnings] = useState<ContentWarning[]>(book.contentWarnings || []);
     const contentNoteLimit = 1000;
@@ -148,7 +148,10 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         setGenreStatus('loading');
         setAllGenres([]);
         api.getGenres().then(items => {
-            if (active) { setAllGenres(items); setGenreStatus('ready'); }
+            if (!active) return;
+            const validChoices = items.filter(item => typeof item === 'string' && item.trim().length > 0);
+            setAllGenres(validChoices);
+            setGenreStatus(validChoices.length === items.length ? 'ready' : validChoices.length ? 'partial' : 'failed');
         }).catch(() => { if (active) setGenreStatus('failed'); });
         return () => { active = false; };
     }, [isOpen, book.id, genreAttempt]);
@@ -339,8 +342,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                     </button>
                                 ))}
                                 {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
-                                {genreStatus === 'failed' && <div className="text-sm text-text-body dark:text-dark-text-body">
-                                    <p role="alert">Genre choices could not load. Your selected genres are kept.</p>
+                                {(genreStatus === 'failed' || genreStatus === 'partial') && <div className="text-sm text-text-body dark:text-dark-text-body">
+                                    <p role="alert">{genreStatus === 'partial' ? 'Some genre choices couldn’t be shown.' : 'Genre choices could not load.'} Your selected genres are kept.</p>
                                     <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
                                         if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
                                         setGenreAttempt(value => value + 1);
