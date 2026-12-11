@@ -503,11 +503,16 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
 
               {/* Footer */}
               {totalResults > 0 && (
-                <button className="hero-search-footer" onClick={navigateToFullSearch}>
+                <a className="hero-search-footer" href={queryDraft !== null || !meetsMinimumSearchLength(query) ? undefined : `/search?q=${encodeURIComponent(query.trim())}`} onClick={event => {
+                  if (composingQuery.current || !meetsMinimumSearchLength(query)) { event.preventDefault(); return; }
+                  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+                  event.preventDefault();
+                  navigateToFullSearch();
+                }}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
                   <span className="min-w-0 text-start [overflow-wrap:anywhere]">See all results for <strong>"<bdi dir="auto">{query}</bdi>"</strong></span>
                   {selectedIndex < 0 && <kbd aria-hidden="true">↵</kbd>}
-                </button>
+                </a>
               )}
             </div>
           )}
@@ -678,7 +683,10 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     return () => { active = false; };
   }, [heroAttempt]);
   const availableShelves = Object.keys(genreBooks);
-  const selectedShelf = genreBooks[activeShelf]?.length ? activeShelf : availableShelves[0];
+  const savedShelfKey = activeShelf.trim().normalize('NFC').toLocaleLowerCase();
+  const selectedShelf = (availableShelves.find(name => name === activeShelf)
+    ?? (savedShelfKey && availableShelves.find(name => name.trim().normalize('NFC').toLocaleLowerCase() === savedShelfKey))
+    ) || availableShelves[0];
   useEffect(() => {
     if (genreShelvesLoading || !genreRetryFocus.current) return;
     genreRetryFocus.current = false;
@@ -723,7 +731,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
           setAttempt(value => value + 1);
         }}>Retry missing stories</button>
       </div>}
-      {loadError && !shelfSortAvailable ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p>{loadError}</p><button type="button" ref={initialRetryButton} className="v2-button secondary" onClick={event => {
+      {loadError && !shelfSortAvailable ? <div className="v2-load-state" role="alert"><BookOpen size={28} /><h3>The shelves are taking a moment.</h3><p id="home-story-load-error">{loadError}</p><button type="button" ref={initialRetryButton} className="v2-button secondary" aria-describedby="home-story-load-error" onClick={event => {
         focusAfterInitialRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (focusAfterInitialRetry.current) storiesHeading.current?.focus({ preventScroll: true });
         setAttempt(value => value + 1);
@@ -743,7 +751,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     {(!!featuredGenres.length || !!rankedGenresError || rankedGenresLoading || genresAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="genres-heading" aria-busy={rankedGenresLoading}>
       <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Explore</p><h2 id="genres-heading" ref={genresHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories across genres.</h2></div><a href="/category">All genres <ArrowRight size={18} /></a></div>
       {rankedGenresLoading && <p role="status">Loading genres…</p>}
-      {rankedGenresError && <div className="ww-section-retry" role="alert"><p>{rankedGenresError}</p><button ref={rankedGenreRetryButton} type="button" className="v2-button secondary" onClick={event => {
+      {rankedGenresError && <div className="ww-section-retry" role="alert"><p id="home-ranked-genre-load-error">{rankedGenresError}</p><button ref={rankedGenreRetryButton} type="button" className="v2-button secondary" aria-describedby="home-ranked-genre-load-error" onClick={event => {
         restoreRankedGenreFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (restoreRankedGenreFocus.current) genresHeading.current?.focus({ preventScroll: true });
         setGenresAttempt(value => value + 1);
@@ -784,7 +792,19 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry shelves</button>
       </div> : <p role="status">No genre shelves are available yet.</p>}
     </section>}
-    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1}>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf">{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} aria-controls="home-genre-shelf-stories" onClick={() => {
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1}>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+        !(event.target instanceof HTMLButtonElement)) return;
+      const choices = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-controls="home-genre-shelf-stories"]')];
+      const current = choices.indexOf(event.target);
+      if (current < 0 || choices.length < 2) return;
+      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+      const step = event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : step ? (current + step + choices.length) % choices.length : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      choices[next].focus();
+    }}>{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} aria-controls="home-genre-shelf-stories" onClick={() => {
       setActiveShelf(genre);
       updateHistoryState({ wordWeftHomeShelf: { path: window.location.pathname + window.location.search, viewerId, genre } });
     }}><bdi dir="auto">{genre}</bdi></button>)}</div>{(genreShelvesIncomplete || genreShelvesError) && <div className="ww-section-retry">
