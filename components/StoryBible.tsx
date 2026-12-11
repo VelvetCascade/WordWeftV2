@@ -124,8 +124,8 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
             <h4>{editing === 'new' ? 'New Story Bible entry' : 'Edit Story Bible entry'}</h4>
             <div className="ww-planning-fields">
                 <div className="ww-planning-pair"><div className="ww-planning-field"><label htmlFor={`${prefix}-kind`}>Entry type</label><select id={`${prefix}-kind`} value={draft.kind} onChange={event => update({ ...draft, kind: event.target.value as StoryBibleKind })}>{Object.entries(bibleKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div><div className="ww-planning-field"><label htmlFor={`${prefix}-visibility`}>Who can see it?</label><select id={`${prefix}-visibility`} value={draft.visibility} onChange={event => update({ ...draft, visibility: event.target.value as 'PRIVATE' | 'PUBLIC' })}><option value="PRIVATE">Private · only you</option><option value="PUBLIC">Readers · follow reveal rule</option></select></div></div>
-                <div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Entry title <small>{draft.title.length}/{STORY_DETAIL_TITLE_LIMIT}</small></label><input dir="auto" id={`${prefix}-title`} autoFocus maxLength={STORY_DETAIL_TITLE_LIMIT} value={draft.title}
-                    aria-describedby={titlePasteWarning ? `${prefix}-title-paste-warning` : undefined}
+                <div className="ww-planning-field"><div className="flex flex-wrap items-baseline justify-between gap-x-2"><label htmlFor={`${prefix}-title`}>Entry title</label><small id={`${prefix}-title-count`}>{draft.title.length.toLocaleString()} of {STORY_DETAIL_TITLE_LIMIT.toLocaleString()} characters</small></div><input dir="auto" id={`${prefix}-title`} autoFocus maxLength={STORY_DETAIL_TITLE_LIMIT} value={draft.title}
+                    aria-describedby={`${prefix}-title-count${titlePasteWarning ? ` ${prefix}-title-paste-warning` : ""}`}
                     onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }}
                     onPaste={event => {
                         const field = event.currentTarget;
@@ -135,8 +135,8 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
                         setTitlePasteWarning(overLimit);
                         if (overLimit) event.preventDefault();
                     }} placeholder="What changes or becomes known?" />{titlePasteWarning && <p id={`${prefix}-title-paste-warning`} role="status" className="ww-bible-help">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}</div>
-                <div className="ww-planning-field"><label htmlFor={`${prefix}-detail`}>Detail <small>{draft.detail.length.toLocaleString()}/{STORY_DETAIL_BODY_LIMIT.toLocaleString()}</small></label><textarea dir="auto" id={`${prefix}-detail`} rows={5} maxLength={STORY_DETAIL_BODY_LIMIT} value={draft.detail}
-                    aria-describedby={detailPasteWarning ? `${prefix}-detail-paste-warning` : undefined}
+                <div className="ww-planning-field"><div className="flex flex-wrap items-baseline justify-between gap-x-2"><label htmlFor={`${prefix}-detail`}>Detail</label><small id={`${prefix}-detail-count`}>{draft.detail.length.toLocaleString()} of {STORY_DETAIL_BODY_LIMIT.toLocaleString()} characters</small></div><textarea dir="auto" id={`${prefix}-detail`} rows={5} maxLength={STORY_DETAIL_BODY_LIMIT} value={draft.detail}
+                    aria-describedby={`${prefix}-detail-count${detailPasteWarning ? ` ${prefix}-detail-paste-warning` : ""}`}
                     onChange={event => { setDetailPasteWarning(false); update({ ...draft, detail: event.target.value }); }}
                     onPaste={event => {
                         const field = event.currentTarget;
@@ -158,7 +158,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
             }}>Cancel</button><button type="button" className="primary" disabled={!canPersist || busy || unavailableLinks || overLinkLimit || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)} onClick={() => save(draft, clear)}>{busy ? 'Saving…' : 'Save entry'}</button></div>
         </>; }}</PlanningDraftForm>}
         {!collection.loading && !collection.loadError && !collection.data.length && !editing && <div className="ww-tool-empty"><span>Living world</span><h4>Your world, revealed at the right time.</h4><p>Start with a character’s changing goal, a relationship, or a rule of your world. New entries are private until you choose to share them.</p><button ref={firstEntryButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { newEntryOrigin.current = 'empty'; setEditing('new'); }}>Create the first entry →</button></div>}
-        {collection.data.length > 0 && <><div className="ww-planning-controls"><div className="min-w-0"><label htmlFor={`${prefix}-search`}>Search Story Bible</label><div className="flex min-w-0 items-center gap-2"><input className="min-w-0 flex-1 [&::-webkit-search-cancel-button]:appearance-none" ref={searchInput} type="search" id={`${prefix}-search`} value={searchComposition ?? query}
+        {collection.data.length > 0 && <><div className="ww-planning-controls"><div className="min-w-0"><label htmlFor={`${prefix}-search`}>Search Story Bible</label><div className="flex min-w-0 items-center gap-2"><input className="min-w-0 flex-1 [&::-webkit-search-cancel-button]:appearance-none" ref={searchInput} type="search" dir="auto" id={`${prefix}-search`} value={searchComposition ?? query}
             onCompositionStart={event => { isComposingSearch.current = true; setSearchComposition(event.currentTarget.value); }}
             onCompositionEnd={event => { isComposingSearch.current = false; setQuery(event.currentTarget.value); setSearchComposition(null); }}
             onChange={event => {
