@@ -1067,6 +1067,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             : title.includes(chapterQuery);
     });
 
+    const hasAvailableChapterMatch = !!chapterQuery && matchingChapters.some(({ chapter }) => chapter.status === 'published');
     const savedChapterHiddenBySearch = showContinueChapter && !!chapterQuery
         && !matchingChapters.some(({ index }) => index === resumeIndex);
     const showSavedChapterInContents = () => {
@@ -1227,6 +1228,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 <label className="block text-sm font-semibold" htmlFor="story-chapter-search">Find a chapter</label>
                                 <div className="mt-2 flex flex-wrap items-center gap-2 max-[420px]:flex-col max-[420px]:items-stretch">
                                     <input ref={chapterSearchRef} id="story-chapter-search" type="search" value={composingChapterSearch ?? chapterSearch}
+                                        aria-describedby={hasAvailableChapterMatch ? 'story-chapter-search-keyboard-help' : undefined}
+                                        onKeyDown={event => {
+                                            if (event.key !== 'Enter' || !chapterQuery || composingChapterSearch !== null
+                                                || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                            const firstMatch = fullChapterListRef.current?.querySelector<HTMLAnchorElement>('a[data-chapter-read]');
+                                            if (!firstMatch) return;
+                                            event.preventDefault();
+                                            firstMatch.focus({ preventScroll: true });
+                                            firstMatch.closest('article')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                        }}
                                         onCompositionStart={event => setComposingChapterSearch(event.currentTarget.value)}
                                         onCompositionEnd={event => setChapterSearch(event.currentTarget.value)}
                                         onChange={event => {
@@ -1236,6 +1247,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     {chapterSearch && composingChapterSearch === null && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
                                 <p className={chapterQuery ? 'mt-2 text-sm' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? 'No chapters match that title or number.' : `${matchingChapters.length} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}</p>
+                                {hasAvailableChapterMatch && <p id="story-chapter-search-keyboard-help" className="mt-1 text-sm text-text-body dark:text-dark-text-body">Press Enter to focus the first available chapter.</p>}
                                 {savedChapterHiddenBySearch && resumeIndex !== null && <button type="button" className="mt-2 min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-dark-border" onClick={showSavedChapterInContents}>Show saved chapter {resumeIndex + 1}</button>}
                             </div>}
                             <div ref={fullChapterListRef} className="ww-story-full-contents">
