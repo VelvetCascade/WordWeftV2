@@ -20,12 +20,12 @@ const storyDetailTitle = (title: unknown) => typeof title === 'string' && title.
 
 export function StoryBibleEntries({ entries, characters = [], chapters = [], onEdit, onDelete, busy = false }: {
     entries: StoryBibleEntry[]; characters?: Character[]; chapters?: Chapter[];
-    onEdit?: (entry: StoryBibleEntry) => void; onDelete?: (entry: StoryBibleEntry) => void; busy?: boolean;
+    onEdit?: (entry: StoryBibleEntry, source: HTMLButtonElement) => void; onDelete?: (entry: StoryBibleEntry) => void; busy?: boolean;
 }) {
     return <div className="ww-bible-entries">{entries.map(entry => <article key={entry.id} className="ww-bible-entry ww-arrive-quiet">
         <div className="ww-bible-entry-meta"><span>{typeof bibleKinds[entry.kind] === 'string' ? bibleKinds[entry.kind] : 'Story detail'}</span>{onEdit && <span>{entry.visibility === 'PRIVATE' ? 'Private plan' : entry.revealChapterId ? 'Chapter reveal' : 'Public from the start'}</span>}</div>
         {entry.kind === 'SECRET' && !onEdit ? <details><summary tabIndex={0}><bdi>{storyDetailTitle(entry.title)}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto">{entry.detail}</p></details> : <><h4 dir="auto">{storyDetailTitle(entry.title)}</h4><p dir="auto">{entry.detail}</p></>}
         {characters.length > 0 && Array.isArray(entry.characterIds) && entry.characterIds.length > 0 && <p className="ww-bible-linked-cast">{entry.characterIds.map((id, index) => <React.Fragment key={`${id}:${index}`}>{index > 0 && ' · '}<bdi dir="auto">{characters.find(character => character.id === id)?.name || 'Character unavailable'}</bdi></React.Fragment>)}</p>}
-        {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId)}</small><div><button type="button" disabled={busy} onClick={() => onEdit(entry)}>Edit entry</button><button type="button" disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
+        {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId)}</small><div><button type="button" disabled={busy} onClick={event => onEdit(entry, event.currentTarget)}>Edit entry</button><button type="button" disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
     </article>)}</div>;
 }
