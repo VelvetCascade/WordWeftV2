@@ -929,6 +929,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setLoadError(null);
         api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
+            if (fetchedBook && fetchedBook.id !== bookId) throw new Error('WordWeft returned a different story. Try again to load this one.');
             setBook(fetchedBook ? { ...fetchedBook, chapters: storyChapterRows(fetchedBook.chapters) } : null);
             setLoadedBookAccessKey(bookAccessKey);
             if (fetchedBook) {
@@ -1573,7 +1574,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                                 return;
                                             }
                                             if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterQuery || composingChapterSearch !== null
-                                                || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                                || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.keyCode === 229) return;
                                             const firstMatch = fullChapterListRef.current?.querySelector<HTMLAnchorElement>('a[data-chapter-read]');
                                             if (!firstMatch) return;
                                             event.preventDefault();
@@ -1581,9 +1582,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             firstMatch.closest('article')?.scrollIntoView({ block: 'center', behavior: 'instant' });
                                         }}
                                         onCompositionStart={event => { chapterSearchComposing.current = true; setComposingChapterSearch(event.currentTarget.value); }}
-                                        onCompositionEnd={event => { if (chapterSearchComposing.current) setChapterSearch(event.currentTarget.value); }}
+                                        onCompositionEnd={event => {
+                                            if (chapterSearchComposing.current) setChapterSearch(event.currentTarget.value);
+                                            else event.currentTarget.value = chapterSearch;
+                                        }}
                                         onChange={event => {
                                             if (chapterSearchComposing.current) setComposingChapterSearch(event.currentTarget.value);
+                                            else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = chapterSearch;
                                             else setChapterSearch(event.currentTarget.value);
                                         }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-36 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
                                     {(composingChapterSearch ?? chapterSearch) && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
@@ -1662,8 +1667,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     ? 'No reviews are available to read right now, though the story summary lists reviews.'
                                     : 'No reviews yet. Be the first to share what you thought of this story.'}</p>
                             )}
-                            {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(currentUserReview.date, true) ? <>Posted on <ReviewTimestamp value={currentUserReview.date} long /></> : 'Date unavailable'}</p><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment.trim() ? currentUserReview.comment : 'No written review.'}</p>
+                            {((!reviewsLoading && !reviewsError) || currentUserReview) && <div className="ww-story-review-entry">
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4>{!reviewsLoading && !reviewsError && <div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div>}</div><div><ReviewRating rating={currentUserReview.rating} /></div><p className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(currentUserReview.date, true) ? <>Posted on <ReviewTimestamp value={currentUserReview.date} long /></> : 'Date unavailable'}</p><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment.trim() ? currentUserReview.comment : 'No written review.'}</p>
                                     {updatedReviewReceipt?.bookId === bookId && updatedReviewReceipt.reviewerId === currentUser?.id && updatedReviewReceipt.reviewId === currentUserReview.id && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Your review was updated.</p>}
                                     {Array.isArray(currentUserReview.replies) && (() => {
                                         const readable = readableReviewReplies(currentUserReview.replies);
