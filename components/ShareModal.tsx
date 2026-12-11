@@ -669,6 +669,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
     const copyAttempt = useRef(0);
+    const copyPendingRef = useRef(false);
+    const [copyPending, setCopyPending] = useState(false);
     const pageLinkInput = useRef<HTMLInputElement>(null);
     const [nativeShareError, setNativeShareError] = useState('');
     const [nativeSharePending, setNativeSharePending] = useState(false);
@@ -694,7 +696,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const storyTitle = publicBookTitle(book);
     const chapterTitle = typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter';
     const shareTitle = chapter ? `${storyTitle} - ${chapterTitle}` : storyTitle;
-    const authorName = book.author?.name || 'an unknown author';
+    const realAuthorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+    const authorName = realAuthorName || 'an unknown author';
 
     // Context-aware share text
     const getShareText = () => {
@@ -709,9 +712,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             return `Reading Chapter ${chapterIndex + 1}: '${chapterTitle}' from '${storyTitle}'. #WordWeft`;
         }
         const stats = [];
-        if (book.rating > 0) stats.push(`${book.rating} stars`);
-        if (book.viewCount > 0) stats.push(`${book.viewCount.toLocaleString()} readers`);
-        const statsStr = stats.length > 0 ? ` — ${stats.join(', ')} already` : '';
+        if (Number.isFinite(book.rating) && book.rating > 0 && book.rating <= 5) stats.push(`${book.rating.toLocaleString()} out of ${(5).toLocaleString()} stars`);
+        if (Number.isSafeInteger(book.viewCount) && book.viewCount > 0) stats.push(`${book.viewCount.toLocaleString()} story ${book.viewCount === 1 ? 'view' : 'views'}`);
+        const statsStr = stats.length > 0 ? ` — ${stats.join(', ')}` : '';
         return `I just discovered '${storyTitle}' by ${authorName} on WordWeft${statsStr}.`;
     };
 
@@ -722,6 +725,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         if (isOpen) {
             setCopied(false);
             setCopyError('');
+            setCopyPending(false);
             setImageExportError('');
             setImageExportNotice('');
             setQuoteCardTruncated(false);
@@ -731,7 +735,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
-        return () => { copyAttempt.current += 1; imageExportAttempt.current += 1; nativeShareAttempt.current += 1; nativeShareActive.current = false; };
+        return () => { copyAttempt.current += 1; copyPendingRef.current = false; imageExportAttempt.current += 1; nativeShareAttempt.current += 1; nativeShareActive.current = false; };
     }, [isOpen, initialTab, quickShareOnly, publicUrl]);
 
     // Draw poster/quote card whenever relevant state changes
@@ -758,6 +762,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     if (!isOpen) return null;
 
     const handleCopyLink = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (copyPendingRef.current) return;
+        copyPendingRef.current = true;
+        setCopyPending(true);
         const trigger = event.currentTarget;
         const attempt = ++copyAttempt.current;
         setCopyError('');
@@ -780,6 +787,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 }
             }
             setCopyError('Your browser could not copy the link. Select the link below to copy it manually.');
+        } finally {
+            if (attempt === copyAttempt.current) {
+                copyPendingRef.current = false;
+                setCopyPending(false);
+            }
         }
     };
 
@@ -931,7 +943,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm" alt="" variant="cover" fallbackLabel={book.title} />
                                 <div className="flex-1 min-w-0">
                                     <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{storyTitle}</bdi>{chapter ? <> · <bdi dir="auto">{chapterTitle}</bdi></> : null}</h4>
-                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">By <bdi dir="auto">{book.author?.name || 'Unknown Author'}</bdi></p>
+                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">{realAuthorName ? <>By <bdi dir="auto">{realAuthorName}</bdi></> : 'Author unavailable'}</p>
                                 </div>
                             </div>
 
@@ -974,6 +986,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 */}
                             </div>
 
+                            <details className="rounded-xl border border-gray-200 p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                                <summary className="min-h-11 cursor-pointer content-center font-semibold focus-visible:outline focus-visible:outline-2">Preview share message</summary>
+                                <p dir="auto" className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{shareText}</p>
+                            </details>
                             <hr className="border-gray-200 dark:border-dark-border" />
 
                             <div className="flex flex-col gap-2">
@@ -981,14 +997,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 <div className="flex gap-2">
                                     <input id={shareLinkId} ref={pageLinkInput} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
                                     <button
-                                        onClick={handleCopyLink}
-                                        aria-label={copied ? `${linkLabel} copied` : `Copy ${linkLabel.toLowerCase()}`}
+                                        onClick={handleCopyLink} aria-disabled={copyPending || undefined} aria-busy={copyPending || undefined}
+                                        aria-label={copyPending ? `Copying ${linkLabel.toLowerCase()}` : copied ? `${linkLabel} copied` : `Copy ${linkLabel.toLowerCase()}`}
                                         className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}
                                     >
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                     </button>
                                 </div>
-                                <span className={copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copied ? `${linkLabel} copied` : ''}</span>
+                                <span className={copyPending ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copyPending ? 'Copying link…' : copied ? `${linkLabel} copied` : ''}</span>
                                 {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>
