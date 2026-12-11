@@ -697,12 +697,12 @@ const chapterWords = (count: unknown) => isChapterMetric(count)
 const chapterReads = (count: unknown) => isChapterMetric(count)
     ? `${count.toLocaleString()} ${count === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, rowActionError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, rowActionError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, duplicating = false, moving = false, rowActionError, rowActionErrorTitle, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span id={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center"><span className="sr-only">Chapter </span>{(index + 1).toLocaleString()}</span>
             <div className="ww-manage-chapter-copy">
-                <a aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}/edit`}><h4 id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
+                <a aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}/edit`}><h4 tabIndex={-1} id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status === 'draft' ? 'Private draft' : chapter.status === 'published' ? 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Status unavailable'}
@@ -711,7 +711,9 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                     {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
                     {chapter.hasUnpublishedChanges && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>
-                {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionError}</p>}
+                {duplicating && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Creating a private copy of <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
+                {moving && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Moving <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
+                {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionErrorTitle && <>Could not move <bdi dir="auto">{rowActionErrorTitle}</bdi>. </>}{rowActionError}</p>}
             </div>
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
@@ -727,7 +729,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 disabled={isBusy}
                 className={`flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-wait ${chapter.status === 'published' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-green-50 text-green-700 hover:bg-green-100'}`}
             >
-                {isBusy ? 'Working…' : chapter.status === 'published' ? 'Unpublish' : chapter.status === 'scheduled' ? 'Cancel schedule' : 'Publish'}
+                {isBusy ? 'Working…' : chapter.status === 'published' ? 'Unpublish' : chapter.status === 'scheduled' ? 'Cancel schedule' : 'Review release'}
             </button>}
             {canSharePublicly && chapter.status === 'published' && (
                 <button
@@ -739,15 +741,14 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 </button>
             )}
             <button onClick={onDuplicate} disabled={isBusy}>Duplicate as private draft</button>
-            {chapter.status === 'draft' && !chapter.publishedAt && <>{((index > 0 && !canMoveUp) || (index + 1 < chapterCount && !canMoveDown)) && <p className="px-3 py-2 text-xs text-text-muted dark:text-dark-text-muted whitespace-normal">Only neighboring drafts that have never been published can trade places.</p>}<button onClick={() => onMove(-1)} disabled={isBusy || !canMoveUp}>Move up</button><button onClick={() => onMove(1)} disabled={isBusy || !canMoveDown}>Move down</button></>}
+            {chapter.status === 'draft' && !chapter.publishedAt && <>{(index === 0 || index + 1 === chapterCount) && <p className="px-3 py-2 text-xs text-text-muted dark:text-dark-text-muted whitespace-normal">{chapterCount === 1 ? 'This is the only chapter. Add another draft to change the order.' : index === 0 ? 'This chapter is already first.' : 'This chapter is already last.'}</p>}{((index > 0 && !canMoveUp) || (index + 1 < chapterCount && !canMoveDown)) && <p className="px-3 py-2 text-xs text-text-muted dark:text-dark-text-muted whitespace-normal">Only neighboring drafts that have never been published can trade places.</p>}<button onClick={() => onMove(-1)} disabled={isBusy || !canMoveUp}>{canMoveUp && previousChapterTitle ? <>Move above <bdi dir="auto">{previousChapterTitle}</bdi></> : 'Move up'}</button><button onClick={() => onMove(1)} disabled={isBusy || !canMoveDown}>{canMoveDown && nextChapterTitle ? <>Move below <bdi dir="auto">{nextChapterTitle}</bdi></> : 'Move down'}</button></>}
             <button
                 onClick={onDelete}
                 disabled={isBusy}
                 className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
-                title="Delete chapter"
                 aria-describedby={`studio-chapter-title-${encodeURIComponent(chapter.id)}`}
             >
-                <TrashIcon className="w-4 h-4" />
+                <TrashIcon className="w-4 h-4" aria-hidden="true" /> Delete chapter
             </button>
         </DisclosureMenu>
     </div>
@@ -806,9 +807,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     useEffect(() => { setFailedImport(null); }, [importFailureScope]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
-    const [chapterActionError, setChapterActionError] = useState<{ bookId: string; ownerId: string; chapterId: string; text: string } | null>(null);
+    const [chapterActionError, setChapterActionError] = useState<{ bookId: string; ownerId: string; chapterId: string; text: string; failedMoveTitle?: string } | null>(null);
     useEffect(() => { setChapterActionError(null); }, [bookId, currentUser.id, activeTab]);
-    const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; text: string } | null>(null);
+    const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; title: string; chapterId: string; position: number } | null>(null);
     const [copiedChapter, setCopiedChapter] = useState<{ bookId: string; chapterId: string | null; title?: string } | null>(null);
     const copiedChapterLink = useRef<HTMLAnchorElement>(null);
     const pendingCopyFocus = useRef<{ ownerId: string; bookId: string; chapterId: string; origin: HTMLElement } | null>(null);
@@ -1097,7 +1098,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!book || pendingAction) return;
         const chapterIds = direction ? movePrivateChapter(book.chapters, chapterId, direction) : null;
         if (direction && !chapterIds) return;
-        setPendingAction(direction ? 'reorder-chapters' : `duplicate-chapter:${chapterId}`);
+        setPendingAction(direction ? `reorder-chapter:${chapterId}` : `duplicate-chapter:${chapterId}`);
         setErrorMsg(null);
         setChapterOrderNotice(null);
         setChapterActionError(null);
@@ -1113,8 +1114,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 const chapterIndex = book.chapters.findIndex(chapter => chapter.id === chapterId);
                 const newIndex = ordered.findIndex(chapter => chapter.id === chapterId);
                 if (newIndex >= 0 && newIndex !== chapterIndex) {
-                    const title = book.chapters[chapterIndex]?.title || `Chapter ${chapterIndex + 1}`;
-                    setChapterOrderNotice({ bookId, text: `“${title}” moved to chapter ${newIndex + 1}.` });
+                    const title = chapterRowTitle(book.chapters[chapterIndex], chapterIndex);
+                    setChapterOrderNotice({ bookId, chapterId, title, position: newIndex + 1 });
                 }
             } else if (duplicate) {
                 const copy = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.find(chapter =>
@@ -1130,7 +1131,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         catch (failure) {
             const detail = failure instanceof Error ? failure.message : '';
             if (direction) {
-                setChapterActionError({ bookId, ownerId: currentUser.id, chapterId, text: `Could not move this chapter.${detail ? ` ${detail}` : ''}` });
+                setChapterActionError({ bookId, ownerId: currentUser.id, chapterId, text: detail || 'The chapter order was not confirmed. Check the list before trying again.', failedMoveTitle: chapterRowTitle(book.chapters[book.chapters.findIndex(chapter => chapter.id === chapterId)], book.chapters.findIndex(chapter => chapter.id === chapterId)) });
             } else {
                 setChapterActionError({ bookId, ownerId: currentUser.id, chapterId, text: `Could not duplicate this chapter.${detail ? ` ${detail}` : ''}` });
             }
@@ -1307,21 +1308,35 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
                         {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">Press Enter or Down Arrow to focus the first matching chapter.</p>}
-                        {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
+                        {chapterOrderNotice?.bookId === bookId && <div className="ww-planning-help mb-3">
+                            <p className="font-semibold" role="status">“<bdi dir="auto">{chapterOrderNotice.title}</bdi>” moved to chapter {chapterOrderNotice.position.toLocaleString()}.</p>
+                            {visibleChapters.some(chapter => chapter.id === chapterOrderNotice.chapterId) && <button type="button" className="ww-studio-text-link min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                                const destination = document.getElementById(`studio-chapter-title-${encodeURIComponent(chapterOrderNotice.chapterId)}`);
+                                destination?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                destination?.focus({ preventScroll: true });
+                            }}>Show moved chapter</button>}
+                        </div>}
                         {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>Private draft created: “<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">
-                            {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
+                            {book.chapters.length > 0 ? visibleChapters.map((chapter) => {
+                                const index = book.chapters.indexOf(chapter);
+                                return (
                                 <ChapterListItem
                                     key={chapter.id}
                                     chapter={chapter}
                                     bookId={book.id}
                                     canSharePublicly={isBookPublished}
-                                    index={book.chapters.indexOf(chapter)}
+                                    index={index}
+                                    previousChapterTitle={index > 0 ? chapterRowTitle(book.chapters[index - 1], index - 1) : undefined}
+                                    nextChapterTitle={index + 1 < book.chapters.length ? chapterRowTitle(book.chapters[index + 1], index + 1) : undefined}
                                     isBusy={pendingAction !== null}
+                                    duplicating={pendingAction === `duplicate-chapter:${chapter.id}`}
+                                    moving={pendingAction === `reorder-chapter:${chapter.id}`}
                                     rowActionError={chapterActionError?.bookId === book.id && chapterActionError.ownerId === currentUser.id && chapterActionError.chapterId === chapter.id ? chapterActionError.text : undefined}
+                                    rowActionErrorTitle={chapterActionError?.bookId === book.id && chapterActionError.ownerId === currentUser.id && chapterActionError.chapterId === chapter.id ? chapterActionError.failedMoveTitle : undefined}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
-                                    onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)) }); }}
-                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)),
+                                    onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapterRowTitle(chapter, index) }); }}
+                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, index),
                                         readerHistory: isBookPublished && chapter.status === 'published' ? 'live'
                                             : chapter.publishedAt || chapter.status === 'published' || chapter.commentCount > 0 ? 'previous' : 'none',
                                     }); }}
@@ -1332,7 +1347,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     canMoveUp={!!movePrivateChapter(book.chapters, chapter.id, -1)}
                                     canMoveDown={!!movePrivateChapter(book.chapters, chapter.id, 1)}
                                 />
-                            )) : (
+                                );
+                            }) : (
                                 <div className="ww-manage-empty">
                                     <span>01</span>
                                     <h3>Every story starts with a blank page.</h3>
