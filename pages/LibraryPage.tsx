@@ -25,6 +25,7 @@ const libraryShelfName = (name: unknown) => typeof name === 'string' && name.tri
 const libraryAuthorLabel = (name: unknown) => typeof name === 'string' && name.trim() ? name.trim() : 'Author unavailable';
 const knownLibraryTitle = (title: unknown) => typeof title === 'string' ? title.trim() : '';
 const libraryStoryTitle = (title: unknown) => knownLibraryTitle(title) || 'Untitled saved story';
+const normalizedReadingStatus = (status: unknown) => typeof status === 'string' ? status.trim().toLowerCase() : '';
 
 // Fold width variants for Japanese input without changing the displayed title.
 const normalizeLibrarySearch = (value: string) => value
@@ -112,7 +113,7 @@ const LibraryBookCard: React.FC<{
     const displayTitle = libraryStoryTitle(book.title);
     const overallProgress = knownLibraryProgress(progressInfo?.overallProgress);
     const readingActionHint = React.useId();
-    const rawStatus = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
+    const rawStatus = normalizedReadingStatus(book.readingStatus);
     const displayStatus = rawStatus === 'ongoing' ? 'Ongoing' : rawStatus === 'hiatus' ? 'Hiatus' : rawStatus === 'completed' ? 'Completed' : 'Story status unavailable';
     const actionLabel = readingPlaceUnavailable || !publishedCount ? 'Story details' : isCompleted ? displayStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
     return (
@@ -121,7 +122,7 @@ const LibraryBookCard: React.FC<{
             {storyUnavailable
                 ? <div className="ww-library-book-cover flex items-center justify-center" aria-hidden="true"><BookOpenIcon className="w-7 h-7" /></div>
                 : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={displayTitle} variant="cover" className="w-full h-full object-cover" /></a>}
-            <div className="ww-library-book-copy"><span className="ww-page-eyebrow">{book.genres?.[0] || 'A WordWeft story'}</span>{storyUnavailable
+            <div className="ww-library-book-copy"><span className="ww-page-eyebrow [overflow-wrap:anywhere]" dir="auto">{book.genres?.[0] || 'A WordWeft story'}</span>{storyUnavailable
                 ? <div className="ww-library-book-title"><h3 dir="auto" tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3></div>
                 : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3 dir="auto">{displayTitle}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(book.author?.name)}</bdi> · {displayStatus}</p>{!storyUnavailable && <p dir="auto" className="ww-library-book-summary text-start [overflow-wrap:anywhere]">{book.summary || book.description}</p>}
                 {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{displayStatus === 'Completed' ? 'Finished story' : displayStatus === 'Hiatus' ? 'Caught up · Story on hiatus' : displayStatus === 'Ongoing' ? 'Caught up · Ongoing story' : 'Caught up · Story status unavailable'}</span> : hasStarted ? <div className="ww-library-book-progress">{overallProgress !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label={`Reading progress for ${displayTitle}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress} aria-valuetext={libraryProgressLabel(overallProgress)}><span style={{ width: `${overallProgress}%` }} /></div>}<p>{chapter ? <>{hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} {(chapterIndex + 1).toLocaleString()}{currentChapterTitle && <>: <bdi dir="auto">{currentChapterTitle}</bdi></>}</> : 'Reading in progress'} · {overallProgress === null ? 'Overall progress unavailable' : `${libraryProgressLabel(overallProgress)} read`}</p></div> : <p className="ww-library-book-chapters">{publishedCount ? `${publishedCount.toLocaleString()} published ${publishedCount === 1 ? 'chapter' : 'chapters'}` : 'Chapters coming soon'} · {readingPlaceLoading ? 'Checking reading place…' : readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
@@ -364,6 +365,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return () => cancelAnimationFrame(frame);
     }, [actionStatus, isCreateShelfOpen]);
 
+    const matureContentAllowed = useMemo(() => {
+        if (!user.allowMatureContent) return false;
+        if (!user.dateOfBirth) return true;
+        const birthday = new Date(user.dateOfBirth);
+        const now = new Date();
+        let age = now.getFullYear() - birthday.getFullYear();
+        if (now < new Date(now.getFullYear(), birthday.getMonth(), birthday.getDate())) age--;
+        return age >= 18;
+    }, [user.allowMatureContent, user.dateOfBirth]);
+
     useEffect(() => {
         let active = true;
         setLoadError('');
@@ -373,19 +384,23 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 if (!active) return;
                 setAllProgress(progress);
                 if (loadAttempt === 0 && !viewChosen.current) {
-                    const savedBooks = new Map(user.library.flatMap(shelf => shelf.books).map(book => [book.id, book]));
+                    const savedBooks = new Map(user.library
+                        .filter(shelf => shelf.id !== '1' && shelf.name !== 'My List')
+                        .flatMap(shelf => shelf.books)
+                        .filter(book => matureContentAllowed || !isMatureBook(book))
+                        .map(book => [book.id, book]));
                     const started = Object.entries(progress).flatMap(([id, item]) => {
                         const book = savedBooks.get(id);
                         return book && !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, item) ? [{ book, item }] : [];
                     });
                     const hasUnfinished = started.some(({ book, item }) => !isReadingFinished(book.chapters, item));
-                    if (!hasUnfinished) setActiveView(started.length ? started.some(({ book }) => book.readingStatus === 'Completed') ? 'finished' : 'caughtup' : 'saved');
+                    if (!hasUnfinished) setActiveView(started.length ? started.some(({ book }) => normalizedReadingStatus(book.readingStatus) === 'completed') ? 'finished' : 'caughtup' : 'saved');
                 }
             })
             .catch(() => { if (active) setLoadError('Your reading progress could not be loaded.'); })
             .finally(() => { if (active) setIsProgressLoading(false); });
         return () => { active = false; };
-    }, [user.id, loadAttempt]);
+    }, [user.id, loadAttempt, matureContentAllowed]);
 
     useEffect(() => {
         let active = true;
@@ -399,23 +414,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     }, [user.id]);
 
 
-    const matureContentAllowed = useMemo(() => {
-        if (!user.allowMatureContent) return false;
-        if (!user.dateOfBirth) return true;
-        const birthday = new Date(user.dateOfBirth);
-        const now = new Date();
-        let age = now.getFullYear() - birthday.getFullYear();
-        if (now < new Date(now.getFullYear(), birthday.getMonth(), birthday.getDate())) age--;
-        return age >= 18;
-    }, [user.allowMatureContent, user.dateOfBirth]);
-
     const shelves = useMemo<Shelf[]>(() => (user.library ?? [])
         .filter(shelf => shelf.id !== '1' && shelf.name !== 'My List')
         .map(shelf => ({
             ...shelf,
             name: libraryShelfName(shelf.name),
-            books: shelf.books
+            books: [...new Map(shelf.books
                 .filter(book => matureContentAllowed || !isMatureBook(book))
+                .map(book => [book.id, book] as const)).values()]
                 .map(book => ({
                     ...book,
                     // Keep historical data, but don’t offer Continue for an unavailable manuscript.
@@ -453,7 +459,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             const started = hasStartedReleasedChapter(book, progress);
             groups.all.push(book);
             if (isUnavailableSavedDraft(book, user.id)) { groups.saved.push(book); continue; }
-            if (finished) groups[book.readingStatus === 'Completed' ? 'finished' : 'caughtup'].push(book);
+            if (finished) groups[normalizedReadingStatus(book.readingStatus) === 'completed' ? 'finished' : 'caughtup'].push(book);
             else if (started) groups.reading.push(book);
             if (!started) groups.saved.push(book);
             if (hasNewReleasedChapter(book.chapters, progress)) groups.updates.push(book);
