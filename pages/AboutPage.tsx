@@ -22,13 +22,13 @@ export const AboutPage: React.FC = () => {
                     <figure className="m-0 min-w-0">
                         <ResilientImage variant="cover" fallbackMessage="Artwork unavailable" className="wv-about-art" src="/design-v2/assets/met-45294.jpg" alt="Boats beneath Ryōgoku Bridge at twilight in a Japanese woodblock print" />
                         <figcaption className="mt-2 text-sm leading-relaxed text-text-muted dark:text-dark-text-muted">
-                            <cite>Twilight Moon at Ryōgoku Bridge</cite> by Utagawa Hiroshige. <a href="https://www.metmuseum.org/art/collection/search/45294" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2">The Met Open Access</a>
+                            <cite>Twilight Moon at Ryōgoku Bridge</cite> by Utagawa Hiroshige. <a href="https://www.metmuseum.org/art/collection/search/45294" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2">View at The Met (opens in a new tab)</a>
                         </figcaption>
                     </figure>
                     <div className="wv-about-copy">
                         <section><h2>A good place to read.</h2><p>Discover original fiction, save a place in your library, and follow the writers you enjoy. Reading preferences and chapter discussions help you stay close to the story.</p></section>
                         <section><h2>A clear place to write.</h2><p>Start with a draft. Keep chapters, characters, scenes and notes together. When you are ready, share your work with readers and keep ownership of what you create.</p></section>
-                        <div className="wv-actions"><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a><a href="/write" className="wv-button">Start writing</a></div>
+                        <div className="wv-actions"><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a><a href="/write/book/create" className="wv-button">Start a draft</a></div>
                     </div>
                 </section>
                 <section className="wv-section wv-about-beginning">
@@ -36,7 +36,12 @@ export const AboutPage: React.FC = () => {
                     <p className="wv-lead">WordWeft is still growing. If you want to help shape it, join the Founding Writers Programme or share what would make reading and writing here better.</p>
                     <div className="wv-actions"><a href="/founding-writers" className="wv-button">Founding writers <ArrowRight size={18} /></a><a href="/feedback" className="wv-button wv-button-plain">Send feedback</a></div>
                 </section>
-                <details className="wv-about-origin wv-faq" open={originOpen} onToggle={event => {
+                <details className="wv-about-origin wv-faq" open={originOpen} onKeyDown={event => {
+                    if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+                    event.preventDefault();
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                }} onToggle={event => {
                     if (window.location.pathname === '/about') updateHistoryState({ wordWeftAboutOriginOpen: event.currentTarget.open });
                 }}>
                     <summary>Why we started WordWeft <ChevronDown size={18} aria-hidden="true" /></summary>
