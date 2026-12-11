@@ -788,10 +788,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         telegram: `https://t.me/share/url?url=${encodeURIComponent(publicUrl)}&text=${encodeURIComponent(shareText)}`
     };
 
-    const openLink = (link: string) => {
-        window.open(link, '_blank', 'noopener,noreferrer');
-    };
-
     const handleNativeShare = async () => {
         if (!navigator.share || nativeShareActive.current) return;
         const attempt = ++nativeShareAttempt.current;
@@ -930,10 +926,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         <div className="animate-fade-in flex flex-col gap-6">
 
                             <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm" alt="Cover" variant="cover" fallbackLabel={book.title} />
+                                <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm" alt="" variant="cover" fallbackLabel={book.title} />
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]">{shareTitle}</h4>
-                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">By {book.author?.name || 'Unknown Author'}</p>
+                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{book.title}</bdi>{chapter ? <> · <bdi dir="auto">{chapter.title}</bdi></> : null}</h4>
+                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">By <bdi dir="auto">{book.author?.name || 'Unknown Author'}</bdi></p>
                                 </div>
                             </div>
 
@@ -950,22 +946,22 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             {nativeShareError && <p role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
 
                             <div className="ww-share-channels grid grid-cols-4 gap-3">
-                                <button onClick={() => openLink(shareLinks.twitter)} className="flex flex-col items-center gap-2 group">
+                                <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span>
-                                </button>
-                                <button onClick={() => openLink(shareLinks.facebook)} className="flex flex-col items-center gap-2 group">
+                                </a>
+                                <a href={shareLinks.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-[#1877F2] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><FacebookIconSvg /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Facebook</span>
-                                </button>
-                                <button onClick={() => openLink(shareLinks.whatsapp)} className="flex flex-col items-center gap-2 group">
+                                </a>
+                                <a href={shareLinks.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-[#25D366] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><WhatsAppIconSvg /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">WhatsApp</span>
-                                </button>
-                                <button onClick={() => openLink(shareLinks.telegram)} className="flex flex-col items-center gap-2 group">
+                                </a>
+                                <a href={shareLinks.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-[#229ED9] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TelegramIconSvg /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Telegram</span>
-                                </button>
+                                </a>
                                 {/* Story poster button temporarily disabled
                                 {!quickShareOnly && (
                                     <button onClick={() => setActiveTab('story')} className="flex flex-col items-center gap-2 group">
