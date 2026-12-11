@@ -409,7 +409,7 @@ const ReaderSpoilerDemo: React.FC = () => {
                 The hero finally confessed: "
                 <button
                     type="button"
-                    className={`wj-spoiler-word focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${revealed ? 'wj-spoiler-revealed' : ''}`}
+                    className={`wj-spoiler-word min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${revealed ? 'wj-spoiler-revealed' : ''}`}
                     aria-expanded={revealed}
                     aria-controls={revealStatus}
                     aria-label={revealed ? 'Hide example spoiler' : 'Reveal example spoiler'}
@@ -452,13 +452,13 @@ const ReaderCharacterDemo: React.FC = () => {
                 </button>
                 , drawing her blade.
             </p>
-            <AnimatePresence>
+            <div id={characterNote}>
+                <AnimatePresence>
                 {showCard && (
                     <motion.div
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 8 }}
-                        id={characterNote}
                         className="wj-char-card"
                     >
                         <div className="wj-char-card-avatar">EN</div>
@@ -469,7 +469,8 @@ const ReaderCharacterDemo: React.FC = () => {
                         </div>
                     </motion.div>
                 )}
-            </AnimatePresence>
+                </AnimatePresence>
+            </div>
             <small className="wj-char-hint">Select the character name to open or close the note.</small>
         </div>
     );
