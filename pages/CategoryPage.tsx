@@ -11,7 +11,7 @@ import { Squares2X2Icon, Bars3Icon, ChevronDownIcon, FunnelIcon, XMarkIcon, Star
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { applyMetadata } from '../utils/pageMetadata';
-import { metadataFor, parseRoute, isPublicBook, publicBookTitle } from '../seo/metadata.mjs';
+import { metadataFor, parseRoute, isPublicBook, publicBookTitle, plainText } from '../seo/metadata.mjs';
 import { ResilientImage } from '../components/ResilientImage';
 import { useDialog } from '../hooks/useDialog';
 import '../styles/discovery-v2.css';
@@ -64,6 +64,9 @@ const readCatalogJourney = (genre: string | null): CatalogJourney => {
   };
 };
 
+const listCardGenreNames = (genres: Book['genres']) =>
+  searchGenreCatalog((Array.isArray(genres) ? genres : []).map(genre => genre.trim()), [], '');
+
 const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onClick }) => (
   <div className="v2-story-list-item ww-arrive flex flex-col sm:flex-row gap-6 p-4 bg-white dark:bg-dark-surface rounded-2xl shadow-soft hover:shadow-lifted cursor-pointer transition-all duration-300 hover:-translate-y-1" onClick={event => {
     if (event.target instanceof Element && event.target.closest('a,button')) return;
@@ -74,7 +77,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     </a>
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
-        {book.genres.map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} dir="auto" className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{g}</a>)}
+        {listCardGenreNames(book.genres).map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} dir="auto" className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{g}</a>)}
       </div>
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{publicBookTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
@@ -89,7 +92,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
           {book.reviewsCount > 0 && <span>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</span>}
         </>}
       </div>
-      <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].find(value => typeof value === "string" && value.trim()) || "No synopsis available."}</p>
+      <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].map(value => typeof value === "string" ? plainText(value) : "").find(Boolean) || "No synopsis available."}</p>
       <a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true" className="font-sans font-semibold text-sm text-accent hover:underline">Open story <span aria-hidden="true">→</span></a>
     </div>
   </div>
@@ -434,7 +437,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     changeGenreSearch('', mobile);
   };
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
-  const storyCountLabel = Number.isSafeInteger(totalBooks) && totalBooks >= 0
+  const storyCountLabel = Number.isSafeInteger(totalBooks) && totalBooks >= books.length
     ? `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`
     : `Showing ${books.length.toLocaleString()} ${books.length === 1 ? 'story' : 'stories'} · Total unavailable`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
