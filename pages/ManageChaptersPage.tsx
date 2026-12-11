@@ -28,6 +28,7 @@ interface ManageChaptersPageProps {
     onUserUpdate: (user: User) => void;
 }
 
+const genreSelectionKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
 const foldGenreSearch = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 type Tab = 'chapters' | 'characters' | 'scenes' | 'notes' | 'bible';
@@ -222,8 +223,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         }
     };
 
+    const selectedGenreKeys = new Set(genres.map(genreSelectionKey));
     const toggleGenre = (g: string) => {
-        setGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
+        const key = genreSelectionKey(g);
+        setGenres(previous => previous.some(genre => genreSelectionKey(genre) === key)
+            ? previous.filter(genre => genreSelectionKey(genre) !== key) : [...previous, g]);
     };
 
     if (!isOpen) return null;
@@ -359,7 +363,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             }}>Clear genre search</button>}
                             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                                 {filteredGenres.map(g => (
-                                    <button key={g} type="button" aria-pressed={genres.includes(g)} onClick={() => toggleGenre(g)} dir="auto" className={`min-w-0 max-w-full [overflow-wrap:anywhere] px-3 py-1 rounded-full text-start text-xs font-bold transition-colors ${genres.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>
+                                    <button key={g} type="button" aria-pressed={selectedGenreKeys.has(genreSelectionKey(g))} onClick={() => toggleGenre(g)} dir="auto" className={`min-w-0 max-w-full [overflow-wrap:anywhere] px-3 py-1 rounded-full text-start text-xs font-bold transition-colors ${selectedGenreKeys.has(genreSelectionKey(g)) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>
                                         {g}
                                     </button>
                                 ))}
