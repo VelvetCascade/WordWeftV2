@@ -20,7 +20,7 @@ export function readHookFeedJourney(viewerId: string | null): HookFeedJourney | 
         const identifier = (item: unknown) => typeof item === 'string' && item.length > 0 && item.length <= 200 && !/[\s/\\\u0000-\u001f]/.test(item);
         if (!value || !Number.isFinite(value.updatedAt) || value.updatedAt < Date.now() - MAX_AGE_MS || value.updatedAt > Date.now() + 60_000
             || !strings(value.taste) || value.taste.length > 8 || !card || !identifier(card.bookId) || !identifier(card.chapterId)
-            || !identifier(card.authorId) || typeof card.title !== 'string' || typeof card.chapterTitle !== 'string'
+            || (card.authorId !== '' && !identifier(card.authorId)) || typeof card.title !== 'string' || typeof card.chapterTitle !== 'string'
             || typeof card.authorName !== 'string' || typeof card.excerpt !== 'string' || card.excerpt.length > 5000
             || !strings(card.genres) || !strings(card.matchedGenres) || !Number.isFinite(card.likesCount) || card.likesCount < 0
             || !Number.isFinite(card.readingMinutes) || !Number.isFinite(card.wordCount) || typeof card.liked !== 'boolean') {
