@@ -27,10 +27,13 @@ export const CommunitySession: React.FC<{ user: User | null; onSignIn: () => voi
     {signInOpen && <CommunityModal title="A good story starts a conversation." onClose={() => setSignInOpen(false)}><div className="community-dialog-body"><p>Sign in to join circles, share your writing, and talk with the people behind your next favorite story.</p><div className="community-dialog-actions"><button className="community-button" onClick={() => setSignInOpen(false)}>Keep exploring</button><button className="community-button primary" onClick={() => { setSignInOpen(false); onSignIn(); }}>Sign in to WordWeft</button></div></div></CommunityModal>}
   </SessionContext.Provider>;
 };
-export const CommunityAuthor: React.FC<{ author: AuthorSummary; date?: string }> = ({ author, date }) => {
+export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: string }> = ({ author, date }) => {
   const formattedDate = date ? new Date(date) : null;
+  const authorName = typeof author?.name === 'string' && author.name.trim() ? author.name.trim() : 'Author unavailable';
+  const authorId = typeof author?.id === 'string' && author.id.trim() ? author.id.trim() : null;
+  const identity = <><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author?.avatarUrl} alt="" fallbackLabel={authorName} className="community-avatar-image" /></span><bdi dir="auto">{authorName}</bdi></>;
   return <div className="community-author relative !block min-h-[38px] ps-12">
-  <a href={`/author/${encodeURIComponent(author.id)}`} className="community-author-name"><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="community-avatar-image" /></span><bdi dir="auto">{author.name}</bdi></a><span className="community-badges">{knownCommunityBadges(author.badges).map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && (formattedDate && Number.isFinite(formattedDate.getTime())
+  {authorId ? <a href={`/author/${encodeURIComponent(authorId)}`} className="community-author-name">{identity}</a> : <span className="community-author-name">{identity}</span>}<span className="community-badges">{knownCommunityBadges(author?.badges).map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && (formattedDate && Number.isFinite(formattedDate.getTime())
     ? <time dateTime={date}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', year: formattedDate.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
     : <span className="community-muted text-xs">Date unavailable</span>)}
 </div>;
