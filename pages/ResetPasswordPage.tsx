@@ -116,7 +116,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             const reply = await api.resetPassword(token, newPassword);
             let confirmation: unknown;
             try { confirmation = typeof reply === 'string' ? JSON.parse(reply) : reply; } catch { /* Older successful replies are plain text. */ }
-            if (confirmation && typeof confirmation === 'object' && 'success' in confirmation && confirmation.success === false) {
+            if (confirmation && typeof confirmation === 'object' && 'success' in confirmation && (confirmation.success === false || confirmation.success === 'false')) {
                 throw new Error(UNCONFIRMED_RESET);
             }
             setSuccess(true);
@@ -159,8 +159,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                         </div>
                     ) : expiredLink ? (
                         <div className="text-center py-8">
-                            <h1 ref={expiredLinkHeading} tabIndex={-1} className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This reset link can’t be used</h1>
-                            <p className="text-text-body dark:text-dark-text-body mb-6">It may have expired or already been used. Request a new link to continue.</p>
+                            <h1 ref={expiredLinkHeading} tabIndex={-1} aria-describedby="expired-reset-link-guidance" className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This reset link can’t be used</h1>
+                            <p id="expired-reset-link-guidance" className="text-text-body dark:text-dark-text-body mb-6">It may have expired or already been used. Request a new link to continue.</p>
                             <a href="/auth?view=forgot" className="v2-button">Request a new reset link</a>
                         </div>
                     ) : success ? (
@@ -168,10 +168,10 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                             <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
                                 <CheckCircleIcon className="w-8 h-8 text-success" />
                             </div>
-                            <h1 ref={resetConfirmationRef} tabIndex={-1} className="ww-reset-confirmation mx-auto w-fit text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2 font-sans">
+                            <h1 ref={resetConfirmationRef} tabIndex={-1} aria-describedby="reset-password-next-step" className="ww-reset-confirmation mx-auto w-fit text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2 font-sans">
                                 Password updated
                             </h1>
-                            <p className="text-text-body dark:text-dark-text-body mb-6">
+                            <p id="reset-password-next-step" className="text-text-body dark:text-dark-text-body mb-6">
                                 Your password has been updated successfully. You can now sign in with your new password.
                             </p>
                             <a href="/auth" className="v2-button min-h-11">
@@ -234,7 +234,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                     {capsLockField === 'new' && <p id="ww-new-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                     {requirementsError && <p id="ww-reset-requirements-error" role="alert" className="mt-2 text-xs font-semibold text-danger">{PASSWORD_REQUIREMENTS}</p>}
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
-                                        <h3 className="mb-2 text-sm font-semibold">Password requirements</h3>
+                                        <h2 className="mb-2 text-sm font-semibold">Password requirements</h2>
                                         <p role="status" className={newPassword ? "mb-2 text-xs font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{newPassword
                                             ? `${metRequirements.toLocaleString()} of ${requirements.length.toLocaleString()} requirements met` : ''}</p>
                                         <ul className="space-y-1.5">
@@ -300,7 +300,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 <button
                                     type="submit"
                                     ref={retryButton}
-                                    aria-describedby={isLoading ? "ww-reset-pending" : visibleError ? "ww-reset-error" : undefined}
+                                    aria-describedby={isLoading ? "ww-reset-pending" : requirementsError ? "ww-reset-requirements-error" : visibleError ? "ww-reset-error" : undefined}
                                     aria-disabled={isLoading || undefined}
                                     aria-busy={isLoading || undefined}
                                     className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:bg-gray-400 aria-disabled:scale-100 aria-disabled:cursor-wait"
