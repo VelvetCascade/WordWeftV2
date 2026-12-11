@@ -45,7 +45,7 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
             <div className="ww-studio-alert ww-planning-load">
                 {collection.loadError && <p id={retryMessageId} role="alert">{collection.loadError}</p>}
                 {!collection.loading && !collection.loadError && partialEntries && <p id={retryMessageId} role="status">Some story details couldn’t be shown.</p>}
-                <button type="button" aria-describedby={collection.loadError || (!collection.loading && partialEntries) ? retryMessageId : undefined} aria-disabled={collection.loading || undefined} onClick={event => {
+                <button type="button" className="ww-bible-retry rounded underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-describedby={collection.loadError || (!collection.loading && partialEntries) ? retryMessageId : undefined} aria-disabled={collection.loading || undefined} onClick={event => {
                     if (collection.loading || retry.current) return;
                     retry.current = { trigger: event.currentTarget, keyboard: event.detail === 0, started: false };
                     collection.retry();
