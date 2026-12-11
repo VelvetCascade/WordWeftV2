@@ -26,6 +26,7 @@ function CatalogByline({ book }: { book: { author?: { id?: unknown; name?: unkno
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [data, setData] = useState<any>(null);
     const [error, setError] = useState(false);
+    const [wrongPage, setWrongPage] = useState(false);
     const [retry, setRetry] = useState(0);
     const [refreshingPartial, setRefreshingPartial] = useState(false);
     const [partialOutcome, setPartialOutcome] = useState<'failed' | 'still-incomplete' | null>(null);
@@ -75,6 +76,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             setRefreshingPartial(false);
         }
         setError(false);
+        setWrongPage(false);
         setPartialOutcome(null);
         const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
         fetch(`${base}/public/seo/catalog?page=${route.page}${route.filter ? `&${route.filter}=${encodeURIComponent(route.value)}` : ''}`, { signal: controller.signal })
@@ -82,6 +84,10 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             .then(result => {
                 if (controller.signal.aborted) return;
                 if (!Array.isArray(result?.books)) throw new Error('Stories could not be loaded. Please try again.');
+                if (result.page != null && result.page !== route.page) {
+                    if (!preserveCards) setWrongPage(true);
+                    throw new Error('The response didn’t match the requested page.');
+                }
                 const books = catalogStoryRows(result.books);
                 if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
                 const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
@@ -105,6 +111,9 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         return () => controller.abort();
     }, [path, retry]);
     const canOpenNextPage = !error && data?.hasMore === true && route.page < 100000;
+    const canCheckNextPage = !error && data?.books.length > 0 && typeof data.hasMore !== 'boolean' && route.page < 100000;
+    const lastKnownPage = !error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories ? route.page : null;
+    const jumpPageLimit = lastKnownPage ?? 100000;
     return <div className="wv-support">
         <main ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? <><bdi dir="auto">{route.value}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
@@ -113,7 +122,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
                 <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
-            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>Try again to stay on the same page in this collection.</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
+            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>{wrongPage ? 'WordWeft returned the wrong page. Try again to load the requested results.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint [overflow-wrap:anywhere]">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{partialOutcome === 'failed' ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : partialOutcome === 'still-incomplete' ? 'Some stories are still unavailable after retrying. The stories already loaded are below.' : 'Some stories on this page could not be shown.'}</p><button type="button" data-catalog-retry-partial className="wv-button" aria-disabled={refreshingPartial} aria-describedby="catalog-partial-notice" onClick={() => {
@@ -136,11 +145,13 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button mt-2">Search for <bdi dir="auto">{route.value}</bdi> <ArrowRight size={16} aria-hidden="true" /></a>}
                 </section>}
             </>}
-            {(route.page > 1 || canOpenNextPage) && (
+            {(route.page > 1 || canOpenNextPage || canCheckNextPage) && (
                 <nav className="wv-catalog-pagination" aria-label="Pagination">
                     {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous: page {(route.page - 1).toLocaleString()}</a>}
                     <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}{!error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories && <small className="block text-xs font-normal">Last page</small>}</span>
+                    {canCheckNextPage && <><p id="public-catalogue-more-unknown" className="wv-hint">The end of this collection hasn’t been confirmed.</p><a aria-describedby="public-catalogue-more-unknown" className="wv-button" href={`${route.path}?page=${route.page + 1}`}>Check page {(route.page + 1).toLocaleString()} <ArrowRight size={16} aria-hidden="true" /></a></>}
                     {canOpenNextPage && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
+                    {route.page === 100000 && data?.hasMore === true && <div className="w-full text-center"><p className="wv-hint">You’ve reached the browsing limit, but there are more stories in this collection.</p><a className="wv-button" href={route.value ? `/search?q=${encodeURIComponent(route.value)}` : '/search'}>Search for more stories <ArrowRight size={16} aria-hidden="true" /></a></div>}
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
                     <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2" onSubmit={event => {
                         event.preventDefault();
@@ -149,7 +160,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         const pageText = typeof value === 'string' ? value.trim() : '';
                         const normalizedPage = separator && separator !== ',' ? pageText.replaceAll(separator, ',') : pageText;
                         const wantedPage = /^[\p{Decimal_Number},]{1,12}$/u.test(normalizedPage) ? chapterSearchNumber(normalizedPage) : NaN;
-                        if (!Number.isInteger(wantedPage) || wantedPage < 1 || wantedPage > 100000) {
+                        if (!Number.isInteger(wantedPage) || wantedPage < 1 || wantedPage > jumpPageLimit) {
                             setJumpError(true);
                             const field = event.currentTarget.querySelector<HTMLInputElement>('input[name=page]');
                             field?.focus();
@@ -162,9 +173,9 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         navigatePath(wantedPage === 1 ? route.path : `${route.path}?page=${wantedPage}`);
                     }}>
                         <label className="grid gap-1 text-xs font-semibold">Page number
-                            <input defaultValue={route.page.toLocaleString(undefined, { useGrouping: false })} key={path} name="page" type="text" inputMode="numeric" onChange={() => { setJumpError(false); setAlreadyThere(false); }} aria-invalid={jumpError || undefined} aria-describedby={jumpError ? "catalog-page-jump-error" : undefined} title="Enter a page number from 1 to 100,000" className="h-11 w-24 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" />
+                            <input defaultValue={route.page.toLocaleString(undefined, { useGrouping: false })} key={path} name="page" type="text" inputMode="numeric" onChange={() => { setJumpError(false); setAlreadyThere(false); }} aria-invalid={jumpError || undefined} aria-describedby={jumpError ? "catalog-page-jump-error" : undefined} title={`Enter a page number from ${(1).toLocaleString()} to ${jumpPageLimit.toLocaleString()}`} className="h-11 w-24 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" />
                         </label>
-                        <button className="wv-button" type="submit">Go to page</button>{jumpError && <p id="catalog-page-jump-error" role="alert" className="w-full text-center text-sm">Enter a whole page number from {(1).toLocaleString()} to {(100000).toLocaleString()}.</p>}{alreadyThere && !jumpError && <p role="status" className="w-full text-center text-sm">You’re already on page {route.page.toLocaleString()}.</p>}
+                        <button className="wv-button" type="submit">Go to page</button>{jumpError && <p id="catalog-page-jump-error" role="alert" className="w-full text-center text-sm">Enter a whole page number from {(1).toLocaleString()} to {jumpPageLimit.toLocaleString()}.</p>}{alreadyThere && !jumpError && <p role="status" className="w-full text-center text-sm">You’re already on page {route.page.toLocaleString()}.</p>}
                     </form>
                 </nav>
             )}
