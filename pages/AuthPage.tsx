@@ -247,6 +247,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     const keyboardSubmit = useRef(false);
     const resetFocusTrigger = useRef<Element | null>(null);
+    const resetRetryTrigger = useRef<HTMLElement | null>(null);
     const focusAuthEntry = useRef<'forgot' | 'login' | 'signup' | null>(null);
     useEffect(() => {
         if (view !== focusAuthEntry.current) return;
@@ -294,6 +295,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             confirmationHeading.current?.focus();
         }
     }, [isLoading, resetRequested, view]);
+
+    useEffect(() => {
+        if (isLoading) return;
+        const trigger = resetRetryTrigger.current;
+        resetRetryTrigger.current = null;
+        if (view === 'forgot' && error && trigger?.isConnected &&
+            (document.activeElement === document.body || document.activeElement === trigger)) trigger.focus();
+    }, [error, isLoading, view]);
 
     // Google Auth State
     const [showGoogleProfileModal, setShowGoogleProfileModal] = useState(false);
@@ -522,6 +531,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         e.preventDefault();
         if (isLoading || (view === 'otp' && resendingOtp)) return;
         const submitTrigger = keyboardSubmit.current ? document.activeElement : null;
+        setResendOtpError(false);
         const resetTrigger = view === 'forgot' ? submitTrigger : null;
         keyboardSubmit.current = false;
         setOtpCodeRejected(false);
@@ -595,7 +605,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 onLogin(user);
             } else if (view === 'forgot') {
                 if (resetCooldown > 0) return;
-                await api.forgotPassword(email);
+                const rawReceipt = await api.forgotPassword(email);
+                let receipt: unknown;
+                try { receipt = JSON.parse(rawReceipt); } catch { /* Older responses are plain text. */ }
+                if (receipt && typeof receipt === 'object' && 'success' in receipt && (receipt.success === false || receipt.success === 'false')) {
+                    throw new Error('WordWeft couldn’t confirm the reset request. Try requesting the link again.');
+                }
                 resetFocusTrigger.current = resetTrigger;
                 setResetRequestedEmail(email);
                 resetResendAt.current = Date.now() + 60_000;
@@ -608,11 +623,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
              if (view === 'otp' && err instanceof api.ApiError && [400, 401, 422].includes(err.status)) setOtpCodeRejected(true);
              trackEvent('auth', view === 'login' ? 'login_fail' : view === 'signup' ? 'signup_fail' : 'auth_error', errorMsg);
              if (view === 'login' && errorMsg.includes("Email not verified")) {
+                 setError(null);
                  verificationFocusTrigger.current = submitTrigger;
                  setView('otp');
                  setSuccessMsg("Please check your email for the verification code. You can request a new one below.");
              } else if (view === 'login' && submitTrigger instanceof HTMLElement) {
                  signInRetryTrigger.current = submitTrigger;
+             } else if (view === 'forgot' && submitTrigger instanceof HTMLElement) {
+                 resetRetryTrigger.current = submitTrigger;
              } else if (view === 'otp' && submitTrigger instanceof HTMLElement) {
                  otpRetry.current = { trigger: submitTrigger, replaceCode: err instanceof api.ApiError && [400, 401, 422].includes(err.status) };
              }
@@ -622,21 +640,33 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         }
     };
 
+    const [resendOtpError, setResendOtpError] = useState(false);
     const handleResendOtp = async (focusTrigger: HTMLButtonElement | null) => {
         if (otpResendCooldown > 0 || resendingOtp || isLoading) return;
         const oldCode = otp;
+        setResendOtpError(false);
         setResendingOtp(true);
         setOtpCodeRejected(false);
         setError(null);
         setSuccessMsg(null);
         try {
-           const msg = await api.resendOtp(email);
+           const rawMessage = await api.resendOtp(email);
+           let receipt: unknown;
+           try { receipt = JSON.parse(rawMessage); } catch { /* Older responses contain readably formatted plain text. */ }
+           if (receipt && typeof receipt === 'object' && 'success' in receipt && (receipt.success === false || receipt.success === 'false')) {
+               throw new Error('WordWeft couldn’t confirm a new code. Your current code is still here.');
+           }
+           const defaultMessage = 'A new verification code was requested. Check your inbox and spam folder.';
+           const message = receipt && typeof receipt === 'object'
+               ? 'message' in receipt && typeof receipt.message === 'string' && receipt.message.trim() ? receipt.message.trim() : defaultMessage
+               : typeof receipt === 'string' ? receipt.trim() || defaultMessage : rawMessage.trim() || defaultMessage;
            setOtp(current => current === oldCode ? '' : current);
-           setSuccessMsg(msg);
+           setSuccessMsg(message);
            if (focusTrigger && document.activeElement === focusTrigger) otpInput.current?.focus();
            startOtpResendCooldown();
         } catch (err: any) {
            setError(getFriendlyError(err));
+           setResendOtpError(true);
         } finally {
            setResendingOtp(false);
         }
@@ -759,7 +789,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </button>
                     )}
 
-                    <h1 ref={confirmationHeading} tabIndex={-1} aria-describedby={view === 'forgot' && resetRequested ? 'reset-request-receipt' : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${view === 'otp' || view === 'forgot' ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
+                    <h1 ref={confirmationHeading} tabIndex={-1} aria-describedby={view === 'otp' ? 'otp-email-destination' : view === 'forgot' && resetRequested ? 'reset-request-receipt' : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${view === 'otp' || view === 'forgot' ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
                         {view === 'login' && 'Welcome back'}
                         {view === 'signup' && 'Create an account'}
                         {view === 'forgot' && (resetRequested ? 'Check your inbox' : 'Reset your password')}
@@ -834,6 +864,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     disabled={otpResendCooldown > 0 || isLoading}
                                     aria-disabled={resendingOtp || undefined}
                                     aria-busy={resendingOtp}
+                                    aria-describedby={resendOtpError && error ? 'ww-auth-form-error' : undefined}
                                     onClick={event => void handleResendOtp(event.detail === 0 ? event.currentTarget : null)}
                                     className={`text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center ${otpResendCooldown > 0 || resendingOtp ? 'text-gray-500 cursor-not-allowed' : 'text-accent hover:underline'}`}
                                 >
