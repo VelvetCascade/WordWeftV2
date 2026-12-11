@@ -1551,6 +1551,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (!exactOrdinal) return title.includes(query);
             return chapterNumber === index + 1 || (!ordinal?.[1] && title === query);
         });
+        const unreleasedMatches = query ? entries.filter(({ chapter }) => chapter.status !== 'published').length : 0;
         const updateContentsQuery = (next: string) => {
             const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
             if (list && !query && next.trim()) {
@@ -1624,7 +1625,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             }} placeholder="Title or chapter number" />
                             {contentsQuery && <button type="button" onClick={() => { updateContentsQuery(''); contentsSearchInput.current?.focus({ preventScroll: true }); }}>Clear search</button>}
                         </div>
-                        {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}</p>}
+                        {query && <p role="status">{entries.length === 0 ? 'No chapters match this search.' : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
+                            {unreleasedMatches > 0 && (entries.length === 1 ? ' · Not released yet' : ` · ${unreleasedMatches.toLocaleString()} not released yet`)}</p>}
                     </div>}
                     {currentUser && knownOverall && <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>}
                     {currentUser && readingProgress && !knownOverall && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall progress unavailable</p>}
