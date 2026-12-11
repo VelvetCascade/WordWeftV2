@@ -237,18 +237,22 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const saved = state.wordWeftNotificationReturn;
         if (saved?.viewerId !== viewerId || saved.entryId !== state.wordWeftEntryId || typeof saved.id !== 'string') return;
         const row = document.getElementById(`notification-${saved.id}`);
-        if (!row?.matches('.ww-notification-row:is(button,a[href])')) return;
+        const readOnOpen = activeFilter === 'UNREAD' && notifications.some(notification => notification.id === saved.id && notification.read);
+        const focusTarget = row?.matches('.ww-notification-row:is(button,a[href])') ? row : readOnOpen
+            ? notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-row:is(button,a[href])') ?? unreadFilter.current
+            : null;
+        if (!focusTarget) return;
         const frame = requestAnimationFrame(() => {
-            if (!row.isConnected) return;
+            if (!focusTarget.isConnected) return;
             updateHistoryState({ wordWeftNotificationReturn: undefined });
             const active = document.activeElement;
             if (active !== document.body && active?.id !== 'main-content') return;
-            row.focus({ preventScroll: true });
-            const bounds = row.getBoundingClientRect();
-            if (bounds.top < 70 || bounds.top > window.innerHeight - 80) row.scrollIntoView({ block: 'center', behavior: 'instant' });
+            focusTarget.focus({ preventScroll: true });
+            const bounds = focusTarget.getBoundingClientRect();
+            if (bounds.top < 70 || bounds.top > window.innerHeight - 80) focusTarget.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
-    }, [viewerId, filtered]);
+    }, [viewerId, filtered, activeFilter, notifications]);
 
     const unreadListIncomplete = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && shownUnreadCount > 0;
     const noUnreadToFind = activeFilter === 'UNREAD' && unreadCountStatus === 'known' && !hasConfirmedUnread;
