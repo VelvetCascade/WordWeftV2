@@ -636,7 +636,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         <div className="ww-library-discovery">
           <form onSubmit={handleLibrarySearch} className="ww-library-search" role="search" aria-label="Find stories in WordWeft">
             <SearchIcon className="w-5 h-5" />
-            <input ref={librarySearchInput} type="search" className="[&::-webkit-search-cancel-button]:appearance-none" dir="auto" value={libraryQuery} maxLength={200} enterKeyHint="search"
+            <input ref={librarySearchInput} type="text" role="searchbox" inputMode="search" className="[&::-webkit-search-cancel-button]:appearance-none" dir="auto" value={libraryQuery} maxLength={200} enterKeyHint="search"
               onPaste={event => {
                 const input = event.currentTarget;
                 const raw = event.clipboardData.getData('text/plain');
@@ -675,7 +675,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <button type="submit">Search</button>
           </form>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
-            <p id="catalog-search-fields" className="text-xs text-text-body dark:text-dark-text-body">Search by title, genre, tag, or summary.</p>
+            <p id="catalog-search-fields" className="text-xs text-text-body dark:text-dark-text-body">Search by title, genre, tag, or summary.{selectedGenres[0] && <> Search looks across all genres, not just <bdi dir="auto">{selectedGenres[0]}</bdi>.</>}</p>
             {libraryQuery && <button type="button" aria-label="Clear story search" className="min-h-11 shrink-0 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => { composingLibrarySearch.current = false; composingLibraryEnter.current = false; setLibraryQuery(''); setLibrarySearchError(''); librarySearchInput.current?.focus(); }}>Clear</button>}
           </div>
           {librarySearchError && <p id="catalog-search-hint" role="status" className="text-sm text-accent mt-2">{librarySearchError}</p>}
