@@ -94,7 +94,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [discardDestination, setDiscardDestination] = useState<'close' | 'profile' | null>(null);
     const unlockDetails = useRef<(() => void) | null>(null);
     const [navigationReminder, setNavigationReminder] = useState(false);
-    const parsedTags = tags === (book.tags || []).join(', ') ? book.tags || [] : tags.split(',').map(tag => tag.trim()).filter(Boolean);
+    const parsedTags = tags === (book.tags || []).join(', ') ? book.tags || [] : tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
     const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: book.tags || [], coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
     const isDirty = JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
@@ -284,8 +284,12 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         </div>
                         <div>
                             <label htmlFor="story-details-tags" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Tags (optional)</label>
-                            <input id="story-details-tags" value={tags} onChange={event => setTags(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" aria-describedby="story-details-tags-help" />
+                            <input id="story-details-tags" dir="auto" value={tags} onChange={event => setTags(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" aria-describedby={parsedTags.length ? "story-details-tags-help story-details-tags-count" : "story-details-tags-help"} />
                             <p id="story-details-tags-help" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Separate tags with commas.</p>
+                            {parsedTags.length > 0 && <div className="mt-2">
+                                <p id="story-details-tags-count" role="status" className="text-xs text-text-body dark:text-dark-text-body">{parsedTags.length.toLocaleString()} {parsedTags.length === 1 ? 'tag' : 'tags'} ready to save</p>
+                                <ul aria-label="Tag preview" className="mt-1 flex list-none flex-wrap gap-1.5 p-0">{parsedTags.map((tag, index) => <li key={index} className="max-w-full rounded-full border px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}</ul>
+                            </div>}
                         </div>
                         <div>
                             <label htmlFor="story-details-description" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Description</label>
@@ -823,6 +827,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const chapterSearchInput = useRef<HTMLInputElement>(null);
     const composingChapterSearch = useRef(false);
     const [chapterSearchDraft, setChapterSearchDraft] = useState<string | null>(null);
+    const [chapterSearchPasteWarning, setChapterSearchPasteWarning] = useState(false);
+    const chapterSearchLimit = 200;
     useEffect(() => {
         const restore = () => {
             composingChapterSearch.current = false;
@@ -1271,13 +1277,24 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount.toLocaleString()} of {book.chapters.length.toLocaleString()} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" aria-describedby={chapterSearch.trim() && visibleChapters.length ? "studio-chapter-search-keys" : undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" maxLength={chapterSearchLimit} aria-describedby={[chapterSearch.trim() && visibleChapters.length && "studio-chapter-search-keys",
+                            chapterSearchPasteWarning && "studio-chapter-paste-limit"].filter(Boolean).join(" ") || undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                if (field.value.length - selected + text.length > chapterSearchLimit) {
+                                    event.preventDefault();
+                                    setChapterSearchPasteWarning(true);
+                                }
+                            }}
                             onKeyDown={event => {
                                 if (event.key === 'Escape' && chapterSearch && !event.defaultPrevented && !event.nativeEvent.isComposing
                                     && event.nativeEvent.keyCode !== 229 && !composingChapterSearch.current
                                     && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                                     event.preventDefault();
                                     event.stopPropagation();
+                                    setChapterSearchPasteWarning(false);
                                     changeChapterControls('', chapterFilter);
                                     return;
                                 }
@@ -1299,14 +1316,19 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 changeChapterControls(event.currentTarget.value, chapterFilter);
                             }}
                             onChange={event => {
+                                setChapterSearchPasteWarning(false);
                                 if (composingChapterSearch.current) setChapterSearchDraft(event.currentTarget.value);
                                 else changeChapterControls(event.currentTarget.value, chapterFilter);
-                            }} />{chapterSearchDraft === null && chapterSearch && <button type="button" aria-label="Clear chapter search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                            }} />{(chapterSearchDraft ?? chapterSearch) && <button type="button" aria-label="Clear chapter search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                                composingChapterSearch.current = false;
+                                setChapterSearchDraft(null);
+                                setChapterSearchPasteWarning(false);
                                 changeChapterControls('', chapterFilter);
                                 chapterSearchInput.current?.focus();
                             }}>Clear</button>}</div><label>Status<select aria-label="Chapter status"  value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option>{(unavailableChapterStatusCount > 0 || chapterFilter === "unknown") && <option value="unknown">Status unavailable</option>}</select></label><span role="status">{visibleChapters.length === book.chapters.length
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
+                        {chapterSearchPasteWarning && <p id="studio-chapter-paste-limit" role="status" className="ww-planning-help">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
                         {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">Press Enter or Down Arrow to focus the first matching chapter.</p>}
                         {chapterOrderNotice?.bookId === bookId && <div className="ww-planning-help mb-3">
                             <p className="font-semibold" role="status">“<bdi dir="auto">{chapterOrderNotice.title}</bdi>” moved to chapter {chapterOrderNotice.position.toLocaleString()}.</p>
