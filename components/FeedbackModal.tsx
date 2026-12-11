@@ -14,7 +14,7 @@ export interface ModalConfig {
 
 interface Props {
     config: ModalConfig | null;
-    onSubmit: (feedbackType: string, data: { shortResponse?: string; longResponse?: string }) => Promise<void>;
+    onSubmit: (feedbackType: string, data: { shortResponse?: string; longResponse?: string }) => Promise<boolean>;
     onDismiss: () => void;
     onOpenFullForm: () => void;
 }
@@ -63,8 +63,12 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
         setIsSubmitting(true);
         const data = config.mode === 'exit' ? { shortResponse: text } : { longResponse: text };
         try {
-            await onSubmit(config.feedbackType, data);
+            const confirmed = await onSubmit(config.feedbackType, data);
             if (activeConfig.current !== config) return;
+            if (!confirmed) {
+                setSendError('WordWeft didn’t confirm your feedback. Your text is still here.');
+                return;
+            }
             setSubmitted(true);
         } catch {
             if (activeConfig.current === config) setSendError('Your feedback wasn’t sent. Your text is still here. Try again when you’re ready.');
@@ -147,7 +151,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                 dir="auto"
                                 value={text}
                                 readOnly={isSubmitting}
-                                onChange={e => setText(e.target.value)}
+                                onChange={e => { setText(e.target.value); if (sendError) setSendError(''); }}
                                 rows={config.mode === 'exit' ? 3 : 5}
                                 placeholder={
                                     config.mode === 'exit'
