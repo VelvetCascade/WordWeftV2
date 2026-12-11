@@ -944,6 +944,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setDeleteReviewError(null);
         try {
             const updatedReviews = await api.deleteReview(currentUser.id, bookId);
+            const confirmed = Array.isArray(updatedReviews) && updatedReviews.every(review =>
+                typeof review?.id === 'string' && typeof review.userId === 'string'
+                && review.id !== currentUserReview.id && review.userId !== currentUser.id);
+            if (!confirmed) {
+                throw new Error('WordWeft didn’t confirm the deletion. Your review may still be visible. Check before trying again.');
+            }
             applyConfirmedReviewList(updatedReviews);
             setUserRating(0);
             setUserComment('');
