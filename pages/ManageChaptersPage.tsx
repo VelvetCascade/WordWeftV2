@@ -526,6 +526,7 @@ const PublishStoryDialog: React.FC<{
     if (!isOpen) return null;
 
     const firstIncompleteIndex = chapters.findIndex(chapter => !isComplete(chapter));
+    const selectedLast = chapters[selectedIds.length - 1];
     const toggleThrough = (index: number, checked: boolean) => {
         if (checked) {
             setSelectedIds(chapters.slice(0, index + 1).map(chapter => chapter.id));
@@ -540,8 +541,10 @@ const PublishStoryDialog: React.FC<{
                 <header className="border-b p-5 dark:border-dark-border">
                     <h3 id="publish-story-title" className="text-xl font-bold text-text-rich dark:text-dark-text-rich">Publish story</h3>
                     <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">Choose the last chapter in this release. New chapters and saved updates to earlier published chapters are reviewed together. Later drafts stay private.</p>
+                    <p role="status" className={selectedIds.length === 0 && chapters.length > 0 ? "mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" : "sr-only"}>{selectedIds.length === 0 && chapters.length > 0 ? firstIncompleteIndex === 0 ? "Finish the first chapter before reviewing a release." : "Select a chapter to review what will be released." : ""}</p>
                 </header>
                 <div className="max-h-[55vh] space-y-2 overflow-y-auto p-5">
+                    <p role="status" className={selectedLast ? "pb-2 text-sm font-semibold text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedLast && <>Release ends with Chapter {selectedIds.length.toLocaleString()}: <bdi dir="auto">{selectedLast.title}</bdi></>}</p>
                     {chapters.length === 0 && <p className="text-sm text-gray-500">Create a chapter before publishing this story.</p>}
                     {chapters.map((chapter, index) => {
                         const complete = isComplete(chapter);
@@ -557,9 +560,9 @@ const PublishStoryDialog: React.FC<{
                                     onChange={event => toggleThrough(index, event.target.checked)}
                                 />
                                 <span className="min-w-0">
-                                    <strong className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{index + 1}. {chapter.title || 'Untitled chapter'}</strong>
+                                    <strong className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
                                     <small className="text-gray-500">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : 'Add a title and content before publishing'}</small>
-                                    {complete && !prefixComplete && <small className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">Finish Chapter {firstIncompleteIndex + 1} before including this one.</small>}
+                                    {complete && !prefixComplete && <small className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">Finish Chapter {(firstIncompleteIndex + 1).toLocaleString()} before including this one.</small>}
                                 </span>
                             </label>
                         );
@@ -641,7 +644,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                     <p>{preview.chapters.length} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}{preview.embeddedImages ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ''}</p>
                     <p>These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p>
                     {preview.warnings.length > 0 && <ul className="ww-import-preview-warnings [overflow-wrap:anywhere]">{preview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
-                    <ol className="ww-import-preview-chapters">{preview.chapters.map((chapter, index) => <li key={index}><span>{index + 1}. {chapter.title}</span><small>{chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? 'word' : 'words'}</small></li>)}</ol>
+                    <ol className="ww-import-preview-chapters">{preview.chapters.map((chapter, index) => <li key={index}><span>{index + 1}. <bdi dir="auto">{chapter.title}</bdi></span><small>{chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? 'word' : 'words'}</small></li>)}</ol>
                     <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>
                 </>}
                 <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-white py-3 dark:border-dark-border dark:bg-dark-surface">
