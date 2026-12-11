@@ -4,7 +4,7 @@ import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostTarget } from '../utils/community';
 import { navigatePath } from '../utils/navigation';
-import { notificationCopy, notificationEntityId } from '../utils/notificationPresentation';
+import { notificationCopy, notificationDestinationExpected, notificationEntityId } from '../utils/notificationPresentation';
 import { ResilientImage } from './ResilientImage';
 import '../styles/notification-toast.css';
 
@@ -64,8 +64,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 return authorId ? { name: 'author', authorId } : null;
             }
             case 'AUTHOR_NEW_CHAPTER': {
-                const bookId = notification.metadata?.bookId;
-                const chapterId = notification.metadata?.chapterId || notification.entityId;
+                const bookId = notificationEntityId(notification.metadata?.bookId);
+                const chapterId = notificationEntityId(notification.metadata?.chapterId) || notificationEntityId(notification.entityId);
                 if (!bookId) return null;
                 return chapterId
                     ? { name: 'reader', bookId, chapterId, chapterIndex: -1 }
@@ -89,22 +89,32 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         }
     };
     const target = destination();
-    const Body = target ? 'button' : 'div';
+    const href = target?.name === 'author' ? `/author/${encodeURIComponent(target.authorId)}`
+        : target?.name === 'community-post' ? `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`
+        : target?.name === 'book-details' ? `/book/${encodeURIComponent(target.bookId)}`
+        : target?.name === 'reader' && target.chapterId ? (() => {
+            const chapter = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`;
+            if (notification.type !== 'NEW_COMMENT' && notification.type !== 'COMMENT_REPLY') return chapter;
+            const params = new URLSearchParams({ discussion: 'all' });
+            const commentId = notificationEntityId(notification.metadata?.commentId);
+            if (commentId) params.set('comment', commentId);
+            return `${chapter}?${params}`;
+        })() : undefined;
+    const Body = href ? 'a' : 'div';
 
     return (
             <div className="ww-notification-toast" data-visible={isVisible}
                 onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}
                 onFocusCapture={() => setHasFocus(true)}
                 onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false); }}>
-            <Body type={target ? 'button' : undefined} className="ww-notification-toast-open"
-                aria-label={target ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : undefined}
-                onClick={target ? () => {
+            <Body href={href} className="ww-notification-toast-open no-underline text-inherit"
+                aria-label={href ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : undefined}
+                onClick={href && target ? event => {
+                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    event.preventDefault();
                     onDismiss();
                     if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
-                        const params = new URLSearchParams({ discussion: 'all' });
-                        const commentId = notificationEntityId(notification.metadata?.commentId);
-                        if (commentId) params.set('comment', commentId);
-                        navigatePath(`/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}?${params}`);
+                        navigatePath(href);
                     } else onNavigate(target);
                 } : undefined}
             >
@@ -126,6 +136,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 {/* Content */}
                 <span className="ww-notification-toast-copy" role="status">
                     {actor && <><strong><bdi dir="auto">{actor}</bdi></strong>{' '}</>}<bdi dir="auto">{message}</bdi>
+                    {href && <small className="mt-1 block font-semibold underline underline-offset-2" aria-hidden="true">Open</small>}
+                    {!target && notificationDestinationExpected(notification.type) && <small className="mt-1 block">Destination unavailable</small>}
                 </span>
             </Body>
 
