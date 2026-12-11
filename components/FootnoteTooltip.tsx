@@ -8,6 +8,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
     const markerRef = useRef<HTMLSpanElement>(null);
     const popupRef = useRef<HTMLSpanElement>(null);
     const popupId = useId();
+    const displayIndex = index.toLocaleString();
     const focusScrollableOnOpen = useRef(false);
 
     useEffect(() => {
@@ -93,16 +94,16 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                 type="button"
                 className={`footnote-marker${isOpen ? ' active' : ''}`}
                 onClick={event => { event.stopPropagation(); toggle(event.detail === 0); }}
-                aria-label={`Footnote ${index}`}
+                aria-label={`Footnote ${displayIndex}`}
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? popupId : undefined}
-            >{index}</button>
+            >{displayIndex}</button>
             {isOpen && (
-                <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${index}`} className="footnote-popup"
+                <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${displayIndex}`} className="footnote-popup"
                     style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' }}
                     onClick={event => event.stopPropagation()}>
                     <span className="footnote-popup-header">
-                        <span className="footnote-popup-badge">Note {index}</span>
+                        <span className="footnote-popup-badge">Note {displayIndex}</span>
                         <button type="button" className="footnote-popup-close" onClick={() => { setIsOpen(false); markerRef.current?.querySelector<HTMLElement>('.footnote-marker')?.focus({ preventScroll: true }); }} aria-label="Close footnote">×</button>
                     </span>
                     <span dir="auto" className="footnote-popup-body text-start [unicode-bidi:plaintext]">{note}</span>
