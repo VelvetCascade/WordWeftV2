@@ -11,7 +11,7 @@
 .ww-character-preview-panel section { padding-top: 24px; margin-top: 24px; border-top: 1px solid var(--reader-line, #E6E0D7); }
 .ww-character-preview-panel section h3 { font: 500 11px Rubik, sans-serif !important; text-transform: uppercase; letter-spacing: .08em; color: var(--reader-muted, #77736D) !important; margin-bottom: 12px; }
 .ww-character-preview-panel section p,
-.ww-character-preview-empty { font: 400 14px/1.8 Rubik, sans-serif; white-space: pre-wrap; color: var(--reader-copy, #30322F) !important; }
+.ww-character-preview-empty { font: 400 14px/1.8 Rubik, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--reader-copy, #30322F) !important; }
 .ww-character-preview-empty { margin-top: 28px; }
 @media (max-width: 720px) {
   .ww-character-preview-overlay { padding: 0; place-items: end center; }
