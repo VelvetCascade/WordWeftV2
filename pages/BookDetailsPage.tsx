@@ -19,7 +19,7 @@ import { ShareModal } from '../components/ShareModal';
 import AdUnit from '../components/AdUnit';
 import { FeatureSparkle } from '../components/FeatureSparkle';
 import { AgeRatingBadge } from '../components/AgeRatingBadge';
-import { warningLabel } from '../components/ChapterDisclaimerModal';
+import { displayContentWarning } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
 import { goBackOrReplace, isCurrentHistoryTraversal, openReaderFromStory } from '../utils/navigation';
 import { applyBookMetadata } from '../utils/entityMetadata';
@@ -617,6 +617,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
     const fullChapterListRef = useRef<HTMLDivElement>(null);
     const chapterRailRef = useRef<HTMLElement>(null);
+    const chapterRailScrollRef = useRef<HTMLDivElement>(null);
+    const [chapterRailClips, setChapterRailClips] = useState(false);
+    useEffect(() => {
+        const rail = chapterRailScrollRef.current;
+        if (!rail) { setChapterRailClips(false); return; }
+        const measure = () => setChapterRailClips(rail.scrollHeight > rail.clientHeight + 1);
+        measure();
+        if (typeof ResizeObserver !== 'function') return;
+        const observer = new ResizeObserver(measure);
+        observer.observe(rail);
+        Array.from(rail.children).forEach(child => observer.observe(child));
+        return () => observer.disconnect();
+    }, [book, isLoading]);
     useEffect(() => {
         if (!isCurrentHistoryTraversal() || isLoading || loadedBookAccessKey !== bookAccessKey) return;
         const state = readHistoryState();
@@ -1320,12 +1333,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 handleReadChapterClick(firstNewChapterIndex);
                             }}>Read new chapter {(firstNewChapterIndex + 1).toLocaleString()}{firstNewChapter.title?.trim() && <>: <bdi dir="auto">{firstNewChapter.title.trim()}</bdi></>}</a>}
                         </div>}
-                        {(book.contentWarnings?.length > 0 || contentNote) && <div className="book-content-guidance"><strong>Content guidance</strong>{book.contentWarnings?.length > 0 && <div className="content-warning-list">{book.contentWarnings.map(warning => <span key={warning}>{warningLabel(warning)}</span>)}</div>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}</div>}
+                        {(book.contentWarnings?.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{book.contentWarnings?.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{book.contentWarnings.map(warning => <li key={warning} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{displayContentWarning(warning)}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}</section>}
                         <a href={discussLink(book.id, null, isStoryAuthor)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
                         {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
-                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div className="ww-story-contents-scroll">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
+                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div ref={chapterRailScrollRef} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={handleToggleChapterLike} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
                         requestAnimationFrame(() => {
                             const heading = chapterListHeadingRef.current;
