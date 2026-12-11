@@ -1647,7 +1647,8 @@ export const getUnreadNotificationCount = async (): Promise<number> => {
         headers: getHeaders(),
     });
     const data = await handleResponse(response);
-    return data?.count ?? 0;
+    if (!Number.isSafeInteger(data?.count) || data.count < 0) throw new Error('Unread notification count is unavailable.');
+    return data.count;
 };
 
 export const markNotificationRead = async (id: string): Promise<void> => {
