@@ -28,6 +28,7 @@ interface NotificationsPageProps {
     onLoadMore: () => void;
     isLoading: boolean;
     error: string;
+    failedReadNoticeId?: string | null;
     onRetry: () => void;
 }
 
@@ -51,6 +52,7 @@ const restoreNotificationView = (userId: string | undefined) => {
         userId,
         filter: isOwnView && FILTER_TABS.some(tab => tab.key === saved.filter) ? String(saved.filter) : 'ALL',
         query: isOwnView && typeof saved.query === 'string' ? saved.query : '',
+        settingsOpen: isOwnView && saved.settingsOpen === true,
     };
 };
 
@@ -130,9 +132,11 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
-    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, onLoadMore, isLoading, error, onRetry,
+    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, onLoadMore, isLoading, error, failedReadNoticeId, onRetry,
 }) => {
     const viewerId = currentUser?.id;
+    const retrySingleRead = error === 'That notification could not be marked as read. Try again.' ? failedReadNoticeId : null;
+    const retryAllRead = error === 'Notifications could not be marked as read. Try again.';
     const [view, setView] = useState(() => restoreNotificationView(viewerId));
     const currentView = view.userId === viewerId ? view : restoreNotificationView(viewerId);
     const { filter: activeFilter, query: searchQuery } = currentView;
@@ -167,7 +171,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string } | null>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
     const unreadFilter = useRef<HTMLButtonElement>(null);
-    const [showSettings, setShowSettings] = useState(false);
+    const showSettings = currentView.settingsOpen;
+    const setShowSettings = (settingsOpen: boolean) => setView(previous => ({
+        ...(previous.userId === viewerId ? previous : restoreNotificationView(viewerId)), settingsOpen,
+    }));
     const preferencesToggle = useRef<HTMLButtonElement>(null);
     const preferencesHeading = useRef<HTMLHeadingElement>(null);
     const keyboardPreferencesOpen = useRef(false);
@@ -349,10 +356,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <p id={`notification-pref-description-${key}`} className="font-sans m-0 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                         {desc}
                                     </p>
-                                    {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError.message}</p>}
+                                    {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError.message} {label} notifications are still {preferences[key] ? "on" : "off"}.</p>}
                                     <div role="status">
+                                        {pendingPreference === key && <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">Saving this notification preference…</p>}
                                         {preferenceReceipt?.viewerId === viewerId && preferenceReceipt?.key === key
-                                            && <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">Notification preference saved.</p>}
+                                            && <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">{label} notifications are now {preferences[key] ? "on" : "off"}.</p>}
                                     </div>
                                 </div>
                                 <button
@@ -380,8 +388,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <span>{error}</span>
                         <button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) notificationSearch.current?.focus();
-                            onRetry();
-                        }} className="font-bold underline max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center max-[640px]:rounded-md max-[640px]:px-2">Try again</button>
+                            if (retrySingleRead) onMarkRead(retrySingleRead);
+                            else if (retryAllRead) onMarkAllRead();
+                            else onRetry();
+                        }} className="font-bold underline max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center max-[640px]:rounded-md max-[640px]:px-2">{retryAllRead ? 'Retry marking all as read' : retrySingleRead ? 'Retry marking as read' : 'Try again'}</button>
                     </div>
                 )}
 
