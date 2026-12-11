@@ -6,6 +6,7 @@ import { applyMetadata } from '../utils/pageMetadata';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories } from '../seo/metadata.mjs';
+import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import '../styles/support-v2.css';
 
 function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
@@ -24,8 +25,10 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [data, setData] = useState<any>(null);
     const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
+    const [jumpError, setJumpError] = useState(false);
+    const [alreadyThere, setAlreadyThere] = useState(false);
     const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState(false);
-    useEffect(() => { setReturnedStoryUnavailable(false); }, [path]);
+    useEffect(() => { setReturnedStoryUnavailable(false); setJumpError(false); setAlreadyThere(false); }, [path]);
     const catalog = useRef<HTMLElement>(null);
     const catalogHeading = useRef<HTMLHeadingElement>(null);
     const retryPathFromKeyboard = useRef<string | null>(null);
@@ -112,13 +115,21 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2" onSubmit={event => {
                         event.preventDefault();
                         const value = new FormData(event.currentTarget).get('page');
-                        if (typeof value !== 'string' || !/^[1-9]\d{0,5}$/.test(value) || Number(value) > 100000) return;
-                        navigatePath(Number(value) === 1 ? route.path : `${route.path}?page=${value}`);
+                        const wantedPage = typeof value === 'string' && /^\p{Decimal_Number}{1,6}$/u.test(value.trim()) ? chapterSearchNumber(value.trim()) : NaN;
+                        if (!Number.isInteger(wantedPage) || wantedPage < 1 || wantedPage > 100000) {
+                            setJumpError(true);
+                            event.currentTarget.querySelector<HTMLInputElement>('input[name=page]')?.focus();
+                            return;
+                        }
+                        setJumpError(false);
+                        if (wantedPage === route.page) { setAlreadyThere(true); return; }
+                        setAlreadyThere(false);
+                        navigatePath(wantedPage === 1 ? route.path : `${route.path}?page=${wantedPage}`);
                     }}>
                         <label className="grid gap-1 text-xs font-semibold">Page number
-                            <input defaultValue={route.page} key={path} name="page" type="number" inputMode="numeric" min={1} max={100000} step={1} required title="Enter a page number from 1 to 100,000" className="h-11 w-24 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" />
+                            <input defaultValue={route.page.toLocaleString(undefined, { useGrouping: false })} key={path} name="page" type="text" inputMode="numeric" onChange={() => { setJumpError(false); setAlreadyThere(false); }} aria-invalid={jumpError || undefined} aria-describedby={jumpError ? "catalog-page-jump-error" : undefined} title="Enter a page number from 1 to 100,000" className="h-11 w-24 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" />
                         </label>
-                        <button className="wv-button" type="submit">Go to page</button>
+                        <button className="wv-button" type="submit">Go to page</button>{jumpError && <p id="catalog-page-jump-error" role="alert" className="w-full text-center text-sm">Enter a whole page number from {(1).toLocaleString()} to {(100000).toLocaleString()}.</p>}{alreadyThere && !jumpError && <p role="status" className="w-full text-center text-sm">You’re already on page {route.page.toLocaleString()}.</p>}
                     </form>
                 </nav>
             )}
