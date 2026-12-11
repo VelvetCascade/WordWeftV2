@@ -4,6 +4,7 @@ import { StarIcon, EyeIcon } from './icons/Icons';
 import { AIBadge } from './AIBadge';
 import { AgeRatingBadge } from './AgeRatingBadge';
 import { ResilientImage } from './ResilientImage';
+import { publicBookTitle } from '../seo/metadata.mjs';
 
 interface BookCardProps {
   book: Book;
@@ -16,7 +17,7 @@ export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rati
   if (book.reviewsCount !== 0 && !hasScore) return null;
   return <>
     <span className={grid ? 'ww-book-rating' : undefined} title={hasScore ? 'Rating' : undefined}>
-      {hasScore ? <><StarIcon className={grid ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" />{book.rating}</> : 'No ratings yet'}
+      {hasScore ? <><StarIcon className={grid ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" /><span className="sr-only">Rated </span>{book.rating.toLocaleString()}<span className="sr-only"> out of {(5).toLocaleString()}</span></> : 'No ratings yet'}
     </span>
     {grid && <span className="ww-book-meta-dot" aria-hidden="true" />}
   </>;
@@ -31,20 +32,22 @@ export function StoryCardAuthor({ author, prefix = false, linkClassName }: { aut
 }
 
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true }) => {
+  const title = publicBookTitle(book);
   const primaryGenre = book.genres?.[0];
+  const viewsKnown = Number.isSafeInteger(book.viewCount) && book.viewCount >= 0;
   const authorName = book.author?.name?.trim();
 
   return (
     <div
       className="ww-book-card ww-arrive group"
       onClick={event => { if (!(event.target instanceof Element && event.target.closest('a,button'))) onClick(); }}
-      aria-label={`Open ${book.title}${authorName ? ` by ${authorName}` : ''}`}
+      aria-label={`Open ${title}${authorName ? ` by ${authorName}` : ''}`}
     >
       <div className="ww-book-cover-wrap">
-        <a href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Read about ${book.title}`} tabIndex={coverTabStop ? undefined : -1} aria-hidden={coverTabStop ? undefined : true}><ResilientImage
+        <a href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Read about ${title}`} tabIndex={coverTabStop ? undefined : -1} aria-hidden={coverTabStop ? undefined : true}><ResilientImage
           src={book.coverUrl}
-          alt={coverTabStop ? `Cover of ${book.title}` : ""}
-          fallbackLabel={book.title}
+          alt={coverTabStop ? `Cover of ${title}` : ""}
+          fallbackLabel={title}
           variant="cover"
           className="ww-book-cover"
           loading="lazy"
@@ -59,11 +62,11 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
       </div>
 
       <div className="ww-book-info">
-        <h3><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{book.title}</bdi></a></h3>
+        <h3><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{title}</bdi></a></h3>
         <p><StoryCardAuthor author={book.author} /></p>
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
-          <span title="Views"><EyeIcon className="w-3.5 h-3.5" /> {(book.viewCount || 0).toLocaleString()}</span>
+          <span title="Views"><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" /> {viewsKnown ? book.viewCount.toLocaleString() : "Views unavailable"}</span>
           <span className="ww-book-status">{book.readingStatus}</span>
         </div>
       </div>
