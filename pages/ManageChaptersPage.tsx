@@ -673,7 +673,8 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
     );
 };
 
-const chapterRowTitle = (chapter: Chapter, index: number) => chapter.title?.trim() ? chapter.title : `Chapter ${index + 1}`;
+const chapterRowTitle = (chapter: Chapter, index: number) =>
+    typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
 
 const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
     const when = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
@@ -1210,10 +1211,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const progressCopy = importProgressCopy({ phase: importPhase, percent: importPercent, elapsedSeconds: importElapsedSeconds });
     const privateChapterCount = book.chapters.filter(chapter => chapter.status === 'draft').length;
     const scheduledChapterCount = book.chapters.filter(chapter => chapter.status === 'scheduled').length;
+    const unavailableChapterStatusCount = book.chapters.length - publishedChapterCount - privateChapterCount - scheduledChapterCount;
     const workspaceStoryTitle = typeof book.title === 'string' && book.title.trim() ? book.title.trim() : 'Untitled story';
     const workspaceTitle = { chapters: workspaceStoryTitle, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
     const workspaceDescription = {
-        chapters: `${publishedChapterCount.toLocaleString()} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount.toLocaleString()} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount.toLocaleString()} scheduled` : ''} · ${wordTotalLabel}`,
+        chapters: `${publishedChapterCount.toLocaleString()} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount.toLocaleString()} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount.toLocaleString()} scheduled` : ''}${unavailableChapterStatusCount ? ` · Status unavailable for ${unavailableChapterStatusCount.toLocaleString()} ${unavailableChapterStatusCount === 1 ? 'chapter' : 'chapters'}` : ''} · ${wordTotalLabel}`,
         characters: 'Build your cast and link character details to your manuscript.',
         scenes: 'Connect your chapters, scenes, and story chronology.',
         bible: 'Build a living world, with chapter-aware reveals for your readers.',
@@ -1307,7 +1309,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     isBusy={pendingAction !== null}
                                     rowActionError={chapterActionError?.bookId === book.id && chapterActionError.ownerId === currentUser.id && chapterActionError.chapterId === chapter.id ? chapterActionError.text : undefined}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
-                                    onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapter.title }); }}
+                                    onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)) }); }}
                                     onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, book.chapters.indexOf(chapter)),
                                         readerHistory: isBookPublished && chapter.status === 'published' ? 'live'
                                             : chapter.publishedAt || chapter.status === 'published' || chapter.commentCount > 0 ? 'previous' : 'none',
@@ -1453,7 +1455,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <ConfirmDialog
                 isOpen={!!scheduleCancelTarget}
                 title="Cancel this chapter’s release?"
-                message={`“${scheduleCancelTarget?.title || 'This chapter'}” returns to a private draft. Its text stays saved and you can choose a new release time later.`}
+                message={<>“<bdi dir="auto" className="[overflow-wrap:anywhere]">{scheduleCancelTarget?.title || 'This chapter'}</bdi>” returns to a private draft. Its text stays saved and you can choose a new release time later.</>}
                 cancelLabel="Keep schedule"
                 confirmLabel="Cancel scheduled release"
                 processingLabel="Cancelling release…"
