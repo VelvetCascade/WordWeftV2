@@ -37,8 +37,16 @@ export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rati
   </>;
 }
 
+const decodeCardText = (raw: string) => raw.replace(/&(amp|quot|apos|lt|gt|nbsp|#(?:[0-9]+|x[0-9a-f]+));/gi, (entity, code: string) => {
+    const entities: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' };
+    const key = code.toLowerCase();
+    if (key[0] !== '#') return entities[key] ?? entity;
+    const point = key[1] === 'x' ? Number.parseInt(key.slice(2), 16) : Number(key.slice(1));
+    return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : entity;
+  });
+
 export function StoryCardAuthor({ author, prefix = false, linkClassName }: { author?: Book['author'] | null; prefix?: boolean; linkClassName?: string }) {
-  const name = typeof author?.name === "string" ? author.name.trim() : "";
+  const name = typeof author?.name === "string" ? decodeCardText(author.name).trim() : "";
   const id = typeof author?.id === "string" ? author.id.trim() : "";
   if (!name) return <>Author unavailable</>;
   return <>{prefix && 'by '}{id
@@ -47,15 +55,10 @@ export function StoryCardAuthor({ author, prefix = false, linkClassName }: { aut
 }
 
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true }) => {
-  const rawTitle = publicBookTitle(book);
-  const title = rawTitle.replace(/&(amp|quot|apos|lt|gt|nbsp|#(?:[0-9]+|x[0-9a-f]+));/gi, (entity, code: string) => {
-    const entities: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' };
-    const key = code.toLowerCase();
-    if (key[0] !== '#') return entities[key] ?? entity;
-    const point = key[1] === 'x' ? Number.parseInt(key.slice(2), 16) : Number(key.slice(1));
-    return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : entity;
-  });
-  const primaryGenre = book.genres?.[0];
+  const title = decodeCardText(publicBookTitle(book)).trim() || 'Untitled story';
+  const primaryGenre = Array.isArray(book.genres)
+    ? book.genres.find((genre): genre is string => typeof genre === 'string' && Boolean(genre.trim()))?.trim()
+    : undefined;
   const views = readCardNumber(book.viewCount);
   const viewsKnown = views !== null && Number.isSafeInteger(views) && views >= 0;
   const statusKey = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
@@ -76,6 +79,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
           src={book.coverUrl}
           alt={coverTabStop ? `Cover of ${title}` : ""}
           fallbackLabel={title}
+          fallbackMessage="No cover available"
           variant="cover"
           className="ww-book-cover"
           loading="lazy"
@@ -95,7 +99,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
           <span title="Views"><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" /> {viewsKnown ? <>{views.toLocaleString()}<span className="sr-only"> {views === 1 ? "view" : "views"}</span></> : "Views unavailable"}</span>
-          <span className="ww-book-status">{status}</span>
+          <span className="ww-book-status [&.ww-book-status]:!inline-flex !whitespace-normal [overflow-wrap:anywhere]">{status}</span>
         </div>
       </div>
     </article>
