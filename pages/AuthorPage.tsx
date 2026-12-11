@@ -330,6 +330,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         );
     }
 
+    const authorName = (typeof author.name === "string" && author.name.trim()) || "Unnamed author";
     const joinDate = formatJoinDate(author.joinDate);
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
@@ -383,7 +384,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 src={author.avatarUrl}
                                 alt=""
                                 aria-hidden="true"
-                                fallbackLabel={author.name}
+                                fallbackLabel={authorName}
                                 className="w-36 h-36 rounded-full object-cover ring-4 ring-white dark:ring-dark-surface shadow-lifted transition-transform duration-300 group-hover:scale-105"
                             />
                             {/* Reader level badge */}
@@ -402,10 +403,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             {(knownCommunityBadges(author.communityBadges).length || visibleCommunityInterests.length) ? <div className="community-author-identity">{knownCommunityBadges(author.communityBadges).map(badge => <span key={badge}>{badge === 'VERIFIED_CREATOR' ? 'Verified creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial staff' : 'Community moderator'}</span>)}{visibleCommunityInterests.map(interest => <span key={interest}>{interestLabels[interest]}</span>)}</div> : null}
                             <div className="ww-author-title-row flex flex-col md:flex-row items-center md:items-start gap-4 mb-3">
                                 <h1 id="author-profile-name" dir="auto" ref={authorResultHeading} tabIndex={-1} className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
-                                    {author.name}
+                                    {authorName}
                                 </h1>
                                 {isOwnProfile ? <a href="/edit-profile" className="ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl transition-all">Edit profile</a> : <button
                                     onClick={handleFollowToggle}
+                                    aria-label={currentUser ? "Follow author" : undefined}
+                                    aria-pressed={currentUser ? author.isFollowing === true : undefined}
                                     aria-describedby={followError ? "author-profile-name author-follow-error" : "author-profile-name"}
                                     aria-disabled={isFollowLoading || undefined}
                                     aria-busy={isFollowLoading}
@@ -575,7 +578,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 }}>Back to shelf shortcuts</a>}</div>)}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
-                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{author.name}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
+                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{authorName}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
                 {selectedTab === 'published' && (
                     <>
                         <h2 id="author-published-stories" ref={publishedPageHeading} tabIndex={-1} className="mb-4 scroll-mt-32 text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories{(page > 1 || hasNextPage) && <> · Page {page.toLocaleString()}</>}</h2>
@@ -604,7 +607,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <p ref={storiesLoadingStatus} tabIndex={-1} role="status" className="py-8 text-center text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">Loading published stories…</p>
                         ) : booksLoadError ? (
                             <div className="ww-author-stories-error rounded-2xl border border-border px-6 py-8 text-center dark:border-dark-border">
-                                <p role="alert">Published stories could not be loaded.</p>
+                                <p role="alert">Couldn’t load published stories by <bdi dir="auto">{authorName}</bdi>{page > 1 ? <> on page {page.toLocaleString()}</> : null}.</p>
                                 <button type="button" ref={retryStoriesButton} onClick={event => {
                                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                         retryStoriesFocus.current = { authorId, trigger: event.currentTarget };
@@ -647,7 +650,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {hasAuthorBio && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
-                                    <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About <bdi dir="auto">{author.name}</bdi></span>
+                                    <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About <bdi dir="auto">{authorName}</bdi></span>
                                 </h3>
                                 <p dir="auto" className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
                                     {author.bio}
@@ -752,14 +755,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 isOpen={!!connectionModalType}
                 onClose={() => setConnectionModalType(null)}
                 title={connectionModalType === 'followers' ? 'Followers' : 'Following'}
-                subjectName={author.name}
+                subjectName={authorName}
                 userId={author.id}
                 viewerId={currentUser?.id}
                 onSignIn={onSignIn}
                 type={connectionModalType || 'followers'}
             />
             
-            <ReportModal isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} targetType="USER" targetId={author.id} targetLabel="Profile" targetTitle={author.name} />
+            <ReportModal isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} targetType="USER" targetId={author.id} targetLabel="Profile" targetTitle={authorName} />
             <Footer />
 
             {/* Author profile share modal */}
@@ -767,7 +770,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 <AuthorShareModal
                     isOpen={isShareOpen}
                     onClose={() => setIsShareOpen(false)}
-                    author={author}
+                    author={authorName === author.name ? author : { ...author, name: authorName }}
                     authorBooks={authorBooks}
                 />
             )}
