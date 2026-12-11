@@ -27,12 +27,13 @@ const SUBJECT_LIMIT = 200;
 const shortenSupportField = (excess: number, field: 'subject' | 'message') =>
     `Remove ${excess.toLocaleString()} ${excess === 1 ? 'character' : 'characters'} from your ${field} before sending.`;
 
-type ContactReceiptStatus = 'pending' | 'sent' | 'failed';
+type ContactReceiptStatus = 'pending' | 'sent' | 'failed' | 'unconfirmed';
 type ContactReceipt = { status: ContactReceiptStatus; reference?: string };
 // Keep only the short-lived result, never the message or contact information.
 const contactReceipts = new Map<string, ContactReceipt>();
 const contactReceiptListeners = new Set<() => void>();
 const maxContactReceipts = 32;
+const CONTACT_UNCONFIRMED = 'We couldn’t confirm delivery. Your draft is still here. Check with support before sending a duplicate.';
 const subscribeContactReceipt = (listener: () => void) => {
     contactReceiptListeners.add(listener);
     return () => { contactReceiptListeners.delete(listener); };
@@ -191,7 +192,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [includeIncident, setIncludeIncident] = useState(() =>
         Boolean(currentUser && incidentId && initialDraft?.includedIncidentId === incidentId));
     const [error, setError] = useState<string | null>(null);
-    const sendErrorText = error || (receipt === 'failed' ? 'Your message wasn’t sent. Your draft is still here. Try again.' : null);
+    const sendErrorText = error || (receipt === 'unconfirmed' ? CONTACT_UNCONFIRMED :
+        receipt === 'failed' ? 'Your message wasn’t sent. Your draft is still here. Try again.' : null);
     const sendErrorRef = useRef<HTMLParagraphElement>(null);
     const keyboardSubmit = useRef(false);
     const restoreErrorFocus = useRef<Element | null>(null);
@@ -222,7 +224,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         if (event.target.name === 'name') setNameError('');
         if (event.target.name === 'subject') setSubjectError('');
         if (event.target.name === 'message') setMessageError('');
-        if (receiptKey && receipt === 'failed') updateContactReceipt(receiptKey);
+        if (receiptKey && (receipt === 'failed' || receipt === 'unconfirmed')) updateContactReceipt(receiptKey);
         setError(null);
     };
     const handleSubmit = async (event: React.FormEvent) => {
@@ -257,11 +259,13 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         }
         if (!receiptKey) setLocalSending(true);
         setError(null);
+        let explicitlyRejected = false;
         try {
             const result = await api.submitGrievance({ ...formData, email: accountEmail || formData.email.trim(), message: messageToSend });
             if (result?.success !== true) {
-                const explanation = typeof result?.message === 'string' ? result.message.trim() : '';
-                throw new Error(explanation || 'Your message was not confirmed. Your draft is still here.');
+                explicitlyRejected = result?.success === false;
+                const explanation = explicitlyRejected && typeof result?.message === 'string' ? result.message.trim() : '';
+                throw new Error(explanation || 'Your message wasn’t sent. Your draft is still here. Try again.');
             }
             const reference = typeof result.grievanceId === 'string' ? result.grievanceId.trim() : '';
             if (receiptKey) updateContactReceipt(receiptKey, 'sent', reference || undefined);
@@ -272,9 +276,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             setIncludeIncident(false);
             setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' });
         } catch (failure) {
+            // A clear 4xx rejection can be shown as such. Timeouts and missing receipts can have an unknown outcome.
+            explicitlyRejected ||= failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
             restoreErrorFocus.current = trigger;
-            if (receiptKey) updateContactReceipt(receiptKey, 'failed');
-            setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.');
+            if (receiptKey) updateContactReceipt(receiptKey, explicitlyRejected ? 'failed' : 'unconfirmed');
+            setError(explicitlyRejected && failure instanceof Error ? failure.message : CONTACT_UNCONFIRMED);
         }
         finally { if (!receiptKey) setLocalSending(false); }
     };
@@ -349,15 +355,15 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         event.preventDefault();
                         onSignIn();
                     }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button">Email support instead</a></div></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1}>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p>{contactReference && <div>
-                            <p className="[overflow-wrap:anywhere]">Reference: {contactReference}</p>
+                            <p className="[overflow-wrap:anywhere]">Reference: <bdi>{contactReference}</bdi></p>
                             <button ref={referenceCopyButton} type="button" className="wv-button mt-2 min-h-11" aria-disabled={copyingReference === contactReference || undefined} onClick={() => void copyReference(contactReference)}>Copy reference</button>
                             {copyingReference === contactReference && <p role="status">Copying reference…</p>}
                             {referenceCopy?.reference === contactReference && (referenceCopy.success
                                 ? <p role="status">Reference copied.</p>
                                 : <label className="wv-field mt-2">Copy the reference from this field
-                                    <input ref={manualReferenceField} readOnly value={contactReference} onFocus={event => event.currentTarget.select()} />
+                                    <input ref={manualReferenceField} readOnly dir="auto" value={contactReference} onFocus={event => event.currentTarget.select()} />
                                   </label>)}
-                        </div>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                        </div>}{!contactReference && <p>No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
