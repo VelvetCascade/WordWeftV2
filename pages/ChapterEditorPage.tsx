@@ -1052,6 +1052,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const releaseNeedsBirthDate = !!publicationImpact &&
         ['MATURE_18', 'ADULT_21'].includes(publicationImpact.resultingAgeRating) && !currentUser.dateOfBirth;
     const publishNeedsText = !isLoadingContent && !contentLoadError && wordCount === 0;
+    const scheduledRelease = confirmScheduleCancellation && chapter?.scheduledAt ? new Date(chapter.scheduledAt) : null;
+    const scheduledReleaseTime = scheduledRelease && Number.isFinite(scheduledRelease.getTime()) ? scheduledRelease : null;
     const titleBlock = <div className="ww-editor-title-block">
         <span>Chapter {chapterNumber} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : 'Private draft'}</span>
         <textarea ref={attachTitleField} rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); document.querySelector<HTMLElement>('.ProseMirror')?.focus(); } }} placeholder="Untitled chapter" aria-label="Chapter title" disabled={isLoadingContent || !!contentLoadError} />
@@ -1249,7 +1251,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 onConfirm={confirmDiscardDeviceCopy}
                 onCancel={() => { setDiscardDeviceCopyTarget(null); setDiscardDeviceCopyError(''); }}
             />
-            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message="This chapter returns to a private draft. Your chapter text is kept, and you can choose a new release time later." cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
+            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message={<>“<bdi dir="auto">{chapter?.title?.trim() || "Untitled chapter"}</bdi>” returns to a private draft. Your chapter text is kept, and you can choose a new release time later. {scheduledReleaseTime && <>Scheduled for <time dateTime={scheduledReleaseTime.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(scheduledReleaseTime)}</time> in your time zone.</>}</>} cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
             <PublishedComparisonDialog open={isPublishedComparisonOpen} bookId={bookId} chapterId={chapterId} draft={{ title, content, contentWarnings, disclaimerNote }} onClose={() => setIsPublishedComparisonOpen(false)} />
             <ScheduleChapterDialog
                 isOpen={isScheduleOpen}
