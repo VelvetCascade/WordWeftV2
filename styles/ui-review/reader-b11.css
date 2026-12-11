@@ -32,3 +32,7 @@
   outline: 2px solid var(--reader-accent);
   outline-offset: 3px;
 }
+
+@media (max-width: 640px) and (min-height: 741px) {
+  .reader-experience.reader-v2 .content-disclaimer-actions { flex-direction: column; }
+}
