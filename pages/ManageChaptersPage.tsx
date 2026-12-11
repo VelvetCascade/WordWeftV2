@@ -979,6 +979,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
     const handleBookUpdate = async (updates: Partial<Book>) => {
         const updatedUser = await api.updateBookDetails(currentUser.id, bookId, updates);
+        const updatedBook = updatedUser.writtenBooks?.find(story => story.id === bookId);
+        if (updatedUser.id !== currentUser.id || !updatedBook) {
+            throw new Error('WordWeft didn’t confirm this story-details save. Your edits are still here.');
+        }
+        if (typeof updates.title === 'string' && updatedBook.title?.trim() !== updates.title.trim()) {
+            throw new Error('WordWeft didn’t confirm the new story title. Your edits are still here.');
+        }
         onUserUpdate(updatedUser);
     };
 
