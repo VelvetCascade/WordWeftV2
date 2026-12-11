@@ -22,6 +22,13 @@ type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 const SEARCH_QUERY_LIMIT = 200;
+const searchSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const meetsMinimumSearchLength = (value: string) => {
+    const text = value.trim();
+    const characters = searchSegmenter ? searchSegmenter.segment(text) : text;
+    const iterator = characters[Symbol.iterator]();
+    return !iterator.next().done && !iterator.next().done;
+};
 
 function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; page: number; totalPages: number; total: number; incompleteItems?: boolean }) {
     const items = mergeSearchPage([], section.items);
@@ -105,7 +112,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     }, []);
 
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
-        if (q.trim().length < 2) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
+        if (!meetsMinimumSearchLength(q)) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
         if (page === 0) {
             loadMoreFocusRef.current = null;
@@ -210,7 +217,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         e.preventDefault();
         if (composingSearch.current || composingSearchEnter.current) return;
         const nextQuery = inputValue.trim();
-        if (nextQuery.length === 1) {
+        if (nextQuery && !meetsMinimumSearchLength(nextQuery)) {
             resultsSearchInput.current?.focus({ preventScroll: true });
             return;
         }
@@ -225,7 +232,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         navigatePath(destination);
         const nextEntry = readHistoryState().wordWeftEntryId;
         // Only this form's new history entry inherits the scope, never its old results or page count.
-        if (nextQuery.length >= 2 && activeTab !== 'all' && nextEntry && nextEntry !== previousEntry
+        if (meetsMinimumSearchLength(nextQuery) && activeTab !== 'all' && nextEntry && nextEntry !== previousEntry
             && window.location.pathname + window.location.search === destination) {
             updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page: 0, input: nextQuery } });
         }
@@ -300,8 +307,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             : bookResults.length === 0 && authorResults.length === 0;
     const submittedTerm = query.trim();
     const draftTerm = inputValue.trim();
-    const draftIsTooShort = draftTerm.length === 1;
-    const draftDiffers = submittedTerm.length >= 2 && draftTerm !== submittedTerm;
+    const draftIsTooShort = Boolean(draftTerm) && !meetsMinimumSearchLength(draftTerm);
+    const draftDiffers = meetsMinimumSearchLength(submittedTerm) && draftTerm !== submittedTerm;
     const showingSubmittedResults = !emptyResults && (loadingPage > 0 || (!isLoading && !searchError));
     const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
     const emptyLabel = activeTab === 'books' || (activeTab === 'all' && results.unavailable === 'authors') ? 'books'
@@ -357,10 +364,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     }, [results, activeTab, isLoading, searchError, viewerId]);
 
     const otherLabel = activeTab === 'books' ? (otherMatches === 1 ? 'user' : 'users') : (otherMatches === 1 ? 'book' : 'books');
-    const tabs: { key: SearchTab; label: string; count: number }[] = [
-        { key: 'all', label: 'All', count: totalResults },
-        { key: 'books', label: 'Books', count: totalBooks },
-        { key: 'authors', label: 'Users', count: totalAuthors },
+    const tabs: { key: SearchTab; label: string; count?: number }[] = [
+        { key: 'all', label: 'All', count: countsForQuery?.books !== undefined && countsForQuery?.authors !== undefined ? totalResults : undefined },
+        { key: 'books', label: 'Books', count: countsForQuery?.books },
+        { key: 'authors', label: 'Users', count: countsForQuery?.authors },
     ];
 
     return (
@@ -395,11 +402,17 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             onChange={event => { setSearchPasteWarning(false); setInputValue(event.currentTarget.value); }}
                             onPaste={event => {
                                 const field = event.currentTarget;
-                                const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                                const tooLong = field.value.length - selected + pasted.length > SEARCH_QUERY_LIMIT;
-                                if (tooLong) event.preventDefault();
+                                const raw = event.clipboardData.getData('text/plain');
+                                const pasted = raw.replace(/[\r\n]+/g, ' ');
+                                const start = field.selectionStart ?? field.value.length;
+                                const end = field.selectionEnd ?? start;
+                                const tooLong = field.value.length - (end - start) + pasted.length > SEARCH_QUERY_LIMIT;
+                                if (tooLong || pasted !== raw) event.preventDefault();
                                 setSearchPasteWarning(tooLong);
+                                if (!tooLong && pasted !== raw) {
+                                    field.setRangeText(pasted, start, end, 'end');
+                                    setInputValue(field.value);
+                                }
                             }}
                             placeholder="Search titles, genres, tags or people…"
                             className="search-results-bar-input min-w-0 [&::-webkit-search-cancel-button]:hidden"
@@ -420,7 +433,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         : draftTerm ? 'Choose Search to run the text you’ve entered.'
                             : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
-                {query.trim().length < 2 && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
+                {!meetsMinimumSearchLength(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
                 {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable} is no longer in these results. Your search is still here.</p>}
                 {/* Tabs */}
                 <div className="search-results-tabs" role="group" aria-label="Search result types">
@@ -431,12 +444,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             data-search-tab={tab.key}
                             aria-pressed={activeTab === tab.key}
                             aria-label={tab.label}
-                            aria-describedby={tab.count > 0 ? `search-scope-count-${tab.key}` : undefined}
+                            aria-describedby={tab.count !== undefined ? `search-scope-count-${tab.key}` : undefined}
                             className={`search-results-tab ${activeTab === tab.key ? 'search-results-tab-active' : ''}`}
                             onClick={() => activateScope(tab.key)}
                         >
                             {tab.label}
-                            {tab.count > 0 && <span id={`search-scope-count-${tab.key}`} className="search-results-tab-count"><span aria-hidden="true">{tab.count.toLocaleString()}</span><span className="sr-only">{tab.count.toLocaleString()} {tab.count === 1 ? "result" : "results"}</span></span>}
+                            {tab.count !== undefined && <span id={`search-scope-count-${tab.key}`} className="search-results-tab-count"><span aria-hidden="true">{tab.count.toLocaleString()}</span><span className="sr-only">{tab.count.toLocaleString()} {tab.count === 1 ? "result" : "results"}</span></span>}
                         </button>
                     ))}
                 </div>
@@ -514,7 +527,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         )}
 
                         {/* Empty State */}
-                        {!isLoading && query.trim().length >= 2 && emptyResults && (
+                        {!isLoading && meetsMinimumSearchLength(query) && emptyResults && (
                             <div className="search-results-empty">
                                 <svg className="w-20 h-20 text-gray-200 dark:text-gray-700 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
                                     <circle cx="11" cy="11" r="8" />
@@ -537,7 +550,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             search?.focus({ preventScroll: true });
                             search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                         }}>Back to search field</button>}
-                        {activeTab !== 'all' && emptyFinalPage && !emptyResults && query.trim().length >= 2
+                        {activeTab !== 'all' && emptyFinalPage && !emptyResults && meetsMinimumSearchLength(query)
                             && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these search results.</p>}
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
