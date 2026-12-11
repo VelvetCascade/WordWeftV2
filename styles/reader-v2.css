@@ -639,7 +639,7 @@
 .reader-tools-panel button:hover {background:var(--reader-accent-soft,#f3e8df);}
 .reader-tools-panel button:disabled {opacity:.6;}
 .reader-tools-panel [role=alert],.ww-shelf-error {color:#ac3c28;}
-.reader-private-note blockquote {padding:12px 16px;border-left:2px solid var(--reader-accent,#6b432f);max-height:150px;overflow:auto;}
+.reader-private-note blockquote {padding:12px 16px;border-inline-start:2px solid var(--reader-accent,#6b432f);max-height:150px;overflow:auto;}
 .reader-tools-panel .reader-tools-primary {background:var(--reader-accent,#6b432f);color:white;margin-top:14px;}
 .reader-find-results {max-height:260px;overflow:auto;}
 .reader-find-results button,.reader-saved-passage>button:first-child {display:block;width:100%;text-align:left;}
