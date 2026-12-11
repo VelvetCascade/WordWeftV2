@@ -336,7 +336,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (ownerId) api.getReadingChallenges().then(items => {
             if (!active) return;
             if (!Array.isArray(items)) { setChallengeError(true); return; }
-            const available = items.filter(item => item && typeof item.id === 'string' && item.id.trim());
+            const available = items.filter(item => item && typeof item.id === 'string' && item.id.trim() && typeof item.title === 'string' && item.title.trim());
             if (items.length && !available.length) { setChallengeError(true); return; }
             setChallengeIncomplete(available.length < items.length);
             setChallenges(available);
