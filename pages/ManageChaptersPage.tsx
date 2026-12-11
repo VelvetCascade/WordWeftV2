@@ -673,8 +673,13 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
         headingRef.current?.focus();
         onRetry();
     };
-    const knownWordCounts = preview?.chapters.filter(chapter => Number.isSafeInteger(chapter.wordCount) && chapter.wordCount >= 0) ?? [];
-    const wordCount = knownWordCounts.reduce((sum, chapter) => sum + chapter.wordCount, 0);
+    const knownWordCounts = preview?.chapters.flatMap(chapter => {
+        const count = knownChapterMetric(chapter.wordCount);
+        return count === null ? [] : [count];
+    }) ?? [];
+    const wordCount = knownWordCounts.reduce((sum, count) => sum + count, 0);
+    const embeddedImageCount = knownChapterMetric(preview?.embeddedImages);
+    const visibleImportWarnings = [...new Set(preview?.warnings.map(warning => warning.trim()).filter(Boolean) ?? [])];
     const wordCountLabel = preview?.chapters.length && (!knownWordCounts.length || !Number.isSafeInteger(wordCount))
         ? 'Word count unavailable'
         : `${wordCount.toLocaleString()} ${knownWordCounts.length < (preview?.chapters.length ?? 0) ? 'known ' : ''}${wordCount === 1 ? 'word' : 'words'}`;
@@ -688,12 +693,12 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 {error && <p role="alert"><span id="import-preview-error" dir="auto" className="[overflow-wrap:anywhere]">{error}</span> <button ref={retryButton} type="button" className="ww-studio-text-link" aria-describedby={needsAnotherFile ? "import-preview-error" : "import-preview-error import-preview-file"} onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
                     <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
-                    <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages == null || preview.embeddedImages === 0 ? '' : Number.isSafeInteger(preview.embeddedImages) && preview.embeddedImages > 0
-                        ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ' · Image count unavailable'}</p>
+                    <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages == null || embeddedImageCount === 0 ? '' : embeddedImageCount !== null
+                        ? ` · ${embeddedImageCount.toLocaleString()} embedded ${embeddedImageCount === 1 ? 'image' : 'images'}` : ' · Image count unavailable'}</p>
                     {preview.chapters.length > 0 ? <p id="import-preview-draft-scope">These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p> : <p role="status">No chapters were found. Choose another manuscript to continue; your current chapters stay saved.</p>}
-                    {preview.warnings.length > 0 && <section aria-labelledby="import-warning-heading">
+                    {visibleImportWarnings.length > 0 && <section aria-labelledby="import-warning-heading">
                         <h3 id="import-warning-heading" className="font-semibold">Import warnings</h3>
-                        <ul className="ww-import-preview-warnings [overflow-wrap:anywhere]">{preview.warnings.map((warning, index) => <li key={index} dir="auto" className="text-start">{warning}</li>)}</ul>
+                        <ul className="ww-import-preview-warnings [overflow-wrap:anywhere]">{visibleImportWarnings.map(warning => <li key={warning} dir="auto" className="text-start">{warning}</li>)}</ul>
                     </section>}
                     {preview.chapters.length > 8 && <div className="my-2 flex flex-wrap gap-2">
                         {(['first', 'last'] as const).map(which => <button key={which} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2" onClick={() => {
@@ -702,12 +707,12 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                             item?.scrollIntoView({ block: 'nearest' });
                         }}>Jump to {which} chapter</button>)}
                     </div>}
-                    {preview.chapters.length > 0 && <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2"><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{(typeof chapter.title === "string" && chapter.title.trim()) || "Untitled chapter"}</bdi></span><small>{Number.isSafeInteger(chapter.wordCount) && chapter.wordCount >= 0 ? `${chapter.wordCount.toLocaleString()} ${chapter.wordCount === 1 ? 'word' : 'words'}` : 'Word count unavailable'}</small></li>)}</ol>}
+                    {preview.chapters.length > 0 && <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2"><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{(typeof chapter.title === "string" && chapter.title.trim()) || "Untitled chapter"}</bdi></span><small>{chapterWords(chapter.wordCount)}</small></li>)}</ol>}
                     {preview.chapters.length > 0 && <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>}
                 </>}
                 <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-white py-3 dark:border-dark-border dark:bg-dark-surface">
                     <button className="min-h-11 px-4 py-2" onClick={onClose}>Cancel import</button>
-                    <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} aria-describedby={preview && preview.chapters.length > 0 ? "import-preview-chapter-total import-preview-draft-scope" : undefined} onClick={onConfirm}>Import private drafts</button>
+                    <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} aria-describedby={preview && preview.chapters.length > 0 ? "import-preview-chapter-total import-preview-draft-scope" : undefined} onClick={onConfirm}>{preview?.chapters.length ? `Import ${preview.chapters.length.toLocaleString()} private ${preview.chapters.length === 1 ? 'draft' : 'drafts'}` : 'Import private drafts'}</button>
                 </div>
             </div>
         </div>
@@ -934,6 +939,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const book = currentUser.writtenBooks?.find(b => b.id === bookId);
 
     // Derived state
+    const listedChapterAddresses = book?.chapters.map(chapter => typeof chapter.id === 'string' ? chapter.id.trim() : '') ?? [];
+    const canVerifyChapterOrder = listedChapterAddresses.every(Boolean) && new Set(listedChapterAddresses).size === listedChapterAddresses.length;
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const hasConfirmedStoryStatus = isBookPublished || book?.publicationStatus === 'draft';
@@ -1157,7 +1164,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const cancelPreflight = () => { preflightSequence.current++; setStagedImport(null); };
     useEffect(() => () => { preflightSequence.current++; }, [bookId]);
     const performChapterAction = async (chapterId: string, direction?: -1 | 1, keyboardOrigin?: HTMLElement | null) => {
-        if (!book || pendingAction) return;
+        if (!book || pendingAction || (direction && !canVerifyChapterOrder)) return;
         const chapterIds = direction ? movePrivateChapter(book.chapters, chapterId, direction) : null;
         if (direction && !chapterIds) return;
         setPendingAction(direction ? `reorder-chapter:${chapterId}` : `duplicate-chapter:${chapterId}`);
@@ -1371,7 +1378,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 setChapterSearchDraft(event.currentTarget.value);
                             }}
                             onCompositionEnd={event => {
-                                if (!composingChapterSearch.current) return;
+                                if (!composingChapterSearch.current) { event.currentTarget.value = chapterSearch; return; }
                                 composingChapterSearch.current = false;
                                 setChapterSearchDraft(null);
                                 changeChapterControls(event.currentTarget.value, chapterFilter);
@@ -1379,6 +1386,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             onChange={event => {
                                 setChapterSearchPasteWarning(false);
                                 if (composingChapterSearch.current) setChapterSearchDraft(event.currentTarget.value);
+                                else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = chapterSearch;
                                 else changeChapterControls(event.currentTarget.value, chapterFilter);
                             }} />{(chapterSearchDraft ?? chapterSearch) && <button type="button" aria-label="Clear chapter search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
                                 composingChapterSearch.current = false;
@@ -1400,6 +1408,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             }}>Show moved chapter</button>}
                         </div>}
                         {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>Private draft created: “<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
+                        {!canVerifyChapterOrder && <p className="ww-planning-help mb-3" role="status">Reordering is unavailable because WordWeft couldn’t verify every chapter address. Your manuscript stays where it is.</p>}
                         <div className="ww-manage-chapter-list">
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => {
                                 const index = book.chapters.indexOf(chapter);
@@ -1427,8 +1436,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     onDuplicate={event => performChapterAction(chapter.id, undefined, event.detail === 0 ? event.currentTarget.closest('details')?.querySelector('summary') : undefined)}
                                     onMove={direction => performChapterAction(chapter.id, direction)}
                                     chapterCount={book.chapters.length}
-                                    canMoveUp={!!movePrivateChapter(book.chapters, chapter.id, -1)}
-                                    canMoveDown={!!movePrivateChapter(book.chapters, chapter.id, 1)}
+                                    canMoveUp={canVerifyChapterOrder && !!movePrivateChapter(book.chapters, chapter.id, -1)}
+                                    canMoveDown={canVerifyChapterOrder && !!movePrivateChapter(book.chapters, chapter.id, 1)}
                                 />
                                 );
                             }) : (
