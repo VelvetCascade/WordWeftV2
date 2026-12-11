@@ -63,6 +63,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
     const [booksLoading, setBooksLoading] = useState(true);
     const [booksLoadError, setBooksLoadError] = useState(false);
+    const [bookListIncomplete, setBookListIncomplete] = useState(false);
     const [booksLoadAttempt, setBooksLoadAttempt] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -207,9 +208,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         let active = true;
         setBooksLoading(true);
         setBooksLoadError(false);
+        setBookListIncomplete(false);
         setAuthorBooks([]);
         api.getBooksByAuthor(authorId).then(items => {
-            if (active) setAuthorBooks(items);
+            if (!active) return;
+            const readable = items.filter(book => book && typeof book.id === 'string' && book.id.trim());
+            if (items.length && !readable.length) throw new Error('No published story records could be read.');
+            setBookListIncomplete(readable.length < items.length);
+            setAuthorBooks(readable);
         }).catch(() => {
             if (active) setBooksLoadError(true);
         }).finally(() => {
@@ -331,6 +337,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const joinDate = formatJoinDate(author.joinDate);
     const favoriteGenres = Array.isArray(author.favoriteGenres) ? author.favoriteGenres
         .filter(genre => typeof genre === 'string' && genre.trim())
+        .map(genre => genre.trim())
         .filter((genre, index, genres) => genres.findIndex(other => other.trim().toLowerCase() === genre.trim().toLowerCase()) === index)
         : [];
     const hasFavoriteGenres = favoriteGenres.length > 0;
@@ -578,7 +585,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             {selectedTab === 'published' && publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 id="author-public-shelves" tabIndex={-1} className="font-sans text-2xl mb-4 scroll-mt-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Chosen public shelves</h2>{listedBooks.length > 0 && <a href="#author-published-stories" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => publishedPageHeading.current?.focus({ preventScroll: true }));
                 }}>Skip to published stories</a>}{publicShelves.length > 1 && <nav id="author-shelf-shortcuts" aria-label="Jump to a public shelf" className="mb-4 flex flex-wrap gap-2">
-                    {publicShelves.map((shelf, index) => <a key={shelf.id} href={`#${publicShelfHeadingId(shelf.id)}`} className="inline-flex min-h-11 items-center rounded px-2.5 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                    {publicShelves.map((shelf, index) => <a key={shelf.id} href={`#${publicShelfHeadingId(shelf.id)}`} className="inline-flex min-h-11 min-w-0 max-w-full flex-wrap items-center rounded px-2.5 text-sm font-semibold text-accent underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" onClick={event => {
                         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                         const heading = document.getElementById(publicShelfHeadingId(shelf.id));
                         if (!heading) return;
@@ -621,6 +628,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             </div>
                         )}
 
+                        {!booksLoading && !booksLoadError && bookListIncomplete && <p role="status" className="mb-4 text-sm">Some published stories couldn’t be shown. The available stories are below.</p>}
                         {booksLoading ? (
                             <p ref={storiesLoadingStatus} tabIndex={-1} role="status" className="py-8 text-center text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">Loading published stories…</p>
                         ) : booksLoadError ? (
@@ -644,7 +652,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <QuillIcon className="w-12 h-12 text-gray-300 dark:text-dark-border mb-4" />
                                 <p className="font-sans font-semibold text-text-body dark:text-dark-text-body text-lg mb-1">{page > 1 ? 'No stories on this page' : 'No published works yet'}</p>
                                 {page > 1 ? <p className="text-sm text-text-body dark:text-dark-text-body"><a href={authorPath(author.id)}>Return to the first page of this portfolio.</a>{listedBooks.length > 0 && <span className="block">This portfolio has {countLabel(Math.ceil(listedBooks.length / pageSize), "page", "pages")}.</span>}</p> : <>
-                                    {author.publicShelves?.some(shelf => !shelf.booksUnavailable && shelf.books.length > 0) && <a href="#author-public-shelves" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                                    {currentUser?.id === author.id && <a href="/write?view=stories" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Open your stories in Studio</a>}
+                                    {publicShelves.some(shelf => !shelf.booksUnavailable && shelf.books.length > 0) && <a href="#author-public-shelves" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                                         if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => document.getElementById("author-public-shelves")?.focus({ preventScroll: true }));
                                     }}>Browse this member’s public shelves</a>}
                                     <button type="button" className="mt-2 min-h-11 rounded-sm px-3 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
