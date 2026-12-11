@@ -450,15 +450,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       if (active instanceof HTMLInputElement && passwordFormRef.current?.contains(active)) {
         passwordSubmitRef.current?.focus({ preventScroll: true });
       }
+      setShowCurrentPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
       setIsPasswordSaving(true);
       await onChangePassword(currentPassword, newPassword);
       setPasswordSuccess("Password updated successfully!");
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setShowCurrentPassword(false);
-      setShowNewPassword(false);
-      setShowConfirmPassword(false);
       setTimeout(() => setPasswordSuccess(null), 3000);
     } catch (err: any) {
       setPasswordError(err.message || "Failed to update password.");
@@ -547,7 +547,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             <div>
               <label htmlFor="name" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
-                Display Name
+                Display Name <span aria-hidden="true" className="text-xs font-normal text-text-muted dark:text-dark-text-muted">(required)</span>
               </label>
               <input
                 type="text"
@@ -794,7 +794,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             <div className={`ww-settings-savebar flex justify-between items-center w-full ${isDirty ? 'is-dirty' : ''}`}>
               <div>
-                {isDirty && !saveError && !saveSuccess && <p>{activeSection === 'preferences' ? 'Unsaved story preferences' : 'Unsaved profile changes'}</p>}
+                <p role="status" aria-atomic="true">{isDirty && !saveError && !saveSuccess && (activeSection === 'preferences' ? 'Unsaved story preferences' : 'Unsaved profile changes')}</p>
+                {activeSection === "profile" && websiteInvalid && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => websiteField.current?.focus()}>Review website address</button>}
                 {profileHasLinkErrors && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => focusSocialError(socialErrors)}>Review link errors</button>}
                 {saveError && <p role="alert" className="text-sm text-danger font-sans">{saveError}</p>}
                 {saveSuccess && <p role="status" className="text-sm text-success font-sans">{saveSuccess}</p>}
@@ -837,7 +838,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <div className="relative">
                   <input
                     type={showCurrentPassword ? "text" : "password"}
-                    id="currentPassword"
+                    id="currentPassword" autoComplete="current-password" name="current-password"
                     value={currentPassword}
                     onChange={e => { setCurrentPassword(e.target.value); clearPasswordFieldError('currentPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'currentPassword' || undefined}
@@ -865,7 +866,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <div className="relative">
                   <input
                     type={showNewPassword ? "text" : "password"}
-                    id="newPassword"
+                    id="newPassword" autoComplete="new-password" name="new-password"
                     value={newPassword}
                     onChange={e => { setNewPassword(e.target.value); clearPasswordFieldError('newPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'newPassword' || undefined}
@@ -899,7 +900,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <div className="relative">
                   <input
                     type={showConfirmPassword ? "text" : "password"}
-                    id="confirmPassword"
+                    id="confirmPassword" autoComplete="new-password" name="confirm-new-password"
                     value={confirmPassword}
                     onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'confirmPassword' || undefined}
