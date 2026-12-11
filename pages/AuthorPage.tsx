@@ -492,7 +492,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <div className="flex items-center justify-center md:justify-start gap-6 mt-6 max-[480px]:gap-3">
                                 <button 
                                     onClick={() => setConnectionModalType('followers')}
-                                    className="flex items-center gap-2 group max-[480px]:min-w-0 max-[480px]:flex-col max-[480px]:gap-0"
+                                    className="flex min-h-11 items-center justify-center gap-2 group max-[480px]:min-w-11 max-[480px]:flex-col max-[480px]:gap-0"
                                 >
                                     <span className={`font-extrabold ${author.followersCount === undefined ? 'text-sm' : 'text-2xl'} text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors`}>{author.followersCount?.toLocaleString() ?? 'Unavailable'}</span>
                                     <span className="text-sm text-gray-500 group-hover:text-accent transition-colors">{author.followersCount === 1 ? 'Follower' : 'Followers'}</span>
@@ -500,7 +500,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <div className="w-px h-6 bg-gray-200 dark:bg-dark-border" />
                                 <button 
                                     onClick={() => setConnectionModalType('following')}
-                                    className="flex items-center gap-2 group max-[480px]:min-w-0 max-[480px]:flex-col max-[480px]:gap-0"
+                                    className="flex min-h-11 items-center justify-center gap-2 group max-[480px]:min-w-11 max-[480px]:flex-col max-[480px]:gap-0"
                                 >
                                     <span className={`font-extrabold ${author.followingCount === undefined ? 'text-sm' : 'text-2xl'} text-text-rich dark:text-dark-text-rich group-hover:text-accent transition-colors`}>{author.followingCount?.toLocaleString() ?? 'Unavailable'}</span>
                                     <span className="text-sm text-gray-500 group-hover:text-accent transition-colors">Following</span>
@@ -728,6 +728,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 isOpen={!!connectionModalType}
                 onClose={() => setConnectionModalType(null)}
                 title={connectionModalType === 'followers' ? 'Followers' : 'Following'}
+                subjectName={author.name}
                 userId={author.id}
                 viewerId={currentUser?.id}
                 onSignIn={onSignIn}
