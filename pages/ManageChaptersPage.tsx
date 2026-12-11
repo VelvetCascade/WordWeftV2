@@ -664,7 +664,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 <p className="[overflow-wrap:anywhere]"><bdi dir="auto">{file.name}</bdi> · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
                     : `${(file.size / 1024).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`}</p>
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
-                {error && <p role="alert"><span id="import-preview-error">{error}</span> <button type="button" className="ww-studio-text-link" aria-describedby="import-preview-error" onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
+                {error && <p role="alert"><span id="import-preview-error" dir="auto" className="[overflow-wrap:anywhere]">{error}</span> <button type="button" className="ww-studio-text-link" aria-describedby="import-preview-error" onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
                     <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
                     <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages == null || preview.embeddedImages === 0 ? '' : Number.isSafeInteger(preview.embeddedImages) && preview.embeddedImages > 0
@@ -698,7 +698,12 @@ const chapterRowTitle = (chapter: Chapter, index: number) =>
 
 const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
     const when = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
-    if (!Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
+    const prefix = typeof value === 'string' ? /^\d{4}-\d{2}-\d{2}(?=$|T)/.exec(value.trim())?.[0] : undefined;
+    const calendar = prefix ? new Date(prefix + 'T00:00:00Z') : null;
+    const validCalendar = !calendar || (Number.isFinite(calendar.getTime()) && calendar.toISOString().slice(0, 10) === prefix);
+    const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+    if (dateOnly) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
+    if (!validCalendar || !Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
     const passed = when <= Date.now();
     return <span className="ww-manage-scheduled-time">{passed && <>Scheduled time passed: </>}<time dateTime={new Date(when).toISOString()}>{new Date(when).toLocaleString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
@@ -728,7 +733,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 </div>
                 {duplicating && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Creating a private copy of <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
                 {moving && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Moving <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
-                {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionErrorTitle && <>Could not move <bdi dir="auto">{rowActionErrorTitle}</bdi>. </>}{rowActionError}</p>}
+                {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionErrorTitle && <>Could not move <bdi dir="auto">{rowActionErrorTitle}</bdi>. </>}<bdi dir="auto" className="[overflow-wrap:anywhere]">{rowActionError}</bdi></p>}
             </div>
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
@@ -1259,7 +1264,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {failedImport?.scope === importFailureScope && <div className="ww-manage-error">
-                <p role="alert" className="[overflow-wrap:anywhere]">Import was not confirmed for “{failedImport.file.name}”. {failedImport.reason}</p>
+                <p role="alert" className="[overflow-wrap:anywhere]">Import was not confirmed for “<bdi dir="auto">{failedImport.file.name}</bdi>”. <bdi dir="auto">{failedImport.reason}</bdi></p>
                 <p>Check your chapter list before trying again. Reviewing this file again won’t import it.</p>
                 <div className="flex flex-wrap gap-3">
                     <button type="button" className="ww-studio-text-link" onClick={() => void prepareManuscriptImport(failedImport.file)}>Review this file again</button>
