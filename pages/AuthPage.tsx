@@ -70,6 +70,7 @@ const InputField: React.FC<{
     value: string;
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     required?: boolean;
+    autoComplete?: string;
     min?: string;
     max?: string;
     helpText?: string;
@@ -81,9 +82,11 @@ const InputField: React.FC<{
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, min, max, helpText, inputRef, errorText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
+}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, min, max, helpText, inputRef, errorText, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
     const [capsLock, setCapsLock] = useState(false);
-    const describe = [errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : ''].filter(Boolean).join(' ') || undefined;
+    const [pasteWarning, setPasteWarning] = useState(false);
+    const maxLength = id === 'username' ? 20 : id === 'email' ? 50 : id.toLowerCase().includes('password') ? 64 : undefined;
+    const describe = [errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
     const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState('CapsLock'));
     return (
     <div className="ww-account-field relative">
@@ -102,11 +105,24 @@ const InputField: React.FC<{
                 className={`w-full h-11 px-4 ${showToggle ? 'pr-16' : ''} rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich`}
                 required={required}
                 minLength={id === 'username' ? 3 : undefined}
-                maxLength={id === 'username' ? 20 : id === 'email' ? 50 : id.toLowerCase().includes('password') ? 64 : undefined}
-                autoComplete={id === 'email' ? 'email' : id === 'username' ? 'username' : id === 'otp' ? 'one-time-code' : id === 'confirmPassword' ? 'new-password' : undefined}
+                maxLength={maxLength}
+                autoComplete={autoComplete ?? (id === 'email' ? 'email' : id === 'username' ? 'username' : id === 'otp' ? 'one-time-code' : id === 'confirmPassword' ? 'new-password' : undefined)}
                 inputMode={id === 'otp' ? 'numeric' : undefined}
                 value={value}
-                onChange={onChange}
+                onChange={event => { setPasteWarning(false); onChange(event); }}
+                onPaste={id === 'email' || id === 'username' ? event => {
+                    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                    // Email inputs do not expose selectionStart on all browsers.
+                    // Only reject text that could not fit even if the whole address were selected.
+                    const field = event.currentTarget;
+                    const retained = id === 'username'
+                        ? field.value.length - ((field.selectionEnd ?? 0) - (field.selectionStart ?? 0))
+                        : 0;
+                    if (typeof maxLength === 'number' && retained + pasted.length > maxLength) {
+                        event.preventDefault();
+                        setPasteWarning(true);
+                    }
+                } : undefined}
                 min={min}
                 max={max}
                 onFocus={onFocus}
@@ -129,6 +145,7 @@ const InputField: React.FC<{
         {showToggle && <p id={`${id}-caps-lock`} role="status" className={capsLock ? "mt-1 text-sm font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{capsLock ? "Caps Lock is on." : ""}</p>}
         {helpText && <p className="mt-1 text-[10px] text-gray-500 font-sans leading-tight">{helpText}</p>}
         {errorText && <p id={`${id}-error`} className="ww-account-message error mt-2" role="alert">{errorText}</p>}
+        {pasteWarning && <p id={`${id}-paste-warning`} className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. This field allows up to {maxLength} characters.</p>}
     </div>
     );
 };
@@ -207,7 +224,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     const keyboardSubmit = useRef(false);
     const resetFocusTrigger = useRef<Element | null>(null);
-    const focusAuthEntry = useRef<'forgot' | 'login' | null>(null);
+    const focusAuthEntry = useRef<'forgot' | 'login' | 'signup' | null>(null);
     useEffect(() => {
         if (view !== focusAuthEntry.current) return;
         focusAuthEntry.current = null;
@@ -654,7 +671,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setResetCooldown(0);
         setError(null);
         setSuccessMsg(null);
-        if (!(view === 'login' && newView === 'forgot') && !((view === 'otp' || view === 'forgot') && newView === 'login')) setEmail('');
+        const switchingAccountForm = (view === 'login' && newView === 'signup') || (view === 'signup' && newView === 'login');
+        if (!switchingAccountForm && !(view === 'login' && newView === 'forgot') && !((view === 'otp' || view === 'forgot') && newView === 'login')) setEmail('');
         if (view === 'otp') setOtp('');
         setPassword('');
         setConfirmPassword('');
@@ -787,6 +805,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         {(view === 'login' || view === 'signup') && (
                             <InputField
                                 id="password"
+                                autoComplete={view === 'signup' ? 'new-password' : 'current-password'}
                                 inputRef={passwordInput}
                                 errorText={passwordRequirementsError ? 'Password does not meet the requirements.' : undefined}
                                 label="Password"
@@ -883,7 +902,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             <button
                                 type="button"
                                 disabled={isLoading}
-                                onClick={() => resetForm(view === 'login' ? 'signup' : 'login')}
+                                onClick={event => {
+                                    const nextView = view === 'login' ? 'signup' : 'login';
+                                    if (event.detail === 0) focusAuthEntry.current = nextView;
+                                    resetForm(nextView);
+                                }}
                                 className="font-semibold text-accent hover:underline ml-1"
                             >
                                 {view === 'login' ? 'Create an account' : 'Sign in'}
