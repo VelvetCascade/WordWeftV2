@@ -2,9 +2,10 @@
 import React, { useEffect, useState } from 'react';
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
+import { communityNotificationPostTarget } from '../utils/community';
 import { navigatePath } from '../utils/navigation';
 import { notificationCopy, notificationEntityId } from '../utils/notificationPresentation';
+import { ResilientImage } from './ResilientImage';
 import '../styles/notification-toast.css';
 
 interface NotificationToastProps {
@@ -54,12 +55,14 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     if (!notification) return null;
     const { actor, message } = notificationCopy(notification);
 
-    const postId = communityNotificationPostId(notification);
+    const communityTarget = communityNotificationPostTarget(notification);
     const destination = (): Page | null => {
-        if (postId) return { name: 'community-post', postId };
+        if (communityTarget) return communityTarget;
         switch (notification.type) {
-            case 'NEW_FOLLOWER':
-                return notification.entityId ? { name: 'author', authorId: notification.entityId } : null;
+            case 'NEW_FOLLOWER': {
+                const authorId = notificationEntityId(notification.entityId) || notificationEntityId(notification.actorId);
+                return authorId ? { name: 'author', authorId } : null;
+            }
             case 'AUTHOR_NEW_CHAPTER': {
                 const bookId = notification.metadata?.bookId;
                 const chapterId = notification.metadata?.chapterId || notification.entityId;
@@ -77,8 +80,10 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
             }
             case 'AUTHOR_NEW_STORY':
-            case 'BOOK_UPDATE':
-                return notification.entityId ? { name: 'book-details', bookId: notification.entityId } : null;
+            case 'BOOK_UPDATE': {
+                const bookId = notificationEntityId(notification.entityId) || notificationEntityId(notification.metadata?.bookId);
+                return bookId ? { name: 'book-details', bookId } : null;
+            }
             default:
                 return null;
         }
@@ -105,9 +110,11 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
             >
                 {/* Icon / Avatar */}
                 {notification.metadata?.actorAvatar ? (
-                    <img
+                    <ResilientImage
                         src={notification.metadata.actorAvatar}
                         alt=""
+                        aria-hidden="true"
+                        fallbackLabel={actor || 'Reader'}
                         className="ww-notification-toast-avatar"
                     />
                 ) : (
