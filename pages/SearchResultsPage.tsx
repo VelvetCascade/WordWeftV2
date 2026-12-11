@@ -69,6 +69,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const journeyPathRef = React.useRef(window.location.href);
     const loadedScopes = React.useRef<{ viewerId: string | null; query: string; pages: Partial<Record<'books' | 'authors', number>> }>({ viewerId, query: searchQuery.trim(), pages: {} });
     const [results, setResults] = useState<SearchPageResult>({});
+    const displayedResults = React.useRef(results);
+    displayedResults.current = results;
     const [resultCounts, setResultCounts] = useState<{ query: string; books?: number; authors?: number }>({ query: '' });
     const [isLoading, setIsLoading] = useState(false);
     const [loadingPage, setLoadingPage] = useState(0);
@@ -137,17 +139,24 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 }
             }
             if (!requestGateRef.current.isLatest(requestId)) return;
+            const visibleBookCount = page > 0 && data.books ? mergeSearchPage(displayedResults.current.books?.items ?? [], data.books.items).length : data.books?.items.length;
+            const visibleAuthorCount = page > 0 && data.authors ? mergeSearchPage(displayedResults.current.authors?.items ?? [], data.authors.items).length : data.authors?.items.length;
+            const verifiedTotal = (total: number, visible: number | undefined) =>
+                Number.isSafeInteger(total) && total >= (visible ?? 0) ? total : undefined;
             setResultCounts(previous => ({
                 ...(previous.query === q.trim() ? previous : {}),
                 query: q.trim(),
-                ...(data.books ? { books: data.books.total } : {}),
-                ...(data.authors ? { authors: data.authors.total } : {}),
+                ...(data.books ? { books: verifiedTotal(data.books.total, visibleBookCount) } : {}),
+                ...(data.authors ? { authors: verifiedTotal(data.authors.total, visibleAuthorCount) } : {}),
             }));
             if (page === 0) {
                 setResults(data);
             } else {
                 const nextPage = tab === 'books' ? data.books : tab === 'authors' ? data.authors : undefined;
-                setEmptyFinalPage(!!nextPage && nextPage.items.length === 0
+                const priorItems = tab === 'books' ? displayedResults.current.books?.items : displayedResults.current.authors?.items;
+                const priorIds = new Set(priorItems?.map(item => item.id) ?? []);
+                const newItems = nextPage?.items.some(item => !priorIds.has(item.id));
+                setEmptyFinalPage(!!nextPage && !newItems
                     && Number.isSafeInteger(nextPage.page) && Number.isSafeInteger(nextPage.totalPages)
                     && nextPage.page >= nextPage.totalPages - 1);
                 // Append results for "load more"
@@ -459,7 +468,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         </div>}
                         {((activeTab !== 'authors' && results.books?.incompleteItems)
                             || (activeTab !== 'books' && results.authors?.incompleteItems))
-                            && <p className="wv-hint mb-4" role="status">Some search results couldn’t be shown.</p>}
+                            && <div className="wv-hint mb-4"><p id="search-incomplete-results" role="status">Some search results couldn’t be shown.</p>
+                                <button type="button" className="min-h-11 font-semibold underline underline-offset-4" aria-describedby="search-incomplete-results" onClick={event => {
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                        searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
+                                    }
+                                    void fetchResults(query, activeTab, 0);
+                                }}>Retry missing results</button></div>}
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
                             <div className="search-results-section">
@@ -547,7 +562,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
 function bookSearchExcerpt(book: SearchBookResult, query: string): string {
     const summary = [book.summary, book.description].find(value => typeof value === 'string' && plainText(value).trim()) || '';
-    const fallback = readerPassageExcerpt(summary, 120);
+    const fallback = readerPassageExcerpt(plainText(summary), 120);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
     const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
@@ -565,13 +580,46 @@ function bookSearchExcerpt(book: SearchBookResult, query: string): string {
     return fallback;
 }
 
+const highlightSegments = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
 function highlightBookSearchMatch(value: string, query: string) {
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return value;
-    const parts = value.split(new RegExp(`(${term.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&')})`, 'giu'));
-    return parts.map((part, index) => index % 2
-        ? <mark key={index} className="rounded-sm bg-accent/15 text-inherit">{part}</mark>
-        : <React.Fragment key={index}>{part}</React.Fragment>);
+    const fold = (text: string) => text.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+        .normalize('NFC').toLocaleLowerCase().replace(/ς/gu, 'σ');
+    const needle = fold(term);
+    if (!needle) return value;
+    const offsets: Array<{ start: number; end: number }> = [];
+    let matchingText: string;
+    if (/^[\x00-\x7f]+$/.test(value)) {
+        matchingText = value.toLowerCase();
+    } else {
+        const chunks: string[] = [];
+        const append = (part: string, start: number) => {
+            const transformed = fold(part);
+            chunks.push(transformed);
+            for (let index = 0; index < transformed.length; index++) offsets.push({ start, end: start + part.length });
+        };
+        if (highlightSegments) {
+            for (const part of highlightSegments.segment(value)) append(part.segment, part.index);
+        } else {
+            for (const part of value.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) append(part[0], part.index ?? 0);
+        }
+        matchingText = chunks.join('');
+    }
+    const pieces: React.ReactNode[] = [];
+    let endOfPrevious = 0;
+    for (let match = matchingText.indexOf(needle); match >= 0; match = matchingText.indexOf(needle, match + needle.length)) {
+        const start = offsets[match]?.start ?? match;
+        const end = offsets[match + needle.length - 1]?.end ?? match + needle.length;
+        if (start < endOfPrevious) continue;
+        if (start > endOfPrevious) pieces.push(value.slice(endOfPrevious, start));
+        pieces.push(<mark key={start} className="rounded-sm bg-accent/15 text-inherit">{value.slice(start, end)}</mark>);
+        endOfPrevious = end;
+    }
+    if (!pieces.length) return value;
+    if (endOfPrevious < value.length) pieces.push(value.slice(endOfPrevious));
+    return pieces;
 }
 
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
@@ -649,8 +697,11 @@ function authorSearchExcerpt(author: SearchAuthorResult, query: string): string 
     return `${safeStart ? '…' : ''}${readerPassageExcerpt(bio.slice(Math.max(0, safeStart)).trimStart(), 100)}`;
 }
 
-const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; query: string }> = ({ author, index, query }) => (
-    <a
+const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; query: string }> = ({ author, index, query }) => {
+    const genres = Array.isArray(author.favoriteGenres)
+        ? [...new Set(author.favoriteGenres.flatMap(genre => typeof genre === 'string' && genre.trim() ? [genre.trim()] : []))]
+        : [];
+    return <a
         href={`/author/${encodeURIComponent(author.id)}`}
         data-search-author-result={author.id}
         className="search-author-card"
@@ -676,9 +727,9 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
                 {Number.isSafeInteger(author.followersCount) && author.followersCount >= 0
                     ? <span className="search-author-card-followers">{countLabel(author.followersCount, 'follower')}</span>
                     : <span className="search-author-card-followers">Follower count unavailable</span>}
-                {author.favoriteGenres && author.favoriteGenres.length > 0 && (
+                {genres.length > 0 && (
                     <span className="search-author-card-genres">
-                        {author.favoriteGenres.slice(0, 2).map((genre, index) => <React.Fragment key={index}>{index > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
+                        {genres.slice(0, 2).map((genre, index) => <React.Fragment key={index}>{index > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
                     </span>
                 )}
             </div>
@@ -686,5 +737,5 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         <span className="search-author-card-btn">
             View Profile
         </span>
-    </a>
-);
+    </a>;
+};
