@@ -57,6 +57,9 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [publishedUnavailable, setPublishedUnavailable] = useState(false);
     const [publishedSnapshotLive, setPublishedSnapshotLive] = useState(true);
     const [destinationAttempt, setDestinationAttempt] = useState(0);
+    const [retryingDestination, setRetryingDestination] = useState(false);
+    const destinationRetryOrigin = useRef<HTMLButtonElement | null>(null);
+    const destinationSelect = useRef<HTMLSelectElement>(null);
     const [comparison, setComparison] = useState<ChapterRevision | null>(null);
     const comparisonHeading = useRef<HTMLHeadingElement>(null);
     const comparisonOpener = useRef<string | null>(null);
@@ -137,7 +140,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     };
 
     useEffect(() => {
-        if (!isOpen || !comparison || compareTo === 'draft') { setDestinationLoading(false); setDestinationError(''); setPublishedUnavailable(false); return; }
+        if (!isOpen || !comparison || compareTo === 'draft') { setDestinationLoading(false); setDestinationError(''); setPublishedUnavailable(false); setRetryingDestination(false); destinationRetryOrigin.current = null; return; }
         let active = true;
         setDestination(null); setDestinationLoading(true); setDestinationError(''); setPublishedUnavailable(false);
         const request = compareTo === 'published'
@@ -152,9 +155,27 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
             else setDestination(value);
         })
             .catch(failure => { if (active) setDestinationError(failure instanceof Error ? failure.message : 'Could not open the comparison version.'); })
-            .finally(() => { if (active) setDestinationLoading(false); });
+            .finally(() => {
+                if (!active) return;
+                setDestinationLoading(false);
+                setRetryingDestination(false);
+            });
         return () => { active = false; };
     }, [isOpen, comparison?.id, compareTo, bookId, chapterId, destinationAttempt]);
+    useEffect(() => {
+        if (destinationLoading || retryingDestination || !destinationRetryOrigin.current) return;
+        const origin = destinationRetryOrigin.current;
+        destinationRetryOrigin.current = null;
+        if (!destinationError && (document.activeElement === document.body || document.activeElement === origin)) {
+            destinationSelect.current?.focus();
+        }
+    }, [destinationLoading, retryingDestination, destinationError]);
+    const retryDestination = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (retryingDestination || destinationLoading) return;
+        destinationRetryOrigin.current = event.currentTarget === document.activeElement ? event.currentTarget : null;
+        setRetryingDestination(true);
+        setDestinationAttempt(value => value + 1);
+    };
     const returnToVersions = () => {
         if (activeInspection.current) {
             activeInspection.current = null;
@@ -251,11 +272,21 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 <small role="status">{notice}</small>
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3 ref={comparisonHeading} dir="auto" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{comparison.label || revisionReasonLabel(comparison.reason)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
-                    <label>Compare to<select aria-label="Compare to" disabled={!!busy} value={compareTo} onChange={event => setCompareTo(event.target.value)}><option value="draft">Current draft (including unsaved changes)</option><option value="published">Published snapshot</option>{revisions.filter(revision => revision.id !== comparison.id).map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
+                    <label>Compare to<select ref={destinationSelect} aria-label="Compare to" disabled={!!busy} value={compareTo} onChange={event => {
+                        destinationRetryOrigin.current = null;
+                        setRetryingDestination(false);
+                        setCompareTo(event.target.value);
+                    }}><option value="draft">Current draft (including unsaved changes)</option><option value="published">Published snapshot</option>{revisions.filter(revision => revision.id !== comparison.id).map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
                 </div>
                 {changingCompareFrom && <p role="status">Opening “{changingCompareFrom.label || revisionReasonLabel(changingCompareFrom.reason)}”… The previous comparison is still shown.</p>}
                 {destinationLoading && <p role="status">Opening comparison version…</p>}
-                {destinationError && <><p role="alert">{destinationError}</p><button onClick={() => setDestinationAttempt(value => value + 1)}>Retry comparison</button></>}
+                {(destinationError || retryingDestination) && <div>
+                    {destinationError && !retryingDestination && <p role="alert">{destinationError}</p>}
+                    <button type="button" className="min-h-11 font-semibold underline aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2"
+                        aria-disabled={retryingDestination || undefined} aria-busy={retryingDestination || undefined} onClick={retryDestination}>
+                        {retryingDestination ? 'Retrying comparison…' : 'Retry comparison'}
+                    </button>
+                </div>}
                 {compareTo === 'published' && publishedUnavailable && <div>
                     <p role="status">There’s no published version of this chapter to compare.</p>
                     <button type="button" className="min-h-11 font-semibold underline" onClick={() => setCompareTo('draft')}>Compare with current draft</button>
