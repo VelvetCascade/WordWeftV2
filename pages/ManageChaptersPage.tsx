@@ -635,17 +635,17 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="import-preview-title" className="ww-import-preview bg-white dark:bg-dark-surface rounded-2xl p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto">
                 <h2 ref={headingRef} id="import-preview-title" tabIndex={-1} data-dialog-focus className="text-xl font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review manuscript import</h2>
-                <p>{file.name} · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
+                <p className="[overflow-wrap:anywhere]"><bdi dir="auto">{file.name}</bdi> · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
                     : `${(file.size / 1024).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`}</p>
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
                 {error && <p role="alert">{error} <button type="button" className="ww-studio-text-link" onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
                     <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
-                    <p>{preview.chapters.length} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}{preview.embeddedImages ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ''}</p>
-                    <p>These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p>
+                    <p>{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}{preview.embeddedImages ? ` · ${preview.embeddedImages.toLocaleString()} embedded ${preview.embeddedImages === 1 ? 'image' : 'images'}` : ''}</p>
+                    {preview.chapters.length > 0 ? <p>These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p> : <p role="status">No chapters were found. Choose another manuscript to continue; your current chapters stay saved.</p>}
                     {preview.warnings.length > 0 && <ul className="ww-import-preview-warnings [overflow-wrap:anywhere]">{preview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
-                    <ol className="ww-import-preview-chapters">{preview.chapters.map((chapter, index) => <li key={index}><span>{index + 1}. <bdi dir="auto">{chapter.title}</bdi></span><small>{chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? 'word' : 'words'}</small></li>)}</ol>
-                    <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>
+                    <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index}><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title?.trim() || "Untitled chapter"}</bdi></span><small>{chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? 'word' : 'words'}</small></li>)}</ol>
+                    {preview.chapters.length > 0 && <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>}
                 </>}
                 <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-white py-3 dark:border-dark-border dark:bg-dark-surface">
                     <button className="min-h-11 px-4 py-2" onClick={onClose}>Cancel import</button>
