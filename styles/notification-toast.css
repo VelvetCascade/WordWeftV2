@@ -22,7 +22,7 @@
 .ww-notification-toast-copy { min-width:0; align-self:center; overflow-wrap:anywhere; font:400 13px/1.5 Rubik,sans-serif; }
 .ww-notification-toast-copy strong { font-weight:600; }
 .ww-notification-toast-dismiss { flex:none; width:44px; min-height:44px; margin:6px 4px 0 0; color:var(--ww-muted); font-size:22px; border-radius:8px; }
-.ww-notification-toast button:hover { background:var(--ww-paper-soft); }
-.ww-notification-toast button:focus-visible { outline:2px solid var(--ww-brand); outline-offset:-3px; }
+.ww-notification-toast button:hover, .ww-notification-toast a:hover { background:var(--ww-paper-soft); }
+.ww-notification-toast button:focus-visible, .ww-notification-toast a:focus-visible { outline:2px solid var(--ww-brand); outline-offset:-3px; }
 @media(max-width:760px) { .ww-notification-toast { right:16px; top:96px; width:calc(100vw - 32px); } }
 @media(prefers-reduced-motion:reduce) { .ww-notification-toast { transition:none; transform:none; } }
