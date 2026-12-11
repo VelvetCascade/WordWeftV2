@@ -32,18 +32,18 @@ export const ChapterDisclaimerModal: React.FC<{
     const singleNote = chapter || story;
     return (
         <div className="content-disclaimer-backdrop" role="presentation">
-            <section className="content-disclaimer-card" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="content-disclaimer-title">
+            <section className="content-disclaimer-card" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="content-disclaimer-title" aria-describedby="content-disclaimer-context">
                 <div className="content-disclaimer-body">
                     <div className="content-disclaimer-icon" aria-hidden="true">!</div>
                     <AgeRatingBadge rating={rating} />
                     <p className="content-disclaimer-kicker">Before you continue</p>
                     <h2 id="content-disclaimer-title" tabIndex={-1} data-dialog-focus className="focus:outline focus:outline-2 focus:outline-offset-4">This chapter contains sensitive material.</h2>
-                    <p className="content-disclaimer-context [overflow-wrap:anywhere]"><strong><bdi dir="auto">{storyTitle}</bdi></strong> · <bdi dir="auto">{chapterTitle}</bdi></p>
-                    {warnings.length > 0 && <div className="content-warning-list">{warnings.map(w => <span key={w}>{warningLabel(w)}</span>)}</div>}
+                    <p id="content-disclaimer-context" className="content-disclaimer-context [overflow-wrap:anywhere]"><strong><bdi dir="auto">{storyTitle}</bdi></strong> · <bdi dir="auto">{chapterTitle}</bdi></p>
+                    {warnings.length > 0 && <ul role="list" aria-label="Content warnings" className="content-warning-list m-0 list-none p-0">{warnings.map(w => <li key={w} className="min-w-0 max-w-full"><span>{typeof w === "string" && Object.hasOwn(WARNING_LABELS, w) ? warningLabel(w) : "Warning details unavailable"}</span></li>)}</ul>}
                     {distinctNotes ? <div className="space-y-3">
                         <div><p className="text-sm font-semibold">Story note</p><blockquote dir="auto">{story}</blockquote></div>
                         <div><p className="text-sm font-semibold">Chapter note</p><blockquote dir="auto">{chapter}</blockquote></div>
-                    </div> : singleNote && <blockquote dir="auto">{singleNote}</blockquote>}
+                    </div> : singleNote && <div><p className="text-sm font-semibold">{story && chapter ? "Story and chapter note" : chapter ? "Chapter note" : "Story note"}</p><blockquote dir="auto">{singleNote}</blockquote></div>}
                     <p className="content-disclaimer-help">These labels are supplied by the author to help you make an informed reading choice.</p>
                 </div>
                 <div className="content-disclaimer-actions">
