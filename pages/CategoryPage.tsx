@@ -4,7 +4,7 @@ import { navigatePath } from '../utils/navigation';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from '../utils/discoveryFilters';
 import type { Book } from '../types';
-import { BookCard, StoryCardAuthor } from '../components/BookCard';
+import { BookCard, StoryCardAuthor, hasConflictingStoryRating } from '../components/BookCard';
 import { CatalogPlaceholder } from '../components/ContentPlaceholder';
 import { Footer } from '../components/Footer';
 import { Squares2X2Icon, Bars3Icon, ChevronDownIcon, FunnelIcon, XMarkIcon, StarIcon, SearchIcon } from '../components/icons/Icons';
@@ -29,6 +29,17 @@ const SORT_OPTIONS: Array<[SortOption, string]> = [
 
 const GenreStoryCount = ({ count }: { count: number }) =>
   <small>{count.toLocaleString()}<span className="sr-only">{count === 1 ? ' story' : ' stories'}</span></small>;
+
+const readableBrowseBooks = (items: Book[]) => items.filter(book => book && typeof book.id === 'string' && !!book.id.trim());
+
+const appendBrowsePage = (current: Book[], incoming: Book[]) => {
+  const seen = new Set(current.map(book => book.id));
+  return [...current, ...incoming.filter(book => {
+    if (seen.has(book.id)) return false;
+    seen.add(book.id);
+    return true;
+  })];
+};
 
 interface CatalogJourney {
   viewMode: ViewMode;
@@ -68,7 +79,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{publicBookTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
-        {book.reviewsCount === 0 ? <span>No ratings yet</span> : <>
+        {book.reviewsCount === 0 ? <span>{hasConflictingStoryRating(book) ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
           {Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && <>
             <StarIcon className="w-4 h-4 text-amber-600 mr-1" aria-hidden="true" />
             <span><span className="sr-only">Rated </span>{book.rating.toLocaleString()}<span className="sr-only"> out of {(5).toLocaleString()}</span></span>
@@ -105,6 +116,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const [allGenres, setAllGenres] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [catalogPartial, setCatalogPartial] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [genresStatus, setGenresStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -234,13 +246,17 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     setIsLoading(true);
     setIsLoadingMore(false);
     setLoadError(null);
+    setCatalogPartial(false);
     setLoadMoreFailed(false);
     setPage(0);
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
       if (!Array.isArray(res?.content)) throw new Error("Stories could not be loaded. Please try again.");
+      const firstPage = readableBrowseBooks(res.content);
+      if (res.content.length && !firstPage.length) throw new Error('Stories could not be loaded. Please try again.');
+      let partial = firstPage.length < res.content.length;
       const firstPageIds = new Set<string>();
-      let content = res.content.filter(book => {
+      let content = firstPage.filter(book => {
         if (firstPageIds.has(book.id)) return false;
         firstPageIds.add(book.id);
         return true;
@@ -249,10 +265,12 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       while (loadedPage < restorePage && res.hasMore === true && active && requestSequence === requestSequenceRef.current) {
         try {
           const next = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
-          if (!Array.isArray(next?.content)) throw new Error("This page of stories could not be loaded.");
+          if (!Array.isArray(next?.content) || (Number.isInteger(next.page) && next.page !== loadedPage + 1)) throw new Error("This page of stories could not be loaded.");
+          const available = readableBrowseBooks(next.content);
+          if (next.content.length && !available.length) throw new Error('This page of stories could not be loaded.');
+          partial = partial || available.length < next.content.length;
           res = next;
-          const seen = new Set(content.map(book => book.id));
-          content = [...content, ...res.content.filter(book => !seen.has(book.id))];
+          content = appendBrowsePage(content, available);
           loadedPage++;
         } catch {
           if (!active || requestSequence !== requestSequenceRef.current) return;
@@ -263,6 +281,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       if (!active || requestSequence !== requestSequenceRef.current) return;
       restoringPageRef.current = 0;
       setBooks(content);
+      setCatalogPartial(partial);
       setPage(loadedPage);
       setHasMore(res.hasMore === true);
       setPagingUnconfirmed(typeof res.hasMore !== "boolean");
@@ -294,18 +313,18 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     setLoadMoreFailed(false);
     try {
       const response = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: nextPage, size: 20 });
-      if (!Array.isArray(response?.content)) throw new Error("This page of stories could not be loaded.");
+      if (!Array.isArray(response?.content) || (Number.isInteger(response.page) && response.page !== nextPage)) throw new Error("This page of stories could not be loaded.");
       if (requestSequence !== requestSequenceRef.current) return;
+      const available = readableBrowseBooks(response.content);
+      if (response.content.length && !available.length) throw new Error('This page of stories could not be loaded.');
       const currentIds = new Set(books.map(book => book.id));
-      const appended = response.content.find(book => !currentIds.has(book.id));
+      const appended = available.find(book => !currentIds.has(book.id));
       if (!appended && response.hasMore === true) throw new Error("The next page didn’t add any stories.");
       if (keyboardTrigger) {
         if (appended || response.hasMore !== true) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
       }
-      setBooks(current => {
-        const seen = new Set(current.map(book => book.id));
-        return [...current, ...response.content.filter(book => !seen.has(book.id))];
-      });
+      setBooks(current => appendBrowsePage(current, available));
+      if (available.length < response.content.length) setCatalogPartial(true);
       setPage(nextPage);
       setHasMore(response.hasMore === true);
       setPagingUnconfirmed(typeof response.hasMore !== "boolean");
@@ -596,6 +615,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         </div>
 
         <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] ? <bdi dir="auto">{selectedGenres[0]}</bdi> : "All genres"} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        {!isLoading && !loadError && catalogPartial && <p role="status" className="mb-3 text-sm">Some stories couldn’t be shown. The available stories are below.</p>}
         {/* Books Display */}
         {isLoading ? (
           <CatalogPlaceholder view={viewMode} />
