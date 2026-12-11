@@ -51,7 +51,7 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : (index + 1).toLocaleString()}</span>
             <div className="ww-chapter-timeline-content">
                 <div className="ww-chapter-timeline-meta"><span>Chapter {(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><span>{actionLabel}</span></div>
-                <h4 className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-chapter-read={chapter.id} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0 && document.activeElement === event.currentTarget); } }}><bdi>{chapterName}</bdi></a> : <bdi>{chapterName}</bdi>}</h4>
+                <h4 className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-chapter-read={chapter.id} aria-current={current ? "location" : undefined} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0 && document.activeElement === event.currentTarget); } }}><bdi>{chapterName}</bdi></a> : <bdi>{chapterName}</bdi>}</h4>
                 <div className="ww-chapter-timeline-stats">
                     {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={`${chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-describedby={likeCount === null ? undefined : likeCountDescription} aria-pressed={chapter.isLiked} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 max-[640px]:!min-h-11 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{likeCount === null ? (chapter.isLiked ? 'Liked' : 'Like') : <><span aria-hidden="true">{likeCount}</span><span id={likeCountDescription} className="sr-only">{likeCount} {chapter.likesCount === 1 ? 'like' : 'likes'}</span></>}</button>
                         : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" />{likeCount === null ? 'Likes unavailable' : <><span className="sr-only">Likes: </span>{likeCount}</>}</span>}
@@ -128,6 +128,12 @@ const formatReviewDate = (value: unknown, long = false): string | null => {
         : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
+const ReviewTimestamp = ({ value, long = false }: { value: unknown; long?: boolean }) => {
+    const label = formatReviewDate(value, long);
+    const timestamp = typeof value === "string" && value.trim() ? Date.parse(value) : NaN;
+    return label && Number.isFinite(timestamp) ? <time dateTime={new Date(timestamp).toISOString()}>{label}</time> : <>Date unavailable</>;
+};
+
 const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: string; className: string }> = ({ user, fallback, className }) => {
     const name = typeof user?.name === 'string' && user.name.trim() ? user.name : null;
     const id = typeof user?.id === 'string' && user.id.trim() ? user.id : null;
@@ -138,16 +144,19 @@ const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: strin
 
 class ReviewReplyNotConfirmed extends Error {}
 
+const readableReviewReplies = (value: unknown): NonNullable<Review['replies']> => Array.isArray(value)
+    ? value.filter(reply => reply && typeof reply.id === 'string' && reply.id.trim() && typeof reply.content === 'string') : [];
+
 const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
     <div className="mt-4 space-y-4 pl-4 sm:pl-8 max-[420px]:ps-2 border-l-2 border-gray-100 dark:border-dark-border/50">
-        {replies.map(reply => (
+        {readableReviewReplies(replies).map(reply => (
             <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
                 <div className="ww-story-review-reply-byline relative flex items-center gap-2 mb-2">
                     <span aria-hidden="true" className="ww-review-reply-avatar inline-grid h-6 w-6 shrink-0">
                         <ResilientImage src={reply.user?.avatarUrl} fallbackLabel={reply.user?.name || "Reader"} className="h-6 w-6 rounded-full" />
                     </span>
                     <ReviewAuthorName user={reply.user} fallback="Reply author unavailable" className="ww-review-reply-profile-link min-w-0 [overflow-wrap:anywhere] font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich focus-visible:outline-accent" />
-                    <span className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(reply.timestamp) ?? 'Date unavailable'}</span>
+                    <span className="text-xs text-text-body dark:text-dark-text-body"><ReviewTimestamp value={reply.timestamp} /></span>
                 </div>
                 <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{reply.content}</p>
             </div>
@@ -179,13 +188,16 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     };
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(restoreExpanded);
     const repliesId = React.useId();
-    const repliesCount = review.replies?.length ?? 0;
+    const readableReplies = readableReviewReplies(review.replies);
+    const repliesCount = readableReplies.length;
+    const partialReplies = Array.isArray(review.replies) && repliesCount < review.replies.length;
     const postedDate = formatReviewDate(review.date, true);
     const [isReplySending, setIsReplySending] = useState(false);
     const [replyError, setReplyError] = useState('');
     const replyInFlight = useRef(false);
     const replyTrigger = useRef<HTMLButtonElement>(null);
     const [replyPosted, setReplyPosted] = useState(false);
+    const [replyDiscarded, setReplyDiscarded] = useState(false);
     const replyKeyboardSubmit = useRef(false);
     const restoreReplyFocus = useRef<Element | null>(null);
     useEffect(() => {
@@ -231,11 +243,11 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                 </span>
                 <div className="flex-1 min-w-0">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3 mb-1">
-                        <h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">
+                        <h4 id={`${repliesId}-reviewer`} className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">
                             <ReviewAuthorName user={review.user} fallback="Reviewer unavailable" className="ww-review-profile-link [overflow-wrap:anywhere]" />
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
-                            {postedDate ? `Posted on ${postedDate}` : 'Date unavailable'}
+                            {postedDate ? <>Posted on <ReviewTimestamp value={review.date} long /></> : 'Date unavailable'}
                         </p>
                     </div>
                     <div className="mb-2"><ReviewRating rating={review.rating} /></div>
@@ -245,10 +257,11 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         {currentUser && (
                             <button
                                 ref={replyTrigger}
+                                aria-describedby={`${repliesId}-reviewer`}
                                 aria-expanded={isReplying}
                                 aria-controls={isReplying ? `${repliesId}-composer` : undefined}
                                 disabled={isReplySending}
-                                onClick={() => { setReplyError(''); setReplyPosted(false); setIsReplying(!isReplying); }}
+                                onClick={() => { setReplyError(''); setReplyPosted(false); setReplyDiscarded(false); setIsReplying(!isReplying); }}
                                 className="text-sm font-semibold text-gray-500 hover:text-accent dark:text-gray-400 dark:hover:text-accent flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 <ArrowUturnLeftIcon className="w-4 h-4" aria-hidden="true" /> {isReplying ? 'Hide reply' : 'Reply'}
@@ -268,7 +281,13 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         )}
                     </div>
 
-                    {!isReplying && !!replyContent.trim() && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsent reply kept on this page.</p>}
+                    {!isReplying && !!replyContent.trim() && <div className="mt-2 text-sm text-text-body dark:text-dark-text-body">
+                        <p role="status">Unsent reply kept on this page.</p>
+                        <button type="button" className="min-h-11 underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            updateReplyContent(''); setReplyDiscarded(true); replyTrigger.current?.focus({ preventScroll: true });
+                        }}>Discard unsent reply</button>
+                    </div>}
+                    {replyDiscarded && <p role="status" className="mt-2 text-sm">Unsent reply discarded.</p>}
 
                     {replyPosted && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Reply posted.</p>}
 
@@ -310,9 +329,10 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         </form>
                     )}
 
-                    {repliesCount > 0 && review.replies && (
+                    {partialReplies && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Some replies couldn’t be shown.</p>}
+                    {repliesCount > 0 && (
                         <div id={repliesId} className="max-[420px]:-ms-16" hidden={!areRepliesExpanded}>
-                            {areRepliesExpanded && <ReviewReplies replies={review.replies} />}
+                            {areRepliesExpanded && <ReviewReplies replies={readableReplies} />}
                         </div>
                     )}
                 </div>
