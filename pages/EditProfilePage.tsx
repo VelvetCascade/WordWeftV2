@@ -687,7 +687,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             {/* Favorite Genres */}
             {activeSection === 'preferences' && <><p className="ww-account-security-note">For font, theme and spacing, open a chapter and choose <strong>Reading appearance</strong>. Your appearance choices stay in the reader. <a href="/library">Choose a story from your library →</a></p><div>
-              <h3 ref={genreHeading} tabIndex={-1} className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Favorite genres · {selectedGenres.length}/{MAX_FAVORITE_GENRES}</h3>
+              <h3 ref={genreHeading} tabIndex={-1} className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Favorite genres · {selectedGenres.length.toLocaleString()}/{MAX_FAVORITE_GENRES.toLocaleString()}</h3>
               {genreError && <p role="alert" className="mb-3 text-sm text-danger">{genreError}</p>}
               {selectedGenres.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mb-3">
@@ -703,7 +703,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                       }
                       toggleGenre(genre);
                     }} className="inline-flex min-w-0 max-w-full items-center gap-1 px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-left text-sm font-sans font-medium bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors shadow-sm">
-                      <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{genre}</span><XMarkIcon className="h-3.5 w-3.5 shrink-0" />
+                      <bdi dir="auto" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{genre}</bdi><XMarkIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </button>
                   ))}
                 </div>
@@ -723,6 +723,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     genreSearchComposing.current = false;
                     setGenreSearchDraft(null);
                     setGenreSearch(event.currentTarget.value);
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" && !genreSearchComposing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.preventDefault();
                   }}
                   onChange={event => {
                     if (genreSearchComposing.current) setGenreSearchDraft(event.currentTarget.value);
@@ -769,9 +772,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             <section className="rounded-2xl border border-gray-200 dark:border-dark-border p-5 bg-gray-50 dark:bg-dark-surface-alt/40">
               <h3 ref={birthdaySettingsHeading} tabIndex={-1} className="rounded-sm font-sans font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Content preferences</h3>
-              <p className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
+              <p id="birthday-privacy-help" className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
-              <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'future-birthday-error' : birthDateError ? 'saved-birthday-error' : undefined} onChange={e => {
+              <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'birthday-privacy-help future-birthday-error' : birthDateError ? 'birthday-privacy-help saved-birthday-error' : 'birthday-privacy-help'} onChange={e => {
                 if (allowMatureContent && e.target.value !== dateOfBirth) setMaturePreferenceReset(true);
                 setDateOfBirth(e.target.value);
                 setBirthDateError(false);
@@ -821,7 +824,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </div>
           </form>}
 
-          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header>{!visibilityKnown && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Your saved reading visibility is unavailable. Choose a setting below and save it to confirm.</p>}<label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} disabled={isSaving} onChange={event => { setPublicReadingStats(event.target.checked); setVisibilityError(''); setVisibilitySaved(false); }} className="mt-1" /><span><strong>Show reading statistics on my public profile</strong><span className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="text-accent underline">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" className="block text-accent underline">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a><p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityError && <p role="alert" className="text-danger">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p role="status">Profile visibility saved.</p>}<button type="submit" aria-disabled={!canSaveVisibility || isSaving || undefined} aria-busy={isSaving || undefined} tabIndex={canSaveVisibility || isSaving ? 0 : -1} className="bg-accent text-white px-5 py-3 rounded-xl aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isSaving ? 'Saving…' : 'Save visibility'}</button></form>}
+          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header>{!visibilityKnown && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Your saved reading visibility is unavailable. Choose a setting below and save it to confirm.</p>}<label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} disabled={isSaving} onChange={event => { setPublicReadingStats(event.target.checked); setVisibilityError(''); setVisibilitySaved(false); }} className="mt-1" /><span><strong>Show reading statistics on my public profile</strong><span className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="inline-flex min-h-11 items-center text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" className="block text-accent underline">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a><p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityError && <p role="alert" className="text-danger">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p role="status">Profile visibility saved.</p>}<button type="submit" aria-disabled={!canSaveVisibility || isSaving || undefined} aria-busy={isSaving || undefined} tabIndex={canSaveVisibility || isSaving ? 0 : -1} className="bg-accent text-white px-5 py-3 rounded-xl aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isSaving ? 'Saving…' : 'Save visibility'}</button></form>}
           {activeSection === 'security' && <form ref={passwordFormRef} onSubmit={handlePasswordChange} className="space-y-6">
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
