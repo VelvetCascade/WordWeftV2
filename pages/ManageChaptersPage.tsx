@@ -67,7 +67,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [summary, setSummary] = useState(book.summary || '');
     const [summaryPasteWarning, setSummaryPasteWarning] = useState(false);
     const summaryLimit = 200;
-    const [tags, setTags] = useState((book.tags || []).join(', '));
+    const rawBookTags: unknown = book.tags;
+    const savedStoryTags = Array.isArray(rawBookTags) ? rawBookTags.filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
+        : typeof rawBookTags === 'string' ? rawBookTags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean) : [];
+    const savedStoryTagsText = savedStoryTags.join(', ');
+    const [tags, setTags] = useState(savedStoryTagsText);
     const [coverUrl, setCoverUrl] = useState(book.coverUrl);
     const [coverFileId, setCoverFileId] = useState<string | null>(book.coverFileId || null);
     const [category, setCategory] = useState(book.category || '');
@@ -94,9 +98,16 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [discardDestination, setDiscardDestination] = useState<'close' | 'profile' | null>(null);
     const unlockDetails = useRef<(() => void) | null>(null);
     const [navigationReminder, setNavigationReminder] = useState(false);
-    const parsedTags = tags === (book.tags || []).join(', ') ? book.tags || [] : tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
+    const editedTagKeys = new Set<string>();
+    const parsedTags = tags === savedStoryTagsText ? savedStoryTags : tags.split(/[,،，]/u).map(tag => tag.trim().normalize('NFC')).filter(tag => {
+        if (!tag) return false;
+        const key = tag.toLocaleLowerCase();
+        if (editedTagKeys.has(key)) return false;
+        editedTagKeys.add(key);
+        return true;
+    });
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
-    const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: book.tags || [], coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
+    const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
     const isDirty = JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
     const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setDiscardDestination('close'); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
@@ -132,7 +143,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setDescription(book.description || '');
             setSummary(book.summary || '');
             setSummaryPasteWarning(false);
-            setTags((book.tags || []).join(', '));
+            setTags(savedStoryTagsText);
             setDiscardDestination(null);
             setCoverUrl(book.coverUrl);
             setCoverFileId(book.coverFileId || null);
@@ -1381,7 +1392,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : 'Try another title, chapter number, or status.'}</p><button type="button" onClick={event => {
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3>{chapterSearch.trim() && <p className="[overflow-wrap:anywhere]">Searched for <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</p>}<p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : 'Try another title, chapter number, or status.'}</p>{chapterSearch.trim() && <p id="studio-chapter-filter-recovery" className="text-sm">{canExpandChapterSearch
+                            ? 'Search all statuses keeps the same chapter query and removes the status filter.'
+                            : 'Show all chapters clears the chapter search and removes the status filter.'}</p>}<button type="button" aria-describedby={chapterSearch.trim() ? "studio-chapter-filter-recovery" : undefined} onClick={event => {
                             changeChapterControls(canExpandChapterSearch ? chapterSearch : '', 'all');
                             if (event.detail === 0 && document.activeElement === event.currentTarget) chapterSearchInput.current?.focus();
                         }}>{canExpandChapterSearch ? 'Search all statuses' : 'Show all chapters'}</button>{chapterSearch.trim() && <button type="button" className="ml-2 min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
