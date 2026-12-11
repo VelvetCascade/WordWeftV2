@@ -689,6 +689,18 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const [quoteCardTruncated, setQuoteCardTruncated] = useState(false);
     const [quotePreview, setQuotePreview] = useState<'loading' | 'ready' | 'error'>('loading');
     const [quotePreviewAttempt, retryQuotePreview] = useState(0);
+    const quoteRetryTarget = React.useRef<HTMLButtonElement>(null);
+    const quoteRetrySource = React.useRef<HTMLButtonElement>(null);
+    const quoteRetryKeyboard = React.useRef(false);
+    React.useEffect(() => {
+        if (!isOpen || activeTab !== 'quote') { quoteRetryKeyboard.current = false; return; }
+        if (quotePreview === 'loading' || !quoteRetryKeyboard.current) return;
+        quoteRetryKeyboard.current = false;
+        const focused = document.activeElement;
+        if (focused === document.body || focused === quoteRetrySource.current) {
+            (quotePreview === 'ready' ? quoteRetryTarget.current : quoteRetrySource.current)?.focus({ preventScroll: true });
+        }
+    }, [isOpen, activeTab, quotePreview]);
     const imageExportAttempt = useRef(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -930,7 +942,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabConfig.length - 1
                             : event.key === 'ArrowRight' ? (index + 1) % tabConfig.length
                                 : event.key === 'ArrowLeft' ? (index - 1 + tabConfig.length) % tabConfig.length : -1;
-                        if (next < 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        if (next < 0 || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
                         setActiveTab(tabConfig[next].key);
                         shareTabListRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
@@ -1091,7 +1103,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                         key={tk}
                                         type="button"
                                         aria-pressed={posterTheme === tk}
-                                        onClick={() => { if (posterTheme !== tk) setQuotePreview('loading'); setPosterTheme(tk); }}
+                                        aria-disabled={isGenerating || undefined}
+                                        onClick={() => { if (isGenerating || posterTheme === tk) return; setImageExportError(''); setImageExportNotice(''); setQuotePreview('loading'); setPosterTheme(tk); }}
                                         className={`inline-flex min-h-11 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${posterTheme === tk
                                             ? 'bg-accent text-white shadow-md scale-105'
                                             : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
@@ -1109,22 +1122,24 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             </details>
 
                             {quoteCardTruncated && <p role="status" className="mb-3 w-full rounded-lg border border-border p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">This quote is shortened on the card. Select a shorter passage to include it all.</p>}
+                            <p id={`${shareTabsId}-quote-preview-caption`} className="mb-2 w-full text-sm font-semibold">Card preview · {POSTER_THEMES[posterTheme].label}</p>
                             {/* Canvas Preview */}
                             <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-square"
                                 style={{ backgroundColor: POSTER_THEMES[posterTheme].previewBg }}
                             >
                                 <canvas
                                     ref={quoteCanvasRef}
+                                    role="img" aria-labelledby={`${shareTabsId}-quote-preview-caption`}
                                     aria-hidden={quotePreview !== 'ready' || undefined}
                                     className="w-full h-full"
                                     style={{ display: 'block' }}
                                 />
+                                {quotePreview === 'error' && <p role="alert" className="absolute inset-x-4 bottom-4 rounded-lg border border-danger/30 bg-[var(--ww-paper-strong)] p-3 text-sm text-[var(--ww-ink)]">The quote card preview couldn’t load. <button type="button" className="min-h-11 font-semibold underline" ref={quoteRetrySource} onClick={event => { quoteRetryKeyboard.current = event.detail === 0; retryQuotePreview(value => value + 1); }}>Retry preview</button></p>}
                             </div>
-
-                            {quotePreview === 'error' && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 p-3 text-sm">The quote card preview couldn’t load. <button type="button" className="min-h-11 font-semibold underline" onClick={() => retryQuotePreview(value => value + 1)}>Retry preview</button></p>}
                             {imageExportNotice && <p role="status" className="mt-3 w-full rounded-lg border border-gray-200 dark:border-dark-border p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportNotice}</p>}
                             {imageExportError && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
                             <button
+                                ref={quoteRetryTarget}
                                 onClick={() => { if (quotePreview === 'ready') void handleDownloadCanvas(quoteCanvasRef.current, 'quote'); }}
                                 disabled={quotePreview !== 'ready'}
                                 aria-disabled={isGenerating || undefined}
