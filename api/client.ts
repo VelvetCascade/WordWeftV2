@@ -357,7 +357,14 @@ export async function updateUserProfile(userId: string, updatedData: Partial<Use
         headers: getHeaders(),
         body: JSON.stringify(updatedData)
     });
-    return mapBackendUserToFrontend(await handleResponse(response));
+    const updated = mapBackendUserToFrontend(await handleResponse(response));
+    if (updated.id !== userId) {
+        throw new Error('WordWeft didn’t confirm this profile save. Your changes are still in the form.');
+    }
+    if (typeof updatedData.name === 'string' && updated.name?.trim() !== updatedData.name.trim()) {
+        throw new Error('WordWeft didn’t confirm the new display name. The name you entered is still here.');
+    }
+    return updated;
 }
 
 export async function changePassword(userId: string, oldPassword_unused: string, newPassword_unused: string): Promise<User> {
