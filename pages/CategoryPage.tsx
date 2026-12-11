@@ -726,10 +726,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
               {selectedGenres.map(g => (
                 <div key={g} className="flex min-w-0 max-w-full items-center gap-1 bg-accent/10 text-accent text-sm font-medium px-2 py-1 rounded-full">
                   <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
-                  <button type="button" className="shrink-0" aria-label={`Remove ${g} filter`} onClick={event => {
+                  <button type="button" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Remove ${g} filter`} onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) catalogSummary.current?.focus({ preventScroll: true });
                     toggleGenre(g);
-                  }}><XMarkIcon className="w-4 h-4" /></button>
+                  }}><XMarkIcon className="w-4 h-4" aria-hidden="true" /><span aria-hidden="true">Clear</span></button>
                 </div>
               ))}
             </div>
@@ -765,7 +765,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
         ) : books.length === 0 ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft dark:border-dark-border dark:bg-dark-surface">
-            <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres.length > 0 ? 'No stories match these filters yet.' : 'No stories are available to browse yet.'}</h2>
+            <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres[0] ? <>No stories match <bdi dir="auto" className="[overflow-wrap:anywhere]">“{selectedGenres[0]}”</bdi> yet.</> : 'No stories are available to browse yet.'}</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{selectedGenres.length > 0 ? 'Try another genre or clear the current filter.' : 'Check back for new stories.'}</p>
             {!selectedGenres.length && <a href="/hooks" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-accent px-6 py-2.5 font-semibold text-white focus-visible:outline focus-visible:outline-2">Explore story openings</a>}
             {selectedGenres.length > 0 && <button onClick={event => {
@@ -796,7 +796,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : pagingUnconfirmed ? 'Check for more stories' : 'Load more stories'}
               </button>
             ) : (
-              <p ref={endOfCatalog} tabIndex={-1} className="rounded-sm text-sm text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{pagingUnconfirmed ? "Couldn’t confirm whether more stories are available." : "You’ve reached the end of this collection."}</p>
+              <p ref={endOfCatalog} tabIndex={-1} className="rounded-sm text-sm text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{catalogPartial ? "No more pages are available. Some stories couldn’t be shown." : "You’ve reached the end of this collection."}</p>
             )}
           </div>
         )}
