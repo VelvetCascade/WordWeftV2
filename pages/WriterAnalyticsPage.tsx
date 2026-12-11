@@ -8,6 +8,11 @@ import '../styles/writer-experience.css';
 
 const isAnalyticsCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const readAnalyticsNumber = (value: unknown, whole: boolean) => {
+    const n = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
+    return typeof n === 'number' && Number.isFinite(n) && n >= 0 &&
+        (whole ? Number.isSafeInteger(n) : n <= 100) ? n : undefined;
+};
 const analyticsCountLabel = (value: unknown) => isAnalyticsCount(value) ? value.toLocaleString() : 'Unavailable';
 const isAnalyticsRate = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
@@ -112,7 +117,19 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
 
 export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBooks }) => {
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
-    const summary: Partial<WriterAnalytics['summary']> = analytics.summary ?? {};
+    const summary: Partial<WriterAnalytics['summary']> = useMemo(() => {
+        const raw = analytics.summary;
+        return {
+            uniqueReaders: readAnalyticsNumber(raw?.uniqueReaders, true),
+            views: readAnalyticsNumber(raw?.views, true),
+            completedReaders: readAnalyticsNumber(raw?.completedReaders, true),
+            returningReaders: readAnalyticsNumber(raw?.returningReaders, true),
+            likes: readAnalyticsNumber(raw?.likes, true),
+            comments: readAnalyticsNumber(raw?.comments, true),
+            completionRate: readAnalyticsNumber(raw?.completionRate, false),
+            averageCompletion: readAnalyticsNumber(raw?.averageCompletion, false),
+        };
+    }, [analytics.summary]);
     const readerCount = isAnalyticsCount(summary.uniqueReaders) ? summary.uniqueReaders : null;
     const completedCountDisagrees = readerCount !== null && isAnalyticsCount(summary.completedReaders) && summary.completedReaders > readerCount;
     const returningCountDisagrees = readerCount !== null && isAnalyticsCount(summary.returningReaders) && summary.returningReaders > readerCount;
@@ -252,8 +269,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
     };
     const inScope = trendRecords?.filter(point => !sensibleDate(point?.date) || trendDates.has(point.date)) ?? [];
-    const readableDays = inScope.filter(point => point && sensibleDate(point.date)
-        && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views));
+    const readableDays = inScope.flatMap(point => {
+        const readers = readAnalyticsNumber(point?.readers, true);
+        const views = readAnalyticsNumber(point?.views, true);
+        return point && sensibleDate(point.date) && readers !== undefined && views !== undefined
+            ? [{ ...point, readers, views }] : [];
+    });
     const confirmedByDate = new Map<string, (typeof readableDays)[number] | null>();
     for (const point of readableDays) {
         const earlier = confirmedByDate.get(point.date);
@@ -301,12 +322,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const sourcesByKey = new Map<string, { source: string; readers: unknown; views: unknown }>();
     for (const row of readableReferrers) {
         const key = row.source.trim().normalize('NFC').toLowerCase();
+        const readers = readAnalyticsNumber(row.readers, true);
+        const views = readAnalyticsNumber(row.views, true);
         const previous = sourcesByKey.get(key);
         sourcesByKey.set(key, previous ? {
             source: previous.source,
-            readers: previous.readers === row.readers ? previous.readers : null,
-            views: previous.views === row.views ? previous.views : null,
-        } : row);
+            readers: previous.readers === readers ? readers : null,
+            views: previous.views === views ? views : null,
+        } : { source: row.source, readers, views });
     }
     const referrers = [...sourcesByKey.values()];
     const referrersAvailable = referrerRecords !== null && (referrerRecords.length === 0 || referrers.length > 0);
