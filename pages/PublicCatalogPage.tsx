@@ -91,7 +91,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
             </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>Try loading this page again. You’ll stay in the same collection.</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
-                    setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
+                    setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint [overflow-wrap:anywhere]">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 {data.incompleteStories && <p className="wv-hint" role="status">Some stories on this page could not be shown.</p>}
                 {returnedStoryUnavailable && <p className="wv-hint" role="status">That story is no longer listed on this page.</p>}
                 <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
@@ -104,6 +104,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
                     <a href={route.page > 1 ? route.path : '/category'} className="wv-button wv-button-primary">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
+                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button mt-2">Search for <bdi dir="auto">{route.value}</bdi> <ArrowRight size={16} aria-hidden="true" /></a>}
                 </section>}
             </>}
             {(route.page > 1 || (!error && data?.hasMore)) && (
@@ -118,7 +119,9 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         const wantedPage = typeof value === 'string' && /^\p{Decimal_Number}{1,6}$/u.test(value.trim()) ? chapterSearchNumber(value.trim()) : NaN;
                         if (!Number.isInteger(wantedPage) || wantedPage < 1 || wantedPage > 100000) {
                             setJumpError(true);
-                            event.currentTarget.querySelector<HTMLInputElement>('input[name=page]')?.focus();
+                            const field = event.currentTarget.querySelector<HTMLInputElement>('input[name=page]');
+                            field?.focus();
+                            field?.select();
                             return;
                         }
                         setJumpError(false);
