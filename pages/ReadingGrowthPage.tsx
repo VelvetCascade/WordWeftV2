@@ -15,6 +15,10 @@ const estimatedMinutesGuidance = 'Finish chapters to earn estimated reading minu
 
 const isChallengeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const normalizeChallengeCount = (value: unknown): number | null => {
+    const parsed = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+    return isChallengeCount(parsed) ? parsed : null;
+};
 const challengePercentFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
 const challengePercentLabel = (percent: number) => percent > 0 && percent < 0.01 ? `Less than ${challengePercentFormat.format(0.0001)}`
     : percent > 99 && percent < 100 ? `More than ${challengePercentFormat.format(0.99)}` : challengePercentFormat.format(percent / 100);
@@ -418,9 +422,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             if (items.length && !available.length) { markError(); return; }
             setChallengeIncomplete(available.length < items.length);
             const byId = new Map<string, ReadingChallenge>();
-            for (const item of available) {
+            for (const raw of available) {
+                const progress = normalizeChallengeCount(raw.progress);
+                const target = normalizeChallengeCount(raw.target);
+                const item = { ...raw, ...(progress === null ? {} : { progress }), ...(target === null ? {} : { target }) };
                 const first = byId.get(item.id);
-                if (!first || (!hasJoinedChallenge(first) && hasJoinedChallenge(item))) byId.set(item.id, item);
+                if (!first || (!hasJoinedChallenge(first) && hasJoinedChallenge(item))
+                    || (item.completed === true && first.completed !== true)) byId.set(item.id, item);
             }
             setChallenges([...byId.values()]);
             if (preserve) {
@@ -530,20 +538,22 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         setChallengeReload(value => value + 1);
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
-                        const reportedPercent = challenge.progressPercent;
+                        const isCompleted = challenge.completed === true;
+                        const rawPercent: unknown = challenge.progressPercent;
+                        const reportedPercent = typeof rawPercent === 'string' && /^\d+(?:\.\d+)?$/.test(rawPercent.trim()) ? Number(rawPercent) : rawPercent;
                         const exactCountsKnown = isChallengeCount(challenge.progress) && isChallengeCount(challenge.target) && challenge.target > 0;
-                        const goalReachedAwaitingConfirmation = challenge.completed !== true && exactCountsKnown && challenge.progress >= challenge.target;
+                        const goalReachedAwaitingConfirmation = !isCompleted && exactCountsKnown && challenge.progress >= challenge.target;
                         const percent = exactCountsKnown
                             ? Math.min(100, (challenge.progress / challenge.target) * 100) : reportedPercent;
-                        const completionDisagrees = challenge.completed === true && exactCountsKnown && challenge.progress < challenge.target;
+                        const completionDisagrees = isCompleted && exactCountsKnown && challenge.progress < challenge.target;
                         const joinErrorId = `challenge-join-error-${encodeURIComponent(challenge.id)}`;
                         const goalLabelId = `challenge-goal-label-${encodeURIComponent(challenge.id)}`;
-                        const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && !completionDisagrees && (!challenge.completed || percent === 100);
+                        const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && !completionDisagrees && (!isCompleted || percent === 100);
                         return <article key={challenge.id} className="wv-challenge-card" aria-labelledby={`challenge-title-${encodeURIComponent(challenge.id)}`}>
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
-                        }}><Check size={14} /> {completionDisagrees ? 'Completion unconfirmed' : challenge.completed ? 'Completed' : goalReachedAwaitingConfirmation ? 'Goal reached · awaiting confirmation' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
+                        }}><Check size={14} /> {completionDisagrees ? 'Completion unconfirmed' : isCompleted ? 'Completed' : goalReachedAwaitingConfirmation ? 'Goal reached · awaiting confirmation' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
                         {challenge.metric === 'minutes' && <div className="mt-2 text-xs leading-relaxed text-[var(--support-ink)]">{estimatedMinutesGuidance}</div>}
                         <div className="wv-challenge-progress">
                             <div><span id={goalLabelId}>{challengeProgressLabel(challenge)}</span>{tracked && hasPercent && <span>{challengePercentLabel(percent)}</span>}</div>
@@ -568,7 +578,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             setPartialEventsReload(value => value + 1);
                         }}>{partialEventsStatus === 'pending' ? 'Retrying missing events…' : 'Retry missing events'}</button>
                     </div>}
-                    {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p>Genre events could not be loaded.</p><button type="button" className="wv-button" data-event-recovery-target onClick={click => { keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
+                    {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p id="event-directory-error">Genre events could not be loaded.</p><button type="button" className="wv-button" aria-describedby="event-directory-error" data-event-recovery-target onClick={click => { keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
                         setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
                         const displayTitle = typeof event.title === "string" && event.title.trim() ? event.title : "Unnamed genre event";
@@ -614,7 +624,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
-                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“<bdi dir="auto">{receipt.title}</bdi>” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? parseEventTime(event.startAt) <= eventClock ? 'The scheduled start has passed, but submissions aren’t confirmed open.' : 'Submissions open when the event begins.' : timing === 'ended' ? 'Submissions have closed.' : 'WordWeft couldn’t confirm when this event accepts submissions.'}</p>{openingStatus && <div>
+                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“<bdi dir="auto">{receipt.title}</bdi>” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? !Number.isFinite(parseEventTime(event.startAt)) ? 'The exact opening time is unavailable. Submissions aren’t confirmed open.' : parseEventTime(event.startAt) <= eventClock ? 'The scheduled start has passed, but submissions aren’t confirmed open.' : 'Submissions open when the event begins.' : timing === 'ended' ? 'Submissions have closed.' : 'WordWeft couldn’t confirm when this event accepts submissions.'}</p>{openingStatus && <div>
                                 <p id={`event-opening-status-${encodeURIComponent(event.id)}`} role="status">{openingStatus === 'checking' ? 'Checking whether submissions are open…'
                                     : openingStatus === 'failed' ? 'Couldn’t check the event opening. You can try again.'
                                     : 'The opening hasn’t been confirmed yet.'}</p>
