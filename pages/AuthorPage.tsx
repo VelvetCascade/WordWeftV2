@@ -361,7 +361,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const instagramLink = profileSocialLink('instagram', author.socials?.instagram);
     const threadsLink = profileSocialLink('threads', author.socials?.threads);
     const hasSocials = Boolean(twitterLink || instagramLink || threadsLink);
-    const publicShelfLabel = (name: unknown) => typeof name === "string" && name.trim() ? name : "Untitled public shelf";
+    const publicShelfLabel = (name: unknown) => typeof name === "string" && name.trim() ? name.trim().normalize('NFC') : "Untitled public shelf";
     const publicShelfHeadingId = (id: string) => "author-shelf-" + encodeURIComponent(id);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
     const showReadingActivity = !!publicStats && [publicStats.booksRead, publicStats.totalWordsRead, publicStats.readingTimeMinutes]
@@ -561,12 +561,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     {/* ── Stats Row ── */}
                     {listedBooks.length > 0 && (
                         <div className="ww-author-stats grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mt-10">
-                            <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={listedBooks.length} label={listedBooks.length === 1 ? "Story" : "Stories"} />
-                            <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookStats.totalChapters === 1 ? "Chapter" : "Chapters"} />
-                            <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
-                            <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
-                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : bookStats.totalReviews > 0 ? 'Rating unavailable' : 'No reviews'} label={bookStats.partialRating && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
-                            <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.totalReviews} label={bookStats.totalReviews === 1 ? "Review" : "Reviews"} />
+                            <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={listedBooks.length} label={bookListIncomplete ? (listedBooks.length === 1 ? 'Story shown' : 'Stories shown') : listedBooks.length === 1 ? 'Story' : 'Stories'} />
+                            <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookListIncomplete ? (bookStats.totalChapters === 1 ? 'Known chapter' : 'Known chapters') : bookStats.totalChapters === 1 ? 'Chapter' : 'Chapters'} />
+                            <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookListIncomplete || bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
+                            <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookListIncomplete || bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
+                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? `${bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / ${(5).toLocaleString()}` : bookStats.totalReviews > 0 ? 'Rating unavailable' : 'No reviews'} label={(bookListIncomplete || bookStats.partialRating) && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
+                            <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.totalReviews} label={bookListIncomplete ? (bookStats.totalReviews === 1 ? 'Known review' : 'Known reviews') : bookStats.totalReviews === 1 ? 'Review' : 'Reviews'} />
                         </div>
                     )}
                 </div>
