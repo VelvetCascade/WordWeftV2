@@ -12,6 +12,7 @@ import '../styles/story-planning.css';
 
 const MAX_LINKED_CHARACTERS = 20;
 const STORY_DETAIL_TITLE_LIMIT = 120;
+const STORY_DETAIL_BODY_LIMIT = 3000;
 const knownLinkIds = (value: unknown): string[] => Array.isArray(value)
     ? value.filter((id): id is string => typeof id === 'string' && Boolean(id.trim()))
     : [];
@@ -33,7 +34,8 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
     const [previewChapter, setPreviewChapter] = useState('');
     const [entryPreviewChapter, setEntryPreviewChapter] = useState('');
     const [titlePasteWarning, setTitlePasteWarning] = useState(false);
-    React.useEffect(() => { setEntryPreviewChapter(''); setTitlePasteWarning(false); }, [editing]);
+    const [detailPasteWarning, setDetailPasteWarning] = useState(false);
+    React.useEffect(() => { setEntryPreviewChapter(''); setTitlePasteWarning(false); setDetailPasteWarning(false); }, [editing]);
     const [busy, setBusy] = useState(false);
     const lock = useRef(false);
     const [error, setError] = useState('');
@@ -45,6 +47,17 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
     const firstEntryButton = useRef<HTMLButtonElement>(null);
     const newEntryOrigin = useRef<'toolbar' | 'empty'>('toolbar');
     const cancelNewEntryFocus = useRef<HTMLButtonElement | null>(null);
+    const editEntryOrigin = useRef<HTMLButtonElement | null>(null);
+    const cancelEditReturn = useRef<HTMLButtonElement | null>(null);
+    React.useLayoutEffect(() => {
+        const cancelled = cancelEditReturn.current;
+        if (!cancelled || editing) return;
+        const source = editEntryOrigin.current;
+        editEntryOrigin.current = null;
+        cancelEditReturn.current = null;
+        if (document.activeElement !== document.body && document.activeElement !== cancelled) return;
+        (source?.isConnected && !source.disabled ? source : searchInput.current)?.focus();
+    }, [editing]);
     React.useLayoutEffect(() => {
         const trigger = cancelNewEntryFocus.current;
         if (!trigger || editing) return;
@@ -71,6 +84,11 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
         lock.current = true; setBusy(true); setError(''); setSuccess('');
         try {
             const saved = await api.saveStoryBibleEntry({ ...draft, bookId, title: draft.title.trim(), detail: draft.detail.trim(), revealChapterId: draft.revealChapterId || null }, editing === 'new' ? undefined : editing.id);
+            if (!saved || typeof saved.id !== 'string' || !saved.id.trim() || saved.bookId !== bookId ||
+                (editing !== 'new' && saved.id !== editing.id) || typeof saved.title !== 'string' ||
+                typeof saved.detail !== 'string' || !Array.isArray(saved.characterIds)) {
+                throw new Error('WordWeft didn’t confirm this save. Your draft is still here.');
+            }
             collection.setData(current => editing === 'new' ? [...current, saved] : current.map(entry => entry.id === saved.id ? saved : entry));
             clear(); setEditing(null); setSuccess('Story Bible entry saved.'); notifyPlanningUpdated(bookId);
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'Your entry could not be saved. The draft is kept.'); }
@@ -117,12 +135,25 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
                         setTitlePasteWarning(overLimit);
                         if (overLimit) event.preventDefault();
                     }} placeholder="What changes or becomes known?" />{titlePasteWarning && <p id={`${prefix}-title-paste-warning`} role="status" className="ww-bible-help">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}</div>
-                <div className="ww-planning-field"><label htmlFor={`${prefix}-detail`}>Detail <small>{draft.detail.length}/3000</small></label><textarea dir="auto" id={`${prefix}-detail`} rows={5} maxLength={3000} value={draft.detail} onChange={event => update({ ...draft, detail: event.target.value })} /></div>
+                <div className="ww-planning-field"><label htmlFor={`${prefix}-detail`}>Detail <small>{draft.detail.length.toLocaleString()}/{STORY_DETAIL_BODY_LIMIT.toLocaleString()}</small></label><textarea dir="auto" id={`${prefix}-detail`} rows={5} maxLength={STORY_DETAIL_BODY_LIMIT} value={draft.detail}
+                    aria-describedby={detailPasteWarning ? `${prefix}-detail-paste-warning` : undefined}
+                    onChange={event => { setDetailPasteWarning(false); update({ ...draft, detail: event.target.value }); }}
+                    onPaste={event => {
+                        const field = event.currentTarget;
+                        const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                        const selection = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                        const overLimit = field.value.length - selection + text.length > STORY_DETAIL_BODY_LIMIT;
+                        setDetailPasteWarning(overLimit);
+                        if (overLimit) event.preventDefault();
+                    }} />{detailPasteWarning && <p id={`${prefix}-detail-paste-warning`} role="status" className="ww-bible-help">Nothing was pasted. Shorten what you copied or make room in your detail first.</p>}</div>
                 <fieldset aria-describedby={linkDescriptions || undefined}><legend>Linked characters {draft.kind === 'RELATIONSHIP' ? '(choose two)' : draft.kind === 'CHARACTER' || draft.kind === 'MOTIVATION' ? '(at least one)' : '(optional)'}</legend><PlanningLoadState loading={cast.loading} error={cast.loadError} retry={cast.retry} label="character choices" /><div className="ww-bible-cast">{cast.data.map(character => <button key={character.id} type="button" aria-pressed={draft.characterIds.includes(character.id)} onClick={() => update({ ...draft, characterIds: draft.characterIds.includes(character.id) ? draft.characterIds.filter(id => id !== character.id) : [...draft.characterIds, character.id] })}>{character.name}</button>)}{!castChoicesUnverified && unverifiedCharacterIds.map(id => <button type="button" key={id} onClick={() => update({ ...draft, characterIds: draft.characterIds.filter(value => value !== id) })}>Remove unavailable character</button>)}</div>{unavailableLinks && <p id={`${prefix}-unavailable-links`} className="ww-bible-help font-semibold" role="status">Remove the unavailable character {unverifiedCharacterIds.length === 1 ? 'link' : 'links'} before saving. Your other links and entry text stay unchanged.</p>}{castChoicesUnverified && unverifiedCharacterIds.length > 0 && <p className="ww-bible-help" role="status">{cast.loadError ? 'Existing links are kept. Retry character choices to check which links are available.' : 'Existing links are kept while character choices load.'}</p>}{!cast.loading && !cast.loadError && !cast.data.length && <p className="ww-bible-help">Add your cast in Characters, or choose World & lore for an entry without a character.</p>}{relationshipCount !== null && <p id={`${prefix}-relationship-count`} className="ww-bible-help" role="status">{relationshipCount} of 2 linked characters.{relationshipCount > 2 ? ` Remove ${relationshipCount - 2} linked ${relationshipCount === 3 ? 'character' : 'characters'} to save.` : ''}</p>}{showLinkLimit && <p id={`${prefix}-link-limit`} className="ww-bible-help font-semibold" role="status">{overLinkLimit ? `An entry can link up to ${MAX_LINKED_CHARACTERS} characters. Remove ${draft.characterIds.length - MAX_LINKED_CHARACTERS} to save.` : `Linked ${MAX_LINKED_CHARACTERS} characters, the limit for one entry.`}</p>}</fieldset>
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-reveal`}>Reader reveal</label><select id={`${prefix}-reveal`} value={draft.revealChapterId} onChange={event => update({ ...draft, revealChapterId: event.target.value })}><option value="">Available from the start</option>{chapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>After {chapter.label}{chapter.status !== 'published' ? ' · not released' : ''}</option>)}{draft.revealChapterId && !chapters.some(chapter => chapter.id === draft.revealChapterId) && <option value={draft.revealChapterId}>Previously selected chapter · unavailable</option>}</select><small>{draft.visibility === 'PRIVATE' ? 'Private entries remain visible only to you, regardless of the reveal rule.' : 'Readers must complete this published chapter. Draft and unavailable chapter reveals stay hidden. Secret details also require an explicit reveal.'}</small></div>
                 <details className="ww-bible-preview"><summary>Preview this entry for a reader</summary>{draft.visibility === 'PRIVATE' ? <p className="ww-bible-help">Private entries are never shown to readers.</p> : <><label>Completed through<select value={entryPreviewChapter} onChange={event => setEntryPreviewChapter(event.target.value)}><option value="">Before the first chapter</option>{releasedChapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></label>{previewBibleEntries([{ ...draft, id: 'draft', bookId }], chapters, entryPreviewChapter).length ? <StoryBibleEntries entries={[{ ...draft, id: 'draft', bookId }]} characters={cast.data} /> : <p className="ww-bible-help">This entry is hidden in this reading context.</p>}</>}</details>
             </div>{error && <p className="ww-studio-alert" role="alert">{error}</p>}<div className="ww-planning-actions"><button type="button" disabled={busy} onClick={event => {
-                if (editing === 'new' && event.detail === 0 && document.activeElement === event.currentTarget) cancelNewEntryFocus.current = event.currentTarget;
+                if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                    if (editing === 'new') cancelNewEntryFocus.current = event.currentTarget;
+                    else cancelEditReturn.current = event.currentTarget;
+                }
                 setEditing(null); setError('');
             }}>Cancel</button><button type="button" className="primary" disabled={!canPersist || busy || unavailableLinks || overLinkLimit || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)} onClick={() => save(draft, clear)}>{busy ? 'Saving…' : 'Save entry'}</button></div>
         </>; }}</PlanningDraftForm>}
@@ -143,7 +174,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
             <div role="status" aria-atomic="true" className="ww-bible-help">
                 {(searchTerm || kind || chapterFilter) && entries.length > 0 ? `${entries.length.toLocaleString()} matching ${entries.length === 1 ? 'entry' : 'entries'}` : ''}
             </div>
-            <StoryBibleEntries entries={entries} characters={cast.data} chapters={chapters} busy={busy || !!editing} onEdit={entry => { setEditing(entry); setSuccess(''); }} onDelete={canPersist ? setDeleting : undefined} />{!entries.length && <p role="status">No entries match these filters. <button type="button" onClick={event => { setQuery(''); setKind(''); setChapterFilter(''); if (event.detail === 0) searchInput.current?.focus(); }}>Clear filters</button></p>}
+            <StoryBibleEntries entries={entries} characters={cast.data} chapters={chapters} busy={busy || !!editing} onEdit={(entry, source) => { editEntryOrigin.current = source; setEditing(entry); setSuccess(''); }} onDelete={canPersist ? setDeleting : undefined} />{!entries.length && <p role="status">No entries match these filters. <button type="button" onClick={event => { setQuery(''); setKind(''); setChapterFilter(''); if (event.detail === 0) searchInput.current?.focus(); }}>Clear filters</button></p>}
         </>}
         <ConfirmDialog isOpen={canPersist&&!!deleting} title="Delete Story Bible entry?" message={`“${deleting?.title || 'This entry'}” will be removed from your plan and reader guides.`} error={error} confirmLabel="Delete entry" isProcessing={busy} onCancel={() => { setDeleting(null); setError(''); }} onConfirm={remove} />
     </div>;
