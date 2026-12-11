@@ -463,24 +463,52 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         (loadError ? storyLoadRetry.current : storyLoadHeading.current)?.focus({ preventScroll: true });
     }, [bookAccessKey, isLoading, loadError, loadedBookAccessKey]);
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
+    const markAuthorStoryForReturn = (event: React.MouseEvent<HTMLElement>) => {
+        if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+        const link = event.target.closest<HTMLAnchorElement>('.ww-book-info h3 a[href]');
+        if (!link || document.activeElement !== link) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (entryId) updateHistoryState({ wordWeftAuthorStoryReturn: { entryId, bookId, viewerId: currentUser?.id ?? null, href: link.getAttribute('href') } });
+    };
     const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'error'>('idle');
     const [authorBooksAttempt, setAuthorBooksAttempt] = useState(0);
     const [retriedAuthorBooksScope, setRetriedAuthorBooksScope] = useState<string | null>(null);
     const otherStoriesShelf = useRef<HTMLElement>(null);
     const otherStoriesHeading = useRef<HTMLHeadingElement>(null);
     const otherStoriesRetry = useRef<HTMLButtonElement>(null);
+    const otherStoriesLoading = useRef<HTMLParagraphElement>(null);
     const authorRetryDestination = useRef<{ key: string; trigger: HTMLButtonElement } | null>(null);
     useEffect(() => {
         const retry = authorRetryDestination.current;
         if (!retry) return;
         if (retry.key !== bookAccessKey) { authorRetryDestination.current = null; return; }
-        if (authorBooksStatus === 'loading') return;
+        if (authorBooksStatus === 'loading') {
+            if (document.activeElement === document.body || document.activeElement === retry.trigger) otherStoriesLoading.current?.focus({ preventScroll: true });
+            return;
+        }
         authorRetryDestination.current = null;
-        if (document.activeElement !== document.body && document.activeElement !== retry.trigger) return;
+        if (document.activeElement !== document.body && document.activeElement !== retry.trigger && document.activeElement !== otherStoriesLoading.current) return;
         const target = authorBooksStatus === 'error' ? otherStoriesRetry.current
             : otherStoriesShelf.current?.querySelector<HTMLAnchorElement>('.ww-book-info h3 a[href]') ?? otherStoriesHeading.current;
         target?.focus();
     }, [authorBooksStatus, authorBooks, bookAccessKey]);
+
+    useEffect(() => {
+        if (!isCurrentHistoryTraversal() || isLoading || authorBooksStatus !== 'idle' || !authorBooks.length || loadedBookAccessKey !== bookAccessKey) return;
+        const entry = readHistoryState();
+        const destination = entry.wordWeftAuthorStoryReturn;
+        if (!destination || destination.entryId !== entry.wordWeftEntryId || destination.bookId !== bookId || destination.viewerId !== (currentUser?.id ?? null)) return;
+        const link = Array.from(otherStoriesShelf.current?.querySelectorAll<HTMLAnchorElement>('.ww-book-info h3 a[href]') || [])
+            .find(candidate => candidate.getAttribute('href') === destination.href);
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftAuthorStoryReturn: null });
+            if (document.activeElement !== document.body) return;
+            const target = link?.isConnected ? link : otherStoriesHeading.current;
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [authorBooks, authorBooksStatus, bookAccessKey, bookId, currentUser?.id, isLoading, loadedBookAccessKey]);
 
     const chapterSearchViewer = currentUser?.id ?? null;
     const restoreChapterSearch = (id: string, viewerId: string | null) => {
@@ -682,6 +710,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const customShelves = (currentUser?.library ?? [])
         .filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List')
         .map(shelf => ({ ...shelf, name: typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name.trim() : 'Untitled shelf' }));
+    const savedShelfIds = customShelves.filter(shelf => shelf.books.some(story => story.id === bookId)).map(shelf => shelf.id);
+    const shelfSelectionChanged = selectedShelfIds.size !== savedShelfIds.length || savedShelfIds.some(id => !selectedShelfIds.has(id));
     const newlySelectedPublicShelves = customShelves.filter(shelf => shelf.visibility === 'PUBLIC'
         && selectedShelfIds.has(shelf.id) && !shelf.books.some(book => book.id === bookId));
     const normalizeShelfSearch = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
@@ -747,7 +777,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleSaveShelves = async () => {
-        if (!currentUser || isSavingShelves) return;
+        if (!currentUser || isSavingShelves || !shelfSelectionChanged) return;
         setIsSavingShelves(true);
         try {
             setShelfError('');
@@ -762,7 +792,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     };
 
-    const openLibraryRemoval = () => {
+    const removalStartedFromShelves = useRef(false);
+    const openLibraryRemoval = (fromShelves = false) => {
+        removalStartedFromShelves.current = fromShelves;
         setLibraryRemovalError(null);
         setConfirmation('library');
     };
@@ -1462,9 +1494,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                 {/* More from author */}
                 {recommendationAuthorId && (authorBooks.length > 0 || authorBooksStatus !== 'idle' || retriedAuthorBooksScope === bookAccessKey) && (
-                    <section ref={otherStoriesShelf} className="ww-more-from-author max-w-6xl mx-auto">
+                    <section ref={otherStoriesShelf} onClickCapture={markAuthorStoryForReturn} className="ww-more-from-author max-w-6xl mx-auto">
                         <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {storyAuthorName ? <bdi dir="auto">{storyAuthorName}</bdi> : 'this writer'}</h3>
-                        {authorBooksStatus === 'loading' && <p role="status">Loading more stories…</p>}
+                        {authorBooksStatus === 'loading' && <p ref={otherStoriesLoading} tabIndex={-1} role="status">Loading more stories…</p>}
                         {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p>More stories from this author could not be loaded.</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" onClick={event => {
                             authorRetryDestination.current = event.detail === 0 && document.activeElement === event.currentTarget
                                 ? { key: bookAccessKey, trigger: event.currentTarget } : null;
@@ -1474,7 +1506,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {authorBooksStatus === 'idle' && !authorBooks.length && retriedAuthorBooksScope === bookAccessKey && <p role="status">No other stories from this author are available yet.</p>}
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
                             {authorBooks.map(b => (
-                                <BookCard key={b.id} book={b} onClick={() => window.location.hash = `/book/${b.id}`} />
+                                <BookCard key={b.id} book={b} coverTabStop={false} onClick={() => window.location.hash = `/book/${b.id}`} />
                             ))}
                         </div>
                     </section>
@@ -1547,18 +1579,20 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
                             Saving will show this story on your public profile in {newlySelectedPublicShelves.map((shelf, index) => <React.Fragment key={shelf.id}>{index > 0 && ", "}<bdi dir="auto" className="[overflow-wrap:anywhere]">“{shelf.name}”</bdi></React.Fragment>)}.
                         </p>}
+                        {!isSavingShelves && !shelfSelectionChanged && <p id="story-shelf-save-hint" className="ww-shelf-help">Select or unselect a shelf to make a change.</p>}
                         <div className="flex flex-col gap-3">
                             <button
                                 onClick={handleSaveShelves}
+                                disabled={!isSavingShelves && !shelfSelectionChanged}
                                 aria-disabled={isSavingShelves || undefined}
                                 aria-busy={isSavingShelves || undefined}
-                                aria-describedby={shelfError ? "story-shelf-save-error" : undefined}
-                                className="w-full py-3 font-bold text-white bg-accent hover:bg-primary aria-disabled:opacity-70 aria-disabled:cursor-wait rounded-xl transition-colors shadow-lg shadow-accent/20"
+                                aria-describedby={shelfError ? "story-shelf-save-error" : !shelfSelectionChanged ? "story-shelf-save-hint" : undefined}
+                                className="w-full py-3 font-bold text-white bg-accent hover:bg-primary disabled:opacity-60 aria-disabled:opacity-70 aria-disabled:cursor-wait rounded-xl transition-colors shadow-lg shadow-accent/20"
                             >
                                 {isSavingShelves ? 'Saving...' : 'Save Changes'}
                             </button>
                             <button
-                                onClick={() => { setIsManageShelvesModalOpen(false); openLibraryRemoval(); }}
+                                onClick={() => { setIsManageShelvesModalOpen(false); openLibraryRemoval(true); }}
                                 disabled={isSavingShelves || pendingAction === 'remove-library'}
                                 className="w-full py-2.5 font-bold text-danger bg-danger/10 hover:bg-danger/20 rounded-xl transition-colors text-sm"
                             >
@@ -1585,7 +1619,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 confirmLabel={confirmation === 'review' ? 'Delete review' : 'Remove story'}
                 processingLabel={confirmation === 'review' ? 'Deleting…' : 'Removing…'}
                 isProcessing={pendingAction === 'delete-review' || pendingAction === 'remove-library'}
-                onCancel={() => setConfirmation(null)}
+                onCancel={() => {
+                    if (confirmation === 'library' && removalStartedFromShelves.current) {
+                        removalStartedFromShelves.current = false;
+                        setIsManageShelvesModalOpen(true);
+                    }
+                    setConfirmation(null);
+                }}
                 onConfirm={confirmation === 'review' ? handleDeleteReview : handleRemoveFromLibrary}
             />
 
