@@ -483,13 +483,14 @@ const ConfirmDialog: React.FC<{
 }> = ({ isOpen, title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', error, onConfirm, onCancel }) => {
     const dialogRef = useDialog(isOpen, onCancel, !isProcessing);
     const descriptionId = React.useId();
+    const errorId = React.useId();
     if (!isOpen) return null;
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isProcessing) onCancel(); }}>
             <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-describedby={descriptionId} aria-modal="true" aria-busy={isProcessing}>
                 <h3 className="text-lg font-bold text-text-rich dark:text-dark-text-rich mb-2">{title}</h3>
                 <p id={descriptionId} className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
-                {error && <p role="alert" className="ww-studio-alert">{error}</p>}
+                {error && <p id={errorId} role="alert" dir="auto" className="ww-studio-alert [overflow-wrap:anywhere]">{error}</p>}
                 <div className="sticky bottom-0 z-10 flex justify-end gap-3 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface">
                     <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">{cancelLabel}</button>
                     <button
@@ -497,6 +498,7 @@ const ConfirmDialog: React.FC<{
                         onClick={() => { if (!isProcessing) onConfirm(); }}
                         aria-disabled={isProcessing || undefined}
                         aria-busy={isProcessing || undefined}
+                        aria-describedby={error ? errorId : undefined}
                         className={`min-w-28 rounded-lg px-4 py-2 text-sm font-bold text-white transition-colors aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
                             tone === 'primary'
                                 ? 'bg-primary hover:bg-primary/90'
@@ -648,7 +650,15 @@ const ImportCharacterReviewDialog: React.FC<{
 const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean; onClose: () => void; onConfirm: () => void; onRetry: () => void; onChooseFile: () => void }> = ({ file, preview, error, needsAnotherFile, onClose, onConfirm, onRetry, onChooseFile }) => {
     const dialogRef = useDialog(true, onClose);
     const headingRef = React.useRef<HTMLHeadingElement>(null);
-    const retryCheck = () => {
+    const retryFocus = React.useRef(false);
+    const retryButton = React.useRef<HTMLButtonElement>(null);
+    React.useEffect(() => {
+        if (!retryFocus.current || (!error && !preview)) return;
+        retryFocus.current = false;
+        if (error && document.activeElement === headingRef.current) retryButton.current?.focus();
+    }, [error, preview]);
+    const retryCheck = (event: React.MouseEvent<HTMLButtonElement>) => {
+        retryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
         headingRef.current?.focus();
         onRetry();
     };
@@ -661,10 +671,10 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="import-preview-title" className="ww-import-preview bg-white dark:bg-dark-surface rounded-2xl p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto">
                 <h2 ref={headingRef} id="import-preview-title" tabIndex={-1} data-dialog-focus className="text-xl font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review manuscript import</h2>
-                <p className="[overflow-wrap:anywhere]"><bdi dir="auto">{file.name}</bdi> · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
+                <p id="import-preview-file" className="[overflow-wrap:anywhere]"><bdi dir="auto">{file.name}</bdi> · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
                     : `${(file.size / 1024).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`}</p>
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
-                {error && <p role="alert"><span id="import-preview-error" dir="auto" className="[overflow-wrap:anywhere]">{error}</span> <button type="button" className="ww-studio-text-link" aria-describedby="import-preview-error" onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
+                {error && <p role="alert"><span id="import-preview-error" dir="auto" className="[overflow-wrap:anywhere]">{error}</span> <button ref={retryButton} type="button" className="ww-studio-text-link" aria-describedby={needsAnotherFile ? "import-preview-error" : "import-preview-error import-preview-file"} onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
                     <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
                     <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages == null || preview.embeddedImages === 0 ? '' : Number.isSafeInteger(preview.embeddedImages) && preview.embeddedImages > 0
@@ -714,8 +724,10 @@ const isChapterMetric = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const chapterWords = (count: unknown) => isChapterMetric(count)
     ? `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}` : 'Word count unavailable';
-const chapterReads = (count: unknown) => isChapterMetric(count)
-    ? `${count.toLocaleString()} ${count === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
+const chapterReads = (count: unknown) => {
+    const value = typeof count === 'string' && /^\d+$/.test(count.trim()) ? Number(count) : count;
+    return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
+};
 
 const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, duplicating = false, moving = false, rowActionError, rowActionErrorTitle, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
@@ -729,7 +741,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                     </span>
                     <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapterWords(chapter.wordCount)}</p>
                     {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
-                    {chapter.hasUnpublishedChanges && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
+                    {chapter.hasUnpublishedChanges === true && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>
                 {duplicating && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Creating a private copy of <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
                 {moving && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Moving <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
@@ -1190,10 +1202,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 setImportPhase(phase);
                 setImportPercent(percent);
             });
+            const savedBook = result.user?.writtenBooks?.find(story => story.id === bookId);
+            if (result.user?.id !== currentUser.id || !savedBook || !Number.isSafeInteger(result.importedChapters) || result.importedChapters < 1
+                || !Array.isArray(savedBook.chapters) || savedBook.chapters.length < (book?.chapters.length ?? 0) + result.importedChapters) {
+                throw new Error('WordWeft couldn’t confirm the new private draft chapters. Check the chapter list before trying again.');
+            }
             onUserUpdate(result.user);
             if (result.importId) { const undo = { importId: result.importId, count: result.importedChapters }; setUndoImport(undo); writeOptionalSessionValue(importUndoKey, JSON.stringify(undo)); }
             setImportImageNotice(importedImageSummary(result.embeddedImages, result.uploadedImages));
-            setImportNotice(`${result.importedChapters} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.`);
+            setImportNotice(`${result.importedChapters.toLocaleString()} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.`);
             if (result.characterCandidates.length > 0) {
                 try {
                     const existing = await api.getCharactersByBookId(bookId);
@@ -1264,15 +1281,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {failedImport?.scope === importFailureScope && <div className="ww-manage-error">
-                <p role="alert" className="[overflow-wrap:anywhere]">Import was not confirmed for “<bdi dir="auto">{failedImport.file.name}</bdi>”. <bdi dir="auto">{failedImport.reason}</bdi></p>
+                <p role="alert" id="manuscript-import-failure" className="[overflow-wrap:anywhere]">Import was not confirmed for “<bdi dir="auto">{failedImport.file.name}</bdi>”. <bdi dir="auto">{failedImport.reason}</bdi></p>
                 <p>Check your chapter list before trying again. Reviewing this file again won’t import it.</p>
                 <div className="flex flex-wrap gap-3">
-                    <button type="button" className="ww-studio-text-link" onClick={() => void prepareManuscriptImport(failedImport.file)}>Review this file again</button>
-                    <button type="button" className="ww-studio-text-link" onClick={() => setFailedImport(null)}>Dismiss</button>
+                    <button type="button" className="ww-studio-text-link" aria-describedby="manuscript-import-failure" onClick={() => void prepareManuscriptImport(failedImport.file)}>Review this file again</button>
+                    <button type="button" className="ww-studio-text-link" onClick={event => { if (event.detail === 0 && document.activeElement === event.currentTarget) importReturnHeading.current?.focus(); setFailedImport(null); }}>Dismiss</button>
                 </div>
             </div>}
             {(importNotice || importImageNotice) && <div className="ww-manage-import-notice" role="status">{importNotice}{importNotice && importImageNotice ? ' ' : ''}{importImageNotice}</div>}
-            {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
+            {undoImport && <div className="ww-manage-import-notice">{undoImport.count.toLocaleString()} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
 
             <div className="ww-manage-workspace">
                 <nav className="ww-manage-tabs" aria-label="Story workspace">
@@ -1438,7 +1455,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             />
 
             {stagedImport && <ManuscriptPreflightDialog file={stagedImport.file} preview={stagedImport.preview} error={stagedImport.error} needsAnotherFile={stagedImport.needsAnotherFile} onChooseFile={() => importInputRef.current?.click()} onClose={cancelPreflight} onRetry={() => prepareManuscriptImport(stagedImport.file)} onConfirm={() => { const file = stagedImport.file; cancelPreflight(); void handleManuscriptImport(file); }} />}
-            <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove all ${undoImport?.count || 0} chapters from this import? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} error={undoImportError} onConfirm={undoManuscript} onCancel={() => { setUndoImportError(''); setShowUndoImport(false); }} />
+            <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove ${(undoImport?.count ?? 0).toLocaleString()} imported ${undoImport?.count === 1 ? 'chapter' : 'chapters'}? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} error={undoImportError} onConfirm={undoManuscript} onCancel={() => { setUndoImportError(''); setShowUndoImport(false); }} />
             {importReview && (
                 <ImportCharacterReviewDialog
                     candidates={importReview.candidates}
