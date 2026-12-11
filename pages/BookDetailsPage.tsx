@@ -25,7 +25,7 @@ import { goBackOrReplace, isCurrentHistoryTraversal, openReaderFromStory } from 
 import { applyBookMetadata } from '../utils/entityMetadata';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
-import { completedChapterCount, isReadingFinished, resumeChapterIndex } from '../utils/readingJourney';
+import { completedChapterCount, isReadingFinished, knownChapterProgress, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { useDialog } from '../hooks/useDialog';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
@@ -44,6 +44,20 @@ const storyChapterRows = (chapters: Book['chapters']): Book['chapters'] => {
         return true;
     }).map(chapter => typeof chapter.title === 'string' ? chapter : { ...chapter, title: '' });
 };
+
+function normalizeStoryChapterProgress(progress: BookProgress | null): BookProgress | null {
+    if (!progress?.chapters || typeof progress.chapters !== 'object') return progress;
+    let changed = false;
+    const chapters = Object.fromEntries(Object.entries(progress.chapters).map(([id, chapter]) => {
+        const raw = chapter?.progress;
+        if (typeof raw !== 'string' || !/^\d+(?:\.\d+)?$/.test(raw.trim())) return [id, chapter];
+        const value = Number(raw);
+        if (!Number.isFinite(value) || value < 0 || value > 100) return [id, chapter];
+        changed = true;
+        return [id, { ...chapter, progress: value }];
+    }));
+    return changed ? { ...progress, chapters } : progress;
+}
 
 function storyResumeChapterIndex(chapters: Book['chapters'], progress?: BookProgress | null) {
     const savedId = typeof progress?.lastReadChapterId === 'string' ? progress.lastReadChapterId.trim() : '';
@@ -89,7 +103,8 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
                 {likeError && <p id={likeErrorDescription} role="alert" className="mt-2 text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{likeError}</p>}
                 {!invalidProgress && progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progress)} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
             </div>
-            {chapter.status !== 'published' || accessLabel === 'SIGN_IN' ? <LockClosedIcon className="ww-chapter-access-icon w-4 h-4" /> : null}
+            {releaseStatusUnavailable ? <span aria-hidden="true" className="ww-chapter-access-icon inline-grid h-5 w-5 place-items-center rounded-full border border-current text-xs font-bold">?</span>
+                : chapter.status !== 'published' || accessLabel === 'SIGN_IN' ? <LockClosedIcon aria-hidden="true" className="ww-chapter-access-icon w-4 h-4" /> : null}
         </article>
     );
 };
@@ -1012,7 +1027,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setReadingPlaceStatus('checking');
             api.getReadingProgressForBook(currentUser.id, bookId).then(result => {
                 if (!active || revision !== readingPlaceRevision.current) return;
-                setReadingProgress(result);
+                setReadingProgress(normalizeStoryChapterProgress(result));
                 setReadingPlaceStatus('ready');
             }).catch(() => {
                 if (active && revision === readingPlaceRevision.current) setReadingPlaceStatus('unavailable');
@@ -1031,7 +1046,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (detail?.userId === currentUser.id && detail?.bookId === bookId) {
                 if (active) {
                     readingPlaceRevision.current += 1;
-                    setReadingProgress(detail.progress);
+                    setReadingProgress(normalizeStoryChapterProgress(detail.progress));
                     setReadingPlaceStatus('ready');
                 }
             }
@@ -1312,7 +1327,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         });
     const hasStartedReading = Boolean(
         readingProgress
-        && book.chapters.some(chapter => chapter.status === 'published' && (readingProgress.chapters?.[chapter.id]?.progress ?? 0) > 0),
+        && book.chapters.some(chapter => chapter.status === 'published' && (knownChapterProgress(readingProgress.chapters?.[chapter.id]?.progress) ?? 0) > 0),
     );
     const rawStoryProgress: unknown = readingProgress?.overallProgress;
     const storyProgressPercent = typeof rawStoryProgress === 'string' && /^\d+(?:\.\d+)?$/.test(rawStoryProgress.trim())
@@ -1437,7 +1452,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{storyDisplayTitle}</h2>
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
-                        {!isStoryAuthor && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : signInFromActiveStoryTab()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
+                        {!isStoryAuthor && <button aria-label={currentUser ? "Report this book" : "Sign in to report this book"} onClick={() => currentUser ? setIsReportModalOpen(true) : signInFromActiveStoryTab()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">{currentUser ? 'Report' : 'Sign in to report'}</button>}
                         {canShareStory && <button className="ww-story-header-icon" aria-label="Share this book" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>}
@@ -1626,7 +1641,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         chapterSearchRef.current?.focus({ preventScroll: true });
                                     }}>Restore chapter search: <bdi dir="auto">“{pausedChapterSearch}”</bdi></button>}
                                 {chapterSearchPasteWarning && <p id="story-chapter-search-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
-                                <p className={chapterQuery ? 'mt-2 text-sm [overflow-wrap:anywhere]' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? <>No chapters match <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</> : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}{unknownChapterMatches > 0 && ` · ${unknownChapterMatches.toLocaleString()} with release status unavailable`}</p>
+                                {composingChapterSearch !== null && <p role="status" className="mt-2 text-sm">Finish typing to update the chapter results.</p>}
+                                <p className={chapterQuery ? 'mt-2 text-sm [overflow-wrap:anywhere]' : undefined} role={composingChapterSearch === null ? "status" : undefined}>{chapterQuery && (matchingChapters.length === 0 ? <>No chapters match <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</> : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}{unknownChapterMatches > 0 && ` · ${unknownChapterMatches.toLocaleString()} with release status unavailable`}</p>
                                 {chapterQuery && matchingChapters.length === 0 && <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                                     chapterSearchRef.current?.focus({ preventScroll: true });
                                     chapterSearchRef.current?.select();
