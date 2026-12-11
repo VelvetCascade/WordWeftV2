@@ -144,7 +144,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         }
     };
     const saveCheckpoint = async (checkpointLabel: string, reviewed = false) => {
-        if (!canModifyHistory || busy || isLoading || !checkpointLabel) return;
+        if (!canModifyHistory || busy || isLoading || listError || !checkpointLabel) return;
         setBusy('checkpoint'); setError(''); setCheckpointReviewError(''); setNotice('');
         try {
             const revision = await api.createChapterCheckpoint(bookId, chapterId, checkpointLabel, expectedRevision);
@@ -161,7 +161,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const checkpoint = (event: React.FormEvent) => {
         event.preventDefault();
         const checkpointLabel = label.trim();
-        if (!canModifyHistory || busy || isLoading || !checkpointLabel || checkpointNameTooLong || checkpointReview) return;
+        if (!canModifyHistory || busy || isLoading || listError || !checkpointLabel || checkpointNameTooLong || checkpointReview) return;
         if (revisions.length >= CHECKPOINT_HISTORY_LIMIT) {
             const oldest = revisions.at(-1)!;
             setCheckpointReviewError('');
@@ -197,11 +197,11 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 {canWithdrawRelease && <p>To make released chapters private, use the separate withdrawal option under Publication changes.</p>}
                 {error && <div className="ww-version-error" role="alert">{error}</div>}
                 {listError && <div className="ww-version-error">
-                    <p role="alert">{listError}</p>
+                    <p role="alert">{listError}{canModifyHistory && ' Load the recovery points before saving a new checkpoint.'}</p>
                     <button type="button" className="min-h-11 font-semibold underline disabled:opacity-50" disabled={!!busy || isLoading} onClick={retryVersions}>Retry loading versions</button>
                 </div>}
                 {!canModifyHistory && <p role="status">You can compare versions. Save this draft online to make a checkpoint or restore an earlier version.</p>}
-                <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input id="checkpoint-name" value={label} aria-invalid={checkpointNameTooLong || undefined} aria-describedby={checkpointNameTooLong ? "checkpoint-name-limit" : undefined} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button disabled={busy !== 'checkpoint' && (!canModifyHistory || !!busy || isLoading || !label.trim() || checkpointNameTooLong)} aria-disabled={busy === 'checkpoint' || undefined} aria-busy={busy === 'checkpoint' || undefined} className="aria-busy:cursor-wait aria-busy:opacity-70">{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div>{checkpointNameTooLong && <p id="checkpoint-name-limit" role="status">Your full checkpoint name is still here. Shorten the checkpoint name to {checkpointNameLimit} characters before saving.</p>}</form>
+                <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input id="checkpoint-name" value={label} aria-invalid={checkpointNameTooLong || undefined} aria-describedby={checkpointNameTooLong ? "checkpoint-name-limit" : undefined} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button disabled={busy !== 'checkpoint' && (!canModifyHistory || !!busy || isLoading || !!listError || !label.trim() || checkpointNameTooLong)} aria-disabled={busy === 'checkpoint' || undefined} aria-busy={busy === 'checkpoint' || undefined} className="aria-busy:cursor-wait aria-busy:opacity-70">{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div>{checkpointNameTooLong && <p id="checkpoint-name-limit" role="status">Your full checkpoint name is still here. Shorten the checkpoint name to {checkpointNameLimit} characters before saving.</p>}</form>
                 <small role="status">{notice}</small>
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3>{comparison.label || revisionReasonLabel(comparison.reason)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option key={revision.id} value={revision.id}>{revision.label || revisionReasonLabel(revision.reason)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
