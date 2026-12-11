@@ -133,6 +133,8 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const joinedDateLabel = user.joinDate && Number.isFinite(joinedAt.getTime())
         ? joinedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
         : null;
+    const joinedMonth = !joinedDateLabel ? null : joinedDateIsCalendarDate ? user.joinDate.slice(0, 7)
+        : `${String(joinedAt.getFullYear()).padStart(4, '0')}-${String(joinedAt.getMonth() + 1).padStart(2, '0')}`;
 
     useEffect(() => {
         let active = true;
@@ -168,7 +170,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                     <h1 dir="auto" className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{user.name}</h1>
                                     <p dir="auto" className="max-w-2xl whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext] text-lg leading-relaxed text-text-body dark:text-dark-text-body">{user.bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        {joinedDateLabel && <p>Joined {joinedDateLabel}</p>}
+                                        {joinedDateLabel && joinedMonth && <p>Joined <time dateTime={joinedMonth}>{joinedDateLabel}</time></p>}
                                         {profileLocation && <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">Based in <bdi dir="auto">{profileLocation}</bdi></p>}
                                         {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label} <span className="whitespace-nowrap text-xs">(new tab)</span></a>}
                                     </div>
