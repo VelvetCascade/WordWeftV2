@@ -369,6 +369,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const copyAttempt = useRef(0);
     const [nativeShareError, setNativeShareError] = useState(false);
     const nativeShareAttempt = useRef(0);
+    const nativeShareInFlight = useRef(false);
+    const [nativeSharePending, setNativeSharePending] = useState(false);
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
     const [cardStatus, setCardStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [cardAttempt, setCardAttempt] = useState(0);
@@ -393,8 +395,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         return () => { copyAttempt.current += 1; };
     }, [isOpen, publicUrl]);
     useEffect(() => {
-        if (isOpen) setNativeShareError(false);
-        return () => { nativeShareAttempt.current += 1; };
+        if (isOpen) { setNativeShareError(false); setNativeSharePending(false); }
+        return () => { nativeShareAttempt.current += 1; nativeShareInFlight.current = false; };
     }, [isOpen, publicUrl]);
 
     const shareTitle = `${author.name} on WordWeft`;
@@ -460,7 +462,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     };
 
     const handleNativeShare = async () => {
-        if (!navigator.share) return;
+        if (!navigator.share || nativeShareInFlight.current) return;
+        nativeShareInFlight.current = true;
+        setNativeSharePending(true);
         const attempt = ++nativeShareAttempt.current;
         setNativeShareError(false);
         try {
@@ -468,6 +472,11 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         } catch (failure) {
             if (attempt !== nativeShareAttempt.current || (failure instanceof Error && failure.name === 'AbortError')) return;
             setNativeShareError(true);
+        } finally {
+            if (attempt === nativeShareAttempt.current) {
+                nativeShareInFlight.current = false;
+                setNativeSharePending(false);
+            }
         }
     };
 
@@ -522,8 +531,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </div>
 
                             {typeof navigator !== 'undefined' && navigator.share && (
-                                <button onClick={handleNativeShare} className="w-full py-3.5 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-md flex items-center justify-center gap-2">
-                                    <ShareIcon className="w-5 h-5" /> Share via...
+                                <button onClick={handleNativeShare} aria-disabled={nativeSharePending || undefined} aria-busy={nativeSharePending || undefined} className="w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                                    <ShareIcon className="w-5 h-5" aria-hidden="true" /> {nativeSharePending ? 'Opening share options…' : 'Share via…'}
                                 </button>
                             )}
 
@@ -572,6 +581,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
                                 <canvas
                                     ref={canvasRef}
+                                    role={cardStatus === "ready" ? "img" : undefined}
+                                    aria-label={cardStatus === "ready" ? `Downloadable WordWeft portfolio card for ${author.name}` : undefined}
+                                    aria-hidden={cardStatus !== "ready" || undefined}
                                     className="w-full h-full object-contain"
                                     style={{ display: 'block' }}
                                 />
@@ -581,7 +593,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 ref={cardDownloadButton}
                                 onClick={handleDownloadCanvas}
                                 disabled={cardStatus !== 'ready'}
-                                className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
+                                className="mt-6 w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary disabled:opacity-50 flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 {cardStatus === 'loading' ? 'Preparing card…' : 'Download Card'}
                             </button>
