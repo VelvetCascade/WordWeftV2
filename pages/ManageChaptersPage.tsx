@@ -453,7 +453,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 const ConfirmDialog: React.FC<{
     isOpen: boolean;
     title: string;
-    message: string;
+    message: React.ReactNode;
     confirmLabel?: string;
     cancelLabel?: string;
     processingLabel?: string;
@@ -673,7 +673,7 @@ const chapterReads = (count: unknown) => isChapterMetric(count)
 const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, rowActionError?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, chapterCount: number }> = ({ chapter, bookId, index, isBusy = false, rowActionError, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, chapterCount }) => (
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
-            <span className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{index + 1}</span>
+            <span className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{(index + 1).toLocaleString()}</span>
             <div className="ww-manage-chapter-copy">
                 <a href={`/write/book/${bookId}/chapter/${chapter.id}/edit`}><h4 dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
@@ -689,12 +689,12 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : 'Private'}</span>
         <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index)}`}>
-            <button
-                onClick={() => window.location.hash = `/write/book/${bookId}/chapter/${chapter.id}/edit`}
+            <a
+                href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}/edit`}
                 className="flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-body dark:text-dark-text-body"
             >
-                <PencilIcon className="w-4 h-4" /> Edit
-            </button>
+                <PencilIcon className="w-4 h-4" aria-hidden="true" /> Edit
+            </a>
             <button
                 onClick={chapter.status === 'scheduled' ? onCancelSchedule : onPublishToggle}
                 disabled={isBusy}
@@ -1215,7 +1215,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{publishedChapterCount.toLocaleString()} of {book.chapters.length.toLocaleString()} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
                             onCompositionStart={event => {
                                 composingChapterSearch.current = true;
                                 setChapterSearchDraft(event.currentTarget.value);
@@ -1236,7 +1236,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
                         {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
-                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? `Private draft created: “${copiedChapter.title}”.` : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
+                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>Private draft created: “<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
                                 <ChapterListItem
@@ -1372,13 +1372,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <ConfirmDialog
                 isOpen={!!deleteChapterTarget}
                 title="Delete Chapter"
-                message={`Deleting “${deleteChapterTarget?.title}” permanently removes its manuscript and version history.${
+                message={<>Deleting “<bdi dir="auto">{deleteChapterTarget?.title}</bdi>” permanently removes its manuscript and version history.{
                     deleteChapterTarget?.readerHistory === 'live'
                         ? ' Readers will lose access to this chapter. Its comments and saved reading progress will also be removed.'
                         : deleteChapterTarget?.readerHistory === 'previous'
                             ? ' Any comments and saved reading progress from the previous release will also be removed.'
                             : ''
-                } This cannot be undone.`}
+                } This cannot be undone.</>}
                 confirmLabel="Delete chapter"
                 onConfirm={() => deleteChapterTarget && handleDeleteChapter(deleteChapterTarget.id)}
                 onCancel={() => { setDeleteChapterTarget(null); setDeleteChapterError(''); }}
