@@ -1535,8 +1535,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const searchable = book.chapters.length > 12;
         const normalize = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
         const query = searchable ? normalize(contentsQuery) : '';
-        const ordinal = query.match(/^(chapter\s+)?(\p{Decimal_Number}+)$/u);
-        const chapterNumber = ordinal ? Number(Array.from(ordinal[2], digit => {
+        const ordinal = query.match(/^(chapter\s+|#\s*)?(\p{Decimal_Number}+|\p{Decimal_Number}{1,3}(?:,\p{Decimal_Number}{3})+|\p{Decimal_Number}{1,2}(?:,\p{Decimal_Number}{2})+,\p{Decimal_Number}{3})$/u);
+        const chapterNumber = ordinal ? Number(Array.from(ordinal[2].replaceAll(',', ''), digit => {
             const point = digit.codePointAt(0)!;
             let first = point;
             while (/\p{Decimal_Number}/u.test(String.fromCodePoint(first - 1))) first -= 1;
