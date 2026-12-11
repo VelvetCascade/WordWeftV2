@@ -2267,6 +2267,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {/* Contextual Reader Onboarding */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? (
                 <ReaderDiscoveryCoach
+                    signedIn={!!currentUser}
                     hasFullChapterActions={chapterContent.access === "FULL"}
                     paused={isFocusMode}
                     hasMentions={chapter?.content?.includes('href="/author/') || chapter?.content?.includes('mention')}
