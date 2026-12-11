@@ -989,6 +989,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (typeof updates.title === 'string' && updatedBook.title?.trim() !== updates.title.trim()) {
             throw new Error('WordWeft didn’t confirm the new story title. Your edits are still here.');
         }
+        if (updates.readingStatus && updates.readingStatus !== (book?.readingStatus || 'Ongoing') && updatedBook.readingStatus !== updates.readingStatus) {
+            throw new Error('WordWeft didn’t confirm the new reading status. Your edits are still here.');
+        }
         onUserUpdate(updatedUser);
     };
 
