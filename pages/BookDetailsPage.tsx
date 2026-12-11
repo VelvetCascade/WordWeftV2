@@ -515,6 +515,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             (reviewsError ? reviewRetryButton : reviewRecoveryHeading).current?.focus();
         }
     }, [activeTab, bookId, reviewsError, reviewsLoading, storyViewerId]);
+    const [returnedChapterUnavailable, setReturnedChapterUnavailable] = useState(false);
+    useEffect(() => { setReturnedChapterUnavailable(false); }, [bookId, chapterSearch, storyViewerId]);
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
     const fullChapterListRef = useRef<HTMLDivElement>(null);
     const chapterRailRef = useRef<HTMLElement>(null);
@@ -527,9 +529,18 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         if (destination.origin !== 'rail' && activeTab !== 'Chapters') return;
         const originList = destination.origin === 'rail' ? chapterRailRef.current : fullChapterListRef.current;
         const target = originList?.querySelector<HTMLAnchorElement>(`a[data-chapter-read="${CSS.escape(destination.chapterId)}"]`);
-        if (!target) return;
+        if (!target && (destination.origin === 'rail' || !book)) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftChapterReturn: null });
+            if (!target) {
+                setReturnedChapterUnavailable(true);
+                if (document.activeElement === document.body) {
+                    const fallback = chapterSearchRef.current ?? chapterListHeadingRef.current;
+                    fallback?.focus({ preventScroll: true });
+                    fallback?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                }
+                return;
+            }
             if (!target.isConnected || document.activeElement !== document.body) return;
             target.focus({ preventScroll: true });
             const bounds = target.getBoundingClientRect();
@@ -538,7 +549,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             }
         });
         return () => cancelAnimationFrame(frame);
-    }, [activeTab, bookAccessKey, isLoading, loadedBookAccessKey, storyViewerId, bookId, chapterSearch]);
+    }, [activeTab, book, bookAccessKey, isLoading, loadedBookAccessKey, storyViewerId, bookId, chapterSearch]);
     const currentChapterLinkRef = useRef<HTMLAnchorElement>(null);
     const reviewEntryScrolled = useRef<string | null>(null);
     useEffect(() => {
@@ -1224,6 +1235,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
                             <h3 ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-32 font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>
+                            {returnedChapterUnavailable && <p role="status" className="mb-3 text-sm">That chapter is no longer available in this list.{showChapterFinder && chapterSearch ? ' Your search is still here.' : ''}</p>}
                             {showChapterFinder && <div className="mb-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-border">
                                 <label className="block text-sm font-semibold" htmlFor="story-chapter-search">Find a chapter</label>
                                 <div className="mt-2 flex flex-wrap items-center gap-2 max-[420px]:flex-col max-[420px]:items-stretch">
