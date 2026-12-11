@@ -365,7 +365,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     }, [isOpen, publicUrl]);
 
     const shareTitle = `${author.name} on WordWeft`;
-    const shareText = `Discover ${author.name}'s stories on WordWeft!`;
+    const shareText = publicCardBooks.length > 0
+        ? `Discover ${author.name}'s stories on WordWeft!`
+        : `View ${author.name}'s profile on WordWeft.`;
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -455,7 +457,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         if (!canvasRef.current || cardStatus !== 'ready') return;
         try {
             const link = document.createElement('a');
-            link.download = `wordweft-author-${author.name.replace(/\s+/g, '-').toLowerCase()}.png`;
+            const namePart = Array.from(author.name.normalize('NFKC')
+                .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]+/gu, ' ').trim().toLocaleLowerCase().replace(/\s+/gu, '-'))
+                .slice(0, 64).join('').replace(/^[.\-]+|[.\-]+$/g, '');
+            link.download = `wordweft-author-${namePart || 'profile'}.png`;
             const png = canvasRef.current.toDataURL('image/png');
             if (!png.startsWith('data:image/png;base64,') || png.length <= 'data:image/png;base64,'.length) throw new Error('No card image was exported');
             link.href = png;
@@ -504,12 +509,12 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </div>
 
                             {typeof navigator !== 'undefined' && navigator.share && (
-                                <button onClick={handleNativeShare} aria-disabled={nativeSharePending || undefined} aria-busy={nativeSharePending || undefined} className="w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                                <button type="button" onClick={handleNativeShare} aria-describedby={nativeShareError ? `${tabId}-native-share-error` : undefined} aria-disabled={nativeSharePending || undefined} aria-busy={nativeSharePending || undefined} className="w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                                     <ShareIcon className="w-5 h-5" aria-hidden="true" /> {nativeSharePending ? 'Opening share options…' : 'Share via…'}
                                 </button>
                             )}
 
-                            {nativeShareError && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
+                            {nativeShareError && <p id={`${tabId}-native-share-error`} role="alert" className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
 
                             <div className="ww-share-channels grid grid-cols-5 gap-3">
                                 <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></a>
@@ -571,13 +576,14 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             <button
                                 ref={cardDownloadButton}
                                 onClick={handleDownloadCanvas}
+                                aria-describedby={cardDownloadMessage ? `${tabId}-portfolio-download-result` : undefined}
                                 disabled={cardStatus !== 'ready'}
                                 className="mt-6 w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary disabled:opacity-50 flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 {cardStatus === 'loading' ? 'Preparing card…' : 'Download Card'}
                             </button>
-                            {cardDownloadMessage === 'requested' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
-                            {cardDownloadMessage === 'error' && <p className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. Try Download Card again.</p>}</>}
+                            {cardDownloadMessage === 'requested' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
+                            {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. Try Download Card again.</p>}</>}
                         </div>
                     )}
                 </div>
