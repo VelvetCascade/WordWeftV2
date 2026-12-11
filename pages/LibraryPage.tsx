@@ -78,11 +78,19 @@ const isUnavailableSavedDraft = (book: LibraryBook, viewerId: string) =>
 // can have a real reading place before that aggregate reaches 1%.
 const hasStartedReleasedChapter = (book: LibraryBook, progress?: BookProgress) =>
     book.chapters.some(chapter => chapter.status === 'published' && (progress?.chapters?.[chapter.id]?.progress ?? 0) > 0);
-const knownLibraryReadTime = (value: unknown) => {
+const knownLibraryTimestamp = (value: unknown): number => {
     if (typeof value !== 'string' || !value.trim()) return NaN;
-    const time = readingTimestamp(value);
-    return Number.isFinite(time) && time <= Date.now() + 60_000 ? time : NaN;
+    const raw = value.trim();
+    const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|T| )/.exec(raw)?.[0];
+    if (calendarDay) {
+        const midnight = new Date(`${calendarDay}T00:00:00Z`);
+        if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== calendarDay) return NaN;
+        if (raw === calendarDay) return midnight.getTime() <= Date.now() + 60_000 ? midnight.getTime() : NaN;
+    }
+    const parsed = readingTimestamp(raw.replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:\d{2})/, '$1T'));
+    return Number.isFinite(parsed) && parsed <= Date.now() + 60_000 ? parsed : NaN;
 };
+const knownLibraryReadTime = knownLibraryTimestamp;
 const knownLibraryProgress = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 const libraryPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
@@ -553,8 +561,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 if ((a === null) !== (b === null)) return a === null ? 1 : -1;
                 return (b ?? 0) - (a ?? 0);
             }
-            const leftAdded = new Date(left.addedDate ?? '').getTime();
-            const rightAdded = new Date(right.addedDate ?? '').getTime();
+            const leftAdded = knownLibraryTimestamp(left.addedDate);
+            const rightAdded = knownLibraryTimestamp(right.addedDate);
             const leftKnown = Number.isFinite(leftAdded);
             const rightKnown = Number.isFinite(rightAdded);
             if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
@@ -673,8 +681,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const rightKnown = Number.isFinite(rightRead);
         if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
         if (leftKnown && rightKnown) return rightRead - leftRead;
-        const leftAdded = Date.parse(left.addedDate);
-        const rightAdded = Date.parse(right.addedDate);
+        const leftAdded = knownLibraryTimestamp(left.addedDate);
+        const rightAdded = knownLibraryTimestamp(right.addedDate);
         const leftAddedKnown = Number.isFinite(leftAdded);
         const rightAddedKnown = Number.isFinite(rightAdded);
         if (leftAddedKnown !== rightAddedKnown) return rightAddedKnown ? 1 : -1;
@@ -683,6 +691,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const resumeProgress = resumeBook ? allProgress[resumeBook.id] : undefined;
     const resumeReadTime = knownLibraryReadTime(resumeProgress?.lastReadTimestamp);
     const resumeReadDate = Number.isFinite(resumeReadTime) ? new Date(resumeReadTime) : null;
+    const rawResumeReadDate = resumeProgress?.lastReadTimestamp;
+    const resumeDateOnly = typeof rawResumeReadDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawResumeReadDate.trim());
     const resumeOverall = knownLibraryProgress(resumeProgress?.overallProgress);
     const resumeIndex = resumeBook ? resumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
     const resumeChapter = resumeBook?.chapters[resumeIndex];
@@ -742,7 +752,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const pendingStoryTitle = libraryAction ? allBooks.find(book => book.id === libraryAction.bookId)?.title : undefined;
     const restartedBook = restartedBookId ? allBooks.find(book => book.id === restartedBookId) : undefined;
     const restartChapterIndex = restartedBook ? resumeChapterIndex(restartedBook.chapters) : null;
-    const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><span className="contents" aria-hidden="true"><ResilientImage src={resumeBook.coverUrl} alt="" fallbackLabel={libraryStoryTitle(resumeBook.title)} variant="cover" className="ww-library-resume-cover" /></span><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2 id="library-resume-story-title" dir="auto">{libraryStoryTitle(resumeBook.title)}</h2><p className="[overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(resumeBook.author?.name)}</bdi>{resumeChapter && <> · Chapter {(resumeIndex + 1).toLocaleString()}{resumeChapterTitle && <><br /><bdi id="library-resume-chapter-title" dir="auto">{resumeChapterTitle}</bdi></>}</>}</p>{resumeReadDate && <p className="text-sm text-text-body dark:text-dark-text-body">Last read <time dateTime={resumeReadDate.toISOString()}>{resumeReadDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time></p>}<div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{resumeOverall === null ? 'Overall progress unavailable' : libraryProgressLabel(resumeOverall)}</strong></div>{resumeOverall !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={resumeOverall} aria-valuetext={libraryProgressLabel(resumeOverall)}><span style={{ width: `${resumeOverall}%` }} /></div>}<p>{completedChapterCount(resumeBook.chapters, resumeProgress).toLocaleString()} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished{resumeChapter ? rawResumeChapterProgress !== undefined && resumeChapterProgress === null ? ' · Chapter progress unavailable' : resumeChapterProgress !== null && resumeChapterProgress > 0 ? ` · ${libraryProgressLabel(resumeChapterProgress).toLowerCase()} through your current chapter` : ' · Your next chapter' : ''}{resumeProgress?.syncError ? ' · Your reading place hasn’t synced yet.' : resumeProgress?.pendingSync ? ' · Syncing your reading place…' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><a ref={resumeLink} aria-describedby={resumeChapterTitle ? "library-resume-story-title library-resume-chapter-title" : "library-resume-story-title"} className="ww-library-resume-open" href={libraryStoryHref(resumeBook, resumeProgress)} onClick={event => openLibraryStory(event, () => openBook(resumeBook))}>Continue{resumeChapter ? ` chapter ${(resumeIndex + 1).toLocaleString()}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></a><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${libraryStoryTitle(resumeBook.title)}`} title="Restart reading progress" onClick={() => openLibraryAction('restart', resumeBook.id)}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${libraryStoryTitle(resumeBook.title)} from library`} title="Remove story from library" onClick={() => openLibraryAction('remove', resumeBook.id)}>Remove</button></div></div></section> : null;
+    const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><span className="contents" aria-hidden="true"><ResilientImage src={resumeBook.coverUrl} alt="" fallbackLabel={libraryStoryTitle(resumeBook.title)} variant="cover" className="ww-library-resume-cover" /></span><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2 id="library-resume-story-title" dir="auto">{libraryStoryTitle(resumeBook.title)}</h2><p className="[overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(resumeBook.author?.name)}</bdi>{resumeChapter && <> · Chapter {(resumeIndex + 1).toLocaleString()}{resumeChapterTitle && <><br /><bdi id="library-resume-chapter-title" dir="auto">{resumeChapterTitle}</bdi></>}</>}</p>{resumeReadDate && <p className="text-sm text-text-body dark:text-dark-text-body">Last read <time dateTime={resumeDateOnly ? resumeReadDate.toISOString().slice(0, 10) : resumeReadDate.toISOString()}>{resumeReadDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", ...(resumeDateOnly ? { timeZone: "UTC" } : {}) })}</time></p>}<div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{resumeOverall === null ? 'Overall progress unavailable' : libraryProgressLabel(resumeOverall)}</strong></div>{resumeOverall !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={resumeOverall} aria-valuetext={libraryProgressLabel(resumeOverall)}><span style={{ width: `${resumeOverall}%` }} /></div>}<p>{completedChapterCount(resumeBook.chapters, resumeProgress).toLocaleString()} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished{resumeChapter ? rawResumeChapterProgress !== undefined && resumeChapterProgress === null ? ' · Chapter progress unavailable' : resumeChapterProgress !== null && resumeChapterProgress > 0 ? ` · ${libraryProgressLabel(resumeChapterProgress).toLowerCase()} through your current chapter` : ' · Your next chapter' : ''}{resumeProgress?.syncError ? ' · Your reading place hasn’t synced yet.' : resumeProgress?.pendingSync ? ' · Syncing your reading place…' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><a ref={resumeLink} aria-describedby={resumeChapterTitle ? "library-resume-story-title library-resume-chapter-title" : "library-resume-story-title"} className="ww-library-resume-open" href={libraryStoryHref(resumeBook, resumeProgress)} onClick={event => openLibraryStory(event, () => openBook(resumeBook))}>Continue{resumeChapter ? ` chapter ${(resumeIndex + 1).toLocaleString()}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></a><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${libraryStoryTitle(resumeBook.title)}`} title="Restart reading progress" onClick={() => openLibraryAction('restart', resumeBook.id)}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${libraryStoryTitle(resumeBook.title)} from library`} title="Remove story from library" onClick={() => openLibraryAction('remove', resumeBook.id)}>Remove</button></div></div></section> : null;
 
     return (
         <div className="ww-reading-library-page ww-library-v2">
