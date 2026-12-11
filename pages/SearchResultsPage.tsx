@@ -504,7 +504,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
                                     {emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.
                                 </p>
-                                <div className="ww-search-recovery">{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                <div className="ww-search-recovery">{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search <bdi dir="auto">“{word}”</bdi></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 
@@ -551,6 +551,15 @@ function bookSearchExcerpt(book: SearchBookResult, query: string): string {
     return fallback;
 }
 
+function highlightBookSearchMatch(value: string, query: string) {
+    const term = query.trim();
+    if (term.length < 2 || term.length > 90) return value;
+    const parts = value.split(new RegExp(`(${term.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&')})`, 'giu'));
+    return parts.map((part, index) => index % 2
+        ? <mark key={index} className="rounded-sm bg-accent/15 text-inherit">{part}</mark>
+        : <React.Fragment key={index}>{part}</React.Fragment>);
+}
+
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
     const excerpt = bookSearchExcerpt(book, query);
     const authorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
@@ -574,7 +583,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             </div>
         </div>
         <div className="search-book-card-info">
-            <h3 dir="auto" className="search-book-card-title text-start">{book.title}</h3>
+            <h3 dir="auto" className="search-book-card-title text-start">{highlightBookSearchMatch(book.title, query)}</h3>
             {book.author && (
                 <p className="search-book-card-author [overflow-wrap:anywhere]">
                     {authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'}
@@ -602,7 +611,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                     ))}
                 </div>
             )}
-            {excerpt && <p dir="auto" className="search-book-card-summary text-start">{excerpt}</p>}
+            {excerpt && <p dir="auto" className="search-book-card-summary text-start">{highlightBookSearchMatch(excerpt, query)}</p>}
         </div>
     </a>;
 };
