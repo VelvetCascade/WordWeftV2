@@ -28,7 +28,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             <h2 id={headingId}>
                 {locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}
             </h2>
-            <p id={`${headingId}-chapter`} className="[overflow-wrap:anywhere]">Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>
+            <p id={`${headingId}-chapter`} className="[overflow-wrap:anywhere]">In <bdi dir="auto">{bookTitle}</bdi> · Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>
             <p>
                 {locked
                     ? <>Continue <bdi dir="auto" className="[overflow-wrap:anywhere]">{bookTitle}</bdi> by signing in. Your place in the story will be kept for you.</>
