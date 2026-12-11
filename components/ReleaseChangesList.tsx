@@ -1,20 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/client';
 import { ChapterDiff } from './ChapterDiff';
+import { isReadableChapterSnapshot } from '../utils/chapterComparison';
 import { publicationStatusLabel } from '../utils/publishing';
-
-const readableSnapshot = (value: unknown): value is api.ChapterComparisonResult['draft'] => {
-    if (!value || typeof value !== 'object') return false;
-    const snapshot = value as Partial<api.ChapterComparisonResult['draft']>;
-    return typeof snapshot.title === 'string' && typeof snapshot.content === 'string'
-        && (snapshot.contentWarnings == null || (Array.isArray(snapshot.contentWarnings) && snapshot.contentWarnings.every(warning => typeof warning === 'string')))
-        && (snapshot.disclaimerNote == null || typeof snapshot.disclaimerNote === 'string');
-};
 
 function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePublishedUpdates, chapter, disabled, initiallyOpen, onStale }: {
     bookId: string; releaseChapterId: string; reviewToken: string; includePublishedUpdates: boolean;
     chapter: api.PublicationImpact['chapters'][number]; disabled: boolean; initiallyOpen: boolean; onStale: (message: string) => void;
 }) {
+    const changeType = chapter.changeType || (chapter.status === 'published' ? 'UPDATE' : 'NEW');
     const [open, setOpen] = useState(initiallyOpen);
     const [comparison, setComparison] = useState<api.ChapterComparisonResult | null>(null);
     const [loading, setLoading] = useState(false);
@@ -39,8 +33,11 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
         api.getChapterComparison(bookId, chapter.id, { releaseChapterId, reviewToken, includePublishedUpdates })
             .then(result => {
                 if (!active) return;
-                if (!result || !readableSnapshot(result.draft) || (result.baseline !== null && !readableSnapshot(result.baseline))) {
+                if (!result || !isReadableChapterSnapshot(result.draft) || (result.baseline !== null && !isReadableChapterSnapshot(result.baseline))) {
                     throw new Error('WordWeft couldn’t read this chapter comparison. Retry before approving the release.');
+                }
+                if (changeType === 'UPDATE' && result.baseline === null) {
+                    throw new Error('The previous version is missing. Retry the comparison before approving this update.');
                 }
                 setComparison(result);
             })
@@ -51,8 +48,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
                 else setError(message);
             }).finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
-    }, [open, comparison, attempt, bookId, chapter.id, releaseChapterId, reviewToken, includePublishedUpdates]);
-    const changeType = chapter.changeType || (chapter.status === 'published' ? 'UPDATE' : 'NEW');
+    }, [open, comparison, attempt, bookId, chapter.id, changeType, releaseChapterId, reviewToken, includePublishedUpdates]);
     return <li className={chapter.contentWarnings.some(warning => ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(warning)) ? 'is-mature' : chapter.contentWarnings.length ? 'has-warnings' : ''}>
         <strong id={`${reviewId}-chapter`}>Chapter {chapter.number.toLocaleString()}: <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
         <span>{changeType === 'NEW' ? 'New release' : changeType === 'UPDATE' ? 'Publish updated version' : 'Published · No changes'} · {chapter.wordCount.toLocaleString()} {chapter.wordCount === 1 ? "word" : "words"}</span>
@@ -61,7 +57,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
         {chapter.scheduledAt && <span>{publicationStatusLabel(chapter)}. This schedule will be replaced by publication now.</span>}
         {!chapter.complete && <span role="alert">Add a title and content before publishing this chapter.</span>}
         <button type="button" className="ww-release-comparison-button" disabled={disabled} ref={toggleButton} aria-expanded={open} aria-describedby={`${reviewId}-chapter`} aria-controls={open ? `${reviewId}-content` : undefined} onClick={() => setOpen(value => !value)}>{changeType !== 'UPDATE' ? (open ? 'Hide chapter content' : 'Review chapter content') : (open ? 'Hide differences' : 'Review differences')}</button>
-        {open && <div id={`${reviewId}-content`}>{loading && <p role="status">Loading chapter differences…</p>}{error && <><p id={`${reviewId}-error`} role="alert" className="[overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby={`${reviewId}-chapter ${reviewId}-error`} className="ww-release-comparison-button" disabled={disabled} ref={retryButton} onClick={event => {
+        {open && <div id={`${reviewId}-content`}>{loading && <p role="status">{changeType === 'UPDATE' ? 'Loading chapter differences…' : 'Loading chapter content…'}</p>}{error && <><p id={`${reviewId}-error`} role="alert" className="[overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby={`${reviewId}-chapter ${reviewId}-error`} className="ww-release-comparison-button" disabled={disabled} ref={retryButton} onClick={event => {
                 keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
                 if (keyboardRetry.current) toggleButton.current?.focus({ preventScroll: true });
                 setLoading(true);
