@@ -502,9 +502,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 </svg>
                                 <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">No {emptyLabel} found</h3>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
-                                    {emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong>"{query}"</strong>. Try different keywords, check your spelling, or broaden your search.
+                                    {emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.
                                 </p>
-                                <div className="ww-search-recovery">{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                <div className="ww-search-recovery">{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 
@@ -533,7 +533,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
 function bookSearchExcerpt(book: SearchBookResult, query: string): string {
     const summary = book.summary || '';
-    const fallback = summary.length > 120 ? summary.slice(0, 120) + '…' : summary;
+    const fallback = readerPassageExcerpt(summary, 120);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
     const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
@@ -545,20 +545,21 @@ function bookSearchExcerpt(book: SearchBookResult, query: string): string {
         const match = literal.exec(text);
         if (!match) continue;
         const start = Math.max(0, match.index - 26);
-        const end = Math.min(text.length, start + 120);
-        return `${start ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+        const safeStart = /[\uDC00-\uDFFF]/.test(text.charAt(start)) ? start - 1 : start;
+        return `${safeStart ? '…' : ''}${readerPassageExcerpt(text.slice(safeStart).trimStart(), 120)}`;
     }
     return fallback;
 }
 
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
     const excerpt = bookSearchExcerpt(book, query);
+    const authorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
     return <a
         href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
         data-search-book-result={book.id}
         style={{ animationDelay: `${Math.min(index * 60, 180)}ms` }}
-        aria-label={`Open ${book.title}${book.author ? ` by ${book.author.name}` : ''}`}
+        aria-label={`Open ${book.title}${authorName ? ` by ${authorName}` : ''}`}
     >
         <div className="search-book-card-cover-wrapper">
             <ResilientImage
@@ -576,7 +577,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             <h3 dir="auto" className="search-book-card-title text-start">{book.title}</h3>
             {book.author && (
                 <p className="search-book-card-author [overflow-wrap:anywhere]">
-                    by <bdi dir="auto">{book.author.name}</bdi>
+                    {authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'}
                 </p>
             )}
             <div className="search-book-card-meta">
