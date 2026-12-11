@@ -3,6 +3,14 @@ import { htmlToDOM, type DOMNode } from 'html-react-parser';
 export interface ChapterSnapshot {
     title: string; content: string; contentWarnings?: readonly string[]; disclaimerNote?: string | null;
 }
+export const isReadableChapterSnapshot = (value: unknown): value is ChapterSnapshot => {
+    if (!value || typeof value !== 'object') return false;
+    const snapshot = value as Partial<ChapterSnapshot>;
+    return typeof snapshot.title === 'string' && typeof snapshot.content === 'string'
+        && (snapshot.contentWarnings == null || (Array.isArray(snapshot.contentWarnings) && snapshot.contentWarnings.every(warning => typeof warning === 'string')))
+        && (snapshot.disclaimerNote == null || typeof snapshot.disclaimerNote === 'string');
+};
+
 export interface ManuscriptLine { text: string; signature: string; annotations: string[] }
 export interface DiffRow { kind: 'equal' | 'delete' | 'add'; line: ManuscriptLine; before?: number; after?: number }
 export interface WordChange { text: string; changed: boolean }
