@@ -35,7 +35,7 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
         if (!open) return;
         const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) close(); };
         const keyboard = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !root.current?.contains(document.activeElement)) return;
+            if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !root.current?.contains(document.activeElement)) return;
             if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
             if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
             const items = Array.from(content.current?.querySelectorAll<HTMLElement>('a[href],button:not(:disabled)') || []);
@@ -55,11 +55,15 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) close();
     }}>
         <summary ref={trigger} aria-label={label} aria-expanded={open} onKeyDown={event => {
-            if (!open && event.key === 'ArrowDown' && !event.defaultPrevented && !event.nativeEvent.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                 event.preventDefault();
                 if (root.current) root.current.open = true;
                 setOpen(true);
-                requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('a[href],button:not(:disabled)')?.focus());
+                const fromEnd = event.key === 'ArrowUp';
+                requestAnimationFrame(() => {
+                    const actions = content.current?.querySelectorAll<HTMLElement>('a[href],button:not(:disabled)');
+                    if (actions?.length) actions[fromEnd ? actions.length - 1 : 0]?.focus();
+                });
             }
         }}><MoreHorizontal size={21} /></summary>
         <div ref={content} className={contentClassName} data-placement={placement} style={{ maxHeight }} onClickCapture={event => {
