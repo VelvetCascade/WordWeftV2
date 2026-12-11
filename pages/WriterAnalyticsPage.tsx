@@ -49,11 +49,18 @@ const hasStoryList = (stories: unknown): stories is WriterStoryAnalytics[] =>
 const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) => {
     const region = React.useRef<HTMLDivElement>(null);
     const [hasOverflow, setHasOverflow] = useState(false);
+    const [atLastColumns, setAtLastColumns] = useState(false);
+    const syncScrollEnd = (element: HTMLElement) =>
+        setAtLastColumns(element.scrollWidth > element.clientWidth + 1
+            && element.scrollWidth - element.clientWidth - element.scrollLeft < 2);
     useEffect(() => {
         const element = region.current;
         const table = element?.querySelector('table');
         if (!element || !table) return;
-        const measure = () => setHasOverflow(element.scrollWidth > element.clientWidth + 1);
+        const measure = () => {
+            setHasOverflow(element.scrollWidth > element.clientWidth + 1);
+            syncScrollEnd(element);
+        };
         measure();
         if (typeof ResizeObserver === 'undefined') {
             window.addEventListener('resize', measure);
@@ -65,8 +72,18 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
         return () => observer.disconnect();
     }, []);
     return <>
-        {hasOverflow && <p id="ww-funnel-scroll-hint" className="mb-2 text-xs text-text-body dark:text-dark-text-body">Scroll sideways to see more columns.</p>}
-        <div ref={region} className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={0}>
+        {hasOverflow && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p id="ww-funnel-scroll-hint" className="text-xs text-text-body dark:text-dark-text-body">Scroll sideways to see more columns.</p>
+            <button type="button" aria-controls="ww-funnel-scroll-region" className="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-dark-border" onClick={() => {
+                const element = region.current;
+                if (!element) return;
+                element.scrollTo({
+                    left: atLastColumns ? 0 : element.scrollWidth,
+                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                });
+            }}>{atLastColumns ? 'Back to first columns' : 'Show last columns'}</button>
+        </div>}
+        <div id="ww-funnel-scroll-region" ref={region} onScroll={event => syncScrollEnd(event.currentTarget)} className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={0}>
             {children}
         </div>
     </>;
