@@ -135,7 +135,9 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     }
   }, []);
 
+  const [missingReturnQuery, setMissingReturnQuery] = useState<string | null>(null);
   const updateQuery = (val: string) => {
+    setMissingReturnQuery(null);
     setPasteTooLong(false);
     setPartialRetry('idle');
     requestGateRef.current.invalidate();
@@ -219,7 +221,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     const index = saved.kind === 'book'
       ? books.findIndex(book => book.id === saved.id)
       : authors.findIndex(author => author.id === saved.id);
-    if (index < 0) return;
+    if (index < 0) { setMissingReturnQuery(query); return; }
     const absoluteIndex = saved.kind === 'book' ? index : index + books.length;
     if (saved.fromLink) {
       const link = suggestionsRef.current?.querySelectorAll<HTMLAnchorElement>('.hero-search-item')[absoluteIndex];
@@ -349,7 +351,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                 setQueryDraft(event.currentTarget.value);
               }}
               onCompositionEnd={event => {
-                if (!composingQuery.current) return;
+                if (!composingQuery.current) { event.currentTarget.value = query; return; }
                 composingQuery.current = false;
                 setQueryDraft(null);
                 updateQuery(event.currentTarget.value);
@@ -357,6 +359,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               onChange={event => {
                 setIsFocused(true);
                 if (composingQuery.current) setQueryDraft(event.currentTarget.value);
+                else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query;
                 else updateQuery(event.currentTarget.value);
               }}
               onFocus={() => {
@@ -400,6 +403,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
 
               <p role="status" aria-atomic="true" className={selectedResult ? "my-2 px-3 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedResult ? <>{(selectedIndex + 1).toLocaleString()} of {totalResults.toLocaleString()} · {selectedResult.kind}: <bdi>{selectedResult.name}</bdi></>
                   : totalResults ? countLabel(totalResults, 'quick suggestion') + ' available' : ''}</p>
+
+              {missingReturnQuery === query && <p role="status" className="my-2 px-3 text-sm [overflow-wrap:anywhere]">The suggestion you opened isn’t in these results. Your search is still here.</p>}
 
               {/* Books */}
               {hasCurrentResults && books.length > 0 && (
