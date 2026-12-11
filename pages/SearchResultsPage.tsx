@@ -665,16 +665,27 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
 // ─── Book Result Card ─────────────────────────────────────────
 
+function decodeSearchText(raw: string): string {
+    const decoder = document.createElement('textarea');
+    decoder.innerHTML = raw.replace(/</g, '&lt;');
+    return decoder.value;
+}
+
+function searchExcerptText(raw: string): string {
+    const text = raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ');
+    return decodeSearchText(text).replace(/\s+/g, ' ').trim();
+}
+
 function bookSearchExcerpt(book: SearchBookResult, query: string): string {
-    const summary = [book.summary, book.description].find(value => typeof value === 'string' && plainText(value).trim()) || '';
-    const fallback = readerPassageExcerpt(plainText(summary), 120);
+    const summary = [book.summary, book.description].find(value => typeof value === 'string' && searchExcerptText(value)) || '';
+    const fallback = readerPassageExcerpt(searchExcerptText(summary), 120);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
     // Prefer a regular excerpt when the visible card already explains the match.
     if ([book.title, ...(book.genres ?? []).slice(0, 3), fallback].some(text => searchMatchRanges(text, term).length)) return fallback;
     for (const value of [book.summary, book.description]) {
         if (typeof value !== 'string') continue;
-        const text = plainText(value);
+        const text = searchExcerptText(value);
         const [match] = searchMatchRanges(text, term);
         if (!match) continue;
         const start = Math.max(0, match.start - 26);
@@ -690,8 +701,8 @@ const highlightSegments = typeof Intl.Segmenter === "function" ? new Intl.Segmen
 function searchMatchRanges(value: string, query: string): Array<{ start: number; end: number }> {
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return [];
-    const fold = (text: string) => text.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
-        .normalize('NFC').toLocaleLowerCase().replace(/ς/gu, 'σ');
+    const fold = (text: string) => text.normalize('NFKC').normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+        .normalize('NFC').toLocaleLowerCase().replace(/ς/gu, 'σ').replace(/[‘’]/gu, "'").replace(/[‐‑]/gu, '-');
     const needle = fold(term);
     if (!needle) return [];
     const offsets: Array<{ start: number; end: number }> = [];
@@ -737,6 +748,7 @@ function highlightBookSearchMatch(value: string, query: string) {
 
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
     const excerpt = bookSearchExcerpt(book, query);
+    const title = /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(book.title) ? decodeSearchText(book.title) : book.title;
     const authorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
     const seenGenres = new Set<string>();
     const displayGenres = (book.genres ?? []).flatMap(genre => {
@@ -753,14 +765,14 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
         className="search-book-card"
         data-search-book-result={book.id}
         style={{ animationDelay: `${Math.min(index * 60, 180)}ms` }}
-        aria-label={`Open ${book.title}${authorName ? ` by ${authorName}` : ''}`}
+        aria-label={`Open ${title}${authorName ? ` by ${authorName}` : ''}`}
     >
         <div className="search-book-card-cover-wrapper">
             <ResilientImage
                 src={book.coverUrl}
                 alt=""
                 aria-hidden="true"
-                fallbackLabel={book.title}
+                fallbackLabel={title}
                 variant="cover"
                 className="search-book-card-cover"
             />
@@ -769,12 +781,10 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             </div>
         </div>
         <div className="search-book-card-info">
-            <h3 dir="auto" className="search-book-card-title text-start">{highlightBookSearchMatch(book.title, query)}</h3>
-            {book.author && (
-                <p className="search-book-card-author [overflow-wrap:anywhere]">
-                    {authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'}
-                </p>
-            )}
+            <h3 dir="auto" className="search-book-card-title text-start">{highlightBookSearchMatch(title, query)}</h3>
+            <p className="search-book-card-author [overflow-wrap:anywhere]">
+                {authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'}
+            </p>
             <div className="search-book-card-meta">
                 {Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && (
                     <span className="search-book-card-rating">
@@ -829,6 +839,8 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         if (!genres.has(key)) genres.set(key, genre);
     }
     const bioExcerpt = authorSearchExcerpt(author, query);
+    const rawFollowers: unknown = author.followersCount;
+    const followers = typeof rawFollowers === 'string' && /^\d+$/.test(rawFollowers.trim()) ? Number(rawFollowers) : rawFollowers;
     return <a
         href={`/author/${encodeURIComponent(author.id)}`}
         data-search-author-result={author.id}
@@ -852,8 +864,8 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
                 </p>
             )}
             <div className="search-author-card-stats">
-                {Number.isSafeInteger(author.followersCount) && author.followersCount >= 0
-                    ? <span className="search-author-card-followers">{countLabel(author.followersCount, 'follower')}</span>
+                {typeof followers === 'number' && Number.isSafeInteger(followers) && followers >= 0
+                    ? <span className="search-author-card-followers">{countLabel(followers, 'follower')}</span>
                     : <span className="search-author-card-followers">Follower count unavailable</span>}
                 {genres.size > 0 && (
                     <span className="search-author-card-genres">
