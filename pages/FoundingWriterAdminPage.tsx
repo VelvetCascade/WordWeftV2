@@ -18,8 +18,8 @@ const completionLabels: Record<FoundingWriterApplication['expectedCompletionPeri
 };
 
 const safeDate = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  const date = typeof value === "string" && value.trim() ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? date : null;
 };
 
 const chapterTotalLabel = (total: unknown) => typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total.toLocaleString() : "Not available";
@@ -97,12 +97,13 @@ const ReviewCard: React.FC<{
     }
   };
 
+  const submittedAt = safeDate(application.createdAt);
   return (
     <details className="fw-admin-card">
       <summary>
         <div>
-          <span className="fw-eyebrow">{application.genre} · submitted {safeDate(application.createdAt)}</span>
-          <h2 dir="auto" className="[overflow-wrap:anywhere]">{application.storyTitle}</h2>
+          <span className="fw-eyebrow">{application.genre} · {submittedAt ? <>Submitted <time dateTime={submittedAt.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(submittedAt)}</time></> : "Submission date unavailable"}</span>
+          <h2 id={`${reviewNotesId}-story`} dir="auto" className="[overflow-wrap:anywhere]">{application.storyTitle}</h2>
           <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null} · <bdi dir="ltr">{application.email}</bdi></p>
         </div>
         <span className={`fw-admin-status ${application.status.toLowerCase()}`}>{statusLabels[application.status]}</span>
@@ -110,7 +111,7 @@ const ReviewCard: React.FC<{
       </summary>
       <div className="fw-admin-body">
         <dl className="fw-admin-details">
-          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p>{application.chapterFileName} · {chapterFileSizeLabel(application.chapterFileSize)}</p><button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p id={`${reviewNotesId}-file`}><bdi dir="auto">{application.chapterFileName}</bdi> · {chapterFileSizeLabel(application.chapterFileSize)}</p><button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} aria-describedby={`${reviewNotesId}-file`} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
           <div className="fw-admin-detail"><dt>Applicant</dt><dd>{application.fullName}</dd></div>
           <div className="fw-admin-detail"><dt>Pen name</dt><dd>{application.penName || 'Not provided'}</dd></div>
           <div className="fw-admin-detail"><dt>Country</dt><dd>{application.country}</dd></div>
@@ -127,7 +128,7 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Pasted writing sample</dt><dd>{application.pastedWritingSample || 'Not provided'}</dd></div>
         </dl>
         <div className="fw-admin-review">
-          <label className="fw-field">Application status<select disabled={saving} value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label className="fw-field">Application status<select aria-describedby={`${reviewNotesId}-story`} disabled={saving} value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
           <label className="fw-field">Admin notes <small>Private</small><textarea dir="auto" className="[unicode-bidi:plaintext]" readOnly={saving} maxLength={reviewNotesLimit} value={notes}
               aria-describedby={notesPasteWarning ? `${reviewNotesId}-count ${reviewNotesId}-paste` : `${reviewNotesId}-count`}
               onChange={event => { setNotes(event.target.value); setNotesPasteWarning(false); }}
@@ -142,7 +143,7 @@ const ReviewCard: React.FC<{
               }} /></label>
           <p id={`${reviewNotesId}-count`} className="text-xs">{notes.length.toLocaleString()} of {reviewNotesLimit.toLocaleString()} characters</p>
           {notesPasteWarning && <p id={`${reviewNotesId}-paste`} role="status" className="text-sm text-danger dark:text-red-300">Nothing was pasted. Shorten the text or make room in your notes first.</p>}
-          <button className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
+          <button className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story`} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
         {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
         {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
@@ -161,10 +162,12 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
     else dirtyReviews.current.delete(id);
   }, []);
   const [applications, setApplications] = useState<FoundingWriterApplication[]>([]);
+  const [partialApplications, setPartialApplications] = useState(false);
   const [loadedFilter, setLoadedFilter] = useState<typeof filter | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const refreshPending = useRef(false);
   const [movedReview, setMovedReview] = useState<Pick<FoundingWriterApplication, 'storyTitle' | 'status'> | null>(null);
   const applyFilter = (value: typeof filter) => {
     setFilter(value);
@@ -192,8 +195,18 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
     let active = true;
     setLoading(true);
     setError('');
+    setPartialApplications(false);
     getFoundingWriterApplications(filter === 'ALL' ? undefined : filter)
-      .then(result => { if (active) { setApplications(result); setLoadedFilter(filter); } })
+      .then(result => {
+        if (!active) return;
+        if (!Array.isArray(result)) throw new Error('The application list was incomplete.');
+        const usable = result.filter(entry => entry && typeof entry.id === 'string' && entry.id.trim() &&
+          typeof entry.status === 'string' && Object.prototype.hasOwnProperty.call(statusLabels, entry.status));
+        if (result.length && !usable.length) throw new Error('The application list was incomplete.');
+        setPartialApplications(usable.length < result.length);
+        setApplications(usable);
+        setLoadedFilter(filter);
+      })
       .catch(reason => {
         if (!active) return;
         if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403)) {
@@ -202,7 +215,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         }
         setError('The application list could not be loaded. Please try again.');
       })
-      .finally(() => { if (active) setLoading(false); });
+      .finally(() => { if (active) { refreshPending.current = false; setLoading(false); } });
     return () => { active = false; };
   }, [filter, isAdmin, reload]);
 
@@ -215,7 +228,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
       <div className="fw-shell">
         <header className="fw-admin-header">
           <div><p className="fw-eyebrow">WordWeft administration</p><h1>Founding Writer applications</h1><p>Review each story proposal, keep private notes and move the application to Pending, Accepted or Rejected.</p></div>
-          <button className="fw-secondary-button" type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Refresh</button>
+          <button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={() => { if (loading || refreshPending.current) return; refreshPending.current = true; setReload(value => value + 1); }}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
         </header>
         <nav className="fw-admin-filters" aria-label="Filter applications by status">
           {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
@@ -226,6 +239,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         </div>}
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
         {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button className="fw-secondary-button" type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
+        {!loading && !error && partialApplications && <p role="status">Some incomplete applications couldn’t be shown. You can refresh to try again.</p>}
         {!loading && !error && loadedFilter === filter && applications.length > 0 && <p role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
         {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2>No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
         {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
