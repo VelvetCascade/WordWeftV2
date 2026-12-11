@@ -247,11 +247,12 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 <header className="ww-reading-preview-toolbar">
                     <div className="ww-reading-preview-heading"><BookOpenText size={22} aria-hidden="true" /><div><strong>Reader preview</strong><p>See your chapter as readers will.</p></div></div>
                     <div className="ww-reading-preview-options">
-                        <label>Viewport<select value={viewport} onChange={event => changeViewport(event.target.value as 'desktop' | 'phone')}><option value="desktop">Desktop</option><option value="phone">Phone</option></select></label>
-                        <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as 'light' | 'sepia' | 'dark')}><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select></label>
+                        <label>Viewport<select aria-describedby="editor-preview-only-help" value={viewport} onChange={event => changeViewport(event.target.value as 'desktop' | 'phone')}><option value="desktop">Desktop</option><option value="phone">Phone</option></select></label>
+                        <label>Appearance<select aria-describedby="editor-preview-only-help" value={theme} onChange={event => setTheme(event.target.value as 'light' | 'sepia' | 'dark')}><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select></label>
                     </div>
                     <button type="button" onClick={onClose} aria-label="Close reader preview" className="ww-reading-preview-close"><X size={20} aria-hidden="true" /></button>
                 </header>
+                <p id="editor-preview-only-help" className="shrink-0 px-4 py-2 text-sm text-text-body dark:text-dark-text-body">Viewport and appearance change this preview only.</p>
                 {previewAnchorMissing && <p role="status" className="shrink-0 border-b border-border bg-background px-4 py-2 text-sm text-text-body dark:border-dark-border dark:bg-dark-background dark:text-dark-text-body">This link points to a spot that isn’t in this preview.</p>}
                 <div className="ww-reading-preview-stage">
                     <div role="region" aria-label="Chapter preview" tabIndex={0} className={`ww-reading-preview-canvas reader-experience reader-v2 reader-theme-${theme} ww-reading-preview-${viewport}`} data-preview-viewport={viewport} data-preview-theme={theme}>
@@ -264,9 +265,9 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                             {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
                                 <p className="font-semibold">Reader notice preview</p>
                                 <p className="mt-1">This is a preview of the notice readers can see before continuing.</p>
-                                {notice.rating && <p className="mt-2 font-semibold">Age rating: {notice.rating}</p>}
+                                {notice.rating && <p className="mt-2 font-semibold">Age rating: {releaseRatingLabel(notice.rating)}</p>}
                                 {notice.warnings.length > 0 && <p className="mt-2 font-semibold">{notice.warnings.map(warningLabel).join(' · ')}</p>}
-                                {notice.note && <p className="mt-2 whitespace-pre-wrap break-words">{notice.note}</p>}
+                                {notice.note && <p dir="auto" className="mt-2 text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{notice.note}</p>}
                             </section>}
                             <div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
                                 {parse(content, options)}
@@ -1258,7 +1259,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 notice={{
                     warnings: [...new Set([...(book.contentWarnings || []), ...contentWarnings])],
                     note: disclaimerNote || book.customDisclaimer,
-                    rating: book.ageRating === 'ADULT_21' ? '21+' : book.ageRating === 'MATURE_18' ? '18+' : undefined,
+                    rating: book.ageRating === 'ADULT_21' || book.ageRating === 'MATURE_18' ? book.ageRating : undefined,
                 }}
                 passageIndex={previewPassageIndex}
                 characters={characters}
