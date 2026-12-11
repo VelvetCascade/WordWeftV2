@@ -125,28 +125,44 @@ const ReviewRating: React.FC<{ rating: number }> = ({ rating }) => {
     return (
     <span className="inline-flex items-center gap-2 text-xs text-text-body dark:text-dark-text-body">
         <span className="flex" aria-hidden="true">
-            {Array.from({ length: 5 }, (_, index) => (
-                <StarIcon key={index} className={`w-4 h-4 ${index < rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
-            ))}
+            {Array.from({ length: 5 }, (_, index) => {
+                const fill = Math.min(Math.max(rating - index, 0), 1);
+                if (fill <= 0 || fill >= 1) return <StarIcon key={index} className={`w-4 h-4 ${fill ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />;
+                return <span key={index} className="relative inline-flex h-4 w-4">
+                    <StarIcon className="h-4 w-4 text-gray-300 dark:text-gray-600" />
+                    <StarIcon className="absolute inset-0 h-4 w-4 text-amber-500" style={{ clipPath: `inset(0 ${(100 - fill * 100).toFixed(2)}% 0 0)` }} />
+                </span>;
+            })}
         </span>
         <span>{rating.toLocaleString()} of {(5).toLocaleString()} stars</span>
     </span>
     );
 };
 
-const formatReviewDate = (value: unknown, long = false): string | null => {
+const parseReviewDate = (value: unknown) => {
     if (typeof value !== 'string' || !value.trim()) return null;
-    const date = new Date(value);
+    const raw = value.trim();
+    const date = new Date(raw);
     if (!Number.isFinite(date.getTime())) return null;
-    return long
-        ? date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-        : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+    const calendar = raw.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
+    if (calendar) {
+        const calendarDay = new Date(`${calendar}T00:00:00.000Z`);
+        if (!Number.isFinite(calendarDay.getTime()) || calendarDay.toISOString().slice(0, 10) !== calendar) return null;
+    }
+    return { date, dateOnly, dateTime: dateOnly ? raw : date.toISOString() };
+};
+const formatReviewDate = (value: unknown, long = false): string | null => {
+    const parsed = parseReviewDate(value);
+    return parsed ? parsed.date.toLocaleDateString(undefined, {
+        year: 'numeric', month: long ? 'long' : 'short', day: 'numeric', ...(parsed.dateOnly ? { timeZone: 'UTC' } : {}),
+    }) : null;
 };
 
 const ReviewTimestamp = ({ value, long = false }: { value: unknown; long?: boolean }) => {
     const label = formatReviewDate(value, long);
-    const timestamp = typeof value === "string" && value.trim() ? Date.parse(value) : NaN;
-    return label && Number.isFinite(timestamp) ? <time dateTime={new Date(timestamp).toISOString()}>{label}</time> : <>Date unavailable</>;
+    const parsed = parseReviewDate(value);
+    return label && parsed ? <time dateTime={parsed.dateTime}>{label}</time> : <>Date unavailable</>;
 };
 
 const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: string; className: string }> = ({ user, fallback, className }) => {
@@ -335,9 +351,11 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             <div className="flex gap-3">
                                 <span aria-hidden="true" className="hidden h-8 w-8 shrink-0 sm:inline-grid"><ResilientImage src={currentUser?.avatarUrl} fallbackLabel={currentUser?.name || "Reader"} alt="" className="h-8 w-8 rounded-full" loading="eager" /></span>
                                 <div className="flex-1">
-                                    <label htmlFor={`${repliesId}-draft`} className="mb-2 block text-sm font-semibold text-text-body dark:text-dark-text-body">Your reply</label>
+                                    <label htmlFor={`${repliesId}-draft`} className="mb-1 block text-sm font-semibold text-text-body dark:text-dark-text-body">Your reply</label>
+                                    <p id={`${repliesId}-replying-to`} className="mb-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">Replying to <bdi dir="auto">{typeof review.user?.name === 'string' && review.user.name.trim() ? review.user.name.trim() : 'a reviewer whose name is unavailable'}</bdi></p>
                                     <textarea
                                         id={`${repliesId}-draft`}
+                                        aria-describedby={`${repliesId}-replying-to`}
                                         dir="auto"
                                         value={replyContent}
                                         onChange={e => { updateReplyContent(e.target.value); setReplyError(''); }}
@@ -648,9 +666,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         if (reviewsLoading) return;
         keyboardReviewRetry.current = null;
         if (document.activeElement === document.body || document.activeElement === pending.trigger) {
-            (reviewsError ? reviewRetryButton : reviewRecoveryHeading).current?.focus();
+            (reviewsError || partialReviews ? reviewRetryButton : reviewRecoveryHeading).current?.focus();
         }
-    }, [activeTab, bookId, reviewsError, reviewsLoading, storyViewerId]);
+    }, [activeTab, bookId, partialReviews, reviewsError, reviewsLoading, storyViewerId]);
     const [returnedChapterUnavailable, setReturnedChapterUnavailable] = useState(false);
     useEffect(() => { setReturnedChapterUnavailable(false); }, [bookId, chapterSearch, storyViewerId]);
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -1577,7 +1595,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 }}>Retry missing reviews</button>
                             </div>}
                             {!reviewsLoading && !reviewsError && allReviews.length === 0 && (
-                                <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">No reviews yet. Be the first to share what you thought of this story.</p>
+                                <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">{typeof book.reviewsCount === 'number' && Number.isSafeInteger(book.reviewsCount) && book.reviewsCount > 0
+                                    ? 'No reviews are available to read right now, though the story summary lists reviews.'
+                                    : 'No reviews yet. Be the first to share what you thought of this story.'}</p>
                             )}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
                                 {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment}</p>
