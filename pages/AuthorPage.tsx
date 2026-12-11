@@ -51,6 +51,7 @@ const formatReadingTime = (rawMinutes: number) => {
 const formatJoinDate = (dateStr?: string) => {
     if (typeof dateStr !== 'string' || !dateStr.trim()) return null;
     const normalized = dateStr.trim();
+    if (/^\d+$/u.test(normalized)) return null;
     const date = new Date(normalized);
     if (!Number.isFinite(date.getTime())) return null;
     const calendarDay = normalized.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
@@ -177,6 +178,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const publishedPageHeading = useRef<HTMLHeadingElement>(null);
     const paginationTrigger = useRef<HTMLAnchorElement | null>(null);
     const publishedStoryGrid = useRef<HTMLDivElement>(null);
+    const [missingReturnedStory, setMissingReturnedStory] = useState<{ authorId: string; page: number } | null>(null);
     const rememberPublishedStory = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey ||
             event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
@@ -194,15 +196,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         if (!saved || saved.authorId !== authorId || saved.entryId !== state.wordWeftEntryId || saved.page !== page) return;
         const links = Array.from(publishedStoryGrid.current?.querySelectorAll<HTMLAnchorElement>('a[href^="/book/"]') ?? []);
         const target = links.find(link => link.getAttribute('href') === saved.href && !!link.closest('h3') === saved.titleLink);
-        if (!target) return;
+        const destination = target ?? publishedPageHeading.current;
+        if (!destination) return;
         const frame = requestAnimationFrame(() => {
-            if (!target.isConnected) return;
+            if (!destination.isConnected) return;
             updateHistoryState({ wordWeftAuthorStoryReturn: undefined });
+            if (!target) setMissingReturnedStory({ authorId, page });
             const active = document.activeElement;
             if (active !== document.body && active?.id !== 'main-content' && active !== authorResultHeading.current) return;
-            target.focus({ preventScroll: true });
-            const bounds = target.getBoundingClientRect();
-            if (bounds.top < 70 || bounds.bottom > window.innerHeight - 80) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            destination.focus({ preventScroll: true });
+            const bounds = destination.getBoundingClientRect();
+            if (bounds.top < 70 || bounds.bottom > window.innerHeight - 80) destination.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
     }, [activeTab, authorId, booksLoadError, booksLoading, isLoading, page, pageBooks]);
@@ -328,10 +332,13 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         setIsFollowLoading(true);
         try {
             const confirmed = prevAuthor.isFollowing ? await api.unfollowUser(author.id) : await api.followUser(author.id);
-            if (confirmed?.id !== author.id || confirmed.isFollowing !== isNowFollowing) {
+            const followStatus: unknown = confirmed?.isFollowing;
+            const confirmedFollowing = followStatus === 'true' ? true : followStatus === 'false' ? false : followStatus;
+            if (confirmed?.id !== author.id || confirmedFollowing !== isNowFollowing) {
                 throw new Error('WordWeft didn’t confirm the change. Check this author’s follow status before trying again.');
             }
-            const count = confirmed.followersCount;
+            const rawCount: unknown = confirmed.followersCount;
+            const count = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
             if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
                 setAuthor(current => current?.id === author.id ? { ...current, followersCount: count } : current);
             }
@@ -730,6 +737,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 {selectedTab === 'published' && (
                     <>
                         <h2 id="author-published-stories" ref={publishedPageHeading} tabIndex={-1} className="mb-4 scroll-mt-32 text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories{(page > 1 || hasNextPage) && <> · Page {page.toLocaleString()}</>}</h2>
+                        {missingReturnedStory?.authorId === authorId && missingReturnedStory.page === page && <p role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">That story is no longer listed on this portfolio page.</p>}
                         {/* Genre tags for the author's works */}
                         {bookStats.genres.length > 0 && (
                             <div className="flex flex-wrap gap-2 mb-8">
