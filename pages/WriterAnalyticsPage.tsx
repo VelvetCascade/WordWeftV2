@@ -295,7 +295,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         });
         return releases;
     }, [analytics.releaseMarkers, selectedBookId, storyOptions, ownedBooks]);
-    const hasVisibleRelease = trend.some(point => releasesByDate.has(point.date));
+    const visibleReleaseCount = trend.reduce((count, point) => count + (releasesByDate.get(point.date)?.length ?? 0), 0);
+    const hasVisibleRelease = visibleReleaseCount > 0;
 
     const storyOptionLabels = useMemo(() => {
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
@@ -346,7 +347,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 <div>
                     <span>Reader growth</span>
                     <h1 id="ww-story-statistics-heading">Story statistics</h1>
-                    <p className="[overflow-wrap:anywhere]">{selectedStoryLabel ? <>Statistics for “<bdi dir="auto">{selectedStoryLabel}</bdi>”.</> : 'Where readers spend time with your work.'}</p>
+                    <p className="[overflow-wrap:anywhere]">{selectedStoryLabel ? <>Statistics for “<bdi dir="auto">{selectedStoryLabel}</bdi>”.</> : selectedBookId ? 'Statistics for the selected story.' : 'Statistics for all your stories.'}</p>
                 </div>
                 <label>
                     Story
@@ -464,8 +465,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             })}
                         </div>
                         </div>}
-                        <p id="ww-trend-data-help" className="mt-3 text-sm">Open View daily data for exact counts and chapter releases.</p>
-                        <details className="ww-trend-data" open={showDailyData} onToggle={event => {
+                        <p id="ww-trend-data-help" className="mt-3 text-sm">{hasVisibleRelease && <>{trendPartial ? "Available days include" : "Chart marks"} {formatCountLabel(visibleReleaseCount, "chapter release")}. </>}Open View daily data for exact counts and chapter releases.</p>
+                        <details className="ww-trend-data" open={showDailyData} onKeyDown={event => {
+                            if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+                            event.preventDefault();
+                            event.currentTarget.open = false;
+                            event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                        }} onToggle={event => {
                             const open = event.currentTarget.open;
                             setShowDailyData(open);
                             if (window.location.pathname === '/write/analytics') updateHistoryState({ wordWeftAnalyticsDailyData: { path: routePath(), open } });
