@@ -145,6 +145,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         api.getWriterAnalytics(selectedBookId || undefined)
             .then(result => {
                 if (!active) return;
+                const hasSummary = result?.summary && typeof result.summary === 'object'
+                    && !Array.isArray(result.summary) && Object.keys(result.summary).length > 0;
+                const hasSection = result && [result.stories, result.dailyTrend, result.chapterFunnel, result.referrers, result.releaseMarkers]
+                    .some(Array.isArray);
+                if (!hasSummary && !hasSection) {
+                    throw new Error('WordWeft didn’t return statistics. Try refreshing again.');
+                }
                 setAnalytics(result);
                 setLoadedBookId(selectedBookId);
                 setLastLoadedAt(new Date().toISOString());
