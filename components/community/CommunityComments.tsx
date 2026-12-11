@@ -84,8 +84,16 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
   const showContent = canShowCommunityContent(comment.status, comment.canModerate);
   const like = async () => {
     if (!requireAuth() || pending) return;
-    setPending(true); setError(''); onUpdate(optimisticReaction(comment, 'like', !comment.liked));
-    try { onUpdate(await api.setCommentLike(comment.id, !comment.liked)); } catch (err) { onUpdate(comment); setError(communityError(err)); } finally { setPending(false); }
+    const active = !comment.liked;
+    setPending(true); setError(''); onUpdate(optimisticReaction(comment, 'like', active));
+    try {
+      const updated = await api.setCommentLike(comment.id, active);
+      if (updated?.id !== comment.id || updated.liked !== active) {
+        throw new Error('WordWeft didn’t confirm this comment like. Check the comment before trying again.');
+      }
+      onUpdate(updated);
+    } catch (err) { onUpdate(comment); setError(communityError(err)); }
+    finally { setPending(false); }
   };
   const confirm = async (event: React.FormEvent) => {
     event.preventDefault(); if (!action || pending) return;
