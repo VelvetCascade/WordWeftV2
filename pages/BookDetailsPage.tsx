@@ -632,6 +632,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [selectedShelfIds, setSelectedShelfIds] = useState<Set<string>>(new Set());
     const [isSavingShelves, setIsSavingShelves] = useState(false);
     const [shelfQuery, setShelfQuery] = useState('');
+    const [shelfQueryDraft, setShelfQueryDraft] = useState<string | null>(null);
+    const composingShelfQuery = useRef(false);
+    useEffect(() => {
+        if (isManageShelvesModalOpen) return;
+        composingShelfQuery.current = false;
+        setShelfQueryDraft(null);
+    }, [isManageShelvesModalOpen]);
     const shelfSearchInput = useRef<HTMLInputElement>(null);
     const [revealedCreatedShelfId, setRevealedCreatedShelfId] = useState<string | null>(null);
     const [shelfSort, setShelfSort] = useState<'name'|'recent'>('name');
@@ -1430,14 +1437,23 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         </div>
 
                         <p className="ww-shelf-help">Private shelves are visible only to you. Public shelves appear on your public profile.</p>
-                        <div className="ww-shelf-picker-tools"><label>Find a shelf<input ref={shelfSearchInput} type="search" disabled={isSavingShelves} value={shelfQuery} onChange={event => { setShelfQuery(event.target.value); setRevealedCreatedShelfId(null); }} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
+                        <div className="ww-shelf-picker-tools"><label>Find a shelf<input ref={shelfSearchInput} type="search" dir="auto" disabled={isSavingShelves} value={shelfQueryDraft ?? shelfQuery}
+                            onCompositionStart={event => { composingShelfQuery.current = true; setShelfQueryDraft(event.currentTarget.value); }}
+                            onCompositionEnd={event => {
+                                composingShelfQuery.current = false; setShelfQueryDraft(null);
+                                setShelfQuery(event.currentTarget.value); setRevealedCreatedShelfId(null);
+                            }}
+                            onChange={event => {
+                                if (composingShelfQuery.current || (event.nativeEvent as InputEvent).isComposing) setShelfQueryDraft(event.currentTarget.value);
+                                else { setShelfQuery(event.currentTarget.value); setRevealedCreatedShelfId(null); }
+                            }} /></label><label>Sort shelves<select disabled={isSavingShelves} value={shelfSort} onChange={event => setShelfSort(event.target.value as 'name'|'recent')}><option value="name">Name A–Z</option><option value="recent">Created order</option></select></label></div>
                         <div className="space-y-3 max-h-60 overflow-y-auto mb-6 pr-2">
                             {!pickerShelves.length && (shelfSearchTerm && customShelves.length > 0
                                 ? <p role="status">No matching shelves.</p>
                                 : <p>Create your first shelf below.</p>)}
                             {shelfSearchTerm && <button type="button" disabled={isSavingShelves}
                                 className="min-h-11 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                                onClick={() => { setShelfQuery(''); setRevealedCreatedShelfId(null); shelfSearchInput.current?.focus(); }}>Clear shelf search</button>}
+                                onClick={() => { composingShelfQuery.current = false; setShelfQueryDraft(null); setShelfQuery(''); setRevealedCreatedShelfId(null); shelfSearchInput.current?.focus(); }}>Clear shelf search</button>}
                             {pickerShelves.map(shelf => (
                                 <label key={shelf.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-dark-surface-alt cursor-pointer transition-colors border border-transparent hover:border-gray-200 dark:hover:border-dark-border">
                                     <input
@@ -1452,8 +1468,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         }}
                                         className="w-5 h-5 text-accent rounded border-gray-300 focus:ring-accent"
                                     />
-                                    <span className="font-sans font-medium text-text-rich dark:text-dark-text-rich flex-1">{shelf.name}<small className="block text-xs">{shelf.visibility === 'PUBLIC' ? 'Public · On your profile' : 'Private · Only you'}</small>{shelf.id === revealedCreatedShelfId && <small className="block text-xs text-accent">New shelf · Shown outside your search</small>}</span>
-                                    <span className="text-xs text-gray-400 bg-gray-100 dark:bg-dark-border px-2 py-0.5 rounded-full">{shelf.books.length} {shelf.books.length === 1 ? 'book' : 'books'}</span>
+                                    <span className="font-sans font-medium text-text-rich dark:text-dark-text-rich flex-1"><bdi dir="auto" className="[overflow-wrap:anywhere]">{shelf.name}</bdi><small className="block text-xs">{shelf.visibility === 'PUBLIC' ? 'Public · On your profile' : 'Private · Only you'}</small>{shelf.id === revealedCreatedShelfId && <small className="block text-xs text-accent">New shelf · Shown outside your search</small>}</span>
+                                    <span className="text-xs text-gray-400 bg-gray-100 dark:bg-dark-border px-2 py-0.5 rounded-full">{shelf.books.length.toLocaleString()} {shelf.books.length === 1 ? 'book' : 'books'}</span>
                                 </label>
                             ))}
                         </div>
@@ -1462,7 +1478,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {isSavingShelves && <p role="status" className="ww-shelf-help">Wait for this change to finish before editing your shelves.</p>}
                         {shelfError && <p role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
                         {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
-                            Saving will show this story on your public profile in {newlySelectedPublicShelves.map(shelf => `“${shelf.name}”`).join(', ')}.
+                            Saving will show this story on your public profile in {newlySelectedPublicShelves.map((shelf, index) => <React.Fragment key={shelf.id}>{index > 0 && ", "}<bdi dir="auto" className="[overflow-wrap:anywhere]">“{shelf.name}”</bdi></React.Fragment>)}.
                         </p>}
                         <div className="flex flex-col gap-3">
                             <button
