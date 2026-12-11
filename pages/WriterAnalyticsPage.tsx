@@ -208,12 +208,16 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     });
     const trend = useMemo(() => trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [], [analytics.dailyTrend, trendAvailable]);
     const trendSpansYears = trend[0]?.date.slice(0, 4) !== trend[trend.length - 1]?.date.slice(0, 4);
-    const funnelAvailable = Array.isArray(analytics.chapterFunnel) && analytics.chapterFunnel.every(row => row && typeof row.bookId === 'string' && typeof row.chapterId === 'string');
+    const funnelRecords = Array.isArray(analytics.chapterFunnel) ? analytics.chapterFunnel : null;
+    const chapterFunnel = funnelRecords?.filter(row => row
+        && typeof row.bookId === 'string' && row.bookId.trim()
+        && typeof row.chapterId === 'string' && row.chapterId.trim()) ?? [];
+    const funnelAvailable = funnelRecords !== null && (funnelRecords.length === 0 || chapterFunnel.length > 0);
+    const funnelIncomplete = funnelAvailable && funnelRecords.length > chapterFunnel.length;
     const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
     const referrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
     const referrersAvailable = referrerRecords !== null && (referrerRecords.length === 0 || referrers.length > 0);
     const referrersIncomplete = referrersAvailable && referrerRecords.length > referrers.length;
-    const chapterFunnel = funnelAvailable ? analytics.chapterFunnel : [];
     const lastChapterNumberByBook = useMemo(() => {
         const finalChapters = new Map<string, number>();
         for (const row of chapterFunnel) {
@@ -418,6 +422,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     <div className="ww-analytics-grid">
                         <section className="ww-analytics-panel ww-funnel-panel">
                             <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2>How far readers reach</h2></div></div>
+                            {funnelIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter journey rows couldn’t be shown.</p>}
                             {!funnelAvailable ? <p className="ww-analytics-honest-empty" role="status">Chapter journey data unavailable.</p> : chapterFunnel.length ? (
                                 <ChapterFunnelScroll>
                                     <table className="ww-funnel-table">
@@ -433,7 +438,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{!hasNext || reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.continuationRate) ? oneDecimalPercent.format(row.continuationRate / 100) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete ? 'Unavailable' : !hasNext || reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.continuationRate) ? oneDecimalPercent.format(row.continuationRate / 100) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
@@ -441,7 +446,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     </table>
                                 </ChapterFunnelScroll>
                             ) : <p className="ww-analytics-honest-empty">Publish a chapter to see its reader journey.</p>}
-                            {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Finished means no recorded readers reached that chapter. Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.</p>}
+                            {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">A dash in Finished means no recorded readers reached that chapter. {funnelIncomplete ? ' Next-chapter comparisons are unavailable until the full chapter list loads.' : ' Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%. A dash means no readers reached this chapter or there is no next published chapter.'}</p>}
                         </section>
 
                         <aside className="ww-analytics-side">
