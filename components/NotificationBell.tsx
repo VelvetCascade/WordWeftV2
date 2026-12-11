@@ -8,7 +8,7 @@ import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
-import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, notificationTimestamp, notificationCalendarDay } from '../utils/notificationPresentation';
 import '../styles/notifications-v2.css';
 
 const getNotificationIcon = (rawType: unknown) => {
@@ -34,9 +34,11 @@ const getTimeAgo = (date: Date): string => {
 };
 
 const NoticeTime = ({ value }: { value: string }) => {
-    const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    const timestamp = notificationTimestamp(value);
     if (!Number.isFinite(timestamp)) return <small className="v2-notification-date-unavailable">Date unavailable</small>;
     const date = new Date(timestamp);
+    const calendarDay = notificationCalendarDay(value);
+    if (calendarDay) return <time dateTime={calendarDay}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>;
     const relative = getTimeAgo(date);
     const exact = date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
     return <time dateTime={date.toISOString()} title={exact}><span aria-hidden="true">{relative}</span><span className="sr-only">{relative}. Recorded at {exact}.</span></time>;
