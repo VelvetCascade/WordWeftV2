@@ -98,8 +98,11 @@ const cleanEventStoryId = (story: GenreEvent['stories'][number]) => ({ ...story,
 const knownEventStories = (event: GenreEvent): GenreEvent['stories'] | null =>
     Array.isArray(event.stories) && event.stories.every(hasEventStoryId) ? event.stories.map(cleanEventStoryId) : null;
 
+const decodeGrowthLabel = (value: unknown): string =>
+    typeof value === 'string' ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : '';
+
 const displayEventStoryTitle = (value: unknown) =>
-    typeof value === 'string' && value.trim() ? value : 'Untitled story';
+    decodeGrowthLabel(value) || 'Untitled story';
 
 const eventStoryTitleKey = (value: string) => value.trim().normalize('NFC').toLowerCase();
 const eventStoryLabels = (books: Book[]) => {
@@ -499,9 +502,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 progress: confirmedProgress ?? item.progress,
                 target: confirmedTarget !== null && confirmedTarget > 0 ? confirmedTarget : item.target,
             } : item));
-        } catch {
+        } catch (failure) {
             if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
-            setJoinErrors(previous => ({ ...previous, [challengeId]: 'Could not join this challenge. Please try again.' }));
+            const message = failure instanceof Error && failure.message.trim() ? failure.message : 'Could not join this challenge. Please try again.';
+            setJoinErrors(previous => ({ ...previous, [challengeId]: message }));
         } finally {
             pendingJoins.current.delete(challengeId);
             setJoining(new Set(pendingJoins.current));
@@ -560,11 +564,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const isCompleted = hasCompletedChallenge(challenge);
                         const rawPercent: unknown = challenge.progressPercent;
                         const reportedPercent = typeof rawPercent === 'string' && /^\d+(?:\.\d+)?$/.test(rawPercent.trim()) ? Number(rawPercent) : rawPercent;
+                        const reportedPercentKnown = typeof reportedPercent === 'number' && Number.isFinite(reportedPercent) && reportedPercent >= 0 && reportedPercent <= 100;
                         const exactCountsKnown = isChallengeCount(challenge.progress) && isChallengeCount(challenge.target) && challenge.target > 0;
-                        const goalReachedAwaitingConfirmation = !isCompleted && exactCountsKnown && challenge.progress >= challenge.target;
+                        const goalReachedAwaitingConfirmation = !isCompleted && (exactCountsKnown ? challenge.progress >= challenge.target : reportedPercentKnown && reportedPercent === 100);
                         const percent = exactCountsKnown
                             ? Math.min(100, (challenge.progress / challenge.target) * 100) : reportedPercent;
-                        const completionDisagrees = isCompleted && exactCountsKnown && challenge.progress < challenge.target;
+                        const completionDisagrees = isCompleted && (exactCountsKnown ? challenge.progress < challenge.target : reportedPercentKnown && reportedPercent < 100);
                         const joinErrorId = `challenge-join-error-${encodeURIComponent(challenge.id)}`;
                         const goalLabelId = `challenge-goal-label-${encodeURIComponent(challenge.id)}`;
                         const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && !completionDisagrees && (!isCompleted || percent === 100);
@@ -582,7 +587,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     : <p className="wv-hint mt-2">{completionDisagrees ? 'The saved progress is below the goal. Completion couldn’t be confirmed.' : 'Progress percentage unavailable'}</p>
                                 : <p className="wv-hint mt-2">Tracking starts when you join.</p>}
                         </div>
-                        {joinErrors[challenge.id] && <p id={joinErrorId} className="wv-error mt-3" role="alert">{joinErrors[challenge.id]}</p>}
+                        {joinErrors[challenge.id] && <p id={joinErrorId} dir="auto" className="wv-error mt-3 text-start [overflow-wrap:anywhere]" role="alert">{joinErrors[challenge.id]}</p>}
                         {!tracked && <button type="button" aria-disabled={joining.has(challenge.id) || undefined} aria-busy={joining.has(challenge.id) || undefined} aria-describedby={joinErrors[challenge.id] ? `${goalLabelId} ${joinErrorId}` : goalLabelId} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary max-w-full aria-disabled:cursor-wait aria-disabled:opacity-70"><span className="min-w-0 [overflow-wrap:anywhere]">{joining.has(challenge.id) ? <>Joining <bdi dir="auto">{challenge.title}</bdi>…</> : <>{joinErrors[challenge.id] ? 'Retry joining ' : 'Join '}<bdi>{challenge.title}</bdi></>}</span></button>}
                     </article>; })}</div> : <div className="wv-empty"><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div>}
                 </section>
@@ -600,7 +605,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p id="event-directory-error">Genre events could not be loaded.</p><button type="button" className="wv-button" aria-describedby="event-directory-error" data-event-recovery-target onClick={click => { keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
                         setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
-                        const displayTitle = typeof event.title === "string" && event.title.trim() ? event.title : "Unnamed genre event";
+                        const displayTitle = decodeGrowthLabel(event.title) || "Unnamed genre event";
                         const eventGenre = typeof event.genre === "string" && event.genre.trim() ? event.genre : null;
                         const stories = knownEventStories(event);
                         const storyIds = new Set<string>();
