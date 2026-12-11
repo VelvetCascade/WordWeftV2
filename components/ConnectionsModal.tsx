@@ -30,6 +30,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     const [error, setError] = useState('');
     const showLoading = isLoading || (loadedScope !== listScope && !error);
     const [partialConnections, setPartialConnections] = useState(false);
+    const [partialLoading, setPartialLoading] = useState(false);
+    const [partialFailed, setPartialFailed] = useState(false);
+    const partialRetry = useRef<{ scope: string; trigger: HTMLButtonElement } | null>(null);
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
     const [notice, setNotice] = useState('');
     const noticeRef = useRef<HTMLParagraphElement>(null);
@@ -41,11 +44,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     }, [isOpen, notice]);
     const [retry, setRetry] = useState(0);
     const [connectionQuery, setConnectionQuery] = useState('');
+    const [keepNameSearch, setKeepNameSearch] = useState(false);
     const [connectionComposition, setConnectionComposition] = useState<string | null>(null);
     const composingConnectionQuery = useRef(false);
     const connectionInput = useRef<HTMLInputElement>(null);
     useEffect(() => {
         setConnectionQuery('');
+        setKeepNameSearch(false);
         setConnectionComposition(null);
         composingConnectionQuery.current = false;
     }, [isOpen, userId, type]);
@@ -56,12 +61,20 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     useEffect(() => {
         if (isOpen) {
             let active = true;
-            setIsLoading(true);
-            setError('');
-            setPartialConnections(false);
-            setFollowErrors({});
-            setNotice('');
-            focusNotice.current = false;
+            const retryingPartial = partialRetry.current;
+            partialRetry.current = null;
+            const preserveUsers = retryingPartial?.scope === listScope;
+            setPartialFailed(false);
+            if (preserveUsers) setPartialLoading(true);
+            else {
+                setPartialLoading(false);
+                setIsLoading(true);
+                setError('');
+                setPartialConnections(false);
+                setFollowErrors({});
+                setNotice('');
+                focusNotice.current = false;
+            }
             const fetchFn = type === 'followers' ? api.getUserFollowers : api.getUserFollowing;
             fetchFn(userId).then(data => {
                 if (!active) return;
@@ -77,10 +90,17 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     return true;
                 }));
                 setLoadedScope(listScope);
+                if (preserveUsers && readable.length === data.length && document.activeElement === retryingPartial?.trigger) {
+                    (connectionInput.current ?? dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]'))?.focus({ preventScroll: true });
+                }
             }).catch(failure => {
-                if (active) setError(failure instanceof Error ? failure.message : 'These connections could not be loaded.');
+                if (!active) return;
+                if (preserveUsers) setPartialFailed(true);
+                else setError(failure instanceof Error ? failure.message : 'These connections could not be loaded.');
             }).finally(() => {
-                if (active) setIsLoading(false);
+                if (!active) return;
+                if (preserveUsers) setPartialLoading(false);
+                else setIsLoading(false);
             });
             return () => { active = false; };
         }
@@ -169,9 +189,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2">
-                    {!showLoading && !error && users.length > 8 && <div className="p-3">
+                    {!showLoading && !error && (users.length > 8 || keepNameSearch) && <div className="p-3">
                         <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
-                        <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
+                        <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} onFocus={() => setKeepNameSearch(true)} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
                             onKeyDown={event => {
                                 if (event.key !== 'Escape' || event.nativeEvent.isComposing || composingConnectionQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(connectionComposition ?? connectionQuery)) return;
                                 event.preventDefault();
@@ -186,7 +206,14 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                         </div>
                     </div>}
                     {!showLoading && !error && users.length > 0 && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{visibleUsers.length.toLocaleString()} {visibleUsers.length === 1 ? "profile" : "profiles"} shown</p>}
-                    {!showLoading && !error && partialConnections && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Some connections couldn’t be shown.</p>}
+                    {!showLoading && !error && partialConnections && <div className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">
+                        <p id="partial-connection-list" role="status">{partialFailed ? 'Couldn’t load the missing connections. The available profiles are still below.' : 'Some connections couldn’t be shown.'}</p>
+                        <button type="button" className="min-h-11 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby="partial-connection-list" aria-disabled={partialLoading || undefined} aria-busy={partialLoading || undefined} onClick={event => {
+                            if (partialLoading || partialRetry.current) return;
+                            partialRetry.current = { scope: listScope, trigger: event.currentTarget };
+                            setRetry(value => value + 1);
+                        }}>{partialLoading ? 'Retrying missing connections…' : 'Retry missing connections'}</button>
+                    </div>}
                     {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Unfollowed <bdi dir="auto">{notice}</bdi>. They are no longer in your Following list.</p>}
                     {showLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
@@ -196,11 +223,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                             setRetry(value => value + 1);
                         }}>Try again</button></div>
                     ) : visibleUsers.length === 0 ? (
-                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 focus:outline focus:outline-2 focus:outline-inset">{normalizedQuery ? "No connections match this name." : emptyMessage}</div>
+                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 focus:outline focus:outline-2 focus:outline-inset">{normalizedQuery ? (partialConnections ? "No loaded connections match this name." : "No connections match this name.") : emptyMessage}</div>
                     ) : (
-                        <div className="space-y-1">
+                        <div className="space-y-1" role="list" aria-label="Profiles shown">
                             {visibleUsers.map((user, index) => (
-                                <React.Fragment key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
+                                <div role="listitem" key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
                                     <a data-connection-retry-result={index === 0 ? true : undefined} className="ww-connection-profile focus:outline focus:outline-2 focus:outline-offset-2" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
                                         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
                                         event.preventDefault();
@@ -217,20 +244,22 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                                     {user.id !== viewerId && <button
                                         type="button"
                                         onClick={event => void handleFollowToggle(user, event.currentTarget, event.detail === 0)}
+                                        aria-label={viewerId ? 'Follow profile' : undefined}
+                                        aria-pressed={viewerId ? user.isFollowing === true : undefined}
                                         aria-disabled={pendingUsers.has(user.id) || undefined}
                                         aria-busy={pendingUsers.has(user.id)}
                                         aria-describedby={`${connectionNamePrefix}-${encodeURIComponent(user.id)}${followErrors[user.id] ? ` follow-error-${user.id}` : ""}`}
-                                        className={`px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait ${
+                                        className={`min-h-11 max-w-[40%] px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait ${
                                             user.isFollowing
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
                                             : 'bg-accent text-white hover:bg-primary'
                                         }`}
                                     >
-                                        {pendingUsers.has(user.id) ? 'Updating…' : user.isFollowing ? 'Following' : 'Follow'}
+                                        {pendingUsers.has(user.id) ? 'Updating…' : user.isFollowing ? 'Following' : viewerId ? 'Follow' : 'Sign in to follow'}
                                     </button>}
                                 </div>
                                 {followErrors[user.id] && <p id={`follow-error-${user.id}`} role="alert" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{followErrors[user.id]}</p>}
-                                </React.Fragment>
+                                </div>
                             ))}
                         </div>
                     )}
