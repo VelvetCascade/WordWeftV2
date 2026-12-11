@@ -5,6 +5,7 @@ import type { AppNotification, User, NavigateTo, NotificationPreferences } from 
 import type { Page } from '../App';
 import { communityNotificationPostTarget } from '../utils/community';
 import * as api from '../api/client';
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
 import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction, notificationTimestamp, notificationCalendarDay } from '../utils/notificationPresentation';
@@ -33,6 +34,10 @@ interface NotificationsPageProps {
     failedReadNoticeId?: string | null;
     onRetry: () => void;
 }
+
+const readableNotificationText = (value: unknown) => typeof value === 'string'
+    ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
+    : '';
 
 const NOTIFICATION_QUERY_LIMIT = 200;
 const notificationPreferenceKeys: Array<keyof NotificationPreferences> = ['follows', 'comments', 'storyUpdates', 'systemAnnouncements'];
@@ -214,7 +219,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const [preferenceCheckFailed, setPreferenceCheckFailed] = useState(false);
     const pendingPreferenceRequest = useRef(false);
     const [pendingPreference, setPendingPreference] = useState<keyof NotificationPreferences | null>(null);
-    const [preferenceError, setPreferenceError] = useState<{ key: keyof NotificationPreferences; message: string; settingsUncertain?: boolean } | null>(null);
+    const [preferenceError, setPreferenceError] = useState<{ key: keyof NotificationPreferences; message: string; detail?: string; settingsUncertain?: boolean } | null>(null);
     const [preferenceReceipt, setPreferenceReceipt] = useState<{ key: keyof NotificationPreferences; viewerId: typeof viewerId } | null>(null);
     const [checkedPreference, setCheckedPreference] = useState<{ key: keyof NotificationPreferences; viewerId: typeof viewerId } | null>(null);
 
@@ -275,7 +280,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             // Revert on error
             setPreferences(preferences);
             const rejected = e instanceof api.ApiError && e.status >= 400 && e.status < 500 && e.status !== 408;
-            setPreferenceError({ key, settingsUncertain: !rejected, message: settingsUncertain
+            setPreferenceError({ key, settingsUncertain: !rejected, detail: rejected && e instanceof Error ? e.message.trim() : undefined, message: settingsUncertain
                 ? 'WordWeft received different settings and couldn’t confirm this change.'
                 : rejected ? 'That preference could not be saved. Please try again.'
                 : 'WordWeft couldn’t confirm whether this preference was saved.' });
@@ -433,7 +438,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <p id={`notification-pref-description-${key}`} className="font-sans m-0 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                         {desc}
                                     </p>
-                                    {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError.message} {preferenceError.settingsUncertain ? <>Previously shown: {label} notifications {preferences[key] ? "on" : "off"}.</> : <>{label} notifications are still {preferences[key] ? "on" : "off"}.</>}</p>}
+                                    {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{preferenceError.message} {preferenceError.settingsUncertain ? <>Previously shown: {label} notifications {preferences[key] ? "on" : "off"}.</> : <>{label} notifications are still {preferences[key] ? "on" : "off"}.</>}{preferenceError.detail && <span dir="auto" className="mt-1 block text-start">{preferenceError.detail}</span>}</p>}
                                     {preferenceError?.key === key && preferenceError.settingsUncertain && <div className="mt-2">
                                         <button type="button" className="ww-notification-clear-search min-h-11" aria-disabled={checkingPreferences || undefined} aria-describedby={`notification-pref-error-${key}`} onClick={() => void checkPreferences()}>{checkingPreferences ? 'Checking saved preference…' : 'Check saved preference'}</button>
                                         <p className="text-xs">Check the saved setting before changing notification preferences again.</p>
@@ -518,11 +523,18 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         value={composingCurrentSearch?.text ?? searchQuery}
                         onPaste={event => {
                             const input = event.currentTarget;
-                            const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                            const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
-                            if (input.value.length - selected + pasted.length > NOTIFICATION_QUERY_LIMIT) {
-                                event.preventDefault();
-                                setPasteWarningViewer(viewerId ?? null);
+                            const raw = event.clipboardData.getData('text/plain');
+                            const pasted = raw.replace(/[\r\n]+/g, ' ');
+                            const start = input.selectionStart ?? input.value.length;
+                            const end = input.selectionEnd ?? start;
+                            const tooLong = input.value.length - (end - start) + pasted.length > NOTIFICATION_QUERY_LIMIT;
+                            if (tooLong || raw !== pasted) event.preventDefault();
+                            if (tooLong) { setPasteWarningViewer(viewerId ?? null); return; }
+                            setPasteWarningViewer(null);
+                            if (raw !== pasted) {
+                                input.setRangeText(pasted, start, end, 'end');
+                                if (composingCurrentSearch) setComposingSearch({ viewerId, text: input.value });
+                                else setSearchQuery(input.value);
                             }
                         }}
                         onCompositionStart={event => setComposingSearch({ viewerId, text: event.currentTarget.value })}
@@ -537,7 +549,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             else setSearchQuery(event.currentTarget.value);
                         }}
                         onKeyDown={event => {
-                            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !searchQuery || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                            if (event.key === 'Escape' && !searchQuery && pasteWarning) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setPasteWarningViewer(null);
+                                return;
+                            }
+                            if (!searchQuery) return;
                             if (event.key === 'Enter') {
                                 if (!normalizedSearch || !filtered.length) return;
                                 const firstResult = notificationsMain.current?.querySelector<HTMLElement>('#notification-filter-results .ww-notification-row');
@@ -618,8 +637,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={readableNotificationDay(group.day, group.items[0]?.createdAt)}><h2 className="ww-notification-day">{readableNotificationDay(group.day, group.items[0]?.createdAt)}</h2>{group.items.map(n => {
                             const target = getNotificationTarget(n);
-                            const copy = notificationCopy(n);
-                            const bookTitle = typeof n.metadata?.bookTitle === 'string' ? n.metadata.bookTitle.trim() : '';
+                            const rawCopy = notificationCopy(n);
+                            const copy = { actor: readableNotificationText(rawCopy.actor), message: readableNotificationText(rawCopy.message) };
+                            const bookTitle = readableNotificationText(n.metadata?.bookTitle);
                             const commentId = notificationEntityId(n.metadata?.commentId);
                             const discussionHref = target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)
                                 ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${commentId ? `&comment=${encodeURIComponent(commentId)}` : ''}` : undefined;
