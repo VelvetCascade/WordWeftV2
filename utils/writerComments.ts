@@ -26,8 +26,8 @@ export function writerCommentTargets(books: readonly Book[]): ChapterCommentTarg
 
 export function writerCommentTimestamp(value: unknown): number {
     const source = typeof value === 'string' ? value.trim() : '';
-    if (!source) return NaN;
-    const prefix = /^\d{4}-\d{2}-\d{2}(?=$|T)/.exec(source)?.[0];
+    if (!source || /^\d+$/u.test(source)) return NaN;
+    const prefix = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(source)?.[0];
     if (prefix) {
         const calendar = new Date(prefix + 'T00:00:00Z');
         if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== prefix) return NaN;
@@ -39,6 +39,7 @@ export async function loadWriterComments(
     targets: readonly ChapterCommentTarget[],
     read: (bookId: string, chapterId: string) => Promise<Comment[]>,
     isActive: () => boolean,
+    onIncompleteChapter?: (bookId: string, chapterId: string) => void,
 ): Promise<{ comments: ReaderComment[]; partialFailure: boolean }> {
     // A disposed mount can cancel its queue before any requests are dispatched.
     await Promise.resolve();
@@ -55,7 +56,7 @@ export async function loadWriterComments(
                     && typeof comment.content === 'string'
                     && (typeof comment.bookId !== 'string' || !comment.bookId.trim() || comment.bookId === target.bookId)
                     && (typeof comment.chapterId !== 'string' || !comment.chapterId.trim() || comment.chapterId === target.chapterId));
-                if (readable.length < received.length) partialFailure = true;
+                if (readable.length < received.length) { partialFailure = true; onIncompleteChapter?.(target.bookId, target.chapterId); }
                 results[index] = readable.map(comment => ({
                     ...comment,
                     bookId: typeof comment.bookId === 'string' && comment.bookId.trim() ? comment.bookId : target.bookId,
@@ -65,6 +66,7 @@ export async function loadWriterComments(
                 }));
             } catch {
                 partialFailure = true;
+                onIncompleteChapter?.(target.bookId, target.chapterId);
             }
         }
     };
@@ -117,7 +119,10 @@ export function writerThreadReplies(comments: readonly ReaderComment[]) {
                 if (seen.has(child.id)) continue;
                 seen.add(child.id);
                 indices.push(index);
-                if (parent !== root) labels.set(index, parent.user?.name || 'Reader');
+                if (parent !== root) {
+                    const name = parent.user?.name;
+                    labels.set(index, typeof name === 'string' && name.trim() ? name.trim() : 'Reader');
+                }
                 queue.push(child);
             }
         }
