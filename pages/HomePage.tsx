@@ -331,7 +331,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                         className="hero-search-item-cover"
                       />
                       <div className="hero-search-item-info">
-                        <div className="hero-search-item-title line-clamp-2 !whitespace-normal [overflow-wrap:anywhere]">{book.title}</div>
+                        <div dir="auto" className="hero-search-item-title line-clamp-2 !whitespace-normal [overflow-wrap:anywhere]">{book.title}</div>
                         <div className="hero-search-item-meta">
                           {book.author?.name && <span>by {book.author.name}</span>}
                           {book.rating > 0 && (
@@ -379,7 +379,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                           className="hero-search-item-avatar"
                         />
                         <div className="hero-search-item-info">
-                          <div className="hero-search-item-title">{author.name}</div>
+                          <div dir="auto" className="hero-search-item-title">{author.name}</div>
                           {author.bio && <div className="hero-search-item-meta">
                             <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{author.bio}</span>
                           </div>}
