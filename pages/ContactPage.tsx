@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, LockKeyhole, Mail, Plus, Search } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -133,7 +133,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         return { path: helpPath, viewer: helpViewer, questions };
     });
     const rawAccountEmail = typeof currentUser?.email === 'string' ? currentUser.email.trim() : '';
-    const accountEmail = /^[^\s@]+@[^\s@]+$/.test(rawAccountEmail) ? rawAccountEmail : '';
+    const accountEmail = useMemo(() => {
+        if (!/^[^\s@]+@[^\s@]+$/.test(rawAccountEmail)) return '';
+        if (typeof document === 'undefined') return rawAccountEmail;
+        const field = document.createElement('input');
+        field.type = 'email';
+        field.value = rawAccountEmail;
+        return field.validity.valid ? rawAccountEmail : '';
+    }, [rawAccountEmail]);
     const [formData, setFormData] = useState({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '', ...initialDraft?.formData });
     const receiptViewer = currentUser?.id;
     const receiptKey = contactReceiptKey(receiptViewer);
@@ -301,7 +308,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" aria-describedby={keywords.length && topics.length ? 'help-search-keyboard-hint' : undefined} value={queryComposition ?? query}
                     onCompositionStart={event => { composingHelp.current = true; setQueryComposition(event.currentTarget.value); }}
                     onCompositionEnd={event => {
-                        if (!composingHelp.current) return;
+                        if (!composingHelp.current) { event.currentTarget.value = query; return; }
                         composingHelp.current = false;
                         setQueryComposition(null);
                         setQuery(event.currentTarget.value);
@@ -314,7 +321,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         event.preventDefault();
                         first.focus();
                     }}
-                    onChange={event => { if (composingHelp.current) setQueryComposition(event.currentTarget.value); else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" onKeyDown={event => {
+                    onChange={event => { if (composingHelp.current) setQueryComposition(event.currentTarget.value); else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query; else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" onKeyDown={event => {
                     if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                         || event.nativeEvent.isComposing || composingHelp.current) return;
                     event.preventDefault();
@@ -367,7 +374,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
-                                <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input dir="auto" id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || longName || undefined} aria-describedby={nameError || longName ? 'contact-name-error' : undefined} /></label>{(nameError || longName) && <p id="contact-name-error" className="wv-error mt-2" role={nameError ? "alert" : "status"}>{nameError || "Use 100 characters or fewer for your name."}</p>}</div>
+                                <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input dir="auto" id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || longName || undefined} aria-describedby={nameError || longName ? 'contact-name-error' : undefined} /></label>{(nameError || longName) && <p id="contact-name-error" className="wv-error mt-2" role={nameError ? "alert" : "status"}>{nameError || `Your name has ${formData.name.length.toLocaleString()} characters. Shorten it to ${(100).toLocaleString()} or fewer.`}</p>}</div>
                                 <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={accountEmail || formData.email} onChange={handleChange} required readOnly={!!accountEmail} aria-describedby="contact-email-note" /></label><span className="wv-contact-email-note" id="contact-email-note">{accountEmail ? "Uses the email on your account." : "Enter an email address where support can reply."}</span></div>
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" aria-describedby={(formData.category === "privacy" || formData.category === "safety" || formData.category === "appeal") ? "contact-topic-guidance" : undefined} value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{formData.category === "privacy" && <p id="contact-topic-guidance" className="wv-hint">Describe the privacy request without adding passwords, payment details, or identity documents.</p>}{formData.category === "safety" && <p id="contact-topic-guidance" className="wv-hint">Share the link and explain what happened. Leave out private information about yourself or anyone else.</p>}{formData.category === "appeal" && <p id="contact-topic-guidance" className="wv-hint">Include the decision or its reference, if you have one, and explain what you’d like us to reconsider.</p>}
@@ -375,12 +382,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <label className="wv-field" htmlFor="contact-message"><span id="contact-message-label">Your message</span> <span aria-hidden="true">*</span><textarea dir="auto" id="contact-message" name="message" aria-labelledby="contact-message-label" aria-describedby={messageError ? "contact-message-length contact-message-error" : "contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." /></label>{messageError && <p id="contact-message-error" className="wv-error -mt-3" role="alert">{messageError}</p>}<p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, "message")}</span>}</p>
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
-                            {sendErrorText && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
+                            {sendErrorText && <p id="contact-send-error" ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
                             {(messageTooLong || subjectTooLong) && <div id="contact-send-length-reason" className="wv-hint">
                                 {subjectTooLong && <p>{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, 'subject')}</p>}
                                 {messageTooLong && <p>{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, 'message')}</p>}
                             </div>}
-                            <button type="submit" aria-describedby={isSubmitting ? 'contact-send-state' : (messageTooLong || subjectTooLong) ? 'contact-send-length-reason' : undefined} onClick={event => {
+                            <button type="submit" aria-describedby={[isSubmitting ? 'contact-send-state' : '', messageTooLong || subjectTooLong ? 'contact-send-length-reason' : '', sendErrorText && !isSubmitting ? 'contact-send-error' : ''].filter(Boolean).join(' ') || undefined} onClick={event => {
                                 if (isSubmitting) { event.preventDefault(); return; }
                                 const active = document.activeElement;
                                 // Do not send a support message from Enter in another form field.
@@ -390,7 +397,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                     return;
                                 }
                                 keyboardSubmit.current = event.detail === 0;
-                            }} disabled={messageTooLong || subjectTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button>{isSubmitting && <p id="contact-send-state" role="status" className="wv-hint">Sending this message. You can edit it again if sending fails.</p>}
+                            }} disabled={messageTooLong || subjectTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : receipt === 'failed' ? 'Retry sending' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button>{isSubmitting && <p id="contact-send-state" role="status" className="wv-hint">Sending this message. You can edit it again if sending fails.</p>}
                         </form>}
                     </section>
                 </div>
