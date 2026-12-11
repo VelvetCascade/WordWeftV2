@@ -49,9 +49,15 @@ const formatReadingTime = (rawMinutes: number) => {
 };
 
 const formatJoinDate = (dateStr?: string) => {
-    if (!dateStr) return null;
-    const date = new Date(dateStr);
+    if (typeof dateStr !== 'string' || !dateStr.trim()) return null;
+    const normalized = dateStr.trim();
+    const date = new Date(normalized);
     if (!Number.isFinite(date.getTime())) return null;
+    const calendarDay = normalized.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
+    if (calendarDay) {
+        const parsedDay = new Date(`${calendarDay}T00:00:00.000Z`);
+        if (!Number.isFinite(parsedDay.getTime()) || parsedDay.toISOString().slice(0, 10) !== calendarDay) return null;
+    }
     return { label: date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' }), month: date.toISOString().slice(0, 7) };
 };
 
@@ -76,6 +82,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const authorResultHeading = useRef<HTMLHeadingElement>(null);
     const [isFollowLoading, setIsFollowLoading] = useState(false);
     const [followError, setFollowError] = useState('');
+    const [followReceipt, setFollowReceipt] = useState<'followed' | 'unfollowed' | null>(null);
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
     const [activeTab, setActiveTab] = useState<'published' | 'about' | 'posts'>(() => {
         const saved = readHistoryState()?.wordWeftAuthor;
@@ -267,6 +274,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         });
         
         setFollowError('');
+        setFollowReceipt(null);
         setIsFollowLoading(true);
         try {
             const confirmed = prevAuthor.isFollowing ? await api.unfollowUser(author.id) : await api.followUser(author.id);
@@ -277,6 +285,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
                 setAuthor(current => current?.id === author.id ? { ...current, followersCount: count } : current);
             }
+            setFollowReceipt(isNowFollowing ? 'followed' : 'unfollowed');
             onFollowingChange?.(author.id, isNowFollowing);
         } catch (error) {
             // Revert on failure
@@ -460,7 +469,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 {isOwnProfile ? <a href="/edit-profile" className="ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl transition-all">Edit profile</a> : <button
                                     onClick={handleFollowToggle}
                                     aria-label={currentUser ? "Follow author" : undefined}
-                                    aria-pressed={currentUser ? author.isFollowing === true : undefined}
+                                    aria-pressed={currentUser ? (isFollowLoading ? author.isFollowing !== true : author.isFollowing === true) : undefined}
                                     aria-describedby={followError ? "author-profile-name author-follow-error" : "author-profile-name"}
                                     aria-disabled={isFollowLoading || undefined}
                                     aria-busy={isFollowLoading}
@@ -491,6 +500,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 </button>
                                 {!isOwnProfile && <button onClick={() => currentUser ? setIsReportOpen(true) : onSignIn()} className="min-h-11 rounded-full px-3 py-2.5 text-xs font-semibold text-gray-500 hover:text-danger focus-visible:outline focus-visible:outline-2" title={currentUser ? "Report profile" : undefined}>{currentUser ? "Report" : "Sign in to report"}</button>}
                             </div>
+                            {followReceipt && <p role="status" className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">You {followReceipt} <bdi dir="auto">{authorName}</bdi>.</p>}
                             {followError && <p id="author-follow-error" role="alert" className="mb-3 text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>}
 
                             {/* Bio */}
