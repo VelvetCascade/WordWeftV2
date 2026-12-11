@@ -294,17 +294,17 @@ export const ReaderPassageTools: React.FC<{
             {query.trim() && <>
                 <p role="status">
                     {matches.length > FIND_PAGE_SIZE
-                        ? `Showing ${firstMatch + 1}–${lastMatch} of ${matches.length} matching passages`
-                        : `${matches.length} ${matches.length === 1 ? 'passage matches' : 'passages match'}${isPreview && matches.length === 0 ? ' in this preview' : ''}`}
+                        ? `Showing ${(firstMatch + 1).toLocaleString()}–${lastMatch.toLocaleString()} of ${matches.length.toLocaleString()} matching passages`
+                        : `${matches.length.toLocaleString()} ${matches.length === 1 ? 'passage matches' : 'passages match'}${isPreview && matches.length === 0 ? ' in this preview' : ''}`}
                 </p>
                 {maxFindPage > 0 && <nav aria-label="Passage search pages" className="my-2 flex flex-wrap gap-2">
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(activeFindPage - 1); }}>Previous matches</button>
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(activeFindPage + 1); }}>Next matches</button>
                 </nav>}
-                <div id="reader-find-results" ref={findResultsRef} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => {
+                <div id="reader-find-results" ref={findResultsRef} role={matches.length ? "region" : undefined} aria-label={matches.length ? "Matching passages" : undefined} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => {
                     const excerpt = findExcerpt(match.text, match.offset, match.lastOffset);
                     return <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}>
-                        <strong>Passage {match.index + 1}</strong>
+                        <strong>Passage {(match.index + 1).toLocaleString()}</strong>
                         <span dir="auto" className="text-start">{excerpt.prefix}{renderHiddenSpoilers(excerpt.before)}<mark className="rounded-sm bg-[var(--reader-accent-soft)] font-semibold text-[var(--reader-ink)]">{renderHiddenSpoilers(excerpt.highlighted)}</mark>{renderHiddenSpoilers(excerpt.after)}</span>
                     </button>;
                 })}</div>
@@ -316,7 +316,7 @@ export const ReaderPassageTools: React.FC<{
                 if (event.detail === 0) keyboardReload.current = { context: bookmarkContext, trigger: event.currentTarget };
                 setAttempt(value => value + 1);
             }}>Reload saved passages</button></div> : loading ? <p role="status">Loading your private passages…</p> : null}{!loading && !loadError && loadedBookmarkContext === bookmarkContext && partialBookmarks
-                && <p role="status">Some saved passages could not be shown. Your other saved passages are still here.</p>}{visibleBookmarks.length ? visibleBookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                && <p role="status">Some saved passages could not be shown. Your other saved passages are still here.</p>}{visibleBookmarks.length > 0 && <p role="status">{visibleBookmarks.length.toLocaleString()} saved {visibleBookmarks.length === 1 ? "passage" : "passages"} shown</p>}{visibleBookmarks.length ? visibleBookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
                 if (!hasSavedExcerpt(bookmark.quote)) {
                     setOpenError({ id: bookmark.id, message: 'This saved passage cannot be located without its excerpt. Any private note you added stays here.' });
                     return;
@@ -325,7 +325,7 @@ export const ReaderPassageTools: React.FC<{
                     setOpenError(message ? { id: bookmark.id, message } : null);
                     if (!message) onClose();
                 });
-            }}><strong>{bookmarkChapterTitle(bookmark)} · Passage {bookmark.paragraphIndex + 1}</strong><span dir="auto">{savedPassageExcerpt(bookmark.quote)}</span>{bookmark.note && <small dir="auto" className="[unicode-bidi:plaintext]">{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>) : !loadError && !loading && !partialBookmarks ? <p>Use the bookmark beside a passage to keep it here.</p> : null}</>}</section>
+            }}><strong><bdi dir="auto">{bookmarkChapterTitle(bookmark)}</bdi> · Passage {bookmark.paragraphIndex + 1}</strong><span dir="auto">{savedPassageExcerpt(bookmark.quote)}</span>{bookmark.note && <small dir="auto" className="[unicode-bidi:plaintext]">{bookmark.note}</small>}</button>{(openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p className="reader-saved-passage-error" role="alert">{openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1} in ${bookmarkChapterTitle(bookmark)}`} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>) : !loadError && !loading && !partialBookmarks ? <p>Use the bookmark beside a passage to keep it here.</p> : null}</>}</section>
         </section>
         {/* Keep confirmation colors independent of the Reader’s per-chapter theme. */}
         {createPortal(<ConfirmDialog isOpen={!!removeTarget} title="Remove this saved passage and note?"
