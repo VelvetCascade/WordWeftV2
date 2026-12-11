@@ -539,6 +539,8 @@ export interface SearchAuthorResult {
 
 export interface SearchAutocompleteResponse {
   incompleteResults?: boolean;
+  booksIncomplete?: boolean;
+  authorsIncomplete?: boolean;
   books: SearchBookResult[];
   authors: SearchAuthorResult[];
 }
