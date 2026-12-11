@@ -117,7 +117,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     // ── Compute display size ─────────────────────────────────────────────────
 
-    const computeLayout = useCallback((nw: number, nh: number, rot: number) => {
+    const computeLayout = useCallback((nw: number, nh: number, rot: number, keep?: CropArea) => {
         const container = canvasAreaRef.current;
         if (!container) return;
 
@@ -138,6 +138,21 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         setDispW(dw);
         setDispH(dh);
         setDisplayScale(scale);
+
+        if (keep && dw > 0 && dh > 0) {
+            let w = Math.min(dw, keep.w * dw);
+            let h = Math.min(dh, keep.h * dh);
+            if (aspectRatio && w / h > aspectRatio) w = h * aspectRatio;
+            else if (aspectRatio) h = w / aspectRatio;
+            const centerX = (keep.x + keep.w / 2) * dw;
+            const centerY = (keep.y + keep.h / 2) * dh;
+            setCrop({
+                x: Math.max(0, Math.min(dw - w, centerX - w / 2)),
+                y: Math.max(0, Math.min(dh - h, centerY - h / 2)),
+                w, h,
+            });
+            return;
+        }
 
         // Initialise crop centred with 85% coverage
         let cw: number, ch: number;
@@ -196,13 +211,17 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     // ── Rotation control ─────────────────────────────────────────────────────
 
     const handleRotate = (dir: 'cw' | 'ccw') => {
-        // NOTE: using functional updates so this does NOT create a new closure
-        setRotation(prev => {
-            const next = ((prev + (dir === 'cw' ? 90 : -90)) % 360 + 360) % 360;
-            // Re-compute layout with this new rotation (we need natW/natH from refs)
-            if (natW && natH) computeLayout(natW, natH, next);
-            return next;
-        });
+        const next = ((rotation + (dir === 'cw' ? 90 : -90)) % 360 + 360) % 360;
+        let keep: CropArea | undefined;
+        // A square or unlocked crop can rotate with the selected part of the image.
+        if ((!aspectRatio || aspectRatio === 1) && dispW > 0 && dispH > 0) {
+            const { x, y, w, h } = cropRef.current;
+            keep = dir === 'cw'
+                ? { x: 1 - (y + h) / dispH, y: x / dispW, w: h / dispH, h: w / dispW }
+                : { x: y / dispH, y: 1 - (x + w) / dispW, w: h / dispH, h: w / dispW };
+        }
+        setRotation(next);
+        if (natW && natH) computeLayout(natW, natH, next, keep);
     };
 
     // ── Document-level pointer listeners for drag ────────────────────────────
