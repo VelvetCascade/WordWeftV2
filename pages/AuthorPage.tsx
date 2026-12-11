@@ -370,11 +370,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             if (!Array.isArray(book.chapters)) { chapterCountIncomplete = true; return sum; }
             const chapterIds = new Set<string>();
             return sum + book.chapters.filter(chapter => {
-                if (!chapter || !['published', 'draft', 'scheduled'].includes(chapter.status)) {
+                const status = typeof chapter?.status === 'string' ? chapter.status.trim().toLowerCase() : '';
+                if (!chapter || !['published', 'draft', 'scheduled'].includes(status)) {
                     chapterCountIncomplete = true;
                     return false;
                 }
-                if (chapter.status !== 'published') return false;
+                if (status !== 'published') return false;
                 const id = typeof chapter.id === 'string' ? chapter.id.trim() : '';
                 if (!id) { chapterCountIncomplete = true; return false; }
                 if (chapterIds.has(id)) return false;
@@ -383,11 +384,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             }).length;
         }, 0);
         const totalWords = listedBooks.reduce((sum, b) => sum + (b.chapters?.reduce((ws, c) => ws + (c.wordCount || 0), 0) || 0), 0);
-        const { average: avgRating, reviews: totalReviews } = authorRating(listedBooks);
-        const reviewCountIncomplete = listedBooks.some(book =>
-            typeof book.reviewsCount !== 'number' || !Number.isSafeInteger(book.reviewsCount) || book.reviewsCount < 0);
-        const partialRating = reviewCountIncomplete || listedBooks.some(book => Number.isSafeInteger(book.reviewsCount) && book.reviewsCount > 0
-            && (!Number.isFinite(book.rating) || book.rating < 1 || book.rating > 5));
+        const ratingInputs = listedBooks.map(book => ({
+            rating: publicReadingNumber(book.rating, false) ?? undefined,
+            reviewsCount: publicReadingNumber(book.reviewsCount) ?? undefined,
+        }));
+        const { average: avgRating, reviews: totalReviews } = authorRating(ratingInputs);
+        const reviewCountIncomplete = ratingInputs.some(book => book.reviewsCount === undefined);
+        const partialRating = reviewCountIncomplete || ratingInputs.some(book => (book.reviewsCount ?? 0) > 0
+            && (book.rating === undefined || book.rating < 1 || book.rating > 5));
         const genres: string[] = [];
         const seenGenres = new Set<string>();
         for (const rawGenre of listedBooks.flatMap(book => Array.isArray(book.genres) ? book.genres : [])) {
@@ -691,7 +695,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookListIncomplete || bookStats.chapterCountIncomplete ? (bookStats.totalChapters === 1 ? 'Known chapter' : 'Known chapters') : bookStats.totalChapters === 1 ? 'Chapter' : 'Chapters'} />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookListIncomplete || bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookListIncomplete || bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
-                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? `${bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / ${(5).toLocaleString()}` : bookStats.totalReviews > 0 || bookStats.reviewCountIncomplete ? 'Rating unavailable' : 'No reviews'} label={(bookListIncomplete || bookStats.partialRating) && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
+                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? `${bookStats.avgRating < 5 && bookStats.avgRating >= 4.995 ? `Almost ${(5).toLocaleString()}` : bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })} / ${(5).toLocaleString()}` : bookStats.totalReviews > 0 || bookStats.reviewCountIncomplete ? 'Rating unavailable' : 'No reviews'} label={(bookListIncomplete || bookStats.partialRating) && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
                             <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.reviewCountIncomplete && bookStats.totalReviews === 0 ? 'Unavailable' : bookStats.totalReviews} label={bookListIncomplete || bookStats.reviewCountIncomplete ? (bookStats.totalReviews === 1 ? 'Known review' : 'Known reviews') : bookStats.totalReviews === 1 ? 'Review' : 'Reviews'} />
                         </div>
                     )}
