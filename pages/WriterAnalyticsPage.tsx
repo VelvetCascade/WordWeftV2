@@ -58,11 +58,11 @@ const readStoryDirectory = (stories: unknown): { items: WriterStoryAnalytics[]; 
     if (!Array.isArray(stories)) return null;
     const readable = stories.filter(story => story && typeof story.bookId === 'string' && story.bookId.trim() !== '');
     const ids = new Set<string>();
-    const items = readable.filter(story => {
+    const items = readable.map(story => ({ ...story, bookId: story.bookId.trim(), title: typeof story.title === 'string' ? story.title.trim() : '' })).filter(story => {
         if (ids.has(story.bookId)) return false;
         ids.add(story.bookId);
         return true;
-    }).map(story => ({ ...story, title: typeof story.title === 'string' ? story.title.trim() : '' }));
+    });
     return stories.length && !items.length ? null : { items, incomplete: readable.length !== stories.length };
 };
 
@@ -314,18 +314,20 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const trendViewsLabel = formatCountLabel(trendViewCount, 'view');
     const maxTrendValue = Math.max(1, ...trend.map(point => Math.max(point.readers, point.views)));
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
-    const releasesByDate = useMemo(() => {
+    const { byDate: releasesByDate, incomplete: releaseDataIncomplete } = useMemo(() => {
+        let incomplete = false;
         const releases = new Map<string, { storyTitle?: string; chapterTitle: string }[]>();
         const releaseKeys = new Set<string>();
         const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
-            if (!marker || (selectedBookId && marker.bookId !== selectedBookId)) return;
+            if (!marker) { if (!selectedBookId) incomplete = true; return; }
+            if (selectedBookId && marker.bookId !== selectedBookId) return;
             const stamp = typeof marker.publishedAt === 'string' ? marker.publishedAt.trim() : '';
-            if (!stamp) return;
+            if (!stamp) { incomplete = true; return; }
             // Unqualified analytics timestamps already represent UTC.
             const instant = new Date(/^\d{4}-\d{2}-\d{2}T/.test(stamp) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? `${stamp}Z` : stamp);
-            if (!Number.isFinite(instant.getTime())) return;
+            if (!Number.isFinite(instant.getTime())) { incomplete = true; return; }
             const date = instant.toISOString().slice(0, 10);
             if (typeof marker.bookId === 'string' && marker.bookId.trim() && typeof marker.chapterId === 'string' && marker.chapterId.trim()) {
                 const key = JSON.stringify([date, marker.bookId, marker.chapterId]);
@@ -339,7 +341,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             const release = { storyTitle: selectedBookId ? undefined : storyTitle, chapterTitle };
             releases.set(date, [...(releases.get(date) || []), release]);
         });
-        return releases;
+        return { byDate: releases, incomplete };
     }, [analytics.releaseMarkers, selectedBookId, storyOptions, ownedBooks]);
     const visibleReleaseCount = trend.reduce((count, point) => count + (releasesByDate.get(point.date)?.length ?? 0), 0);
     const hasVisibleRelease = visibleReleaseCount > 0;
@@ -430,7 +432,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             <div className="ww-analytics-feedback" aria-live="polite">
                 {isLoading && <p id="ww-statistics-refresh-status" role="status">{lastLoadedAt && loadedBookId === selectedBookId
                     ? 'Showing last loaded statistics while refreshing.' : 'Gathering your reader signals…'}</p>}
-                {(storyListState === 'failed' || storyListState === 'partial') && <p role="alert">{storyListState === 'partial' ? 'Some stories couldn’t be shown in the story picker.' : 'The full story list could not load.'} <button type="button" ref={storyListRetryButton} onClick={event => {
+                {(storyListState === 'failed' || storyListState === 'partial') && <p role="alert"><span id="writer-story-list-error">{storyListState === 'partial' ? 'Some stories couldn’t be shown in the story picker.' : 'The full story list could not load.'}</span> <button type="button" aria-describedby="writer-story-list-error" ref={storyListRetryButton} onClick={event => {
                     storyListFocusRecovery.current = event.detail === 0 && document.activeElement === event.currentTarget ? selectedBookId : null;
                     if (storyListFocusRecovery.current !== null) storyPicker.current?.focus({ preventScroll: true });
                     setStoryListAttempt(value => value + 1);
@@ -548,6 +550,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     setDailyTableEnd(!dailyTableEnd);
                                 }}>{dailyTableEnd ? 'Back to dates' : 'Jump to chapter releases'}</button>
                             </div>}
+                            {releaseDataIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter releases couldn’t be dated. Confirmed releases are still shown.</p>}
                             <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; setDailyTableEnd(table.scrollLeft > 0 && table.scrollLeft + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={0} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
@@ -558,7 +561,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                         <th scope="row"><time dateTime={point.date}>{new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { year: trendSpansYears ? 'numeric' : undefined, month: 'short', day: 'numeric', timeZone: 'UTC' })}</time></th>
                                         <td>{point.readers.toLocaleString()}</td>
                                         <td>{point.views.toLocaleString()}</td>
-                                        <td>{releases.length ? <ul className="m-0 list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">{releases.map((release, index) => <li key={index}>{release.storyTitle && <><bdi dir="auto">{release.storyTitle}</bdi>: </>}<bdi dir="auto">{release.chapterTitle}</bdi></li>)}</ul> : Array.isArray(analytics.releaseMarkers) ? 'No releases recorded' : 'Release data unavailable'}</td>
+                                        <td>{releases.length ? <ul className="m-0 list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">{releases.map((release, index) => <li key={index}>{release.storyTitle && <><bdi dir="auto">{release.storyTitle}</bdi>: </>}<bdi dir="auto">{release.chapterTitle}</bdi></li>)}</ul> : releaseDataIncomplete ? 'Release data incomplete' : Array.isArray(analytics.releaseMarkers) ? 'No releases recorded' : 'Release data unavailable'}</td>
                                     </tr>;
                                 })}</tbody>
                             </table>
@@ -609,6 +612,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                 ? 'No chapter journey data yet. Check back after readers open a chapter.'
                                 : releaseStatusKnown ? 'Publish a chapter to see its reader journey.'
                                     : 'No reader journey data could be shown. Check the story’s release status in Studio.'}</p>}
+                            {funnelAvailable && chapterFunnel.length === 0 && releaseStatusKnown && !hasReleasedChapters &&
+                                <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                                    href={selectedBookId ? `/write/book/${encodeURIComponent(selectedBookId)}/manage` : '/write?view=stories'}>
+                                    {selectedBookId ? 'Open this story’s chapters in Studio' : 'Open your stories in Studio'}
+                                </a>}
                             {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">Finished isn’t calculated when no recorded readers reached the chapter. {funnelIncomplete ? ' Next-chapter comparisons are unavailable until the full chapter list loads.' : ' Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%.'}</p>}
                         </section>
 
