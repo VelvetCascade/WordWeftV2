@@ -21,6 +21,7 @@ import { countLabel } from '../utils/profilePresentation';
 import '../styles/discovery-v2.css';
 
 // ─── Hero Search with Inline Autocomplete ─────────────────────
+const HOME_SEARCH_LIMIT = 200;
 
 const genreInitials = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const firstGenreSymbol = (name: string) => genreInitials?.segment(name)[Symbol.iterator]().next().value?.segment ?? Array.from(name)[0] ?? '';
@@ -38,6 +39,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   });
   const composingQuery = useRef(false);
   const [queryDraft, setQueryDraft] = useState<string | null>(null);
+  const [pasteTooLong, setPasteTooLong] = useState(false);
   const [books, setBooks] = useState<SearchBookResult[]>([]);
   const [authors, setAuthors] = useState<SearchAuthorResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -130,6 +132,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   }, []);
 
   const updateQuery = (val: string) => {
+    setPasteTooLong(false);
     requestGateRef.current.invalidate();
     setQuery(val);
     updateHistoryState({ wordWeftHomeSearch: val ? { path: window.location.pathname + window.location.search, viewerId, query: val } : undefined });
@@ -323,7 +326,17 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
             <input
               ref={inputRef}
               type="text"
-              dir="auto" aria-label="Search books, writers, or genres" aria-describedby={shortQuery ? "home-query-length" : undefined}
+              dir="auto" aria-label="Search books, writers, or genres" maxLength={HOME_SEARCH_LIMIT}
+              aria-describedby={[shortQuery ? "home-query-length" : "", pasteTooLong ? "home-query-paste-limit" : ""].filter(Boolean).join(" ") || undefined}
+              onPaste={event => {
+                const field = event.currentTarget;
+                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                if (field.value.length - selected + text.length > HOME_SEARCH_LIMIT) {
+                  event.preventDefault();
+                  setPasteTooLong(true);
+                }
+              }}
               value={queryDraft ?? query}
               onCompositionStart={event => {
                 composingQuery.current = true;
@@ -364,6 +377,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
             )}
           </div>
 
+          {pasteTooLong && <p id="home-query-paste-limit" role="status" className="mx-3 my-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. Search text can be up to {HOME_SEARCH_LIMIT.toLocaleString()} characters.</p>}
           {shortQuery && <p id="home-query-length" role="status" className="mx-3 my-2 text-sm text-text-body dark:text-dark-text-body">Enter at least two characters to search.</p>}
 
           {/* Inline Autocomplete Dropdown */}
