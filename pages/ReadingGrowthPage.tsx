@@ -56,8 +56,9 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
 const hasEventStoryId = (story: GenreEvent['stories'][number]) =>
     Boolean(story && typeof story.bookId === 'string' && story.bookId.trim());
 
+const cleanEventStoryId = (story: GenreEvent['stories'][number]) => ({ ...story, bookId: story.bookId.trim() });
 const knownEventStories = (event: GenreEvent): GenreEvent['stories'] | null =>
-    Array.isArray(event.stories) && event.stories.every(hasEventStoryId) ? event.stories : null;
+    Array.isArray(event.stories) && event.stories.every(hasEventStoryId) ? event.stories.map(cleanEventStoryId) : null;
 
 const displayEventStoryTitle = (value: unknown) =>
     typeof value === 'string' && value.trim() ? value : 'Untitled story';
@@ -80,7 +81,7 @@ const eventStoryLabels = (books: Book[]) => {
         ordered.forEach((book, index) => {
             const opening = openings[index];
             const unique = opening && openings.filter(other => eventStoryTitleKey(other) === eventStoryTitleKey(opening)).length === 1;
-            labels.set(book.id, unique ? `${displayEventStoryTitle(book.title)} · Opens with “${opening}”` : `${displayEventStoryTitle(book.title)} · Story ${index + 1}`);
+            labels.set(book.id, unique ? `${displayEventStoryTitle(book.title)} · Opens with “${opening}”` : `${displayEventStoryTitle(book.title)} · Story ${(index + 1).toLocaleString()}`);
         });
     }
     return labels;
@@ -463,23 +464,24 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
                         const reportedPercent = challenge.progressPercent;
-                        const reportedPercentUnavailable = typeof reportedPercent !== 'number' || !Number.isFinite(reportedPercent) || reportedPercent < 0 || reportedPercent > 100;
-                        const percent = (reportedPercent === 100 || reportedPercentUnavailable || (reportedPercent === 0 && isChallengeCount(challenge.progress) && challenge.progress > 0)) && !challenge.completed && isChallengeCount(challenge.progress) && isChallengeCount(challenge.target)
-                            && challenge.progress < challenge.target ? (challenge.progress / challenge.target) * 100 : reportedPercent;
+                        const exactCountsKnown = isChallengeCount(challenge.progress) && isChallengeCount(challenge.target) && challenge.target > 0;
+                        const percent = !challenge.completed && exactCountsKnown && challenge.progress < challenge.target
+                            ? (challenge.progress / challenge.target) * 100 : reportedPercent;
+                        const completionDisagrees = challenge.completed === true && exactCountsKnown && challenge.progress < challenge.target;
                         const joinErrorId = `challenge-join-error-${encodeURIComponent(challenge.id)}`;
-                        const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && (!challenge.completed || percent === 100);
+                        const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && !completionDisagrees && (!challenge.completed || percent === 100);
                         return <article key={challenge.id} className="wv-challenge-card" aria-labelledby={`challenge-title-${encodeURIComponent(challenge.id)}`}>
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
-                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
+                        }}><Check size={14} /> {completionDisagrees ? 'Completion unconfirmed' : challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
                         {challenge.metric === 'minutes' && <div className="mt-2 text-xs leading-relaxed text-[var(--support-ink)]">{estimatedMinutesGuidance}</div>}
                         <div className="wv-challenge-progress">
                             <div><span>{challengeProgressLabel(challenge)}</span>{tracked && hasPercent && <span>{percent > 0 && percent < 0.01 ? `Less than ${(0.01).toLocaleString()}%` : percent > 99 && percent < 100 ? `More than ${(99).toLocaleString()}%` : `${percent.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`}</span>}</div>
                             {tracked
                                 ? hasPercent
                                     ? <progress max={100} value={percent} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} />
-                                    : <p className="wv-hint mt-2">Progress percentage unavailable</p>
+                                    : <p className="wv-hint mt-2">{completionDisagrees ? 'The saved progress is below the goal. Completion couldn’t be confirmed.' : 'Progress percentage unavailable'}</p>
                                 : <p className="wv-hint mt-2">Tracking starts when you join.</p>}
                         </div>
                         {joinErrors[challenge.id] && <p id={joinErrorId} className="wv-error mt-3" role="alert">{joinErrors[challenge.id]}</p>}
@@ -504,7 +506,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const eventGenre = typeof event.genre === "string" && event.genre.trim() ? event.genre : null;
                         const stories = knownEventStories(event);
                         const storyIds = new Set<string>();
-                        const shownStories = (stories ?? (Array.isArray(event.stories) ? event.stories.filter(hasEventStoryId) : [])).filter(story => {
+                        const shownStories = (stories ?? (Array.isArray(event.stories) ? event.stories.filter(hasEventStoryId).map(cleanEventStoryId) : [])).filter(story => {
                             if (storyIds.has(story.bookId)) return false;
                             storyIds.add(story.bookId);
                             return true;
@@ -537,7 +539,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     onClick={click => void refreshEventStories(event.id, click.detail === 0 ? click.currentTarget : undefined)}>
                                     {storyRefreshStatus[event.id] === 'checking' ? 'Loading stories…' : 'Retry this event’s stories'}
                                 </button>
-                            </div>}{stories?.length === 0 && <p className="wv-hint">No stories have been added to this event yet.</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{shownStories.length.toLocaleString()} {shownStories.length === 1 ? "story" : "stories"} shown</p><div>{shownStories.map(story => <a key={story.bookId} href={`/book/${story.bookId}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
+                            </div>}{stories?.length === 0 && <p className="wv-hint">No stories have been added to this event yet.</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{shownStories.length.toLocaleString()} {shownStories.length === 1 ? "story" : "stories"} shown</p><div>{shownStories.map(story => <a key={story.bookId} href={`/book/${encodeURIComponent(story.bookId)}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
