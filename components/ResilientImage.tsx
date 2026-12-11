@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 type ResilientImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
     src?: string | null;
     fallbackLabel?: string;
+    fallbackMessage?: string;
     variant?: 'avatar' | 'cover';
 };
 
@@ -26,6 +27,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     alt = '',
     className = '',
     fallbackLabel,
+    fallbackMessage,
     variant = 'avatar',
     loading = 'lazy',
     decoding = 'async',
@@ -42,10 +44,10 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
             <span
                 className={`${className} resilient-image-fallback resilient-image-fallback-${variant}`}
                 role="img"
-                aria-label={alt || label}
+                aria-label={fallbackMessage || alt || label}
                 style={props.style}
             >
-                <span aria-hidden="true">{fallbackInitial(label)}</span>
+                <span aria-hidden="true" className={fallbackMessage ? "px-4 text-center !text-sm font-medium" : undefined}>{fallbackMessage || fallbackInitial(label)}</span>
             </span>
         );
     }
