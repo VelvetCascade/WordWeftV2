@@ -135,7 +135,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [eventError, setEventError] = useState(false);
     const [eventIncomplete, setEventIncomplete] = useState(false);
     const [challengeReload, setChallengeReload] = useState(0);
+    const [partialChallengesStatus, setPartialChallengesStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
+    const [partialChallengesReload, setPartialChallengesReload] = useState(0);
+    const partialChallengesRequest = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement | null } | null>(null);
     const [eventReload, setEventReload] = useState(0);
+    const [partialEventsStatus, setPartialEventsStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
+    const [partialEventsReload, setPartialEventsReload] = useState(0);
+    const partialEventsRequest = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement | null } | null>(null);
     const pendingJoins = useRef(new Set<string>());
     const joinStatusTargets = useRef(new Map<string, HTMLSpanElement>());
     const keyboardJoin = useRef<{ id: string; trigger: HTMLButtonElement } | null>(null);
@@ -334,36 +340,60 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     }, [loadingEvents, eventError, events, ownerId]);
     useEffect(() => {
         let active = true;
-        setLoadingEvents(true);
-        setEventError(false);
-        setEventIncomplete(false);
+        const partialRequest = partialEventsRequest.current;
+        partialEventsRequest.current = null;
+        const preserve = partialRequest !== null && partialRequest.ownerId === ownerId;
+        setPartialEventsStatus(preserve ? 'pending' : 'idle');
+        if (!preserve) {
+            setLoadingEvents(true);
+            setEventError(false);
+            setEventIncomplete(false);
+        }
+        const markError = () => {
+            if (preserve) setPartialEventsStatus('failed');
+            else setEventError(true);
+        };
         api.getGenreEvents().then(items => {
             if (!active) return;
-            if (!Array.isArray(items)) { setEventError(true); return; }
+            if (!Array.isArray(items)) { markError(); return; }
             const available = items.filter(item => item && typeof item.id === 'string' && item.id.trim());
-            if (items.length && !available.length) { setEventError(true); return; }
+            if (items.length && !available.length) { markError(); return; }
             setEventIncomplete(available.length < items.length);
             const uniqueEvents = new Map<string, GenreEvent>();
             for (const item of available) if (!uniqueEvents.has(item.id)) uniqueEvents.set(item.id, item);
             setEvents([...uniqueEvents.values()]);
             setEventClock(Date.now());
             setLoadedOpeningScope(openingDirectoryScope);
+            if (preserve) {
+                setPartialEventsStatus('idle');
+                if (available.length === items.length && document.activeElement === partialRequest.trigger) eventHeading.current?.focus({ preventScroll: true });
+            }
         })
-            .catch(() => { if (active) setEventError(true); })
-            .finally(() => { if (active) setLoadingEvents(false); });
+            .catch(() => { if (active) markError(); })
+            .finally(() => { if (active && !preserve) setLoadingEvents(false); });
         return () => { active = false; };
-    }, [ownerId, eventReload]);
+    }, [ownerId, eventReload, partialEventsReload]);
 
     useEffect(() => {
         let active = true;
-        setLoadingChallenges(!!ownerId);
-        setChallengeError(false);
-        setChallengeIncomplete(false);
+        const partialRequest = partialChallengesRequest.current;
+        partialChallengesRequest.current = null;
+        const preserve = partialRequest !== null && partialRequest.ownerId === ownerId;
+        setPartialChallengesStatus(preserve ? 'pending' : 'idle');
+        if (!preserve) {
+            setLoadingChallenges(!!ownerId);
+            setChallengeError(false);
+            setChallengeIncomplete(false);
+        }
+        const markError = () => {
+            if (preserve) setPartialChallengesStatus('failed');
+            else setChallengeError(true);
+        };
         if (ownerId) api.getReadingChallenges().then(items => {
             if (!active) return;
-            if (!Array.isArray(items)) { setChallengeError(true); return; }
+            if (!Array.isArray(items)) { markError(); return; }
             const available = items.filter(item => item && typeof item.id === 'string' && item.id.trim() && typeof item.title === 'string' && item.title.trim());
-            if (items.length && !available.length) { setChallengeError(true); return; }
+            if (items.length && !available.length) { markError(); return; }
             setChallengeIncomplete(available.length < items.length);
             const byId = new Map<string, ReadingChallenge>();
             for (const item of available) {
@@ -371,12 +401,16 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 if (!first || (!hasJoinedChallenge(first) && hasJoinedChallenge(item))) byId.set(item.id, item);
             }
             setChallenges([...byId.values()]);
+            if (preserve) {
+                setPartialChallengesStatus('idle');
+                if (available.length === items.length && document.activeElement === partialRequest.trigger) challengeHeading.current?.focus({ preventScroll: true });
+            }
         })
-            .catch(() => { if (active) setChallengeError(true); })
-            .finally(() => { if (active) setLoadingChallenges(false); });
+            .catch(() => { if (active) markError(); })
+            .finally(() => { if (active && !preserve) setLoadingChallenges(false); });
         else setChallenges([]);
         return () => { active = false; };
-    }, [ownerId, challengeReload]);
+    }, [ownerId, challengeReload, partialChallengesReload]);
 
     const writtenBooks = useMemo(() => currentUser?.writtenBooks || [], [currentUser?.writtenBooks]);
 
@@ -461,12 +495,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 ref={challengeHeading} id="challenges-title" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {currentUser && !loadingChallenges && !challengeError && challengeIncomplete && <div className="wv-hint">
-                        <p role="status">Some reading challenges couldn’t load.</p>
-                        <button type="button" className="wv-button wv-button-plain" data-challenge-recovery-target onClick={click => {
-                            keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
-                            if (keyboardChallengeRetry.current) challengeHeading.current?.focus({ preventScroll: true });
-                            setChallengeReload(value => value + 1);
-                        }}>Retry missing challenges</button>
+                        <p role="status" id="challenge-partial-status">{partialChallengesStatus === 'failed' ? 'Couldn’t load the missing challenges. The available challenges are still below.' : 'Some reading challenges couldn’t load.'}</p>
+                        <button type="button" className="wv-button wv-button-plain" aria-describedby="challenge-partial-status" aria-disabled={partialChallengesStatus === 'pending' || undefined} aria-busy={partialChallengesStatus === 'pending' || undefined} onClick={click => {
+                            if (partialChallengesStatus === 'pending' || partialChallengesRequest.current) return;
+                            partialChallengesRequest.current = { ownerId, trigger: click.detail === 0 ? click.currentTarget : null };
+                            setPartialChallengesReload(value => value + 1);
+                        }}>{partialChallengesStatus === 'pending' ? 'Retrying missing challenges…' : 'Retry missing challenges'}</button>
                     </div>}
                     {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p>Reading challenges could not be loaded.</p><button type="button" className="wv-button" data-challenge-recovery-target onClick={click => {
                         keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
@@ -504,12 +538,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Curated by WordWeft</p><h2 id="events-title" ref={eventHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Genre events</h2><p>A prompt and a collection of stories, with a clear moment for writers to share their work.</p></div></div>
                     {missingReturnedEvent && !eventError && <p className="wv-hint" role="status">That event is no longer listed. You can browse the other genre events below.</p>}
                     {!loadingEvents && !eventError && eventIncomplete && <div className="wv-hint mb-3">
-                        <p role="status">Some genre events couldn’t be shown. The available events are listed below.</p>
-                        <button type="button" className="wv-button wv-button-plain" onClick={click => {
-                            keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
-                            if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
-                            setEventReload(value => value + 1);
-                        }}>Retry missing events</button>
+                        <p role="status" id="event-partial-status">{partialEventsStatus === 'failed' ? 'Couldn’t load the missing events. The available events are still below.' : 'Some genre events couldn’t be shown. The available events are listed below.'}</p>
+                        <button type="button" className="wv-button wv-button-plain" aria-describedby="event-partial-status" aria-disabled={partialEventsStatus === 'pending' || undefined} aria-busy={partialEventsStatus === 'pending' || undefined} onClick={click => {
+                            if (partialEventsStatus === 'pending' || partialEventsRequest.current) return;
+                            partialEventsRequest.current = { ownerId, trigger: click.detail === 0 ? click.currentTarget : null };
+                            setPartialEventsReload(value => value + 1);
+                        }}>{partialEventsStatus === 'pending' ? 'Retrying missing events…' : 'Retry missing events'}</button>
                     </div>}
                     {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p>Genre events could not be loaded.</p><button type="button" className="wv-button" data-event-recovery-target onClick={click => { keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
