@@ -5,7 +5,7 @@ import { bibleKinds } from '../utils/storyBible';
 export function storyBibleChapterLabel(chapter: Chapter, index: number) {
     const canonical = `Chapter ${index + 1}`;
     const fallback = `Chapter ${(index + 1).toLocaleString()}`;
-    const title = chapter.title?.trim();
+    const title = typeof chapter.title === 'string' ? chapter.title.trim() : '';
     return title && title !== canonical && title !== fallback ? `${fallback}: ${title}` : fallback;
 }
 
@@ -41,7 +41,7 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
     return <div className="ww-bible-entries">{entries.map(entry => {
         const linkedCast = characters.length > 0 && Array.isArray(entry.characterIds) && entry.characterIds.length > 0 && <p className="ww-bible-linked-cast"><span className="mr-1 font-semibold">Characters:</span>{[...new Set(entry.characterIds)].map((id, index) => <React.Fragment key={`${id}:${index}`}>{index > 0 && ' · '}<bdi dir="auto">{linkedCharacterName(id)}</bdi></React.Fragment>)}</p>;
         return <article key={entry.id} className="ww-bible-entry ww-arrive-quiet">
-        <div className="ww-bible-entry-meta"><span>{typeof bibleKinds[entry.kind] === 'string' ? bibleKinds[entry.kind] : 'Story detail'}</span>{onEdit && <span>{entry.visibility === 'PRIVATE' ? 'Private plan' : entry.revealChapterId ? 'Chapter reveal' : 'Public from the start'}</span>}</div>
+        <div className="ww-bible-entry-meta"><span>{typeof bibleKinds[entry.kind] === 'string' ? bibleKinds[entry.kind] : 'Story detail'}</span>{onEdit && <span>{entry.visibility === 'PRIVATE' ? 'Private plan' : entry.visibility === 'PUBLIC' ? entry.revealChapterId ? 'Chapter reveal' : 'Public from the start' : 'Visibility unavailable'}</span>}</div>
         {entry.kind === 'SECRET' && !onEdit ? <details onKeyDown={dismissDetailOnEscape}><summary tabIndex={0}><bdi>{typeof entry.title === "string" && entry.title.trim() ? entry.title : "Untitled reveal"}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>{linkedCast}</details> : <><h4 dir="auto" id={`${idPrefix}-${encodeURIComponent(entry.id)}`}>{storyDetailTitle(entry.title)}</h4>{typeof entry.detail === "string" && entry.detail.length > 650 && !onEdit ? <details onKeyDown={dismissDetailOnEscape}>
             <summary aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`}><span className="ww-bible-reveal-label">Read full detail</span><span className="ww-bible-hide-label">Show less</span></summary>
             <p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>
