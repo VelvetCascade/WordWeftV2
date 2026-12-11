@@ -137,6 +137,10 @@ const CommentItem: React.FC<{
     currentReply.current = { open: isReplying, text: replyContent };
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [replyError, setReplyError] = useState('');
+    const [confirmDiscardReply, setConfirmDiscardReply] = useState(false);
+    const [discardedReply, setDiscardedReply] = useState(false);
+    const keepReply = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (confirmDiscardReply) keepReply.current?.focus({ preventScroll: true }); }, [confirmDiscardReply]);
     const [replyPosted, setReplyPosted] = useState(false);
     const replyTriggerRef = useRef<HTMLButtonElement>(null);
     const submitReplyRef = useRef<HTMLButtonElement>(null);
@@ -217,6 +221,7 @@ const CommentItem: React.FC<{
                         onClick={onSignInToReply ? () => onSignInToReply(comment.id) : () => {
                             if (isSubmitting) return;
                             setReplyPosted(false);
+                            setConfirmDiscardReply(false); setDiscardedReply(false);
                             setIsReplying(!isReplying);
                         }}
                         className="text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-accent dark:hover:text-accent flex items-center gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -226,17 +231,24 @@ const CommentItem: React.FC<{
                 </div>
 
                 <span id={`reader-reply-context-${encodeURIComponent(comment.id)}`} className="sr-only">Reply to <bdi dir="auto">{identity.name}</bdi></span>
+                {!isReplying && !onSignInToReply && replyContent.trim() && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Unsent reply draft kept.</p>}
+                {!isReplying && !onSignInToReply && replyContent.trim() && (!confirmDiscardReply ? <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => setConfirmDiscardReply(true)}>Discard reply draft</button>
+                    : <div className="mt-2"><p className="text-xs" role="status">Discard this unsent reply?</p><div className="flex flex-wrap gap-2">
+                        <button type="button" ref={keepReply} className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); replyTriggerRef.current?.focus({ preventScroll: true }); }}>Keep reply draft</button>
+                        <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); setDiscardedReply(true); setReplyError(""); onReplyDraftChange(comment.id, ''); replyTriggerRef.current?.focus({ preventScroll: true }); }}>Discard unsent reply</button>
+                    </div></div>)}
+                {discardedReply && <p className="mt-2 text-xs font-semibold" role="status">Reply draft discarded.</p>}
                 {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">{isReplying && replyContent ? 'An earlier reply was posted. Your new draft is still here.' : 'Reply posted.'}</p>}
                 {isReplying && !onSignInToReply && (
                     <form id={`reader-reply-form-${encodeURIComponent(comment.id)}`} onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
                         {replyError && <p id={`reader-reply-error-${encodeURIComponent(comment.id)}`} role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{replyError}</p>}
-                        <label className="sr-only" htmlFor={`reply-${comment.id}`}>Reply to {identity.name}</label>
+                        <label className="mb-1 block text-xs font-semibold [overflow-wrap:anywhere]" htmlFor={`reply-${comment.id}`}>Replying to <bdi dir="auto">{identity.name}</bdi></label>
                         <textarea
                             id={`reply-${comment.id}`}
                             dir="auto"
                             aria-describedby={`reply-length-${comment.id}`}
                             value={replyContent}
-                            onChange={e => onReplyDraftChange(comment.id, e.target.value)}
+                            onChange={e => { setReplyError(""); onReplyDraftChange(comment.id, e.target.value); }}
                             placeholder={`Replying to ${identity.name}...`}
                             className="w-full p-2 text-xs rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={2}
@@ -475,13 +487,13 @@ const CommentDrawer: React.FC<{
                                         chapterScopeButtonRef.current?.focus({ preventScroll: true });
                                     }}>View chapter comments</button>
                                 )}
-                            </> : scope === 'passage' ? 'No comments on this passage yet. Be the first!' : scope === 'chapter' ? <>
+                            </> : scope === 'passage' ? (viewerId ? 'No comments on this passage yet. Be the first!' : 'No comments on this passage yet. Sign in to start the discussion.') : scope === 'chapter' ? <>
                                 <p>No comments on the whole chapter yet.</p>
                                 {comments.some(comment => !comment.parentId && comment.paragraphIndex !== null) && <button type="button" className="reader-return-passage mt-3" onClick={() => {
                                     onScopeChange('all');
                                     allScopeButtonRef.current?.focus({ preventScroll: true });
                                 }}>See all comments, including passages</button>}
-                            </> : 'No comments yet. Be the first!'}
+                            </> : viewerId ? 'No comments yet. Be the first!' : 'No comments yet. Sign in to start the discussion.'}
                         </div>
                     ) : (
                         topLevelComments.map(c => (
