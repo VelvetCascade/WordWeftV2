@@ -31,3 +31,14 @@
     margin-inline-start: 27px;
   }
 }
+
+@media (max-width: 400px) {
+  .ww-writer-v2 .ww-funnel-table thead th:first-child { width: 96px !important; }
+  .ww-writer-v2 .ww-funnel-table :is(th, td) { padding-inline: 5px; }
+  .ww-writer-v2 .ww-funnel-table :is(thead, tbody) tr > :nth-child(5),
+  .ww-writer-v2 .ww-funnel-table :is(thead, tbody) tr > :nth-child(6) {
+    width: 68px !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
