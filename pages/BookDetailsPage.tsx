@@ -601,10 +601,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             ? saved.query : '';
     };
     const [chapterSearch, updateChapterSearch] = useState(() => restoreChapterSearch(bookId, chapterSearchViewer));
+    const [chapterSearchPasteWarning, setChapterSearchPasteWarning] = useState(false);
+    const chapterSearchLimit = 200;
     const chapterSearchRef = useRef<HTMLInputElement>(null);
     const [composingChapterSearch, setComposingChapterSearch] = useState<string | null>(null);
-    useEffect(() => { setComposingChapterSearch(null); updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
+    const chapterSearchComposing = useRef(false);
+    useEffect(() => { chapterSearchComposing.current = false; setComposingChapterSearch(null); setChapterSearchPasteWarning(false); updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
     const setChapterSearch = (query: string) => {
+        setChapterSearchPasteWarning(false);
+        chapterSearchComposing.current = false;
         setComposingChapterSearch(null);
         updateChapterSearch(query);
         if (window.location.pathname === `/book/${encodeURIComponent(bookId)}`) {
@@ -941,7 +946,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setAuthorBooksStatus('loading');
         api.getBooksByAuthor(recommendationAuthorId, bookId)
             .then(result => {
-                if (active) { setAuthorBooks(result); setAuthorBooksStatus('idle'); }
+                if (active) {
+                    setAuthorBooks(result.filter(candidate => candidate.publicationStatus === 'published'
+                        && (candidate as Book & { isDiscoverable?: unknown }).isDiscoverable !== false));
+                    setAuthorBooksStatus('idle');
+                }
             })
             .catch(() => { if (active) setAuthorBooksStatus('error'); });
         return () => { active = false; };
@@ -1263,6 +1272,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const storyDisplayTitle = publicBookTitle(book);
     const contentNote = typeof book.customDisclaimer === 'string' && book.customDisclaimer.trim() ? book.customDisclaimer : null;
+    const storyWarningLabels = [...new Set((book.contentWarnings ?? []).map(displayContentWarning))];
     const tagKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
     const shownTagKeys = new Set(book.genres.map(tagKey));
     const displayTags = (Array.isArray(book.tags) ? book.tags : [book.tags])
@@ -1396,7 +1406,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
                         {!isStoryAuthor && <button aria-label="Report this book" onClick={() => currentUser ? setIsReportModalOpen(true) : signInFromActiveStoryTab()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">Report</button>}
-                        {!storyIsPrivateDraft && <button className="ww-story-header-icon" aria-label="Share this book" onClick={() => setIsShareModalOpen(true)}>
+                        {!storyIsPrivateDraft && <button className="ww-story-header-icon" aria-label="Share this book" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>}
                         <button className="ww-story-header-icon aria-disabled:cursor-wait aria-disabled:opacity-60" aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={isBookInLibrary} onClick={handleToggleLibrary}>
@@ -1416,7 +1426,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div className="ww-story-art-column">
                         <ResilientImage src={book.coverUrl} alt="" aria-hidden="true" fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
                         <div className="ww-story-art-caption"><span className="ww-page-eyebrow">The story at a glance</span></div>
-                        <div className="ww-story-genre-tags max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated && <AIBadge />}{displayStoryGenres.map(genre => <a dir="auto" key={genre} href={`/genre/${encodeURIComponent(genre)}`}>{genre}</a>)}<span>{readingStatusLabel}</span></div>
+                        <div className="ww-story-genre-tags max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated === true && <AIBadge />}{displayStoryGenres.map(genre => <a dir="auto" key={genre} href={`/genre/${encodeURIComponent(genre)}`}>{genre}</a>)}<span>{readingStatusLabel}</span></div>
                     </div>
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
@@ -1427,8 +1437,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                             event.preventDefault();
                             handleReadClick();
-                        }}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></a> : <button ref={node => { readingPlaceAction.current = node; }} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} aria-busy={checkingReadingPlace || undefined} aria-describedby={resumeChapterName ? "story-resume-chapter" : undefined} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}{alternateGuestPreview && <a className="ww-story-preview-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(alternateGuestPreview.id)}`}>Read an open preview: <bdi dir="auto">{alternateGuestPreview.title.trim() || `Chapter ${(book.chapters.indexOf(alternateGuestPreview) + 1).toLocaleString()}`}</bdi></a>}<button className="ww-story-save-action aria-disabled:cursor-wait" onClick={handleToggleLibrary} aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button>{!storyIsPrivateDraft && <button className="ww-story-share-action" onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>}{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>{isBookInLibrary && shelfSavedFor?.bookId === bookId && shelfSavedFor.viewerId === currentUser?.id && <p className="ww-shelf-help" role="status">Your shelf choices were saved.</p>}
-                        {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status">Your saved reading place could not load. <button type="button" className="font-semibold underline underline-offset-4 max-[720px]:inline-flex max-[720px]:min-h-11 max-[720px]:items-center" ref={readingPlaceRetry} onClick={event => {
+                        }}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></a> : <button ref={node => { readingPlaceAction.current = node; }} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} aria-busy={checkingReadingPlace || undefined} aria-describedby={resumeChapterName ? "story-resume-chapter" : undefined} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}{alternateGuestPreview && <a className="ww-story-preview-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(alternateGuestPreview.id)}`}>Read an open preview: <bdi dir="auto">{alternateGuestPreview.title.trim() || `Chapter ${(book.chapters.indexOf(alternateGuestPreview) + 1).toLocaleString()}`}</bdi></a>}<button className="ww-story-save-action aria-disabled:cursor-wait" onClick={handleToggleLibrary} aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button>{!storyIsPrivateDraft && <button className="ww-story-share-action" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>}{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>{isBookInLibrary && shelfSavedFor?.bookId === bookId && shelfSavedFor.viewerId === currentUser?.id && <p className="ww-shelf-help" role="status">Your shelf choices were saved.</p>}
+                        {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status"><span id="story-reading-place-error">Your saved reading place could not load.</span> <button type="button" aria-describedby="story-reading-place-error" className="font-semibold underline underline-offset-4 max-[720px]:inline-flex max-[720px]:min-h-11 max-[720px]:items-center" ref={readingPlaceRetry} onClick={event => {
                             keyboardReadingPlaceRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
                                 ? { ownerId: currentUser.id, bookId, trigger: event.currentTarget } : null;
                             setReadingPlaceAttempt(value => value + 1);
@@ -1462,7 +1472,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 handleReadChapterClick(firstNewChapterIndex);
                             }}>{!currentUser && firstNewChapter.accessLabel === 'PREVIEW' ? 'Preview new chapter' : !currentUser && firstNewChapter.accessLabel === 'SIGN_IN' ? 'Sign in to read new chapter' : firstNewChapter.accessLabel !== undefined && !['FULL', 'PREVIEW', 'SIGN_IN'].includes(firstNewChapter.accessLabel) ? 'Check access to new chapter' : 'Read new chapter'} {(firstNewChapterIndex + 1).toLocaleString()}{firstNewChapter.title?.trim() && <>: <bdi dir="auto">{firstNewChapter.title.trim()}</bdi></>}</a>}
                         </div>}
-                        {(book.contentWarnings?.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{book.contentWarnings?.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{book.contentWarnings.map(warning => <li key={warning} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{displayContentWarning(warning)}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}</section>}
+                        {(storyWarningLabels.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{storyWarningLabels.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{storyWarningLabels.map(label => <li key={label} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{label}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}</section>}
                         {!storyIsPrivateDraft && <a href={discussLink(book.id, null, isStoryAuthor)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>}
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
                         {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
@@ -1498,10 +1508,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 aria-controls="story-guide-panel"
                                 onClick={() => setActiveTab(tab)}
                                 onKeyDown={event => {
-                                    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                                    if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+                                        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                                    const step = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
                                     const next = event.key === 'Home' ? 0 : event.key === 'End' ? storyTabs.length - 1
-                                        : event.key === 'ArrowRight' ? (index + 1) % storyTabs.length
-                                        : event.key === 'ArrowLeft' ? (index + storyTabs.length - 1) % storyTabs.length : -1;
+                                        : event.key === 'ArrowRight' ? (index + step + storyTabs.length) % storyTabs.length
+                                        : event.key === 'ArrowLeft' ? (index - step + storyTabs.length) % storyTabs.length : -1;
                                     if (next < 0) return;
                                     event.preventDefault();
                                     setActiveTab(storyTabs[next]);
@@ -1534,8 +1546,17 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             {showChapterFinder && <div className="mb-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-border">
                                 <label className="block text-sm font-semibold" htmlFor="story-chapter-search">Find a chapter</label>
                                 <div className="mt-2 flex flex-wrap items-center gap-2 max-[420px]:flex-col max-[420px]:items-stretch">
-                                    <input ref={chapterSearchRef} dir="auto" id="story-chapter-search" type="search" value={composingChapterSearch ?? chapterSearch}
-                                        aria-describedby={hasAvailableChapterMatch ? 'story-chapter-search-keyboard-help' : undefined}
+                                    <input ref={chapterSearchRef} dir="auto" id="story-chapter-search" type="search" value={composingChapterSearch ?? chapterSearch} maxLength={chapterSearchLimit}
+                                        aria-describedby={[hasAvailableChapterMatch && 'story-chapter-search-keyboard-help', chapterSearchPasteWarning && 'story-chapter-search-paste-limit'].filter(Boolean).join(' ') || undefined}
+                                        onPaste={event => {
+                                            const field = event.currentTarget;
+                                            const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                            const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                            if (field.value.length - selected + text.length > chapterSearchLimit) {
+                                                event.preventDefault();
+                                                setChapterSearchPasteWarning(true);
+                                            }
+                                        }}
                                         onKeyDown={event => {
                                             if (event.key === 'Escape' && chapterSearch && composingChapterSearch === null && !event.nativeEvent.isComposing
                                                 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
@@ -1552,14 +1573,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             firstMatch.focus({ preventScroll: true });
                                             firstMatch.closest('article')?.scrollIntoView({ block: 'center', behavior: 'instant' });
                                         }}
-                                        onCompositionStart={event => setComposingChapterSearch(event.currentTarget.value)}
-                                        onCompositionEnd={event => setChapterSearch(event.currentTarget.value)}
+                                        onCompositionStart={event => { chapterSearchComposing.current = true; setComposingChapterSearch(event.currentTarget.value); }}
+                                        onCompositionEnd={event => { if (chapterSearchComposing.current) setChapterSearch(event.currentTarget.value); }}
                                         onChange={event => {
-                                            if (composingChapterSearch !== null) setComposingChapterSearch(event.currentTarget.value);
+                                            if (chapterSearchComposing.current) setComposingChapterSearch(event.currentTarget.value);
                                             else setChapterSearch(event.currentTarget.value);
                                         }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-36 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
-                                    {chapterSearch && composingChapterSearch === null && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
+                                    {(composingChapterSearch ?? chapterSearch) && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
+                                {chapterSearchPasteWarning && <p id="story-chapter-search-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
                                 <p className={chapterQuery ? 'mt-2 text-sm [overflow-wrap:anywhere]' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? <>No chapters match <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</> : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}{unknownChapterMatches > 0 && ` · ${unknownChapterMatches.toLocaleString()} with release status unavailable`}</p>
                                 {chapterQuery && matchingChapters.length === 0 && <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                                     chapterSearchRef.current?.focus({ preventScroll: true });
@@ -1607,12 +1629,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                     {activeTab === 'Story Bible' && <ReaderStoryBible bookId={bookId} chapters={book.chapters} refreshKey={currentUser?.id || 'guest'} />}
                     {activeTab === 'Reviews' && (
-                        <section className="animate-fade-in" aria-busy={reviewsLoading}>
+                        <section className="animate-fade-in">
                             <h3 ref={reviewRecoveryHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Community Reviews</h3>
                             {storyIsPrivateDraft ? <p>Public reviews aren’t available while this story is a private draft.</p> : <>
                             {deletedReviewReceipt?.bookId === bookId && deletedReviewReceipt.reviewerId === currentUser?.id && !currentUserReview && <p role="status" className="mb-4 font-medium">Your review was deleted.</p>}
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
-                            {reviewsError && <div className="ww-section-retry" role="alert"><p id="story-reviews-load-error" className="[overflow-wrap:anywhere]">{reviewsError}</p><button type="button" ref={reviewRetryButton} className="v2-button secondary" aria-describedby="story-reviews-load-error" onClick={event => {
+                            {reviewsError && <div className="ww-section-retry" role="alert"><p id="story-reviews-load-error" dir="auto" className="[overflow-wrap:anywhere]">{reviewsError}</p><button type="button" ref={reviewRetryButton} className="v2-button secondary" aria-describedby="story-reviews-load-error" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                     keyboardReviewRetry.current = { bookId, viewerId: storyViewerId, trigger: event.currentTarget };
                                 }
@@ -1648,7 +1670,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             </div>}
 
                             {/* Other Reviews */}
-                            <div className="space-y-6">
+                            <div className="space-y-6" aria-busy={reviewsLoading || undefined}>
                                 {allReviews.filter(review => review.userId !== currentUser?.id).map(review => (
                                     <ReviewItem
                                         key={`${storyViewerId ?? 'guest'}:${review.id}`}
@@ -1671,7 +1693,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <section ref={otherStoriesShelf} onClickCapture={markAuthorStoryForReturn} className="ww-more-from-author max-w-6xl mx-auto">
                         <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {storyAuthorName ? <bdi dir="auto">{storyAuthorName}</bdi> : 'this writer'}</h3>
                         {authorBooksStatus === 'loading' && <p ref={otherStoriesLoading} tabIndex={-1} role="status">Loading more stories…</p>}
-                        {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p>More stories from this author could not be loaded.</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" onClick={event => {
+                        {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p id="story-other-books-load-error">More stories from this author could not be loaded.</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" aria-describedby="story-other-books-load-error" onClick={event => {
                             authorRetryDestination.current = event.detail === 0 && document.activeElement === event.currentTarget
                                 ? { key: bookAccessKey, trigger: event.currentTarget } : null;
                             setRetriedAuthorBooksScope(bookAccessKey);
@@ -1680,7 +1702,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {authorBooksStatus === 'idle' && !authorBooks.length && retriedAuthorBooksScope === bookAccessKey && <p role="status">No other stories from this author are available yet.</p>}
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
                             {authorBooks.map(b => (
-                                <BookCard key={b.id} book={b} coverTabStop={false} onClick={() => window.location.hash = `/book/${b.id}`} />
+                                <BookCard key={b.id} book={b} coverTabStop={false} onClick={() => window.location.hash = `/book/${encodeURIComponent(b.id)}`} />
                             ))}
                         </div>
                     </section>
@@ -1777,7 +1799,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 </div>
             )}
 
-            <ShareModal 
+            <ShareModal dialogId="story-share-dialog"
                 isOpen={isShareModalOpen && !storyIsPrivateDraft} 
                 onClose={() => setIsShareModalOpen(false)} 
                 book={book} 
