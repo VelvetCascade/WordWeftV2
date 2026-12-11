@@ -2206,6 +2206,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         onAuthenticate={handleAuthenticate}
                         preview={availablePreview && previewChapterIndex >= 0 ? {
                             href: readerChapterPath(book.id, availablePreview.id),
+                            title: availablePreview.title?.trim() || `Chapter ${(previewChapterIndex + 1).toLocaleString()}`,
                             onOpen: keyboard => goToChapter(previewChapterIndex, keyboard),
                         } : undefined}
                     />
