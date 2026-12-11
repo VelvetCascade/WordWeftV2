@@ -28,7 +28,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PublishedComparisonDialog } from '../components/PublishedComparisonDialog';
 import { ReleaseChangesList } from '../components/ReleaseChangesList';
 import { ChapterDiff } from '../components/ChapterDiff';
-import { warningLabel } from '../components/ChapterDisclaimerModal';
+import { displayContentWarning } from '../components/ChapterDisclaimerModal';
 import { goBackOrReplace, replaceHash } from '../utils/navigation';
 import { navigatePath, lockNavigation, type BlockedHistoryDestination } from '../utils/navigation';
 import { AlertTriangle, ArrowRight, BookOpenText, Check, ChevronDown, Cloud, History, List, LockKeyhole, Maximize2, Minimize2, NotebookPen, Plus, Search, Settings2, UsersRound, X } from 'lucide-react';
@@ -172,7 +172,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                     const rel = new Set((domNode.attribs.rel || '').split(/\s+/).filter(Boolean));
                     rel.delete('opener');
                     rel.add('noopener');
-                    return <a {...props} target="_blank" rel={[...rel].join(' ')}>{domToReact(domNode.children, options)}</a>;
+                    return <a {...props} target="_blank" rel={[...rel].join(' ')} aria-describedby={[props["aria-describedby"], "editor-preview-link-destination"].filter(Boolean).join(" ")}>{domToReact(domNode.children, options)}</a>;
                 }
             }
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-type'] === 'mention') {
@@ -254,11 +254,12 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 </header>
                 <p id="editor-preview-only-help" className="shrink-0 px-4 py-2 text-sm text-text-body dark:text-dark-text-body">Viewport and appearance change this preview only.</p>
                 {previewAnchorMissing && <p role="status" className="shrink-0 border-b border-border bg-background px-4 py-2 text-sm text-text-body dark:border-dark-border dark:bg-dark-background dark:text-dark-text-body">This link points to a spot that isn’t in this preview.</p>}
+                <p id="editor-preview-link-destination" className="sr-only">Opens in a new tab, leaving this preview open.</p>
                 <div className="ww-reading-preview-stage">
                     <div role="region" aria-label="Chapter preview" tabIndex={0} className={`ww-reading-preview-canvas reader-experience reader-v2 reader-theme-${theme} ww-reading-preview-${viewport}`} data-preview-viewport={viewport} data-preview-theme={theme}>
                         <MoodAtmosphere contentRef={previewProseRef} active={true} />
                         <main className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
-                            <span>Chapter {chapterNumber}{chapterReadingTimeSuffix(wordCount)}</span>
+                            <span>Chapter {chapterNumber.toLocaleString()}{chapterReadingTimeSuffix(wordCount)}</span>
                             <h1 dir="auto">{title || 'Untitled Chapter'}</h1>
                             <div className="reader-chapter-meta"><span>{chapterWordCountLabel(wordCount)}</span></div>
                             </div>
@@ -266,7 +267,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                                 <p className="font-semibold">Reader notice preview</p>
                                 <p className="mt-1">This is a preview of the notice readers can see before continuing.</p>
                                 {notice.rating && <p className="mt-2 font-semibold">Age rating: {releaseRatingLabel(notice.rating)}</p>}
-                                {notice.warnings.length > 0 && <p className="mt-2 font-semibold">{notice.warnings.map(warningLabel).join(' · ')}</p>}
+                                {notice.warnings.length > 0 && <ul aria-label="Content warnings" className="mt-2 list-disc space-y-1 pl-4 font-semibold">{notice.warnings.map((warning, index) => <li key={index}>{displayContentWarning(warning)}</li>)}</ul>}
                                 {notice.note && <p dir="auto" className="mt-2 text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{notice.note}</p>}
                             </section>}
                             <div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
