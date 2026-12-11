@@ -5,6 +5,7 @@ import type { ReaderAuthView } from '../utils/readerAuthIntent';
 interface ReaderSignInGateProps {
     locked: boolean;
     bookTitle: string;
+    chapterTitle: string;
     onAuthenticate: (view: ReaderAuthView) => void;
     preview?: { href: string; title: string; onOpen: (keyboard: boolean) => void };
 }
@@ -12,6 +13,7 @@ interface ReaderSignInGateProps {
 export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     locked,
     bookTitle,
+    chapterTitle,
     onAuthenticate,
     preview,
 }) => {
@@ -26,6 +28,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             <h2 id={headingId}>
                 {locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}
             </h2>
+            <p id={`${headingId}-chapter`} className="[overflow-wrap:anywhere]">Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>
             <p>
                 {locked
                     ? <>Continue <bdi dir="auto" className="[overflow-wrap:anywhere]">{bookTitle}</bdi> by signing in. Your place in the story will be kept for you.</>
@@ -33,8 +36,8 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             </p>
             <p id={`${headingId}-return`}>A free account lets you finish the chapter, save your place and follow the writer. We’ll return you to this story after sign-in.</p>
             <div className="reader-sign-in-gate-actions">
-                <button type="button" className="reader-sign-in-primary" aria-describedby={`${headingId}-return`} onClick={() => onAuthenticate('login')}>Sign in</button>
-                <button type="button" className="reader-sign-in-secondary" aria-describedby={`${headingId}-return`} onClick={() => onAuthenticate('signup')}>Create account</button>
+                <button type="button" className="reader-sign-in-primary" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={() => onAuthenticate('login')}>Sign in</button>
+                <button type="button" className="reader-sign-in-secondary" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={() => onAuthenticate('signup')}>Create account</button>
             </div>
             {locked && preview ? (
                 <>
