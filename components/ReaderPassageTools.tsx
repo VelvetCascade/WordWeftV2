@@ -1,3 +1,4 @@
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, type AuthoredPassage } from '../utils/readingTools';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -200,7 +201,7 @@ export const ReaderPassageTools: React.FC<{
         const index = chapters.findIndex(chapter => chapter.id === id);
         if (index < 0) return 'Unavailable chapter';
         const title = chapters[index].title;
-        return (typeof title === 'string' && title.trim()) || `Chapter ${(index + 1).toLocaleString()}`;
+        return (typeof title === 'string' && manuscriptPlainText(title.replaceAll('<', '&lt;'))) || `Chapter ${(index + 1).toLocaleString()}`;
     };
     const bookmarkChapterTitle = (bookmark: PassageBookmark) => chapterTitleFor(bookmark.chapterId);
     // The same bookmark can acquire a newer saved note on another device.
@@ -265,10 +266,12 @@ export const ReaderPassageTools: React.FC<{
             setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id && item.id !== replacedId)]);
             setLoadedBookmarkContext(bookmarkContext);
             setStatus(unchanged ? 'Saved online · Only you can see this passage and note.' : 'Earlier note saved online. Newer changes are unsaved and retained in this tab.');
-        } catch {
+        } catch (failure) {
             if (bookmarkContextRef.current === bookmarkContext) {
-                setError('This passage could not be saved. Your note remains here; try again.');
-                setStatus('Not saved online');
+                const rejected = failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
+                setError(rejected ? 'This passage could not be saved. Your note remains here; try again.'
+                    : 'WordWeft couldn’t confirm the online save. Your note is still in this tab.');
+                setStatus(rejected ? 'Not saved online' : '');
             }
         }
         finally { setSavingPassage(false); setBusy(false); }
@@ -321,7 +324,17 @@ export const ReaderPassageTools: React.FC<{
                 savedPassagesHeading.current?.focus({ preventScroll: true });
             }}>Jump to saved passages</button>}
             <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2">
-                <input ref={findInputRef} dir="auto" id="reader-find" data-dialog-focus={preferFindFocus && paragraphIndex === null && !recoveredBookmarkId || undefined} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={[isPreview && 'reader-find-preview-help', matches.length > 0 && 'reader-find-keyboard-help'].filter(Boolean).join(' ') || undefined} type="search" value={queryComposition ?? query}
+                <input ref={findInputRef} dir="auto" id="reader-find" data-dialog-focus={preferFindFocus && paragraphIndex === null && !recoveredBookmarkId || undefined} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={['reader-find-chapter', isPreview && 'reader-find-preview-help', matches.length > 0 && 'reader-find-keyboard-help'].filter(Boolean).join(' ') || undefined} type="search" value={queryComposition ?? query}
+                    onPaste={event => {
+                        const raw = event.clipboardData.getData('text/plain');
+                        const pasted = raw.replace(/[\r\n]+/g, ' ');
+                        if (pasted === raw) return;
+                        event.preventDefault();
+                        const input = event.currentTarget;
+                        input.setRangeText(pasted, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, 'end');
+                        if (composingQuery.current) setQueryComposition(input.value);
+                        else updateQuery(input.value);
+                    }}
                     onCompositionStart={event => { composingQuery.current = true; setQueryComposition(event.currentTarget.value); }}
                     onCompositionEnd={event => {
                         if (!composingQuery.current) { event.currentTarget.value = query; return; }
@@ -335,7 +348,7 @@ export const ReaderPassageTools: React.FC<{
                     }}
                     onKeyDown={event => {
                         if (event.key === 'Escape' && (queryComposition ?? query).length > 0
-                            && !event.nativeEvent.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                            && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                             event.preventDefault();
                             event.stopPropagation();
                             resetQueryComposition();
@@ -351,6 +364,7 @@ export const ReaderPassageTools: React.FC<{
                     placeholder="A name, phrase, or word" />
                 {(queryComposition ?? query).length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetQueryComposition(); updateQuery(''); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
             </div>
+            <p id="reader-find-chapter" className="[overflow-wrap:anywhere]">Searching chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p>
             {matches.length > 0 && <p id="reader-find-keyboard-help">Press Enter or Down Arrow to focus the first match on this page.</p>}
             {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
             {query.trim() && <>
