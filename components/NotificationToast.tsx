@@ -31,6 +31,14 @@ const getNotificationIcon = (type: string): string => {
 
 export const NotificationToast: React.FC<NotificationToastProps> = ({ notification, onDismiss, onNavigate }) => {
     const [isVisible, setIsVisible] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
+    const [hasFocus, setHasFocus] = useState(false);
+
+    useEffect(() => {
+        if (!notification || isHovered || hasFocus) return;
+        const timer = window.setTimeout(onDismiss, 5000);
+        return () => window.clearTimeout(timer);
+    }, [notification, isHovered, hasFocus, onDismiss]);
 
     useEffect(() => {
         if (notification) {
@@ -38,6 +46,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
             requestAnimationFrame(() => setIsVisible(true));
         } else {
             setIsVisible(false);
+            setIsHovered(false);
+            setHasFocus(false);
         }
     }, [notification]);
 
@@ -77,7 +87,10 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     const Body = target ? 'button' : 'div';
 
     return (
-            <div className="ww-notification-toast" data-visible={isVisible}>
+            <div className="ww-notification-toast" data-visible={isVisible}
+                onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}
+                onFocusCapture={() => setHasFocus(true)}
+                onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false); }}>
             <Body type={target ? 'button' : undefined} className="ww-notification-toast-open"
                 aria-label={target ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : undefined}
                 onClick={target ? () => {
@@ -105,7 +118,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
 
                 {/* Content */}
                 <span className="ww-notification-toast-copy" role="status">
-                    {actor && <strong>{actor} </strong>}{message}
+                    {actor && <><strong><bdi dir="auto">{actor}</bdi></strong>{' '}</>}<bdi dir="auto">{message}</bdi>
                 </span>
             </Body>
 
