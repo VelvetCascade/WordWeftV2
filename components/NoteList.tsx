@@ -13,6 +13,8 @@ interface NoteListProps { bookId: string; ownerId: string; chapterId?: string; c
 const emptyNote = { title: '', content: '' };
 const NOTE_TITLE_LIMIT = 100;
 const NOTE_LIMIT = 10_000;
+const noteText = (value: unknown) => typeof value === 'string' ? value : '';
+const noteTitle = (value: unknown) => noteText(value).trim() ? noteText(value) : 'Untitled note';
 
 function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: string }) {
     const [open, setOpen] = useState(false);
@@ -52,7 +54,13 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
         }
     }
     return <>
-        <details onToggle={event => setOpen(event.currentTarget.open)}>
+        <details onToggle={event => setOpen(event.currentTarget.open)} onKeyDown={event => {
+            if (event.defaultPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+        }}>
             <summary className="ww-studio-text-link min-h-11 cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{open ? 'Show less' : 'Read full note'}</summary>
             <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>
         </details>
@@ -124,7 +132,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="notes" />
         {!expanded && error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p role="status">{success}</p>}
         {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined}>
-            <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: editing.title || '', content: editing.content || '' }}>{(draft, update, clear) => <>
+            <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => <>
                 <div className="ww-note-editor-heading"><h4 ref={expandedHeading} tabIndex={expanded ? -1 : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
                 <div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>
                 {expanded && error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
@@ -135,7 +143,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                     const exceedsTitleLimit = field.value.length - replaced + pasted.length > NOTE_TITLE_LIMIT;
                     if (exceedsTitleLimit) event.preventDefault();
                     setTitlePasteWarning(exceedsTitleLimit);
-                }} onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }} />{titlePasteWarning && <p role="status" id={`${prefix}-title-paste-warning`}>Nothing was pasted. A note title can be up to {NOTE_TITLE_LIMIT} characters.</p>}</div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small aria-hidden="true">{draft.content.length}/{NOTE_LIMIT}</small></label><textarea id={`${prefix}-content`} dir="auto" aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={pasteWarning ? `${prefix}-paste-warning` : undefined} onPaste={event => {
+                }} onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }} />{titlePasteWarning && <p role="status" id={`${prefix}-title-paste-warning`}>Nothing was pasted. A note title can be up to {NOTE_TITLE_LIMIT} characters.</p>}</div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small id={`${prefix}-note-length`}>{draft.content.length.toLocaleString()} of {NOTE_LIMIT.toLocaleString()} characters</small></label><textarea id={`${prefix}-content`} dir="auto" aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={`${prefix}-note-length${pasteWarning ? ` ${prefix}-paste-warning` : ""}`} onPaste={event => {
                     const field = event.currentTarget;
                     const inserted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                     if (field.value.length - (field.selectionEnd - field.selectionStart) + inserted.length > NOTE_LIMIT) {
@@ -166,7 +174,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             setQuery('');
             if (event.detail === 0) noteSearch.current?.focus();
         }}>Clear search</button></p>}
-        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" className="text-start font-bold text-lg mb-2">{note.title || 'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div><NoteCardBody content={note.content} bodyQuery={normalizeNoteSearchText(note.title || '').includes(normalizeNoteSearchText(query.trim())) ? '' : query} /><div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={() => { setEditing(note); setSuccess(''); }}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
-        <ConfirmDialog isOpen={!!deleteTarget} title="Delete note?" message={`“${deleteTarget?.title || 'Untitled note'}” will be permanently removed.`} confirmLabel="Delete note" processingLabel="Deleting…" isProcessing={busyAction === 'delete'} error={deleteError} onCancel={() => { setDeleteTarget(null); setDeleteError(''); }} onConfirm={remove} />
+        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" className="text-start font-bold text-lg mb-2">{noteTitle(note.title)}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>{typeof note.content === 'string' ? <NoteCardBody content={note.content} bodyQuery={normalizeNoteSearchText(noteText(note.title)).includes(normalizeNoteSearchText(query.trim())) ? '' : query} /> : <p className="ww-planning-help">Note text unavailable</p>}<div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={() => { setEditing(note); setSuccess(''); }}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
+        <ConfirmDialog isOpen={!!deleteTarget} title="Delete note?" message={`“${noteTitle(deleteTarget?.title)}” will be permanently removed.`} confirmLabel="Delete note" processingLabel="Deleting…" isProcessing={busyAction === 'delete'} error={deleteError} onCancel={() => { setDeleteTarget(null); setDeleteError(''); }} onConfirm={remove} />
     </div>;
 };
