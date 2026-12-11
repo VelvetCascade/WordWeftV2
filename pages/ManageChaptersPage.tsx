@@ -60,8 +60,11 @@ const BOOK_CATEGORIES = [
 const STORY_DETAILS_NAVIGATION_LOCK = 'Save or discard your story detail changes before leaving.';
 
 const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book; currentUserDateOfBirth?: string; onUpdate: (updates: Partial<Book>) => Promise<void> }> = ({ isOpen, onClose, book, currentUserDateOfBirth, onUpdate }) => {
-    const [title, setTitle] = useState(book.title);
+    const savedTitle = typeof book.title === 'string' ? book.title : '';
+    const [title, setTitle] = useState(savedTitle);
     const [titleError, setTitleError] = useState(false);
+    const storyTitleLimit = 100;
+    const titleOverLimit = title.trim() !== savedTitle.trim() && title.trim().length > storyTitleLimit;
     const titleInput = useRef<HTMLInputElement>(null);
     const [description, setDescription] = useState(book.description || '');
     const [summary, setSummary] = useState(book.summary || '');
@@ -77,7 +80,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [category, setCategory] = useState(book.category || '');
     const customCategory = book.category && !BOOK_CATEGORIES.includes(book.category) ? book.category : null;
     const [readingStatus, setReadingStatus] = useState<StoryStatus>(book.readingStatus || 'Ongoing');
-    const [isAIGenerated, setIsAIGenerated] = useState(book.isAIGenerated || false);
+    const rawDisclosure: unknown = book.isAIGenerated;
+    const savedDisclosure = rawDisclosure === true || rawDisclosure === 'true';
+    const [isAIGenerated, setIsAIGenerated] = useState(savedDisclosure);
     const [genres, setGenres] = useState<string[]>(book.genres || []);
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [genreSearch, setGenreSearch] = useState('');
@@ -107,7 +112,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         return true;
     });
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
-    const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
+    const initialDetails = { title: savedTitle, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: savedDisclosure };
     const isDirty = JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
     const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setDiscardDestination('close'); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
@@ -138,7 +143,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     useEffect(() => {
         if (isOpen) {
-            setTitle(book.title);
+            setTitle(savedTitle);
             setTitleError(false);
             setDescription(book.description || '');
             setSummary(book.summary || '');
@@ -157,7 +162,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setContentWarnings(book.contentWarnings || []);
             setCustomDisclaimer(book.customDisclaimer || '');
             setNotePasteWarning(false);
-            setIsAIGenerated(book.isAIGenerated || false);
+            setIsAIGenerated(savedDisclosure);
             setSaveError('');
             setIsSaving(false);
         }
@@ -195,6 +200,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         e.preventDefault();
         if (savingDetails.current || isSaving || isCoverUploading) return;
         setSaveError('');
+        if (titleOverLimit) {
+            titleInput.current?.focus({ preventScroll: true });
+            titleInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         if (!title.trim()) {
             setTitleError(true);
             titleInput.current?.focus({ preventScroll: true });
@@ -260,7 +270,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     <form id="edit-book-form" onSubmit={handleSave}><fieldset disabled={isSaving} className="ww-pending-fields space-y-4">
                         <div>
                             <label htmlFor="story-details-name" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Title</label>
-                            <input id="story-details-name" dir="auto" ref={titleInput} value={title} aria-invalid={titleError || undefined} aria-describedby={titleError ? 'story-details-title-error' : undefined} onChange={event => { setTitle(event.target.value); if (event.target.value.trim()) setTitleError(false); }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" required />
+                            <input id="story-details-name" dir="auto" ref={titleInput} value={title} aria-invalid={titleError || titleOverLimit || undefined} aria-describedby={titleError ? 'story-details-title-error' : 'story-details-title-length'} onChange={event => { setTitle(event.target.value); if (event.target.value.trim()) setTitleError(false); }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" required />
+                            <p id="story-details-title-length" role={titleOverLimit ? 'status' : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.trim().length.toLocaleString()}/{storyTitleLimit.toLocaleString()} characters{titleOverLimit ? ' · Shorten the title to save changes.' : ''}</p>
                             {titleError && <p id="story-details-title-error" role="alert" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Give your story a title.</p>}
                         </div>
                         <ImageUpload 
@@ -455,7 +466,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     </fieldset></form>
                 </div>
                 <div className="p-6 border-t dark:border-dark-border flex justify-end gap-3">
-                    {saveError && <p id="story-details-save-error" className="mr-auto max-w-sm text-xs font-semibold text-red-600 dark:text-red-400" role="alert">{saveError}</p>}
+                    {saveError && <p id="story-details-save-error" dir="auto" className="mr-auto min-w-0 max-w-sm text-xs font-semibold text-red-600 dark:text-red-400 [overflow-wrap:anywhere]" role="alert">{saveError}</p>}
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50">Cancel</button>
                     <button form="edit-book-form" type="submit" aria-describedby={saveError ? "story-details-save-error" : undefined} disabled={isCoverUploading} aria-disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50 aria-disabled:opacity-50">
                         {isCoverUploading ? 'Uploading cover…' : isSaving ? 'Saving…' : 'Save Changes'}
@@ -740,6 +751,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                         {chapter.status === 'draft' ? 'Private draft' : chapter.status === 'published' ? 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Status unavailable'}
                     </span>
                     <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapterWords(chapter.wordCount)}</p>
+                    {chapter.status === 'published' && <p className="ww-manage-chapter-mobile-reads">{chapterReads(chapter.viewCount)}</p>}
                     {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
                     {chapter.hasUnpublishedChanges === true && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>
