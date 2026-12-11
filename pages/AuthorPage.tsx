@@ -64,6 +64,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [booksLoading, setBooksLoading] = useState(true);
     const [booksLoadError, setBooksLoadError] = useState(false);
     const [bookListIncomplete, setBookListIncomplete] = useState(false);
+    const [partialBooksLoading, setPartialBooksLoading] = useState(false);
+    const [partialBooksFailed, setPartialBooksFailed] = useState(false);
+    const partialBooksRetry = useRef<{ authorId: string; trigger: HTMLButtonElement } | null>(null);
     const [booksLoadAttempt, setBooksLoadAttempt] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -206,20 +209,33 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
     useEffect(() => {
         let active = true;
-        setBooksLoading(true);
-        setBooksLoadError(false);
-        setBookListIncomplete(false);
-        setAuthorBooks([]);
+        const retry = partialBooksRetry.current;
+        partialBooksRetry.current = null;
+        const preserveStories = retry?.authorId === authorId;
+        setPartialBooksFailed(false);
+        if (preserveStories) setPartialBooksLoading(true);
+        else {
+            setPartialBooksLoading(false);
+            setBooksLoading(true);
+            setBooksLoadError(false);
+            setBookListIncomplete(false);
+            setAuthorBooks([]);
+        }
         api.getBooksByAuthor(authorId).then(items => {
             if (!active) return;
             const readable = items.filter(book => book && typeof book.id === 'string' && book.id.trim());
             if (items.length && !readable.length) throw new Error('No published story records could be read.');
             setBookListIncomplete(readable.length < items.length);
             setAuthorBooks(readable);
+            if (preserveStories && readable.length === items.length && document.activeElement === retry?.trigger) publishedPageHeading.current?.focus({ preventScroll: true });
         }).catch(() => {
-            if (active) setBooksLoadError(true);
+            if (!active) return;
+            if (preserveStories) setPartialBooksFailed(true);
+            else setBooksLoadError(true);
         }).finally(() => {
-            if (active) setBooksLoading(false);
+            if (!active) return;
+            if (preserveStories) setPartialBooksLoading(false);
+            else setBooksLoading(false);
         });
         return () => { active = false; };
     }, [authorId, booksLoadAttempt]);
@@ -641,7 +657,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             </div>
                         )}
 
-                        {!booksLoading && !booksLoadError && bookListIncomplete && <p role="status" className="mb-4 text-sm">Some published stories couldn’t be shown. The available stories are below.</p>}
+                        {!booksLoading && !booksLoadError && bookListIncomplete && <div className="mb-4 text-sm">
+                            <p id="author-incomplete-stories" role="status">{partialBooksFailed ? 'Couldn’t load the missing stories. The available stories are still below.' : 'Some published stories couldn’t be shown. The available stories are below.'}</p>
+                            <button type="button" className="min-h-11 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby="author-incomplete-stories" aria-disabled={partialBooksLoading || undefined} aria-busy={partialBooksLoading || undefined} onClick={event => {
+                                if (partialBooksLoading || partialBooksRetry.current) return;
+                                partialBooksRetry.current = { authorId, trigger: event.currentTarget };
+                                setBooksLoadAttempt(value => value + 1);
+                            }}>{partialBooksLoading ? 'Retrying missing stories…' : 'Retry missing stories'}</button>
+                        </div>}
                         {booksLoading ? (
                             <p ref={storiesLoadingStatus} tabIndex={-1} role="status" className="py-8 text-center text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">Loading published stories…</p>
                         ) : booksLoadError ? (
@@ -663,8 +686,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         ) : (
                             <div className="flex flex-col items-center justify-center py-20 bg-gray-50 dark:bg-dark-surface rounded-3xl border-2 border-dashed border-gray-200 dark:border-dark-border">
                                 <QuillIcon className="w-12 h-12 text-gray-300 dark:text-dark-border mb-4" />
-                                <p className="font-sans font-semibold text-text-body dark:text-dark-text-body text-lg mb-1">{page > 1 ? 'No stories on this page' : 'No published works yet'}</p>
-                                {page > 1 ? <p className="text-sm text-text-body dark:text-dark-text-body"><a href={authorPath(author.id)}>Return to the first page of this portfolio.</a>{listedBooks.length > 0 && <span className="block">This portfolio has {countLabel(Math.ceil(listedBooks.length / pageSize), "page", "pages")}.</span>}</p> : <>
+                                <p className="font-sans font-semibold text-text-body dark:text-dark-text-body text-lg mb-1">{page > 1 ? (bookListIncomplete ? 'No readable stories on this page' : 'No stories on this page') : (bookListIncomplete ? 'No readable published stories' : 'No published works yet')}</p>
+                                {page > 1 ? <p className="text-sm text-text-body dark:text-dark-text-body"><a href={authorPath(author.id)}>Return to the first page of this portfolio.</a>{listedBooks.length > 0 && <span className="block">{bookListIncomplete ? 'The available stories fit on' : 'This portfolio has'} {countLabel(Math.ceil(listedBooks.length / pageSize), "page", "pages")}.</span>}</p> : <>
                                     {currentUser?.id === author.id && <a href="/write?view=stories" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Open your stories in Studio</a>}
                                     {publicShelves.some(shelf => !shelf.booksUnavailable && shelf.books.length > 0) && <a href="#author-public-shelves" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                                         if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => document.getElementById("author-public-shelves")?.focus({ preventScroll: true }));
@@ -677,9 +700,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             </div>
                         )}
                         {(page > 1 || (!booksLoading && !booksLoadError && hasNextPage)) && <nav className="seo-pagination" aria-label="Published stories pagination">
-                            {page > 1 && <a rel="prev" onClick={event => onStoryPage(event, page - 1)} href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
+                            {page > 1 && <a rel="prev" onClick={event => onStoryPage(event, page - 1)} href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page {(page - 1).toLocaleString()}</a>}
                             <span aria-current="page">Page {page.toLocaleString()}</span>{page > 2 && pageBooks.length > 0 && <a onClick={event => onStoryPage(event, 1)} href={authorPath(author.id)}>First page</a>}
-                            {!booksLoading && !booksLoadError && hasNextPage && <a rel="next" onClick={event => onStoryPage(event, page + 1)} href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
+                            {!booksLoading && !booksLoadError && hasNextPage && <a rel="next" onClick={event => onStoryPage(event, page + 1)} href={`${authorPath(author.id)}?page=${page + 1}`}>Next page {(page + 1).toLocaleString()}</a>}
                         </nav>}
                     </>
                 )}
