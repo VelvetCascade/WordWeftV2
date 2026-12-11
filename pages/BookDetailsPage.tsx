@@ -185,7 +185,7 @@ const distinctStoryReviews = (reviews: Review[]) => {
 };
 
 const isReadableReviewReply = (reply: NonNullable<Review['replies']>[number] | null | undefined) =>
-    Boolean(reply && typeof reply.id === 'string' && reply.id.trim() && typeof reply.content === 'string');
+    Boolean(reply && typeof reply.id === 'string' && reply.id.trim() && typeof reply.content === 'string' && reply.content.trim());
 const readableReviewReplies = (value: unknown): NonNullable<Review['replies']> => {
     const seen = new Set<string>();
     return Array.isArray(value) ? value.filter(reply => {
@@ -236,6 +236,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     };
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(restoreExpanded);
     const repliesId = React.useId();
+    const repliesToggle = useRef<HTMLButtonElement>(null);
     const readableReplies = readableReviewReplies(review.replies);
     const repliesCount = readableReplies.length;
     const partialReplies = Array.isArray(review.replies) && review.replies.some(reply => !isReadableReviewReply(reply));
@@ -299,7 +300,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         </p>
                     </div>
                     <div className="mb-2"><ReviewRating rating={review.rating} /></div>
-                    <p dir="auto" className="text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{review.comment}</p>
+                    <p dir="auto" className="text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{review.comment.trim() ? review.comment : 'No written review.'}</p>
 
                     <div className="flex items-center gap-4 mt-4">
                         {currentUser && (
@@ -319,8 +320,10 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         {repliesCount > 0 && (
                             <button
                                 type="button"
+                                ref={repliesToggle}
                                 aria-expanded={areRepliesExpanded}
                                 aria-controls={repliesId}
+                                aria-describedby={`${repliesId}-reviewer`}
                                 onClick={() => { setAreRepliesExpanded(!areRepliesExpanded); rememberExpanded(review.id, !areRepliesExpanded); }}
                                 className="text-sm font-semibold text-accent hover:underline transition-colors"
                             >
@@ -382,7 +385,16 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                     {partialReplies && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Some replies couldn’t be shown.</p>}
                     {repliesCount > 0 && (
                         <div id={repliesId} className="max-[420px]:-ms-16" hidden={!areRepliesExpanded}>
-                            {areRepliesExpanded && <ReviewReplies replies={readableReplies} />}
+                            {areRepliesExpanded && <>
+                                <ReviewReplies replies={readableReplies} />
+                                {repliesCount >= 4 && <button type="button" className="min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                                    onClick={() => {
+                                        setAreRepliesExpanded(false);
+                                        rememberExpanded(review.id, false);
+                                        repliesToggle.current?.focus({ preventScroll: true });
+                                        repliesToggle.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                                    }}>Hide replies and return to review</button>}
+                            </>}
                         </div>
                     )}
                 </div>
@@ -1600,7 +1612,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     : 'No reviews yet. Be the first to share what you thought of this story.'}</p>
                             )}
                             {!reviewsLoading && !reviewsError && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment}</p>
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4><div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div></div><div><ReviewRating rating={currentUserReview.rating} /></div><p className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(currentUserReview.date, true) ? <>Posted on <ReviewTimestamp value={currentUserReview.date} long /></> : 'Date unavailable'}</p><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment.trim() ? currentUserReview.comment : 'No written review.'}</p>
                                     {updatedReviewReceipt?.bookId === bookId && updatedReviewReceipt.reviewerId === currentUser?.id && updatedReviewReceipt.reviewId === currentUserReview.id && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Your review was updated.</p>}
                                     {Array.isArray(currentUserReview.replies) && (() => {
                                         const readable = readableReviewReplies(currentUserReview.replies);
