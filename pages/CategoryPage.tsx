@@ -324,6 +324,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [isSortOpen]);
 
   const handleSortMenuKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       closeSortMenu();
@@ -519,7 +520,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             {/* Desktop Filters */}
             <div className="hidden md:flex items-center gap-4">
               <div ref={sortDropdownRef} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setIsSortOpen(false); }}>
-                <button ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+                <button ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if (event.key === 'ArrowDown' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                   Sort by: {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]} <ChevronDownIcon className={`w-4 h-4 transition-transform duration-200 ${isSortOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu" onKeyDown={handleSortMenuKeys}>
