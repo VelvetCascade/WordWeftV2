@@ -57,7 +57,11 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   }, [post, loading]);
   const warningKey = post ? communityWarningKey(post.contentWarnings) : null;
   useEffect(() => { setRevealedWarningKey(saved => saved === warningKey ? saved : null); }, [warningKey]);
-  useEffect(() => { const controller = new AbortController(); setLoading(true); setPost(null); setPostDeleted(false); setError(''); setRevealedWarningKey(null); api.getPost(postId, controller.signal).then(setPost).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [postId, currentUser?.id, retry]);
+  useEffect(() => { const controller = new AbortController(); setLoading(true); setPost(null); setPostDeleted(false); setError(''); setRevealedWarningKey(null); api.getPost(postId, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      if (result && result.id !== postId) throw new Error('WordWeft couldn’t open the requested discussion. Try loading it again.');
+      setPost(result);
+    }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [postId, currentUser?.id, retry]);
   const back = getReturnNavigation('/community', 'Back to community');
   const circle = post?.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
