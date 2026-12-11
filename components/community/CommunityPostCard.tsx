@@ -57,6 +57,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     return () => document.removeEventListener('pointerdown', dismissOutside);
   }, [menuOpen]);
   const [shared, setShared] = useState(false);
+  const copyReceiptTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyReceiptTimer.current), []);
   const href = `#/community/post/${encodeURIComponent(post.id)}`;
   const own = post.author.id === user?.id;
   const showResults = !!post.votedOptionId || post.canEdit;
@@ -133,6 +135,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     if (shareInFlight.current) return;
     shareInFlight.current = true;
     setSharing(true);
+    window.clearTimeout(copyReceiptTimer.current);
+    setShared(false);
     const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
     const attempt = ++shareAttempt.current;
     manualShareTrigger.current = null;
@@ -140,7 +144,11 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     setManualShareUrl('');
     try {
       if (navigator.share) await navigator.share({ title: post.title || `Conversation by ${post.author.name}`, url });
-      else { await navigator.clipboard.writeText(url); setShared(true); window.setTimeout(() => setShared(false), 2500); }
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+        copyReceiptTimer.current = window.setTimeout(() => setShared(false), 2500);
+      }
     } catch (failure) {
       if (attempt === shareAttempt.current && !(failure instanceof DOMException && failure.name === 'AbortError')) {
         manualShareTrigger.current = trigger;
