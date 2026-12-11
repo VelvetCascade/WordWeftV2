@@ -129,7 +129,9 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         else questions.delete(question);
         return { path: helpPath, viewer: helpViewer, questions };
     });
-    const [formData, setFormData] = useState({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '', ...initialDraft?.formData });
+    const rawAccountEmail = typeof currentUser?.email === 'string' ? currentUser.email.trim() : '';
+    const accountEmail = /^[^\s@]+@[^\s@]+$/.test(rawAccountEmail) ? rawAccountEmail : '';
+    const [formData, setFormData] = useState({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '', ...initialDraft?.formData });
     const receiptViewer = currentUser?.id;
     const receiptKey = contactReceiptKey(receiptViewer);
     const storedReceipt = useSyncExternalStore(subscribeContactReceipt, () => receiptKey ? contactReceipts.get(receiptKey) : undefined, () => undefined);
@@ -242,7 +244,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         if (!receiptKey) setLocalSending(true);
         setError(null);
         try {
-            const result = await api.submitGrievance({ ...formData, message: messageToSend });
+            const result = await api.submitGrievance({ ...formData, email: accountEmail || formData.email.trim(), message: messageToSend });
             if (result?.success !== true) {
                 const explanation = typeof result?.message === 'string' ? result.message.trim() : '';
                 throw new Error(explanation || 'Your message was not confirmed. Your draft is still here.');
@@ -254,7 +256,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 setLocalReference(reference ? { viewerId: receiptViewer, reference } : null);
             }
             setIncludeIncident(false);
-            setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' });
+            setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' });
         } catch (failure) {
             restoreErrorFocus.current = trigger;
             if (receiptKey) updateContactReceipt(receiptKey, 'failed');
@@ -340,12 +342,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                 : <label className="wv-field mt-2">Copy the reference from this field
                                     <input ref={manualReferenceField} readOnly value={contactReference} onFocus={event => event.currentTarget.select()} />
                                   </label>)}
-                        </div>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' }); setIncludeIncident(false); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                        </div>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
                                 <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input dir="auto" id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || longName || undefined} aria-describedby={nameError || longName ? 'contact-name-error' : undefined} /></label>{(nameError || longName) && <p id="contact-name-error" className="wv-error mt-2" role={nameError ? "alert" : "status"}>{nameError || "Use 100 characters or fewer for your name."}</p>}</div>
-                                <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={formData.email} onChange={handleChange} required readOnly={!!currentUser.email} aria-describedby={currentUser.email ? "contact-email-note" : undefined} /></label>{currentUser.email && <span className="wv-contact-email-note" id="contact-email-note">Uses the email on your account.</span>}</div>
+                                <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={accountEmail || formData.email} onChange={handleChange} required readOnly={!!accountEmail} aria-describedby="contact-email-note" /></label><span className="wv-contact-email-note" id="contact-email-note">{accountEmail ? "Uses the email on your account." : "Enter an email address where support can reply."}</span></div>
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" aria-describedby={(formData.category === "privacy" || formData.category === "safety" || formData.category === "appeal") ? "contact-topic-guidance" : undefined} value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{formData.category === "privacy" && <p id="contact-topic-guidance" className="wv-hint">Describe the privacy request without adding passwords, payment details, or identity documents.</p>}{formData.category === "safety" && <p id="contact-topic-guidance" className="wv-hint">Share the link and explain what happened. Leave out private information about yourself or anyone else.</p>}{formData.category === "appeal" && <p id="contact-topic-guidance" className="wv-hint">Include the decision or its reference, if you have one, and explain what you’d like us to reconsider.</p>}
                             <label className="wv-field" htmlFor="contact-subject"><span id="contact-subject-label">Subject</span> <span aria-hidden="true">*</span><input dir="auto" id="contact-subject" aria-labelledby="contact-subject-label" name="subject" aria-invalid={!!subjectError || subjectTooLong || undefined} aria-describedby={subjectError ? "contact-subject-length contact-subject-error" : "contact-subject-length"} value={formData.subject} onChange={handleChange} required placeholder="A short description" /><span id="contact-subject-length" className="wv-hint">{formData.subject.length.toLocaleString()} of {SUBJECT_LIMIT.toLocaleString()} characters{subjectTooLong && !subjectError && <span role="status" className="block font-semibold">{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, "subject")}</span>}</span>{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block" role="alert">{subjectError}</span>}</label>
