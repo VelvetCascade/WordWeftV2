@@ -2417,7 +2417,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 {width.charAt(0).toUpperCase() + width.slice(1)}
                             </button>)}
                         </div>
-                        {readerWidthFitsViewport && <p id="reader-width-fitted">This page fits your screen. Your saved width applies on wider screens.</p>}
+                        {readerWidthFitsViewport && <p id="reader-width-fitted">This page fits your screen. Saved width: {readerWidth.charAt(0).toUpperCase() + readerWidth.slice(1)}. It applies on wider screens.</p>}
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Line spacing</label>
