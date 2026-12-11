@@ -23,6 +23,12 @@ const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 const SEARCH_QUERY_LIMIT = 200;
 
+function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; page: number; totalPages: number; total: number; incompleteItems?: boolean }) {
+    const items = mergeSearchPage([], section.items);
+    const completeSinglePage = section.page === 0 && section.totalPages === 1 && section.total === section.items.length && !section.incompleteItems;
+    return { ...section, items, total: completeSinglePage ? items.length : section.total };
+}
+
 async function loadSearchPage(query: string, scope: SearchTab, page: number): Promise<SearchPageResult> {
     const data = await api.searchFull(query, scope, page, 12);
     const usable = (section: unknown): section is { items: unknown[] } =>
@@ -33,14 +39,15 @@ async function loadSearchPage(query: string, scope: SearchTab, page: number): Pr
         throw new Error('The search response couldn’t be read. Please try again.');
     }
     const scopedPage = scope === 'books' ? books : scope === 'authors' ? authors : undefined;
-    if (page > 0 && scopedPage && Number.isSafeInteger(scopedPage.page) && scopedPage.page !== page) {
+    if (scopedPage && Number.isSafeInteger(scopedPage.page) && scopedPage.page !== page) {
+        if (page === 0) throw new Error('WordWeft received a different search page. Try loading the first results again.');
         throw new Error(scopedPage.page < page
             ? 'WordWeft received an older search page instead of the next one.'
             : 'WordWeft received a later search page instead of the next one. Try loading more results again.');
     }
-    const unavailable = scope === 'all' && data?.books !== undefined && !books ? 'books'
-        : scope === 'all' && data?.authors !== undefined && !authors ? 'authors' : undefined;
-    return { books, authors, unavailable };
+    const unavailable = scope === 'all' && !books ? 'books'
+        : scope === 'all' && !authors ? 'authors' : undefined;
+    return { books: books ? uniqueSearchSection(books) : undefined, authors: authors ? uniqueSearchSection(authors) : undefined, unavailable };
 }
 
 function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
