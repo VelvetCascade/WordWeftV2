@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { X, MessageCircle, BadgeCheck } from 'lucide-react';
 import type { User } from '../../types';
 import type { AuthorSummary } from '../../types/community';
+import { knownCommunityBadges } from '../../utils/community';
 import { ResilientImage } from '../ResilientImage';
 import '../../styles/community.css';
 
@@ -29,7 +30,7 @@ export const CommunitySession: React.FC<{ user: User | null; onSignIn: () => voi
 export const CommunityAuthor: React.FC<{ author: AuthorSummary; date?: string }> = ({ author, date }) => {
   const formattedDate = date ? new Date(date) : null;
   return <div className="community-author relative !block min-h-[38px] ps-12">
-  <a href={`/author/${encodeURIComponent(author.id)}`} className="community-author-name"><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="community-avatar-image" /></span>{author.name}</a><span className="community-badges">{author.badges.map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && (formattedDate && Number.isFinite(formattedDate.getTime())
+  <a href={`/author/${encodeURIComponent(author.id)}`} className="community-author-name"><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="community-avatar-image" /></span>{author.name}</a><span className="community-badges">{knownCommunityBadges(author.badges).map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && (formattedDate && Number.isFinite(formattedDate.getTime())
     ? <time dateTime={date}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', year: formattedDate.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
     : <span className="community-muted text-xs">Date unavailable</span>)}
 </div>;
