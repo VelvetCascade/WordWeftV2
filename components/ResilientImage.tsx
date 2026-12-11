@@ -44,6 +44,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
             <span
                 className={`${className} resilient-image-fallback resilient-image-fallback-${variant}`}
                 role="img"
+                aria-hidden={props['aria-hidden']}
                 aria-label={fallbackMessage || alt || label}
                 style={props.style}
             >
