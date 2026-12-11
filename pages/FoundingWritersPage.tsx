@@ -76,7 +76,7 @@ const initialForm: FormState = {
 };
 
 const chapterFileSizeLabel = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `${bytes.toLocaleString()} B`;
   const units = bytes < 1024 * 1024 ? {name: 'KB', size: 1024} : {name: 'MB', size: 1024 * 1024};
   return `${(bytes / units.size).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units.name}`;
 };
@@ -354,7 +354,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             ) : (
               <form className="fw-form" onSubmit={handleSubmit} aria-busy={submitting}>
                 <fieldset className="ww-pending-fields" disabled={submitting} aria-label="Application details">
-                <p className="ww-form-progress" role="status">{completedSections.filter(Boolean).length} of 4 sections complete · {chapterPlanTooShort ? "Estimated total is below the chapters already drafted." : "Review everything before sending"}</p>
+                <p className="ww-form-progress" role="status">{completedSections.filter(Boolean).length.toLocaleString()} of {(4).toLocaleString()} sections complete · {chapterPlanTooShort ? "Estimated total is below the chapters already drafted." : "Review everything before sending"}</p>
                 <fieldset>
                   <legend>Personal information</legend>
                   <div className="fw-field-grid">
@@ -479,9 +479,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   <div className="fw-upload-progress-card" role="status" aria-live="polite">
                     <div className="fw-upload-progress-header">
                       <div className="fw-upload-progress-status"><span className="fw-upload-spinner" aria-hidden="true" /><span>{uploadPercent >= 100 ? 'Recording your application…' : 'Uploading manuscript…'}</span></div>
-                      <span className="fw-upload-progress-percent">{uploadPercent}%</span>
+                      <span className="fw-upload-progress-percent" aria-hidden="true">{new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(uploadPercent / 100)}</span>
                     </div>
-                    <div className="fw-upload-track"><div className="fw-upload-fill" style={{ width: `${Math.max(6, uploadPercent)}%` }} /></div>
+                    <div className="fw-upload-track" role="progressbar" aria-label="Manuscript upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadPercent}><div className="fw-upload-fill" style={{ width: `${Math.max(6, uploadPercent)}%` }} /></div>
                     <div className="fw-upload-progress-footer"><span className="fw-upload-filename">{chapterFile?.name} {chapterFile?.size ? `(${chapterFileSizeLabel(chapterFile.size)})` : ''}</span><span>Please keep this page open until complete.</span></div>
                   </div>
                 ) : (
