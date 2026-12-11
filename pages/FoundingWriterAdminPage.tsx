@@ -32,7 +32,7 @@ const chapterFileSizeLabel = (size?: number) => {
 };
 
 const ExternalLink: React.FC<{ href?: string; children: React.ReactNode }> = ({ href, children }) => href
-  ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+  ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens in a new tab)</span></a>
   : <>Not provided</>;
 
 const ReviewCard: React.FC<{
@@ -63,13 +63,15 @@ const ReviewCard: React.FC<{
   const savingReview = useRef(false);
   const [message, setMessage] = useState('');
   const [downloading, setDownloading] = useState(false);
+  const downloadingFile = useRef(false);
   const download = async () => {
-    if (!application.chapterFileName) return;
+    if (!application.chapterFileName || downloadingFile.current) return;
+    downloadingFile.current = true;
     setDownloading(true);
     setMessage('');
     try { await downloadFoundingWriterChapters(application.id); }
     catch (error) { setMessage(error instanceof Error ? error.message : 'Download failed. Please try again.'); }
-    finally { setDownloading(false); }
+    finally { downloadingFile.current = false; setDownloading(false); }
   };
 
   const save = async () => {
@@ -79,6 +81,10 @@ const ReviewCard: React.FC<{
     setMessage('');
     try {
       const updated = await updateFoundingWriterApplication(application.id, status, notes);
+      if (!updated || updated.id !== application.id || updated.status !== status || (updated.adminNotes || "").trim() !== notes.trim()) {
+        setMessage("WordWeft didn’t confirm this review. Your edits stay here so you can try again.");
+        return;
+      }
       onUpdated(updated);
       setStatus(updated.status);
       setNotes(updated.adminNotes || '');
@@ -104,7 +110,7 @@ const ReviewCard: React.FC<{
       </summary>
       <div className="fw-admin-body">
         <dl className="fw-admin-details">
-          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p>{application.chapterFileName} · {chapterFileSizeLabel(application.chapterFileSize)}</p><button className="fw-secondary-button" type="button" disabled={downloading} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p>{application.chapterFileName} · {chapterFileSizeLabel(application.chapterFileSize)}</p><button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
           <div className="fw-admin-detail"><dt>Applicant</dt><dd>{application.fullName}</dd></div>
           <div className="fw-admin-detail"><dt>Pen name</dt><dd>{application.penName || 'Not provided'}</dd></div>
           <div className="fw-admin-detail"><dt>Country</dt><dd>{application.country}</dd></div>
@@ -140,7 +146,7 @@ const ReviewCard: React.FC<{
         </div>
         {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
         {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
-        {message && <p className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error'} role="status">{message}</p>}
+        {message && <p className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
       </div>
     </details>
   );
@@ -226,7 +232,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
           <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
         </div>}
         <ConfirmDialog isOpen={requestedFilter !== null} title="Discard unsaved review edits?"
-          message="Changing the filter will discard unsaved notes and status selections in this list. Save a review first if you want to keep those changes."
+          message={`Changing the filter will discard unsaved notes and status selections in this list. ${dirtyReviews.current.size.toLocaleString()} ${dirtyReviews.current.size === 1 ? "review has" : "reviews have"} unsaved changes. Save a review first if you want to keep those changes.`}
           cancelLabel="Keep editing" confirmLabel="Discard and switch" tone="warning"
           onCancel={() => setRequestedFilter(null)} onConfirm={() => {
             if (requestedFilter !== null) applyFilter(requestedFilter);
