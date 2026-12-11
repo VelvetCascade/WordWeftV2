@@ -1,14 +1,16 @@
 export function authorRating(books: ReadonlyArray<{rating?: number; reviewsCount?: number}>) {
-    const rated = books.filter(book => Number.isFinite(book.rating) && book.rating! > 0 && book.rating! <= 5 && Number.isFinite(book.reviewsCount) && book.reviewsCount! > 0);
-    const reviews = rated.reduce((sum, book) => sum + book.reviewsCount!, 0);
-    return { average: reviews ? rated.reduce((sum, book) => sum + book.rating! * book.reviewsCount!, 0) / reviews : null, reviews };
+    const reviewed = books.filter(book => Number.isSafeInteger(book.reviewsCount) && book.reviewsCount! > 0);
+    const rated = reviewed.filter(book => Number.isFinite(book.rating) && book.rating! >= 1 && book.rating! <= 5);
+    const reviews = reviewed.reduce((sum, book) => sum + book.reviewsCount!, 0);
+    const reviewsWithScores = rated.reduce((sum, book) => sum + book.reviewsCount!, 0);
+    return { average: reviewsWithScores ? rated.reduce((sum, book) => sum + book.rating! * book.reviewsCount!, 0) / reviewsWithScores : null, reviews };
 }
 export function countLabel(count: number, singular: string, plural = `${singular}s`) {
     return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }
 
-export function profileWebsiteLink(value?: string | null) {
-    const input = value?.trim();
+export function profileWebsiteLink(value?: unknown) {
+    const input = typeof value === 'string' ? value.trim() : '';
     if (!input || /[\s\\]/.test(input) || input.startsWith('/')) return null;
     const hasHttpScheme = /^https?:\/\/[^/]/i.test(input);
     if (!hasHttpScheme && (/^[a-z][a-z\d+.-]*:\/\//i.test(input) || /^https?:/i.test(input))) return null;
