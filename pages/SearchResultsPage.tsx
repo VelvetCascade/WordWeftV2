@@ -22,6 +22,7 @@ type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 const SEARCH_QUERY_LIMIT = 200;
+const canRunSearch = (query: string) => query.trim().length <= SEARCH_QUERY_LIMIT && meetsMinimumSearchLength(query);
 
 function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; page: number; totalPages: number; total: number; incompleteItems?: boolean }) {
     const items = mergeSearchPage([], section.items);
@@ -125,7 +126,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number, keepReadable = false) => {
         setInlineRetry(keepReadable);
-        if (!meetsMinimumSearchLength(q)) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
+        if (!canRunSearch(q)) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
         if (page === 0) {
             loadMoreFocusRef.current = null;
@@ -238,7 +239,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         e.preventDefault();
         if (composingSearch.current || composingSearchEnter.current) return;
         const nextQuery = inputValue.trim();
-        if (nextQuery && !meetsMinimumSearchLength(nextQuery)) {
+        if (nextQuery && !canRunSearch(nextQuery)) {
             resultsSearchInput.current?.focus({ preventScroll: true });
             return;
         }
@@ -322,13 +323,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         target?.focus();
     }, [isLoading, searchError, loadingPage, query, activeTab, viewerId, inlineRetry]);
 
-    const recovery = searchRecovery(query, genres);
+    const submittedQueryTooLong = query.trim().length > SEARCH_QUERY_LIMIT;
+    const recovery = searchRecovery(submittedQueryTooLong ? '' : query, genres);
     const emptyResults = activeTab === 'books' ? bookResults.length === 0
         : activeTab === 'authors' ? authorResults.length === 0
             : bookResults.length === 0 && authorResults.length === 0;
     const unconfirmedEmpty = emptyResults && ((activeTab !== 'authors' && totalBooks > 0) || (activeTab !== 'books' && totalAuthors > 0));
     const submittedTerm = query.trim();
     const draftTerm = inputValue.trim();
+    const draftIsTooLong = draftTerm.length > SEARCH_QUERY_LIMIT;
     const draftIsTooShort = Boolean(draftTerm) && !meetsMinimumSearchLength(draftTerm);
     const draftDiffers = meetsMinimumSearchLength(submittedTerm) && draftTerm !== submittedTerm;
     const showingSubmittedResults = !emptyResults && (loadingPage > 0 || (!isLoading && !searchError));
@@ -410,9 +413,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             maxLength={SEARCH_QUERY_LIMIT}
                             ref={resultsSearchInput}
                             aria-label="Search books and users"
-                            aria-describedby={[(draftDiffers || draftIsTooShort) && "search-draft-hint", searchPasteWarning && "search-paste-warning"].filter(Boolean).join(" ") || undefined}
+                            aria-describedby={[(draftDiffers || draftIsTooShort) && "search-draft-hint", draftIsTooLong && "search-length-warning", searchPasteWarning && "search-paste-warning"].filter(Boolean).join(" ") || undefined}
                             onCompositionStart={() => { composingSearch.current = true; }}
-                            onCompositionEnd={() => { composingSearch.current = false; }}
+                            onCompositionEnd={event => {
+                                if (!composingSearch.current) { event.currentTarget.value = inputValue; return; }
+                                composingSearch.current = false;
+                                setInputValue(event.currentTarget.value);
+                            }}
                             onKeyDown={event => {
                                 if (event.key !== 'Enter') return;
                                 window.clearTimeout(composingSearchTimer.current);
@@ -421,7 +428,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 if (composingSearchEnter.current) composingSearchTimer.current = window.setTimeout(() => { composingSearchEnter.current = false; }, 0);
                             }}
                             value={inputValue}
-                            onChange={event => { setSearchPasteWarning(false); setInputValue(event.currentTarget.value); }}
+                            onChange={event => {
+                                if ((event.nativeEvent as InputEvent).isComposing && !composingSearch.current) {
+                                    event.currentTarget.value = inputValue;
+                                    return;
+                                }
+                                setSearchPasteWarning(false);
+                                setInputValue(event.currentTarget.value);
+                            }}
                             onPaste={event => {
                                 const field = event.currentTarget;
                                 const raw = event.clipboardData.getData('text/plain');
@@ -440,6 +454,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             className="search-results-bar-input min-w-0 [&::-webkit-search-cancel-button]:hidden"
                         />
                         {inputValue && <button type="button" aria-label="Clear search field" className="inline-grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
+                            composingSearch.current = false;
+                            composingSearchEnter.current = false;
+                            window.clearTimeout(composingSearchTimer.current);
                             setInputValue('');
                             setSearchPasteWarning(false);
                             resultsSearchInput.current?.focus();
@@ -448,6 +465,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     <button type="submit" className="search-results-bar-btn">Search</button>
                 </form>
 
+                {draftIsTooLong && <p id="search-length-warning" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">This search is too long. Shorten it to {SEARCH_QUERY_LIMIT.toLocaleString()} characters or fewer before searching.</p>}
                 {searchPasteWarning && <p id="search-paste-warning" className="wv-hint mb-4" role="status">Nothing was pasted. Search text can be up to 200 characters.</p>}
                 {(draftDiffers || draftIsTooShort) && <p id="search-draft-hint" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
                     {draftDiffers && <>{showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong><bdi dir="auto">“{submittedTerm}”</bdi></strong>.{' '}</>}
@@ -455,7 +473,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         : draftTerm ? 'Choose Search to run the text you’ve entered.'
                             : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
-                {!meetsMinimumSearchLength(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
+                {!submittedQueryTooLong && !canRunSearch(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
                 {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable} is no longer in these results. Your search is still here.</p>}
                 {/* Tabs */}
                 <div className="search-results-tabs" role="group" aria-label="Search result types" onKeyDown={event => {
@@ -489,7 +507,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 </div>
 
                 <p className="sr-only" role="status" aria-atomic="true">
-                    {!isLoading && !searchError && emptyResults && meetsMinimumSearchLength(query)
+                    {!isLoading && !searchError && emptyResults && canRunSearch(query)
                         && (activeTab === 'books' ? results.books : activeTab === 'authors' ? results.authors : results.books || results.authors)
                         ? unconfirmedEmpty ? <>The matches for <bdi dir="auto">{query}</bdi> couldn’t be loaded.</>
                             : <>No {emptyLabel} found for <bdi dir="auto">{query}</bdi>.</> : null}
@@ -577,7 +595,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         )}
 
                         {/* Empty State */}
-                        {!isLoading && meetsMinimumSearchLength(query) && emptyResults && (
+                        {!isLoading && canRunSearch(query) && emptyResults && (
                             <div className="search-results-empty">
                                 <svg className="w-20 h-20 text-gray-200 dark:text-gray-700 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
                                     <circle cx="11" cy="11" r="8" />
@@ -606,7 +624,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             search?.focus({ preventScroll: true });
                             search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                         }}>Back to search field</button>}
-                        {activeTab !== 'all' && emptyFinalPage && !emptyResults && meetsMinimumSearchLength(query)
+                        {activeTab !== 'all' && emptyFinalPage && !emptyResults && canRunSearch(query)
                             && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these search results.</p>}
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
@@ -704,6 +722,14 @@ function highlightBookSearchMatch(value: string, query: string) {
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
     const excerpt = bookSearchExcerpt(book, query);
     const authorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+    const seenGenres = new Set<string>();
+    const displayGenres = (book.genres ?? []).flatMap(genre => {
+        const label = genre.trim().normalize('NFC');
+        const key = label.toLocaleLowerCase();
+        if (!label || seenGenres.has(key)) return [];
+        seenGenres.add(key);
+        return [label];
+    }).slice(0, 3);
     const storyStatus = typeof book.readingStatus === "string" ? book.readingStatus.trim().toLowerCase() : "";
     const statusLabel = storyStatus === "completed" ? "Completed" : storyStatus === "hiatus" ? "Hiatus" : storyStatus === "ongoing" ? "Ongoing" : "";
     return <a
@@ -734,7 +760,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                 </p>
             )}
             <div className="search-book-card-meta">
-                {book.rating > 0 && (
+                {Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && (
                     <span className="search-book-card-rating">
                         <StarIcon aria-hidden="true" className="w-4 h-4 text-amber-500" />
                         <span className="sr-only">Rated </span>
@@ -748,9 +774,9 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                     </span>
                 )}
             </div>
-            {book.genres && book.genres.length > 0 && (
+            {displayGenres.length > 0 && (
                 <div className="search-book-card-genres">
-                    {book.genres.slice(0, 3).map((g) => (
+                    {displayGenres.map((g) => (
                         <span key={g} dir="auto" className="search-genre-pill text-start min-w-0 max-w-full [overflow-wrap:anywhere]">{g}</span>
                     ))}
                 </div>
@@ -786,6 +812,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         const key = genre.toLocaleLowerCase();
         if (!genres.has(key)) genres.set(key, genre);
     }
+    const bioExcerpt = authorSearchExcerpt(author, query);
     return <a
         href={`/author/${encodeURIComponent(author.id)}`}
         data-search-author-result={author.id}
@@ -803,9 +830,9 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         />
         <div className="search-author-card-info">
             <h3 dir="auto" className="search-author-card-name">{highlightBookSearchMatch(author.name, query)}</h3>
-            {typeof author.bio === 'string' && author.bio.trim() && (
+            {bioExcerpt && (
                 <p dir="auto" className="search-author-card-bio text-start">
-                    {highlightBookSearchMatch(authorSearchExcerpt(author, query), query)}
+                    {highlightBookSearchMatch(bioExcerpt, query)}
                 </p>
             )}
             <div className="search-author-card-stats">
