@@ -84,14 +84,16 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             .then(result => {
                 if (controller.signal.aborted) return;
                 if (!Array.isArray(result?.books)) throw new Error('Stories could not be loaded. Please try again.');
-                if (result.page != null && result.page !== route.page) {
+                const responsePage = typeof result.page === 'string' && /^\d+$/.test(result.page.trim()) ? Number(result.page) : result.page;
+                if (result.page != null && responsePage !== route.page) {
                     if (!preserveCards) setWrongPage(true);
                     throw new Error('The response didn’t match the requested page.');
                 }
                 const books = catalogStoryRows(result.books);
                 if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
                 const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
-                const visible = { ...result, books, incompleteStories: hasIncompleteCatalogStories(result.books) };
+                const hasMore = result.hasMore === 'true' ? true : result.hasMore === 'false' ? false : result.hasMore;
+                const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books) };
                 setData(visible);
                 if (preserveCards && visible.incompleteStories) setPartialOutcome('still-incomplete');
                 const meta = metadataFor(route, visible);
