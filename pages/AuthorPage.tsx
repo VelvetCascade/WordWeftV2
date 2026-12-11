@@ -4,6 +4,7 @@ import '../styles/account-v2.css';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { Author, Book, User } from '../types';
+import { knownCommunityBadges } from '../utils/community';
 import { CommunityFeed } from '../components/community/CommunityFeed';
 import { CommunitySession } from '../components/community/CommunityShared';
 import { BookCard } from '../components/BookCard';
@@ -388,7 +389,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Profile Info */}
                         <div className="ww-author-info flex-1 text-center md:text-left min-w-0">
                             <p className="ww-author-eyebrow">{listedBooks.length ? 'Writer profile' : 'Public profile'}</p>
-                            {(author.communityBadges?.length || author.communityInterests?.length) ? <div className="community-author-identity">{author.communityBadges?.map(badge => <span key={badge}>{badge === 'VERIFIED_CREATOR' ? 'Verified creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial staff' : 'Community moderator'}</span>)}{author.communityInterests?.map(interest => <span key={interest}>{({ READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' })[interest]}</span>)}</div> : null}
+                            {(knownCommunityBadges(author.communityBadges).length || author.communityInterests?.length) ? <div className="community-author-identity">{knownCommunityBadges(author.communityBadges).map(badge => <span key={badge}>{badge === 'VERIFIED_CREATOR' ? 'Verified creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial staff' : 'Community moderator'}</span>)}{author.communityInterests?.map(interest => <span key={interest}>{({ READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' })[interest]}</span>)}</div> : null}
                             <div className="ww-author-title-row flex flex-col md:flex-row items-center md:items-start gap-4 mb-3">
                                 <h1 dir="auto" ref={authorResultHeading} tabIndex={-1} className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                                     {author.name}
@@ -545,10 +546,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words"><bdi>{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi>{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
-                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by {author.name}.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
+                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{author.name}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
                 {selectedTab === 'published' && (
                     <>
-                        {(page > 1 || hasNextPage) && <h2 ref={publishedPageHeading} tabIndex={-1} className="mb-4 text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories · Page {page}</h2>}
+                        {(page > 1 || hasNextPage) && <h2 ref={publishedPageHeading} tabIndex={-1} className="mb-4 text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories · Page {page.toLocaleString()}</h2>}
                         {/* Genre tags for the author's works */}
                         {bookStats.genres.length > 0 && (
                             <div className="flex flex-wrap gap-2 mb-8">
@@ -603,7 +604,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
                         {(page > 1 || (!booksLoading && !booksLoadError && hasNextPage)) && <nav className="seo-pagination" aria-label="Published stories pagination">
                             {page > 1 && <a rel="prev" onClick={event => onStoryPage(event, page - 1)} href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
-                            <span>Page {page}</span>
+                            <span aria-current="page">Page {page.toLocaleString()}</span>
                             {!booksLoading && !booksLoadError && hasNextPage && <a rel="next" onClick={event => onStoryPage(event, page + 1)} href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
                         </nav>}
                     </>
@@ -615,7 +616,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {author.bio && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
-                                    <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About {author.name}</span>
+                                    <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About <bdi dir="auto">{author.name}</bdi></span>
                                 </h3>
                                 <p dir="auto" className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
                                     {author.bio}
