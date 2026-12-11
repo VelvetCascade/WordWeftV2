@@ -278,9 +278,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const selectedStory = !storyUnavailable && selectedBookId
         ? storyOptions.find(story => story.bookId === selectedBookId)
         : undefined;
+    const knownOwnedTitle = !storyUnavailable && selectedBookId
+        ? ownedBooks?.find(book => book.id === selectedBookId)?.title : undefined;
     const selectedStoryLabel = selectedStory
         ? storyOptionLabels.get(selectedStory.bookId) || selectedStory.title
-        : '';
+        : typeof knownOwnedTitle === 'string' ? knownOwnedTitle.trim() : '';
 
     return (
         <div className="ww-writer-analytics" aria-busy={isLoading}>
@@ -302,7 +304,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         if (keyboard && routePath() === destination) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
                     }}>
                         <option value="">All stories</option>
-                        {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option value={selectedBookId}>Selected story</option>}
+                        {selectedBookId && !storyOptions.some(story => story.bookId === selectedBookId) && <option value={selectedBookId}>{selectedStoryLabel || 'Selected story'}</option>}
                         {storyOptions.map(story => <option key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
                     </select>
                 </label>
