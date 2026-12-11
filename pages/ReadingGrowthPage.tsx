@@ -23,7 +23,8 @@ const challengePercentFormat = new Intl.NumberFormat(undefined, { style: 'percen
 const challengePercentLabel = (percent: number) => percent > 0 && percent < 0.01 ? `Less than ${challengePercentFormat.format(0.0001)}`
     : percent > 99 && percent < 100 ? `More than ${challengePercentFormat.format(0.99)}` : challengePercentFormat.format(percent / 100);
 const confirmedChallengeMembership = (value: unknown) => value === true || value === 'true';
-const hasJoinedChallenge = (challenge: ReadingChallenge) => confirmedChallengeMembership(challenge.joined) || challenge.completed === true;
+const hasCompletedChallenge = (challenge: ReadingChallenge) => confirmedChallengeMembership(challenge.completed);
+const hasJoinedChallenge = (challenge: ReadingChallenge) => confirmedChallengeMembership(challenge.joined) || hasCompletedChallenge(challenge);
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
     const unit = challenge.metric === 'minutes' ? 'estimated reading minute'
         : challenge.metric === 'chapters' ? 'chapter' : challenge.metric === 'books' ? 'book' : null;
@@ -37,6 +38,10 @@ const challengeProgressLabel = (challenge: ReadingChallenge) => {
 };
 
 type DisplayEventTiming = GenreEvent['timing'] | 'unknown';
+const eventFloatingDate = (value: string) => {
+    const match = value.match(/^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/u);
+    return match?.[1] ?? null;
+};
 const parseEventTime = (value: unknown, allowDateOnly = false): number => {
     if (typeof value !== 'string' || !value.trim()) return NaN;
     const text = value.trim();
@@ -47,15 +52,16 @@ const parseEventTime = (value: unknown, allowDateOnly = false): number => {
         const day = new Date(`${calendarDay}T00:00:00.000Z`);
         if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== calendarDay) return NaN;
     }
+    const floating = eventFloatingDate(text);
+    if (floating) return allowDateOnly ? Date.parse(floating + 'T00:00:00Z') : NaN;
     return Date.parse(text);
 };
 const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     if (event.timing !== 'active' && event.timing !== 'ended' && event.timing !== 'upcoming') return 'unknown';
     const starts = parseEventTime(event.startAt), ends = parseEventTime(event.endAt);
     if (Number.isFinite(starts) && Number.isFinite(ends) && ends < starts) return 'unknown';
-    if (event.timing === 'ended' || event.timing === 'upcoming') return event.timing;
-    if (Number.isFinite(starts) && now < starts) return 'upcoming';
-    if (Number.isFinite(ends) && now >= ends) return 'ended';
+    if (event.timing === 'ended' || Number.isFinite(ends) && now >= ends) return 'ended';
+    if (event.timing === 'upcoming' || Number.isFinite(starts) && now < starts) return 'upcoming';
     return 'active';
 };
 
@@ -67,11 +73,12 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
     const starting = timing === 'upcoming';
     const recorded = starting ? event.startAt : event.endAt;
     const dateOnly = typeof recorded === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(recorded.trim());
+    const floatingDate = typeof recorded === 'string' ? eventFloatingDate(recorded.trim()) : null;
     const timestamp = parseEventTime(recorded, true);
     const date = Number.isFinite(timestamp) ? new Date(timestamp) : null;
     if (ended && (!date || !Number.isFinite(date.getTime()) || date.getTime() > now)) return 'Ended';
     if (!date || !Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
-    if (dateOnly) return <>{starting ? 'Scheduled start date:' : ended ? 'Scheduled closing date:' : 'Closing date:'} <time dateTime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time> · Time not specified</>;
+    if (dateOnly || floatingDate) return <>{starting ? 'Scheduled start date:' : ended ? 'Scheduled closing date:' : 'Closing date:'} <time dateTime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time> · {floatingDate ? 'Time zone not specified' : 'Time not specified'}</>;
     return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? date.getTime() <= now ? 'Scheduled start was' : 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
         month: 'short', day: 'numeric', year: date.getFullYear() !== new Date(now).getFullYear() ? 'numeric' : undefined,
         hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
@@ -271,7 +278,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     };
     useEffect(() => {
         if (loadingEvents || eventError || loadedOpeningScope !== openingDirectoryScope || openingRequest.current) return;
-        const due = events.filter(event => event.timing === 'upcoming'
+        const due = events.filter(event => event.timing === 'upcoming' && eventTimingAt(event, eventClock) === 'upcoming'
             && parseEventTime(event.startAt) <= eventClock && !autoCheckedOpenings.current.has(openingKey(event)));
         if (due.length) void checkEventOpenings(due);
     }, [events, eventClock, loadingEvents, eventError, openingStatuses, loadedOpeningScope, openingDirectoryScope]);
@@ -433,7 +440,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 const item = { ...raw, ...(progress === null ? {} : { progress }), ...(target === null ? {} : { target }) };
                 const first = byId.get(item.id);
                 if (!first || (!hasJoinedChallenge(first) && hasJoinedChallenge(item))
-                    || (item.completed === true && first.completed !== true)) byId.set(item.id, item);
+                    || (hasCompletedChallenge(item) && !hasCompletedChallenge(first))) byId.set(item.id, item);
             }
             setChallenges(previous => [
                 ...byId.values(),
@@ -550,7 +557,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         setChallengeReload(value => value + 1);
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
-                        const isCompleted = challenge.completed === true;
+                        const isCompleted = hasCompletedChallenge(challenge);
                         const rawPercent: unknown = challenge.progressPercent;
                         const reportedPercent = typeof rawPercent === 'string' && /^\d+(?:\.\d+)?$/.test(rawPercent.trim()) ? Number(rawPercent) : rawPercent;
                         const exactCountsKnown = isChallengeCount(challenge.progress) && isChallengeCount(challenge.target) && challenge.target > 0;
@@ -617,7 +624,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
                         const earlierSubmitted = currentUser && (!open || eligible.length > 0 || receipt)
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
-                        const openingStatus = event.timing === 'upcoming' && parseEventTime(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
+                        const openingStatus = timing === 'upcoming' && event.timing === 'upcoming' && parseEventTime(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
                         return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
