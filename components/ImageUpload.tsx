@@ -41,22 +41,30 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     const [statusText, setStatusText] = useState('');
     const [error, setError] = useState('');
     const [uploadReference, setUploadReference] = useState('');
+    const [readyImage, setReadyImage] = useState<string | null>(null);
     const [retryFile, setRetryFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const chooseImageButton = useRef<HTMLButtonElement>(null);
     const retryUploadButton = useRef<HTMLButtonElement>(null);
+    const uploadStatus = useRef<HTMLDivElement>(null);
     const restoreKeyboardRetry = useRef(false);
     useLayoutEffect(() => {
-        if (uploading || !restoreKeyboardRetry.current) return;
+        if (!restoreKeyboardRetry.current) return;
+        if (uploading) {
+            if (document.activeElement === document.body) uploadStatus.current?.focus({ preventScroll: true });
+            return;
+        }
         restoreKeyboardRetry.current = false;
-        if (error && retryFile && document.activeElement === document.body) {
-            retryUploadButton.current?.focus({ preventScroll: true });
+        if (document.activeElement === document.body || document.activeElement === uploadStatus.current) {
+            (error && retryFile ? retryUploadButton.current : chooseImageButton.current)?.focus({ preventScroll: true });
         }
     }, [uploading, error, retryFile]);
     const uploadingRef = useRef(false);
     const [cropFile, setCropFile] = useState<File | null>(null);
     const [failedPreviewUrls, setFailedPreviewUrls] = useState<Set<string>>(() => new Set());
     const keyboardPreviewRetry = useRef<string | null>(null);
+    const [previewRetryFor, setPreviewRetryFor] = useState<string | null>(null);
+    const [previewRestored, setPreviewRestored] = useState<string | null>(null);
     const retryPreviewButton = useRef<HTMLButtonElement>(null);
     const uniqueId = useRef(`image-upload-${Math.random().toString(36).slice(2, 8)}`);
 
@@ -67,6 +75,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         setError('');
         setRetryFile(null);
         setUploadReference('');
+        setReadyImage(null);
 
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
             setError('Choose a JPG, PNG, or WEBP image.');
@@ -142,6 +151,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             
             // Pass back URL and File ID
             onChange(data.url, data.fileId);
+            setReadyImage(data.url);
 
         } catch (err: any) {
             console.error(err);
@@ -168,6 +178,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         setError('');
         setUploadReference('');
         onChange('', null);
+        setReadyImage(null);
         if (event.detail === 0) chooseImageButton.current?.focus({ preventScroll: true });
     };
 
@@ -184,6 +195,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     }, [selectedPreviewFailed, value]);
     const retrySelectedPreview = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!value || !selectedPreviewFailed) return;
+        setPreviewRetryFor(value);
+        setPreviewRestored(null);
         setFailedPreviewUrls(previous => {
             const next = new Set(previous);
             next.delete(value);
@@ -207,8 +220,17 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             src={previewSource}
                             alt={!value && emptySelectionDescription ? "" : selectedPreviewFailed ? "Placeholder preview" : cropShape === "circle" ? "Portrait preview" : "Story cover preview"}
                             className={`w-24 h-24 ${previewShape} object-cover ring-2 ring-gray-100 dark:ring-dark-border bg-gray-50 flex-shrink-0`}
-                            onLoad={() => { if (previewSource === value) keyboardPreviewRetry.current = null; }}
-                            onError={() => setFailedPreviewUrls(previous => new Set(previous).add(previewSource))}
+                            onLoad={() => {
+                                if (previewSource === value) keyboardPreviewRetry.current = null;
+                                if (previewSource === previewRetryFor) {
+                                    setPreviewRestored(previewSource);
+                                    setPreviewRetryFor(null);
+                                }
+                            }}
+                            onError={() => {
+                                setFailedPreviewUrls(previous => new Set(previous).add(previewSource));
+                                if (previewSource === previewRetryFor) setPreviewRetryFor(null);
+                            }}
                         /> : <span role="img" aria-label={value ? 'Image preview unavailable' : 'No image selected'} className={`grid h-24 w-24 content-center justify-items-center gap-1 ${previewShape} bg-gray-50 text-text-muted ring-2 ring-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-muted dark:ring-dark-border`}>
                             <ImageOff size={20} aria-hidden="true" />
                             <span className="text-xs" aria-hidden="true">{value ? 'No preview' : 'No image'}</span>
@@ -250,13 +272,16 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                         </button>
                         <p id={`${uniqueId.current}-requirements`} className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
                         {!value && !uploading && emptySelectionDescription && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">{emptySelectionDescription}</p>}
+                        {previewRetryFor && previewRetryFor === value && <p role="status" className="text-sm">Retrying selected image preview…</p>}
+                        {previewRestored && previewRestored === value && !selectedPreviewFailed && <p role="status" className="text-sm">Image preview restored.</p>}
                         {selectedPreviewFailed && <div className="text-sm text-text-body dark:text-dark-text-body">
                             <p role="status">The selected image preview is unavailable. Your image selection is unchanged.</p>
                             <button type="button" ref={retryPreviewButton} onClick={retrySelectedPreview} disabled={uploading || disabled} className="min-h-11 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Retry image preview</button>
                         </div>}
                         
+                        {!uploading && readyImage && value === readyImage && <p className="text-sm font-medium text-text-body dark:text-dark-text-body" role="status">{cropShape === 'circle' ? 'New portrait image is ready.' : 'New story cover image is ready.'}</p>}
                         {uploading && (
-                            <div className="w-full max-w-xs mt-1" role="status" aria-live="polite" aria-label={`${statusText} ${displayUploadProgress}`}>
+                            <div ref={uploadStatus} tabIndex={-1} className="w-full max-w-xs mt-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status" aria-live="polite" aria-label={`${statusText} ${displayUploadProgress}`}>
                                 <div className="flex items-center justify-between mb-1 text-[11px] text-gray-500 dark:text-gray-400">
                                     <span>{statusText}</span><span>{displayUploadProgress}</span>
                                 </div>
@@ -270,7 +295,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             <div id={`${uniqueId.current}-error`} className="image-upload-error text-danger dark:text-red-300 text-xs mt-1" role="alert">
                                 <span><AlertCircle className="w-3 h-3" />{error}</span>
                                 {uploadReference && <small>Reference: {uploadReference.slice(0, 8)}</small>}
-                                {retryFile && <button type="button" ref={retryUploadButton} aria-describedby={`${uniqueId.current}-error`} onClick={event => {
+                                {retryFile && <p className="text-xs">Your cropped image is still here. You can retry without choosing it again.</p>}{retryFile && <button type="button" ref={retryUploadButton} aria-describedby={`${uniqueId.current}-error`} onClick={event => {
                                     restoreKeyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
                                     void processAndUpload(retryFile);
                                 }} disabled={uploading || disabled} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><RotateCcw className="w-3 h-3" /> Retry upload</button>}
