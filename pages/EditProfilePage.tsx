@@ -804,7 +804,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   }
                   setGenreLoadAttempt(attempt => attempt + 1);
                 }}>Retry genres</button></div>}
-                {genreChoicesReady && filteredGenres.length === 0 && <p role="status" className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>}
+                {genreChoicesReady && filteredGenres.length === 0 && <div><p role="status" className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>{genreSearch.trim() && <button type="button" className="min-h-11 font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                  genreSearchInput.current?.focus();
+                  genreSearchInput.current?.select();
+                }}>Edit genre search</button>}</div>}
               </div>
             </div>
 
@@ -868,7 +871,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <div>
               <label htmlFor="email" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Email</label>
               <input type="email" id="email" ref={accountEmailInput} value={typeof user.email === "string" ? user.email : ""} placeholder={user.email ? undefined : "Account email unavailable"} readOnly aria-describedby="settings-email-note" className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
-              <p id="settings-email-note" className="mt-1.5 text-xs text-gray-500">You can copy this email, but you can’t change it here.</p>
+              <p id="settings-email-note" className="mt-1.5 text-xs text-gray-500">{typeof user.email === "string" && user.email.trim() ? "You can copy this email, but you can’t change it here." : "Your sign-in email isn’t available here right now."}</p>
               {typeof user.email === "string" && user.email.trim() && <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => void copyAccountEmail()}>Copy email</button>}
               {copiedEmailStatus?.owner === user.id && <p role="status" className="text-sm">{copiedEmailStatus.outcome === "copied" ? "Account email copied." : "Copy isn’t available here. The email is selected so you can copy it manually."}</p>}
             </div>
@@ -993,7 +996,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </form>}
         </div>
         <aside className="ww-settings-context" aria-label={activeSection === 'profile' ? 'Public profile preview' : 'Account information'}>
-          {activeSection === 'profile' ? <><span className="ww-page-eyebrow">Profile preview</span><ResilientImage src={avatarUrl} alt="Your profile photo" fallbackLabel={name || 'Writer'} className="ww-settings-preview-avatar" /><h2 dir="auto">{name || 'Your name'}</h2>{location && <span dir="auto" className="ww-settings-preview-location [overflow-wrap:anywhere]">{location}</span>}<p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{bio || 'Your bio introduces you to the people reading your work.'}</p><small>Changes appear in your public portfolio after you save.</small><a href={`/author/${encodeURIComponent(user.id)}`}>Preview public profile →</a></> : <><span className="ww-page-eyebrow">Your account</span><h2>{activeSection === 'security' ? 'Keep your account yours.' : 'Make room for your next read.'}</h2><p>{activeSection === 'security' ? 'Use a unique password. WordWeft will never ask you to share it in a comment or message.' : 'Story preferences help shape discovery. Your library and reading progress stay with your account.'}</p><a href={activeSection === 'security' ? '/contact' : '/library'}>{activeSection === 'security' ? 'Get account help →' : 'Open your library →'}</a><a href="/privacy">Read our privacy policy →</a></>}
+          {activeSection === 'profile' ? <><span className="ww-page-eyebrow">Profile preview</span><ResilientImage src={avatarUrl} alt="Your profile photo" fallbackLabel={name || 'Writer'} className="ww-settings-preview-avatar" /><h2 dir="auto">{name || 'Your name'}</h2>{location && <span dir="auto" className="ww-settings-preview-location [overflow-wrap:anywhere]">{location}</span>}<p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{bio || 'Your bio introduces you to the people reading your work.'}</p><small id="profile-preview-saved-state">Changes appear in your public portfolio after you save.</small><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby="profile-preview-saved-state">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a></> : <><span className="ww-page-eyebrow">Your account</span><h2>{activeSection === 'security' ? 'Keep your account yours.' : 'Make room for your next read.'}</h2><p>{activeSection === 'security' ? 'Use a unique password. WordWeft will never ask you to share it in a comment or message.' : 'Story preferences help shape discovery. Your library and reading progress stay with your account.'}</p><a href={activeSection === 'security' ? '/contact' : '/library'}>{activeSection === 'security' ? 'Get account help →' : 'Open your library →'}</a><a href="/privacy">Read our privacy policy →</a></>}
         </aside>
         </div>
       </div>
