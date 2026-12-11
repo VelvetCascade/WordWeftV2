@@ -209,3 +209,6 @@
 
 .account-v2-welcome .wj-welcome-content { min-width: 0; max-width: 100%; }
 .account-v2-welcome .wj-welcome-name { overflow-wrap: anywhere; }
+
+.account-v2-profile .ww-profile-action-link { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 16px; border-radius:8px; background:var(--account-umber); color:#fff; text-decoration:none; font:700 13px/1.4 Rubik,sans-serif; }
+.dark .account-v2-profile .ww-profile-action-link { background:var(--ww-brand-strong); color:var(--ww-on-brand); }
