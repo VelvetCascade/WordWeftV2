@@ -135,6 +135,8 @@ const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: strin
         : <span className={className}>{name || fallback}</span>;
 };
 
+class ReviewReplyNotConfirmed extends Error {}
+
 const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ replies }) => (
     <div className="mt-4 space-y-4 pl-4 sm:pl-8 max-[420px]:ps-2 border-l-2 border-gray-100 dark:border-dark-border/50">
         {replies.map(reply => (
@@ -191,8 +193,10 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
             setIsReplying(false);
             setAreRepliesExpanded(true);
             rememberExpanded(review.id, true);
-        } catch {
-            setReplyError('Your reply could not be posted. Please try again.');
+        } catch (failure) {
+            setReplyError(failure instanceof ReviewReplyNotConfirmed
+                ? 'WordWeft didn’t confirm this reply. Your draft is still here. Check the thread before trying again.'
+                : 'Your reply could not be posted. Please try again.');
         } finally {
             replyInFlight.current = false;
             setIsReplySending(false);
@@ -945,10 +949,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const handleReplyToReview = async (reviewId: string, content: string) => {
-        if (!currentUser) return;
+        if (!currentUser) throw new Error('Sign in to post a reply.');
+        const knownReplyIds = new Set(allReviews.find(review => review.id === reviewId)?.replies?.map(reply => reply.id));
         const updatedReviews = await api.replyToReview(currentUser.id, bookId, reviewId, content);
-        const updatedReview = updatedReviews.find(review => review.id === reviewId);
-        if (!updatedReview) throw new Error('Your reply could not be confirmed.');
+        const updatedReview = Array.isArray(updatedReviews) ? updatedReviews.find(review => review.id === reviewId) : undefined;
+        const postedReply = Array.isArray(updatedReview?.replies) && updatedReview.replies.some(reply =>
+            typeof reply.id === 'string' && !!reply.id.trim() && !knownReplyIds.has(reply.id)
+            && reply.user?.id === currentUser.id && reply.content === content);
+        if (!updatedReview || !postedReply) throw new ReviewReplyNotConfirmed();
         setAllReviews(previous => previous.map(review => review.id === reviewId ? updatedReview : review));
     };
 
