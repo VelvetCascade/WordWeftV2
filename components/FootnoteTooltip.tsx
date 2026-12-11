@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
-import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom';
+import { autoUpdate, computePosition, flip, hide, offset, shift, size } from '@floating-ui/dom';
 
 /** A reader note anchored to its marker and kept inside the reading surface. */
 export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ index, note }) => {
@@ -36,8 +36,15 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                 placement: 'bottom',
                 middleware: [offset(10), flip({ padding }), shift({ padding }), size({ padding, apply({ availableWidth, availableHeight, elements }) {
                     Object.assign(elements.floating.style, { maxWidth: `${Math.max(0, availableWidth)}px`, maxHeight: `${Math.max(0, availableHeight)}px` });
-                } })],
-            }).then(({ x, y }) => { if (!disposed) setPosition({ left: x, top: y }); });
+                } }), hide({ padding })],
+            }).then(({ x, y, middlewareData }) => {
+                if (disposed) return;
+                if (middlewareData.hide?.referenceHidden) {
+                    setIsOpen(false);
+                    return;
+                }
+                setPosition({ left: x, top: y });
+            });
         };
         const stopUpdating = autoUpdate(marker, popup, update);
         const readerChromeObserver = reader && (dock || header) ? new MutationObserver(update) : null;
@@ -107,7 +114,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                         <span className="footnote-popup-badge">Note {displayIndex}</span>
                         <button type="button" className="footnote-popup-close" onClick={() => { setIsOpen(false); markerRef.current?.querySelector<HTMLElement>('.footnote-marker')?.focus({ preventScroll: true }); }} aria-label="Close footnote">×</button>
                     </span>
-                    <span id={bodyId} dir="auto" className="footnote-popup-body text-start [unicode-bidi:plaintext]">{note}</span>
+                    <span id={bodyId} dir="auto" className="footnote-popup-body text-start [unicode-bidi:plaintext]">{typeof note === 'string' && note.trim() ? note : 'No text was provided for this footnote.'}</span>
                 </span>
             )}
         </span>
