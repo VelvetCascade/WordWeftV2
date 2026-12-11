@@ -409,6 +409,16 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 </section>
             ) : loadedBookId === selectedBookId ? (
                 <>
+                    <nav className="mb-3 flex flex-wrap gap-3" aria-label="Jump to story statistics">
+                        <a href="#chapter-journey-heading" className="inline-flex min-h-11 items-center rounded-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                            if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                            const heading = document.getElementById('chapter-journey-heading');
+                            if (!heading) return;
+                            event.preventDefault();
+                            heading.focus({ preventScroll: true });
+                            heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+                        }}>Jump to chapter journey</a>
+                    </nav>
                     <section className="ww-analytics-summary" aria-label="Analytics summary">
                         <MetricCard label="Unique readers" value={analyticsCountLabel(summary.uniqueReaders)} note="distinct readers in the last 400 days, plus saved progress" />
                         <MetricCard label="Chapter views" value={analyticsCountLabel(summary.views)} note="all-time chapter opens" />
@@ -490,11 +500,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
 
                     <div className="ww-analytics-grid">
                         <section className="ww-analytics-panel ww-funnel-panel">
-                            <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2>How far readers reach</h2></div></div>
+                            <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2 id="chapter-journey-heading" tabIndex={-1} className="scroll-mt-24 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">How far readers reach</h2></div></div>
                             {funnelIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter journey rows couldn’t be shown.</p>}
                             {!funnelAvailable ? <p className="ww-analytics-honest-empty" role="status">Chapter journey data unavailable.</p> : chapterFunnel.length ? (
                                 <ChapterFunnelScroll>
                                     <table className="ww-funnel-table">
+                                        <caption className="sr-only">Reader activity by chapter</caption>
                                         <thead><tr><th scope="col">Chapter</th><th scope="col">Reached</th><th scope="col">Views</th><th scope="col">Finished</th><th scope="col">Next-chapter reach</th><th scope="col">Signals</th></tr></thead>
                                         <tbody>
                                             {chapterFunnel.map(row => {
