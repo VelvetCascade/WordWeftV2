@@ -64,6 +64,10 @@ const handleChapterListKeys = (event: React.KeyboardEvent<HTMLElement>) => {
         };
 const knownChapterTitle = (title: unknown) => typeof title === 'string' ? title.trim() : '';
 const contentsChapterTitle = (title: unknown) => knownChapterTitle(title) || 'Untitled chapter';
+const knownChapterProgress = (value: unknown) => {
+    const percent = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
+    return typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null;
+};
 
 const MIN_READER_TEXT_SIZE = 12;
 const MAX_READER_TEXT_SIZE = 32;
@@ -892,6 +896,25 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const storyDisplayTitle = publicBookTitle(book);
     const chapter = book?.chapters[currentChapterIndex];
+    const isWordCount = (value: unknown): value is number =>
+        typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+    const suppliedWordCount = isWordCount(chapterContent?.fullWordCount) ? chapterContent.fullWordCount
+        : isWordCount(chapter?.wordCount) ? chapter.wordCount : null;
+    const estimatedWordCount = useMemo(() => {
+        if (suppliedWordCount !== null || chapterContent?.access !== 'FULL' || chapterContent.obfuscated || !chapterContent.content) return null;
+        const plainChapterText = chapterContent.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
+        if (!plainChapterText) return null;
+        if (typeof Intl.Segmenter !== 'function') {
+            return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(plainChapterText)
+                ? null : plainChapterText.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+        }
+        let count = 0;
+        for (const segment of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(plainChapterText)) {
+            if (segment.isWordLike) count++;
+        }
+        return count;
+    }, [chapterContent, suppliedWordCount]);
+    const wordCount = suppliedWordCount ?? estimatedWordCount;
     const chapterDisplayTitle = knownChapterTitle(chapter?.title)
         || (chapter && chapterContent?.chapterId === chapter.id ? knownChapterTitle(chapterContent.chapterTitle) : '')
         || (chapter ? `Chapter ${(currentChapterIndex + 1).toLocaleString()}` : '');
@@ -1615,10 +1638,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!book) return null;
         const savedProgressUnavailable = !!currentUser && progressLoadState === 'error' && !readingProgress;
         const savedProgressChecking = !!currentUser && (progressLoadState === 'loading' || progressLoadState === 'retrying') && !readingProgress;
-        const rawOverall: unknown = readingProgress?.overallProgress;
-        const overall = typeof rawOverall === 'string' && /^\d+(?:\.\d+)?$/.test(rawOverall.trim()) ? Number(rawOverall) : rawOverall;
-        const knownOverall = typeof overall === 'number' && Number.isFinite(overall) && overall >= 0 && overall <= 100;
-        const knownChapterProgress = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+        const overall = knownChapterProgress(readingProgress?.overallProgress);
+        const knownOverall = overall !== null;
         const finishedReleasedChapters = book.chapters.filter(chapter =>
             chapter.status === 'published' && (knownChapterProgress(readingProgress?.chapters?.[chapter.id]?.progress) ?? 0) >= 90).length;
         const searchable = book.chapters.length > 12;
@@ -2061,15 +2082,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const nextChapterRequiresSignIn = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'SIGN_IN';
     const nextChapterIsPreview = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'PREVIEW';
     const chapterDestinationTitle = (index: number) => knownChapterTitle(book.chapters[index]?.title) || `Chapter ${(index + 1).toLocaleString()}`;
-    const previousDockLabel = previousReleasedIndex < 0 ? 'Previous chapter' : `Previous chapter: ${chapterDestinationTitle(previousReleasedIndex)}`;
+    const previousAccess = currentUser ? undefined : book.chapters[previousReleasedIndex]?.accessLabel;
+    const previousDockLabel = previousReleasedIndex < 0 ? 'Previous chapter' :
+        `${previousAccess === 'PREVIEW' ? 'Previous chapter preview' : 'Previous chapter'}: ${chapterDestinationTitle(previousReleasedIndex)}${previousAccess === 'SIGN_IN' ? ' (sign-in required)' : ''}`;
     const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `${nextChapterIsPreview ? 'Next chapter preview' : 'Next chapter'}: ${chapterDestinationTitle(nextReleasedIndex)}${nextChapterRequiresSignIn ? ' (sign-in required)' : ''}`;
     const allReleasedRead = isReadingFinished(book.chapters, mergeReadingSnapshots(readingProgress, [{ chapterId: chapter.id, chapterIndex: currentChapterIndex, progress: Math.max(scrollProgress, observedProgressRef.current.get(chapter.id)?.progress ?? 0), scrollPosition: window.scrollY, timestamp: Date.now() }], book.chapters));
-    const storyComplete = allReleasedRead && book.readingStatus === 'Completed';
+    const laterReleaseUnknown = nextReleasedIndex < 0 && book.chapters.some((item, index) =>
+        index > currentChapterIndex && item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published');
+    const storyComplete = allReleasedRead && book.readingStatus === 'Completed' && !laterReleaseUnknown;
     const earlierUnfinishedIndex = currentUser && nextReleasedIndex < 0 && !allReleasedRead
         ? book.chapters.reduce((nearest, candidate, index) => {
-            const saved = readingProgress?.chapters?.[candidate.id]?.progress;
+            const saved = knownChapterProgress(readingProgress?.chapters?.[candidate.id]?.progress);
             return index < currentChapterIndex && candidate.status === 'published'
-                && typeof saved === 'number' && Number.isFinite(saved) && saved > 0 && saved < 90 ? index : nearest;
+                && saved !== null && saved > 0 && saved < 90 ? index : nearest;
         }, -1) : -1;
     const earlierUnfinished = book.chapters[earlierUnfinishedIndex];
 
@@ -2193,12 +2218,6 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     };
 
-    const plainChapterText = chapter.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
-    const isWordCount = (value: unknown): value is number =>
-        typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-    const wordCount = isWordCount(chapterContent.fullWordCount) ? chapterContent.fullWordCount
-        : plainChapterText ? plainChapterText.split(/\s+/).length
-        : isWordCount(chapter.wordCount) ? chapter.wordCount : null;
     const isPreview = chapterContent.access === 'PREVIEW';
     const previewWords = isWordCount(chapterContent.previewWordCount) ? chapterContent.previewWordCount : null;
     const estimateMinutes = (count: number | null) => count === null || count === 0 ? null : Math.ceil(count / 230);
@@ -2211,7 +2230,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         ? previewWords === null ? 'Preview word count unavailable'
             : wordCount !== null && wordCount >= previewWords ? `${previewWords.toLocaleString()} of ${wordsLabel(wordCount)}`
                 : `${wordsLabel(previewWords)} in preview`
-        : wordCount === null ? 'Word count unavailable' : wordsLabel(wordCount);
+        : wordCount === null ? 'Word count unavailable' : estimatedWordCount !== null ? `About ${wordsLabel(wordCount)}` : wordsLabel(wordCount);
     const cipherFontFamily = chapterContent?.obfuscated && chapterContent.obfuscationSeed
         ? ensureCipherFontLoaded(chapterContent.obfuscationSeed, readerFont)
         : '';
@@ -2379,9 +2398,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
                 {/* A calm chapter ending: react, continue, or return to the story. */}
                 {chapterContent.access === 'FULL' ? <section className="reader-chapter-end">
-                    <span className="reader-end-kicker">{nextReleasedIndex >= 0 ? 'End of chapter' : storyComplete ? 'Story complete' : allReleasedRead ? 'Up to date' : 'End of chapter'}</span>
-                    <h2 id="reader-chapter-end-heading" dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? chapterDestinationTitle(nextReleasedIndex) : storyComplete ? <>You finished <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : allReleasedRead ? <>You’re caught up with <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : 'The final released chapter'}</h2>
-                    <p>{nextReleasedIndex >= 0 ? (nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : nextChapterIsPreview ? 'A preview of the next chapter is available.' : 'The next chapter is ready when you are.') : storyComplete ? (writerName ? <>You reached the final page of <bdi dir="auto">{writerName}</bdi>'s story.</> : 'You reached the final page of this story.') : allReleasedRead ? (currentUser ? 'You’ve reached the latest chapter.' : 'You’ve reached the latest chapter. Sign in to save your reading place.') : earlierUnfinished ? 'You have an earlier chapter in progress.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
+                    <span className="reader-end-kicker">{nextReleasedIndex >= 0 ? 'End of chapter' : laterReleaseUnknown ? 'Release status unavailable' : storyComplete ? 'Story complete' : allReleasedRead ? 'Up to date' : 'End of chapter'}</span>
+                    <h2 id="reader-chapter-end-heading" dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? chapterDestinationTitle(nextReleasedIndex) : laterReleaseUnknown ? 'The latest confirmed chapter' : storyComplete ? <>You finished <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : allReleasedRead ? <>You’re caught up with <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : 'The final released chapter'}</h2>
+                    <p>{nextReleasedIndex >= 0 ? (nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : nextChapterIsPreview ? 'A preview of the next chapter is available.' : 'The next chapter is ready when you are.') : laterReleaseUnknown ? 'WordWeft couldn’t confirm whether later chapters are available. Check the story for updates.' : storyComplete ? (writerName ? <>You reached the final page of <bdi dir="auto">{writerName}</bdi>'s story.</> : 'You reached the final page of this story.') : allReleasedRead ? (currentUser ? 'You’ve reached the latest chapter.' : 'You’ve reached the latest chapter. Sign in to save your reading place.') : earlierUnfinished ? 'You have an earlier chapter in progress.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
                     <div className="reader-end-primary-actions">
                         {nextReleasedIndex >= 0 ? (
                             <a className="reader-next-chapter-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={readerChapterPath(book.id, book.chapters[nextReleasedIndex].id)} aria-describedby="reader-chapter-end-heading" onClick={event => {
@@ -2404,7 +2423,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     }}><span>Resume Chapter {(earlierUnfinishedIndex + 1).toLocaleString()}{typeof earlierUnfinished.title === 'string' && earlierUnfinished.title.trim() && <>: <bdi dir="auto">{earlierUnfinished.title}</bdi></>}</span></a>}
                     {nextReleasedIndex < 0 && <div className="reader-ending-context">{book.readingStatus === 'Completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{releaseCalendarDate ? <>Next chapter announced for <time dateTime={releaseValue}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>. No release time was provided.</> : Number.isFinite(nextReleaseTime)
                         ? nextReleaseTime > releaseClock ? <>Next chapter scheduled for <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>.</> : 'The scheduled time has passed. Check the story for the latest release.'
-                        : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : book.readingStatus === 'Hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.'}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={async () => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } onUserUpdate({ ...currentUser, following: [...currentUser.following, writerId] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
+                        : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : laterReleaseUnknown ? null : book.readingStatus === 'Hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.'}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={async () => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } onUserUpdate({ ...currentUser, following: [...currentUser.following, writerId] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
                     {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p role="alert">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`}>Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}
                     </>}</div>}
                     <div className="reader-end-secondary-actions">
