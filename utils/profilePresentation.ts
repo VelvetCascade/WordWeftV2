@@ -20,3 +20,16 @@ export function profileWebsiteLink(value?: string | null) {
         return null;
     }
 }
+
+export type ProfileSocialNetwork = 'twitter' | 'instagram' | 'threads';
+const profileSocialPatterns: Record<ProfileSocialNetwork, RegExp> = {
+    twitter: /^https?:\/\/(www\.)?(twitter|x)\.com\/[a-zA-Z0-9_]{1,15}\/?$/i,
+    instagram: /^https?:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9_.]+\/?$/i,
+    threads: /^https?:\/\/(www\.)?threads\.(?:com|net)\/@[a-zA-Z0-9_.]+\/?$/i,
+};
+
+export function profileSocialLink(network: ProfileSocialNetwork, value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    const link = value.trim();
+    return profileSocialPatterns[network].test(link) ? link : null;
+}
