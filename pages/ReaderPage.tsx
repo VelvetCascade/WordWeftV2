@@ -2383,8 +2383,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Lamp Reading</label>
-                        <div className="reader-segmented" role="group" aria-label="Lamp Reading">{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} type="button" aria-pressed={activeLampMode === value} disabled={value === 'pointer' && !!pointerLimit} className={`${activeLampMode === value ? 'active ' : ''}disabled:cursor-not-allowed disabled:opacity-40`} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
-                        <p>A quiet pool of light on Night paper. Text stays readable everywhere.</p>
+                        <div className="reader-segmented" role="group" aria-label="Lamp Reading" aria-describedby="reader-lamp-theme-help">{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} type="button" aria-pressed={activeLampMode === value} disabled={value === 'pointer' && !!pointerLimit} className={`${activeLampMode === value ? 'active ' : ''}disabled:cursor-not-allowed disabled:opacity-40`} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
+                        <p id="reader-lamp-theme-help">Turning on Lamp Reading switches the page to Night. Turning the lamp off leaves Night selected. Text stays readable everywhere.</p>
                         {pointerLimit && <p>{pointerLimit === 'mouse' ? 'Pointer needs a mouse. The light can use your reading position instead.' : 'Pointer is off with reduced motion. The light can use your reading position instead.'}</p>}
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
