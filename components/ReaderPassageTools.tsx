@@ -250,14 +250,19 @@ export const ReaderPassageTools: React.FC<{
                 || saved.note.replace(/\r\n?/g, '\n').trim() !== submittedNote.replace(/\r\n?/g, '\n').trim()) {
                 throw new Error('Private passage save was not confirmed');
             }
+            const replacedId = existing?.id !== saved.id ? existing?.id : undefined;
             const inFlightRead = bookmarkRead.current;
             if (inFlightRead?.context === bookmarkContext) {
+                if (replacedId) {
+                    inFlightRead.saves.delete(replacedId);
+                    inFlightRead.removals.add(replacedId);
+                }
                 inFlightRead.removals.delete(saved.id);
                 inFlightRead.saves.set(saved.id, saved);
             }
             const unchanged = draftVersion.current.key === draftKey && draftVersion.current.version === submittedVersion;
             if (unchanged) unsavedNotes.delete(draftKey);
-            setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id)]);
+            setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id && item.id !== replacedId)]);
             setLoadedBookmarkContext(bookmarkContext);
             setStatus(unchanged ? 'Saved online · Only you can see this passage and note.' : 'Earlier note saved online. Newer changes are unsaved and retained in this tab.');
         } catch {
@@ -319,12 +324,13 @@ export const ReaderPassageTools: React.FC<{
                 <input ref={findInputRef} dir="auto" id="reader-find" data-dialog-focus={preferFindFocus && paragraphIndex === null && !recoveredBookmarkId || undefined} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={[isPreview && 'reader-find-preview-help', matches.length > 0 && 'reader-find-keyboard-help'].filter(Boolean).join(' ') || undefined} type="search" value={queryComposition ?? query}
                     onCompositionStart={event => { composingQuery.current = true; setQueryComposition(event.currentTarget.value); }}
                     onCompositionEnd={event => {
-                        if (!composingQuery.current) return;
+                        if (!composingQuery.current) { event.currentTarget.value = query; return; }
                         resetQueryComposition();
                         updateQuery(event.currentTarget.value);
                     }}
                     onChange={event => {
                         if (composingQuery.current) setQueryComposition(event.currentTarget.value);
+                        else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query;
                         else updateQuery(event.currentTarget.value);
                     }}
                     onKeyDown={event => {
@@ -348,10 +354,11 @@ export const ReaderPassageTools: React.FC<{
             {matches.length > 0 && <p id="reader-find-keyboard-help">Press Enter or Down Arrow to focus the first match on this page.</p>}
             {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
             {query.trim() && <>
-                <p role="status">
-                    {matches.length > FIND_PAGE_SIZE
-                        ? `Showing ${(firstMatch + 1).toLocaleString()}–${lastMatch.toLocaleString()} of ${matches.length.toLocaleString()} matching passages`
-                        : `${matches.length.toLocaleString()} ${matches.length === 1 ? 'passage matches' : 'passages match'}${isPreview && matches.length === 0 ? ' in this preview' : ''}`}
+                <p role="status" aria-atomic="true" className="[overflow-wrap:anywhere]">
+                    {matches.length === 0 ? <>No passages match <bdi dir="auto">“{query.trim()}”</bdi> in {isPreview ? "this preview" : "this chapter"}.</>
+                        : matches.length > FIND_PAGE_SIZE
+                            ? `Showing ${(firstMatch + 1).toLocaleString()}–${lastMatch.toLocaleString()} of ${matches.length.toLocaleString()} matching passages`
+                            : `${matches.length.toLocaleString()} ${matches.length === 1 ? 'passage matches' : 'passages match'}`}
                 </p>
                 {!matches.length && <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                     findInputRef.current?.focus({ preventScroll: true });
