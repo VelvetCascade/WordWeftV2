@@ -168,6 +168,7 @@ export interface UserSocials {
 }
 
 export interface PublicShelf {
+  booksUnavailable?: boolean;
   id: string; name: string; visibility: 'PUBLIC'; books: Book[];
 }
 
