@@ -2177,11 +2177,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         handleReturnToStory();
                     }} className="reader-back-button" aria-label={`Back to ${storyDisplayTitle}`}>
                         <ChevronLeftIcon className="w-5 h-5" />
-                        <span><small>Back to story</small><strong>{storyDisplayTitle}</strong></span>
+                        <span><small>Back to story</small><strong dir="auto" title={storyDisplayTitle}>{storyDisplayTitle}</strong></span>
                     </a></div>
                     <div className="reader-header-chapter">
-                        <span>Chapter {currentChapterIndex + 1}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length}` : ` · ${releasedChapters.length} released`}</span>
-                        <strong>{chapterDisplayTitle}</strong>
+                        <span>Chapter {(currentChapterIndex + 1).toLocaleString()}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length.toLocaleString()}` : ` · ${releasedChapters.length.toLocaleString()} released`}</span>
+                        <strong dir="auto" title={chapterDisplayTitle}>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
                         <button onClick={event => void handleToggleBookmark(event.currentTarget)} aria-disabled={readerAccountActionPending || undefined} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-70 ${isBookmarked ? 'reader-action-active' : ''}`} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
@@ -2361,7 +2361,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         goToChapter(index, event.detail === 0);
                     }}>{row}</a> : <button key={item.id} type="button" disabled aria-current={current}>{row}</button>;
                 })}</nav>
-                <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollPercent} of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
+                <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollPercent} of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" aria-valuetext={`${displayScrollPercent} of this chapter`} /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
             </aside>
             {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span>{displayScrollPercent}</span><i><span style={{ height: `${scrollProgress}%` }} /></i>{readingMinutes !== null && <small>{readingMinutes.toLocaleString()} min</small>}</>}</aside>}
 
