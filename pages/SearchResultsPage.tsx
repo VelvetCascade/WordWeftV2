@@ -414,11 +414,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             type="button"
                             data-search-tab={tab.key}
                             aria-pressed={activeTab === tab.key}
+                            aria-label={tab.label}
+                            aria-describedby={tab.count > 0 ? `search-scope-count-${tab.key}` : undefined}
                             className={`search-results-tab ${activeTab === tab.key ? 'search-results-tab-active' : ''}`}
                             onClick={() => activateScope(tab.key)}
                         >
                             {tab.label}
-                            {tab.count > 0 && <span className="search-results-tab-count">{tab.count.toLocaleString()}</span>}
+                            {tab.count > 0 && <span id={`search-scope-count-${tab.key}`} className="search-results-tab-count"><span aria-hidden="true">{tab.count.toLocaleString()}</span><span className="sr-only">{tab.count.toLocaleString()} {tab.count === 1 ? "result" : "results"}</span></span>}
                         </button>
                     ))}
                 </div>
@@ -427,8 +429,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 {searchError && loadingPage === 0 ? (
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
-                        <p className="text-text-body dark:text-dark-text-body">{searchError}</p>
-                        <button type="button" ref={searchRetryButton} className="search-results-load-more-btn mt-5" onClick={event => {
+                        <p id="search-first-page-error" className="text-text-body dark:text-dark-text-body">{searchError}</p>
+                        <button type="button" ref={searchRetryButton} aria-describedby="search-first-page-error" className="search-results-load-more-btn mt-5" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                 searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
                             }
@@ -508,6 +510,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             </div>
                         )}
 
+                        {activeTab !== 'all' && (activeTab === 'books' ? bookResults.length : authorResults.length) > 12 && <button type="button" className="min-h-11 mt-3 rounded-md text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            const search = resultsSearchInput.current;
+                            search?.focus({ preventScroll: true });
+                            search?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        }}>Back to search field</button>}
                         {activeTab !== 'all' && emptyFinalPage && !emptyResults && query.trim().length >= 2
                             && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these search results.</p>}
                         {/* Load More */}
