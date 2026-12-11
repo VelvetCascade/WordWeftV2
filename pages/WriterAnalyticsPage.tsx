@@ -320,7 +320,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return finalChapters;
     }, [chapterFunnel]);
     const trendViewCount = trend.reduce((sum, point) => sum + point.views, 0);
-    const trendViewsLabel = formatCountLabel(trendViewCount, 'view');
+    const trendViewsLabel = isAnalyticsCount(trendViewCount) ? formatCountLabel(trendViewCount, 'view') : 'View total unavailable';
     const maxTrendValue = Math.max(1, ...trend.map(point => Math.max(point.readers, point.views)));
     const axisMax = Math.max(4, Math.ceil(maxTrendValue / 4) * 4);
     const { byDate: releasesByDate, incomplete: releaseDataIncomplete } = useMemo(() => {
@@ -332,7 +332,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
             if (!marker) { if (!selectedBookId) incomplete = true; return; }
             if (selectedBookId && marker.bookId !== selectedBookId) return;
-            const stamp = typeof marker.publishedAt === 'string' ? marker.publishedAt.trim() : '';
+            const stamp = typeof marker.publishedAt === 'string'
+                ? marker.publishedAt.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:\d{2})/, '$1T')
+                : '';
             if (!stamp) { incomplete = true; return; }
             const calendarDate = /^\d{4}-\d{2}-\d{2}(?=T|$)/.exec(stamp)?.[0];
             if (calendarDate) {
@@ -526,7 +528,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         {trendAvailable ? <>
                         {trendPartial ? <p className="ww-analytics-honest-empty" role="status">Some days are unavailable. The table only shows days with confirmed counts.</p> : <div className="ww-trend-chart-frame">
                         <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value} title={value.toLocaleString()}>{value >= 10_000 ? compactChartAxisTick.format(value) : value.toLocaleString()}</span>)}</div>
-                        <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${formatCountLabel(trendViewCount, 'chapter view')}.`} aria-describedby="ww-trend-data-help">
+                        <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${isAnalyticsCount(trendViewCount) ? formatCountLabel(trendViewCount, 'chapter view') : 'View total unavailable'}.`} aria-describedby="ww-trend-data-help">
                             {trend.map((point, index) => {
                                 const releases = releasesByDate.get(point.date) || [];
                                 const pointDate = new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -624,15 +626,17 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     && ownedChapters.slice(knownPosition + 1).some(chapter => chapter.status === 'published');
                                                 const storyTitle = storyOptions.find(story => story.bookId === row.bookId)?.title
                                                     || (typeof ownedTitle === 'string' && ownedTitle.trim()) || 'Story unavailable';
+                                                const nextChapter = knownPosition >= 0 ? ownedChapters[knownPosition + 1] : undefined;
+                                                const nextIsPrivate = nextChapter?.status === 'draft' || nextChapter?.status === 'scheduled';
                                                 const releaseListKnown = ownedChapters.length > 0 && knownPosition >= 0;
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
-                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : '—'}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyTitle}>{storyTitle}</small>}</span></div></th>
+                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : <><span aria-hidden="true">—</span><span className="sr-only">Chapter number unavailable</span></>}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyTitle}>{storyTitle}</small>}</span></div></th>
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
