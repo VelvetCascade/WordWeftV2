@@ -42,6 +42,7 @@ const footerGroups = [
 ] as const;
 
 export const Footer: React.FC = () => {
+  const pathname = typeof window === "undefined" ? "" : window.location.pathname.replace(/\/$/, "") || "/";
   return (
     <footer className="ww-footer">
       <div className="ww-footer-inner container mx-auto px-6">
@@ -54,16 +55,16 @@ export const Footer: React.FC = () => {
           <a className="ww-footer-cta" href="/write/book/create">Begin your story <span aria-hidden="true">→</span></a>
         </div>
 
-        <div className="ww-footer-links">
+        <nav className="ww-footer-links" aria-label="Footer">
           {footerGroups.map(group => (
             <div key={group.title}>
-              <h4>{group.title}</h4>
+              <h2 className="ww-footer-group-title">{group.title}</h2>
               <ul>
-                {group.links.map(([label, href]) => <li key={label}><a href={href}>{label}</a></li>)}
+                {group.links.map(([label, href]) => <li key={label}><a href={href} aria-current={pathname === href || (href === "/" && pathname === "/home") ? "page" : undefined}>{label}</a></li>)}
               </ul>
             </div>
           ))}
-        </div>
+        </nav>
       </div>
 
       <div className="ww-footer-bottom container mx-auto px-6">
