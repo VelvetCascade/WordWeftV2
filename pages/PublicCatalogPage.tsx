@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
-import { isCurrentHistoryTraversal } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories } from '../seo/metadata.mjs';
 import '../styles/support-v2.css';
@@ -81,6 +81,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     return <div className="wv-support">
         <main ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? <><bdi dir="auto">{route.value}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
+            <p role="status" aria-atomic="true" className="wv-hint">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} on this page` : null}</p>
             {route.page === 0 ? <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
@@ -95,7 +96,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     const entryId = readHistoryState().wordWeftEntryId;
                     updateHistoryState({ wordWeftCatalogReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId
                         ? { entryId, path, bookId: book.id, position } : null });
-                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{publicBookTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="[unicode-bidi:plaintext]">{catalogSynopsis(book)}</p></article>)}</div>
+                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{publicBookTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="[unicode-bidi:plaintext]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
@@ -108,6 +109,17 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}</span>
                     {!error && data?.hasMore && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next page <ArrowRight size={16} /></a>}
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
+                    <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2" onSubmit={event => {
+                        event.preventDefault();
+                        const value = new FormData(event.currentTarget).get('page');
+                        if (typeof value !== 'string' || !/^[1-9]\d{0,5}$/.test(value) || Number(value) > 100000) return;
+                        navigatePath(Number(value) === 1 ? route.path : `${route.path}?page=${value}`);
+                    }}>
+                        <label className="grid gap-1 text-xs font-semibold">Page number
+                            <input defaultValue={route.page} key={path} name="page" type="number" inputMode="numeric" min={1} max={100000} step={1} required title="Enter a page number from 1 to 100,000" className="h-11 w-24 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" />
+                        </label>
+                        <button className="wv-button" type="submit">Go to page</button>
+                    </form>
                 </nav>
             )}
         </main><Footer />
