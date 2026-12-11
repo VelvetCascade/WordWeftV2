@@ -1454,28 +1454,42 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const prevLikes = chapter.likesCount;
 
         const likeDiff = prevIsLiked ? -1 : 1;
+        const knownCount = (count: number) => Number.isSafeInteger(count) && count >= 0;
+        const appliedBookLikeDiff = knownCount(book.likesCount) ? Math.max(0, book.likesCount + likeDiff) - book.likesCount : 0;
+
 
         setChapterLikeError('');
         setChapterLikeSaving(true);
-        setBook(current => current ? {
+        setBook(current => current?.id === book.id ? {
             ...current,
             chapters: current.chapters.map(item => item.id === chapter.id
-                ? { ...item, isLiked: !prevIsLiked, likesCount: prevLikes + likeDiff }
+                ? { ...item, isLiked: !prevIsLiked, likesCount: knownCount(prevLikes) ? Math.max(0, prevLikes + likeDiff) : prevLikes }
                 : item),
-            likesCount: current.likesCount + likeDiff,
+            likesCount: knownCount(current.likesCount) ? Math.max(0, current.likesCount + appliedBookLikeDiff) : current.likesCount,
         } : current);
 
         try {
-            await api.toggleChapterLike(book.id, chapter.id);
+            const updated = await api.toggleChapterLike(book.id, chapter.id);
+            const confirmed = updated?.id === book.id ? updated.chapters.find(item => item.id === chapter.id) : undefined;
+            if (confirmed?.isLiked !== !prevIsLiked) {
+                throw new Error('WordWeft didn’t confirm this chapter like. Check the current status before trying again.');
+            }
+            setBook(current => current?.id === book.id ? {
+                ...current,
+                likesCount: knownCount(updated.likesCount) ? updated.likesCount : current.likesCount,
+                chapters: current.chapters.map(item => item.id === chapter.id
+                    ? { ...item, isLiked: confirmed.isLiked, likesCount: knownCount(confirmed.likesCount) ? confirmed.likesCount : item.likesCount }
+                    : item),
+            } : current);
         } catch (e) {
             console.error(e);
             // Revert only this reaction, preserving chapter bodies loaded while it was pending.
-            setBook(current => current ? {
+            setBook(current => current?.id === book.id ? {
                 ...current,
                 chapters: current.chapters.map(item => item.id === chapter.id
                     ? { ...item, isLiked: prevIsLiked, likesCount: prevLikes }
                     : item),
-                likesCount: current.likesCount - likeDiff,
+                likesCount: knownCount(current.likesCount) ? Math.max(0, current.likesCount - appliedBookLikeDiff) : current.likesCount,
             } : current);
             if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
                 failedChapterLikeButton.current = likeButton;
