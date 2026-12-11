@@ -3,16 +3,25 @@ import { X } from 'lucide-react';
 import * as api from '../api/client';
 import type { StoryBibleEntry, Chapter, Character } from '../types';
 import { usePlanningCollection } from '../hooks/usePlanningCollection';
-import { PlanningLoadState } from './PlanningLoadState';
 import { StoryBibleEntries } from './StoryBibleEntries';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import '../styles/story-planning.css';
 
 export function ReaderStoryBible({ bookId, chapterId, characterId, characters, chapters = [], refreshKey = '' }: { bookId: string; chapterId?: string; characterId?: string; characters?: Character[]; chapters?: Chapter[]; refreshKey?: string }) {
-    const collection = usePlanningCollection<StoryBibleEntry>(`${bookId}:${chapterId || ''}:${characterId || ''}:${refreshKey}`, useCallback(() => api.getStoryBibleEntries(bookId, { chapterId, characterId, readerView: true }), [bookId, chapterId, characterId, refreshKey]));
-    const cast = usePlanningCollection<Character>(`${bookId}:${refreshKey}`, useCallback(() => characters ? Promise.resolve(characters) : api.getCharactersByBookId(bookId, chapterId), [bookId, chapterId, refreshKey, characters]));
+    const collection = usePlanningCollection<StoryBibleEntry>(`${bookId}:${chapterId || ''}:${characterId || ''}:${refreshKey}`, useCallback(async () => {
+        const entries = await api.getStoryBibleEntries(bookId, { chapterId, characterId, readerView: true });
+        if (!Array.isArray(entries)) throw new Error('WordWeft couldn’t read the story details. Please try again.');
+        return entries;
+    }, [bookId, chapterId, characterId, refreshKey]));
+    const cast = usePlanningCollection<Character>(`${bookId}:${refreshKey}`, useCallback(async () => {
+        const entries = characters ?? await api.getCharactersByBookId(bookId, chapterId);
+        if (!Array.isArray(entries)) throw new Error('WordWeft couldn’t read the linked characters. Please try again.');
+        return entries;
+    }, [bookId, chapterId, refreshKey, characters]));
     const retryMessageId = useId();
+    const castRetryMessageId = useId();
+    const castRetry = useRef<{ trigger: HTMLButtonElement; started: boolean } | null>(null);
     const retry = useRef<{ trigger: HTMLButtonElement; keyboard: boolean; started: boolean } | null>(null);
     const detailsHeading = useRef<HTMLHeadingElement>(null);
     const entries = Array.isArray(collection.data) ? collection.data : [];
@@ -41,6 +50,14 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
             detailsHeading.current?.focus();
         }
     }, [collection.loading, collection.loadError, partialEntries]);
+    useLayoutEffect(() => {
+        const pending = castRetry.current;
+        if (!pending) return;
+        if (cast.loading) { pending.started = true; return; }
+        if (!pending.started) return;
+        castRetry.current = null;
+        if (!cast.loadError && (document.activeElement === pending.trigger || document.activeElement === document.body)) detailsHeading.current?.focus();
+    }, [cast.loading, cast.loadError]);
     return <section className="ww-bible-reader" aria-label="Known story details">
         <h3 ref={detailsHeading} tabIndex={-1} className="font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Story details</h3>
         <p className="ww-bible-help">Starting details and reveals from chapters you’ve completed. Future reveals stay hidden.</p>
@@ -57,9 +74,20 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
             </div>
         )}
         {!collection.loading && !collection.loadError && !partialEntries && readableEntries.length === 0 && <p className="ww-bible-help">No story details here yet. Public details appear when the writer adds them. Chapter reveals appear after you finish the relevant chapter.</p>}
-        {!collection.loading && !collection.loadError && readableEntries.length > 0 && <p role="status" className="ww-bible-help">{readableEntries.length.toLocaleString()} {readableEntries.length === 1 ? "story detail" : "story details"} available</p>}
+        {readableEntries.length > 0 && <p role="status" className="ww-bible-help">
+            {readableEntries.length.toLocaleString()} {readableEntries.length === 1 ? "story detail" : "story details"}
+            {collection.loading || collection.loadError ? " from before the retry" : " available"}
+        </p>}
         {cast.loading && <p role="status" className="ww-planning-load">Loading linked characters…</p>}
-        {cast.loadError && <PlanningLoadState loading={false} error={cast.loadError} retry={cast.retry} label="character links" />}
+        {(cast.loadError || cast.loading && castRetry.current) && <div className="ww-studio-alert ww-planning-load">
+            {cast.loadError && <p id={castRetryMessageId} role="alert" dir="auto" className="[overflow-wrap:anywhere]">{cast.loadError}</p>}
+            <button type="button" className="ww-bible-retry rounded underline underline-offset-2 focus-visible:outline focus-visible:outline-2"
+                aria-describedby={cast.loadError ? castRetryMessageId : undefined} aria-disabled={cast.loading || undefined} aria-busy={cast.loading || undefined} onClick={event => {
+                    if (cast.loading) return;
+                    if (event.detail === 0) castRetry.current = { trigger: event.currentTarget, started: false };
+                    cast.retry();
+                }}>{cast.loading ? 'Retrying linked characters…' : 'Retry linked characters'}</button>
+        </div>}
         <StoryBibleEntries entries={readableEntries} characters={localCast} chapters={chapters} showUnavailableCast={!cast.loading && !cast.loadError} />
     </section>;
 }
