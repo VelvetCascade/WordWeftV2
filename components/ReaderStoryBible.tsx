@@ -18,7 +18,7 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
     const rawEntries = Array.isArray(collection.data) ? collection.data.filter(entry => entry?.visibility !== 'PRIVATE') : [];
     const seenDetails = new Set<string>();
     const readableEntries = rawEntries.filter(entry => {
-        if (!entry || typeof entry.id !== 'string' || !entry.id.trim() || seenDetails.has(entry.id)) return false;
+        if (!entry || entry.visibility !== 'PUBLIC' || typeof entry.id !== 'string' || !entry.id.trim() || seenDetails.has(entry.id)) return false;
         seenDetails.add(entry.id);
         return true;
     });
@@ -32,11 +32,11 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
         }
         if (!pending.started) return;
         retry.current = null;
-        if (!collection.loadError && pending.keyboard &&
+        if (!collection.loadError && !partialEntries && pending.keyboard &&
             (document.activeElement === pending.trigger || document.activeElement === document.body)) {
             detailsHeading.current?.focus();
         }
-    }, [collection.loading, collection.loadError]);
+    }, [collection.loading, collection.loadError, partialEntries]);
     return <section className="ww-bible-reader" aria-label="Known story details">
         <h3 ref={detailsHeading} tabIndex={-1} className="font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Story details</h3>
         <p className="ww-bible-help">Starting details and reveals from chapters you’ve completed. Future reveals stay hidden.</p>
@@ -56,7 +56,7 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
         {!collection.loading && !collection.loadError && readableEntries.length > 0 && <p role="status" className="ww-bible-help">{readableEntries.length.toLocaleString()} {readableEntries.length === 1 ? "story detail" : "story details"} available</p>}
         {cast.loading && <p role="status" className="ww-planning-load">Loading linked characters…</p>}
         {cast.loadError && <PlanningLoadState loading={false} error={cast.loadError} retry={cast.retry} label="character links" />}
-        <StoryBibleEntries entries={readableEntries} characters={cast.data} chapters={chapters} />
+        <StoryBibleEntries entries={readableEntries} characters={cast.data} chapters={chapters} showUnavailableCast={!cast.loading && !cast.loadError} />
     </section>;
 }
 export function ReaderStoryBibleDialog({ onClose, isOpen, ...props }: React.ComponentProps<typeof ReaderStoryBible> & { isOpen: boolean; onClose: () => void }) {
