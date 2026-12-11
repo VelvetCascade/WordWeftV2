@@ -1,4 +1,5 @@
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
+import { plainText } from '../seo/metadata.mjs';
 import { storyUnpublishScheduleNotice } from '../utils/publishing';
 import { ReleaseImpactDialog } from '../components/ReleaseImpactDialog';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -508,10 +509,11 @@ const PublishStoryDialog: React.FC<{
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const dialogRef = useDialog(isOpen, onClose, !isPublishing);
 
-    const isComplete = (chapter: Chapter) => Boolean(
-        chapter.title?.trim()
-        && (chapter.content?.replace(/<[^>]*>/g, ' ').trim() || chapter.wordCount > 0)
-    );
+    const hasKnownStatus = (chapter: Chapter) => chapter.status === 'draft' || chapter.status === 'scheduled' || chapter.status === 'published';
+    const isComplete = (chapter: Chapter) => Boolean(hasKnownStatus(chapter) && (
+        typeof chapter.title === 'string' && chapter.title.trim()
+        && (typeof chapter.content === 'string' && plainText(chapter.content.replace(/&#(?:160|x[aA]0);/gi, ' ')).replace(/[\u200B-\u200D\uFEFF]/g, '').trim() || chapter.wordCount > 0)
+    ));
 
     useEffect(() => {
         if (!isOpen) return;
@@ -543,7 +545,7 @@ const PublishStoryDialog: React.FC<{
                 <header className="border-b p-5 dark:border-dark-border">
                     <h3 id="publish-story-title" className="text-xl font-bold text-text-rich dark:text-dark-text-rich">Publish story</h3>
                     <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">Choose the last chapter in this release. New chapters and saved updates to earlier published chapters are reviewed together. Later drafts stay private.</p>
-                    <p role="status" className={selectedIds.length === 0 && chapters.length > 0 ? "mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" : "sr-only"}>{selectedIds.length === 0 && chapters.length > 0 ? firstIncompleteIndex === 0 ? "Finish the first chapter before reviewing a release." : "Select a chapter to review what will be released." : ""}</p>
+                    <p role="status" className={selectedIds.length === 0 && chapters.length > 0 ? "mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" : "sr-only"}>{selectedIds.length === 0 && chapters.length > 0 ? firstIncompleteIndex === 0 ? (hasKnownStatus(chapters[0]) ? "Finish the first chapter before reviewing a release." : "Confirm the first chapter’s status before reviewing a release.") : "Select a chapter to review what will be released." : ""}</p>
                 </header>
                 <div className="max-h-[55vh] space-y-2 overflow-y-auto p-5">
                     <p role="status" className={selectedLast ? "pb-2 text-sm font-semibold text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedLast && <>Release ends with Chapter {selectedIds.length.toLocaleString()}: <bdi dir="auto">{selectedLast.title}</bdi></>}</p>
@@ -552,19 +554,22 @@ const PublishStoryDialog: React.FC<{
                         const complete = isComplete(chapter);
                         const prefixComplete = firstIncompleteIndex < 0 || index < firstIncompleteIndex;
                         const checked = selectedIds.includes(chapter.id);
+                        const rowId = `publish-story-chapter-${encodeURIComponent(chapter.id)}`;
                         return (
                             <label key={chapter.id} className={`flex items-start gap-3 rounded-xl border p-3 ${prefixComplete ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'} dark:border-dark-border`}>
                                 <input
                                     type="checkbox"
                                     className="mt-1 h-4 w-4 accent-primary"
+                                    aria-labelledby={`${rowId}-title`}
+                                    aria-describedby={`${rowId}-details${complete && !prefixComplete ? ` ${rowId}-blocked` : ''}`}
                                     checked={checked}
                                     disabled={!prefixComplete || isPublishing}
                                     onChange={event => toggleThrough(index, event.target.checked)}
                                 />
                                 <span className="min-w-0">
-                                    <strong className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
-                                    <small className="text-gray-500">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : 'Add a title and content before publishing'}</small>
-                                    {complete && !prefixComplete && <small className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">Finish Chapter {(firstIncompleteIndex + 1).toLocaleString()} before including this one.</small>}
+                                    <strong id={`${rowId}-title`} className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
+                                    <small id={`${rowId}-details`} className="text-gray-500">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : hasKnownStatus(chapter) ? 'Add a title and content before publishing' : 'Publication status unavailable. Refresh before including this chapter.'}</small>
+                                    {complete && !prefixComplete && <small id={`${rowId}-blocked`} className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">{hasKnownStatus(chapters[firstIncompleteIndex]) ? 'Finish' : 'Confirm the status of'} Chapter {(firstIncompleteIndex + 1).toLocaleString()} before including this one.</small>}
                                 </span>
                             </label>
                         );
