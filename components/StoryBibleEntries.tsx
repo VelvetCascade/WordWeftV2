@@ -3,9 +3,10 @@ import type { Character, Chapter, StoryBibleEntry } from '../types';
 import { bibleKinds } from '../utils/storyBible';
 
 export function storyBibleChapterLabel(chapter: Chapter, index: number) {
-    const fallback = `Chapter ${index + 1}`;
+    const canonical = `Chapter ${index + 1}`;
+    const fallback = `Chapter ${(index + 1).toLocaleString()}`;
     const title = chapter.title?.trim();
-    return title && title !== fallback ? `${fallback}: ${title}` : fallback;
+    return title && title !== canonical && title !== fallback ? `${fallback}: ${title}` : fallback;
 }
 
 function revealGateLabel(chapters: Chapter[], id: StoryBibleEntry['revealChapterId']) {
@@ -22,10 +23,11 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
     entries: StoryBibleEntry[]; characters?: Character[]; chapters?: Chapter[];
     onEdit?: (entry: StoryBibleEntry, source: HTMLButtonElement) => void; onDelete?: (entry: StoryBibleEntry) => void; busy?: boolean;
 }) {
+    const idPrefix = React.useId();
     return <div className="ww-bible-entries">{entries.map(entry => <article key={entry.id} className="ww-bible-entry ww-arrive-quiet">
         <div className="ww-bible-entry-meta"><span>{typeof bibleKinds[entry.kind] === 'string' ? bibleKinds[entry.kind] : 'Story detail'}</span>{onEdit && <span>{entry.visibility === 'PRIVATE' ? 'Private plan' : entry.revealChapterId ? 'Chapter reveal' : 'Public from the start'}</span>}</div>
-        {entry.kind === 'SECRET' && !onEdit ? <details><summary tabIndex={0}><bdi>{typeof entry.title === "string" && entry.title.trim() ? entry.title : "Untitled reveal"}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto" className="[unicode-bidi:plaintext]">{entry.detail}</p></details> : <><h4 dir="auto">{storyDetailTitle(entry.title)}</h4><p dir="auto" className="[unicode-bidi:plaintext]">{entry.detail}</p></>}
+        {entry.kind === 'SECRET' && !onEdit ? <details><summary tabIndex={0}><bdi>{typeof entry.title === "string" && entry.title.trim() ? entry.title : "Untitled reveal"}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto" className="[unicode-bidi:plaintext]">{entry.detail}</p></details> : <><h4 dir="auto" id={`${idPrefix}-${encodeURIComponent(entry.id)}`}>{storyDetailTitle(entry.title)}</h4><p dir="auto" className="[unicode-bidi:plaintext]">{entry.detail}</p></>}
         {characters.length > 0 && Array.isArray(entry.characterIds) && entry.characterIds.length > 0 && <p className="ww-bible-linked-cast"><span className="mr-1 font-semibold">Characters:</span>{entry.characterIds.map((id, index) => <React.Fragment key={`${id}:${index}`}>{index > 0 && ' · '}<bdi dir="auto">{characters.find(character => character.id === id)?.name || 'Character unavailable'}</bdi></React.Fragment>)}</p>}
-        {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId)}</small><div><button type="button" disabled={busy} onClick={event => onEdit(entry, event.currentTarget)}>Edit entry</button><button type="button" disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
+        {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId)}</small><div><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy} onClick={event => onEdit(entry, event.currentTarget)}>Edit entry</button><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
     </article>)}</div>;
 }
