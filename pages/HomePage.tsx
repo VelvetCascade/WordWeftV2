@@ -103,8 +103,16 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     try {
       const result = await api.searchAutocomplete(q);
       if (!requestGateRef.current.isLatest(requestId)) return;
-      setBooks(result.books || []);
-      setAuthors(result.authors || []);
+      const distinct = <T extends { id: string }>(items: T[]) => {
+        const seen = new Set<string>();
+        return items.filter(item => {
+          if (seen.has(item.id)) return false;
+          seen.add(item.id);
+          return true;
+        });
+      };
+      setBooks(distinct(result.books || []));
+      setAuthors(distinct(result.authors || []));
       setIncompleteSuggestions(!!result.incompleteResults);
       setResultQuery(q.trim());
     } catch (e) {
@@ -360,7 +368,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                 </div>
               )}
 
-              <p role="status" aria-atomic="true" className={selectedResult ? "my-2 px-3 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedResult && <>{selectedIndex + 1} of {totalResults} · {selectedResult.kind}: <bdi>{selectedResult.name}</bdi></>}</p>
+              <p role="status" aria-atomic="true" className={selectedResult ? "my-2 px-3 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedResult ? <>{(selectedIndex + 1).toLocaleString()} of {totalResults.toLocaleString()} · {selectedResult.kind}: <bdi>{selectedResult.name}</bdi></>
+                  : totalResults ? countLabel(totalResults, 'quick suggestion') + ' available' : ''}</p>
 
               {/* Books */}
               {hasCurrentResults && books.length > 0 && (
@@ -379,7 +388,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                     >
                       <ResilientImage
                         src={book.coverUrl}
-                        alt={book.title}
+                        alt=""
+                        aria-hidden="true"
                         fallbackLabel={book.title}
                         variant="cover"
                         className="hero-search-item-cover"
@@ -387,11 +397,11 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                       <div className="hero-search-item-info">
                         <div dir="auto" className="hero-search-item-title line-clamp-2 !whitespace-normal [overflow-wrap:anywhere]">{book.title}</div>
                         <div className="hero-search-item-meta">
-                          {book.author?.name && <span>by {book.author.name}</span>}
+                          {book.author?.name && <span>by <bdi dir="auto">{book.author.name}</bdi></span>}
                           {book.rating > 0 && (
                             <span className="hero-search-item-rating">
-                              <StarIcon className="w-3 h-3" />
-                              {book.rating.toFixed(1)}
+                              <StarIcon className="w-3 h-3" aria-hidden="true" />
+                              {book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / {(5).toLocaleString()}
                             </span>
                           )}
                         </div>
@@ -428,7 +438,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                       >
                         <ResilientImage
                           src={author.avatarUrl}
-                          alt={author.name}
+                          alt=""
+                          aria-hidden="true"
                           fallbackLabel={author.name}
                           className="hero-search-item-avatar"
                         />
@@ -450,7 +461,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               {searchError && <div className="search-overlay-error" role="alert"><strong>Search could not be loaded.</strong><span>{searchError}</span><button type="button" onClick={event => {
                 if (event.detail === 0 && document.activeElement === event.currentTarget) inputRef.current?.focus({ preventScroll: true });
                 void fetchAutocomplete(query);
-              }}>Try again</button></div>}
+              }}>Try again</button><button type="button" onClick={navigateToFullSearch}>Search all fields</button></div>}
               {hasCurrentResults && incompleteSuggestions && <div className="hero-search-empty">
                 <p role="status">Some quick suggestions couldn’t be shown.</p>
                 <button type="button" className="ww-recovery-action mt-2" onClick={event => {
