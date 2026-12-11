@@ -37,11 +37,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const attachmentSearch = useRef<HTMLInputElement>(null);
   const attachmentErrorId = useId();
   const titleInputId = useId();
+  const audienceId = useId();
   const titleLengthId = useId();
   const titlePasteWarningId = useId();
   const titleErrorId = useId();
   const [titlePasteWarning, setTitlePasteWarning] = useState(false);
   const bodyLengthId = useId();
+  const bodyErrorId = useId();
   const bodyLength = draft.body.trim().length;
   const bodyOverLimit = Math.max(0, bodyLength - 5000);
   const pollOptionsErrorId = useId();
@@ -251,7 +253,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {titlePasteWarning && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten what you copied or make room in the title first.</small>}
         {errors.title && <small id={titleErrorId} className="community-field-error">{errors.title}</small>}
       </div>
-      <div className="community-field"><label htmlFor={`${bodyLengthId}-field`}>{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}</label><textarea id={`${bodyLengthId}-field`} dir="auto" className="[unicode-bidi:plaintext]" rows={6} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={bodyLengthId} /><small id={bodyLengthId} role={bodyOverLimit ? 'status' : undefined}>{bodyLength.toLocaleString()}/{(5000).toLocaleString()} · Plain text{bodyOverLimit ? ` · Shorten your post by ${bodyOverLimit.toLocaleString()} ${bodyOverLimit === 1 ? 'character' : 'characters'} before saving.` : ''}</small>{errors.body && <small className="community-field-error">{errors.body}</small>}</div>
+      <div className="community-field"><label htmlFor={`${bodyLengthId}-field`}>{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}</label><textarea id={`${bodyLengthId}-field`} dir="auto" className="[unicode-bidi:plaintext]" rows={6} value={draft.body} onChange={event => patch({ body: event.target.value })} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={errors.body ? bodyLengthId + " " + bodyErrorId : bodyLengthId} /><small id={bodyLengthId} role={bodyOverLimit ? 'status' : undefined}>{bodyLength.toLocaleString()}/{(5000).toLocaleString()} · Plain text{bodyOverLimit ? ` · Shorten your post by ${bodyOverLimit.toLocaleString()} ${bodyOverLimit === 1 ? 'character' : 'characters'} before saving.` : ''}</small>{errors.body && <small id={bodyErrorId} className="community-field-error">{errors.body}</small>}</div>
       {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {(index + 1).toLocaleString()}</span><input dir="auto" data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={[index === invalidPollOption ? pollOptionsErrorId : '', index === pollPasteWarningIndex ? `${pollOptionsErrorId}-paste-${index}` : ''].filter(Boolean).join(' ') || undefined} placeholder={`Option ${(index + 1).toLocaleString()}`}
         onChange={event => { setPollPasteWarningIndex(null); patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) }); }}
         onPaste={event => {
@@ -336,12 +338,16 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}
       <fieldset className="community-warning-options"><legend>Content guidance</legend><p>Marked content stays hidden until a reader chooses to reveal it.</p><div>{Object.entries(WARNING_LABELS).map(([warning, label]) => <label key={warning}><input type="checkbox" checked={draft.contentWarnings?.includes(warning)} onChange={event => patch({ contentWarnings: event.target.checked ? [...draft.contentWarnings!, warning] : draft.contentWarnings?.filter(item => item !== warning) })} />{label}</label>)}</div></fieldset>
-      {error && <p className="community-error" role="alert">{error}</p>}
+      {error && <p className="community-error" role="alert"><strong>{editing ? "Changes weren’t confirmed." : "Publication wasn’t confirmed."}</strong> {error}</p>}
       <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
       {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>Not published. {Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
-      <p className="community-publish-audience">{selectedCircle && !draftCircleBlocked ? <>Publishing to <bdi dir="auto">{selectedCircle.name}</bdi> · Visible to the community</> : 'Choose where your conversation belongs before publishing.'}</p>
-      <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className="community-button primary" disabled={pending || bodyOverLimit > 0 || draftCircleBlocked}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
+      <p id={audienceId} className="community-publish-audience">{selectedCircle && !draftCircleBlocked ? <>Publishing to <bdi dir="auto">{selectedCircle.name}</bdi> · Visible to the community</> : 'Choose where your conversation belongs before publishing.'}</p>
       </fieldset>
+      <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" onClick={event => {
+        if (pending) { event.preventDefault(); return; }
+        const active = document.activeElement;
+        if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form) event.preventDefault();
+      }} className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={pending || undefined} aria-busy={pending || undefined} aria-describedby={audienceId} disabled={bodyOverLimit > 0 || draftCircleBlocked}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
     </form>
   </CommunityModal>;
 };
