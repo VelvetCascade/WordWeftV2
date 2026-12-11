@@ -66,6 +66,33 @@ const formatJoinDate = (dateStr?: string) => {
 export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onFollowingChange?: (targetId: string, following: boolean) => void; onSignIn?: () => void }> = ({ authorId, currentUser = null, onFollowingChange, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const { trackEvent } = useAnalytics();
     const [author, setAuthor] = useState<Author | null>(null);
+    const [shelfRefresh, setShelfRefresh] = useState<{ authorId: string; shelfId: string; failed: boolean } | null>(null);
+    const shelfRefreshRequest = useRef<symbol | null>(null);
+    useEffect(() => () => { shelfRefreshRequest.current = null; }, [authorId]);
+    const refreshPublicShelf = async (shelfId: string, trigger: HTMLButtonElement) => {
+        if (shelfRefreshRequest.current) return;
+        const request = Symbol();
+        shelfRefreshRequest.current = request;
+        setShelfRefresh({ authorId, shelfId, failed: false });
+        try {
+            const refreshed = await api.getAuthorById(authorId);
+            if (shelfRefreshRequest.current !== request) return;
+            if (!refreshed || refreshed.id !== authorId || !Array.isArray(refreshed.publicShelves)) throw new Error('Shelf list unavailable');
+            const replacement = refreshed.publicShelves.find(shelf => shelf.id === shelfId);
+            if (replacement?.booksUnavailable || replacement?.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim())) throw new Error('Shelf still unavailable');
+            if (document.activeElement === trigger) {
+                const target = document.getElementById(replacement ? publicShelfHeadingId(shelfId) : 'author-published-stories');
+                target?.focus({ preventScroll: true });
+            }
+            setAuthor(previous => previous?.id === authorId ? { ...previous, publicShelves: previous.publicShelves
+                ?.flatMap(shelf => shelf.id !== shelfId ? [shelf] : replacement ? [replacement] : []) } : previous);
+            setShelfRefresh(null);
+        } catch {
+            if (shelfRefreshRequest.current === request) setShelfRefresh({ authorId, shelfId, failed: true });
+        } finally {
+            if (shelfRefreshRequest.current === request) shelfRefreshRequest.current = null;
+        }
+    };
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
     const [booksLoading, setBooksLoading] = useState(true);
     const [booksLoadError, setBooksLoadError] = useState(false);
@@ -195,7 +222,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         setIsLoading(true);
         setLoadError(null);
         api.getAuthorById(authorId).then(fetchedAuthor => {
-            if (active) setAuthor(fetchedAuthor);
+            if (!active) return;
+            if (fetchedAuthor && fetchedAuthor.id !== authorId) throw new Error('The wrong profile was returned. Please try again.');
+            setAuthor(fetchedAuthor);
         }).catch((error) => {
             if (!active) return;
             setAuthor(null);
@@ -330,7 +359,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     if (isLoading) {
         return (
             <div className="min-h-screen">
-                <div className="bg-white dark:bg-dark-surface border-b border-gray-200/80 dark:border-dark-border">
+                <p role="status" className="container mx-auto px-6 pt-6 text-sm font-semibold text-text-body dark:text-dark-text-body">Loading author profile…</p>
+                <div aria-hidden="true" className="bg-white dark:bg-dark-surface border-b border-gray-200/80 dark:border-dark-border">
                     <div className="container mx-auto px-6 py-12">
                         <div className="flex flex-col md:flex-row items-center gap-8 animate-pulse">
                             <div className="w-32 h-32 rounded-full bg-gray-200 dark:bg-dark-surface-alt" />
@@ -351,8 +381,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
                 <ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" />
                 <h2 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich">This profile couldn’t be loaded.</h2>
-                <p className="max-w-md text-text-body dark:text-dark-text-body">{loadError}</p>
-                <button ref={retryProfileButton} onClick={event => {
+                <p id="author-profile-load-error" className="max-w-md [overflow-wrap:anywhere] text-text-body dark:text-dark-text-body" role="alert">{loadError}</p>
+                <button type="button" aria-describedby="author-profile-load-error" ref={retryProfileButton} onClick={event => {
                     retryProfileFocus.current = event.detail === 0 ? { authorId, trigger: event.currentTarget } : null;
                     setLoadAttempt(value => value + 1);
                 }} className="bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">Try again</button>
@@ -364,8 +394,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return (
             <div className="min-h-screen flex flex-col items-center justify-center gap-4">
                 <Search className="h-12 w-12 text-accent" aria-hidden="true" />
-                <h2 ref={authorResultHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Author Not Found</h2>
+                <h1 ref={authorResultHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Author Not Found</h1>
                 <p className="text-text-body dark:text-dark-text-body">This profile doesn't exist or may have been removed.</p>
+                <a href="/search" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Find another author</a>
                 <ReturnNavigation fallbackPath="/" fallbackLabel="Go Home" />
             </div>
         );
@@ -404,6 +435,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     }
     const publicShelves = [...shelvesById.values()].map(shelf => ({
         ...shelf,
+        incompleteBooks: shelf.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()),
         books: [...new Map(shelf.books
             .filter(book => book && typeof book.id === 'string' && book.id.trim() && book.publicationStatus !== 'draft')
             .map(book => [book.id, book] as const)).values()],
@@ -632,7 +664,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         heading.focus({ preventScroll: true });
                         heading.scrollIntoView({ block: 'start' });
                     }}><bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}{shelf.booksUnavailable && <small className="block font-normal">Shelf unavailable</small>}</a>)}
-                </nav>}{publicShelves.map((shelf, index) => <div key={shelf.id} className="mb-8"><h3 id={publicShelfHeadingId(shelf.id)} tabIndex={-1} className="text-lg mb-3 break-words scroll-mt-28 focus-visible:outline focus-visible:outline-2"><bdi>{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <> · shelf {(index + 1).toLocaleString()}</>}{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable ? <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{publicShelves.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                </nav>}{publicShelves.map((shelf, index) => <div key={shelf.id} className="mb-8"><h3 id={publicShelfHeadingId(shelf.id)} tabIndex={-1} className="text-lg mb-3 break-words scroll-mt-28 focus-visible:outline focus-visible:outline-2"><bdi>{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <> · shelf {(index + 1).toLocaleString()}</>}{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}{shelf.incompleteBooks && ' shown'}</>}</h3>{shelf.booksUnavailable || shelf.incompleteBooks ? <div className="mb-2 text-sm text-text-body dark:text-dark-text-body">
+                <p role="status" id={`${publicShelfHeadingId(shelf.id)}-refresh`}>{shelfRefresh?.authorId === authorId && shelfRefresh.shelfId === shelf.id
+                    ? shelfRefresh.failed ? 'This shelf still couldn’t load. The rest of the portfolio remains available.' : 'Reloading stories on this shelf…'
+                    : shelf.incompleteBooks && shelf.books.length ? 'Some stories on this shelf couldn’t be shown. The available stories are still here.' : 'Stories on this shelf could not be loaded.'}</p>
+                <button type="button" aria-describedby={`${publicShelfHeadingId(shelf.id)}-refresh`} aria-disabled={shelfRefresh?.authorId === authorId && !shelfRefresh.failed || undefined} className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => void refreshPublicShelf(shelf.id, event.currentTarget)}>Retry loading <bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi></button>
+            </div> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{publicShelves.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     const link = document.querySelector<HTMLAnchorElement>(`#author-shelf-shortcuts a[href="#${publicShelfHeadingId(shelf.id)}"]`);
                     if (!link) return;
