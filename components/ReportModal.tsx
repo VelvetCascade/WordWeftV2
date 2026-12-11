@@ -138,7 +138,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     <CheckCircleIcon className="w-12 h-12" />
                     <p className="report-eyebrow">Report received</p><h2 id="report-title" ref={successHeadingRef} tabIndex={-1}>Thank you for speaking up.</h2>
                     <p>Our moderation queue now has your report. Keep this reference in case you need to follow up.</p>
-                    <strong ref={ticketRef} tabIndex={-1} className="select-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{ticket}</strong>
+                    <strong ref={ticketRef} tabIndex={-1} className="max-w-full min-w-0 select-text [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{ticket}</strong>
                     <div className="report-actions flex-wrap justify-center gap-2">
                         <button type="button" onClick={event => void copyTicket(event.currentTarget)}>Copy reference</button>
                         <button type="button" className="primary" onClick={onClose}>Done</button>
@@ -170,7 +170,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                         firstReason?.focus({ preventScroll: true });
                         firstReason?.scrollIntoView({ block: 'center' });
                     }}>Choose a reason to enable Submit report</button>}
-                    <div className="report-actions"><button type="button" disabled={submitting} onClick={closeOrKeepDraft}>Cancel</button><button type="submit" className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2" disabled={!category || receiptUnconfirmed} aria-disabled={submitting || undefined} aria-busy={submitting || undefined} onClick={event => { if (!submittingGuard.current) keyboardSubmit.current = event.detail === 0; }}>{submitting ? 'Sending…' : receiptUnconfirmed ? 'Receipt not confirmed' : error ? 'Retry report' : 'Submit report'}</button></div>
+                    <div className="report-actions max-[600px]:!flex-col"><button type="button" disabled={submitting} onClick={closeOrKeepDraft}>Cancel</button><button type="submit" className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2" disabled={!category || receiptUnconfirmed} aria-disabled={submitting || undefined} aria-busy={submitting || undefined} onClick={event => { if (!submittingGuard.current) keyboardSubmit.current = event.detail === 0; }}>{submitting ? 'Sending…' : receiptUnconfirmed ? 'Receipt not confirmed' : error ? 'Retry report' : 'Submit report'}</button></div>
                 </form>}
             </section>
         </div>
