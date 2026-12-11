@@ -102,19 +102,20 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
       <p className="v2-hero-description">Discover stories from real people.<br />Find your next chapter, or write your own.</p>
       <div className="v2-hero-actions"><a className="v2-button" href="/category" onClick={onRead}>Read stories <ArrowRight size={18} /></a><a className="v2-button secondary" href="/write" onClick={onWrite}>Start writing <ArrowRight size={18} /></a></div>
     </div>
-    <div className="v2-hero-showcase">
-      <div className="v2-hero-books" data-count={currentBooks.length} aria-label={`Featured published ${activeGroup}`} aria-busy={isLoading}
+    <div className="v2-hero-showcase"
+      onFocusCapture={event => setFocused(hasInteractiveFocus(event.target))}
+      onBlurCapture={event => setFocused(event.currentTarget.contains(event.relatedTarget as Node) && hasInteractiveFocus(event.relatedTarget))}>
+      <div id="home-featured-books" role="region" className="v2-hero-books" data-count={currentBooks.length} aria-label={`Featured published ${activeGroup}`} aria-busy={isLoading}
         onPointerDown={() => setPressed(true)} onPointerUp={() => requestAnimationFrame(() => setPressed(false))} onPointerCancel={() => setPressed(false)}
-        onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }} onPointerLeave={() => setHovered(false)}
-        onFocusCapture={event => setFocused(hasInteractiveFocus(event.target))} onBlurCapture={event => setFocused(event.currentTarget.contains(event.relatedTarget as Node) && hasInteractiveFocus(event.relatedTarget))}>
-        {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={`Read ${book.title}`}>
+        onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }} onPointerLeave={() => setHovered(false)}>
+        {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={`Read ${book.title}${currentBooks.some(other => other.id !== book.id && other.title === book.title) && typeof book.author?.name === "string" && book.author.name.trim() ? " by " + book.author.name.trim() : ""}`}>
           <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong>{book.title}</strong><span>{book.author?.name}</span></span></div>
         </a>) : isLoading ? <div className="v2-hero-cover-skeletons" aria-label="Loading featured books">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} aria-hidden="true" />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{loadError && onRetry && <button type="button" onClick={onRetry} aria-label="Reload featured books"><RefreshCw size={14} />Try again</button>}</div>}
       </div>
       {!isLoading && available.length > 1 && (
         <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1">
           {available.map(group => (
-            <button key={group} type="button" aria-pressed={activeGroup === group}
+            <button key={group} type="button" aria-controls="home-featured-books" aria-pressed={activeGroup === group}
               className={`min-h-11 px-2 text-xs capitalize underline-offset-4 ${activeGroup === group ? 'font-semibold underline text-[var(--ww-brand)]' : 'text-[var(--ww-muted)] hover:underline'}`}
               onClick={() => { setRotationPaused(true); setPendingGroup(null); setEntering(false); setActiveGroup(group); }}>
               {group}
