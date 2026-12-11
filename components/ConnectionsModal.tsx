@@ -70,7 +70,12 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     typeof user.name === 'string' && user.name.trim());
                 if (data.length && !readable.length) throw new Error('These connections could not be loaded.');
                 setPartialConnections(readable.length < data.length);
-                setUsers(readable);
+                const seen = new Set<string>();
+                setUsers(readable.filter(user => {
+                    if (seen.has(user.id)) return false;
+                    seen.add(user.id);
+                    return true;
+                }));
                 setLoadedScope(listScope);
             }).catch(failure => {
                 if (active) setError(failure instanceof Error ? failure.message : 'These connections could not be loaded.');
@@ -111,8 +116,10 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
         setNotice('');
         setPendingUsers(previous => new Set(previous).add(user.id));
         try {
-            if (user.isFollowing) await api.unfollowUser(user.id);
-            else await api.followUser(user.id);
+            const confirmed = user.isFollowing ? await api.unfollowUser(user.id) : await api.followUser(user.id);
+            if (confirmed?.id !== user.id || confirmed.isFollowing !== nextFollowing) {
+                throw new Error('WordWeft didn’t confirm the change. Check this person’s follow status before trying again.');
+            }
             const current = activeList.current;
             if (current.viewerId !== viewerId) return;
             const initiatedInOwnFollowing = type === 'following' && userId === viewerId;
@@ -144,7 +151,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     };
 
     if (!isOpen) return null;
-    const searchableName = (value: string) => value.trim().toLocaleLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
+    const searchableName = (value: string) => value.trim().replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize("NFKC")).toLocaleLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
     const normalizedQuery = searchableName(connectionQuery);
     const visibleUsers = normalizedQuery ? users.filter(user => searchableName(user.name ?? "").includes(normalizedQuery)) : users;
     const isOwnList = !!viewerId && viewerId === userId;
@@ -165,6 +172,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                     {!showLoading && !error && users.length > 8 && <div className="p-3">
                         <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
                         <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
+                            onKeyDown={event => {
+                                if (event.key !== 'Escape' || event.nativeEvent.isComposing || composingConnectionQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(connectionComposition ?? connectionQuery)) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setConnectionComposition(null);
+                                setConnectionQuery('');
+                            }}
                             onCompositionStart={event => { composingConnectionQuery.current = true; setConnectionComposition(event.currentTarget.value); }}
                             onCompositionEnd={event => { composingConnectionQuery.current = false; setConnectionComposition(null); setConnectionQuery(event.currentTarget.value); }}
                             onChange={event => { if (composingConnectionQuery.current) setConnectionComposition(event.currentTarget.value); else setConnectionQuery(event.currentTarget.value); }} className="min-h-11 min-w-0 flex-1 rounded-md border border-current bg-transparent px-2 text-sm"/>
