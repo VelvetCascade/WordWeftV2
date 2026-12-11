@@ -49,7 +49,7 @@ function normalizeStoryChapterProgress(progress: BookProgress | null): BookProgr
     if (!progress?.chapters || typeof progress.chapters !== 'object') return progress;
     let changed = false;
     const chapters = Object.fromEntries(Object.entries(progress.chapters).map(([id, chapter]) => {
-        const raw = chapter?.progress;
+        const raw: unknown = chapter?.progress;
         if (typeof raw !== 'string' || !/^\d+(?:\.\d+)?$/.test(raw.trim())) return [id, chapter];
         const value = Number(raw);
         if (!Number.isFinite(value) || value < 0 || value > 100) return [id, chapter];
