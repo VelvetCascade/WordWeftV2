@@ -1,3 +1,4 @@
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { storyUnpublishScheduleNotice } from '../utils/publishing';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Cloud, Heart, MessageCircle, NotebookPen, Plus, Search, Share2, Users } from 'lucide-react';
@@ -85,7 +86,10 @@ const studioReaderInitials = (comment: ReaderComment): string => {
     return label === 'Reader unavailable' ? 'R' : label.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('');
 };
 
-const studioStoryTitle = (title: unknown) => typeof title === 'string' && title.trim() ? title.trim() : 'Untitled story';
+const studioReadableLabel = (value: unknown) => typeof value === 'string'
+    ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
+    : '';
+const studioStoryTitle = (title: unknown) => studioReadableLabel(title) || 'Untitled story';
 // Ignore Latin accents without collapsing distinct spellings in other scripts.
 const normalizeStorySearch = (text: string) => text.trim()
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
@@ -221,6 +225,9 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         }
     }, [view, commentsSourceKey, overviewConversationsLoading, commentsError]);
 
+    const incompleteChapterCount = storyRecordsIncomplete || unknownPublication > 0 || published.some(book =>
+        book.chapters.some(chapter => !chapter || (chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled')
+            || chapter.status === 'published' && (typeof chapter.id !== 'string' || !chapter.id.trim())));
     const publishedChapterCount = published.reduce((total, book) => {
         const ids = new Set(book.chapters.flatMap(chapter =>
             chapter?.status === 'published' && typeof chapter.id === 'string' && chapter.id.trim() ? [chapter.id.trim()] : [],
@@ -256,7 +263,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         ? `${resumedWordCount.toLocaleString()} ${resumedWordCount === 1 ? 'word' : 'words'}`
         : 'Word count unavailable';
     const rawResumedTitle = recentDraft?.chapter?.title;
-    const resumedChapterTitle = typeof rawResumedTitle === 'string' ? rawResumedTitle.trim() : '';
+    const resumedChapterTitle = studioReadableLabel(rawResumedTitle);
     const resumedChapterNumber = recentDraft?.chapter ? recentDraft.book.chapters.indexOf(recentDraft.chapter) + 1 : null;
     const resumedChapterNumberLabel = resumedChapterNumber?.toLocaleString();
     const storySearchInput = useRef<HTMLInputElement>(null);
@@ -492,7 +499,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             </div>}
             {view === 'overview' && <>
                 {recentDraft ? <section className="ww-studio-resume" aria-label="Continue your draft"><ResilientImage src={recentDraft.book.coverUrl} alt="" fallbackLabel={studioStoryTitle(recentDraft.book.title)} variant="cover" className="ww-studio-resume-cover" loading="eager" /><div><span className="ww-studio-eyebrow">Continue your draft</span><h2 id="studio-resume-destination" dir="auto" className="text-start">{resumedChapterNumber ? resumedChapterTitle || `Chapter ${resumedChapterNumberLabel}` : studioStoryTitle(recentDraft.book.title)}</h2><p id="studio-resume-story-context">{recentDraft.chapter ? <><bdi dir="auto">{studioStoryTitle(recentDraft.book.title)}</bdi>{`${resumedChapterTitle ? ` · Chapter ${resumedChapterNumberLabel}` : ''} · ${resumedWordLabel}`}</> : 'Ready for its first chapter'}</p><span className="ww-studio-private"><Cloud size={16} />{recentDraft.chapter?.status === 'published' ? 'New edits stay private until published' : recentDraft.chapter?.status === 'scheduled' ? resumeCalendarDate ? <>Scheduled date: <time dateTime={String(rawResumeSchedule).trim()}>{resumeCalendarDate}</time> · Release time unavailable</> : !Number.isFinite(resumedSchedule) ? 'Release time unavailable. Publication hasn’t been confirmed.' : resumeSchedulePassed ? 'Release time passed. Publication hasn’t been confirmed.' : 'Private until its scheduled release' : recentDraft.chapter && recentDraft.chapter.status !== 'draft' ? 'Chapter release status unavailable. Check before publishing.' : 'Private until you publish'}</span></div><a href={editPath(recentDraft.book, recentDraft.chapter)} aria-describedby="studio-resume-destination studio-resume-story-context" className="ww-studio-primary">Continue writing <ArrowRight size={19} /></a></section> : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
-                <section className="ww-studio-metrics" aria-label="Writing overview"><article><BookOpen size={20} /><span>{incompleteViews && canShowTotalViews ? 'Known chapter views' : 'Chapter views'}</span><strong>{canShowTotalViews ? totalViews.toLocaleString() : 'Unavailable'}</strong><small>{incompleteViews ? 'Some story totals unavailable' : 'All-time opens'} · {publishedChapterCount.toLocaleString()} published {publishedChapterCount === 1 ? 'chapter' : 'chapters'}</small></article><article><Users size={20} /><span>Followers</span><strong>{followerCountLabel}</strong><small>Your writing community</small></article><article><MessageCircle size={20} /><span>Reader conversations</span><strong>{overviewConversationCount}</strong>{commentsError && !totalComments && <small>Count unavailable</small>}<a href="/write?view=comments">Open reader conversations <ArrowRight size={14} /></a></article></section>
+                <section className="ww-studio-metrics" aria-label="Writing overview"><article><BookOpen size={20} /><span>{incompleteViews && canShowTotalViews ? 'Known story views' : 'Story views'}</span><strong>{canShowTotalViews ? totalViews.toLocaleString() : 'Unavailable'}</strong><small>{incompleteViews ? 'Some story totals unavailable' : 'All-time story opens'} · {incompleteChapterCount ? 'At least ' : ''}{publishedChapterCount.toLocaleString()} published {publishedChapterCount === 1 ? 'chapter' : 'chapters'}</small></article><article><Users size={20} /><span>Followers</span><strong>{followerCountLabel}</strong><small>Your writing community</small></article><article><MessageCircle size={20} /><span>Reader conversations</span><strong>{overviewConversationCount}</strong>{commentsError && !totalComments && <small>Count unavailable</small>}<a href="/write?view=comments">Open reader conversations <ArrowRight size={14} /></a></article></section>
                 <div className="ww-studio-overview-grid"><section className="ww-studio-stories"><header><h2>Your stories</h2><a href="/write?view=stories">View all stories <ArrowRight size={18} aria-hidden="true" /></a></header>{allBooks.length ? allBooks.slice(0, 4).map(renderStory) : <div className="ww-studio-empty"><BookOpen size={30} /><h3>Your first story is waiting.</h3><p>Add a title, a little context, and the opening chapter.</p><a href="/write/book/create" className="ww-studio-text-link">Create your first story <ArrowRight size={17} /></a></div>}</section><aside className="ww-studio-conversation min-w-0"><span className="ww-studio-eyebrow">Reader conversation</span><h3 ref={overviewConversationHeadingRef} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-live="polite">{overviewConversationHeading}</h3>{!overviewConversationsLoading && (totalComments > 0 || !commentsError) && <p>{totalComments ? `${conversationStats.conversations.toLocaleString()} reader ${conversationStats.conversations === 1 ? 'thread' : 'threads'} · ${conversationStats.readerMessages.toLocaleString()} reader ${conversationStats.readerMessages === 1 ? 'message' : 'messages'}${commentsError ? ' loaded so far' : ''}. Your own replies are excluded.` : 'When readers respond to a published chapter, their comments will be here.'}</p>}<a href="/write?view=comments" className="ww-studio-text-link">Open comments <ArrowRight size={18} /></a>{commentsError && <p role="alert"><span id="studio-overview-comments-error" dir="auto" className="[overflow-wrap:anywhere]">{commentsError}</span><button type="button" ref={overviewRetryButton} aria-describedby="studio-overview-comments-error" className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                     if (event.detail === 0 && event.currentTarget === document.activeElement) {
                         overviewRetryFocus.current = commentsSourceKey;
@@ -512,11 +519,17 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 aria-describedby={storySearchPasteWarning ? "studio-story-search-paste-warning" : undefined}
                 onPaste={event => {
                     const field = event.currentTarget;
-                    const paste = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                    const selection = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                    if (field.value.length - selection + paste.length > storySearchLimit) {
-                        event.preventDefault();
-                        setStorySearchPasteWarning(true);
+                    const raw = event.clipboardData.getData('text/plain');
+                    const paste = raw.replace(/[\r\n]+/g, ' ');
+                    const start = field.selectionStart ?? field.value.length;
+                    const end = field.selectionEnd ?? start;
+                    const oversized = field.value.length - (end - start) + paste.length > storySearchLimit;
+                    if (oversized || raw !== paste) event.preventDefault();
+                    setStorySearchPasteWarning(oversized);
+                    if (!oversized && paste !== raw) {
+                        field.setRangeText(paste, start, end, 'end');
+                        if (composingStorySearch.current) setStorySearchComposition(field.value);
+                        else setSearch(field.value);
                     }
                 }} onCompositionStart={event => {
                 composingStorySearch.current = true;
