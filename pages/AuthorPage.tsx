@@ -373,7 +373,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         <div className="ww-author-avatar relative group flex-shrink-0">
                             <ResilientImage
                                 src={author.avatarUrl}
-                                alt={author.name}
+                                alt=""
+                                aria-hidden="true"
                                 fallbackLabel={author.name}
                                 className="w-36 h-36 rounded-full object-cover ring-4 ring-white dark:ring-dark-surface shadow-lifted transition-transform duration-300 group-hover:scale-105"
                             />
@@ -392,11 +393,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <p className="ww-author-eyebrow">{listedBooks.length ? 'Writer profile' : 'Public profile'}</p>
                             {(knownCommunityBadges(author.communityBadges).length || author.communityInterests?.length) ? <div className="community-author-identity">{knownCommunityBadges(author.communityBadges).map(badge => <span key={badge}>{badge === 'VERIFIED_CREATOR' ? 'Verified creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial staff' : 'Community moderator'}</span>)}{author.communityInterests?.map(interest => <span key={interest}>{({ READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' })[interest]}</span>)}</div> : null}
                             <div className="ww-author-title-row flex flex-col md:flex-row items-center md:items-start gap-4 mb-3">
-                                <h1 dir="auto" ref={authorResultHeading} tabIndex={-1} className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+                                <h1 id="author-profile-name" dir="auto" ref={authorResultHeading} tabIndex={-1} className="font-sans text-4xl md:text-5xl font-extrabold text-text-rich dark:text-dark-text-rich tracking-tight leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                                     {author.name}
                                 </h1>
                                 {isOwnProfile ? <a href="/edit-profile" className="ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl transition-all">Edit profile</a> : <button
                                     onClick={handleFollowToggle}
+                                    aria-describedby="author-profile-name"
                                     aria-disabled={isFollowLoading || undefined}
                                     aria-busy={isFollowLoading}
                                     className={`ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 transition-all transform active:scale-95 flex-shrink-0 aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
@@ -469,17 +471,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             {hasSocials && (
                                 <div className="flex items-center justify-center md:justify-start gap-3 mt-4">
                                     {twitterLink && (
-                                        <a href={twitterLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X">
+                                        <a href={twitterLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X" aria-label="X profile (opens in a new tab)">
                                             <TwitterIcon className="w-5 h-5" />
                                         </a>
                                     )}
                                     {instagramLink && (
-                                        <a href={instagramLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-accent/10 transition-all shadow-sm hover:shadow-md" title="Instagram">
+                                        <a href={instagramLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-accent/10 transition-all shadow-sm hover:shadow-md" title="Instagram" aria-label="Instagram profile (opens in a new tab)">
                                             <InstagramIcon className="w-5 h-5" />
                                         </a>
                                     )}
                                     {threadsLink && (
-                                        <a href={threadsLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-sm hover:shadow-md" title="Threads">
+                                        <a href={threadsLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-sm hover:shadow-md" title="Threads" aria-label="Threads profile (opens in a new tab)">
                                             <ThreadsIcon className="w-5 h-5" />
                                         </a>
                                     )}
@@ -511,7 +513,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     {listedBooks.length > 0 && (
                         <div className="ww-author-stats grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mt-10">
                             <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={listedBooks.length} label={listedBooks.length === 1 ? "Story" : "Stories"} />
-                            <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label="Chapters" />
+                            <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookStats.totalChapters === 1 ? "Chapter" : "Chapters"} />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
                             <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : 'No reviews'} label="Review-weighted rating" />
@@ -544,7 +546,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
             <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
-            {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words"><bdi>{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi>{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable ? <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
+            {selectedTab === 'published' && author.publicShelves && author.publicShelves.length > 0 && <section className="container mx-auto px-6 py-8" aria-label="Public shelves"><h2 className="font-sans text-2xl mb-4">Chosen public shelves</h2>{author.publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="text-lg mb-3 break-words"><bdi>{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi>{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}</>}</h3>{shelf.booksUnavailable ? <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">Stories on this shelf could not be loaded.</p> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">No stories on this shelf yet.</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>)}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
                 {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{author.name}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
@@ -587,7 +589,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         ) : pageBooks.length > 0 ? (
                             <div ref={publishedStoryGrid} onClickCapture={rememberPublishedStory} className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
                                 {pageBooks.map(book => (
-                                    <BookCard key={book.id} book={book} onClick={() => window.location.hash = `/book/${book.id}`}/>
+                                    <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`}/>
                                 ))}
                             </div>
                         ) : (
