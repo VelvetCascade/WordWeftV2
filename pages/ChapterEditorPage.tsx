@@ -1098,7 +1098,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     };
 
 
-    if (!book) return <div className="p-8">Book not found.</div>;
+    if (!book) return <section className="ww-manage-book-page ww-manage-empty" aria-labelledby="editor-missing-story">
+        <h1 id="editor-missing-story">This story isn’t available in the editor.</h1>
+        <p>Check that you’re using the right account, or choose another manuscript from your stories.</p>
+        <a href="/write?view=stories" className="ww-studio-primary">Back to your stories</a>
+    </section>;
     const storyPresentationTitle = typeof book.title === 'string' && book.title.trim() ? book.title.trim() : 'Untitled story';
 
     const releaseNeedsBirthDate = !!publicationImpact &&
