@@ -187,7 +187,7 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
                             const description = isComplete ? `${step.title} completed` : unchecked ? `${step.title}: not checked` : step.title;
                             const content = <>
                                 <span>{isComplete ? <CheckCircleIcon /> : <StepIcon />}</span>
-                                <small>{needsStory ? 'Create a story first' : unchecked ? 'Not checked' : (index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2 })}</small>
+                                <small>{isComplete ? 'Done' : needsStory ? 'Create a story first' : unchecked ? 'Not checked' : (index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2 })}</small>
                                 <strong>{step.title}</strong>
                             </>;
                             return isComplete || needsStory
