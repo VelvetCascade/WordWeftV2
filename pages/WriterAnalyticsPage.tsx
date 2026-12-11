@@ -13,8 +13,18 @@ const isAnalyticsRate = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
 
 const analyticsChapterNumber = new Intl.NumberFormat(undefined, { minimumIntegerDigits: 2, useGrouping: false });
+const compactChartAxisTick = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 const compactChartCount = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 0 });
 const oneDecimalPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+
+const displayNextChapterReach = (rate: unknown): string => {
+    if (typeof rate !== 'number' || !Number.isFinite(rate) || rate < 0) return 'Unavailable';
+    const edge = (value: number) => oneDecimalPercent.format(value / 100);
+    if (rate > 0 && rate < 0.05) return `Less than ${edge(0.1)}`;
+    if (rate < 100 && rate >= 99.95) return `More than ${edge(99.9)}`;
+    if (rate > 100 && rate < 100.05) return `More than ${edge(100)}`;
+    return edge(rate);
+};
 
 const displayCompletion = (rate: number, oneDecimal = false): string => {
     const step = oneDecimal ? 0.1 : 1;
@@ -384,7 +394,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         </div>
                         {trendAvailable ? <>
                         <div className="ww-trend-chart-frame">
-                        <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value}>{value.toLocaleString()}</span>)}</div>
+                        <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value} title={value.toLocaleString()}>{value >= 10_000 ? compactChartAxisTick.format(value) : value.toLocaleString()}</span>)}</div>
                         <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${formatCountLabel(trendViewCount, 'chapter view')}.`} aria-describedby="ww-trend-data-help">
                             {trend.map((point, index) => {
                                 const releases = releasesByDate.get(point.date) || [];
@@ -405,6 +415,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         <p id="ww-trend-data-help" className="mt-3 text-sm">Open View daily data for exact counts and chapter releases.</p>
                         <details className="ww-trend-data">
                             <summary>View daily data · {trendViewsLabel} in this period</summary>
+                            <div role="region" aria-label="Daily reader activity" tabIndex={0} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
                                 <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
@@ -418,6 +429,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     </tr>;
                                 })}</tbody>
                             </table>
+                            </div>
                         </details>
                         {!trend.some(point => point.readers > 0 || point.views > 0) && (
                             <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last 14 days.</p>
@@ -436,7 +448,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                         <tbody>
                                             {chapterFunnel.map(row => {
                                                 const hasNumber = isAnalyticsCount(row.chapterNumber) && row.chapterNumber > 0;
-                                                const title = row.title?.trim() || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
+                                                const title = (typeof row.title === 'string' ? row.title.trim() : '') || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
@@ -444,7 +456,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete ? 'Unavailable' : !hasNext || reached === 0 ? '—' : reached !== null && isAnalyticsRate(row.continuationRate) ? oneDecimalPercent.format(row.continuationRate / 100) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete ? 'Unavailable' : !hasNext || reached === 0 ? '—' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
@@ -472,8 +484,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     <span>average completion</span>
                                     {readerCount === 0 && <small>No recorded readers yet.</small>}
                                 </div>
-                                <div><strong>{analyticsCountLabel(summary.likes)}</strong><span>chapter likes</span></div>
-                                <div><strong>{analyticsCountLabel(summary.comments)}</strong><span>chapter comments</span></div>
+                                <div><strong>{analyticsCountLabel(summary.likes)}</strong><span>{summary.likes === 1 ? 'chapter like' : 'chapter likes'}</span></div>
+                                <div><strong>{analyticsCountLabel(summary.comments)}</strong><span>{summary.comments === 1 ? 'chapter comment' : 'chapter comments'}</span></div>
                             </section>
                         </aside>
                     </div>
