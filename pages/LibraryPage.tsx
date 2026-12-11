@@ -13,6 +13,7 @@ import {
 } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { isCurrentHistoryTraversal, navigatePath, openReaderFromStory } from '../utils/navigation';
+import { plainText } from '../seo/metadata.mjs';
 import { completedChapterCount, isReadingFinished, knownChapterProgress, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { hasNewReleasedChapter, nextUnreadChapterIndex, readingTimestamp } from '../utils/readingTools';
@@ -25,11 +26,18 @@ const libraryShelfName = (name: unknown) => typeof name === 'string' && name.tri
 const libraryAuthorLabel = (name: unknown) => typeof name === 'string' && name.trim() ? name.trim() : 'Author unavailable';
 const knownLibraryTitle = (title: unknown) => typeof title === 'string' ? title.trim() : '';
 const libraryStoryTitle = (title: unknown) => knownLibraryTitle(title) || 'Untitled saved story';
+const savedSynopsis = (book: Pick<LibraryBook, 'summary' | 'description'>) =>
+    [book.summary, book.description].map(value => {
+        if (typeof value !== 'string') return '';
+        const summary = value.trim();
+        return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(summary) ? plainText(summary) : summary;
+    }).find(Boolean) || 'No synopsis available.';
 const normalizedReadingStatus = (status: unknown) => typeof status === 'string' ? status.trim().toLowerCase() : '';
 
 // Fold width variants for Japanese input without changing the displayed title.
 const normalizeLibrarySearch = (value: string) => value
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
+    .replace(/[\u2010-\u2013\u2212]/gu, '-')
     .toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
@@ -70,6 +78,11 @@ const isUnavailableSavedDraft = (book: LibraryBook, viewerId: string) =>
 // can have a real reading place before that aggregate reaches 1%.
 const hasStartedReleasedChapter = (book: LibraryBook, progress?: BookProgress) =>
     book.chapters.some(chapter => chapter.status === 'published' && (progress?.chapters?.[chapter.id]?.progress ?? 0) > 0);
+const knownLibraryReadTime = (value: unknown) => {
+    if (typeof value !== 'string' || !value.trim()) return NaN;
+    const time = readingTimestamp(value);
+    return Number.isFinite(time) && time <= Date.now() + 60_000 ? time : NaN;
+};
 const knownLibraryProgress = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 const libraryPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
@@ -125,7 +138,7 @@ const LibraryBookCard: React.FC<{
                 : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={displayTitle} variant="cover" className="w-full h-full object-cover" /></a>}
             <div className="ww-library-book-copy"><span className="ww-page-eyebrow [overflow-wrap:anywhere]" dir="auto">{book.genres?.[0] || 'A WordWeft story'}</span>{storyUnavailable
                 ? <div className="ww-library-book-title"><h3 dir="auto" tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3></div>
-                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3 dir="auto">{displayTitle}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(book.author?.name)}</bdi> · {displayStatus}</p>{!storyUnavailable && <p dir="auto" className="ww-library-book-summary text-start [overflow-wrap:anywhere]">{book.summary || book.description}</p>}
+                : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3 dir="auto">{displayTitle}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(book.author?.name)}</bdi> · {displayStatus}</p>{!storyUnavailable && <p dir="auto" className="ww-library-book-summary text-start [overflow-wrap:anywhere]">{savedSynopsis(book)}</p>}
                 {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{displayStatus === 'Completed' ? 'Finished story' : displayStatus === 'Hiatus' ? 'Caught up · Story on hiatus' : displayStatus === 'Ongoing' ? 'Caught up · Ongoing story' : 'Caught up · Story status unavailable'}</span> : hasStarted ? <div className="ww-library-book-progress">{overallProgress !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label={`Reading progress for ${displayTitle}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress} aria-valuetext={libraryProgressLabel(overallProgress)}><span style={{ width: `${overallProgress}%` }} /></div>}<p>{chapter ? <>{hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} {(chapterIndex + 1).toLocaleString()}{currentChapterTitle && <>: <bdi dir="auto">{currentChapterTitle}</bdi></>}</> : 'Reading in progress'} · {overallProgress === null ? 'Overall progress unavailable' : `${libraryProgressLabel(overallProgress)} read`}</p></div> : <p className="ww-library-book-chapters">{publishedCount ? `${publishedCount.toLocaleString()} published ${publishedCount === 1 ? 'chapter' : 'chapters'}` : 'Chapters coming soon'} · {readingPlaceLoading ? 'Checking reading place…' : readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
             </div>
             {!storyUnavailable && !readingPlaceUnavailable && hasNewReleasedChapter(book.chapters, progressInfo) && <span className="ww-library-update-badge">New chapter released</span>}
@@ -599,8 +612,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const hasSearchQuery = Boolean(query.trim());
     const searchMatchesOtherStatuses = activeView !== 'all' && filteredBooks.length === 0 && !!matchingShelfIds?.size;
     const resumeBook = !loadError && !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, allProgress[book.id]) && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left, right) => {
-        const leftRead = readingTimestamp(allProgress[left.id]?.lastReadTimestamp ?? '');
-        const rightRead = readingTimestamp(allProgress[right.id]?.lastReadTimestamp ?? '');
+        const leftRead = knownLibraryReadTime(allProgress[left.id]?.lastReadTimestamp);
+        const rightRead = knownLibraryReadTime(allProgress[right.id]?.lastReadTimestamp);
         const leftKnown = Number.isFinite(leftRead);
         const rightKnown = Number.isFinite(rightRead);
         if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
@@ -613,7 +626,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return leftAddedKnown && rightAddedKnown ? rightAdded - leftAdded : 0;
     })[0] : undefined;
     const resumeProgress = resumeBook ? allProgress[resumeBook.id] : undefined;
-    const resumeReadTime = typeof resumeProgress?.lastReadTimestamp === "string" ? readingTimestamp(resumeProgress.lastReadTimestamp) : NaN;
+    const resumeReadTime = knownLibraryReadTime(resumeProgress?.lastReadTimestamp);
     const resumeReadDate = Number.isFinite(resumeReadTime) ? new Date(resumeReadTime) : null;
     const resumeOverall = knownLibraryProgress(resumeProgress?.overallProgress);
     const resumeIndex = resumeBook ? resumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
