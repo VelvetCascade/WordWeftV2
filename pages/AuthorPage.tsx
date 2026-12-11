@@ -110,7 +110,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [isFollowLoading, setIsFollowLoading] = useState(false);
     const [followError, setFollowError] = useState('');
     const [followReceipt, setFollowReceipt] = useState<'followed' | 'unfollowed' | null>(null);
-    const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
+    const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(() => {
+        if (!isCurrentHistoryTraversal()) return null;
+        const saved = readHistoryState().wordWeftPublicAuthorConnections;
+        return saved?.authorId === authorId && saved.viewerId === (currentUser?.id ?? null)
+            && (saved.list === 'followers' || saved.list === 'following') ? saved.list : null;
+    });
     const [activeTab, setActiveTab] = useState<'published' | 'about' | 'posts'>(() => {
         const saved = readHistoryState()?.wordWeftAuthor;
         return saved?.authorId === authorId && ['published', 'about', 'posts'].includes(saved.tab) ? saved.tab : 'published';
@@ -887,6 +892,11 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 viewerId={currentUser?.id}
                 onSignIn={onSignIn}
                 type={connectionModalType || 'followers'}
+                onOpenProfile={() => {
+                    if (connectionModalType && window.location.pathname === authorPath(authorId)) {
+                        updateHistoryState({ wordWeftPublicAuthorConnections: { authorId, viewerId: currentUser?.id ?? null, list: connectionModalType } });
+                    }
+                }}
             />
             
             <ReportModal isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} targetType="USER" targetId={author.id} targetLabel="Profile" targetTitle={authorName} />
