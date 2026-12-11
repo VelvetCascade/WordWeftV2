@@ -723,7 +723,9 @@ const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value 
     const calendar = prefix ? new Date(prefix + 'T00:00:00Z') : null;
     const validCalendar = !calendar || (Number.isFinite(calendar.getTime()) && calendar.toISOString().slice(0, 10) === prefix);
     const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-    if (dateOnly) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
+    if (dateOnly && validCalendar && prefix && calendar) return <span className="ww-manage-scheduled-time">
+        <time dateTime={prefix}>{calendar.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time> · Release time unavailable
+    </span>;
     if (!validCalendar || !Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
     const passed = when <= Date.now();
     return <span className="ww-manage-scheduled-time">{passed && <>Scheduled time passed: </>}<time dateTime={new Date(when).toISOString()}>{new Date(when).toLocaleString(undefined, {
@@ -733,14 +735,25 @@ const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value 
 
 const isChapterMetric = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-const chapterWords = (count: unknown) => isChapterMetric(count)
-    ? `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}` : 'Word count unavailable';
+const knownChapterMetric = (raw: unknown) => {
+    const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
+    return isChapterMetric(value) ? value : null;
+};
+const chapterWords = (raw: unknown) => {
+    const count = knownChapterMetric(raw);
+    return count !== null ? `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}` : 'Word count unavailable';
+};
 const chapterReads = (count: unknown) => {
     const value = typeof count === 'string' && /^\d+$/.test(count.trim()) ? Number(count) : count;
     return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
 };
 
 const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, duplicating = false, moving = false, rowActionError, rowActionErrorTitle, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
+    typeof chapter.id !== 'string' || !chapter.id.trim() ? <div className="ww-manage-chapter-card rounded-lg border p-4">
+        <p className="text-xs text-text-body dark:text-dark-text-body">Chapter {(index + 1).toLocaleString()}</p>
+        <h4 dir="auto" className="font-semibold [overflow-wrap:anywhere]">{chapterRowTitle(chapter, index)}</h4>
+        <p className="text-sm text-text-body dark:text-dark-text-body">Chapter address unavailable. This chapter can’t be opened or changed here.</p>
+    </div> :
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span id={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center"><span className="sr-only">Chapter </span>{(index + 1).toLocaleString()}</span>
@@ -932,8 +945,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const chapterStatusUnavailable = (chapter: Chapter) => chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled';
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
-    const countedChapters = book?.chapters.filter(chapter => isChapterMetric(chapter.wordCount)) ?? [];
-    const totalWords = countedChapters.reduce((sum, chapter) => sum + chapter.wordCount, 0);
+    const countedChapters = book?.chapters.flatMap(chapter => {
+        const count = knownChapterMetric(chapter.wordCount);
+        return count === null ? [] : [count];
+    }) ?? [];
+    const totalWords = countedChapters.reduce((sum, count) => sum + count, 0);
     const wordTotalLabel = countedChapters.length === (book?.chapters.length ?? 0) ? chapterWords(totalWords)
         : countedChapters.length ? `${chapterWords(totalWords)} counted · Some word counts unavailable` : 'Word counts unavailable';
 
