@@ -625,10 +625,10 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     setGenreShelvesError('');
     api.getHomeGenres().then(result => {
       if (!active) return;
-      const shelves = Object.entries(result.shelves).flatMap(([name, stories]) => {
+      const shelves = Object.entries(result.shelves).flatMap<[string, Book[]]>(([name, stories]) => {
         const unique = new Map<string, Book>();
         for (const story of stories) if (!unique.has(story.id)) unique.set(story.id, story);
-        return unique.size ? [[name, [...unique.values()]] as const] : [];
+        return unique.size ? [[name, [...unique.values()]]] : [];
       });
       setGenreBooks(Object.fromEntries(shelves));
       setGenreShelvesIncomplete(result.incomplete);
