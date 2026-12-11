@@ -10,6 +10,7 @@ import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ImageUpload } from '../components/ImageUpload';
 import { ResilientImage } from '../components/ResilientImage';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { goBackOrReplace } from '../utils/navigation';
 import '../styles/quality.css';
 import { MAX_FAVORITE_GENRES } from '../utils/onboarding';
@@ -494,9 +495,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
 
 
-  const handleCancel = () => {
+  const [confirmCancelSettings, setConfirmCancelSettings] = useState(false);
+  const discardSettingsAndLeave = () => {
+    setConfirmCancelSettings(false);
     updateHistoryState({ wordWeftSettings: undefined });
     goBackOrReplace('/profile');
+  };
+  const handleCancel = () => {
+    if (profileDirty || preferencesDirty || visibilityDirty) { setConfirmCancelSettings(true); return; }
+    discardSettingsAndLeave();
   };
 
   const filteredGenres = searchGenreCatalog(allGenres, [], genreSearch, { foldLatinAccents: true });
@@ -841,13 +848,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <p role="status" aria-atomic="true">{isDirty && !saveError && !saveSuccess && (activeSection === 'preferences' ? 'Unsaved story preferences' : 'Unsaved profile changes')}</p>
                 {activeSection === "profile" && websiteInvalid && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => websiteField.current?.focus()}>Review website address</button>}
                 {profileHasLinkErrors && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => focusSocialError(socialErrors)}>Review link errors</button>}
-                {saveError && <p role="alert" className="text-sm text-danger font-sans">{saveError}</p>}
+                {saveError && <p id="settings-profile-save-error" role="alert" className="text-sm text-danger font-sans">{saveError}</p>}
                 {saveSuccess && <p role="status" className="text-sm text-success font-sans">{saveSuccess}</p>}
               </div>
               <div className="flex justify-end gap-4">
                 <button
                   type="button"
                   onClick={handleCancel}
+                  disabled={isSaving || isAvatarUploading}
                   className="bg-gray-200 dark:bg-dark-surface-alt dark:text-dark-text-body font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-gray-300 dark:hover:bg-dark-border transition-colors"
                 >
                   Cancel
@@ -856,6 +864,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type="submit"
                   aria-disabled={isSaving || undefined}
                   aria-busy={isSaving || undefined}
+                  aria-describedby={saveError ? "settings-profile-save-error" : undefined}
                   disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors))}
                   className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:cursor-wait aria-disabled:opacity-70"
                 >
@@ -996,8 +1005,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </form>}
         </div>
         <aside className="ww-settings-context" aria-label={activeSection === 'profile' ? 'Public profile preview' : 'Account information'}>
-          {activeSection === 'profile' ? <><span className="ww-page-eyebrow">Profile preview</span><ResilientImage src={avatarUrl} alt="Your profile photo" fallbackLabel={name || 'Writer'} className="ww-settings-preview-avatar" /><h2 dir="auto">{name || 'Your name'}</h2>{location && <span dir="auto" className="ww-settings-preview-location [overflow-wrap:anywhere]">{location}</span>}<p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{bio || 'Your bio introduces you to the people reading your work.'}</p><small id="profile-preview-saved-state">Changes appear in your public portfolio after you save.</small><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby="profile-preview-saved-state">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a></> : <><span className="ww-page-eyebrow">Your account</span><h2>{activeSection === 'security' ? 'Keep your account yours.' : 'Make room for your next read.'}</h2><p>{activeSection === 'security' ? 'Use a unique password. WordWeft will never ask you to share it in a comment or message.' : 'Story preferences help shape discovery. Your library and reading progress stay with your account.'}</p><a href={activeSection === 'security' ? '/contact' : '/library'}>{activeSection === 'security' ? 'Get account help →' : 'Open your library →'}</a><a href="/privacy">Read our privacy policy →</a></>}
+          {activeSection === 'profile' ? <><span className="ww-page-eyebrow">Profile preview</span><ResilientImage src={avatarUrl} alt="Your profile photo" fallbackLabel={name.trim() || 'Writer'} className="ww-settings-preview-avatar" /><h2 dir="auto">{name.trim() ? name : 'Your name'}</h2>{location.trim() && <span dir="auto" className="ww-settings-preview-location [overflow-wrap:anywhere]">{location}</span>}<p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{bio.trim() ? bio : 'Your bio introduces you to the people reading your work.'}</p><small id="profile-preview-saved-state">Changes appear in your public portfolio after you save.</small><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby="profile-preview-saved-state">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a></> : <><span className="ww-page-eyebrow">Your account</span><h2>{activeSection === 'security' ? 'Keep your account yours.' : 'Make room for your next read.'}</h2><p>{activeSection === 'security' ? 'Use a unique password. WordWeft will never ask you to share it in a comment or message.' : 'Story preferences help shape discovery. Your library and reading progress stay with your account.'}</p><a href={activeSection === 'security' ? '/contact' : '/library'}>{activeSection === 'security' ? 'Get account help →' : 'Open your library →'}</a><a href="/privacy">Read our privacy policy →</a></>}
         </aside>
+        <ConfirmDialog isOpen={confirmCancelSettings} title="Discard unsaved settings?" message="Your saved settings will stay as they are. Any unsaved profile, story preference, or visibility edits will be discarded if you leave." confirmLabel="Discard and leave" cancelLabel="Keep editing" processingLabel="Leaving…" onConfirm={discardSettingsAndLeave} onCancel={() => setConfirmCancelSettings(false)} />
         </div>
       </div>
     </div>
