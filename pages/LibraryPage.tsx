@@ -496,7 +496,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             const previousIds = new Set(user.library.map(shelf => shelf.id));
             const updatedUser = await api.createShelf(user.id, name, newShelfVisibility);
             const added = updatedUser.library.filter(shelf => !previousIds.has(shelf.id) && shelf.name === name);
-            setCreatedShelf(added.length === 1 ? { id: added[0].id, name: added[0].name } : null);
+            if (updatedUser.id !== user.id || added.length !== 1 || added[0].visibility !== newShelfVisibility) {
+                setCreateShelfError('WordWeft didn’t confirm the new shelf. Your name is still here. Check your shelves before trying again.');
+                return;
+            }
+            setCreatedShelf({ id: added[0].id, name: added[0].name });
             onUserUpdate(updatedUser);
             focusCreateReceipt.current = keyboard && !!createShelfDialogRef.current?.contains(document.activeElement);
             setNewShelfName(''); setNewShelfVisibility('PRIVATE'); setActionStatus('Shelf created. Saved online.');
