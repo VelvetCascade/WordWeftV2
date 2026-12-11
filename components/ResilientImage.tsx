@@ -39,16 +39,18 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     useEffect(() => setFailed(!src), [src]);
 
     if (failed) {
-        const label = fallbackLabel || alt || 'WordWeft';
+        const readable = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+        const label = readable(fallbackLabel) ? fallbackLabel : readable(alt) ? alt : 'WordWeft';
+        const message = readable(fallbackMessage) ? fallbackMessage : undefined;
         return (
             <span
                 className={`${className} resilient-image-fallback resilient-image-fallback-${variant}`}
                 role="img"
                 aria-hidden={props['aria-hidden']}
-                aria-label={fallbackMessage || alt || label}
+                aria-label={message || (readable(alt) ? alt : label)}
                 style={props.style}
             >
-                <span aria-hidden="true" className={fallbackMessage ? "px-4 text-center !text-sm font-medium" : undefined}>{fallbackMessage || fallbackInitial(label)}</span>
+                <span aria-hidden="true" className={message ? "px-4 text-center !text-sm font-medium" : undefined}>{message || fallbackInitial(label)}</span>
             </span>
         );
     }
