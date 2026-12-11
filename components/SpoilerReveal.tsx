@@ -18,13 +18,23 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
             onClick={(e) => {
                 const action = e.target instanceof Element ? e.target.closest('a[href], button, input, select, textarea, [role="button"], [tabindex]') : null;
                 if (action && action !== e.currentTarget) return;
+                const selection = revealed ? window.getSelection() : null;
+                if (selection && !selection.isCollapsed &&
+                    (e.currentTarget.contains(selection.anchorNode) || e.currentTarget.contains(selection.focusNode))) return;
                 e.stopPropagation();
                 toggle();
             }}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                if (revealed && e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.currentTarget.focus({ preventScroll: true });
+                    setRevealed(false);
+                    return;
+                }
                 if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                     e.preventDefault();
                     e.stopPropagation();
