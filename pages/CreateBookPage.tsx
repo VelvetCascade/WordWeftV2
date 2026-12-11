@@ -6,7 +6,7 @@ import { ArrowLeftIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ImageUpload } from '../components/ImageUpload';
-import { goBackOrReplace, replaceHash, routePath } from '../utils/navigation';
+import { getReturnNavigation, goBackOrReplace, replaceHash, routePath } from '../utils/navigation';
 import { ArrowRight, Check, LockKeyhole } from 'lucide-react';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { isCompatibleForm } from '../utils/formDrafts';
@@ -233,6 +233,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         }
     };
 
+    const returnTo = getReturnNavigation('/write', 'Back to Writer Studio');
     const genreTerm = normalizeCreateGenreSearch(genreSearch);
     const filteredGenres = allGenres.filter(genre => normalizeCreateGenreSearch(genre).includes(genreTerm));
     const hiddenSelectedGenres = selectedGenres.filter(genre => !filteredGenres.includes(genre));
@@ -241,9 +242,13 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         <div className="ww-create-book-page">
             <div className="ww-create-book-shell">
                 <header className="ww-create-book-heading">
-                    <button onClick={() => goBackOrReplace('/write')} className="ww-create-back" aria-label="Back to my books">
-                        <ArrowLeftIcon className="w-5 h-5" />
-                    </button>
+                    <a href={returnTo.href} className="ww-create-back" aria-label={returnTo.label} onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
+                        event.preventDefault();
+                        returnTo.onClick();
+                    }}>
+                        <ArrowLeftIcon className="w-5 h-5" aria-hidden="true" />
+                    </a>
                     <div>
                         <span className="ww-create-eyebrow">New story</span>
                         <h1>Story details</h1>
@@ -268,7 +273,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     const exceeds = field.value.length - selected + pasted.length > STORY_TITLE_LIMIT;
                                     setTitlePasteWarning(exceeds);
                                     if (exceeds) event.preventDefault();
-                                }} required placeholder="The Last Sky-Sailor" autoFocus />
+                                }} required placeholder="The Last Sky-Sailor" autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches} />
                                 <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Shorten your title before saving.</span>}</p>
                                 {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
                             </div>
