@@ -1,4 +1,5 @@
 import { useDialog } from '../hooks/useDialog';
+import { createPortal } from 'react-dom';
 import { ResilientImage } from './ResilientImage';
 import React, { useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from 'react';
 import { isPublicBook, publicChapters } from '../seo/metadata.mjs';
@@ -455,9 +456,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300" onClick={onClose} ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${author.name}'s portfolio`}>
-            <div className="ww-author-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all" onClick={(e) => e.stopPropagation()}>
+    return createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300" onClick={onClose}>
+            <div className="ww-author-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${author.name}'s portfolio`} onClick={(e) => e.stopPropagation()}>
                 {/* Header */}
                 <div className="flex justify-between items-center p-6 pb-4 border-b border-gray-200/50 dark:border-dark-border/50">
                     <h3 className="font-sans font-bold text-xl flex items-center gap-2 text-text-rich dark:text-dark-text-rich">
@@ -471,10 +472,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
 
                 {/* Tabs */}
                 <div className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50" role="tablist" aria-label="Profile sharing" onKeyDown={handleShareTabKey}>
-                    <button ref={element => { shareTabButtons.current.quick = element; }} id={`${tabId}-quick`} type="button" role="tab" aria-selected={activeTab === 'quick'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'quick' ? 0 : -1} onClick={() => setActiveTab('quick')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'quick' ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
+                    <button ref={element => { shareTabButtons.current.quick = element; }} id={`${tabId}-quick`} type="button" role="tab" aria-selected={activeTab === 'quick'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'quick' ? 0 : -1} onClick={() => setActiveTab('quick')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'quick' ? 'border-accent text-accent' : 'border-transparent text-[var(--ww-copy)] hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                         Quick Share
                     </button>
-                    <button ref={element => { shareTabButtons.current.card = element; }} id={`${tabId}-card`} type="button" role="tab" aria-selected={activeTab === 'card'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'card' ? 0 : -1} onClick={() => setActiveTab('card')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'card' ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
+                    <button ref={element => { shareTabButtons.current.card = element; }} id={`${tabId}-card`} type="button" role="tab" aria-selected={activeTab === 'card'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'card' ? 0 : -1} onClick={() => setActiveTab('card')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'card' ? 'border-accent text-accent' : 'border-transparent text-[var(--ww-copy)] hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                         Portfolio Card
                     </button>
                 </div>
@@ -568,6 +569,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
