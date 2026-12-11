@@ -33,6 +33,12 @@ import { ReturnNavigation } from '../components/ReturnNavigation';
 
 
 const storyPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
+const decodeLegacyStoryText = (text: string) => {
+    if (typeof document === 'undefined' || !/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(text)) return text;
+    const decoder = document.createElement('textarea');
+    decoder.innerHTML = text.replace(/</g, '&lt;');
+    return decoder.value;
+};
 const isStoryCounter = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
@@ -156,10 +162,14 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
     );
 };
 
+const readReviewRating = (raw: unknown): number | null => {
+    const value = typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : raw;
+    return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 5 ? value : null;
+};
+
 const ReviewRating: React.FC<{ rating: number }> = ({ rating: savedRating }) => {
-    const raw: unknown = savedRating;
-    const rating = typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : raw;
-    if (typeof rating !== 'number' || !Number.isFinite(rating) || rating < 1 || rating > 5) {
+    const rating = readReviewRating(savedRating);
+    if (rating === null) {
         return <span className="text-sm text-text-body dark:text-dark-text-body">Rating unavailable</span>;
     }
     return (
@@ -207,7 +217,7 @@ const ReviewTimestamp = ({ value, long = false }: { value: unknown; long?: boole
 
 const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: string; className: string }> = ({ user, fallback, className }) => {
     const name = typeof user?.name === 'string' && user.name.trim() ? user.name : null;
-    const id = typeof user?.id === 'string' && user.id.trim() ? user.id : null;
+    const id = typeof user?.id === 'string' ? user.id.trim() || null : null;
     return name && id
         ? <a href={`/author/${encodeURIComponent(id)}`} dir="auto" className={`${className} hover:text-accent`}>{name}</a>
         : <span dir="auto" className={className}>{name || fallback}</span>;
@@ -823,7 +833,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         return allReviews.find(r => r.userId === currentUser.id);
     }, [allReviews, currentUser]);
 
-    const reviewHasUnsavedChanges = userRating !== (currentUserReview?.rating ?? 0)
+    const storedReviewRating = readReviewRating(currentUserReview?.rating);
+    const editableReviewRating = storedReviewRating !== null && Number.isInteger(storedReviewRating) ? storedReviewRating : 0;
+    const reviewHasUnsavedChanges = userRating !== editableReviewRating
         || userComment !== (currentUserReview?.comment ?? '');
 
     // Manage Shelves State
@@ -1089,7 +1101,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     useEffect(() => {
         if (currentUserReview) {
-            setUserRating(currentUserReview.rating);
+            setUserRating(editableReviewRating);
             setUserComment(currentUserReview.comment);
             setIsEditingReview(false);
         } else {
@@ -1180,7 +1192,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const discardReviewEdits = () => {
         if (pendingAction === 'save-review') return;
-        setUserRating(currentUserReview?.rating ?? 0);
+        setUserRating(editableReviewRating);
         setHoverRating(0);
         setUserComment(currentUserReview?.comment ?? '');
         setReviewError(null);
@@ -1191,7 +1203,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const distinct = distinctStoryReviews(reviews);
         setAllReviews(distinct);
         const reviewsCount = distinct.length;
-        const knownRatings = distinct.map(review => review.rating).filter(value => Number.isInteger(value) && value >= 1 && value <= 5);
+        const knownRatings = distinct.map(review => readReviewRating(review.rating)).filter((value): value is number => value !== null);
         const average = knownRatings.length ? knownRatings.reduce((sum, value) => sum + value, 0) / knownRatings.length : 0;
         const rating = knownRatings.length === reviewsCount ? average : 0;
         setBook(previous => previous?.id === bookId ? { ...previous, rating, reviewsCount } : previous);
@@ -1343,7 +1355,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         return <section className="v2-load-state ww-error-recovery"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This story is unavailable</h1><p>It may have been removed or made private. Your other stories are still waiting for you.</p><div className="v2-hero-actions"><a href="/category" className="v2-button">Browse stories</a><button className="v2-button secondary" onClick={retryStory}>Check again</button></div></section>;
     }
 
-    const storyDisplayTitle = publicBookTitle(book);
+    const storyDisplayTitle = decodeLegacyStoryText(publicBookTitle(book));
     const contentNote = typeof book.customDisclaimer === 'string' && book.customDisclaimer.trim() ? book.customDisclaimer : null;
     const storyWarningLabels = [...new Set((book.contentWarnings ?? []).map(displayContentWarning))];
     const tagKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
@@ -1418,7 +1430,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const storySummary = [book.description, book.summary].map(value => {
         if (typeof value !== 'string') return '';
         const text = value.trim();
-        return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(text) ? plainText(text) : text;
+        if (!/<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(text)) return decodeLegacyStoryText(text);
+        const prose = text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ');
+        return decodeLegacyStoryText(prose).replace(/\s+/g, ' ').trim();
     }).find(Boolean) || '';
     const showChapterFinder = book.chapters.length > 12;
     // Fold Latin accents without merging distinct letters in other scripts.
