@@ -82,6 +82,7 @@ const hasStartedReleasedChapter = (book: LibraryBook, progress?: BookProgress) =
 const knownLibraryTimestamp = (value: unknown): number => {
     if (typeof value !== 'string' || !value.trim()) return NaN;
     const raw = value.trim();
+    if (/^\d+$/u.test(raw)) return NaN;
     const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|T| )/.exec(raw)?.[0];
     if (calendarDay) {
         const midnight = new Date(`${calendarDay}T00:00:00Z`);
@@ -92,15 +93,25 @@ const knownLibraryTimestamp = (value: unknown): number => {
     return Number.isFinite(parsed) && parsed <= Date.now() + 60_000 ? parsed : NaN;
 };
 const knownLibraryReadTime = knownLibraryTimestamp;
-const knownLibraryProgress = (value: unknown): number | null =>
-    typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+const knownLibraryProgress = (value: unknown): number | null => {
+    const percent = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
+    return typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null;
+};
 const libraryPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 const libraryProgressLabel = (percent: number) => percent < 1 ? `Less than ${libraryPercent.format(0.01)}`
     : percent >= 99.5 && percent < 100 ? `More than ${libraryPercent.format(0.99)}` : libraryPercent.format(percent / 100);
 
+const hasLibraryChapterId = (chapter: LibraryBook['chapters'][number]) =>
+    typeof chapter?.id === 'string' && !!chapter.id.trim();
+
+function libraryResumeChapterIndex(chapters: LibraryBook['chapters'], progress?: BookProgress) {
+    const identifiable = chapters.map(chapter => hasLibraryChapterId(chapter) ? chapter : { ...chapter, status: 'unavailable' });
+    return resumeChapterIndex(identifiable, progress);
+}
+
 function libraryStoryHref(book: LibraryBook, progress?: BookProgress) {
     const story = `/book/${encodeURIComponent(book.id)}`;
-    const index = resumeChapterIndex(book.chapters, progress);
+    const index = libraryResumeChapterIndex(book.chapters, progress);
     return index === null ? story : `${story}/chapter/${encodeURIComponent(book.chapters[index].id)}`;
 }
 
@@ -122,12 +133,15 @@ const LibraryBookCard: React.FC<{
     selecting: boolean; selected: boolean; selectionBusy: boolean; onSelect: (id: string) => void;
 }> = ({ book, progressInfo, readingPlaceUnavailable, readingPlaceLoading = false, storyUnavailable, onOpen, onRemove, onRestart, selecting, selected, selectionBusy, onSelect }) => {
     const isCompleted = !storyUnavailable && !readingPlaceUnavailable && isReadingFinished(book.chapters, progressInfo);
-    const publishedCount = book.chapters.filter(chapter => chapter.status === 'published').length;
-    const unknownChapterStatus = book.chapters.some(chapter => chapter.status !== 'published' && chapter.status !== 'draft' && chapter.status !== 'scheduled');
+    const publishedCount = new Set(book.chapters.flatMap(chapter =>
+        chapter?.status === 'published' && typeof chapter.id === 'string' && chapter.id.trim() ? [chapter.id.trim()] : [],
+    )).size;
+    const unknownChapterStatus = book.chapters.some(chapter => (chapter.status === 'published' && !hasLibraryChapterId(chapter))
+        || (chapter.status !== 'published' && chapter.status !== 'draft' && chapter.status !== 'scheduled'));
     const releasedChapterLabel = publishedCount ? `${publishedCount.toLocaleString()} ${unknownChapterStatus ? 'known published' : 'published'} ${publishedCount === 1 ? 'chapter' : 'chapters'}`
         : unknownChapterStatus ? 'Released chapter count unavailable' : 'Chapters coming soon';
     const hasStarted = !storyUnavailable && !readingPlaceUnavailable && hasStartedReleasedChapter(book, progressInfo);
-    const chapterIndex = resumeChapterIndex(book.chapters, progressInfo) ?? 0;
+    const chapterIndex = libraryResumeChapterIndex(book.chapters, progressInfo) ?? 0;
     const firstUnfinishedIndex = nextUnreadChapterIndex(book.chapters, progressInfo);
     const nextUnreadTitle = book.chapters[firstUnfinishedIndex]?.title;
     const nextUnreadLabel = typeof nextUnreadTitle === "string" && nextUnreadTitle.trim() ? nextUnreadTitle.trim() : "";
@@ -592,7 +606,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
     const openBook = (book: LibraryBook) => {
         const progress = allProgress[book.id];
-        const chapterIndex = resumeChapterIndex(book.chapters, progress);
+        const chapterIndex = libraryResumeChapterIndex(book.chapters, progress);
         if (chapterIndex === null) {
             navigatePath(`/book/${encodeURIComponent(book.id)}`);
             return;
@@ -703,7 +717,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const rawResumeReadDate = resumeProgress?.lastReadTimestamp;
     const resumeDateOnly = typeof rawResumeReadDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawResumeReadDate.trim());
     const resumeOverall = knownLibraryProgress(resumeProgress?.overallProgress);
-    const resumeIndex = resumeBook ? resumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
+    const resumeIndex = resumeBook ? libraryResumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
     const resumeChapter = resumeBook?.chapters[resumeIndex];
     const resumeChapterTitle = typeof resumeChapter?.title === "string" ? resumeChapter.title.trim() : "";
     const rawResumeChapterProgress = resumeChapter ? resumeProgress?.chapters?.[resumeChapter.id]?.progress : undefined;
@@ -760,7 +774,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
     const pendingStoryTitle = libraryAction ? allBooks.find(book => book.id === libraryAction.bookId)?.title : undefined;
     const restartedBook = restartedBookId ? allBooks.find(book => book.id === restartedBookId) : undefined;
-    const restartChapterIndex = restartedBook ? resumeChapterIndex(restartedBook.chapters) : null;
+    const restartChapterIndex = restartedBook ? libraryResumeChapterIndex(restartedBook.chapters) : null;
     const resumeCard = resumeBook ? <section className="ww-library-resume-v2" aria-label="Continue reading"><span className="contents" aria-hidden="true"><ResilientImage src={resumeBook.coverUrl} alt="" fallbackLabel={libraryStoryTitle(resumeBook.title)} variant="cover" className="ww-library-resume-cover" /></span><div className="ww-library-resume-copy"><span className="ww-page-eyebrow">Pick up where you left off</span><h2 id="library-resume-story-title" dir="auto">{libraryStoryTitle(resumeBook.title)}</h2><p className="[overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(resumeBook.author?.name)}</bdi>{resumeChapter && <> · Chapter {(resumeIndex + 1).toLocaleString()}{resumeChapterTitle && <><br /><bdi id="library-resume-chapter-title" dir="auto">{resumeChapterTitle}</bdi></>}</>}</p>{resumeReadDate && <p className="text-sm text-text-body dark:text-dark-text-body">Last read <time dateTime={resumeDateOnly ? resumeReadDate.toISOString().slice(0, 10) : resumeReadDate.toISOString()}>{resumeReadDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", ...(resumeDateOnly ? { timeZone: "UTC" } : {}) })}</time></p>}<div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{resumeOverall === null ? 'Overall progress unavailable' : libraryProgressLabel(resumeOverall)}</strong></div>{resumeOverall !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={resumeOverall} aria-valuetext={libraryProgressLabel(resumeOverall)}><span style={{ width: `${resumeOverall}%` }} /></div>}<p>{completedChapterCount(resumeBook.chapters, resumeProgress).toLocaleString()} {completedChapterCount(resumeBook.chapters, resumeProgress) === 1 ? 'chapter' : 'chapters'} finished{resumeChapter ? rawResumeChapterProgress !== undefined && resumeChapterProgress === null ? ' · Chapter progress unavailable' : resumeChapterProgress !== null && resumeChapterProgress > 0 ? ` · ${libraryProgressLabel(resumeChapterProgress).toLowerCase()} through your current chapter` : ' · Your next chapter' : ''}{resumeProgress?.syncError ? ' · Your reading place hasn’t synced yet.' : resumeProgress?.pendingSync ? ' · Syncing your reading place…' : ''}</p></div>{hasNewReleasedChapter(resumeBook.chapters, resumeProgress) && <p className="ww-library-update-badge">New chapter released</p>}<div className="ww-library-resume-actions"><a ref={resumeLink} aria-describedby={resumeChapterTitle ? "library-resume-story-title library-resume-chapter-title" : "library-resume-story-title"} className="ww-library-resume-open" href={libraryStoryHref(resumeBook, resumeProgress)} onClick={event => openLibraryStory(event, () => openBook(resumeBook))}>Continue{resumeChapter ? ` chapter ${(resumeIndex + 1).toLocaleString()}` : ' reading'}<BookOpenIcon className="w-4 h-4" /></a><a href={`/book/${encodeURIComponent(resumeBook.id)}`}>Story details</a><button type="button" className="ww-library-resume-secondary" aria-label={`Restart ${libraryStoryTitle(resumeBook.title)}`} title="Restart reading progress" onClick={() => openLibraryAction('restart', resumeBook.id)}>Restart</button><button type="button" className="ww-library-resume-secondary" aria-label={`Remove ${libraryStoryTitle(resumeBook.title)} from library`} title="Remove story from library" onClick={() => openLibraryAction('remove', resumeBook.id)}>Remove</button></div></div></section> : null;
 
     return (
