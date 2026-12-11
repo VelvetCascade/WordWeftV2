@@ -77,6 +77,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const [currentPage, setCurrentPage] = useState(0);
     const [inputValue, setInputValue] = useState(typeof journey?.input === 'string' ? journey.input : searchQuery);
     const [searchError, setSearchError] = useState('');
+    const [inlineRetry, setInlineRetry] = useState(false);
+    const inlineRetryButton = React.useRef<HTMLButtonElement>(null);
     const [searchPasteWarning, setSearchPasteWarning] = useState(false);
     const resultsSearchInput = React.useRef<HTMLInputElement>(null);
     const searchRetryButton = React.useRef<HTMLButtonElement>(null);
@@ -104,7 +106,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         return () => { active = false; };
     }, []);
 
-    const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
+    const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number, keepReadable = false) => {
+        setInlineRetry(keepReadable);
         if (!meetsMinimumSearchLength(q)) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
         if (page === 0) {
@@ -283,16 +286,16 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const focused = document.activeElement;
         const mayMove = focused === document.body || focused === retry.trigger || focused === searchRetryLoading.current;
         if (isLoading) {
-            if (mayMove) searchRetryLoading.current?.focus({ preventScroll: true });
+            if (mayMove && !inlineRetry) searchRetryLoading.current?.focus({ preventScroll: true });
             return;
         }
         searchRetryFocus.current = null;
         if (!mayMove) return;
-        const target = searchError && loadingPage === 0 ? searchRetryButton.current
-            : resultsContainerRef.current?.querySelector<HTMLElement>('a[data-search-book-result], a.search-author-card, .search-results-empty h3');
+        const target = (inlineRetry ? inlineRetryButton.current : null) ?? (searchError && loadingPage === 0 ? searchRetryButton.current
+            : resultsContainerRef.current?.querySelector<HTMLElement>('a[data-search-book-result], a.search-author-card, .search-results-empty h3'));
         if (target?.tagName === 'H3') target.tabIndex = -1;
         target?.focus();
-    }, [isLoading, searchError, loadingPage, query, activeTab, viewerId]);
+    }, [isLoading, searchError, loadingPage, query, activeTab, viewerId, inlineRetry]);
 
     const recovery = searchRecovery(query, genres);
     const emptyResults = activeTab === 'books' ? bookResults.length === 0
@@ -447,8 +450,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     ))}
                 </div>
 
+                <p className="sr-only" role="status" aria-atomic="true">
+                    {!isLoading && !searchError && emptyResults && meetsMinimumSearchLength(query)
+                        && (activeTab === 'books' ? results.books : activeTab === 'authors' ? results.authors : results.books || results.authors)
+                        ? <>No {emptyLabel} found for <bdi dir="auto">{query}</bdi>.</> : null}
+                </p>
                 {/* Results */}
-                {searchError && loadingPage === 0 ? (
+                {searchError && loadingPage === 0 && !inlineRetry ? (
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
                         <p id="search-first-page-error" className="text-text-body dark:text-dark-text-body">{searchError}</p>
@@ -459,7 +467,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             void fetchResults(query, activeTab, 0);
                         }}>Try again</button>
                     </div>
-                ) : isLoading && loadingPage === 0 ? (
+                ) : isLoading && loadingPage === 0 && !inlineRetry ? (
                     <div ref={searchRetryLoading} tabIndex={-1} className="search-results-loading focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">
                         <div className="search-overlay-spinner" aria-hidden="true" />
                         <p className="max-w-full [overflow-wrap:anywhere]">Searching for <bdi dir="auto">“{query}”</bdi>…</p>
@@ -474,12 +482,17 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         </div>}
                         {((activeTab !== 'authors' && results.books?.incompleteItems)
                             || (activeTab !== 'books' && results.authors?.incompleteItems))
-                            && <div className="wv-hint mb-4"><p id="search-incomplete-results" role="status">Some search results couldn’t be shown.</p>
-                                <button type="button" className="min-h-11 font-semibold underline underline-offset-4" aria-describedby="search-incomplete-results" onClick={event => {
+                            && <div className="wv-hint mb-4"><p id="search-incomplete-results" role="status">{inlineRetry && isLoading
+                                    ? 'Retrying missing results. You can still open the results below.'
+                                    : inlineRetry && searchError
+                                        ? 'Missing results still couldn’t be loaded. Your earlier results are still here.'
+                                        : 'Some search results couldn’t be shown.'}</p>
+                                <button ref={inlineRetryButton} type="button" className="min-h-11 font-semibold underline underline-offset-4" aria-describedby="search-incomplete-results" aria-disabled={isLoading || undefined} onClick={event => {
+                                    if (loadingRef.current) return;
                                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                         searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
                                     }
-                                    void fetchResults(query, activeTab, 0);
+                                    void fetchResults(query, activeTab, 0, true);
                                 }}>Retry missing results</button></div>}
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
@@ -534,7 +547,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 <div className="ww-search-recovery"><button type="button" className="ww-recovery-action" onClick={() => {
                                     resultsSearchInput.current?.focus();
                                     resultsSearchInput.current?.select();
-                                }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search <bdi dir="auto">“{word}”</bdi></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search <bdi dir="auto">“{word}”</bdi></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}><span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="auto">{genre.name}</bdi> · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</span></a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 
@@ -550,7 +563,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             <div className="search-results-load-more">
                                 {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">More results couldn’t be loaded. Your current results are still here.</p>}
                                 <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn aria-disabled:cursor-wait aria-disabled:opacity-70">
-                                    {isLoading ? 'Loading...' : searchError ? 'Retry loading more results' : 'Load More Results'}
+                                    {isLoading ? `Loading more ${activeTab === 'books' ? 'books' : 'users'}…` : searchError
+                                        ? `Retry loading more ${activeTab === 'books' ? 'books' : 'users'}`
+                                        : `Load more ${activeTab === 'books' ? 'books' : 'users'}`}
                                 </button>
                             </div>
                         )}
