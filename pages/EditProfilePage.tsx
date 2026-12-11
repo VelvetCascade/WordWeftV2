@@ -249,13 +249,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const patterns = {
       twitter: /^https?:\/\/(www\.)?(twitter|x)\.com\/[a-zA-Z0-9_]{1,15}\/?$/i,
       instagram: /^https?:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9_.]+\/?$/i,
-      threads: /^https?:\/\/(www\.)?threads\.net\/@[a-zA-Z0-9_.]+\/?$/i
+      threads: /^https?:\/\/(www\.)?threads\.(?:com|net)\/@[a-zA-Z0-9_.]+\/?$/i
     };
 
     const examples = {
       twitter: 'Use an X or Twitter profile link, such as https://x.com/username.',
       instagram: 'Use an Instagram profile link, such as https://instagram.com/username.',
-      threads: 'Use a Threads profile link with @ before the username, such as https://threads.net/@username.',
+      threads: 'Use a Threads profile link with @ before the username, such as https://threads.com/@username.',
     };
     return patterns[type].test(url) ? '' : examples[type];
   };
@@ -648,7 +648,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-describedby={socialErrors.threads ? 'ww-settings-social-threads-error' : undefined}
                     value={threads}
                     onChange={(e) => handleSocialChange(e.target.value, 'threads')}
-                    placeholder="https://threads.net/@username"
+                    placeholder="https://threads.com/@username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.threads ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />
                   {socialErrors.threads && <p id="ww-settings-social-threads-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.threads}</p>}
