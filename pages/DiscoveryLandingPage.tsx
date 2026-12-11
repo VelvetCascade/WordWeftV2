@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, BookOpen, Plus } from 'lucide-react';
+import { ResilientImage } from '../components/ResilientImage';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { discoveryLinks, landingPages } from '../seo/content.mjs';
@@ -27,7 +28,7 @@ export const DiscoveryLandingPage: React.FC<{ path: string }> = ({ path }) => {
     const links = discoveryLinks.filter(link => related.includes(link.href) && link.href !== path);
     return <div className="wv-support wv-discovery">
         <main className="wv-support-shell">
-            <header className="wv-discovery-hero"><div><p className="wv-eyebrow">{page.eyebrow}</p><h1>{page.heading}</h1><p className="wv-lead">{page.intro}</p><a className="wv-button wv-button-primary" href={page.href}>{page.cta} <ArrowRight size={18} /></a></div><img src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-discovery-art" /></header>
+            <header className="wv-discovery-hero"><div><p className="wv-eyebrow">{page.eyebrow}</p><h1>{page.heading}</h1><p className="wv-lead">{page.intro}</p><a className="wv-button wv-button-primary" href={page.href}>{page.cta} <ArrowRight size={18} /></a></div><ResilientImage variant="cover" fallbackMessage="Artwork unavailable" src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-discovery-art" /></header>
             {details.criteria?.length ? <section className="wv-discovery-criteria" aria-labelledby="seo-criteria-title"><div><p className="wv-eyebrow">A practical comparison</p><h2 id="seo-criteria-title">What to check before choosing a platform</h2></div><dl>{details.criteria.map(([term, description]) => <div key={term}><dt>{term}</dt><dd>{description}</dd></div>)}</dl></section> : null}
             <div className="wv-discovery-sections">{page.sections.map(([heading, text]) => <section key={heading}><h2>{heading}</h2><p>{text}</p></section>)}</div>
             <section className="wv-discovery-steps"><h2>Getting started</h2><ol>{page.steps.map((step, index) => <li key={step}><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>{step}</li>)}</ol></section>
