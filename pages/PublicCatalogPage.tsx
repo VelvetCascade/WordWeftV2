@@ -107,7 +107,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     return <div className="wv-support">
         <main ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? <><bdi dir="auto">{route.value}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
-            <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} on this page` : null}</p>
+            <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} ${data.incompleteStories ? 'shown on this page' : 'on this page'}` : null}</p>
             {route.page === 0 ? <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
