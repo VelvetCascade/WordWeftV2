@@ -1497,11 +1497,19 @@ export async function reportImageUploadDiagnostic(event: ImageUploadDiagnostic):
 }
 
 function mapBackendUserToFrontend(backendData: any): User {
-    let safeJoinDate = backendData.joinDate;
-    if (Array.isArray(safeJoinDate)) {
-        safeJoinDate = new Date(safeJoinDate[0], safeJoinDate[1] - 1, safeJoinDate[2]).toISOString();
-    } else if (!safeJoinDate) {
-        safeJoinDate = new Date().toISOString();
+    const storedJoinDate = backendData.joinDate;
+    let safeJoinDate = typeof storedJoinDate === 'string' ? storedJoinDate.trim() : '';
+    if (Array.isArray(storedJoinDate)) {
+        const [year, month, day] = storedJoinDate;
+        if ([year, month, day].every(Number.isInteger) && year > 0 && year <= 9999 && month > 0 && month <= 12 && day > 0 && day <= 31) {
+            const calendarDay = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const parsed = new Date(`${calendarDay}T00:00:00.000Z`);
+            if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === calendarDay) safeJoinDate = calendarDay;
+        }
+    } else if (safeJoinDate) {
+        const calendarDay = safeJoinDate.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
+        const parsed = calendarDay ? new Date(`${calendarDay}T00:00:00.000Z`) : new Date(safeJoinDate);
+        if (!Number.isFinite(parsed.getTime()) || (calendarDay && parsed.toISOString().slice(0, 10) !== calendarDay)) safeJoinDate = '';
     }
 
     return {
