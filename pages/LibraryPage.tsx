@@ -520,7 +520,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         setRestartedBookId(null);
         try {
             if (libraryAction.kind === 'remove') {
-                onUserUpdate(await api.removeBookFromLibrary(user.id, libraryAction.bookId));
+                const updatedUser = await api.removeBookFromLibrary(user.id, libraryAction.bookId);
+                if (updatedUser.id !== user.id || updatedUser.library.some(shelf => shelf.books.some(book => book.id === libraryAction.bookId))) {
+                    setLibraryActionError('WordWeft didn’t confirm removal from every shelf. Check your library before trying again.');
+                    return;
+                }
+                onUserUpdate(updatedUser);
                 focusRemovalReceipt.current = keyboard;
                 setActionStatus(pendingStoryTitle ? `“${pendingStoryTitle}” was removed from your library.` : 'The story was removed from your library.');
             } else {
