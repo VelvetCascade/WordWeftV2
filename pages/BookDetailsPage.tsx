@@ -45,6 +45,19 @@ const storyChapterRows = (chapters: Book['chapters']): Book['chapters'] => {
     }).map(chapter => typeof chapter.title === 'string' ? chapter : { ...chapter, title: '' });
 };
 
+function storyResumeChapterIndex(chapters: Book['chapters'], progress?: BookProgress | null) {
+    const savedId = typeof progress?.lastReadChapterId === 'string' ? progress.lastReadChapterId.trim() : '';
+    if (!progress || !savedId || chapters.some(chapter => chapter.status === 'published' && chapter.id === savedId)) {
+        return resumeChapterIndex(chapters, progress);
+    }
+    const partialIndex = chapters.findIndex(chapter => {
+        const percent = progress.chapters?.[chapter.id]?.progress;
+        return chapter.status === 'published' && typeof percent === 'number' &&
+            Number.isFinite(percent) && percent > 0 && percent < 90;
+    });
+    return partialIndex >= 0 ? partialIndex : resumeChapterIndex(chapters, { ...progress, lastReadChapterIndex: -1 });
+}
+
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number; current?: boolean; signedIn: boolean; readingPlaceStatus?: 'checking' | 'ready' | 'unavailable'; likeError?: string; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, signedIn, readingPlaceStatus = 'ready', likeError, onToggleLike, isLikePending, currentChapterLinkRef }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
     const invalidProgress = typeof progress !== 'number' || !Number.isFinite(progress) || progress < 0 || progress > 100;
@@ -605,12 +618,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
     const [chapterSearch, updateChapterSearch] = useState(() => restoreChapterSearch(bookId, chapterSearchViewer));
     const [chapterSearchPasteWarning, setChapterSearchPasteWarning] = useState(false);
+    const [pausedChapterSearch, setPausedChapterSearch] = useState<string | null>(null);
     const chapterSearchLimit = 200;
     const chapterSearchRef = useRef<HTMLInputElement>(null);
     const [composingChapterSearch, setComposingChapterSearch] = useState<string | null>(null);
     const chapterSearchComposing = useRef(false);
-    useEffect(() => { chapterSearchComposing.current = false; setComposingChapterSearch(null); setChapterSearchPasteWarning(false); updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
-    const setChapterSearch = (query: string) => {
+    useEffect(() => { chapterSearchComposing.current = false; setComposingChapterSearch(null); setChapterSearchPasteWarning(false); setPausedChapterSearch(null); updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
+    const setChapterSearch = (query: string, preservePaused = false) => {
+        if (!preservePaused) setPausedChapterSearch(null);
         setChapterSearchPasteWarning(false);
         chapterSearchComposing.current = false;
         setComposingChapterSearch(null);
@@ -1091,7 +1106,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const handleReadClick = () => {
         if (!book) return;
-        const startChapter = resumeChapterIndex(book.chapters, readingProgress);
+        const startChapter = storyResumeChapterIndex(book.chapters, readingProgress);
         if (startChapter === null) return;
         trackEvent('reading', 'start_reading', book.title, undefined, { bookId: book.id, chapterIndex: startChapter });
         openReaderFromStory(book.id, startChapter, book.chapters[startChapter]?.id);
@@ -1299,7 +1314,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         readingProgress
         && book.chapters.some(chapter => chapter.status === 'published' && (readingProgress.chapters?.[chapter.id]?.progress ?? 0) > 0),
     );
-    const storyProgressPercent = readingProgress?.overallProgress;
+    const rawStoryProgress: unknown = readingProgress?.overallProgress;
+    const storyProgressPercent = typeof rawStoryProgress === 'string' && /^\d+(?:\.\d+)?$/.test(rawStoryProgress.trim())
+        ? Number(rawStoryProgress) : rawStoryProgress;
     const hasStoryProgressPercent = typeof storyProgressPercent === 'number' && Number.isFinite(storyProgressPercent)
         && storyProgressPercent >= 0 && storyProgressPercent <= 100;
     const storyProgressLabel = !hasStoryProgressPercent ? 'Overall progress unavailable'
@@ -1307,9 +1324,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             : storyProgressPercent >= 99.5 && storyProgressPercent < 100 ? `More than ${storyPercent.format(0.99)}`
                 : storyPercent.format(storyProgressPercent / 100);
     const isFinished = isReadingFinished(book.chapters, readingProgress);
-    const resumeIndex = resumeChapterIndex(book.chapters, readingProgress);
+    const resumeIndex = storyResumeChapterIndex(book.chapters, readingProgress);
     const openingChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
-    const guestPreviewHref = !currentUser && openingChapter?.status === 'published' && openingChapter.accessLabel === 'PREVIEW'
+    const guestPreviewHref = !currentUser && openingChapter?.status === 'published' && (openingChapter.accessLabel === 'PREVIEW' || openingChapter.accessLabel === 'FULL')
         ? `/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(openingChapter.id)}`
         : null;
     const readyReadingHref = currentUser && readingPlaceStatus === 'ready' && openingChapter?.status === 'published'
@@ -1330,7 +1347,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const releasedChapterCount = book.chapters.filter(chapter => chapter.status === 'published').length;
     const hasUnknownReleaseStatus = book.chapters.some(chapter => !['published', 'draft', 'scheduled'].includes(chapter.status));
     const releasedChapterLabel = releasedChapterCount === 0 ? hasUnknownReleaseStatus ? 'No releases confirmed' : 'No released chapters yet' : `${releasedChapterCount.toLocaleString()} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
-    const mainButtonText = resumeIndex === null ? chapterRosterIncomplete && book.chapters.length === 0 ? 'Chapters unavailable' : 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : openingNeedsSignIn ? 'Sign in to read from the beginning' : openingAccessUnknown ? 'Check access to the first chapter' : 'Read from beginning';
+    const mainButtonText = resumeIndex === null ? chapterRosterIncomplete && book.chapters.length === 0 ? 'Chapters unavailable' : hasUnknownReleaseStatus ? 'Release status unavailable' : 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : openingNeedsSignIn ? 'Sign in to read from the beginning' : openingAccessUnknown ? 'Check access to the first chapter' : !currentUser && openingChapter?.accessLabel === 'FULL' ? 'Read first chapter' : 'Read from beginning';
     const resumeChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !isFinished && resumeIndex !== null && resumeChapter?.status === 'published'
         ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || `Chapter ${(resumeIndex + 1).toLocaleString()}`
@@ -1392,7 +1409,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         chapters[next]?.scrollIntoView({ block: 'nearest' });
     };
     const showSavedChapterInContents = () => {
-        if (savedChapterHiddenBySearch) setChapterSearch('');
+        if (savedChapterHiddenBySearch) {
+            setPausedChapterSearch(chapterSearch);
+            setChapterSearch('', true);
+        }
         setActiveTab('Chapters');
         requestAnimationFrame(() => {
             const chapterLink = currentChapterLinkRef.current;
@@ -1599,6 +1619,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-36 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
                                     {(composingChapterSearch ?? chapterSearch) && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
+                                {pausedChapterSearch && !(composingChapterSearch ?? chapterSearch) && <button type="button"
+                                    className="mt-2 min-h-11 max-w-full px-2 text-start font-semibold underline [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2"
+                                    onClick={() => {
+                                        setChapterSearch(pausedChapterSearch);
+                                        chapterSearchRef.current?.focus({ preventScroll: true });
+                                    }}>Restore chapter search: <bdi dir="auto">“{pausedChapterSearch}”</bdi></button>}
                                 {chapterSearchPasteWarning && <p id="story-chapter-search-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
                                 <p className={chapterQuery ? 'mt-2 text-sm [overflow-wrap:anywhere]' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? <>No chapters match <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</> : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}{unknownChapterMatches > 0 && ` · ${unknownChapterMatches.toLocaleString()} with release status unavailable`}</p>
                                 {chapterQuery && matchingChapters.length === 0 && <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
