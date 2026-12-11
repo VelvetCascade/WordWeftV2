@@ -114,13 +114,16 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             if (!active || !Array.isArray(value)) return;
             const available = new Map<string, AvailableGenre>();
             for (const item of value) {
-                if (!item || typeof item.name !== 'string' || !item.name.trim() || !Number.isSafeInteger(item.bookCount) || item.bookCount <= 0) continue;
+                if (!item || typeof item.name !== 'string' || !item.name.trim()) continue;
+                const rawCount: unknown = item.bookCount;
+                const bookCount = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
+                if (typeof bookCount !== 'number' || !Number.isSafeInteger(bookCount) || bookCount <= 0) continue;
                 const name = item.name.trim().normalize('NFC');
                 const key = name.toLocaleLowerCase();
                 const readCount = Number.isSafeInteger(item.readCount) && item.readCount >= 0 ? item.readCount : 0;
                 const prior = available.get(key);
-                if (!prior || item.bookCount > prior.bookCount || (item.bookCount === prior.bookCount && readCount > prior.readCount)) {
-                    available.set(key, { name: prior?.name ?? name, bookCount: item.bookCount, readCount });
+                if (!prior || bookCount > prior.bookCount || (bookCount === prior.bookCount && readCount > prior.readCount)) {
+                    available.set(key, { name: prior?.name ?? name, bookCount, readCount });
                 }
             }
             setGenres([...available.values()]);
@@ -425,6 +428,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 setInputValue(event.currentTarget.value);
                             }}
                             onKeyDown={event => {
+                                if (event.key === 'Escape' && draftDiffers && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+                                    !composingSearch.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                                    event.preventDefault();
+                                    setInputValue(query);
+                                    setSearchPasteWarning(false);
+                                    return;
+                                }
                                 if (event.key !== 'Enter') return;
                                 window.clearTimeout(composingSearchTimer.current);
                                 // Ignore the implicit form submit without canceling the IME's own Enter.
@@ -470,11 +480,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 </form>
 
                 {draftIsTooLong && <p id="search-length-warning" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">This search is too long. Shorten it to {SEARCH_QUERY_LIMIT.toLocaleString()} characters or fewer before searching.</p>}
-                {searchPasteWarning && <p id="search-paste-warning" className="wv-hint mb-4" role="status">Nothing was pasted. Search text can be up to 200 characters.</p>}
+                {searchPasteWarning && <p id="search-paste-warning" className="wv-hint mb-4" role="status">Nothing was pasted. Search text can be up to {SEARCH_QUERY_LIMIT.toLocaleString()} characters.</p>}
                 {(draftDiffers || draftIsTooShort) && <p id="search-draft-hint" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
                     {draftDiffers && <>{showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong><bdi dir="auto">“{submittedTerm}”</bdi></strong>.{' '}</>}
                     {draftIsTooShort ? 'Enter at least two characters to run a new search.'
-                        : draftTerm ? 'Choose Search to run the text you’ve entered.'
+                        : draftTerm ? 'Choose Search to run the text you’ve entered, or press Escape to restore your last search.'
                             : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
                 {!submittedQueryTooLong && !canRunSearch(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
