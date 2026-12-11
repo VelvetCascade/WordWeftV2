@@ -47,7 +47,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const requestGateRef = useRef(createLatestRequestGate());
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const returnSuggestion = useRef<{ id: string; kind: 'book' | 'author'; query: string } | null>(null);
+  const returnSuggestion = useRef<{ id: string; kind: 'book' | 'author'; query: string; fromLink?: boolean } | null>(null);
 
   const suggestionsRef = useRef<HTMLDivElement>(null);
 
@@ -149,9 +149,10 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     navigatePath(`/author/${encodeURIComponent(authorId)}`);
   };
 
-  const followSuggestion = (event: React.MouseEvent<HTMLAnchorElement>, navigate: () => void) => {
+  const followSuggestion = (event: React.MouseEvent<HTMLAnchorElement>, kind: 'book' | 'author', id: string, navigate: () => void) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
+    if (event.detail === 0 && document.activeElement === event.currentTarget) rememberKeyboardSuggestion(kind, id, true);
     navigate();
   };
 
@@ -174,10 +175,10 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     else if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
   };
 
-  const rememberKeyboardSuggestion = (kind: 'book' | 'author', id: string) => {
+  const rememberKeyboardSuggestion = (kind: 'book' | 'author', id: string, fromLink = false) => {
     const entryId = readHistoryState().wordWeftEntryId;
     if (!entryId) return;
-    updateHistoryState({ wordWeftHomeSearchReturn: { entryId, viewerId, kind, id, query } });
+    updateHistoryState({ wordWeftHomeSearchReturn: { entryId, viewerId, kind, id, query, fromLink } });
     flushHistoryState();
   };
 
@@ -207,12 +208,17 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       ? books.findIndex(book => book.id === saved.id)
       : authors.findIndex(author => author.id === saved.id);
     if (index < 0) return;
-    moveKeyboardSelection(saved.kind === 'book' ? index : index + books.length);
+    const absoluteIndex = saved.kind === 'book' ? index : index + books.length;
+    if (saved.fromLink) {
+      const link = suggestionsRef.current?.querySelectorAll<HTMLAnchorElement>('.hero-search-item')[absoluteIndex];
+      if (link) { link.focus({ preventScroll: true }); link.scrollIntoView({ block: 'nearest', behavior: 'instant' }); return; }
+    }
+    moveKeyboardSelection(absoluteIndex);
   }, [authors, books, hasCurrentResults, query, searchError]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // IME uses Enter and arrows to pick a candidate before text is committed.
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -291,7 +297,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     <section className="hero-search-section" ref={containerRef} onBlur={event => {
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
     }} onKeyDown={event => {
-      if (event.defaultPrevented || event.key !== 'Escape' || !showDropdown ||
+      if (event.defaultPrevented || event.key !== 'Escape' || !showDropdown || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
         event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
         !suggestionsRef.current?.contains(event.target as Node)) return;
       event.preventDefault();
@@ -383,7 +389,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                       key={book.id}
                       href={`/book/${encodeURIComponent(book.id)}`}
                       className={`hero-search-item ${selectedIndex === i ? 'hero-search-item-active' : ''}`}
-                      onClick={event => followSuggestion(event, () => navigateToBook(book.id))}
+                      onClick={event => followSuggestion(event, 'book', book.id, () => navigateToBook(book.id))}
                       onMouseMove={() => { setSelectedByKeyboard(false); setSelectedIndex(i); }}
                     >
                       <ResilientImage
@@ -408,7 +414,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                         {book.genres && book.genres.length > 0 && (
                           <div className="hero-search-item-genres">
                             {book.genres.slice(0, 3).map(g => (
-                              <span key={g} className="search-overlay-genre-pill">{g}</span>
+                              <span key={g} dir="auto" className="search-overlay-genre-pill min-w-0 max-w-full !whitespace-normal [overflow-wrap:anywhere]">{g}</span>
                             ))}
                           </div>
                         )}
@@ -433,7 +439,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                         key={author.id}
                         href={`/author/${encodeURIComponent(author.id)}`}
                         className={`hero-search-item ${selectedIndex === idx ? 'hero-search-item-active' : ''}`}
-                        onClick={event => followSuggestion(event, () => navigateToAuthor(author.id))}
+                        onClick={event => followSuggestion(event, 'author', author.id, () => navigateToAuthor(author.id))}
                         onMouseMove={() => { setSelectedByKeyboard(false); setSelectedIndex(idx); }}
                       >
                         <ResilientImage
@@ -458,7 +464,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               )}
 
               {/* No results */}
-              {searchError && <div className="search-overlay-error" role="alert"><strong>Search could not be loaded.</strong><span>{searchError}</span><button type="button" onClick={event => {
+              {searchError && <div className="search-overlay-error" role="alert"><strong>Search could not be loaded.</strong><span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{searchError}</span><button type="button" onClick={event => {
                 if (event.detail === 0 && document.activeElement === event.currentTarget) inputRef.current?.focus({ preventScroll: true });
                 void fetchAutocomplete(query);
               }}>Try again</button><button type="button" onClick={navigateToFullSearch}>Search all fields</button></div>}
@@ -471,7 +477,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               </div>}
               {hasCurrentResults && !incompleteSuggestions && totalResults === 0 && (
                 <div className="hero-search-empty">
-                  <p>No quick suggestions for "{query.trim()}"</p>
+                  <p className="[overflow-wrap:anywhere]">No quick suggestions for "<bdi dir="auto">{query.trim()}</bdi>"</p>
                   <p className="hero-search-empty-hint">Full search also matches genres, tags, story descriptions, and user bios.</p>
                   <button type="button" className="ww-recovery-action mt-3" onClick={navigateToFullSearch}>Search all fields</button>
                 </div>
@@ -481,8 +487,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               {totalResults > 0 && (
                 <button className="hero-search-footer" onClick={navigateToFullSearch}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
-                  <span>See all results for <strong>"{query}"</strong></span>
-                  <kbd>↵</kbd>
+                  <span className="min-w-0 text-start [overflow-wrap:anywhere]">See all results for <strong>"<bdi dir="auto">{query}</bdi>"</strong></span>
+                  {selectedIndex < 0 && <kbd aria-hidden="true">↵</kbd>}
                 </button>
               )}
             </div>
