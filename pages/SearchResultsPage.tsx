@@ -573,10 +573,10 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             </div>
         </div>
         <div className="search-book-card-info">
-            <h3 className="search-book-card-title">{book.title}</h3>
+            <h3 dir="auto" className="search-book-card-title text-start">{book.title}</h3>
             {book.author && (
                 <p className="search-book-card-author [overflow-wrap:anywhere]">
-                    by {book.author.name}
+                    by <bdi dir="auto">{book.author.name}</bdi>
                 </p>
             )}
             <div className="search-book-card-meta">
@@ -599,7 +599,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                     ))}
                 </div>
             )}
-            {excerpt && <p className="search-book-card-summary">{excerpt}</p>}
+            {excerpt && <p dir="auto" className="search-book-card-summary text-start">{excerpt}</p>}
         </div>
     </a>;
 };
@@ -607,7 +607,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
 // ─── Author Result Card ───────────────────────────────────────
 
 function authorSearchExcerpt(author: SearchAuthorResult, query: string): string {
-    const bio = author.bio || '';
+    const bio = typeof author.bio === 'string' ? author.bio : '';
     const fallback = readerPassageExcerpt(bio, 100);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
@@ -636,7 +636,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         />
         <div className="search-author-card-info">
             <h3 dir="auto" className="search-author-card-name">{author.name}</h3>
-            {author.bio && (
+            {typeof author.bio === 'string' && author.bio.trim() && (
                 <p dir="auto" className="search-author-card-bio">
                     {authorSearchExcerpt(author, query)}
                 </p>
