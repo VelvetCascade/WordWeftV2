@@ -1,5 +1,5 @@
 /* Show the entire Writer Studio checklist on narrow screens without a sideways swipe. */
-@media (max-width: 480px) {
+@media (max-width: 560px) {
   .ww-writer-v2 .writer-qs-rail {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
