@@ -1862,7 +1862,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             </section>
         </main>;
     }
-    if (!chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
+    if (!chapter) return (
+        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-no-chapters-title">
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]" dir="auto">{storyDisplayTitle}</p>
+                <h1 id="reader-no-chapters-title">There’s no chapter to open here</h1>
+                <p>Visit the story page to see any chapters that are available.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <a className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
+                </div>
+            </section>
+        </main>
+    );
     if (!chapterContent && restrictedChapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title" aria-describedby="restricted-chapter-explanation" key="restricted-chapter">
@@ -1888,7 +1899,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         setIsChapterLoading(true);
                         setChapterContentAttempt(value => value + 1);
                     }}>{isChapterLoading ? 'Retrying chapter…' : 'Retry chapter'}</button>
-                    <a href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-preview-link inline-flex items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Back to story</a>
                 </div>
             </section>
         </main>
