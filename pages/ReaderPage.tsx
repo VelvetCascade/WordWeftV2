@@ -905,7 +905,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const suppliedWordCount = readWordCount(chapterContent?.fullWordCount) ?? readWordCount(chapter?.wordCount);
     const estimatedWordCount = useMemo(() => {
         if (suppliedWordCount !== null || chapterContent?.access !== 'FULL' || chapterContent.obfuscated || !chapterContent.content) return null;
-        const plainChapterText = chapterContent.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
+        const rawText = chapterContent.content.replace(/<[^>]*>/g, ' ');
+        // Decode text in a detached element; do not insert the chapter HTML into the page.
+        const decoder = document.createElement('textarea');
+        decoder.innerHTML = rawText;
+        const plainChapterText = decoder.value.trim();
         if (!plainChapterText) return null;
         if (typeof Intl.Segmenter !== 'function') {
             return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(plainChapterText)
@@ -1821,8 +1825,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             const previewOnly = index === currentChapterIndex ? chapterContent?.access === "PREVIEW" : !currentUser && chap.accessLabel === "PREVIEW";
                             const likesLabel = released && Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
                                 ? ` · ${chap.likesCount.toLocaleString()} ${chap.likesCount === 1 ? 'like' : 'likes'}` : '';
-                            const timeLabel = released && Number.isSafeInteger(chap.wordCount) && chap.wordCount > 0
-                                ? ` · ${Math.ceil(chap.wordCount / 230).toLocaleString()} min` : '';
+                            const chapterWords = readWordCount(chap.wordCount);
+                            const timeLabel = released && chapterWords !== null && chapterWords > 0
+                                ? ` · ${Math.ceil(chapterWords / 230).toLocaleString()} min` : '';
 
                             const item = {
                                 className: `reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${!released || needsSignIn ? 'reader-toc-item-locked' : ''}`,
@@ -2126,7 +2131,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </button>
                 );
             }
-            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs.class === 'mention') {
+            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && (domNode.attribs.class || '').split(/\s+/).includes('mention')) {
                 const id = domNode.attribs['data-id'];
                 const character = characters.find(c => c.id === id);
                 return (
@@ -2224,7 +2229,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const isPreview = chapterContent.access === 'PREVIEW';
-    const previewWords = isWordCount(chapterContent.previewWordCount) ? chapterContent.previewWordCount : null;
+    const previewWords = readWordCount(chapterContent.previewWordCount);
     const estimateMinutes = (count: number | null) => count === null || count === 0 ? null : Math.ceil(count / 230);
     const readingMinutes = estimateMinutes(wordCount);
     const displayedMinutes = isPreview ? estimateMinutes(previewWords) : readingMinutes;
