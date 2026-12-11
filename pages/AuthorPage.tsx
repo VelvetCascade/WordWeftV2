@@ -275,9 +275,22 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const bookStats = useMemo(() => {
         const totalViews = summarizeStoryCount(listedBooks, 'viewCount');
         const totalLikes = summarizeStoryCount(listedBooks, 'likesCount');
-        const totalChapters = listedBooks.reduce((sum, b) => sum + (b.chapters?.filter(c => c.status === 'published').length || 0), 0);
+        const totalChapters = listedBooks.reduce((sum, book) => {
+            if (!Array.isArray(book.chapters)) return sum;
+            const chapterIds = new Set<string>();
+            return sum + book.chapters.filter(chapter => {
+                if (chapter?.status !== 'published') return false;
+                const id = typeof chapter.id === 'string' ? chapter.id.trim() : '';
+                if (!id) return true;
+                if (chapterIds.has(id)) return false;
+                chapterIds.add(id);
+                return true;
+            }).length;
+        }, 0);
         const totalWords = listedBooks.reduce((sum, b) => sum + (b.chapters?.reduce((ws, c) => ws + (c.wordCount || 0), 0) || 0), 0);
         const { average: avgRating, reviews: totalReviews } = authorRating(listedBooks);
+        const partialRating = listedBooks.some(book => Number.isSafeInteger(book.reviewsCount) && book.reviewsCount > 0
+            && (!Number.isFinite(book.rating) || book.rating < 1 || book.rating > 5));
         const genres: string[] = [];
         const seenGenres = new Set<string>();
         for (const rawGenre of listedBooks.flatMap(book => Array.isArray(book.genres) ? book.genres : [])) {
@@ -285,7 +298,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             const key = genre.normalize('NFC').toLowerCase();
             if (genre && !seenGenres.has(key)) { seenGenres.add(key); genres.push(genre); }
         }
-        return { totalViews, totalLikes, totalChapters, totalWords, avgRating, totalReviews, genres };
+        return { totalViews, totalLikes, totalChapters, totalWords, avgRating, totalReviews, partialRating, genres };
     }, [listedBooks]);
 
     // --- Loading skeleton ---
@@ -552,7 +565,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookStats.totalChapters === 1 ? "Chapter" : "Chapters"} />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
-                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : 'No reviews'} label="Review-weighted rating" />
+                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : bookStats.totalReviews > 0 ? 'Rating unavailable' : 'No reviews'} label={bookStats.partialRating && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
                             <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.totalReviews} label={bookStats.totalReviews === 1 ? "Review" : "Reviews"} />
                         </div>
                     )}
