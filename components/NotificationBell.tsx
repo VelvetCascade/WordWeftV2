@@ -37,7 +37,9 @@ const NoticeTime = ({ value }: { value: string }) => {
     const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
     if (!Number.isFinite(timestamp)) return <small className="v2-notification-date-unavailable">Date unavailable</small>;
     const date = new Date(timestamp);
-    return <time dateTime={date.toISOString()}>{getTimeAgo(date)}</time>;
+    const relative = getTimeAgo(date);
+    const exact = date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+    return <time dateTime={date.toISOString()} title={exact}><span aria-hidden="true">{relative}</span><span className="sr-only">{relative}. Recorded at {exact}.</span></time>;
 };
 
 const getNotificationTarget = (notification: AppNotification): Page | null => {
@@ -79,7 +81,7 @@ const readNotificationHref = (notification: AppNotification, target: Page | null
         }
         if (notification.type === 'AUTHOR_NEW_CHAPTER') return chapter;
     }
-    if (target.name === 'book-details' && target.bookId && ['AUTHOR_NEW_STORY', 'BOOK_UPDATE', 'AUTHOR_NEW_CHAPTER'].includes(notification.type)) {
+    if (target.name === 'book-details' && target.bookId) {
         return `/book/${encodeURIComponent(target.bookId)}`;
     }
 };
@@ -114,7 +116,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const keyboardReadRow = useRef<string | null>(null);
     const keyboardRetry = useRef<HTMLButtonElement | null>(null);
     const previewHeading = useRef<HTMLHeadingElement>(null);
-    const keyboardLoad = useRef<{ trigger: HTMLButtonElement; lastId: string; previousIds: Set<string> } | null>(null);
+    const keyboardLoad = useRef<{ trigger: HTMLButtonElement; lastId: string | null; previousIds: Set<string> } | null>(null);
     useLayoutEffect(() => {
         const requested = keyboardLoad.current;
         if (!isOpen) { keyboardLoad.current = null; return; }
@@ -129,7 +131,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         }
         const rows = Array.from(panel?.querySelectorAll<HTMLElement>('[data-notice-row]') ?? []);
         const lastIndex = rows.findIndex(row => row.dataset.noticeRow === requested.lastId);
-        const firstOlder = lastIndex < 0 ? undefined : rows.slice(lastIndex + 1)
+        const firstOlder = (lastIndex < 0 ? rows : rows.slice(lastIndex + 1))
             .find(row => !requested.previousIds.has(row.dataset.noticeRow ?? ''));
         (firstOlder ?? (hasMore ? requested.trigger : panel?.querySelector<HTMLElement>('.v2-notifications-footer')))?.focus();
     }, [dialogRef, error, hasMore, isLoading, isOpen, notifications]);
@@ -163,7 +165,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setIsOpen(true); }}
             aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="notification-preview" aria-describedby={hasKnownUnread ? unreadDescriptionId : undefined}>
             <Bell size={20} aria-hidden="true" />
-            {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{unreadCountStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? '99+' : confirmedUnreadCount}</span>}
+            {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{unreadCountStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? `${(99).toLocaleString()}+` : formattedUnreadCount}</span>}
             {hasKnownUnread && <span id={unreadDescriptionId} className="sr-only">{confirmedUnreadCount ? `${formattedUnreadCount} unread ${confirmedUnreadCount === 1 ? 'notification' : 'notifications'}` : 'Unread notifications'}</span>}
         </button>
         {present && createPortal(
@@ -218,11 +220,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 {!notification.read && <span className="v2-notification-unread" aria-hidden="true" />}
                             </Row>;
                         })}
-                        {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
-                        {hasMore && notifications.length > 0 && !error && <button type="button" className="v2-notifications-load focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
+                        {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : hasMore ? 'No notifications in this batch.' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : hasMore ? 'Older activity is still available.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
+                        {hasMore && (notifications.length > 0 || !isLoading) && !error && <button type="button" className="v2-notifications-load focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
                             if (isLoading) return;
                             const last = notifications[notifications.length - 1];
-                            keyboardLoad.current = event.detail === 0 ? { trigger: event.currentTarget, lastId: last.id, previousIds: new Set(notifications.map(item => item.id)) } : null;
+                            keyboardLoad.current = event.detail === 0 ? { trigger: event.currentTarget, lastId: last?.id ?? null, previousIds: new Set(notifications.map(item => item.id)) } : null;
                             onLoadMore();
                         }}>{isLoading ? 'Loading…' : 'Load earlier notifications'}</button>}
                     </div>
