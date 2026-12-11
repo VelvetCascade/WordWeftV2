@@ -31,8 +31,10 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
         {scrollable && <p id={hintId} className="reader-table-scroll-hint">Scroll sideways to see the rest of the code.</p>}
         {(scrollable || wrapped) && <button type="button" aria-pressed={wrapped} aria-controls={blockId}
             className="inline-flex min-h-11 items-center rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
-            onClick={event => { event.stopPropagation(); setWrapped(value => !value); }}>Wrap long code lines</button>}
-        <pre {...props} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex} aria-describedby={describedBy}
+            onClick={event => { event.stopPropagation(); setWrapped(value => !value); }}>
+            {wrapped && <span className="mr-1 font-bold" aria-hidden="true">✓</span>}Wrap long code lines
+        </button>}
+        <pre {...props} dir={props.dir ?? 'ltr'} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex} aria-describedby={describedBy}
             style={wrapped ? { ...style, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } : style}
             className={`${className || ''}${scrollable ? ' focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--reader-accent)]' : ''}`}>
             {children}
