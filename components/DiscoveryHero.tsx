@@ -111,12 +111,12 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
           <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong>{book.title}</strong><span>{book.author?.name}</span></span></div>
         </a>) : isLoading ? <div className="v2-hero-cover-skeletons" aria-label="Loading featured books">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} aria-hidden="true" />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{loadError && onRetry && <button type="button" onClick={onRetry} aria-label="Reload featured books"><RefreshCw size={14} />Try again</button>}</div>}
       </div>
-      {!isLoading && available.length > 1 && (reducedMotion || rotationPaused) && (
+      {!isLoading && available.length > 1 && (
         <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1">
           {available.map(group => (
             <button key={group} type="button" aria-pressed={activeGroup === group}
               className={`min-h-11 px-2 text-xs capitalize underline-offset-4 ${activeGroup === group ? 'font-semibold underline text-[var(--ww-brand)]' : 'text-[var(--ww-muted)] hover:underline'}`}
-              onClick={() => { setPendingGroup(null); setEntering(false); setActiveGroup(group); }}>
+              onClick={() => { setRotationPaused(true); setPendingGroup(null); setEntering(false); setActiveGroup(group); }}>
               {group}
             </button>
           ))}
