@@ -44,6 +44,7 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
         )}
         {!collection.loading && !collection.loadError && collection.data.length === 0 && <p className="ww-bible-help">No story details here yet. Public details appear when the writer adds them. Chapter reveals appear after you finish the relevant chapter.</p>}
         {!collection.loading && !collection.loadError && collection.data.length > 0 && <p role="status" className="ww-bible-help">{collection.data.length.toLocaleString()} {collection.data.length === 1 ? "story detail" : "story details"} available</p>}
+        {cast.loading && <p role="status" className="ww-planning-load">Loading linked characters…</p>}
         {cast.loadError && <PlanningLoadState loading={false} error={cast.loadError} retry={cast.retry} label="character links" />}
         <StoryBibleEntries entries={collection.data} characters={cast.data} chapters={chapters} />
     </section>;
