@@ -61,7 +61,10 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const copyReceiptTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copyReceiptTimer.current), []);
   const href = `#/community/post/${encodeURIComponent(post.id)}`;
-  const own = post.author.id === user?.id;
+  const own = !!user?.id && post.author?.id === user.id;
+  const authorName = typeof post.author?.name === 'string' && post.author.name.trim() ? post.author.name.trim() : '';
+  const postTitle = typeof post.title === 'string' ? post.title.trim() : '';
+  const readableBody = typeof post.body === 'string' ? post.body : post.body == null ? '' : 'Post text unavailable.';
   const showResults = !!post.votedOptionId || post.canEdit;
   const hidden = post.contentWarnings.length > 0 && !revealed;
   const postLikeCountId = React.useId();
@@ -145,7 +148,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
     setManualShareUrl('');
     try {
-      if (navigator.share) await navigator.share({ title: post.title || `Conversation by ${post.author.name}`, url });
+      if (navigator.share) await navigator.share({ title: postTitle || (authorName ? `Conversation by ${authorName}` : 'Community discussion'), url });
       else {
         await navigator.clipboard.writeText(url);
         setShared(true);
@@ -188,7 +191,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const attachedStoryTitle = typeof post.attachment?.title === "string" && post.attachment.title.trim() ? post.attachment.title.trim() : "Untitled story";
   const postActionTitleId = React.useId();
   const warningSummaryId = React.useId();
-  const visiblePostTitleId = showContent && !hidden && post.title?.trim() ? postActionTitleId : undefined;
+  const visiblePostTitleId = showContent && !hidden && postTitle ? postActionTitleId : undefined;
   const circle = post.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
   const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
@@ -216,17 +219,17 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       {!active && <p className="community-moderation-preview">Removed post · visible to moderators only</p>}
       {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{post.contentWarnings.map((warning, i) => <li key={i}>{WARNING_LABELS[warning] || 'Content note unavailable'}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
         {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle min-h-11" aria-describedby={visiblePostTitleId} ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content</button>}
-        {!detail && !post.title?.trim() && post.type === 'UPDATE' && <h2 className="community-post-title"><a href={href}>Community update</a></h2>}
-        {detail && !post.title?.trim() && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
-          ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : post.attachment?.title?.trim() ? <>Recommendation: <bdi dir="auto">{post.attachment.title.trim()}</bdi></> : "Reading recommendation"}</h1>
-          : post.title && (detail ? <h1 id={visiblePostTitleId} dir="auto" className="community-post-title">{post.title}</h1> : <h2 id={visiblePostTitleId} dir="auto" className="community-post-title"><a href={href}>{post.title}</a></h2>)}
-        <p className="community-post-body [unicode-bidi:plaintext]">{post.body}</p>
+        {!detail && !postTitle && post.type === 'UPDATE' && <h2 className="community-post-title"><a href={href}>Community update</a></h2>}
+        {detail && !postTitle && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
+          ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : typeof post.attachment?.title === 'string' && post.attachment.title.trim() ? <>Recommendation: <bdi dir="auto">{post.attachment.title.trim()}</bdi></> : "Reading recommendation"}</h1>
+          : postTitle && (detail ? <h1 id={visiblePostTitleId} dir="auto" className="community-post-title">{postTitle}</h1> : <h2 id={visiblePostTitleId} dir="auto" className="community-post-title"><a href={href}>{postTitle}</a></h2>)}
+        <p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{readableBody}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
         {post.attachment && <a className="community-book-attachment" href={post.attachment.chapterId && !attachedChapterUnavailable ? chapterPath(post.attachment.bookId, post.attachment.chapterId) : bookPath(post.attachment.bookId)}>
           <ResilientImage src={post.attachment.coverUrl} alt="" fallbackLabel={attachedStoryTitle} variant="cover" className="community-book-placeholder" />
           <span><small>{post.type === 'RELEASE' ? 'New release' : post.type === 'RECOMMENDATION' ? 'Recommended reading' : attachedChapterLabel ? 'Chapter conversation' : 'On the bookshelf'} · {(['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(post.attachment.ageRating ?? '') ? releaseRatingLabel(post.attachment.ageRating!) : 'Rating unavailable')}</small><strong><bdi dir="auto">{attachedStoryTitle}</bdi></strong><span>{attachedChapterUnavailable ? 'Attached chapter unavailable · Open story' : attachedChapterLabel || (typeof post.attachment.authorName === "string" && post.attachment.authorName.trim() ? <>by <bdi dir="auto">{post.attachment.authorName.trim()}</bdi></> : "Author unavailable")}</span></span><ArrowUpRight size={18} aria-hidden="true" />
         </a>}
-        {post.type === 'POLL' && <div className="community-poll" role="group" aria-label={post.title || 'Community poll'}>{incompletePollOptions && <p role="status" className="community-muted">Some poll options couldn’t be shown.</p>}{readablePollOptions.map(option => {
+        {post.type === 'POLL' && <div className="community-poll" role="group" aria-label={postTitle || 'Community poll'}>{incompletePollOptions && <p role="status" className="community-muted">Some poll options couldn’t be shown.</p>}{readablePollOptions.map(option => {
           const optionCount = isPollCount(option.voteCount) ? option.voteCount : null;
           const total = isPollCount(post.voteCount) ? post.voteCount : null;
           const percentage = optionCount !== null && total !== null && optionCount <= total
@@ -271,7 +274,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     </div>}
     {error && !action && <p className="community-error" role="alert">{error}</p>}
     {editing && circle && <CommunityComposer circles={[circle]} editing={post} onClose={() => setEditing(false)} onSaved={updated => onUpdate(updated)} />}
-    <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={post.title || `Post by ${post.author.name}`} />
+    <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={postTitle || (authorName ? `Post by ${authorName}` : 'Community post')} />
     {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea required={action === 'REMOVE'} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
   </article>;
 };
