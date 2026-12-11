@@ -42,7 +42,7 @@ const FILTER_TABS = [
 
 // Match width variants while keeping meaningful accents outside Latin lettering.
 const normalizeNotificationSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase().normalize('NFD')
-    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 const restoreNotificationView = (userId: string | undefined) => {
     const saved = userId ? readHistoryState().wordWeftNotificationView : null;
