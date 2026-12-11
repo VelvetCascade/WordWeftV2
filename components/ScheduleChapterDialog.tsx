@@ -69,6 +69,10 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     const currentRelease = isRescheduling && initialScheduledAt ? new Date(initialScheduledAt) : null;
     const unchangedReleaseTime = !!currentRelease && Number.isFinite(currentRelease.getTime()) && localValue === toLocalInput(initialScheduledAt);
     const repeatedOffset = unchangedReleaseTime ? null : repeatedLocalTimeOffset(localValue);
+    const selectedInstant = localValue ? new Date(localValue) : null;
+    const selectedTime = selectedInstant && Number.isFinite(selectedInstant.getTime()) && localScheduleInputValue(selectedInstant) === localValue.slice(0, 16)
+        ? { label: new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' }).format(selectedInstant), iso: selectedInstant.toISOString() }
+        : null;
     const currentReleaseLabel = currentRelease && !Number.isNaN(currentRelease.getTime())
         ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(currentRelease)
         : '';
@@ -107,8 +111,8 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <span className="ww-schedule-eyebrow">Release planning</span>
                 <h2 id="schedule-title">{isRescheduling ? 'Reschedule' : 'Schedule'} <bdi dir="auto">{chapterTitle.trim() || 'this chapter'}</bdi></h2>
                 <p>{isRescheduling ? 'Saving a new time replaces the current schedule. Followers will be notified once when the chapter publishes.' : 'WordWeft will publish it automatically and notify your followers once.'}</p>
-                {currentReleaseLabel && <p className="ww-current-schedule"><strong>Current release time:</strong> {currentReleaseLabel} ({browserTimezoneLabel()})</p>}
-                {releaseSummary && <section className="ww-schedule-summary" aria-label="Scheduled release summary"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{releaseSummary.bookTitle}</bdi></strong><span>Chapter {releaseSummary.chapterNumber.toLocaleString()} · {releaseSummary.wordCount.toLocaleString()} {releaseSummary.wordCount === 1 ? "word" : "words"}</span><span>Content warnings: {releaseSummary.contentWarnings.join(', ') || 'None'}</span>{releaseSummary.authorNote && <span className="whitespace-pre-line [overflow-wrap:anywhere]">Reader-visible author note: <bdi dir="auto">{releaseSummary.authorNote}</bdi></span>}<small>This chapter becomes public at the release time. Saved edits are included until it publishes. Later private chapters stay private.</small>{releaseSummary.blockedReason && <div><p role="alert">{releaseSummary.blockedReason}</p>{releaseSummary.blockedAction && <button type="button" className="ww-studio-text-link" disabled={isSubmitting} onClick={releaseSummary.blockedAction.onClick}>{releaseSummary.blockedAction.label}</button>}</div>}</section>}
+                {currentReleaseLabel && <p className="ww-current-schedule"><strong>Current release time:</strong> <time dateTime={currentRelease!.toISOString()}>{currentReleaseLabel}</time> ({browserTimezoneLabel()})</p>}
+                {releaseSummary && <section className="ww-schedule-summary" aria-label="Scheduled release summary"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{releaseSummary.bookTitle}</bdi></strong><span>Chapter {releaseSummary.chapterNumber.toLocaleString()} · {releaseSummary.wordCount.toLocaleString()} {releaseSummary.wordCount === 1 ? "word" : "words"}</span>{releaseSummary.contentWarnings.length > 0 ? <div><strong>Content warnings</strong><ul aria-label="Content warnings" className="mt-1 list-disc space-y-1 pl-4">{releaseSummary.contentWarnings.map((warning, index) => <li key={index} dir="auto" className="text-start [overflow-wrap:anywhere]">{warning}</li>)}</ul></div> : <span>Content warnings: None</span>}{releaseSummary.authorNote && <span className="whitespace-pre-line [overflow-wrap:anywhere]">Reader-visible author note: <bdi dir="auto">{releaseSummary.authorNote}</bdi></span>}<small>This chapter becomes public at the release time. Saved edits are included until it publishes. Later private chapters stay private.</small>{releaseSummary.blockedReason && <div><p role="alert">{releaseSummary.blockedReason}</p>{releaseSummary.blockedAction && <button type="button" className="ww-studio-text-link" disabled={isSubmitting} onClick={releaseSummary.blockedAction.onClick}>{releaseSummary.blockedAction.label}</button>}</div>}</section>}
 
                 <label htmlFor="chapter-release-time">{isRescheduling ? 'New release date and time' : 'Release date and time'}</label>
                 <input
@@ -117,7 +121,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     aria-invalid={!!timeError || undefined}
                     type="datetime-local"
                     value={localValue}
-                    aria-describedby={`chapter-release-zone${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : ''}`}
+                    aria-describedby={`chapter-release-zone${selectedTime ? ' chapter-release-selected' : ''}${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : ''}`}
                     onChange={event => {
                         const next = event.currentTarget.value;
                         if (next !== localValue) {
@@ -132,6 +136,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     autoFocus
                 />
                 <small id="chapter-release-zone">Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
+                {selectedTime && <p id="chapter-release-selected" className="text-sm">Selected local time: <time dateTime={selectedTime.iso}>{selectedTime.label}</time></p>}
                 {repeatedOffset && <small id="chapter-release-repeated-time" role="status">This time occurs twice when the clocks go back. WordWeft uses the first occurrence ({repeatedOffset}).</small>}
                 {unchangedReleaseTime && <small id="chapter-release-unchanged">Choose a different date or time to update this schedule.</small>}
                 {timeError && <div id="chapter-release-time-error" className="ww-schedule-error" role="alert">{timeError}</div>}
