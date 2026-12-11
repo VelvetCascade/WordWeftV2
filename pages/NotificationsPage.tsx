@@ -197,15 +197,16 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         }
     };
 
-    // Search the same actor and message sentence shown in the notification.
-    const normalizedSearch = normalizeNotificationSearch(searchQuery.trim());
+    // Search only the actor, message and story title shown in each notification.
+    const normalizedSearch = normalizeNotificationSearch(searchQuery).trim();
+    const searchTerms = normalizedSearch.split(/\s+/u).filter(Boolean);
     const filtered = notifications.filter(n => {
         const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? !n.read : getTypeCategory(n.type) === activeFilter);
-        if (!matchesFilter || !normalizedSearch) return matchesFilter;
+        if (!matchesFilter || !searchTerms.length) return matchesFilter;
         const { actor, message } = notificationCopy(n);
-        const visibleText = [actor, message].filter(Boolean).join(' ');
-        return normalizeNotificationSearch(visibleText).includes(normalizedSearch)
-            || (typeof n.metadata?.bookTitle === 'string' && normalizeNotificationSearch(n.metadata.bookTitle).includes(normalizedSearch));
+        const bookTitle = typeof n.metadata?.bookTitle === 'string' ? n.metadata.bookTitle : '';
+        const fields = [actor, message, bookTitle].map(normalizeNotificationSearch);
+        return searchTerms.every(term => fields.some(field => field.includes(term)));
     });
 
     useEffect(() => {
