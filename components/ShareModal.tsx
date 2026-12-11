@@ -1,4 +1,5 @@
 import { useDialog } from '../hooks/useDialog';
+import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ResilientImage } from './ResilientImage';
 import type { Book } from '../types';
@@ -670,6 +671,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const copyAttempt = useRef(0);
     const pageLinkInput = useRef<HTMLInputElement>(null);
     const [nativeShareError, setNativeShareError] = useState('');
+    const [nativeSharePending, setNativeSharePending] = useState(false);
+    const nativeShareActive = useRef(false);
+    const nativeShareAttempt = useRef(0);
     const [activeTab, setActiveTab] = useState<'quick' | 'story' | 'quote'>(initialTab);
     const [posterTheme, setPosterTheme] = useState<PosterTheme>('midnight');
     const [isGenerating, setIsGenerating] = useState(false);
@@ -721,10 +725,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             setQuoteCardTruncated(false);
             setIsGenerating(false);
             setNativeShareError('');
+            setNativeSharePending(false);
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
-        return () => { copyAttempt.current += 1; imageExportAttempt.current += 1; };
+        return () => { copyAttempt.current += 1; imageExportAttempt.current += 1; nativeShareAttempt.current += 1; nativeShareActive.current = false; };
     }, [isOpen, initialTab, quickShareOnly, publicUrl]);
 
     // Draw poster/quote card whenever relevant state changes
@@ -788,14 +793,21 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     };
 
     const handleNativeShare = async () => {
-        if (navigator.share) {
-            setNativeShareError('');
-            try {
-                await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
-            } catch (error) {
-                if ((error as { name?: string } | null)?.name !== 'AbortError') {
-                    setNativeShareError('Couldn’t open your device’s share menu. You can still copy the page link below.');
-                }
+        if (!navigator.share || nativeShareActive.current) return;
+        const attempt = ++nativeShareAttempt.current;
+        nativeShareActive.current = true;
+        setNativeSharePending(true);
+        setNativeShareError('');
+        try {
+            await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
+        } catch (error) {
+            if (attempt === nativeShareAttempt.current && (error as { name?: string } | null)?.name !== 'AbortError') {
+                setNativeShareError('Couldn’t open your device’s share menu. You can still copy the page link below.');
+            }
+        } finally {
+            if (attempt === nativeShareAttempt.current) {
+                nativeShareActive.current = false;
+                setNativeSharePending(false);
             }
         }
     };
@@ -858,15 +870,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             ...(quoteText ? [{ key: 'quote' as const, label: 'Quote Card' }] : []),
           ];
 
-    return (
+    return createPortal(
         <div
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300"
-            ref={dialogRef} tabIndex={-1} role="dialog"
-            aria-modal="true"
-            aria-label={`Share ${book.title}`}
             onClick={onClose}
         >
             <div
+                ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${book.title}`}
                 className={`ww-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all ${activeTab === 'story' ? 'ww-share-dialog-poster' : ''}`}
                 onClick={(e) => e.stopPropagation()}
             >
@@ -930,11 +940,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             {/* Native Share (mobile) */}
                             {typeof navigator !== 'undefined' && navigator.share && (
                                 <button
-                                    onClick={handleNativeShare}
+                                    onClick={handleNativeShare} aria-busy={nativeSharePending || undefined} aria-disabled={nativeSharePending || undefined}
                                     className="w-full py-3.5 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-md flex items-center justify-center gap-2"
                                 >
                                     <ShareIcon className="w-5 h-5" />
-                                    Share via...
+                                    {nativeSharePending ? 'Opening share options…' : 'Share via…'}
                                 </button>
                             )}
                             {nativeShareError && <p role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
@@ -980,7 +990,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                     </button>
                                 </div>
-                                <span className="sr-only" role="status">{copied ? `${linkLabel} copied` : ''}</span>
+                                <span className={copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copied ? `${linkLabel} copied` : ''}</span>
                                 {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>
@@ -1086,6 +1096,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                     )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
