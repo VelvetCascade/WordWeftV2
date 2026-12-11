@@ -19,13 +19,13 @@ const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorEl
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
     <section id={`privacy-${number}`} className="wv-policy-section">
         <h2 id={`privacy-${number}-heading`} tabIndex={-1} className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
-            <span className="text-accent font-extrabold text-2xl">{number}.</span>
+            <span className="text-accent font-extrabold text-2xl">{Number(number).toLocaleString()}.</span>
             {title}
         </h2>
         <div className="text-text-body dark:text-dark-text-body leading-relaxed space-y-3 pl-1">
             {children}
         </div>
-        <a href="#privacy-contents" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline" onClick={event => {
+        <a href="#privacy-contents" aria-label={`Back to contents from ${title}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline" onClick={event => {
             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
             const contents = document.getElementById('privacy-contents');
             const mobileMenu = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
@@ -99,8 +99,13 @@ export const PrivacyPage: React.FC = () => {
             {/* Content */}
             <main className="wv-support-shell wv-legal-layout">
                 <aside id="privacy-contents" className="wv-policy-nav scroll-mt-32">
-                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page <span className="font-normal">({(policySections.length).toLocaleString()} sections)</span></summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{number}. {title}</a></li>)}</ol></nav></details>
+                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
+                    <details className="wv-policy-mobile" onKeyDown={event => {
+                        if (event.key !== "Escape" || !event.currentTarget.open) return;
+                        event.preventDefault();
+                        event.currentTarget.open = false;
+                        event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+                    }}><summary>On this page <span className="font-normal">({(policySections.length).toLocaleString()} sections)</span></summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 
