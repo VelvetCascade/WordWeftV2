@@ -33,8 +33,9 @@ async function loadSearchPage(query: string, scope: SearchTab, page: number): Pr
     const data = await api.searchFull(query, scope, page, 12);
     const usable = (section: unknown): section is { items: unknown[] } =>
         !!section && typeof section === 'object' && 'items' in section && Array.isArray(section.items);
-    const books = usable(data?.books) && !(data.books?.incompleteItems && !data.books.items.length) ? data.books : undefined;
-    const authors = usable(data?.authors) && !(data.authors?.incompleteItems && !data.authors.items.length) ? data.authors : undefined;
+    const matchesAllPage = (section: { page: number }) => scope !== 'all' || !Number.isSafeInteger(section.page) || section.page === page;
+    const books = usable(data?.books) && matchesAllPage(data.books) && !(data.books?.incompleteItems && !data.books.items.length) ? data.books : undefined;
+    const authors = usable(data?.authors) && matchesAllPage(data.authors) && !(data.authors?.incompleteItems && !data.authors.items.length) ? data.authors : undefined;
     if (scope === 'books' ? !books : scope === 'authors' ? !authors : (!books && !authors)) {
         throw new Error('The search response couldn’t be read. Please try again.');
     }
@@ -97,11 +98,18 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         let active = true;
         api.getGenresRanked().then(value => {
             if (!active || !Array.isArray(value)) return;
-            setGenres(value.flatMap(item => {
-                if (!item || typeof item.name !== 'string' || !item.name.trim() || !Number.isSafeInteger(item.bookCount) || item.bookCount <= 0) return [];
+            const available = new Map<string, AvailableGenre>();
+            for (const item of value) {
+                if (!item || typeof item.name !== 'string' || !item.name.trim() || !Number.isSafeInteger(item.bookCount) || item.bookCount <= 0) continue;
+                const name = item.name.trim().normalize('NFC');
+                const key = name.toLocaleLowerCase();
                 const readCount = Number.isSafeInteger(item.readCount) && item.readCount >= 0 ? item.readCount : 0;
-                return [{ name: item.name, bookCount: item.bookCount, readCount }];
-            }));
+                const prior = available.get(key);
+                if (!prior || item.bookCount > prior.bookCount || (item.bookCount === prior.bookCount && readCount > prior.readCount)) {
+                    available.set(key, { name: prior?.name ?? name, bookCount: item.bookCount, readCount });
+                }
+            }
+            setGenres([...available.values()]);
         }).catch(() => {});
         return () => { active = false; };
     }, []);
@@ -153,7 +161,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 ...(data.authors ? { authors: verifiedTotal(data.authors.total, visibleAuthorCount) } : {}),
             }));
             if (page === 0) {
-                setResults(data);
+                if (keepReadable && data.unavailable) {
+                    const earlier = displayedResults.current;
+                    setResults({
+                        ...data,
+                        ...(data.unavailable === 'books' && earlier.books ? { books: { ...earlier.books, incompleteItems: true } } : {}),
+                        ...(data.unavailable === 'authors' && earlier.authors ? { authors: { ...earlier.authors, incompleteItems: true } } : {}),
+                    });
+                } else setResults(data);
             } else {
                 const nextPage = tab === 'books' ? data.books : tab === 'authors' ? data.authors : undefined;
                 const priorItems = tab === 'books' ? displayedResults.current.books?.items : displayedResults.current.authors?.items;
@@ -301,6 +316,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const emptyResults = activeTab === 'books' ? bookResults.length === 0
         : activeTab === 'authors' ? authorResults.length === 0
             : bookResults.length === 0 && authorResults.length === 0;
+    const unconfirmedEmpty = emptyResults && ((activeTab !== 'authors' && totalBooks > 0) || (activeTab !== 'books' && totalAuthors > 0));
     const submittedTerm = query.trim();
     const draftTerm = inputValue.trim();
     const draftIsTooShort = Boolean(draftTerm) && !meetsMinimumSearchLength(draftTerm);
@@ -432,7 +448,19 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 {!meetsMinimumSearchLength(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
                 {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable} is no longer in these results. Your search is still here.</p>}
                 {/* Tabs */}
-                <div className="search-results-tabs" role="group" aria-label="Search result types">
+                <div className="search-results-tabs" role="group" aria-label="Search result types" onKeyDown={event => {
+                    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+                        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !(event.target instanceof HTMLButtonElement)) return;
+                    const controls = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-search-tab]')];
+                    const index = controls.indexOf(event.target);
+                    if (index < 0 || controls.length < 2) return;
+                    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+                    const step = event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? controls.length - 1 : step ? (index + controls.length + step) % controls.length : -1;
+                    if (next < 0) return;
+                    event.preventDefault();
+                    controls[next].focus();
+                }}>
                     {tabs.map((tab) => (
                         <button
                             key={tab.key}
@@ -453,13 +481,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 <p className="sr-only" role="status" aria-atomic="true">
                     {!isLoading && !searchError && emptyResults && meetsMinimumSearchLength(query)
                         && (activeTab === 'books' ? results.books : activeTab === 'authors' ? results.authors : results.books || results.authors)
-                        ? <>No {emptyLabel} found for <bdi dir="auto">{query}</bdi>.</> : null}
+                        ? unconfirmedEmpty ? <>The matches for <bdi dir="auto">{query}</bdi> couldn’t be loaded.</>
+                            : <>No {emptyLabel} found for <bdi dir="auto">{query}</bdi>.</> : null}
                 </p>
                 {/* Results */}
                 {searchError && loadingPage === 0 && !inlineRetry ? (
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
-                        <p id="search-first-page-error" className="text-text-body dark:text-dark-text-body">{searchError}</p>
+                        <p id="search-first-page-error" dir="auto" className="text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{searchError}</p>
                         <button type="button" ref={searchRetryButton} aria-describedby="search-first-page-error" className="search-results-load-more-btn mt-5" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                 searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
@@ -475,7 +504,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 ) : (
                     <>
                         {activeTab === 'all' && results.unavailable && <div className="wv-hint mb-4">
-                            <p role="status">{results.unavailable === 'books' ? 'Book results are temporarily unavailable.' : 'User results are temporarily unavailable.'}</p>
+                            <p role="status">{results.unavailable === 'books'
+                                ? results.books ? 'Latest book results couldn’t load. Earlier book results are still here.' : 'Book results are temporarily unavailable.'
+                                : results.authors ? 'Latest user results couldn’t load. Earlier user results are still here.' : 'User results are temporarily unavailable.'}</p>
                             <button type="button" className="min-h-11 font-semibold underline underline-offset-4" onClick={event => {
                                 if (results.unavailable) openPreviewScope(results.unavailable, event);
                             }}>{results.unavailable === 'books' ? 'Try Books search' : 'Try Users search'}</button>
@@ -540,11 +571,17 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     <path d="m21 21-4.35-4.35" />
                                     <path d="M8 11h6" />
                                 </svg>
-                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">No {emptyLabel} found</h3>
+                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">{unconfirmedEmpty ? 'Search matches couldn’t be loaded' : `No ${emptyLabel} found`}</h3>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
-                                    {emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.
+                                    {unconfirmedEmpty ? <>WordWeft reported matches for <strong><bdi dir="auto">“{query}”</bdi></strong> but didn’t receive the results. Try loading them again.</>
+                                        : <>{emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.</>}
                                 </p>
-                                <div className="ww-search-recovery"><button type="button" className="ww-recovery-action" onClick={() => {
+                                <div className="ww-search-recovery">{unconfirmedEmpty && <button type="button" className="ww-recovery-action" onClick={event => {
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                        searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
+                                    }
+                                    void fetchResults(query, activeTab, 0);
+                                }}>Retry search results</button>}<button type="button" className="ww-recovery-action" onClick={() => {
                                     resultsSearchInput.current?.focus();
                                     resultsSearchInput.current?.select();
                                 }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search <bdi dir="auto">“{word}”</bdi></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}><span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="auto">{genre.name}</bdi> · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</span></a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
@@ -713,7 +750,9 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
 // ─── Author Result Card ───────────────────────────────────────
 
 function authorSearchExcerpt(author: SearchAuthorResult, query: string): string {
-    const bio = typeof author.bio === 'string' ? author.bio : '';
+    const rawBio = typeof author.bio === 'string' ? author.bio : '';
+    const bio = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawBio)
+        ? plainText(rawBio.replace(/<\/?(?:strong|em|b|i|u|span|a|mark|small|s|code)\b[^>]*>/giu, '')) : rawBio;
     const fallback = readerPassageExcerpt(bio, 100);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
@@ -727,9 +766,13 @@ function authorSearchExcerpt(author: SearchAuthorResult, query: string): string 
 }
 
 const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; query: string }> = ({ author, index, query }) => {
-    const genres = Array.isArray(author.favoriteGenres)
-        ? [...new Set(author.favoriteGenres.flatMap(genre => typeof genre === 'string' && genre.trim() ? [genre.trim()] : []))]
-        : [];
+    const genres = new Map<string, string>();
+    if (Array.isArray(author.favoriteGenres)) for (const value of author.favoriteGenres) {
+        if (typeof value !== 'string' || !value.trim()) continue;
+        const genre = value.trim().normalize('NFC');
+        const key = genre.toLocaleLowerCase();
+        if (!genres.has(key)) genres.set(key, genre);
+    }
     return <a
         href={`/author/${encodeURIComponent(author.id)}`}
         data-search-author-result={author.id}
@@ -756,9 +799,9 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
                 {Number.isSafeInteger(author.followersCount) && author.followersCount >= 0
                     ? <span className="search-author-card-followers">{countLabel(author.followersCount, 'follower')}</span>
                     : <span className="search-author-card-followers">Follower count unavailable</span>}
-                {genres.length > 0 && (
+                {genres.size > 0 && (
                     <span className="search-author-card-genres">
-                        {genres.slice(0, 2).map((genre, index) => <React.Fragment key={index}>{index > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
+                        {[...genres.values()].slice(0, 2).map((genre, index) => <React.Fragment key={index}>{index > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
                     </span>
                 )}
             </div>
