@@ -24,6 +24,7 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
                 if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                     e.preventDefault();
                     e.stopPropagation();
