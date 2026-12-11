@@ -608,7 +608,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                                 event.preventDefault();
                                                 navigatePath(event.currentTarget.getAttribute('href')!);
                                             }}
-                                            className="px-4 py-2 bg-accent/8 dark:bg-accent/15 text-accent font-sans font-semibold text-sm rounded-xl border border-accent/15 dark:border-accent/25"
+                                            className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] px-4 py-2 bg-accent/8 dark:bg-accent/15 text-accent font-sans font-semibold text-sm rounded-xl border border-accent/15 dark:border-accent/25"
                                         >
                                             {g}
                                         </a>
