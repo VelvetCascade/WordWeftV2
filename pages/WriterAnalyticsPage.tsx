@@ -87,7 +87,7 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
     }, []);
     return <>
         {hasOverflow && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p id="ww-funnel-scroll-hint" className="text-xs text-text-body dark:text-dark-text-body">Scroll sideways to see more columns.</p>
+            <p id="ww-funnel-scroll-hint" className="text-xs text-text-body dark:text-dark-text-body" role="status">{atLastColumns ? "Showing the last columns. Scroll back for earlier statistics." : "Scroll sideways to see more columns."}</p>
             <button type="button" aria-controls="ww-funnel-scroll-region" className="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-dark-border" onClick={() => {
                 const element = region.current;
                 if (!element) return;
@@ -123,6 +123,24 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const [error, setError] = useState('');
     const [unavailableStoryId, setUnavailableStoryId] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
+    const [showDailyData, setShowDailyData] = useState(() => {
+        const saved = readHistoryState().wordWeftAnalyticsDailyData;
+        return saved?.path === routePath() && saved.open === true;
+    });
+    const dailyTable = React.useRef<HTMLDivElement>(null);
+    const [dailyTableClips, setDailyTableClips] = useState(false);
+    useEffect(() => {
+        const table = dailyTable.current;
+        if (!showDailyData || !table) { setDailyTableClips(false); return; }
+        const measure = () => setDailyTableClips(table.scrollWidth > table.clientWidth + 1);
+        measure();
+        const watcher = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+        watcher?.observe(table);
+        const content = table.querySelector('table');
+        if (content) watcher?.observe(content);
+        window.addEventListener('resize', measure);
+        return () => { watcher?.disconnect(); window.removeEventListener('resize', measure); };
+    }, [showDailyData, analytics]);
     const storyPicker = React.useRef<HTMLSelectElement>(null);
     useEffect(() => {
         if (isLoading || readHistoryState().wordWeftAnalyticsFocusPicker !== true) return;
@@ -211,13 +229,18 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return () => { active = false; };
     }, [selectedBookId, refreshKey]);
 
-    const trendAvailable = Array.isArray(analytics.dailyTrend) && analytics.dailyTrend.every(point => {
+    const trendRecords = Array.isArray(analytics.dailyTrend) ? analytics.dailyTrend : null;
+    const confirmedDays = trendRecords?.filter(point => {
         if (!point || typeof point.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(point.date)) return false;
         const day = new Date(`${point.date}T00:00:00Z`);
         return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === point.date
             && isAnalyticsCount(point.readers) && isAnalyticsCount(point.views);
-    });
-    const trend = useMemo(() => trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [], [analytics.dailyTrend, trendAvailable]);
+    }) ?? [];
+    const trendPartial = trendRecords !== null && confirmedDays.length > 0 && confirmedDays.length < trendRecords.length;
+    const trendAvailable = trendRecords !== null && (trendRecords.length === 0 || confirmedDays.length > 0);
+    const trend = trendPartial
+        ? [...new Map(confirmedDays.map(day => [day.date, day])).values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-14)
+        : trendAvailable ? normalizeDailyTrend(analytics.dailyTrend, 14) : [];
     const trendSpansYears = trend[0]?.date.slice(0, 4) !== trend[trend.length - 1]?.date.slice(0, 4);
     const trendYearRange = trendSpansYears && trend.length > 0
         ? [trend[0].date, trend[trend.length - 1].date]
@@ -390,10 +413,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     <section className="ww-analytics-panel ww-trend-panel">
                         <div className="ww-analytics-panel-head">
                             <div><span>Last 14 days · UTC</span><h2>Reader momentum</h2>{trendYearRange && <p className="text-sm">{trendYearRange} · UTC</p>}</div>
-                            {trendAvailable && <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>}
+                            {trendAvailable && !trendPartial && <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>}
                         </div>
                         {trendAvailable ? <>
-                        <div className="ww-trend-chart-frame">
+                        {trendPartial ? <p className="ww-analytics-honest-empty" role="status">Some days are unavailable. The table only shows days with confirmed counts.</p> : <div className="ww-trend-chart-frame">
                         <div className="ww-trend-axis" aria-hidden="true">{[axisMax, axisMax * .75, axisMax * .5, axisMax * .25, 0].map(value => <span key={value} title={value.toLocaleString()}>{value >= 10_000 ? compactChartAxisTick.format(value) : value.toLocaleString()}</span>)}</div>
                         <div className="ww-trend-chart" role="img" aria-label={`Last fourteen days (UTC): ${formatCountLabel(trendViewCount, 'chapter view')}.`} aria-describedby="ww-trend-data-help">
                             {trend.map((point, index) => {
@@ -411,11 +434,16 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                 );
                             })}
                         </div>
-                        </div>
+                        </div>}
                         <p id="ww-trend-data-help" className="mt-3 text-sm">Open View daily data for exact counts and chapter releases.</p>
-                        <details className="ww-trend-data">
-                            <summary>View daily data · {trendViewsLabel} in this period</summary>
-                            <div role="region" aria-label="Daily reader activity" tabIndex={0} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                        <details className="ww-trend-data" open={showDailyData} onToggle={event => {
+                            const open = event.currentTarget.open;
+                            setShowDailyData(open);
+                            if (window.location.pathname === '/write/analytics') updateHistoryState({ wordWeftAnalyticsDailyData: { path: routePath(), open } });
+                        }}>
+                            <summary>View daily data · {trendViewsLabel} {trendPartial ? "in available days" : "in this period"}</summary>
+                            {dailyTableClips && <p id="ww-daily-scroll-hint" className="mt-2 text-sm">Scroll sideways to see chapter releases.</p>}
+                            <div ref={dailyTable} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={0} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
                                 <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
@@ -431,7 +459,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             </table>
                             </div>
                         </details>
-                        {!trend.some(point => point.readers > 0 || point.views > 0) && (
+                        {!trendPartial && !trend.some(point => point.readers > 0 || point.views > 0) && (
                             <p className="ww-analytics-honest-empty">No readers or chapter views recorded in the last 14 days.</p>
                         )}
                         </> : <p className="ww-analytics-honest-empty" role="status">Daily reader activity unavailable. Other statistics are still shown.</p>}
