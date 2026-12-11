@@ -202,11 +202,18 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                         aria-describedby={[pasteWarning ? 'quick-search-paste-warning' : '', shortQuery ? 'quick-query-length' : ''].filter(Boolean).join(' ') || undefined}
                         onPaste={event => {
                             const field = event.currentTarget;
-                            const inserted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                            const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                            const exceedsLimit = field.value.length - selected + inserted.length > QUICK_SEARCH_LIMIT;
+                            const raw = event.clipboardData.getData('text/plain');
+                            const inserted = raw.replace(/[\r\n]+/g, ' ');
+                            const start = field.selectionStart ?? field.value.length;
+                            const end = field.selectionEnd ?? start;
+                            const exceedsLimit = field.value.length - (end - start) + inserted.length > QUICK_SEARCH_LIMIT;
                             setPasteWarning(exceedsLimit);
-                            if (exceedsLimit) event.preventDefault();
+                            if (exceedsLimit || inserted !== raw) event.preventDefault();
+                            if (!exceedsLimit && inserted !== raw) {
+                                field.setRangeText(inserted, start, end, 'end');
+                                if (composingQuery.current) setQueryDraft(field.value);
+                                else updateQuery(field.value);
+                            }
                         }}
                         value={queryDraft ?? query}
                         onCompositionStart={event => {
