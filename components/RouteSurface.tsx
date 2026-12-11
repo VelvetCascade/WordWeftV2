@@ -72,7 +72,29 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
 const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: boolean; onRetry: () => void }> = ({ details, assetFailure, onRetry }) => {
   const [copyStatus, setCopyStatus] = useState('');
   const [copying, setCopying] = useState(false);
+  const copyInFlight = useRef(false);
   const copyButton = useRef<HTMLButtonElement>(null);
+  const incidentReference = useRef<HTMLSpanElement>(null);
+  const referenceInFlight = useRef(false);
+  const [referenceStatus, setReferenceStatus] = useState('');
+  const copyReference = async () => {
+    if (!details || referenceInFlight.current) return;
+    referenceInFlight.current = true;
+    setReferenceStatus('Copying incident reference…');
+    try {
+      await navigator.clipboard.writeText(details.incidentId);
+      setReferenceStatus('Incident reference copied. Error details were not copied.');
+    } catch {
+      const reference = incidentReference.current;
+      if (reference) {
+        const range = document.createRange();
+        range.selectNodeContents(reference);
+        window.getSelection()?.removeAllRanges();
+        window.getSelection()?.addRange(range);
+      }
+      setReferenceStatus('Copy the selected incident reference yourself.');
+    } finally { referenceInFlight.current = false; }
+  };
   const copyFallback = useRef<HTMLPreElement>(null);
   const reload = () => {
     if (isNavigationLocked()) {
@@ -82,7 +104,8 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
     window.location.reload();
   };
   const copyDetails = async () => {
-    if (!details || copying) return;
+    if (!details || copyInFlight.current) return;
+    copyInFlight.current = true;
     setCopying(true);
     try {
       await navigator.clipboard.writeText(JSON.stringify(details, null, 2));
@@ -101,7 +124,7 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
         selection?.addRange(range);
       }
     }
-    finally { setCopying(false); }
+    finally { copyInFlight.current = false; setCopying(false); }
   };
   return <section className="v2-load-state ww-error-recovery" role="alert">
     <h1>Let’s get you back to your story.</h1>
@@ -109,11 +132,21 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
     <div className="v2-hero-actions">
       <button type="button" className="v2-button" onClick={assetFailure ? reload : onRetry}>{assetFailure ? 'Reload screen' : 'Try again'}</button>
       <a href="/category" className="v2-button secondary">Browse stories</a>
+      <a href="/contact" className="v2-button secondary">Get help from WordWeft</a>
       {!assetFailure && <button type="button" className="ww-recovery-reload" onClick={reload}>Reload page</button>}
     </div>
-    {details && <details className="ww-error-details"><summary>Error details</summary>
-      <p>Incident {details.incidentId}. Includes the screen, app version and anonymous interaction timing. Review before sharing.</p>
-      <button ref={copyButton} type="button" className="v2-button secondary" onClick={() => void copyDetails()} disabled={copying}>Copy error details</button>
+    {details && <details className="ww-error-details" onKeyDown={event => {
+      if (event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      event.currentTarget.open = false;
+      const summary = event.currentTarget.querySelector('summary');
+      summary?.focus({ preventScroll: true });
+      summary?.scrollIntoView({ block: 'nearest' });
+    }}><summary>Error details</summary>
+      <p>Incident <span ref={incidentReference} className="select-text">{details.incidentId}</span>. The diagnostics include the screen, app version and recent interaction timing. Nothing is sent automatically. Review the details before sharing.</p>
+      <button type="button" className="v2-button secondary" onClick={() => void copyReference()}>Copy incident reference only</button>
+      {referenceStatus && <p role="status">{referenceStatus}</p>}
+      <button ref={copyButton} type="button" className="v2-button secondary" onClick={() => void copyDetails()} aria-disabled={copying || undefined} aria-busy={copying || undefined}>{copying ? 'Copying error details…' : 'Copy error details'}</button>
       {copyStatus && <p role="status">{copyStatus}</p>}
       <pre ref={copyFallback} tabIndex={0} aria-label="Error details text">{JSON.stringify(details, null, 2)}</pre>
     </details>}
