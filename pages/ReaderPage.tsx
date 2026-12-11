@@ -2133,8 +2133,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {/* Contextual Reader Onboarding */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? (
                 <ReaderDiscoveryCoach
+                    hasFullChapterActions={chapterContent.access === "FULL"}
+                    paused={isFocusMode}
                     hasMentions={chapter?.content?.includes('href="/author/') || chapter?.content?.includes('mention')}
-                    hasSpoilers={chapter?.content?.includes('data-spoiler') || chapter?.content?.includes('spoiler-text')}
+                    hasSpoilers={/<span\b[^>]*(?:\bdata-spoiler(?:\s|=|>)|\bclass\s*=\s*["'][^"']*\bspoiler-text\b)/i.test(chapterContent.content || '')}
                 />
             ) : null}
 
