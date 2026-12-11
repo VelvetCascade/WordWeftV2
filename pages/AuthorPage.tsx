@@ -35,10 +35,14 @@ const StatPill: React.FC<{ icon: React.ReactNode; value: string | number; label:
 
 const isReadingMetric = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const publicReadingNumber = (value: unknown, whole = true) => {
+    const n = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
+    return isReadingMetric(n) && n <= Number.MAX_SAFE_INTEGER && (!whole || Number.isSafeInteger(n)) ? n : undefined;
+};
 const formatReadingCount = (value: unknown) =>
     isReadingMetric(value) && Number.isSafeInteger(value) ? value.toLocaleString() : 'Unavailable';
 
-const formatReadingTime = (rawMinutes: number) => {
+const formatReadingTime = (rawMinutes: unknown) => {
     if (!isReadingMetric(rawMinutes) || rawMinutes > Number.MAX_SAFE_INTEGER) return 'Unavailable';
     if (rawMinutes > 0 && rawMinutes < 1) return 'Less than 1 min';
     const minutes = Math.floor(rawMinutes);
@@ -357,13 +361,18 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const bookStats = useMemo(() => {
         const totalViews = summarizeStoryCount(listedBooks, 'viewCount');
         const totalLikes = summarizeStoryCount(listedBooks, 'likesCount');
+        let chapterCountIncomplete = false;
         const totalChapters = listedBooks.reduce((sum, book) => {
-            if (!Array.isArray(book.chapters)) return sum;
+            if (!Array.isArray(book.chapters)) { chapterCountIncomplete = true; return sum; }
             const chapterIds = new Set<string>();
             return sum + book.chapters.filter(chapter => {
-                if (chapter?.status !== 'published') return false;
+                if (!chapter || !['published', 'draft', 'scheduled'].includes(chapter.status)) {
+                    chapterCountIncomplete = true;
+                    return false;
+                }
+                if (chapter.status !== 'published') return false;
                 const id = typeof chapter.id === 'string' ? chapter.id.trim() : '';
-                if (!id) return true;
+                if (!id) { chapterCountIncomplete = true; return false; }
                 if (chapterIds.has(id)) return false;
                 chapterIds.add(id);
                 return true;
@@ -380,7 +389,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             const key = genre.normalize('NFC').toLowerCase();
             if (genre && !seenGenres.has(key)) { seenGenres.add(key); genres.push(genre); }
         }
-        return { totalViews, totalLikes, totalChapters, totalWords, avgRating, totalReviews, partialRating, genres };
+        return { totalViews, totalLikes, totalChapters, chapterCountIncomplete, totalWords, avgRating, totalReviews, partialRating, genres };
     }, [listedBooks]);
 
     useEffect(() => {
@@ -463,8 +472,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const publicShelfHeadingId = (id: string) => "author-shelf-" + encodeURIComponent(id);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
     const readerLevel = typeof publicStats?.readerLevel === 'string' ? publicStats.readerLevel.trim() : '';
-    const showReadingActivity = !!publicStats && [publicStats.booksRead, publicStats.totalWordsRead, publicStats.readingTimeMinutes]
-        .some(value => typeof value === 'number' && Number.isFinite(value) && value > 0);
+    const publicBooksRead = publicReadingNumber(publicStats?.booksRead);
+    const publicWordsRead = publicReadingNumber(publicStats?.totalWordsRead);
+    const publicMinutesRead = publicReadingNumber(publicStats?.readingTimeMinutes, false);
+    const showReadingActivity = !!publicStats && [publicBooksRead, publicWordsRead, publicMinutesRead].some(value => (value ?? 0) > 0);
     const rawAuthorBio = typeof author.bio === 'string' ? author.bio : '';
     const authorBioText = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawAuthorBio)
         ? plainText(rawAuthorBio.replace(/<\/?(?:strong|em|b|i|u|span|a|mark|small|s|code)\b[^>]*>/giu, '')) : rawAuthorBio;
@@ -669,7 +680,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     {listedBooks.length > 0 && (
                         <div className="ww-author-stats grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mt-10">
                             <StatPill icon={<BookOpenIcon className="w-5 h-5" />} value={listedBooks.length} label={bookListIncomplete ? (listedBooks.length === 1 ? 'Story shown' : 'Stories shown') : listedBooks.length === 1 ? 'Story' : 'Stories'} />
-                            <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookListIncomplete ? (bookStats.totalChapters === 1 ? 'Known chapter' : 'Known chapters') : bookStats.totalChapters === 1 ? 'Chapter' : 'Chapters'} />
+                            <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookListIncomplete || bookStats.chapterCountIncomplete ? (bookStats.totalChapters === 1 ? 'Known chapter' : 'Known chapters') : bookStats.totalChapters === 1 ? 'Chapter' : 'Chapters'} />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookListIncomplete || bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookListIncomplete || bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
                             <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? `${bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / ${(5).toLocaleString()}` : bookStats.totalReviews > 0 ? 'Rating unavailable' : 'No reviews'} label={(bookListIncomplete || bookStats.partialRating) && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
@@ -751,7 +762,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                             event.preventDefault();
                                             navigatePath(event.currentTarget.getAttribute('href')!);
                                         }}
-                                        className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
+                                        className="inline-flex min-h-11 items-center min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
                                     >
                                         {g}
                                     </a>
@@ -839,7 +850,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                                 event.preventDefault();
                                                 navigatePath(event.currentTarget.getAttribute('href')!);
                                             }}
-                                            className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] px-4 py-2 bg-accent/8 dark:bg-accent/15 text-accent font-sans font-semibold text-sm rounded-xl border border-accent/15 dark:border-accent/25"
+                                            className="inline-flex min-h-11 items-center min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] px-4 py-2 bg-accent/8 dark:bg-accent/15 text-accent font-sans font-semibold text-sm rounded-xl border border-accent/15 dark:border-accent/25"
                                         >
                                             {g}
                                         </a>
@@ -860,16 +871,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Reader Level</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicStats.totalWordsRead)}</p>
-                                        <p className="text-xs text-gray-500 mt-1 font-medium">{publicStats.totalWordsRead === 1 ? "Word Read" : "Words Read"}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicWordsRead)}</p>
+                                        <p className="text-xs text-gray-500 mt-1 font-medium">{publicWordsRead === 1 ? "Word Read" : "Words Read"}</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicStats.readingTimeMinutes)}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicMinutesRead)}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Time Reading</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicStats.booksRead)}</p>
-                                        <p className="text-xs text-gray-500 mt-1 font-medium">{publicStats.booksRead === 1 ? "Book Read" : "Books Read"}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicBooksRead)}</p>
+                                        <p className="text-xs text-gray-500 mt-1 font-medium">{publicBooksRead === 1 ? "Book Read" : "Books Read"}</p>
                                     </div>
                                 </div>
                             </div>
