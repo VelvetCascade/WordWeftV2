@@ -11,6 +11,7 @@ import { ArrowRight, Check, LockKeyhole } from 'lucide-react';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { isCompatibleForm } from '../utils/formDrafts';
 import { FormDraftNotice } from '../components/FormDraftNotice';
+import { readerPassageExcerpt } from '../utils/readingTools';
 
 interface CreateBookPageProps {
     currentUser: User;
@@ -71,7 +72,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const synopsisInput = useRef<HTMLTextAreaElement>(null);
     const synopsisOverLimit = description.length > SYNOPSIS_LIMIT;
     const introductionSource = description.trim();
-    const draftIntroBase = introductionSource.slice(0, 150).replace(/[\uD800-\uDBFF]$/u, '');
+    const draftIntroBase = readerPassageExcerpt(introductionSource, 150);
     const fallbackIntroduction = draftIntroBase + (introductionSource.length > draftIntroBase.length ? '…' : '');
 
     const BOOK_CATEGORIES = [
@@ -268,11 +269,19 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <label htmlFor="title">Story title <small aria-hidden="true">(required)</small></label>
                                 <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-invalid={titleOverLimit || undefined} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(false); setTitle(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
-                                    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                    const raw = event.clipboardData.getData('text/plain');
+                                    const pasted = raw.replace(/[\r\n]+/g, ' ');
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
                                     const exceeds = field.value.length - selected + pasted.length > STORY_TITLE_LIMIT;
                                     setTitlePasteWarning(exceeds);
                                     if (exceeds) event.preventDefault();
+                                    else if (pasted !== raw) {
+                                        event.preventDefault();
+                                        const start = field.selectionStart ?? field.value.length;
+                                        const end = field.selectionEnd ?? start;
+                                        field.setRangeText(pasted, start, end, 'end');
+                                        setTitle(field.value);
+                                    }
                                 }} required placeholder="The Last Sky-Sailor" autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches} />
                                 <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Remove {(title.length - STORY_TITLE_LIMIT).toLocaleString()} {title.length - STORY_TITLE_LIMIT === 1 ? 'character' : 'characters'} to save.</span>}</p>
                                 {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
