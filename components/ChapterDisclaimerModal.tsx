@@ -12,6 +12,9 @@ const WARNING_LABELS: Record<ContentWarning, string> = {
 
 export const warningLabel = (warning: string) => WARNING_LABELS[warning as ContentWarning] || warning.replaceAll('_', ' ').toLowerCase().replace(/^./, c => c.toUpperCase());
 
+export const displayContentWarning = (warning: unknown) =>
+    typeof warning === 'string' && Object.hasOwn(WARNING_LABELS, warning) ? warningLabel(warning) : 'Warning details unavailable';
+
 export const ChapterDisclaimerModal: React.FC<{
     isOpen: boolean;
     storyTitle: string;
@@ -39,7 +42,7 @@ export const ChapterDisclaimerModal: React.FC<{
                     <p className="content-disclaimer-kicker">Before you continue</p>
                     <h2 id="content-disclaimer-title" tabIndex={-1} data-dialog-focus className="focus:outline focus:outline-2 focus:outline-offset-4">This chapter contains sensitive material.</h2>
                     <p id="content-disclaimer-context" className="content-disclaimer-context [overflow-wrap:anywhere]"><strong><bdi dir="auto">{storyTitle}</bdi></strong> · <bdi dir="auto">{chapterTitle}</bdi></p>
-                    {warnings.length > 0 && <ul role="list" aria-label="Content warnings" className="content-warning-list m-0 list-none p-0">{warnings.map(w => <li key={w} className="min-w-0 max-w-full"><span>{typeof w === "string" && Object.hasOwn(WARNING_LABELS, w) ? warningLabel(w) : "Warning details unavailable"}</span></li>)}</ul>}
+                    {warnings.length > 0 && <ul role="list" aria-label="Content warnings" className="content-warning-list m-0 list-none p-0">{warnings.map(w => <li key={w} className="min-w-0 max-w-full"><span>{displayContentWarning(w)}</span></li>)}</ul>}
                     {distinctNotes ? <div className="space-y-3">
                         <div><p className="text-sm font-semibold">Story note</p><blockquote dir="auto">{story}</blockquote></div>
                         <div><p className="text-sm font-semibold">Chapter note</p><blockquote dir="auto">{chapter}</blockquote></div>
