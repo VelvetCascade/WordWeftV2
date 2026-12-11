@@ -47,9 +47,16 @@ export function groupComments(comments: CommunityComment[]) {
 export function commentVisibilityDelta(before: Pick<CommunityComment, 'status'> | undefined, after: Pick<CommunityComment, 'status'> | undefined): number {
   return Number(after?.status === 'ACTIVE') - Number(before?.status === 'ACTIVE');
 }
+const isCommunityCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+export const readCommunityCount = (value: unknown): number | null => {
+  const n = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  return isCommunityCount(n) ? n : null;
+};
 export function withCommentCountDelta<T extends { commentCount: number }>(post: T, delta: number): T {
-  if (!Number.isSafeInteger(post.commentCount) || post.commentCount < 0) return post;
-  return { ...post, commentCount: Math.max(0, post.commentCount + delta) };
+  const count = readCommunityCount(post.commentCount);
+  if (count === null || !Number.isSafeInteger(count + delta)) return post;
+  return { ...post, commentCount: Math.max(0, count + delta) };
 }
 export function communityReplyTargetId(comment: Pick<CommunityComment, 'id'>): string { return comment.id; }
 export function canShowCommunityContent(status: CommunityComment['status'], canModerate: boolean): boolean {
