@@ -360,11 +360,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     <div className="flex min-w-0 flex-1 items-center gap-1">
                         <input
                             type="search"
+                            dir="auto"
                             enterKeyHint="search"
                             maxLength={SEARCH_QUERY_LIMIT}
                             ref={resultsSearchInput}
                             aria-label="Search books and users"
-                            aria-describedby={[draftIsTooShort && "search-draft-hint", searchPasteWarning && "search-paste-warning"].filter(Boolean).join(" ") || undefined}
+                            aria-describedby={[(draftDiffers || draftIsTooShort) && "search-draft-hint", searchPasteWarning && "search-paste-warning"].filter(Boolean).join(" ") || undefined}
                             onCompositionStart={() => { composingSearch.current = true; }}
                             onCompositionEnd={() => { composingSearch.current = false; }}
                             onKeyDown={event => {
@@ -398,7 +399,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
                 {searchPasteWarning && <p id="search-paste-warning" className="wv-hint mb-4" role="status">Nothing was pasted. Search text can be up to 200 characters.</p>}
                 {(draftDiffers || draftIsTooShort) && <p id="search-draft-hint" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
-                    {draftDiffers && <>{showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong>“{submittedTerm}”</strong>.{' '}</>}
+                    {draftDiffers && <>{showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong><bdi dir="auto">“{submittedTerm}”</bdi></strong>.{' '}</>}
                     {draftIsTooShort ? 'Enter at least two characters to run a new search.'
                         : draftTerm ? 'Choose Search to run the text you’ve entered.'
                             : 'The search field is clear. Choose Search to clear these results.'}
@@ -406,7 +407,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 {query.trim().length < 2 && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
                 {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable} is no longer in these results. Your search is still here.</p>}
                 {/* Tabs */}
-                <div className="search-results-tabs">
+                <div className="search-results-tabs" role="group" aria-label="Search result types">
                     {tabs.map((tab) => (
                         <button
                             key={tab.key}
@@ -504,7 +505,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
                                     {emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.
                                 </p>
-                                <div className="ww-search-recovery">{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search <bdi dir="auto">“{word}”</bdi></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                <div className="ww-search-recovery"><button type="button" className="ww-recovery-action" onClick={() => {
+                                    resultsSearchInput.current?.focus();
+                                    resultsSearchInput.current?.select();
+                                }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search <bdi dir="auto">“{word}”</bdi></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 
@@ -513,8 +517,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
-                                {searchError && loadingPage > 0 && <p role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">More results couldn’t be loaded. Your current results are still here.</p>}
-                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn aria-disabled:cursor-wait aria-disabled:opacity-70">
+                                {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">More results couldn’t be loaded. Your current results are still here.</p>}
+                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn aria-disabled:cursor-wait aria-disabled:opacity-70">
                                     {isLoading ? 'Loading...' : searchError ? 'Retry loading more results' : 'Load More Results'}
                                 </button>
                             </div>
