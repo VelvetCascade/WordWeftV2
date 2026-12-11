@@ -84,8 +84,10 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     if (!removeFromSaved) onUpdate(optimisticReaction(post, kind, active));
     try {
       const updated = await api.setReaction(post.id, kind, active);
-      if (kind === 'save' && (!updated || updated.id !== post.id || updated.saved !== active)) {
-        throw new Error('WordWeft didn’t confirm this save change. Check your Saved conversations before trying again.');
+      if (!updated || updated.id !== post.id || (kind === 'save' ? updated.saved : updated.liked) !== active) {
+        throw new Error(kind === 'save'
+          ? 'WordWeft didn’t confirm this save change. Check your Saved conversations before trying again.'
+          : 'WordWeft didn’t confirm this like change. Check the post before trying again.');
       }
       if (removeFromSaved && updated.saved === false) removeFromSaved(post.id, keyboardTrigger);
       else onUpdate(updated, reactionCommentCount);
