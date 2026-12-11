@@ -248,7 +248,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     setTitlePasteWarning(exceeds);
                                     if (exceeds) event.preventDefault();
                                 }} required placeholder="The Last Sky-Sailor" autoFocus />
-                                <p id="create-story-title-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length}/{STORY_TITLE_LIMIT} characters</p>
+                                <p id="create-story-title-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters</p>
                                 {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
                             </div>
                             <div className="ww-create-field">
@@ -266,9 +266,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 </div>
                             )}
                             <div className="ww-create-field">
-                                <div className="ww-create-label-row"><label htmlFor="story-summary">A short introduction <small>(optional)</small></label><span id="story-summary-count">{summary.length} / {STORY_SUMMARY_LIMIT} characters</span></div>
+                                <div className="ww-create-label-row"><label htmlFor="story-summary">A short introduction <small>(optional)</small></label><span id="story-summary-count">{summary.length.toLocaleString()} / {STORY_SUMMARY_LIMIT.toLocaleString()} characters</span></div>
                                 <input ref={summaryInput} id="story-summary" dir="auto" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : 'story-summary-count'} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
-                                {summaryOverLimit && <p id="story-summary-over-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full introduction is still here. Shorten it to {STORY_SUMMARY_LIMIT} characters before saving.</p>}
+                                {summaryOverLimit && <p id="story-summary-over-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full introduction is still here. Shorten it to {STORY_SUMMARY_LIMIT.toLocaleString()} characters before saving.</p>}
                             </div>
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span id="synopsis-count">{description.length.toLocaleString()} / {SYNOPSIS_LIMIT.toLocaleString()} characters</span></div>
@@ -285,7 +285,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span role="status" aria-atomic="true">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "genre" : "genres"} selected</span></div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                <input className="flex-1 min-w-[12ch]" id="genre-search" ref={genreSearchInput} type="search" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
+                                <input className="flex-1 min-w-[12ch]" id="genre-search" ref={genreSearchInput} type="search" dir="auto" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
                                     onCompositionStart={event => { composingGenreSearch.current = true; setGenreSearchDraft(event.currentTarget.value); }}
                                     onCompositionEnd={event => { composingGenreSearch.current = false; setGenreSearch(event.currentTarget.value); setGenreSearchDraft(null); }}
                                     onChange={event => {
@@ -318,7 +318,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     {!isLoadingGenres && !genresError && <>
                                         {filteredGenres.length ? filteredGenres.map(g => (
                                         <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={selectedGenres.includes(g) ? 'selected' : ''}>
-                                            {selectedGenres.includes(g) && <Check size={13} />}{g}
+                                            {selectedGenres.includes(g) && <Check size={13} aria-hidden="true" />}<bdi dir="auto">{g}</bdi>
                                         </button>
                                         )) : <p>{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available right now.'}</p>}
                                     </>}
@@ -329,7 +329,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                         {hiddenSelectedGenres.map(genre => <button key={genre} type="button" className="selected" aria-label={`Remove ${genre}`} onClick={event => {
                                             toggleGenre(genre);
                                             if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
-                                        }}><Check size={13} aria-hidden="true" />{genre}</button>)}
+                                        }}><Check size={13} aria-hidden="true" /><bdi dir="auto">{genre}</bdi></button>)}
                                     </div>
                                 </div>}
                             </div>
@@ -365,13 +365,13 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <small>Choose based on the strongest material anywhere in the story. Mature stories are hidden unless an eligible reader opts in.</small>
                                 {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUser.dateOfBirth && (
                                     <p id="create-story-birthday-guidance" style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#c53030', fontWeight: 600 }}>
-                                        Date of birth is required before creating a Mature (18+) or Adult (21+) story. Add it in <a href="/edit-profile?section=preferences&focus=birthday" style={{ textDecoration: 'underline' }}>Profile Settings</a>.
+                                        Date of birth is required before creating a Mature (18+) or Adult (21+) story. <br />Add it in <a href="/edit-profile?section=preferences&focus=birthday" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Profile Settings</a>.
                                     </p>
                                 )}
                             </div>
                             <div className="ww-create-field">
-                                <label>Content warnings</label>
-                                <div className="ww-create-genres">
+                                <p id="create-content-warnings-label" className="text-sm font-medium">Content warnings</p>
+                                <div className="ww-create-genres" role="group" aria-labelledby="create-content-warnings-label">
                                     <p role="status" aria-atomic="true" className="basis-full text-sm text-text-body dark:text-dark-text-body">
                                         {contentWarnings.length.toLocaleString()} {contentWarnings.length === 1 ? 'warning' : 'warnings'} selected
                                     </p>
