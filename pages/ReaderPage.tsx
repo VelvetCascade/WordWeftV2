@@ -536,7 +536,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     });
     const [book, setBook] = useState<Book | null>(null);
-    const nextReleaseTime = book?.nextScheduledReleaseAt ? Date.parse(book.nextScheduledReleaseAt) : NaN;
+    const savedReleaseDate = book?.nextScheduledReleaseAt;
+    const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
+    const nextReleaseTime = typeof savedReleaseDate === 'string' ? Date.parse(savedReleaseDate) : NaN;
     const releaseClock = useReleaseClock(nextReleaseTime);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
@@ -1898,7 +1900,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <h1 id="restricted-chapter-title" ref={restrictedChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter isn’t available to you</h1>
                 <p id="restricted-chapter-explanation" role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
                 <div className="reader-sign-in-gate-actions">
-                    <button type="button" className="reader-sign-in-primary" onClick={handleReturnToStory}>Back to story</button>
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                        event.preventDefault();
+                        handleReturnToStory();
+                    }}>Back to story</a>
                 </div>
             </section>
         </main>
@@ -1953,9 +1959,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const writerName = typeof book.author?.name === "string" ? book.author.name.trim() : "";
     const followStatusAvailable = !currentUser || Array.isArray(currentUser.following);
     const nextChapterRequiresSignIn = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'SIGN_IN';
+    const nextChapterIsPreview = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'PREVIEW';
     const chapterDestinationTitle = (index: number) => knownChapterTitle(book.chapters[index]?.title) || `Chapter ${(index + 1).toLocaleString()}`;
     const previousDockLabel = previousReleasedIndex < 0 ? 'Previous chapter' : `Previous chapter: ${chapterDestinationTitle(previousReleasedIndex)}`;
-    const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `Next chapter: ${chapterDestinationTitle(nextReleasedIndex)}`;
+    const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `${nextChapterIsPreview ? 'Next chapter preview' : 'Next chapter'}: ${chapterDestinationTitle(nextReleasedIndex)}`;
     const allReleasedRead = isReadingFinished(book.chapters, mergeReadingSnapshots(readingProgress, [{ chapterId: chapter.id, chapterIndex: currentChapterIndex, progress: Math.max(scrollProgress, observedProgressRef.current.get(chapter.id)?.progress ?? 0), scrollPosition: window.scrollY, timestamp: Date.now() }], book.chapters));
     const storyComplete = allReleasedRead && book.readingStatus === 'Completed';
     const earlierUnfinishedIndex = currentUser && nextReleasedIndex < 0 && !allReleasedRead
@@ -2131,7 +2138,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {contentsPresent && renderTableOfContents()}
 
-            {(chapterLikeError || readerActionError) && <div className="reader-action-error" role="alert">{chapterLikeError || readerActionError}<button type="button" onClick={event => {
+            {(chapterLikeError || readerActionError) && <div className="reader-action-error" role="alert"><span id="reader-action-error-message">{chapterLikeError || readerActionError}</span><button type="button" aria-describedby="reader-action-error-message" onClick={event => {
                 if (chapterLikeError) {
                     const trigger = failedChapterLikeButton.current;
                     failedChapterLikeButton.current = null;
@@ -2271,14 +2278,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 {chapterContent.access === 'FULL' ? <section className="reader-chapter-end">
                     <span className="reader-end-kicker">{nextReleasedIndex >= 0 ? 'End of chapter' : storyComplete ? 'Story complete' : allReleasedRead ? 'Up to date' : 'End of chapter'}</span>
                     <h2 dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? chapterDestinationTitle(nextReleasedIndex) : storyComplete ? <>You finished <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : allReleasedRead ? <>You’re caught up with <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : 'The final released chapter'}</h2>
-                    <p>{nextReleasedIndex >= 0 ? (nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : 'The next chapter is ready when you are.') : storyComplete ? (writerName ? <>You reached the final page of <bdi dir="auto">{writerName}</bdi>'s story.</> : 'You reached the final page of this story.') : allReleasedRead ? 'Your place is here when the next chapter arrives.' : earlierUnfinished ? 'You have an earlier chapter in progress.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
+                    <p>{nextReleasedIndex >= 0 ? (nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : nextChapterIsPreview ? 'A preview of the next chapter is available.' : 'The next chapter is ready when you are.') : storyComplete ? (writerName ? <>You reached the final page of <bdi dir="auto">{writerName}</bdi>'s story.</> : 'You reached the final page of this story.') : allReleasedRead ? 'Your place is here when the next chapter arrives.' : earlierUnfinished ? 'You have an earlier chapter in progress.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
                     <div className="reader-end-primary-actions">
                         {nextReleasedIndex >= 0 ? (
                             <a className="reader-next-chapter-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={readerChapterPath(book.id, book.chapters[nextReleasedIndex].id)} onClick={event => {
                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                                 event.preventDefault();
                                 goToChapter(nextReleasedIndex, event.detail === 0);
-                            }}>{nextChapterRequiresSignIn ? 'Open next chapter' : 'Read next chapter'} <ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
+                            }}>{nextChapterRequiresSignIn ? 'Open next chapter' : nextChapterIsPreview ? 'Preview next chapter' : 'Read next chapter'} <ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
                         ) : (
                             <a className="reader-next-chapter-link reader-return-story-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
@@ -2294,7 +2301,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     }}><span>Resume Chapter {(earlierUnfinishedIndex + 1).toLocaleString()}{typeof earlierUnfinished.title === 'string' && earlierUnfinished.title.trim() && <>: <bdi dir="auto">{earlierUnfinished.title}</bdi></>}</span></a>}
                     {nextReleasedIndex < 0 && <div className="reader-ending-context">{book.readingStatus === 'Completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{Number.isFinite(nextReleaseTime)
                         ? nextReleaseTime > releaseClock ? <>Next chapter scheduled for <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>.</> : 'The scheduled time has passed. Check the story for the latest release.'
-                        : book.readingStatus === 'Hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.'}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={async () => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } onUserUpdate({ ...currentUser, following: [...currentUser.following, writerId] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
+                        : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : book.readingStatus === 'Hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.'}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={async () => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } onUserUpdate({ ...currentUser, following: [...currentUser.following, writerId] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
                     {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p role="alert">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`}>Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}
                     </>}</div>}
                     <div className="reader-end-secondary-actions">
