@@ -504,9 +504,14 @@ export async function getAuthorById(id: string): Promise<Author | null> {
         typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 
     // Map backend fields to the Author type (backend sends `username`, not `name`)
-    let safeJoinDate = data.joinDate;
-    if (Array.isArray(safeJoinDate)) {
-        safeJoinDate = new Date(safeJoinDate[0], safeJoinDate[1] - 1, safeJoinDate[2]).toISOString();
+    let safeJoinDate = typeof data.joinDate === 'string' ? data.joinDate : undefined;
+    if (Array.isArray(data.joinDate)) {
+        const [year, month, day] = data.joinDate;
+        if ([year, month, day].every(Number.isInteger) && year >= 1 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            const storedDate = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const parsed = new Date(storedDate + 'T00:00:00Z');
+            if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === storedDate) safeJoinDate = storedDate;
+        }
     }
 
     return {
