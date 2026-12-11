@@ -17,7 +17,7 @@ function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
 function CatalogByline({ book }: { book: { author?: { id?: unknown; name?: unknown } | null; authorId?: unknown } }) {
     const author = publicBookAuthor(book);
     const id = author?.id;
-    const name = author?.name || 'WordWeft writer';
+    const name = author?.name || 'Author unavailable';
     return id ? <a dir="auto" className="wv-catalog-author" href={authorPath(id)}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
 }
 
