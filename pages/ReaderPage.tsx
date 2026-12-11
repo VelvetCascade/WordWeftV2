@@ -978,6 +978,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (readerEntryQueryRef.current.has('paragraph')) setResumedChapterId(chapterId ?? null);
         const bookRequest = api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
+            if (!fetchedBook || fetchedBook.id !== bookId) throw new Error('WordWeft could not confirm the requested story.');
             setBook(fetchedBook);
             setBookEntryFailure(null);
             const resolvedIndex = chapterId ? fetchedBook?.chapters.findIndex(ch => ch.id === chapterId) ?? -1 : chapterIndex;
@@ -2276,7 +2277,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }}
             >
                 <div className="reader-chapter-intro">
-                    <span>{book.genres[0] && `${book.genres[0]} · `}Chapter {currentChapterIndex + 1}</span>
+                    <span>{book.genres[0] && <><bdi dir="auto">{book.genres[0]}</bdi> · </>}Chapter {(currentChapterIndex + 1).toLocaleString()}</span>
                     <h1 dir="auto" ref={chapterHeadingRef} data-reader-skip-target={chapterContent.access !== 'AUTH_REQUIRED' || undefined} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }}>{chapterDisplayTitle}</h1>
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
