@@ -1133,7 +1133,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     {(['chapters', 'characters', 'bible', 'scenes', 'notes'] as Tab[]).map((tab) => (
                         <a key={tab} aria-current={activeTab === tab ? 'page' : undefined} href={`/write/book/${encodeURIComponent(bookId)}/manage${tab === 'chapters' ? '' : `?tab=${tab}`}`} className={activeTab === tab ? 'active' : ''}>
                             <span>{tab === 'notes' ? 'Private notes' : tab === 'bible' ? 'Story Bible' : tab === 'scenes' ? 'Scenes & timeline' : tab.charAt(0).toUpperCase() + tab.slice(1)}</span>
-                            {tab === 'chapters' && <small>{book.chapters.length}</small>}
+                            {tab === 'chapters' && <small>{book.chapters.length.toLocaleString()}</small>}
                         </a>
                     ))}
                     <button onClick={() => setIsEditModalOpen(true)}>Story details</button>
@@ -1145,7 +1145,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     <section className="ww-manage-chapters">
                         <div className="ww-manage-section-head">
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
-                            <p>{publishedChapterCount} of {book.chapters.length} published</p>
+                            <p>{publishedChapterCount.toLocaleString()} of {book.chapters.length.toLocaleString()} published</p>
                         </div>
                         {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
                             onCompositionStart={event => {
