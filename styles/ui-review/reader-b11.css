@@ -1,20 +1,20 @@
 /* A long author warning must fit the visible reading viewport and scroll
    without hiding the choice to leave or continue. */
+.reader-experience.reader-v2 .content-disclaimer-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - 40px);
+  overflow: hidden;
+}
+
+.reader-experience.reader-v2 .content-disclaimer-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 @media (max-height: 740px) {
-  .reader-experience.reader-v2 .content-disclaimer-card {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    max-height: calc(100dvh - 40px);
-    overflow: hidden;
-  }
-
-  .reader-experience.reader-v2 .content-disclaimer-body {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
   .reader-experience.reader-v2 .content-disclaimer-actions {
     display: grid;
     flex-shrink: 0;
