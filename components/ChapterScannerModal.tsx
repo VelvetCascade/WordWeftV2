@@ -20,6 +20,7 @@ interface ChapterScannerModalProps {
 }
 
 export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen, htmlContent, chapterTitle, existingCharacters, castAvailability, onRetryCast, onClose, onAddCharacters, onApplyReplacedHtml }) => {
+    const [confirmedAddCount, setConfirmedAddCount] = useState(0);
     const [step, setStep] = useState<1 | 2>(1);
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState('');
@@ -39,11 +40,14 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     const selectionNeeded = castAvailability === 'ready' && status === 'ready' && candidates.length > 0 && selected.length === 0;
     const linkResult = useMemo(() => isOpen ? analyzeMentions(htmlContent, existingCharacters) : { newHtml: htmlContent, count: 0, occurrences: [] }, [isOpen, htmlContent, existingCharacters]);
 
+    const castNameCount = new Set(linkResult.occurrences.map(occurrence => occurrence.name)).size;
+
     // Starting a scan resets its review; refreshing the cast must keep the current step.
     useEffect(() => {
         if (!isOpen) return;
         stepFocusRequested.current = false;
         setStep(1);
+        setConfirmedAddCount(0);
         setError('');
         setRetryingCast(false);
         castRetryOrigin.current = null;
@@ -73,7 +77,10 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
         setIsProcessing(true);
         setError('');
         try {
-            if (selected.length) await onAddCharacters(selected.map(({ name, aliases }) => ({ name, aliases })));
+            if (selected.length) {
+                await onAddCharacters(selected.map(({ name, aliases }) => ({ name, aliases })));
+                setConfirmedAddCount(value => value + selected.length);
+            }
             changeStep(2);
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'The selected characters could not be added. Please try again.');
@@ -103,17 +110,18 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
                     {!retryingCast && castAvailability === 'loading' && <p role="status">Loading this story’s cast…</p>}
                     {step === 1 ? <>
                         <p>Review names found in dialogue and character actions. Only likely matches start selected; check the passage and identity before adding them.</p>
-                        {castAvailability !== 'ready' ? null : status === 'scanning' ? <p role="status">Looking for character names…</p> : status === 'failed' ? <div className="ww-editor-scanner-empty" role="alert">The scan could not finish. Your chapter is unchanged. <button type="button" onClick={retry}>Try scanning again</button></div> : candidates.length ? <CharacterSuggestionList candidates={candidates} selectedNames={selectedNames} disabled={isProcessing} onToggle={name => { setError(""); toggle(name); }} /> : <div className="ww-editor-scanner-empty">No new character names found with enough context. You can still link your existing cast, or add a character in the story guide.</div>}
+                        {castAvailability !== 'ready' ? null : status === 'scanning' ? <p role="status">Looking for character names…</p> : status === 'failed' ? <div className="ww-editor-scanner-empty" role="alert">The scan could not finish. Your chapter is unchanged. <button type="button" onClick={retry}>Try scanning again</button></div> : candidates.length ? <CharacterSuggestionList candidates={candidates} selectedNames={selectedNames} disabled={isProcessing} onToggle={name => { setError(""); toggle(name); }} /> : <div className="ww-editor-scanner-empty">{scanText.trim() ? "No new character names found with enough context. You can still link your existing cast, or add a character in the story guide." : "There is no plain chapter text to scan. Write some prose, or insert a known character with @."}</div>}
                         {castAvailability === 'ready' && status === 'ready' && candidates.length > 0 && <p className="mt-3 text-sm font-semibold" role="status" aria-atomic="true">{selected.length.toLocaleString()} of {candidates.length.toLocaleString()} {candidates.length === 1 ? 'suggestion' : 'suggestions'} selected</p>}
                         <div role="status" aria-atomic="true">{selectionNeeded && <p className="mt-3 text-sm font-semibold text-text-body dark:text-dark-text-body">Select a suggested character to add, or skip to linking your existing cast.</p>}</div>
                         <small>Characters are added to this story’s guide. Nothing is linked in your text until you choose the next step.</small>
                     </> : <>
+                        {confirmedAddCount > 0 && <p role="status" className="my-2 text-sm font-semibold">{confirmedAddCount.toLocaleString()} {confirmedAddCount === 1 ? "selected character is" : "selected characters are"} in your story guide. No chapter links have been applied yet.</p>}
                         <p>Turn plain character names in this chapter into profiles readers can open. Newly added characters are included.</p>
                         {castAvailability === 'ready' && linkResult.occurrences.length > 0 && <ul className="ww-character-scan-occurrences" aria-label="Names to link">{linkResult.occurrences.map(occurrence => <li key={`${occurrence.name}:${occurrence.label}`}><strong><bdi dir="auto">{occurrence.label}</bdi></strong><span>{occurrence.label !== occurrence.name && <> → <bdi dir="auto">{occurrence.name}</bdi> · </>}{occurrence.count.toLocaleString()} {occurrence.count === 1 ? 'occurrence' : 'occurrences'}</span></li>)}</ul>}
-                        {castAvailability === 'ready' && <div className="ww-editor-scanner-result"><Link2 size={27} aria-hidden="true" /><strong>{linkResult.count.toLocaleString()} {linkResult.count === 1 ? 'mention' : 'mentions'} ready to link</strong><p>{linkResult.count ? 'Existing mentions and code stay as they are. Linking saves these changes to your draft. It does not publish the chapter.' : 'There are no plain names matching your cast. Done closes this scan without changing your draft. Add characters in the story guide or type @ to insert a mention yourself.'}</p></div>}
+                        {castAvailability === 'ready' && <div className="ww-editor-scanner-result"><Link2 size={27} aria-hidden="true" /><strong>{linkResult.count.toLocaleString()} {linkResult.count === 1 ? 'mention' : 'mentions'} ready to link</strong>{castNameCount > 0 && <p>{castNameCount.toLocaleString()} {castNameCount === 1 ? "cast name" : "cast names"} will be linked.</p>}<p>{linkResult.count ? 'Existing mentions and code stay as they are. These links are applied in the editor and start autosave. Check the editor’s save status before leaving. This action doesn’t publish the chapter.' : 'There are no plain names matching your cast. Done closes this scan without changing your draft. Add characters in the story guide or type @ to insert a mention yourself.'}</p></div>}
                     </>}
                 </div>
-                <footer>{step === 1 ? <><button type="button" disabled={isProcessing} onClick={() => { changeStep(2); setError(''); }}>Skip to linking</button><button type="button" className="ww-editor-scanner-primary aria-disabled:opacity-70" disabled={!isProcessing && (castAvailability !== 'ready' || status !== 'ready' || selectionNeeded)} aria-disabled={isProcessing || undefined} aria-busy={isProcessing || undefined} aria-describedby={error ? 'character-scan-add-error' : undefined} onClick={addCharacters}>{isProcessing ? 'Adding…' : selected.length ? `${error ? 'Retry adding' : 'Add'} ${selected.length.toLocaleString()} ${selected.length === 1 ? 'character' : 'characters'}` : 'Continue'}<ArrowRight size={17} aria-hidden="true" /></button></> : <><button type="button" onClick={() => changeStep(1)}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-editor-scanner-primary" disabled={castAvailability !== 'ready'} onClick={() => { if (castAvailability !== 'ready') return; if (linkResult.count) onApplyReplacedHtml(linkResult.newHtml); onClose(); }}>{castAvailability !== 'ready' ? 'Link characters' : linkResult.count ? `Link ${linkResult.count.toLocaleString()} ${linkResult.count === 1 ? 'mention' : 'mentions'}` : 'Done'}{linkResult.count > 0 && <Link2 size={17} aria-hidden="true" />}</button></>}</footer>
+                <footer>{step === 1 ? <><button type="button" disabled={isProcessing} onClick={() => { changeStep(2); setError(''); }}>Skip to linking</button><button type="button" className="ww-editor-scanner-primary aria-disabled:opacity-70" disabled={!isProcessing && (castAvailability !== 'ready' || status !== 'ready' || selectionNeeded)} aria-disabled={isProcessing || undefined} aria-busy={isProcessing || undefined} aria-describedby={error ? 'character-scan-add-error' : undefined} onClick={addCharacters}>{isProcessing ? 'Adding…' : selected.length ? `${error ? 'Retry adding' : 'Add'} ${selected.length.toLocaleString()} ${selected.length === 1 ? 'character' : 'characters'}` : 'Continue to linking'}<ArrowRight size={17} aria-hidden="true" /></button></> : <><button type="button" onClick={() => changeStep(1)}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-editor-scanner-primary" disabled={castAvailability !== 'ready'} onClick={() => { if (castAvailability !== 'ready') return; if (linkResult.count) onApplyReplacedHtml(linkResult.newHtml); onClose(); }}>{castAvailability !== 'ready' ? 'Link characters' : linkResult.count ? `Link ${linkResult.count.toLocaleString()} ${linkResult.count === 1 ? 'mention' : 'mentions'}` : 'Done'}{linkResult.count > 0 && <Link2 size={17} aria-hidden="true" />}</button></>}</footer>
             </div>
         </div>
     );
