@@ -1049,7 +1049,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!undoImport || pendingAction) return;
         setPendingAction('undo-import');
         setUndoImportError('');
-        try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportImageNotice(''); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
+        try {
+            const updated = await api.undoManuscriptImport(bookId, undoImport.importId, undoImport.count);
+            if (updated.id !== currentUser.id) throw new Error('WordWeft didn’t confirm the imported chapters were removed.');
+            onUserUpdate(updated); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportImageNotice(''); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
         catch (failure) { setUndoImportError(failure instanceof Error ? failure.message : 'The import could not be undone.'); }
         finally { setPendingAction(null); }
     };
