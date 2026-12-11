@@ -19,7 +19,7 @@ import { ReturnNavigation } from '../components/ReturnNavigation';
 import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { navigatePath } from '../utils/navigation';
 import { authorPath, isPublicBook, parseRoute, publicChapters } from '../seo/metadata.mjs';
-import { authorRating, countLabel, profileWebsiteLink } from '../utils/profilePresentation';
+import { authorRating, countLabel, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import { ResilientImage } from '../components/ResilientImage';
 
 // ── Helper Components ──
@@ -295,9 +295,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     }
 
     const joinDate = formatJoinDate(author.joinDate);
-    const hasSocials = author.socials?.twitter || author.socials?.instagram || author.socials?.threads;
     const hasFavoriteGenres = author.favoriteGenres && author.favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
+    const twitterLink = profileSocialLink('twitter', author.socials?.twitter);
+    const instagramLink = profileSocialLink('instagram', author.socials?.instagram);
+    const threadsLink = profileSocialLink('threads', author.socials?.threads);
+    const hasSocials = Boolean(twitterLink || instagramLink || threadsLink);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
     const showReadingActivity = !!publicStats && (publicStats.booksRead > 0 || publicStats.totalWordsRead > 0);
     const hasAboutContent = author.bio || joinDate || author.location || website || hasSocials || hasFavoriteGenres || showReadingActivity;
@@ -428,18 +431,18 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             {/* Social links */}
                             {hasSocials && (
                                 <div className="flex items-center justify-center md:justify-start gap-3 mt-4">
-                                    {author.socials?.twitter && (
-                                        <a href={author.socials.twitter} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X">
+                                    {twitterLink && (
+                                        <a href={twitterLink} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X">
                                             <TwitterIcon className="w-5 h-5" />
                                         </a>
                                     )}
-                                    {author.socials?.instagram && (
-                                        <a href={author.socials.instagram} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-accent/10 transition-all shadow-sm hover:shadow-md" title="Instagram">
+                                    {instagramLink && (
+                                        <a href={instagramLink} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-accent/10 transition-all shadow-sm hover:shadow-md" title="Instagram">
                                             <InstagramIcon className="w-5 h-5" />
                                         </a>
                                     )}
-                                    {author.socials?.threads && (
-                                        <a href={author.socials.threads} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-sm hover:shadow-md" title="Threads">
+                                    {threadsLink && (
+                                        <a href={threadsLink} target="_blank" rel="noreferrer" className="p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-sm hover:shadow-md" title="Threads">
                                             <ThreadsIcon className="w-5 h-5" />
                                         </a>
                                     )}
