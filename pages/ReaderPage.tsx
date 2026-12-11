@@ -2375,10 +2375,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div className="reader-setting-group reader-setting-group-wide"><label><input type="checkbox" checked={quietControls} onChange={event => setQuietControls(event.target.checked)} /> Quiet controls</label><p>Hide controls as you scroll down. Show reading controls or press any key to bring them back.</p>{!canSaveQuietControls && <p role="status">Quiet controls work while you read, but this browser couldn’t save that setting.</p>}</div>
                     <div className="reader-setting-group">
                         <label>Theme</label>
-                        <div className="reader-theme-options">
-                            <button onClick={() => changeAppearance(() => { setLampMode('off'); setContentTheme('light'); })} aria-pressed={contentTheme === 'light'} className={contentTheme === 'light' ? 'active' : ''}><i className="reader-swatch-light" /><span>Paper</span></button>
-                            <button onClick={() => changeAppearance(() => { setLampMode('off'); setContentTheme('sepia'); })} aria-pressed={contentTheme === 'sepia'} className={contentTheme === 'sepia' ? 'active' : ''}><i className="reader-swatch-sepia" /><span>Sepia</span></button>
-                            <button onClick={() => changeAppearance(() => setContentTheme('dark'))} aria-pressed={contentTheme === 'dark'} className={contentTheme === 'dark' ? 'active' : ''}><i className="reader-swatch-dark" /><span>Night</span></button>
+                        <div className="reader-theme-options" role="group" aria-label="Reading theme">
+                            <button onClick={() => changeAppearance(() => { setLampMode('off'); setContentTheme('light'); })} aria-pressed={contentTheme === 'light'} className={contentTheme === 'light' ? 'active' : ''}><i className="reader-swatch-light" /><span>{contentTheme === "light" && <span className="reader-theme-check mr-1" aria-hidden="true">✓</span>}Paper</span></button>
+                            <button onClick={() => changeAppearance(() => { setLampMode('off'); setContentTheme('sepia'); })} aria-pressed={contentTheme === 'sepia'} className={contentTheme === 'sepia' ? 'active' : ''}><i className="reader-swatch-sepia" /><span>{contentTheme === "sepia" && <span className="reader-theme-check mr-1" aria-hidden="true">✓</span>}Sepia</span></button>
+                            <button onClick={() => changeAppearance(() => setContentTheme('dark'))} aria-pressed={contentTheme === 'dark'} className={contentTheme === 'dark' ? 'active' : ''}><i className="reader-swatch-dark" /><span>{contentTheme === "dark" && <span className="reader-theme-check mr-1" aria-hidden="true">✓</span>}Night</span></button>
                         </div>
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
