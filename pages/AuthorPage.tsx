@@ -393,7 +393,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 </button>
                                 {!isOwnProfile && <button onClick={() => currentUser ? setIsReportOpen(true) : onSignIn()} className="px-3 py-2.5 rounded-full text-xs font-semibold text-gray-500 hover:text-danger" title="Report profile">Report</button>}
                             </div>
-                            {followError && <p role="alert" className="mb-3 text-sm font-semibold text-danger">{followError}</p>}
+                            {followError && <p role="alert" className="mb-3 text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>}
 
                             {/* Bio */}
                             {author.bio && (
