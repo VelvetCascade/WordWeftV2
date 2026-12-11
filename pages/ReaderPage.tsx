@@ -2410,9 +2410,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {/* Reader Settings Sheet */}
             {preferencesPresent && <div className="ww-presence fixed inset-0 z-[36]" data-state={isSettingsPanelVisible ? 'open' : 'closed'} inert={!isSettingsPanelVisible} aria-hidden={!isSettingsPanelVisible || undefined}><div className="reader-settings-backdrop reader-settings-backdrop-open" onClick={() => setIsSettingsPanelVisible(false)} />
-            <div ref={preferencesDialogRef} tabIndex={-1} className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
+            <div ref={preferencesDialogRef} tabIndex={-1} id="reader-appearance-sheet" className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
                 <div className="reader-settings-heading">
-                    <div><span>Reading preferences</span><p role="status">{canSaveAppearance
+                    <div><span role="heading" aria-level={2} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Reading preferences</span><p role="status">{canSaveAppearance
                         ? canSaveAtmosphere && canSaveQuietControls && canSaveSingleKeyShortcuts ? 'Saved automatically on this device' : 'Reading preferences apply right away.'
                         : 'Appearance changes apply here, but this browser couldn’t save them.'}</p></div>
                     <button onClick={() => setIsSettingsPanelVisible(false)} aria-label="Close preferences"><XMarkIcon className="w-5 h-5" /></button>
@@ -2430,7 +2430,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Lamp Reading</label>
                         <div className="reader-segmented" role="group" aria-label="Lamp Reading" aria-describedby={pointerLimit ? "reader-lamp-theme-help reader-lamp-pointer-help" : "reader-lamp-theme-help"}>{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} type="button" aria-pressed={activeLampMode === value} disabled={value === 'pointer' && !!pointerLimit} className={`${activeLampMode === value ? 'active ' : ''}disabled:cursor-not-allowed disabled:opacity-40`} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
-                        <p id="reader-lamp-theme-help">Turning on Lamp Reading switches the page to Night. Turning the lamp off leaves Night selected. Text stays readable everywhere.</p>
+                        <p id="reader-lamp-theme-help">Turning on Lamp Reading switches the page to Night. Choosing Paper or Sepia turns the lamp off. Turning only the lamp off leaves Night selected. Text stays readable everywhere.</p>
                         {pointerLimit && <div id="reader-lamp-pointer-help">
                             <p>{pointerLimit === 'mouse' ? 'Pointer needs a mouse. The light can use your reading position instead.' : 'Pointer is off with reduced motion. The light can use your reading position instead.'}</p>
                             {lampMode === 'pointer' && <p>Your saved Pointer mode is temporarily using Reading position here.</p>}
@@ -2447,10 +2447,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div className="reader-stepper" role="group" aria-label="Type size">
                             <button type="button" aria-label="Decrease text size" aria-disabled={fontSize <= MIN_READER_TEXT_SIZE || undefined} tabIndex={fontSize <= MIN_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize <= MIN_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1))); }}>A−</button>
                             <strong aria-live="polite">{fontSize.toLocaleString()}px</strong>
-                            <button type="button" aria-label="Increase text size" aria-disabled={fontSize >= MAX_READER_TEXT_SIZE || undefined} tabIndex={fontSize >= MAX_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize >= MAX_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1))); }}>A+</button>
+                            <button type="button" aria-label="Increase text size" aria-describedby={fontSize >= MAX_READER_TEXT_SIZE ? "reader-max-text-size" : undefined} aria-disabled={fontSize >= MAX_READER_TEXT_SIZE || undefined} tabIndex={fontSize >= MAX_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize >= MAX_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1))); }}>A+</button>
                         </div>
                         {fontSize <= MIN_READER_TEXT_SIZE && <p>Minimum text size</p>}
-                        {fontSize >= MAX_READER_TEXT_SIZE && <p>Maximum text size</p>}
+                        {fontSize >= MAX_READER_TEXT_SIZE && <p id="reader-max-text-size">Maximum text size</p>}
                     </div>
                     <div className="reader-setting-group">
                         <label>Typeface</label>
@@ -2490,7 +2490,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     : <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPosition} of ${dockChapterTotal}; ${displayScrollProgress.toLocaleString()}% read in this chapter`}><strong>{dockChapterPosition}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotal}</small></span>}
                 <button aria-label={nextDockLabel} data-chapter-destination onClick={event => goToChapter(nextReleasedIndex, event.detail === 0)} disabled={nextReleasedIndex < 0} data-label={nextDockLabel}><ChevronRightIcon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
-                <button aria-label="Open reading appearance settings" onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
+                <button aria-label="Open reading appearance settings" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined} onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
                 <button aria-label="Open chapter discussion" onClick={() => openCommentDrawer(null)} disabled={chapterContent.access !== 'FULL'} data-label="Discuss"><ChatBubbleLeftIcon className="w-5 h-5" /></button>
                 <button aria-label="Enter focus mode" onClick={enterFocusMode} data-label="Focus"><EyeIcon className="w-5 h-5" /></button>
             </nav> : null}
