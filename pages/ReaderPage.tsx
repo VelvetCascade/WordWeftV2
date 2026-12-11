@@ -1625,7 +1625,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     {searchable && <div className="reader-toc-finder">
                         <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
-                        <div><input aria-controls="reader-contents-chapter-list" id="reader-toc-chapter-search" ref={contentsSearchInput} type="search" value={contentsQueryDraft ?? contentsQuery}
+                        <div><input aria-controls="reader-contents-chapter-list" dir="auto" id="reader-toc-chapter-search" ref={contentsSearchInput} type="search" value={contentsQueryDraft ?? contentsQuery}
                             onCompositionStart={event => { composingContentsQuery.current = true; setContentsQueryDraft(event.currentTarget.value); }}
                             onCompositionEnd={event => {
                                 if (!composingContentsQuery.current) return;
