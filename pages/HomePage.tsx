@@ -1,3 +1,4 @@
+import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { ArrowRight, BookOpen, RefreshCw, Search, Sparkles } from 'lucide-react';
 import type { Book, Author, SearchBookResult, SearchAuthorResult } from '../types';
@@ -95,7 +96,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   }, []);
 
   const fetchAutocomplete = useCallback(async (q: string) => {
-    if (q.trim().length < 2) {
+    if (!meetsMinimumSearchLength(q)) {
       setBooks([]);
       setAuthors([]);
       return;
@@ -135,7 +136,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     setSelectedIndex(-1);
     setSelectedByKeyboard(false);
     setSearchError('');
-    const canSearch = val.trim().length >= 2;
+    const canSearch = meetsMinimumSearchLength(val);
     setIsLoading(canSearch);
     if (!canSearch) { setBooks([]); setAuthors([]); }
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -160,7 +161,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   };
 
   const navigateToFullSearch = () => {
-    if (!composingQuery.current && query.trim().length >= 2) {
+    if (!composingQuery.current && meetsMinimumSearchLength(query)) {
       setIsFocused(false);
       navigatePath(`/search?q=${encodeURIComponent(query.trim())}`);
     }
@@ -225,7 +226,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (query.trim().length >= 2) setIsFocused(true);
+      if (meetsMinimumSearchLength(query)) setIsFocused(true);
       moveKeyboardSelection(Math.min(selectedIndex + 1, totalResults - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
@@ -243,15 +244,15 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       } else {
         navigateToFullSearch();
       }
-    } else if (e.key === 'Escape' && isFocused && query.trim().length >= 2) {
+    } else if (e.key === 'Escape' && isFocused && meetsMinimumSearchLength(query)) {
       e.preventDefault();
       setIsFocused(false);
       setSelectedIndex(-1);
     }
   };
 
-  const shortQuery = queryDraft === null && query.trim().length === 1;
-  const showDropdown = isFocused && query.trim().length >= 2;
+  const shortQuery = queryDraft === null && Boolean(query.trim()) && !meetsMinimumSearchLength(query);
+  const showDropdown = isFocused && meetsMinimumSearchLength(query);
 
   const [suggestionPlacement, setSuggestionPlacement] = useState<{ above: boolean; room: number } | null>(null);
   useLayoutEffect(() => {
@@ -341,7 +342,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               }}
               onFocus={() => {
                 setIsFocused(true);
-                if (!returnSuggestion.current && !isLoading && query.trim().length >= 2 && resultQuery !== query.trim()) updateQuery(query);
+                if (!returnSuggestion.current && !isLoading && meetsMinimumSearchLength(query) && resultQuery !== query.trim()) updateQuery(query);
               }}
               onKeyDown={handleKeyDown}
               placeholder="Search for books, users, or genres..."
@@ -356,7 +357,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                 </svg>
               </button>
             )}
-            {query.trim().length >= 2 && (
+            {meetsMinimumSearchLength(query) && (
               <button className="hero-search-submit" onClick={navigateToFullSearch}>
                 Search
               </button>
