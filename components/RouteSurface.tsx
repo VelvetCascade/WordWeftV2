@@ -71,6 +71,10 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
 
 const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: boolean; onRetry: () => void }> = ({ details, assetFailure, onRetry }) => {
   const [copyStatus, setCopyStatus] = useState('');
+  const recoveryHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) recoveryHeading.current?.focus({ preventScroll: true });
+  }, []);
   const [copying, setCopying] = useState(false);
   const copyInFlight = useRef(false);
   const copyButton = useRef<HTMLButtonElement>(null);
@@ -96,8 +100,10 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
     } finally { referenceInFlight.current = false; }
   };
   const copyFallback = useRef<HTMLPreElement>(null);
+  const [blockedReload, setBlockedReload] = useState(false);
   const reload = () => {
     if (isNavigationLocked()) {
+      setBlockedReload(true);
       window.dispatchEvent(new CustomEvent('wordweft:navigation-blocked', { detail: 'Save your changes before reloading.' }));
       return;
     }
@@ -127,7 +133,7 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
     finally { copyInFlight.current = false; setCopying(false); }
   };
   return <section className="v2-load-state ww-error-recovery" role="alert">
-    <h1>Let’s get you back to your story.</h1>
+    <h1 ref={recoveryHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Let’s get you back to your story.</h1>
     <p>{assetFailure ? 'The connection interrupted this screen. Reload to load the latest app.' : 'This screen could not open. Try again, or return to your stories.'}</p>
     <div className="v2-hero-actions">
       <button type="button" className="v2-button" onClick={assetFailure ? reload : onRetry}>{assetFailure ? 'Reload screen' : 'Try again'}</button>
@@ -135,6 +141,7 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
       <a href="/contact" className="v2-button secondary">Get help from WordWeft</a>
       {!assetFailure && <button type="button" className="ww-recovery-reload" onClick={reload}>Reload page</button>}
     </div>
+    {blockedReload && <p role="status">The page wasn’t reloaded. Save your changes before reloading.</p>}
     {details && <details className="ww-error-details" onKeyDown={event => {
       if (event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
