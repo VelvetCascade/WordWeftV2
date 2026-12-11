@@ -190,7 +190,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const { trackEvent } = useAnalytics();
     const notificationSearch = useRef<HTMLInputElement>(null);
     const notificationsMain = useRef<HTMLElement>(null);
-    const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string } | null>(null);
+    const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string; refresh?: boolean } | null>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
     const unreadFilter = useRef<HTMLButtonElement>(null);
     const showSettings = currentView.settingsOpen;
@@ -216,6 +216,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const [pendingPreference, setPendingPreference] = useState<keyof NotificationPreferences | null>(null);
     const [preferenceError, setPreferenceError] = useState<{ key: keyof NotificationPreferences; message: string; settingsUncertain?: boolean } | null>(null);
     const [preferenceReceipt, setPreferenceReceipt] = useState<{ key: keyof NotificationPreferences; viewerId: typeof viewerId } | null>(null);
+    const [checkedPreference, setCheckedPreference] = useState<{ key: keyof NotificationPreferences; viewerId: typeof viewerId } | null>(null);
 
     // Load preferences from user
     useEffect(() => {
@@ -238,6 +239,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             }
             setPreferences(refreshed.notificationPreferences);
             setInvalidPreferences(false);
+            if (preferenceError?.settingsUncertain) setCheckedPreference({ key: preferenceError.key, viewerId });
+            setPreferenceError(null);
             onPreferencesChange?.(refreshed.notificationPreferences);
             requestAnimationFrame(() => {
                 if (prefViewer.current === viewerId && document.activeElement === document.body) preferencesHeading.current?.focus();
@@ -250,12 +253,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     };
 
     const handlePreferenceChange = async (key: keyof NotificationPreferences) => {
-        if (pendingPreferenceRequest.current || pendingPreference || invalidPreferences) return;
+        if (pendingPreferenceRequest.current || pendingPreference || invalidPreferences || checkingPreferences || preferenceError?.settingsUncertain) return;
         pendingPreferenceRequest.current = true;
         const newPrefs = { ...preferences, [key]: !preferences[key] };
         setPendingPreference(key);
         setPreferenceError(null);
         setPreferenceReceipt(null);
+        setCheckedPreference(null);
         setPreferences(newPrefs);
         let settingsUncertain = false;
         try {
@@ -270,9 +274,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         } catch (e) {
             // Revert on error
             setPreferences(preferences);
-            setPreferenceError({ key, settingsUncertain, message: settingsUncertain
+            const rejected = e instanceof api.ApiError && e.status >= 400 && e.status < 500 && e.status !== 408;
+            setPreferenceError({ key, settingsUncertain: !rejected, message: settingsUncertain
                 ? 'WordWeft received different settings and couldn’t confirm this change.'
-                : 'That preference could not be saved. Please try again.' });
+                : rejected ? 'That preference could not be saved. Please try again.'
+                : 'WordWeft couldn’t confirm whether this preference was saved.' });
         } finally {
             pendingPreferenceRequest.current = false;
             setPendingPreference(null);
@@ -307,8 +313,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             previous.trigger.focus({ preventScroll: true });
             return;
         }
+        const empty = previous.refresh && !filtered.length ? notificationsMain.current?.querySelector<HTMLElement>('#notification-empty-result') : null;
         const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
-        selectedFilter?.focus();
+        (empty || selectedFilter)?.focus();
     }, [activeFilter, filtered, hasMore, isLoading, searchQuery]);
 
     const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
@@ -427,8 +434,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                         {desc}
                                     </p>
                                     {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{preferenceError.message} {preferenceError.settingsUncertain ? <>Previously shown: {label} notifications {preferences[key] ? "on" : "off"}.</> : <>{label} notifications are still {preferences[key] ? "on" : "off"}.</>}</p>}
+                                    {preferenceError?.key === key && preferenceError.settingsUncertain && <div className="mt-2">
+                                        <button type="button" className="ww-notification-clear-search min-h-11" aria-disabled={checkingPreferences || undefined} aria-describedby={`notification-pref-error-${key}`} onClick={() => void checkPreferences()}>{checkingPreferences ? 'Checking saved preference…' : 'Check saved preference'}</button>
+                                        <p className="text-xs">Check the saved setting before changing notification preferences again.</p>
+                                        {preferenceCheckFailed && <p role="status" className="text-xs">The saved preference still couldn’t be confirmed.</p>}
+                                    </div>}
                                     <div role="status">
                                         {pendingPreference === key && <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">Saving this notification preference…</p>}
+                                        {checkedPreference?.viewerId === viewerId && checkedPreference?.key === key &&
+                                            <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">Checked saved setting: {label} notifications are {preferences[key] ? 'on' : 'off'}.</p>}
                                         {preferenceReceipt?.viewerId === viewerId && preferenceReceipt?.key === key
                                             && <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">{label} notifications are now {preferences[key] ? "on" : "off"}.</p>}
                                     </div>
@@ -440,7 +454,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     aria-label={`${label} notifications`}
                                     aria-describedby={`notification-pref-description-${key}${preferenceError?.key === key ? ` notification-pref-error-${key}` : ""}`}
                                     aria-busy={pendingPreference === key}
-                                    aria-disabled={pendingPreference !== null || undefined}
+                                    aria-disabled={pendingPreference !== null || checkingPreferences || preferenceError?.settingsUncertain || undefined}
                                     className="grid h-11 w-11 shrink-0 place-items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-60"
                                 >
                                     <span aria-hidden="true" className={`ww-notification-switch-track relative block h-6 w-11 rounded-full transition-colors duration-200 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}>
@@ -574,7 +588,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ) : (
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
-                            <p role="status" className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich">
+                            <p id="notification-empty-result" tabIndex={-1} role="status" className="font-sans m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                                 {unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? !normalizedSearch && activeFilter !== 'ALL' ? `No ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label.toLocaleLowerCase() || 'matching'} notifications in the latest activity` : 'No matches in the latest notifications' : normalizedSearch ? listIncomplete ? 'No matches in the notifications that loaded' : 'No matching notifications' : listIncomplete ? 'No results in the notifications that loaded' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
                             </p>
                             <p id={unreadListIncomplete ? "notification-unread-refresh-context" : undefined} className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
@@ -583,7 +597,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             {(unreadListIncomplete || listIncomplete && !hasMore) && <button type="button" className="ww-notification-clear-search" aria-describedby={unreadListIncomplete ? "notification-unread-refresh-context" : undefined} onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardLoad.current = {
                                     previousIds: new Set(filtered.map(notice => notice.id)), trigger: event.currentTarget,
-                                    filter: activeFilter, query: searchQuery,
+                                    filter: activeFilter, query: searchQuery, refresh: true,
                                 };
                                 onRetry();
                             }}>Refresh notifications</button>}
