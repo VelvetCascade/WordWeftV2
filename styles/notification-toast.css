@@ -27,3 +27,8 @@
 .ww-notification-toast button:focus-visible, .ww-notification-toast a:focus-visible { outline:2px solid var(--ww-brand); outline-offset:-3px; }
 @media(max-width:760px) { .ww-notification-toast { right:16px; top:96px; width:calc(100vw - 32px); } }
 @media(prefers-reduced-motion:reduce) { .ww-notification-toast { transition:none; transform:none; } }
+
+@media(max-height:420px) {
+    .ww-notification-toast { top:auto; bottom:max(8px,env(safe-area-inset-bottom)); }
+    .ww-notification-toast-open { max-height:min(230px,calc(100dvh - 24px)); }
+}
