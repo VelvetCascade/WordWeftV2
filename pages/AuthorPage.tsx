@@ -224,8 +224,11 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         setIsFollowLoading(true);
         try {
             const confirmed = prevAuthor.isFollowing ? await api.unfollowUser(author.id) : await api.followUser(author.id);
-            const count = confirmed?.followersCount;
-            if (confirmed?.id === author.id && typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
+            if (confirmed?.id !== author.id || confirmed.isFollowing !== isNowFollowing) {
+                throw new Error('WordWeft didn’t confirm the change. Check this author’s follow status before trying again.');
+            }
+            const count = confirmed.followersCount;
+            if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
                 setAuthor(current => current?.id === author.id ? { ...current, followersCount: count } : current);
             }
             onFollowingChange?.(author.id, isNowFollowing);
