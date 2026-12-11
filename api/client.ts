@@ -1012,7 +1012,12 @@ export async function saveChapter(userId: string, bookId: string, chapterId: any
         headers: getHeaders(),
         body: JSON.stringify({ data, status, expectedRevision, preserveServerRevision, contentWarnings: data.contentWarnings || [], disclaimerNote: data.disclaimerNote || '' })
     });
-    return manuscriptWriteResponse(response);
+    const saved = await manuscriptWriteResponse(response);
+    const draft = saved.writtenBooks?.find(book => book.id === bookId)?.chapters.find(chapter => chapter.id === chapterId);
+    if (saved.id !== userId || !draft) {
+        throw new Error('WordWeft didn’t confirm this draft save. Your text is still in the editor.');
+    }
+    return saved;
 }
 
 export async function setBookStatus(userId: string, bookId: string, status: 'draft' | 'published', chapterIds?: string[]): Promise<User> {
