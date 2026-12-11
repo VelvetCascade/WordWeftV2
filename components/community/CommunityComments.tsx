@@ -211,6 +211,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   }, [error, loading, post.id, user?.id]);
 
   const lastFocusedLink = useRef<string | null>(null);
+  const [deferredLinkedComment, setDeferredLinkedComment] = useState<string | null>(null);
   useEffect(() => {
     const update = () => setLinkedId(readLinkedComment());
     window.addEventListener('hashchange', update);
@@ -223,13 +224,18 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     };
   }, []);
   const linkedComment = comments.find(comment => comment.id === linkedId && comment.postId === post.id);
-  useEffect(() => { lastFocusedLink.current = null; }, [linkedId, post.id]);
+  useEffect(() => { lastFocusedLink.current = null; setDeferredLinkedComment(null); }, [linkedId, post.id]);
   useEffect(() => {
     if (!linkedId) return;
     if (loading || more || !linkedComment || lastFocusedLink.current === linkedId) return;
     const target = document.getElementById(`comment-${linkedComment.id}`);
     if (!target || !commentSection.current?.contains(target)) return;
     lastFocusedLink.current = linkedId;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && (active.matches('input, textarea') || active.isContentEditable)) {
+      setDeferredLinkedComment(linkedId);
+      return;
+    }
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center' });
   }, [linkedId, linkedComment, loading, more]);
@@ -255,6 +261,16 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     }} />}
     <p role="status" className={visibleReceipt ? 'community-muted mt-2' : 'sr-only'}>{visibleReceipt ? 'Comment posted.' : ''}</p>
     {visibleReceipt && <a className="community-button min-h-11" href={`#comment-${encodeURIComponent(visibleReceipt.id)}`}>View your comment</a>}
+    {linkedComment && deferredLinkedComment === linkedComment.id && <div className="community-locked-note">
+      <p role="status">The linked comment is ready.</p>
+      <button type="button" className="community-button min-h-11" onClick={() => {
+        const target = document.getElementById(`comment-${linkedComment.id}`);
+        if (!target || !commentSection.current?.contains(target)) return;
+        setDeferredLinkedComment(null);
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'center' });
+      }}>Go to linked comment</button>
+    </div>}
     {linkedId && !loading && !more && !error && !linkedComment && <p className="community-locked-note" role="status">
       {cursor ? 'The linked comment may be further down. Choose More comments to keep looking.' : 'The linked comment is not available in this discussion.'}
     </p>}
