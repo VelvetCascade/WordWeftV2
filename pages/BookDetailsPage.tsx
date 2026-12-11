@@ -1067,6 +1067,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             : title.includes(chapterQuery);
     });
 
+    const savedChapterHiddenBySearch = showContinueChapter && !!chapterQuery
+        && !matchingChapters.some(({ index }) => index === resumeIndex);
+    const showSavedChapterInContents = () => {
+        if (savedChapterHiddenBySearch) setChapterSearch('');
+        setActiveTab('Chapters');
+        requestAnimationFrame(() => {
+            const chapterLink = currentChapterLinkRef.current;
+            chapterLink?.focus({ preventScroll: true });
+            chapterLink?.closest('article')?.scrollIntoView({
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                block: 'center',
+            });
+        });
+    };
+
     return (
         <div className="ww-story-page ww-story-v2">
             {actionError && <div role="alert" className="fixed left-1/2 top-24 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-xl border border-danger/30 bg-white px-4 py-3 text-sm text-danger shadow-xl dark:bg-dark-surface">{actionError}</div>}
@@ -1158,18 +1173,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             heading?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
                         });
                     }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>
-                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" onClick={() => {
-                        if (!matchingChapters.some(({ index }) => index === resumeIndex)) setChapterSearch('');
-                        setActiveTab('Chapters');
-                        requestAnimationFrame(() => {
-                            const chapterLink = currentChapterLinkRef.current;
-                            chapterLink?.focus({ preventScroll: true });
-                            chapterLink?.closest('article')?.scrollIntoView({
-                                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-                                block: 'center',
-                            });
-                        });
-                    }}>Show chapter {resumeIndex + 1} in contents<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>No published chapters yet.</p>}</aside>
+                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" onClick={showSavedChapterInContents}>Show chapter {resumeIndex + 1} in contents<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>No published chapters yet.</p>}</aside>
                 </section>
 
                 {/* Tab Navigation */}
@@ -1232,6 +1236,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     {chapterSearch && composingChapterSearch === null && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
                                 <p className={chapterQuery ? 'mt-2 text-sm' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? 'No chapters match that title or number.' : `${matchingChapters.length} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}</p>
+                                {savedChapterHiddenBySearch && resumeIndex !== null && <button type="button" className="mt-2 min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-dark-border" onClick={showSavedChapterInContents}>Show saved chapter {resumeIndex + 1}</button>}
                             </div>}
                             <div ref={fullChapterListRef} className="ww-story-full-contents">
                                 {book.chapters.length === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.</p>}
