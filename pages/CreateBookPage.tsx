@@ -153,7 +153,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const repeatedTagCount = enteredTags.length - parsedTags.length;
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isSubmittingRef.current || isCoverUploading) return;
+        if (isSubmittingRef.current || isCoverUploading || composingGenreSearch.current) return;
         setSubmitError('');
         if (!title.trim()) { setSubmitError('Give your story a title.'); return; }
         if (titleOverLimit) { titleInput.current?.focus(); return; }
@@ -211,7 +211,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             const updatedUser = await api.createBook(currentUser.id, newBookData);
             const matches = updatedUser.id === currentUser.id ? (updatedUser.writtenBooks ?? []).filter(book =>
                 typeof book.id === 'string' && !!book.id.trim() && !existingBookIds.has(book.id)
-                && typeof book.title === 'string' && book.title.trim() === newBookData.title) : [];
+                && book.publicationStatus === 'draft' && typeof book.title === 'string' && book.title.trim() === newBookData.title) : [];
             if (matches.length !== 1) {
                 throw new Error('WordWeft didn’t confirm this new story. Your draft is still here. Check My Stories before trying again.');
             }
@@ -318,35 +318,38 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <div className="flex flex-wrap items-center gap-2">
                                 <input className="flex-1 min-w-[12ch]" id="genre-search" ref={genreSearchInput} type="search" dir="auto" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
                                     onCompositionStart={event => { composingGenreSearch.current = true; setGenreSearchDraft(event.currentTarget.value); }}
-                                    onCompositionEnd={event => { composingGenreSearch.current = false; setGenreSearch(event.currentTarget.value); setGenreSearchDraft(null); }}
+                                    onCompositionEnd={event => { if (!composingGenreSearch.current) { event.currentTarget.value = genreSearch; return; } composingGenreSearch.current = false; setGenreSearch(event.currentTarget.value); setGenreSearchDraft(null); }}
                                     onChange={event => {
                                         const next = event.currentTarget.value;
                                         if (composingGenreSearch.current) setGenreSearchDraft(next);
+                                        else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = genreSearch;
                                         else setGenreSearch(next);
                                     }} onKeyDown={event => { if (event.key === 'Enter' && !composingGenreSearch.current && !event.nativeEvent.isComposing && event.keyCode !== 229) event.preventDefault(); }} />
-                                    {genreSearchDraft === null && genreSearch && <button
+                                    {(genreSearchDraft ?? genreSearch) && <button
                                         type="button"
                                         aria-label="Clear genre search"
                                         className="min-h-[44px] min-w-[44px] shrink-0 rounded-md border border-current px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                                         onClick={() => {
+                                            composingGenreSearch.current = false;
+                                            setGenreSearchDraft(null);
                                             setGenreSearch('');
                                             genreSearchInput.current?.focus({ preventScroll: true });
                                         }}
                                     >Clear</button>}
                                 </div>
                                 <p role="status" aria-atomic="true" className="text-sm text-text-body dark:text-dark-text-body">
-                                    {!isLoadingGenres && !genresError && genreSearch.trim() ? `${filteredGenres.length.toLocaleString()} matching ${genresIncomplete ? 'available ' : ''}${filteredGenres.length === 1 ? 'genre' : 'genres'}` : ''}
+                                    {(!isLoadingGenres && !genresError || allGenres.length > 0) && genreSearch.trim() ? `${filteredGenres.length.toLocaleString()} matching ${genresIncomplete ? 'available ' : ''}${filteredGenres.length === 1 ? 'genre' : 'genres'}` : ''}
                                 </p>
                                 <div className="ww-create-genres">
                                     <div className={isLoadingGenres || genresError || genresIncomplete ? 'w-full' : 'hidden'}>
-                                        {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <p role="alert">{genresError}</p> : genresIncomplete ? <p role="status">Some genres couldn’t be shown.</p> : null}
+                                        {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <p role="alert">{allGenres.length > 0 ? 'More genres couldn’t be loaded. You can keep using the choices shown below.' : genresError}</p> : genresIncomplete ? <p role="status">Some genres couldn’t be shown.</p> : null}
                                         {(genreAttempt > 0 && isLoadingGenres || genresError || genresIncomplete) && <button
                                             type="button" onClick={retryGenres} aria-disabled={isLoadingGenres || undefined}
                                             aria-busy={isLoadingGenres || undefined}
                                             className="aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                                         >{isLoadingGenres ? 'Retrying genres…' : 'Retry loading genres'}</button>}
                                     </div>
-                                    {!isLoadingGenres && !genresError && <>
+                                    {(allGenres.length > 0 || !isLoadingGenres && !genresError) && <>
                                         {filteredGenres.length ? filteredGenres.map(g => (
                                         <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={selectedGenres.includes(g) ? 'selected' : ''}>
                                             {selectedGenres.includes(g) && <Check size={13} aria-hidden="true" />}<bdi dir="auto">{g}</bdi>
@@ -461,7 +464,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                     </fieldset>
                     <footer className="ww-create-actions">
                         {submitError && (
-                            <p id="create-story-submit-error" className="ww-create-submit-error" role="alert">
+                            <p id="create-story-submit-error" dir="auto" className="ww-create-submit-error [overflow-wrap:anywhere]" role="alert">
                                 {submitError}{' '}
                                 {submitError.startsWith('Add your date of birth') && (
                                     <a href="/edit-profile?section=preferences&amp;focus=birthday" className="underline">Open Profile Settings</a>
