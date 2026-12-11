@@ -789,7 +789,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [shareInitialTab, setShareInitialTab] = useState<'quick' | 'story' | 'quote'>('quick');
 
     // Character Mention State
-    const [characterSnapshot, setCharacterSnapshot] = useState<{ context: string; items: Character[] } | null>(null);
+    const [characterSnapshot, setCharacterSnapshot] = useState<{ context: string; items: Character[]; incomplete?: boolean } | null>(null);
     const [characterLoadIssue, setCharacterLoadIssue] = useState<{ context: string; retrying: boolean } | null>(null);
     const [characterLoadAttempt, setCharacterLoadAttempt] = useState(0);
     const characterRetryTrigger = useRef<{ context: string; button: HTMLButtonElement } | null>(null);
@@ -1871,12 +1871,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         let active = true;
         api.getCharactersByBookId(book.id, selectedChapterId).then(items => {
             if (active) {
+                if (!Array.isArray(items)) throw new Error('The character guide was unreadable.');
                 const retry = characterRetryTrigger.current;
                 if (retry?.context === characterContext) {
                     characterRetryTrigger.current = null;
                     if (document.activeElement === retry.button) recoveredCharacterFocus.current = characterContext;
                 }
-                setCharacterSnapshot({ context: characterContext, items });
+                const readable = items.filter(item => item && typeof item.id === 'string' && item.id.trim() && typeof item.name === 'string' && item.name.trim()
+                    && (!item.bookId || item.bookId === book.id));
+                if (items.length && !readable.length) throw new Error('The character guide was unreadable.');
+                setCharacterSnapshot({ context: characterContext, items: readable, incomplete: readable.length < items.length });
                 setCharacterLoadIssue(null);
             }
         }).catch(() => {
@@ -2364,6 +2368,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{wordCountLabel}</span><i /><span>{isPreview ? 'Preview' : `${displayScrollPercent} complete`}</span></div>
                     )}
                 </div>
+                {chapterContent.access !== 'AUTH_REQUIRED' && characterSnapshot?.context === characterContext && characterSnapshot.incomplete &&
+                    <p role="status" className="mx-auto mb-2 max-w-prose text-sm">Some character guide entries couldn’t be shown. Available mentions still work.</p>}
                 {chapterContent.access !== 'AUTH_REQUIRED' && characterLoadIssue?.context === characterContext &&
                     /\b(?:data-type|class)\s*=\s*["']mention["']/i.test(chapterContent.content) && (
                     <div role="status" className="reader-thread-error">
