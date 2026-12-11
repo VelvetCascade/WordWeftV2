@@ -3,6 +3,7 @@ import { ResilientImage } from './ResilientImage';
 import React, { useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from 'react';
 import { isPublicBook, publicChapters } from '../seo/metadata.mjs';
 import { authorShareUrl } from '../utils/shareLinks';
+import { summarizeStoryCount } from '../utils/profilePresentation';
 import type { User, Book } from '../types';
 import { ShareIcon, XMarkIcon, DocumentDuplicateIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
@@ -12,6 +13,7 @@ interface AuthorShareModalProps {
     onClose: () => void;
     author: User | { id: string; name: string; avatarUrl: string; bio?: string; stats?: any; publicReadingStats?: boolean; };
     authorBooks: Book[];
+    authorBooksStatus?: 'loading' | 'ready' | 'error';
     url?: string;
 }
 
@@ -51,7 +53,9 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
     const lines: string[] = [];
     let currentLine = '';
     
-    const chars = text.split('');
+    const chars = typeof Intl.Segmenter === 'function'
+        ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), part => part.segment)
+        : Array.from(text);
     for (let i = 0; i < chars.length; i++) {
         const char = chars[i];
         
@@ -223,7 +227,7 @@ async function drawAuthorPoster(
     ctx.textBaseline = 'top';
     ctx.font = 'bold 54px "Inter", sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(author.name, W / 2, currentY);
+    ctx.fillText(author.name, W / 2, currentY, cardW - 120);
     currentY += 70;
     
     ctx.font = 'bold 24px "Inter", sans-serif';
@@ -312,20 +316,22 @@ async function drawAuthorPoster(
         ctx.fillText(label.toUpperCase(), x + w / 2, y + 85);
     };
 
-    // Box 1: Full width top (Total Reads)
-    const totalReads = authorBooks.reduce((acc, b) => acc + b.viewCount, 0).toLocaleString();
-    drawStatBox(startX, currentY, fullBoxW, statBoxH, totalReads, 'Total Reads', true);
+    // Box 1: Use confirmed public-story view counts, not inferred reads.
+    const views = summarizeStoryCount(authorBooks, 'viewCount');
+    drawStatBox(startX, currentY, fullBoxW, statBoxH, authorBooks.length ? views.value : (0).toLocaleString(), views.partial ? 'Known Views' : 'Story Views', true);
     
     // Box 2: Half width left (Published Works)
     const publishedWorks = authorBooks.length.toString();
     drawStatBox(startX, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, publishedWorks, 'Published Works');
     
     // Box 3: Half width right (Followers)
-    const followers = (author.stats?.followers || author.followersCount || 0).toLocaleString();
+    const followersCount = [author.followersCount, author.stats?.followers].find(value =>
+        typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+    const followers = followersCount === undefined ? 'Unavailable' : followersCount.toLocaleString();
     drawStatBox(startX + statBoxW + gridSpacing, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, followers, 'Followers');
     
     // Box 4: Keep the public card consistent with the profile's reading-stat setting.
-    if (author.publicReadingStats === true && Number.isFinite(author.stats?.totalWordsRead)) {
+    if (author.publicReadingStats === true && Number.isSafeInteger(author.stats?.totalWordsRead) && author.stats.totalWordsRead >= 0) {
         drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, author.stats.totalWordsRead.toLocaleString(), 'Words Read');
     } else {
         const chapters = authorBooks.reduce((count, book) => count + publicChapters(book).length, 0);
@@ -361,6 +367,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     onClose,
     author,
     authorBooks,
+    authorBooksStatus = 'ready',
     url,
 }) => {
     const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
@@ -406,7 +413,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         const canvas = canvasRef.current;
         setCardStatus('loading');
         setCardDownloadMessage(null);
-        if (!isOpen || activeTab !== 'card' || !canvas) return;
+        if (!isOpen || activeTab !== 'card' || !canvas || authorBooksStatus !== 'ready') return;
         let active = true;
         const draftCanvas = document.createElement('canvas');
         drawAuthorPoster(draftCanvas, author, publicCardBooks).then(() => {
@@ -419,7 +426,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
             setCardStatus('ready');
         }).catch(() => { if (active) setCardStatus('error'); });
         return () => { active = false; };
-    }, [isOpen, activeTab, author, publicCardBooks, cardAttempt]);
+    }, [isOpen, activeTab, author, publicCardBooks, cardAttempt, authorBooksStatus]);
 
     const dialogRef = useDialog(isOpen, onClose);
     const tabId = useId();
@@ -572,13 +579,15 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 Download a portfolio card featuring stories readers can find without signing in.
                             </p>
 
-                            {cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="font-semibold underline" onClick={event => {
+                            {authorBooksStatus === 'loading' && <p role="status" className="mb-3 text-sm">Waiting for published stories before building the card…</p>}
+                            {authorBooksStatus === 'error' && <p role="alert" className="mb-3 text-sm">Published stories couldn’t be loaded. Use Quick Share to share the profile link, or close this panel and retry the story list.</p>}
+                            {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="font-semibold underline" onClick={event => {
                                 retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
                                 if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });
                                 setCardAttempt(value => value + 1);
                             }}>Try again</button></p>}
                             {/* Canvas Preview */}
-                            <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
+                            {authorBooksStatus === 'ready' && <><div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
                                 <canvas
                                     ref={canvasRef}
                                     role={cardStatus === "ready" ? "img" : undefined}
@@ -598,7 +607,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 {cardStatus === 'loading' ? 'Preparing card…' : 'Download Card'}
                             </button>
                             {cardDownloadMessage === 'requested' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
-                            {cardDownloadMessage === 'error' && <p className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. Try Download Card again.</p>}
+                            {cardDownloadMessage === 'error' && <p className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. Try Download Card again.</p>}</>}
                         </div>
                     )}
                 </div>
