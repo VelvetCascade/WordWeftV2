@@ -100,6 +100,7 @@ const editPath = (book: Book, chapter?: Chapter) => `/write/book/${encodeURIComp
 export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUser, onUserUpdate }) => {
     const [view, setView] = useState<StudioView>(readView);
     const [inboxThread, setInboxThread] = useState(readInboxThread);
+    const [returnedThreadUnavailable, setReturnedThreadUnavailable] = useState(false);
     const positionedThread = useRef('');
     const [filter, setFilter] = useState<StoryStatusFilter>(() => storyShelfState(currentUser.id).filter);
     const [search, setSearch] = useState(() => storyShelfState(currentUser.id).search);
@@ -245,7 +246,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     }, [allBooks, recentWriting]);
     const resumedSchedule = recentDraft?.chapter?.status === 'scheduled' ? writerCommentTimestamp(recentDraft.chapter.scheduledAt) : NaN;
     const resumeSchedulePassed = Number.isFinite(resumedSchedule) && resumedSchedule <= Date.now();
-    const resumedWordCount = recentDraft?.chapter?.wordCount;
+    const resumedWordCount = studioOverviewCount(recentDraft?.chapter?.wordCount);
     const resumedWordLabel = typeof resumedWordCount === 'number' && Number.isSafeInteger(resumedWordCount) && resumedWordCount >= 0
         ? `${resumedWordCount.toLocaleString()} ${resumedWordCount === 1 ? 'word' : 'words'}`
         : 'Word count unavailable';
@@ -294,6 +295,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     useEffect(() => { trackEvent('writing', 'writer_dashboard_view'); }, []);
     useEffect(() => {
         const sync = () => {
+            setReturnedThreadUnavailable(false);
             const nextView = readView();
             setView(nextView);
             positionedThread.current = '';
@@ -325,9 +327,23 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         const requestedAt = new Date().toISOString();
         setCommentsLoading(true);
         setCommentsError('');
-        loadWriterComments(commentTargets, api.getChapterComments, () => active).then(result => {
+        const incompleteChapters = new Set<string>();
+        const keepEarlier = resolvedConversationSource === commentsSourceKey;
+        loadWriterComments(commentTargets, api.getChapterComments, () => active, (bookId, chapterId) => {
+            incompleteChapters.add(JSON.stringify([bookId, chapterId]));
+        }).then(result => {
             if (!active) return;
-            setComments(result.comments);
+            setComments(previous => {
+                if (!keepEarlier || !result.partialFailure) return result.comments;
+                const refreshed = new Set(result.comments.map(inboxCommentContextId));
+                const kept = previous.filter(comment => incompleteChapters.has(JSON.stringify([comment.bookId, comment.chapterId]))
+                    && !refreshed.has(inboxCommentContextId(comment)));
+                return [...result.comments, ...kept].sort((left, right) => {
+                    const a = writerCommentTimestamp(left.createdAt), b = writerCommentTimestamp(right.createdAt);
+                    if (Number.isFinite(a) && Number.isFinite(b)) return b - a;
+                    return Number(Number.isFinite(b)) - Number(Number.isFinite(a));
+                });
+            });
             setResolvedConversationSource(commentsSourceKey);
             if (view === 'comments' && !result.partialFailure) successfulInboxRead.current = requestedAt;
             if (result.partialFailure) setCommentsError('Some chapter comments could not load. Try again to fetch the rest.');
@@ -361,7 +377,8 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         if (!target && commentsError) return;
         updateHistoryState({ wordWeftWriterInboxReturn: undefined });
         const heading = section?.closest('.ww-writer-dashboard')?.querySelector('.ww-studio-pagehead h1');
-        if (document.activeElement === document.body || document.activeElement === heading) target?.focus();
+        if (!target) setReturnedThreadUnavailable(true);
+        if (document.activeElement === document.body || document.activeElement === heading) (target ?? heading as HTMLElement | null)?.focus();
     }, [view, commentsLoading, resolvedConversationSource, commentsSourceKey, commentsError, inboxComments, currentUser.id]);
     const threadScope = new URLSearchParams(window.location.search);
     const threadBook = threadScope.get('threadBook');
@@ -395,7 +412,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 ?? inboxSection.current?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter][aria-pressed="true"]');
         destination?.focus();
     }, [commentsLoading, commentsError, replyScope, view]);
-    const keepChosenInboxFocus = () => { positionedThread.current = inboxThreadKey; };
+    const keepChosenInboxFocus = () => { positionedThread.current = inboxThreadKey; setReturnedThreadUnavailable(false); };
     useEffect(() => { setMovedReply(null); }, [replyScope]);
 
     useEffect(() => {
@@ -469,7 +486,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 {' '}<a href={studioPath(unpublishReceipt)} className="ww-studio-text-link">View private draft <ArrowRight size={16} aria-hidden="true" /></a>
             </div>}
             {view === 'overview' && <>
-                {recentDraft ? <section className="ww-studio-resume" aria-label="Continue your draft"><ResilientImage src={recentDraft.book.coverUrl} alt="" fallbackLabel={studioStoryTitle(recentDraft.book.title)} variant="cover" className="ww-studio-resume-cover" loading="eager" /><div><span className="ww-studio-eyebrow">Continue your draft</span><h2 id="studio-resume-destination" dir="auto" className="text-start">{resumedChapterNumber ? resumedChapterTitle || `Chapter ${resumedChapterNumberLabel}` : studioStoryTitle(recentDraft.book.title)}</h2><p id="studio-resume-story-context">{recentDraft.chapter ? <><bdi dir="auto">{studioStoryTitle(recentDraft.book.title)}</bdi>{`${resumedChapterTitle ? ` · Chapter ${resumedChapterNumberLabel}` : ''} · ${resumedWordLabel}`}</> : 'Ready for its first chapter'}</p><span className="ww-studio-private"><Cloud size={16} />{recentDraft.chapter?.status === 'published' ? 'New edits stay private until published' : recentDraft.chapter?.status === 'scheduled' ? !Number.isFinite(resumedSchedule) ? 'Release time unavailable. Publication hasn’t been confirmed.' : resumeSchedulePassed ? 'Release time passed. Publication hasn’t been confirmed.' : 'Private until its scheduled release' : 'Private until you publish'}</span></div><a href={editPath(recentDraft.book, recentDraft.chapter)} aria-describedby="studio-resume-destination studio-resume-story-context" className="ww-studio-primary">Continue writing <ArrowRight size={19} /></a></section> : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
+                {recentDraft ? <section className="ww-studio-resume" aria-label="Continue your draft"><ResilientImage src={recentDraft.book.coverUrl} alt="" fallbackLabel={studioStoryTitle(recentDraft.book.title)} variant="cover" className="ww-studio-resume-cover" loading="eager" /><div><span className="ww-studio-eyebrow">Continue your draft</span><h2 id="studio-resume-destination" dir="auto" className="text-start">{resumedChapterNumber ? resumedChapterTitle || `Chapter ${resumedChapterNumberLabel}` : studioStoryTitle(recentDraft.book.title)}</h2><p id="studio-resume-story-context">{recentDraft.chapter ? <><bdi dir="auto">{studioStoryTitle(recentDraft.book.title)}</bdi>{`${resumedChapterTitle ? ` · Chapter ${resumedChapterNumberLabel}` : ''} · ${resumedWordLabel}`}</> : 'Ready for its first chapter'}</p><span className="ww-studio-private"><Cloud size={16} />{recentDraft.chapter?.status === 'published' ? 'New edits stay private until published' : recentDraft.chapter?.status === 'scheduled' ? !Number.isFinite(resumedSchedule) ? 'Release time unavailable. Publication hasn’t been confirmed.' : resumeSchedulePassed ? 'Release time passed. Publication hasn’t been confirmed.' : 'Private until its scheduled release' : recentDraft.chapter && recentDraft.chapter.status !== 'draft' ? 'Chapter release status unavailable. Check before publishing.' : 'Private until you publish'}</span></div><a href={editPath(recentDraft.book, recentDraft.chapter)} aria-describedby="studio-resume-destination studio-resume-story-context" className="ww-studio-primary">Continue writing <ArrowRight size={19} /></a></section> : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
                 <section className="ww-studio-metrics" aria-label="Writing overview"><article><BookOpen size={20} /><span>{incompleteViews && canShowTotalViews ? 'Known chapter views' : 'Chapter views'}</span><strong>{canShowTotalViews ? totalViews.toLocaleString() : 'Unavailable'}</strong><small>{incompleteViews ? 'Some story totals unavailable' : 'All-time opens'} · {publishedChapterCount.toLocaleString()} published {publishedChapterCount === 1 ? 'chapter' : 'chapters'}</small></article><article><Users size={20} /><span>Followers</span><strong>{followerCountLabel}</strong><small>Your writing community</small></article><article><MessageCircle size={20} /><span>Reader conversations</span><strong>{overviewConversationCount}</strong>{commentsError && !totalComments && <small>Count unavailable</small>}<a href="/write?view=comments">Open reader conversations <ArrowRight size={14} /></a></article></section>
                 <div className="ww-studio-overview-grid"><section className="ww-studio-stories"><header><h2>Your stories</h2><a href="/write?view=stories">View all stories <ArrowRight size={18} aria-hidden="true" /></a></header>{allBooks.length ? allBooks.slice(0, 4).map(renderStory) : <div className="ww-studio-empty"><BookOpen size={30} /><h3>Your first story is waiting.</h3><p>Add a title, a little context, and the opening chapter.</p><a href="/write/book/create" className="ww-studio-text-link">Create your first story <ArrowRight size={17} /></a></div>}</section><aside className="ww-studio-conversation min-w-0"><span className="ww-studio-eyebrow">Reader conversation</span><h3 ref={overviewConversationHeadingRef} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-live="polite">{overviewConversationHeading}</h3>{!overviewConversationsLoading && (totalComments > 0 || !commentsError) && <p>{totalComments ? `${conversationStats.conversations.toLocaleString()} reader ${conversationStats.conversations === 1 ? 'thread' : 'threads'} · ${conversationStats.readerMessages.toLocaleString()} reader ${conversationStats.readerMessages === 1 ? 'message' : 'messages'}${commentsError ? ' loaded so far' : ''}. Your own replies are excluded.` : 'When readers respond to a published chapter, their comments will be here.'}</p>}<a href="/write?view=comments" className="ww-studio-text-link">Open comments <ArrowRight size={18} /></a>{commentsError && <p role="alert"><span id="studio-overview-comments-error" dir="auto" className="[overflow-wrap:anywhere]">{commentsError}</span><button type="button" ref={overviewRetryButton} aria-describedby="studio-overview-comments-error" className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                     if (event.detail === 0 && event.currentTarget === document.activeElement) {
@@ -532,6 +549,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     const description = commentsLoading ? 'Loading conversations' : commentsError ? count ?  `At least ${formattedInboxCount} ${count === 1 ? 'conversation' : 'conversations'} loaded` : 'Count unavailable' : `${formattedInboxCount} ${count === 1 ? 'conversation' : 'conversations'}`;
                     return <button key={value} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2" data-writer-inbox-filter={value} aria-label={inboxLabels[value]} aria-describedby={`writer-inbox-count-${value}${value === "new" || value === "replied" ? " writer-inbox-filter-help" : ""}`} aria-pressed={inboxFilter===value} onClick={()=>{keepChosenInboxFocus();setInboxFilter(value);}}>{inboxLabels[value]} <small id={`writer-inbox-count-${value}`}><span aria-hidden="true">{badge}</span><span className="sr-only">{description}</span></small></button>;
                 })}</nav></div>
+                {returnedThreadUnavailable && <p role="status" className="mb-2 text-sm">That discussion is no longer shown here. Your inbox filters are still applied.</p>}
                 {inboxStoryTitle && <p role="status" className="mb-2 text-sm font-medium text-[var(--studio-ink)] [overflow-wrap:anywhere]">Showing comments for: <bdi>{inboxStoryTitle}</bdi></p>}
                 <p id="writer-inbox-filter-help" className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
                 {commentsError&&<div role="alert" className="ww-studio-alert"><span id="writer-inbox-request-error" dir="auto" className="[overflow-wrap:anywhere]">{comments.length ? commentsError : 'Reader comments couldn’t load. Try again.'}</span><button type="button" ref={inboxRetryButton} aria-describedby="writer-inbox-request-error" onClick={event => {
