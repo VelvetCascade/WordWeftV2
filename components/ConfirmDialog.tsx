@@ -64,8 +64,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             >
                 <h2 id="confirm-dialog-title" className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich">{title}</h2>
                 <p id="confirm-dialog-message" className="mt-3 [overflow-wrap:anywhere] leading-relaxed text-text-body dark:text-dark-text-body">{message}</p>
-                {error && <p ref={errorRef} role="alert" tabIndex={-1} className="mt-3 text-sm text-danger dark:text-red-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
-                <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                {error && <p ref={errorRef} role="alert" tabIndex={-1} className="mt-3 [overflow-wrap:anywhere] text-sm text-danger dark:text-red-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
                     <button
                         data-dialog-focus
                         type="button"
@@ -78,13 +78,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                     <button
                         type="button"
                         onClick={event => {
+                            if (isProcessing) return;
                             keyboardAttempt.current = event.detail === 0 && document.activeElement === event.currentTarget
                                 ? { button: event.currentTarget, sawPendingState: false } : null;
                             onConfirm(event);
                         }}
-                        disabled={isProcessing}
+                        aria-disabled={isProcessing || undefined}
                         aria-busy={isProcessing}
-                        className={`rounded-xl px-5 py-2.5 font-semibold text-white transition-colors disabled:cursor-wait disabled:opacity-70 ${tone === 'danger' ? 'bg-danger hover:bg-danger/85' : tone === 'primary' ? 'bg-[#344e83] hover:bg-[#2a416f]' : 'bg-amber-600 hover:bg-amber-700'}`}
+                        className={`rounded-xl px-5 py-2.5 font-semibold text-white transition-colors aria-disabled:cursor-wait aria-disabled:opacity-70 ${tone === 'danger' ? 'bg-danger hover:bg-danger/85' : tone === 'primary' ? 'bg-[#344e83] hover:bg-[#2a416f]' : 'bg-amber-600 hover:bg-amber-700'}`}
                     >
                         {isProcessing ? processingLabel : confirmLabel}
                     </button>
