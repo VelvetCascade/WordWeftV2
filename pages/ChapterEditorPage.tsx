@@ -324,10 +324,12 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [sessionNotice, setSessionNotice] = useState('');
     const [pendingExit, setPendingExit] = useState<{ path: string; replaceEntryId?: string } | null>(null);
     const [exitError, setExitError] = useState('');
+    const [exitExportNotice, setExitExportNotice] = useState('');
     const [discardConfirmed, setDiscardConfirmed] = useState(false);
     const requestExit = React.useCallback((destination: string, replaceEntryId?: string) => {
         // Discard consent belongs to one prompt, not the whole editor session.
         setDiscardConfirmed(false);
+        setExitExportNotice('');
         setPendingExit({ path: destination, replaceEntryId });
     }, []);
     const keepEditing = React.useCallback(() => {
@@ -353,6 +355,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [composingChapterQuery, setComposingChapterQuery] = useState<string | null>(null);
     const composingChapterSearch = useRef(false);
     const [manuscriptNotice, setManuscriptNotice] = useState('');
+    const [copyingManuscript, setCopyingManuscript] = useState(false);
+    const manuscriptCopyInFlight = useRef(false);
     const [mobilePanel, setMobilePanel] = useState<'chapters' | 'details' | 'notes' | null>(null);
     const [isPublishReviewOpen, setIsPublishReviewOpen] = useState(false);
     const reviewPreviewTrigger = useRef<HTMLButtonElement>(null);
@@ -1024,13 +1028,19 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             link.click();
             setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
             setManuscriptNotice('Download requested. Check your browser’s downloads.');
+            return true;
         } catch {
             if (url) URL.revokeObjectURL(url);
             setManuscriptNotice('Couldn’t start the download. Your draft is still here.');
+            return false;
         }
     };
     const copyManuscript = async () => navigator.clipboard.writeText(`${title}\n\n${manuscriptPlainText(content)}`);
     const copyManuscriptWithFeedback = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (manuscriptCopyInFlight.current) return;
+        manuscriptCopyInFlight.current = true;
+        setCopyingManuscript(true);
+        setManuscriptNotice('Copying chapter…');
         const trigger = event.currentTarget;
         const keyboard = event.detail === 0 && document.activeElement === trigger;
         try {
@@ -1042,6 +1052,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 trigger.closest('.ww-editor-export-actions')?.querySelector<HTMLButtonElement>('[data-download-plain-manuscript]')?.focus();
             }
         }
+        finally { manuscriptCopyInFlight.current = false; setCopyingManuscript(false); }
     };
     const sidebarKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
         if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -1173,7 +1184,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             {hasMatureWarnings && <p className="ww-editor-mature-note"><AlertTriangle size={18} aria-hidden="true" /><span><strong>Mature rating</strong>These warnings require Mature (18+) or higher.{!currentUser.dateOfBirth && <> Add your date of birth in <a href="/edit-profile" onClick={event => { event.preventDefault(); void leaveEditor('/edit-profile'); }}>Profile Settings</a> before publishing.</>}</span></p>}
         </details>
         <div className="ww-editor-detail-section"><h3>Publication</h3>{chapter?.status === 'published' && <small className="ww-editor-release-date">{publicationStatusLabel(chapter)}</small>}<p>{!hasKnownChapterVisibility ? 'The chapter’s visibility could not be confirmed.' : chapter?.status === 'published' ? 'The published version stays live while you work on changes.' : chapter?.status === 'scheduled' ? `${publicationStatusLabel(chapter)}. Saved changes will be included in the scheduled release. Publishing now replaces this schedule.` : 'Your chapter stays private until you publish it.'}</p>{chapter?.status === 'published' && <button type="button" className="ww-editor-schedule-button" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsPublishedComparisonOpen(true)}>Compare with published version</button>}<button className="ww-editor-save-button" disabled={saveState === 'saving' || isLoadingContent || !!contentLoadError} onClick={() => handleSave('preserve', content, title)}><Cloud size={16} />{chapter?.status === 'published' ? 'Save changes' : 'Save draft'}</button><button className="ww-editor-schedule-button" onClick={() => setIsScheduleOpen(true)} disabled={!canReviewVisibility || saveState === 'saving' || isLoadingContent || !!contentLoadError || book.publicationStatus !== 'published' || chapter?.status === 'published'}>{chapter?.status === 'scheduled' ? 'Reschedule chapter' : 'Schedule chapter'}</button>{chapter?.status === 'scheduled' && <button className="ww-editor-schedule-button" disabled={saveState === 'saving'} onClick={() => setConfirmScheduleCancellation(true)}>Cancel schedule</button>}{book.publicationStatus !== 'published' && <small>Publish the story before scheduling a chapter.</small>}</div>
-        <div className="ww-editor-detail-section"><h3>Manuscript copy</h3><p>Take a copy of the current chapter, including unsaved changes.</p>{hasExportFootnotes && !chapterDetailsUnavailable && <p>Plain-text downloads and clipboard copies omit footnote text. Download the formatted copy to keep footnotes.</p>}<div className="ww-editor-export-actions" role="group" aria-label="Manuscript copy options"><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft()}>Download formatted copy</button><button type="button" data-download-plain-manuscript className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft('text')}>Download plain text</button><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={copyManuscriptWithFeedback}>Copy chapter</button></div><small role="status">{manuscriptNotice}</small></div><div className="ww-editor-detail-section"><h3>Revision history</h3><p>Return to a saved recovery point whenever you need to.</p><button className="ww-editor-history" onClick={() => setIsVersionHistoryOpen(true)} disabled={isNewChapter || chapterDetailsUnavailable}><History size={16} />View revisions</button>{isNewChapter ? <small>Available after your first save.</small> : contentLoadError ? <small>Retry loading the chapter before opening revision history.</small> : isLoadingContent ? <small>Revision history opens after the chapter loads.</small> : saveState !== 'saved' && <small>{saveState === 'saving' ? 'You can compare versions while saving. Wait for the save to finish before making a checkpoint or restoring.' : 'You can compare versions now. Save online before making a checkpoint or restoring.'}</small>}</div>
+        <div className="ww-editor-detail-section"><h3>Manuscript copy</h3><p>Take a copy of the current chapter, including unsaved changes.</p>{hasExportFootnotes && !chapterDetailsUnavailable && <p>Plain-text downloads and clipboard copies omit footnote text. Download the formatted copy to keep footnotes.</p>}<div className="ww-editor-export-actions" role="group" aria-label="Manuscript copy options"><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft()}>Download formatted copy</button><button type="button" data-download-plain-manuscript className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft('text')}>Download plain text</button><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={copyManuscriptWithFeedback} aria-disabled={copyingManuscript || undefined} aria-busy={copyingManuscript || undefined}>Copy chapter</button></div><small role="status">{manuscriptNotice}</small></div><div className="ww-editor-detail-section"><h3>Revision history</h3><p>Return to a saved recovery point whenever you need to.</p><button className="ww-editor-history" onClick={() => setIsVersionHistoryOpen(true)} disabled={isNewChapter || chapterDetailsUnavailable}><History size={16} />View revisions</button>{isNewChapter ? <small>Available after your first save.</small> : contentLoadError ? <small>Retry loading the chapter before opening revision history.</small> : isLoadingContent ? <small>Revision history opens after the chapter loads.</small> : saveState !== 'saved' && <small>{saveState === 'saving' ? 'You can compare versions while saving. Wait for the save to finish before making a checkpoint or restoring.' : 'You can compare versions now. Save online before making a checkpoint or restoring.'}</small>}</div>
     </div>;
     const confirmDiscardDeviceCopy = () => {
         if (!localRecovery || localRecovery !== discardDeviceCopyTarget) return;
@@ -1269,8 +1280,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             </div>}
             {pendingExit && <div className="ww-editor-sheet-backdrop"><div className="ww-session-dialog" ref={exitDialogRef} role="dialog" aria-modal="true" aria-labelledby="manuscript-exit-title" tabIndex={-1}>
                 <header><h2 id="manuscript-exit-title">Keep your draft before leaving</h2><button onClick={keepEditing} aria-label="Keep editing"><X size={20} /></button></header>
-                <p role="alert">{exitError}</p><p>Your changes are not saved online. A device draft is private to this browser and may be lost if its storage is cleared.</p>
-                <div className="ww-session-actions"><button disabled={saveState === 'saving'} onClick={async () => { await handleSave('preserve', content, title); if (saveSucceededRef.current) finishExit(); else setExitError('Saving online failed. Keep a verified device draft or export your manuscript.'); }}>Retry save and leave</button><button onClick={() => { if (keepDeviceDraft()) finishExit(); else setExitError('Device storage could not be verified. Export or copy your manuscript before leaving.'); }}>Keep device draft and leave</button><button onClick={() => exportDraft()}>Export manuscript</button><button onClick={async () => { try { await copyManuscript(); setExitError('Your manuscript was copied. It is still not saved online.'); } catch { setExitError('Copy is unavailable. Export your manuscript instead.'); } }}>Copy manuscript</button></div>
+                <p role="alert">{exitError}</p><p role="status">{exitExportNotice}</p><p>Your changes are not saved online. A device draft is private to this browser and may be lost if its storage is cleared.</p>
+                <div className="ww-session-actions"><button disabled={saveState === 'saving'} onClick={async () => { await handleSave('preserve', content, title); if (saveSucceededRef.current) finishExit(); else setExitError('Saving online failed. Keep a verified device draft or export your manuscript.'); }}>Retry save and leave</button><button onClick={() => { if (keepDeviceDraft()) finishExit(); else setExitError('Device storage could not be verified. Export or copy your manuscript before leaving.'); }}>Keep device draft and leave</button><button onClick={() => setExitExportNotice(exportDraft() ? "Download requested. Check your browser’s downloads." : "Couldn’t start the download. Your draft is still here.")}>Export manuscript</button><button onClick={async () => { try { await copyManuscript(); setExitError('Your manuscript was copied. It is still not saved online.'); } catch { setExitError('Copy is unavailable. Export your manuscript instead.'); } }}>Copy manuscript</button></div>
                 <label className="ww-editor-artwork-check"><input type="checkbox" checked={discardConfirmed} onChange={event => setDiscardConfirmed(event.target.checked)} />Discard my unsaved changes in this session.</label><div className="ww-session-actions"><button disabled={!discardConfirmed} onClick={() => finishExit(true)}>Discard changes and leave</button><button onClick={keepEditing}>Keep editing</button></div>
             </div></div>}
 
