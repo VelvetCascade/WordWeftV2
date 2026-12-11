@@ -156,7 +156,7 @@ async function drawAuthorPoster(
     const ctx = canvas.getContext('2d')!;
 
     // Load avatar first for background color extraction
-    const avatarImg = await loadImage(author.avatarUrl);
+    const avatarImg = await loadImage(typeof author.avatarUrl === "string" ? author.avatarUrl.trim() : undefined);
 
     // An editorial card: plain paper, restrained brown ink and the original portrait.
     ctx.fillStyle = '#f3eadc';
@@ -330,6 +330,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
     const copyAttempt = useRef(0);
+    const copyingRef = useRef(false);
+    const [copying, setCopying] = useState(false);
     const [nativeShareError, setNativeShareError] = useState(false);
     const nativeShareAttempt = useRef(0);
     const nativeShareInFlight = useRef(false);
@@ -354,8 +356,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const publicCardBooks = useMemo(() => authorBooks.filter(book =>
         isPublicBook(book) && publicChapters(book).length > 0), [authorBooks]);
     useEffect(() => {
-        if (isOpen) { setCopied(false); setCopyError(''); }
-        return () => { copyAttempt.current += 1; };
+        if (isOpen) { setCopied(false); setCopyError(''); setCopying(false); }
+        return () => { copyAttempt.current += 1; copyingRef.current = false; };
     }, [isOpen, publicUrl]);
     useEffect(() => {
         if (isOpen) { setNativeShareError(false); setNativeSharePending(false); }
@@ -399,6 +401,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     if (!isOpen) return null;
 
     const handleCopyLink = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (copyingRef.current) return;
+        copyingRef.current = true;
+        setCopying(true);
         const trigger = event.detail === 0 ? event.currentTarget : null;
         const attempt = ++copyAttempt.current;
         setCopyError('');
@@ -414,6 +419,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                 publicLinkField.focus();
                 publicLinkField.select();
             }
+        }
+        finally {
+            if (attempt === copyAttempt.current) { copyingRef.current = false; setCopying(false); }
         }
     };
 
@@ -465,7 +473,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                         <ShareIcon className="w-5 h-5 text-accent" />
                         Share Profile
                     </h3>
-                    <button onClick={onClose} aria-label="Close share dialog" className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500">
+                    <button onClick={onClose} aria-label="Close share dialog" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500 focus-visible:outline focus-visible:outline-2">
                         <XMarkIcon className="w-6 h-6" />
                     </button>
                 </div>
@@ -486,7 +494,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
                             <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                {author.avatarUrl?.trim() && <span className="w-16 h-16 shrink-0 overflow-hidden rounded-full shadow-sm" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="w-full h-full object-cover" /></span>}
+                                {typeof author.avatarUrl === "string" && author.avatarUrl.trim() && <span className="w-16 h-16 shrink-0 overflow-hidden rounded-full shadow-sm" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="w-full h-full object-cover" /></span>}
                                 <div className="flex-1 min-w-0">
                                     <h4 dir="auto" className="font-sans font-bold leading-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{author.name}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1">WordWeft Author</p>
@@ -518,11 +526,11 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 <label htmlFor={`${tabId}-public-link`} className="cursor-text text-xs font-semibold uppercase tracking-wider text-gray-500">Profile Link</label>
                                 <div className="flex gap-2">
                                     <input id={`${tabId}-public-link`} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
-                                    <button onClick={handleCopyLink} aria-label={copied ? 'Author link copied' : 'Copy author link'} className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}>
+                                    <button onClick={handleCopyLink} aria-busy={copying || undefined} aria-disabled={copying || undefined} aria-label={copying ? 'Copying author link' : copied ? 'Author link copied' : 'Copy author link'} className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}>
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                     </button>
                                 </div>
-                                <span className={copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copied ? 'Author link copied' : ''}</span>
+                                <span className={copying ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copying ? 'Copying author link…' : copied ? 'Author link copied' : ''}</span>
                                 {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>
