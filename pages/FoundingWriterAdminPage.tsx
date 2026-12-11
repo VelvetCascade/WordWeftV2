@@ -22,6 +22,8 @@ const safeDate = (value: string) => {
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 };
 
+const chapterTotalLabel = (total: unknown) => typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total.toLocaleString() : "Not available";
+
 const chapterFileSizeLabel = (size?: number) => {
   if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0) return "File size unavailable";
   if (size < 1024) return `${size.toLocaleString()} ${size === 1 ? "byte" : "bytes"}`;
@@ -40,6 +42,9 @@ const ReviewCard: React.FC<{
 }> = ({ application, onUpdated, onDirty }) => {
   const [status, setStatus] = useState(application.status);
   const [notes, setNotes] = useState(application.adminNotes || '');
+  const reviewNotesId = React.useId();
+  const reviewNotesLimit = 3000;
+  const [notesPasteWarning, setNotesPasteWarning] = useState(false);
   const lastConfirmed = useRef({ status: application.status, notes: application.adminNotes || '' });
   useEffect(() => {
     const previous = lastConfirmed.current;
@@ -55,6 +60,7 @@ const ReviewCard: React.FC<{
     return () => onDirty(application.id, false);
   }, [application.id, isDirty, onDirty]);
   const [saving, setSaving] = useState(false);
+  const savingReview = useRef(false);
   const [message, setMessage] = useState('');
   const [downloading, setDownloading] = useState(false);
   const download = async () => {
@@ -67,7 +73,8 @@ const ReviewCard: React.FC<{
   };
 
   const save = async () => {
-    if (saving) return;
+    if (savingReview.current) return;
+    savingReview.current = true;
     setSaving(true);
     setMessage('');
     try {
@@ -79,6 +86,7 @@ const ReviewCard: React.FC<{
     } catch {
       setMessage('The review could not be saved. Please try again.');
     } finally {
+      savingReview.current = false;
       setSaving(false);
     }
   };
@@ -88,8 +96,8 @@ const ReviewCard: React.FC<{
       <summary>
         <div>
           <span className="fw-eyebrow">{application.genre} · submitted {safeDate(application.createdAt)}</span>
-          <h2>{application.storyTitle}</h2>
-          <p>{application.fullName}{application.penName ? ` · writing as ${application.penName}` : ''} · {application.email}</p>
+          <h2 dir="auto" className="[overflow-wrap:anywhere]">{application.storyTitle}</h2>
+          <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null} · <bdi dir="ltr">{application.email}</bdi></p>
         </div>
         <span className={`fw-admin-status ${application.status.toLowerCase()}`}>{statusLabels[application.status]}</span>
         <ChevronDown className="fw-admin-expand" size={18} aria-hidden="true" />
@@ -104,8 +112,8 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail"><dt>Public profile</dt><dd><ExternalLink href={application.instagramProfileUrl}>{application.instagramProfileUrl || 'Not provided'}</ExternalLink></dd></div>
           <div className="fw-admin-detail"><dt>Currently publishes</dt><dd>{application.existingPublishingPlatform || 'Not provided'}</dd></div>
           <div className="fw-admin-detail"><dt>Genre</dt><dd>{application.genre}</dd></div>
-          <div className="fw-admin-detail"><dt>Drafted chapters</dt><dd>{application.draftedChapterCount}</dd></div>
-          <div className="fw-admin-detail"><dt>Planned chapters</dt><dd>{application.plannedChapterCount}</dd></div>
+          <div className="fw-admin-detail"><dt>Drafted chapters</dt><dd>{chapterTotalLabel(application.draftedChapterCount)}</dd></div>
+          <div className="fw-admin-detail"><dt>Planned chapters</dt><dd>{chapterTotalLabel(application.plannedChapterCount)}</dd></div>
           <div className="fw-admin-detail"><dt>Expected completion</dt><dd>{completionLabels[application.expectedCompletionPeriod]}</dd></div>
           <div className="fw-admin-detail"><dt>Writing sample link</dt><dd><ExternalLink href={application.writingSampleUrl}>{application.writingSampleUrl || 'Not provided'}</ExternalLink></dd></div>
           <div className="fw-admin-detail"><dt>Confirmations</dt><dd>Age, rights, completion, weekly publishing, earnings disclaimer, Terms and Privacy confirmed.</dd></div>
@@ -114,8 +122,21 @@ const ReviewCard: React.FC<{
         </dl>
         <div className="fw-admin-review">
           <label className="fw-field">Application status<select disabled={saving} value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-          <label className="fw-field">Admin notes <small>Private</small><textarea readOnly={saving} maxLength={3000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
-          <button className="fw-primary-button" type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
+          <label className="fw-field">Admin notes <small>Private</small><textarea dir="auto" className="[unicode-bidi:plaintext]" readOnly={saving} maxLength={reviewNotesLimit} value={notes}
+              aria-describedby={notesPasteWarning ? `${reviewNotesId}-count ${reviewNotesId}-paste` : `${reviewNotesId}-count`}
+              onChange={event => { setNotes(event.target.value); setNotesPasteWarning(false); }}
+              onPaste={event => {
+                if (saving) return;
+                const field = event.currentTarget;
+                const pasted = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                const exceeds = field.value.length - selected + pasted.length > reviewNotesLimit;
+                setNotesPasteWarning(exceeds);
+                if (exceeds) event.preventDefault();
+              }} /></label>
+          <p id={`${reviewNotesId}-count`} className="text-xs">{notes.length.toLocaleString()} of {reviewNotesLimit.toLocaleString()} characters</p>
+          {notesPasteWarning && <p id={`${reviewNotesId}-paste`} role="status" className="text-sm text-danger dark:text-red-300">Nothing was pasted. Shorten the text or make room in your notes first.</p>}
+          <button className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
         {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
         {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
