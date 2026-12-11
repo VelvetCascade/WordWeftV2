@@ -278,15 +278,22 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     };
     const changeShelfVisibility = async (shelfId: string, visibility: 'PUBLIC' | 'PRIVATE', trigger?: HTMLButtonElement) => {
         if (bulkBusy || !customShelves.some(shelf => shelf.id === shelfId)) return;
-        setBulkAction({ kind: visibility, shelfId }); setActionError(''); setPublicShelfError('');
+        setBulkAction({ kind: visibility, shelfId }); setActionError(''); setPublicShelfError(''); setActionStatus('');
         try {
             const updatedUser = await api.toggleShelfVisibility(shelfId, visibility);
             const confirmedShelf = updatedUser.library?.find(shelf => shelf.id === shelfId);
+            if (updatedUser.id !== user.id || confirmedShelf?.visibility !== visibility) {
+                if (visibility === 'PUBLIC') {
+                    setPublicShelfError('WordWeft didn’t confirm your shelf is public. Check its visibility before sharing.');
+                } else {
+                    setActionError('WordWeft didn’t confirm your shelf is private. It may still be public. Check its visibility before relying on the change.',
+                        trigger ? { userId: user.id, shelfId, trigger } : null);
+                }
+                return;
+            }
             onUserUpdate(updatedUser);
             setPendingPublicShelfId(null);
-            setActionStatus(confirmedShelf?.visibility === visibility
-                ? `“${confirmedShelf.name}” is now ${visibility === 'PUBLIC' ? 'public. It appears on your public profile.' : 'private. Only you can see it.'} Saved online.`
-                : 'Shelf updated online. Check its current visibility in Shelf tools.');
+            setActionStatus(`“${confirmedShelf.name}” is now ${visibility === 'PUBLIC' ? 'public. It appears on your public profile.' : 'private. Only you can see it.'} Saved online.`);
         } catch {
             const message = 'Shelf visibility could not be changed. Your existing privacy choice remains in place.';
             if (visibility === 'PUBLIC') setPublicShelfError(message);
