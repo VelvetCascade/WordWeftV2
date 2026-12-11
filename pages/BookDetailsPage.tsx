@@ -473,6 +473,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const { triggerFeedback } = useFeedback();
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
+    const [chapterRosterIncomplete, setChapterRosterIncomplete] = useState(false);
     const savedReleaseDate = book?.nextScheduledReleaseAt;
     const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
     const releaseValue = typeof savedReleaseDate === 'string' ? savedReleaseDate.trim() : '';
@@ -506,11 +507,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (releaseRequest.current !== request) return;
             if (!fresh || fresh.id !== bookId || !Array.isArray(fresh.chapters)) throw new Error('Chapter list unavailable');
             const freshChapters = storyChapterRows(fresh.chapters);
+            if (!freshChapters.length && previouslyPublished.size > 0) throw new Error('The released chapter list unexpectedly came back empty.');
             if (fresh.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim()
                 || (previouslyPublished.has(chapter.id) && !['published', 'scheduled', 'draft'].includes(chapter.status)))) {
                 throw new Error('Chapter list unavailable');
             }
             const newRelease = freshChapters.find(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
+            setChapterRosterIncomplete(false);
             setBook(previous => {
                 if (previous?.id !== bookId) return previous;
                 const known = new Map(previous.chapters.map(chapter => [chapter.id, chapter]));
@@ -554,7 +557,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const entryId = readHistoryState().wordWeftEntryId;
         if (entryId) updateHistoryState({ wordWeftAuthorStoryReturn: { entryId, bookId, viewerId: currentUser?.id ?? null, href: link.getAttribute('href') } });
     };
-    const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+    const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'partial' | 'error'>('idle');
     const [authorBooksAttempt, setAuthorBooksAttempt] = useState(0);
     const [retriedAuthorBooksScope, setRetriedAuthorBooksScope] = useState<string | null>(null);
     const otherStoriesShelf = useRef<HTMLElement>(null);
@@ -572,13 +575,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
         authorRetryDestination.current = null;
         if (document.activeElement !== document.body && document.activeElement !== retry.trigger && document.activeElement !== otherStoriesLoading.current) return;
-        const target = authorBooksStatus === 'error' ? otherStoriesRetry.current
+        const target = authorBooksStatus === 'error' || authorBooksStatus === 'partial' ? otherStoriesRetry.current
             : otherStoriesShelf.current?.querySelector<HTMLAnchorElement>('.ww-book-info h3 a[href]') ?? otherStoriesHeading.current;
         target?.focus();
     }, [authorBooksStatus, authorBooks, bookAccessKey]);
 
     useEffect(() => {
-        if (!isCurrentHistoryTraversal() || isLoading || authorBooksStatus !== 'idle' || !authorBooks.length || loadedBookAccessKey !== bookAccessKey) return;
+        if (!isCurrentHistoryTraversal() || isLoading || (authorBooksStatus !== 'idle' && authorBooksStatus !== 'partial') || !authorBooks.length || loadedBookAccessKey !== bookAccessKey) return;
         const entry = readHistoryState();
         const destination = entry.wordWeftAuthorStoryReturn;
         if (!destination || destination.entryId !== entry.wordWeftEntryId || destination.bookId !== bookId || destination.viewerId !== (currentUser?.id ?? null)) return;
@@ -930,6 +933,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
             if (fetchedBook && fetchedBook.id !== bookId) throw new Error('WordWeft returned a different story. Try again to load this one.');
+            setChapterRosterIncomplete(!!fetchedBook?.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim()));
             setBook(fetchedBook ? { ...fetchedBook, chapters: storyChapterRows(fetchedBook.chapters) } : null);
             setLoadedBookAccessKey(bookAccessKey);
             if (fetchedBook) {
@@ -949,13 +953,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             .then(result => {
                 if (active) {
                     const seenRecommendations = new Set<string>();
+                    const incomplete = result.some(candidate => !candidate || typeof candidate.id !== 'string' || !candidate.id.trim());
                     setAuthorBooks(result.filter(candidate => {
-                        if (candidate.publicationStatus !== 'published' || (candidate as Book & { isDiscoverable?: unknown }).isDiscoverable === false ||
+                        if (candidate?.publicationStatus !== 'published' || (candidate as Book & { isDiscoverable?: unknown }).isDiscoverable === false ||
                             typeof candidate.id !== 'string' || !candidate.id.trim() || seenRecommendations.has(candidate.id)) return false;
                         seenRecommendations.add(candidate.id);
                         return true;
                     }));
-                    setAuthorBooksStatus('idle');
+                    setAuthorBooksStatus(incomplete ? 'partial' : 'idle');
                 }
             })
             .catch(() => { if (active) setAuthorBooksStatus('error'); });
@@ -1325,7 +1330,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const releasedChapterCount = book.chapters.filter(chapter => chapter.status === 'published').length;
     const hasUnknownReleaseStatus = book.chapters.some(chapter => !['published', 'draft', 'scheduled'].includes(chapter.status));
     const releasedChapterLabel = releasedChapterCount === 0 ? hasUnknownReleaseStatus ? 'No releases confirmed' : 'No released chapters yet' : `${releasedChapterCount.toLocaleString()} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
-    const mainButtonText = resumeIndex === null ? 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : openingNeedsSignIn ? 'Sign in to read from the beginning' : openingAccessUnknown ? 'Check access to the first chapter' : 'Read from beginning';
+    const mainButtonText = resumeIndex === null ? chapterRosterIncomplete && book.chapters.length === 0 ? 'Chapters unavailable' : 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : openingNeedsSignIn ? 'Sign in to read from the beginning' : openingAccessUnknown ? 'Check access to the first chapter' : 'Read from beginning';
     const resumeChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !isFinished && resumeIndex !== null && resumeChapter?.status === 'published'
         ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || `Chapter ${(resumeIndex + 1).toLocaleString()}`
@@ -1485,7 +1490,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
                         {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span>Saved to your library. Share this story?</span><button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button></div>}
                     </div>
-                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
+                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}{chapterRosterIncomplete && book.chapters.length > 0 ? ' shown' : ''}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
                         requestAnimationFrame(() => {
                             const heading = chapterListHeadingRef.current;
@@ -1498,7 +1503,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         event.preventDefault();
                         handleReadChapterClick(resumeIndex, event.detail === 0);
                     }}>Open first released chapter ({(resumeIndex + 1).toLocaleString()})<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></a>}
-                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" onClick={showSavedChapterInContents}>Show chapter {(resumeIndex + 1).toLocaleString()} in contents<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>No published chapters yet.</p>}</aside>
+                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" onClick={showSavedChapterInContents}>Show chapter {(resumeIndex + 1).toLocaleString()} in contents<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>{chapterRosterIncomplete ? 'The chapter list couldn’t be read.' : 'No published chapters yet.'}</p>}</aside>
                 </section>
 
                 {/* Tab Navigation */}
@@ -1549,6 +1554,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <div id="story-guide-panel" role="tabpanel" aria-labelledby={`story-guide-tab-${storyTabs.indexOf(activeTab)}`} tabIndex={0} className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
+                            {chapterRosterIncomplete && book.chapters.length > 0 && <p role="status" className="mb-3 text-sm">Some chapter entries couldn’t be shown. The chapters available to read are below.</p>}
                             <h3 ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-32 font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>
                             {returnedChapterUnavailable && <p role="status" className="mb-3 text-sm">That chapter is no longer available in this list.{showChapterFinder && chapterSearch ? ' Your search is still here.' : ''}</p>}
                             {showChapterFinder && <div className="mb-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-border">
@@ -1603,7 +1609,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 {savedChapterHiddenBySearch && resumeIndex !== null && <button type="button" className="mt-2 min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-dark-border" onClick={showSavedChapterInContents}>Show saved chapter {(resumeIndex + 1).toLocaleString()}</button>}
                             </div>}
                             <div ref={fullChapterListRef} className="ww-story-full-contents" onKeyDown={moveChapterLinkFocus}>
-                                {releasedChapterCount === 0 && <p className="text-text-body dark:text-dark-text-body">{hasUnknownReleaseStatus
+                                {chapterRosterIncomplete && book.chapters.length === 0 && <div className="ww-section-retry"><p role="status" id="story-chapter-list-unreadable">The chapter list couldn’t be read. Try loading the story again.</p><button type="button" className="v2-button secondary min-h-11" aria-describedby="story-chapter-list-unreadable" onClick={retryStory}>Retry chapter list</button></div>}
+                                {releasedChapterCount === 0 && !(chapterRosterIncomplete && book.chapters.length === 0) && <p className="text-text-body dark:text-dark-text-body">{hasUnknownReleaseStatus
                                     ? 'No releases could be confirmed. Some chapter release statuses are unavailable.'
                                     : <>No chapters have been released yet.{book.chapters.length > 0 && ' Unreleased chapters are shown below.'}</>}</p>}
                                 {matchingChapters.map(({ chapter, index: i }) => {
@@ -1705,13 +1712,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <section ref={otherStoriesShelf} onClickCapture={markAuthorStoryForReturn} className="ww-more-from-author max-w-6xl mx-auto">
                         <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {storyAuthorName ? <bdi dir="auto">{storyAuthorName}</bdi> : 'this writer'}</h3>
                         {authorBooksStatus === 'loading' && <p ref={otherStoriesLoading} tabIndex={-1} role="status">Loading more stories…</p>}
-                        {authorBooksStatus === 'error' && <div className="ww-section-retry" role="alert"><p id="story-other-books-load-error">More stories from this author could not be loaded.</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" aria-describedby="story-other-books-load-error" onClick={event => {
+                        {(authorBooksStatus === 'error' || authorBooksStatus === 'partial') && <div className="ww-section-retry" role={authorBooksStatus === 'error' ? 'alert' : 'status'}><p id="story-other-books-load-error">{authorBooksStatus === 'partial' ? 'Some recommendations couldn’t be shown.' : 'More stories from this author could not be loaded.'}</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" aria-describedby="story-other-books-load-error" onClick={event => {
                             authorRetryDestination.current = event.detail === 0 && document.activeElement === event.currentTarget
                                 ? { key: bookAccessKey, trigger: event.currentTarget } : null;
                             setRetriedAuthorBooksScope(bookAccessKey);
                             setAuthorBooksAttempt(value => value + 1);
                         }}>Retry more stories</button></div>}
-                        {authorBooksStatus === 'idle' && !authorBooks.length && retriedAuthorBooksScope === bookAccessKey && <p role="status">No other stories from this author are available yet.</p>}
+                        {authorBooksStatus === 'idle' && retriedAuthorBooksScope === bookAccessKey && <p role="status">{authorBooks.length
+                            ? `Recommendations updated. ${authorBooks.length.toLocaleString()} ${authorBooks.length === 1 ? 'story is' : 'stories are'} available.`
+                            : 'No other stories from this author are available yet.'}</p>}
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
                             {authorBooks.map(b => (
                                 <BookCard key={b.id} book={b} coverTabStop={false} onClick={() => window.location.hash = `/book/${encodeURIComponent(b.id)}`} />
