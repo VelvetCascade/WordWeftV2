@@ -15,6 +15,8 @@ const estimatedMinutesGuidance = 'Finish chapters to earn estimated reading minu
 
 const isChallengeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const challengePercentLabel = (percent: number) => percent > 0 && percent < 0.01 ? `Less than ${(0.01).toLocaleString()}%`
+    : percent > 99 && percent < 100 ? `More than ${(99).toLocaleString()}%` : `${percent.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
 const hasJoinedChallenge = (challenge: ReadingChallenge) => challenge.joined === true || challenge.completed === true;
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
     const unit = challenge.metric === 'minutes' ? 'estimated reading minute'
@@ -472,8 +474,9 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const tracked = hasJoinedChallenge(challenge);
                         const reportedPercent = challenge.progressPercent;
                         const exactCountsKnown = isChallengeCount(challenge.progress) && isChallengeCount(challenge.target) && challenge.target > 0;
-                        const percent = !challenge.completed && exactCountsKnown && challenge.progress < challenge.target
-                            ? (challenge.progress / challenge.target) * 100 : reportedPercent;
+                        const goalReachedAwaitingConfirmation = challenge.completed !== true && exactCountsKnown && challenge.progress >= challenge.target;
+                        const percent = !challenge.completed && exactCountsKnown
+                            ? Math.min(100, (challenge.progress / challenge.target) * 100) : reportedPercent;
                         const completionDisagrees = challenge.completed === true && exactCountsKnown && challenge.progress < challenge.target;
                         const joinErrorId = `challenge-join-error-${encodeURIComponent(challenge.id)}`;
                         const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && !completionDisagrees && (!challenge.completed || percent === 100);
@@ -481,13 +484,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
-                        }}><Check size={14} /> {completionDisagrees ? 'Completion unconfirmed' : challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
+                        }}><Check size={14} /> {completionDisagrees ? 'Completion unconfirmed' : challenge.completed ? 'Completed' : goalReachedAwaitingConfirmation ? 'Goal reached · awaiting confirmation' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
                         {challenge.metric === 'minutes' && <div className="mt-2 text-xs leading-relaxed text-[var(--support-ink)]">{estimatedMinutesGuidance}</div>}
                         <div className="wv-challenge-progress">
-                            <div><span>{challengeProgressLabel(challenge)}</span>{tracked && hasPercent && <span>{percent > 0 && percent < 0.01 ? `Less than ${(0.01).toLocaleString()}%` : percent > 99 && percent < 100 ? `More than ${(99).toLocaleString()}%` : `${percent.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`}</span>}</div>
+                            <div><span>{challengeProgressLabel(challenge)}</span>{tracked && hasPercent && <span>{challengePercentLabel(percent)}</span>}</div>
                             {tracked
                                 ? hasPercent
-                                    ? <progress max={100} value={percent} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} />
+                                    ? <progress max={100} value={percent} aria-valuetext={challengePercentLabel(percent)} aria-label={`${challenge.title}: ${challengeProgressLabel(challenge)}`} />
                                     : <p className="wv-hint mt-2">{completionDisagrees ? 'The saved progress is below the goal. Completion couldn’t be confirmed.' : 'Progress percentage unavailable'}</p>
                                 : <p className="wv-hint mt-2">Tracking starts when you join.</p>}
                         </div>
