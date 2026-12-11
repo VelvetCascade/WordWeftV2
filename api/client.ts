@@ -520,7 +520,7 @@ export async function getBooksByGenre(genre: string, filters: {
 }
 
 export async function getBookById(id: string): Promise<Book | null> {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/books/${id}`, {
+    const response = await fetchWithTimeout(`${API_BASE_URL}/books/${encodeURIComponent(id)}`, {
         headers: getHeaders(),
         cache: 'no-store',
     });
