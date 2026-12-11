@@ -10279,12 +10279,12 @@ body {
 
 .reader-dock-visible { transform: translate(-50%, 0); opacity: 1; }
 .reader-dock-hidden { transform: translate(-50%, calc(100% + 28px)); opacity: 0; }
-.reader-dock button { position: relative; display: grid; width: 40px; height: 40px; place-items: center; color: var(--reader-muted); border-radius: 11px; transition: color 150ms ease, background 150ms ease; }
-.reader-dock button:hover,
-.reader-dock button.active { color: var(--reader-accent); background: var(--reader-accent-soft); }
+.reader-dock :is(button,a) { position: relative; display: grid; width: 40px; height: 40px; place-items: center; color: var(--reader-muted); border-radius: 11px; transition: color 150ms ease, background 150ms ease; }
+.reader-dock :is(button,a):hover,
+.reader-dock :is(button,a).active { color: var(--reader-accent); background: var(--reader-accent-soft); }
 .reader-dock button:disabled { opacity: 0.25; cursor: not-allowed; }
-.reader-dock button::after { content: attr(data-label); position: absolute; bottom: calc(100% + 12px); left: 50%; padding: 5px 7px; color: var(--reader-panel-solid); background: var(--reader-ink); border-radius: 6px; font-family: 'Rubik', sans-serif; font-size: 0.54rem; font-weight: 650; transform: translate(-50%, 4px); opacity: 0; pointer-events: none; transition: opacity 150ms ease, transform 150ms ease; }
-.reader-dock button:hover::after { transform: translate(-50%, 0); opacity: 1; }
+.reader-dock :is(button,a)::after { content: attr(data-label); position: absolute; bottom: calc(100% + 12px); left: 50%; padding: 5px 7px; color: var(--reader-panel-solid); background: var(--reader-ink); border-radius: 6px; font-family: 'Rubik', sans-serif; font-size: 0.54rem; font-weight: 650; transform: translate(-50%, 4px); opacity: 0; pointer-events: none; transition: opacity 150ms ease, transform 150ms ease; }
+.reader-dock :is(button,a):hover::after { transform: translate(-50%, 0); opacity: 1; }
 .reader-aa { font-family: 'WordWeft Serif', serif; font-size: 1.05rem; font-weight: 700; }
 .reader-dock-divider { width: 1px; height: 25px; margin: 0 3px; background: var(--reader-line); }
 
@@ -10377,7 +10377,7 @@ body {
     .reader-copy > p:first-child::first-letter { font-size: 3.6em; }
     .reader-chapter-end { padding: 34px 22px; border-radius: 22px; }
     .reader-dock { bottom: max(10px, env(safe-area-inset-bottom)); max-width: calc(100% - 18px); }
-    .reader-dock button { width: 44px; height: 44px; }
+    .reader-dock :is(button,a) { width: 44px; height: 44px; }
     .reader-dock button[data-label='Focus'] { display: none; }
     .reader-dock-divider { margin-inline: 1px; }
     .reader-dock-progress { grid-template-columns: 14px 46px 14px; gap: 5px; padding-inline: 3px; }
