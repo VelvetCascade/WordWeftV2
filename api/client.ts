@@ -1506,13 +1506,7 @@ function mapBackendUserToFrontend(backendData: any): User {
         joinDate: safeJoinDate,
         isEmailVerified: backendData.isEmailVerified ?? true,
         publicReadingStats: typeof backendData.publicReadingStats === 'boolean' ? backendData.publicReadingStats : undefined,
-        stats: backendData.stats || {
-            booksRead: 0,
-            chaptersRead: 0,
-            totalWordsRead: 0,
-            readingTimeMinutes: 0,
-            readerLevel: 'Novice'
-        },
+        stats: backendData.stats && typeof backendData.stats === 'object' && !Array.isArray(backendData.stats) ? backendData.stats : undefined,
         socials: backendData.socials || {},
         favoriteGenres: backendData.favoriteGenres || [],
         communityInterests: backendData.communityInterests || [],
