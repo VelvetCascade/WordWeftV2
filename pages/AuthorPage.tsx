@@ -55,18 +55,19 @@ const formatReadingCount = (value: unknown) =>
 
 const formatReadingTime = (rawMinutes: number) => {
     if (!isReadingMetric(rawMinutes) || rawMinutes > Number.MAX_SAFE_INTEGER) return 'Unavailable';
+    if (rawMinutes > 0 && rawMinutes < 1) return 'Less than 1 min';
     const minutes = Math.floor(rawMinutes);
     if (!minutes) return "0m";
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+    return hours > 0 ? `${hours.toLocaleString()}h ${mins.toLocaleString()}m` : `${mins.toLocaleString()}m`;
 };
 
 const formatJoinDate = (dateStr?: string) => {
     if (!dateStr) return null;
     const date = new Date(dateStr);
     if (!Number.isFinite(date.getTime())) return null;
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' });
+    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' });
 };
 
 // ── Main Component ──
@@ -513,7 +514,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label="Chapters" />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
-                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? bookStats.avgRating.toFixed(1) : 'No reviews'} label="Review-weighted rating" />
+                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : 'No reviews'} label="Review-weighted rating" />
                             <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.totalReviews} label={bookStats.totalReviews === 1 ? "Review" : "Reviews"} />
                         </div>
                     )}
@@ -556,7 +557,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider self-center mr-2">Writes in:</span>
                                 {bookStats.genres.map(g => (
                                     <a
-                                        key={g}
+                                        key={g} dir="auto"
                                         href={`/genre/${encodeURIComponent(g)}`}
                                         onClick={event => {
                                             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -604,7 +605,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
                         {(page > 1 || (!booksLoading && !booksLoadError && hasNextPage)) && <nav className="seo-pagination" aria-label="Published stories pagination">
                             {page > 1 && <a rel="prev" onClick={event => onStoryPage(event, page - 1)} href={`${authorPath(author.id)}${page > 2 ? `?page=${page - 1}` : ''}`}>Previous page</a>}
-                            <span aria-current="page">Page {page.toLocaleString()}</span>
+                            <span aria-current="page">Page {page.toLocaleString()}</span>{page > 2 && pageBooks.length > 0 && <a onClick={event => onStoryPage(event, 1)} href={authorPath(author.id)}>First page</a>}
                             {!booksLoading && !booksLoadError && hasNextPage && <a rel="next" onClick={event => onStoryPage(event, page + 1)} href={`${authorPath(author.id)}?page=${page + 1}`}>Next page</a>}
                         </nav>}
                     </>
@@ -633,7 +634,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <div className="flex flex-wrap gap-2.5">
                                     {author.favoriteGenres!.map(g => (
                                         <a
-                                            key={g}
+                                            key={g} dir="auto"
                                             href={`/genre/${encodeURIComponent(g)}`}
                                             onClick={event => {
                                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
