@@ -72,15 +72,19 @@ const getTimeAgo = (date: Date): string => {
     if (diffHours < 24) return `${diffHours}h ago`;
     const diffDays = Math.floor(diffHours / 24);
     if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    return preciseNotificationTime(date);
 };
+
+const preciseNotificationTime = (date: Date) => date.toLocaleString(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
 
 const NotificationTimestamp = ({ value }: { value: unknown }) => {
     const className = 'ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block';
     const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
     if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
     const date = new Date(timestamp);
-    return <time className={className} dateTime={date.toISOString()}>{getTimeAgo(date)}</time>;
+    return <time className={className} dateTime={date.toISOString()} title={preciseNotificationTime(date)}>{getTimeAgo(date)}</time>;
 };
 
 const getTypeCategory = (rawType: unknown): string => {
@@ -282,6 +286,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <button
                                 aria-disabled={isMarkingAllRead || !hasConfirmedUnread}
                                 aria-busy={isMarkingAllRead}
+                                aria-describedby={(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread ? 'notification-mark-all-scope' : undefined}
                                 tabIndex={isMarkingAllRead || !hasConfirmedUnread ? -1 : 0}
                                 onClick={() => {
                                     if (!isMarkingAllRead && hasConfirmedUnread) onMarkAllRead();
@@ -407,7 +412,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             else setSearchQuery(event.currentTarget.value);
                         }}
                         onKeyDown={event => {
-                            if (event.key !== 'Escape' || !searchQuery || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                            if (event.key !== 'Escape' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !searchQuery || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                             event.preventDefault();
                             event.stopPropagation();
                             setSearchQuery('');
@@ -425,6 +430,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 </div>
 
                 </div>
+                {normalizedSearch && !isLoading && !error && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
+                    {filtered.length.toLocaleString()} {filtered.length === 1 ? 'match' : 'matches'} in {hasMore ? 'loaded notifications' : 'notifications'}
+                </p>}
+                {(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread && <p id="notification-mark-all-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
+                    Mark all read includes notifications outside this search or filter.
+                </p>}
                 {/* Notification List */}
                 {(!error || loadMoreError || filtered.length > 0) && <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
                     {filtered.length === 0 ? activeFilter === 'UNREAD' && isMarkingAllRead ? (
@@ -560,7 +571,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             aria-busy={isLoading}
                             className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent aria-disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                         >
-                            {isLoading ? 'Loading...' : loadMoreError ? 'Retry loading older notifications' : filtered.length ? 'Load more' : 'Load older notifications'}
+                            {isLoading ? 'Loading...' : loadMoreError ? 'Retry loading older notifications' : 'Load older notifications'}
                         </button>
                     )}
                 </div>}
