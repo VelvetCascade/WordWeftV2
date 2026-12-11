@@ -20,6 +20,8 @@ interface SearchOverlayProps {
 
 export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose }) => {
     const [query, setQuery] = useState('');
+    const composingQuery = useRef(false);
+    const [queryDraft, setQueryDraft] = useState<string | null>(null);
     const [books, setBooks] = useState<SearchBookResult[]>([]);
     const [authors, setAuthors] = useState<SearchAuthorResult[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -52,6 +54,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
             setPasteWarning(false);
             setSearchError('');
         } else {
+            composingQuery.current = false;
+            setQueryDraft(null);
             requestGateRef.current?.invalidate();
             setIsLoading(false);
             if (debounceTimer.current) clearTimeout(debounceTimer.current);
@@ -92,8 +96,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
     useEffect(() => { if (isOpen && query.trim().length >= 2) void fetchAutocomplete(query); }, [isOpen, fetchAutocomplete]);
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const val = e.target.value;
+    const updateQuery = (val: string) => {
         setPasteWarning(false);
         requestGateRef.current?.invalidate();
         setQuery(val);
@@ -117,7 +120,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     };
 
     const navigateToFullSearch = () => {
-        if (query.trim().length >= 2) {
+        if (!composingQuery.current && query.trim().length >= 2) {
             onClose();
             navigatePath(`/search?q=${encodeURIComponent(query.trim())}`);
         }
@@ -203,8 +206,23 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                             setPasteWarning(exceedsLimit);
                             if (exceedsLimit) event.preventDefault();
                         }}
-                        value={query}
-                        onChange={handleInputChange}
+                        value={queryDraft ?? query}
+                        onCompositionStart={event => {
+                            composingQuery.current = true;
+                            setQueryDraft(event.currentTarget.value);
+                            setSelectedIndex(-1);
+                            setSelectedByKeyboard(false);
+                        }}
+                        onCompositionEnd={event => {
+                            if (!composingQuery.current) return;
+                            composingQuery.current = false;
+                            setQueryDraft(null);
+                            updateQuery(event.currentTarget.value);
+                        }}
+                        onChange={event => {
+                            if (composingQuery.current) setQueryDraft(event.currentTarget.value);
+                            else updateQuery(event.currentTarget.value);
+                        }}
                         onKeyDown={handleKeyDown}
                         placeholder="Search story titles or people…"
                         className="search-overlay-input"
