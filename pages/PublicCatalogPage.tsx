@@ -89,7 +89,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
                 <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
-            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>Try loading this page again. You’ll stay in the same collection.</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
+            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>Try again to stay on the same page in this collection.</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint [overflow-wrap:anywhere]">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 {data.incompleteStories && <p className="wv-hint" role="status">Some stories on this page could not be shown.</p>}
@@ -99,7 +99,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     const entryId = readHistoryState().wordWeftEntryId;
                     updateHistoryState({ wordWeftCatalogReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId
                         ? { entryId, path, bookId: book.id, position } : null });
-                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{publicBookTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="[unicode-bidi:plaintext]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
+                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{publicBookTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
@@ -107,11 +107,11 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button mt-2">Search for <bdi dir="auto">{route.value}</bdi> <ArrowRight size={16} aria-hidden="true" /></a>}
                 </section>}
             </>}
-            {(route.page > 1 || (!error && data?.hasMore)) && (
+            {(route.page > 1 || (!error && data?.hasMore === true)) && (
                 <nav className="wv-catalog-pagination" aria-label="Pagination">
-                    {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous page</a>}
+                    {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous: page {(route.page - 1).toLocaleString()}</a>}
                     <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}</span>
-                    {!error && data?.hasMore && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next page <ArrowRight size={16} /></a>}
+                    {!error && data?.hasMore === true && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
                     <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2" onSubmit={event => {
                         event.preventDefault();
