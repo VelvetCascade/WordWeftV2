@@ -63,16 +63,26 @@ const getNotificationIcon = (rawType: unknown): React.ReactNode => {
 const getTimeAgo = (date: Date): string => {
     const now = new Date();
     const recordedTime = futureNotificationTime(date, now.getTime());
-    if (recordedTime) return recordedTime;
+    if (recordedTime) return preciseNotificationTime(date);
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
     if (diffMins < 1) return 'just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffMins < 60) return `${diffMins.toLocaleString()}m ago`;
     const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffHours < 24) return `${diffHours.toLocaleString()}h ago`;
     const diffDays = Math.floor(diffHours / 24);
-    if (diffDays < 7) return `${diffDays}d ago`;
+    if (diffDays < 7) return `${diffDays.toLocaleString()}d ago`;
     return preciseNotificationTime(date);
+};
+
+const readableNotificationDay = (label: string, value: string | undefined) => {
+    const date = new Date(value ?? '');
+    if (!Number.isFinite(date.getTime())) return label;
+    const activeDay = date.toDateString();
+    const now = new Date();
+    if (activeDay === now.toDateString()) return `Today · ${label}`;
+    now.setDate(now.getDate() - 1);
+    return activeDay === now.toDateString() ? `Yesterday · ${label}` : label;
 };
 
 const preciseNotificationTime = (date: Date) => date.toLocaleString(undefined, {
@@ -393,7 +403,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <button
                             key={tab.key}
                             ref={tab.key === 'ALL' ? allFilter : tab.key === 'UNREAD' ? unreadFilter : undefined}
-                            role="tab"
+                            role="tab" id={`notification-filter-${tab.key}`} aria-controls="notification-filter-results"
                             aria-selected={activeFilter === tab.key}
                             tabIndex={activeFilter === tab.key ? 0 : -1}
                             onClick={() => setActiveFilter(tab.key)}
@@ -437,6 +447,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 </div>
 
                 </div>
+                <div id="notification-filter-results" role="tabpanel" aria-labelledby={`notification-filter-${activeFilter}`} className="min-w-0">
                 {normalizedSearch && !isLoading && !error && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
                     {filtered.length.toLocaleString()} {filtered.length === 1 ? 'match' : 'matches'} in {hasMore ? 'loaded notifications' : 'notifications'}
                 </p>}
@@ -471,7 +482,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             }}>View all activity</button>}
                         </div>
                     ) : (
-                        groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={group.day}><h2 className="ww-notification-day">{group.day}</h2>{group.items.map(n => {
+                        groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={readableNotificationDay(group.day, group.items[0]?.createdAt)}><h2 className="ww-notification-day">{readableNotificationDay(group.day, group.items[0]?.createdAt)}</h2>{group.items.map(n => {
                             const target = getNotificationTarget(n);
                             const copy = notificationCopy(n);
                             const bookTitle = typeof n.metadata?.bookTitle === 'string' ? n.metadata.bookTitle.trim() : '';
@@ -526,7 +537,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             >
                                 {/* Icon / Avatar */}
                                 {n.metadata?.actorAvatar ? (
-                                    <ResilientImage src={n.metadata.actorAvatar} alt={copy.actor || 'Notification sender'} fallbackLabel={copy.actor} className="w-10 h-10 rounded-full object-cover flex-shrink-0 shadow-sm" />
+                                    <ResilientImage src={n.metadata.actorAvatar} alt="" aria-hidden="true" fallbackLabel={copy.actor} className="w-10 h-10 rounded-full object-cover flex-shrink-0 shadow-sm" />
                                 ) : (
                                     <div className="ww-notification-symbol w-10 h-10 rounded-full bg-gray-100 dark:bg-dark-surface-alt flex items-center justify-center flex-shrink-0 text-xl shadow-inner text-gray-700 dark:text-gray-300">
                                         {getNotificationIcon(n.type)}
@@ -582,6 +593,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         </button>
                     )}
                 </div>}
+                </div>
                 </div>
             </main>
         </div>
