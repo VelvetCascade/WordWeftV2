@@ -32,6 +32,22 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   const [reducedMotion, setReducedMotion] = useState(false);
   const [inView, setInView] = useState(true);
   const [visible, setVisible] = useState(true);
+  const [retryRequested, setRetryRequested] = useState(false);
+  const retrySeenLoading = useRef(false);
+  const keyboardRetryTrigger = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!retryRequested) return;
+    if (isLoading) retrySeenLoading.current = true;
+    else if (retrySeenLoading.current) {
+      retrySeenLoading.current = false;
+      setRetryRequested(false);
+      const trigger = keyboardRetryTrigger.current;
+      keyboardRetryTrigger.current = null;
+      if (!loadError && trigger && (document.activeElement === trigger || document.activeElement === document.body)) {
+        section.current?.querySelector<HTMLElement>(".v2-hero-book[href], [data-hero-empty-focus]")?.focus({ preventScroll: true });
+      }
+    }
+  }, [isLoading, loadError, retryRequested]);
   const section = useRef<HTMLElement>(null);
   const currentBooks = catalog[activeGroup];
   const canRotate = available.length > 1 && !isLoading && !reducedMotion;
@@ -110,7 +126,12 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
         onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }} onPointerLeave={() => setHovered(false)}>
         {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={`Read ${book.title}${currentBooks.some(other => other.id !== book.id && other.title === book.title) && typeof book.author?.name === "string" && book.author.name.trim() ? " by " + book.author.name.trim() : ""}`}>
           <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong>{book.title}</strong><span>{book.author?.name}</span></span></div>
-        </a>) : isLoading ? <div className="v2-hero-cover-skeletons" aria-label="Loading featured books">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} aria-hidden="true" />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{loadError && onRetry && <button type="button" onClick={onRetry} aria-label="Reload featured books"><RefreshCw size={14} />Try again</button>}</div>}
+        </a>) : isLoading && !retryRequested ? <div className="v2-hero-cover-skeletons" aria-label="Loading featured books">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} aria-hidden="true" />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p tabIndex={-1} data-hero-empty-focus>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{(loadError || retryRequested) && onRetry && <button type="button" aria-disabled={retryRequested || undefined} aria-busy={retryRequested || undefined} onClick={event => {
+            if (retryRequested) return;
+            keyboardRetryTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+            setRetryRequested(true);
+            onRetry();
+          }} aria-label="Reload featured books"><RefreshCw size={14} aria-hidden="true" />{retryRequested ? 'Retrying featured books…' : 'Try again'}</button>}</div>}
       </div>
       {!isLoading && available.length > 1 && (
         <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1">
@@ -123,6 +144,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
           ))}
         </div>
       )}
+      {canRotate && !rotationPaused && focused && <p role="status" className="text-end text-xs text-[var(--ww-muted)]">Featured books stay still while you use these controls.</p>}
       {canRotate && <div className="flex justify-end"><button type="button" className="min-h-11 px-2 text-xs font-semibold text-[var(--ww-muted)] underline underline-offset-4" onClick={() => setRotationPaused(previous => !previous)}>{rotationPaused ? 'Resume featured books' : 'Pause featured books'}</button></div>}
     </div>
   </section>;
