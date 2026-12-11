@@ -1013,8 +1013,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             const duplicate = direction ? null : await api.duplicateChapter(bookId, chapterId);
             const updatedUser = duplicate ? duplicate.user : await api.reorderChapters(bookId, chapterIds!);
             if (direction) {
+                const ordered = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters;
+                if (updatedUser.id !== currentUser.id || !chapterIds || !ordered
+                    || ordered.length !== chapterIds.length || ordered.some((chapter, index) => chapter.id !== chapterIds[index])) {
+                    throw new Error('WordWeft didn’t confirm the chapter order. Check the list before trying again.');
+                }
                 const chapterIndex = book.chapters.findIndex(chapter => chapter.id === chapterId);
-                const newIndex = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.findIndex(chapter => chapter.id === chapterId) ?? -1;
+                const newIndex = ordered.findIndex(chapter => chapter.id === chapterId);
                 if (newIndex >= 0 && newIndex !== chapterIndex) {
                     const title = book.chapters[chapterIndex]?.title || `Chapter ${chapterIndex + 1}`;
                     setChapterOrderNotice({ bookId, text: `“${title}” moved to chapter ${newIndex + 1}.` });
