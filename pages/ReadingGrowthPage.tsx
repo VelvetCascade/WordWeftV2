@@ -3,6 +3,7 @@ import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, Send, Target } f
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
 import { Footer } from '../components/Footer';
+import { plainText } from '../seo/metadata.mjs';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/support-v2.css';
@@ -47,10 +48,16 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
     const date = typeof recorded === 'string' && recorded.trim() ? new Date(recorded) : null;
     if (ended && (!date || !Number.isFinite(date.getTime()) || date.getTime() > now)) return 'Ended';
     if (!date || !Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
-    return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
+    return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? date.getTime() <= now ? 'Scheduled start was' : 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
         month: 'short', day: 'numeric', year: date.getFullYear() !== new Date(now).getFullYear() ? 'numeric' : undefined,
         hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
     })}</time></>;
+};
+
+const readEventPrompt = (value: unknown) => {
+    if (typeof value !== 'string') return '';
+    const prompt = value.trim();
+    return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(prompt) ? plainText(prompt) : prompt;
 };
 
 const hasEventStoryId = (story: GenreEvent['stories'][number]) =>
@@ -520,6 +527,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const alreadySubmitted = writtenBooks.filter(book => book.publicationStatus === 'published' && submittedIds.has(book.id));
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
+                        const prompt = readEventPrompt(event.prompt);
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
                         const earlierSubmitted = currentUser && (!open || eligible.length > 0 || receipt)
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
@@ -527,7 +535,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
-                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{typeof event.prompt === "string" && event.prompt.trim() && <blockquote dir="auto" className="whitespace-pre-line">“{event.prompt}”</blockquote>}{typeof event.description === "string" && event.description.trim() && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{event.description}</p>}</header>
+                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{prompt && <blockquote dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">“{prompt}”</blockquote>}{typeof event.description === "string" && event.description.trim() && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{event.description}</p>}</header>
                             {!stories && <div className="wv-hint">
                                 <p role="status">{storyRefreshStatus[event.id] === 'checking' ? 'Loading this event’s stories…'
                                     : storyRefreshStatus[event.id] === 'failed' ? 'WordWeft still couldn’t load the stories for this event. Try again.'
@@ -543,11 +551,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
-                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“<bdi dir="auto">{receipt.title}</bdi>” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? 'Submissions open when the event begins.' : timing === 'ended' ? 'Submissions have closed.' : 'WordWeft couldn’t confirm when this event accepts submissions.'}</p>{openingStatus && <div>
-                                <p role="status">{openingStatus === 'checking' ? 'Checking whether submissions are open…'
+                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“<bdi dir="auto">{receipt.title}</bdi>” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? Date.parse(event.startAt) <= eventClock ? 'The scheduled start has passed, but submissions aren’t confirmed open.' : 'Submissions open when the event begins.' : timing === 'ended' ? 'Submissions have closed.' : 'WordWeft couldn’t confirm when this event accepts submissions.'}</p>{openingStatus && <div>
+                                <p id={`event-opening-status-${encodeURIComponent(event.id)}`} role="status">{openingStatus === 'checking' ? 'Checking whether submissions are open…'
                                     : openingStatus === 'failed' ? 'Couldn’t check the event opening. You can try again.'
                                     : 'The opening hasn’t been confirmed yet.'}</p>
-                                <button type="button" className="wv-button wv-button-plain" aria-describedby={`event-title-${encodeURIComponent(event.id)}`} aria-disabled={openingStatus === 'checking' || undefined}
+                                <button type="button" className="wv-button wv-button-plain" aria-describedby={`event-title-${encodeURIComponent(event.id)} event-opening-status-${encodeURIComponent(event.id)}`} aria-disabled={openingStatus === 'checking' || undefined}
                                     onClick={click => void checkEventOpenings([event], click.detail === 0 ? click.currentTarget : undefined)}>Check whether submissions are open</button>
                             </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser ? <div>
                                 <p id={`event-guest-requirements-${encodeURIComponent(event.id)}`} className="[overflow-wrap:anywhere]">{eventGenre ? <>To submit, you’ll need a published story in <bdi dir="auto">{eventGenre}</bdi>.</> : "You’ll need a published story in the event’s genre to submit."}</p>
