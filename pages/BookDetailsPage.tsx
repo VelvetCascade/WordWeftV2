@@ -633,6 +633,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [reviewsLoading, setReviewsLoading] = useState(true);
     const [reviewsError, setReviewsError] = useState('');
     const [partialReviews, setPartialReviews] = useState(false);
+    const keepReadableReviewsOnReload = useRef(false);
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
     const reviewRecoveryHeading = useRef<HTMLHeadingElement>(null);
     const reviewRetryButton = useRef<HTMLButtonElement>(null);
@@ -948,7 +949,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     useEffect(() => {
         let active = true;
-        setAllReviews([]);
+        const keepReadable = keepReadableReviewsOnReload.current;
+        keepReadableReviewsOnReload.current = false;
+        if (!keepReadable) setAllReviews([]);
         setReviewsLoading(true);
         setReviewsError('');
         setPartialReviews(false);
@@ -960,7 +963,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setAllReviews(distinctStoryReviews(readable));
             setPartialReviews(readable.length < result.length);
         })
-            .catch(error => { if (active) setReviewsError(error instanceof Error ? error.message : 'Reviews could not be loaded.'); })
+            .catch(error => { if (active) setReviewsError(keepReadable ? 'Couldn’t load the missing reviews. The earlier reviews are still shown.'
+                : error instanceof Error ? error.message : 'Reviews could not be loaded.'); })
             .finally(() => { if (active) setReviewsLoading(false); });
         return () => { active = false; };
     }, [bookId, loadAttempt, reviewsAttempt]);
@@ -1605,19 +1609,22 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     {activeTab === 'Reviews' && (
                         <section className="animate-fade-in" aria-busy={reviewsLoading}>
                             <h3 ref={reviewRecoveryHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Community Reviews</h3>
+                            {storyIsPrivateDraft ? <p>Public reviews aren’t available while this story is a private draft.</p> : <>
                             {deletedReviewReceipt?.bookId === bookId && deletedReviewReceipt.reviewerId === currentUser?.id && !currentUserReview && <p role="status" className="mb-4 font-medium">Your review was deleted.</p>}
                             {reviewsLoading && <p role="status">Loading reviews…</p>}
-                            {reviewsError && <div className="ww-section-retry" role="alert"><p>{reviewsError}</p><button type="button" ref={reviewRetryButton} className="v2-button secondary" onClick={event => {
+                            {reviewsError && <div className="ww-section-retry" role="alert"><p id="story-reviews-load-error" className="[overflow-wrap:anywhere]">{reviewsError}</p><button type="button" ref={reviewRetryButton} className="v2-button secondary" aria-describedby="story-reviews-load-error" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                     keyboardReviewRetry.current = { bookId, viewerId: storyViewerId, trigger: event.currentTarget };
                                 }
+                                keepReadableReviewsOnReload.current = allReviews.length > 0;
                                 setReviewsAttempt(value => value + 1);
                             }}>Retry reviews</button></div>}
                             {!reviewsLoading && !reviewsError && partialReviews && <div className="ww-section-retry">
-                                <p role="status">Some reviews couldn’t be shown.</p><button type="button" ref={reviewRetryButton} className="v2-button secondary min-h-11" onClick={event => {
+                                <p id="story-reviews-partial-error" role="status">Some reviews couldn’t be shown.</p><button type="button" ref={reviewRetryButton} className="v2-button secondary min-h-11" aria-describedby="story-reviews-partial-error" onClick={event => {
                                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                         keyboardReviewRetry.current = { bookId, viewerId: storyViewerId, trigger: event.currentTarget };
                                     }
+                                    keepReadableReviewsOnReload.current = true;
                                     setReviewsAttempt(value => value + 1);
                                 }}>Retry missing reviews</button>
                             </div>}
@@ -1652,7 +1659,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         rememberExpanded={rememberReviewReplies}
                                     />
                                 ))}
-                            </div>
+                            </div></>}
                         </section>
                     )}
                 </div>
@@ -1680,7 +1687,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 )}
             </div>
 
-            {isReviewComposeOpen && currentUser && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p className="[overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi>{storyAuthorName && <> by <bdi dir="auto">{storyAuthorName}</bdi></>}</p><form onSubmit={handleSubmitReview}><label>Your rating</label><StarRatingInput rating={userRating} setRating={value => { setUserRating(value); if (reviewError) setReviewError(null); }} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review'} /><p role="status" aria-atomic="true" className="text-sm font-medium text-text-body dark:text-dark-text-body">{userRating > 0 ? `Selected: ${userRating.toLocaleString()} of ${(5).toLocaleString()} stars.` : 'Choose a star rating.'}</p><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" dir="auto" readOnly={pendingAction === 'save-review'} aria-describedby="story-review-count" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => { setUserComment(event.target.value); if (reviewError) setReviewError(null); }} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ' · Shorten your review before posting.' : ''}</p>{pendingAction === 'save-review' && <p role="status">Saving this rating and review. You can edit them again if saving fails.</p>}{reviewError && <p id="story-review-save-error" className="ww-review-compose-error" role="alert">{reviewError}</p>}{reviewHasUnsavedChanges && pendingAction !== 'save-review' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">Closing keeps these edits on this page. <button type="button" className="min-h-[44px] min-w-[44px] font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={discardReviewEdits}>Discard changes</button></p>}{pendingAction !== "save-review" && (!userRating || !submittedReviewText) && <p id="story-review-submit-help" className="text-sm text-text-body dark:text-dark-text-body">{!userRating && !submittedReviewText ? "Choose a rating and write a review before posting." : !userRating ? "Choose a rating before posting." : "Write a review before posting."}</p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>{reviewHasUnsavedChanges ? 'Keep draft' : 'Cancel'}</button><button type="submit" aria-describedby={[reviewError && "story-review-save-error", pendingAction !== "save-review" && (!userRating || !submittedReviewText) && "story-review-submit-help", reviewOverLimit && "story-review-count"].filter(Boolean).join(" ") || undefined} onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!userRating || !submittedReviewText || reviewOverLimit} aria-disabled={pendingAction === 'save-review' || undefined} aria-busy={pendingAction === 'save-review' || undefined}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
+            {isReviewComposeOpen && currentUser && !storyIsPrivateDraft && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p className="[overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi>{storyAuthorName && <> by <bdi dir="auto">{storyAuthorName}</bdi></>}</p><form onSubmit={handleSubmitReview}><p id="story-review-visibility" className="text-sm text-text-body dark:text-dark-text-body">Your rating and review will be public on this story.</p><label>Your rating</label><StarRatingInput rating={userRating} setRating={value => { setUserRating(value); if (reviewError) setReviewError(null); }} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review'} /><p role="status" aria-atomic="true" className="text-sm font-medium text-text-body dark:text-dark-text-body">{userRating > 0 ? `Selected: ${userRating.toLocaleString()} of ${(5).toLocaleString()} stars.` : 'Choose a star rating.'}</p><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" dir="auto" readOnly={pendingAction === 'save-review'} aria-describedby="story-review-count story-review-visibility" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => { setUserComment(event.target.value); if (reviewError) setReviewError(null); }} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ' · Shorten your review before posting.' : ''}</p>{pendingAction === 'save-review' && <p role="status">Saving this rating and review. You can edit them again if saving fails.</p>}{reviewError && <p id="story-review-save-error" className="ww-review-compose-error" role="alert">{reviewError}</p>}{reviewHasUnsavedChanges && pendingAction !== 'save-review' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">Closing keeps these edits on this page. <button type="button" className="min-h-[44px] min-w-[44px] font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={discardReviewEdits}>Discard changes</button></p>}{pendingAction !== "save-review" && (!userRating || !submittedReviewText) && <p id="story-review-submit-help" className="text-sm text-text-body dark:text-dark-text-body">{!userRating && !submittedReviewText ? "Choose a rating and write a review before posting." : !userRating ? "Choose a rating before posting." : "Write a review before posting."}</p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>{reviewHasUnsavedChanges ? 'Keep draft' : 'Cancel'}</button><button type="submit" aria-describedby={[reviewError && "story-review-save-error", pendingAction !== "save-review" && (!userRating || !submittedReviewText) && "story-review-submit-help", reviewOverLimit && "story-review-count"].filter(Boolean).join(" ") || undefined} onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!userRating || !submittedReviewText || reviewOverLimit} aria-disabled={pendingAction === 'save-review' || undefined} aria-busy={pendingAction === 'save-review' || undefined}>{pendingAction === 'save-review' ? 'Saving…' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
 
             {/* Manage Shelves Modal */}
             {isManageShelvesModalOpen && (
