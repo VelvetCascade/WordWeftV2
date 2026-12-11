@@ -291,7 +291,7 @@ export const ReaderPassageTools: React.FC<{
             delete event.currentTarget.dataset.backdropPress;
             if (dismiss && !busy) onClose();
         }}>
-        <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
+        <section ref={ref} tabIndex={-1} id="reader-passage-tools-dialog" role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
             <header><div><span className="ww-page-eyebrow">Your reading space</span><h2 id="passage-tools-title">Passages & find</h2></div><button type="button" onClick={onClose} disabled={busy} aria-label="Close passage tools"><XMarkIcon className="w-5 h-5" /></button></header>
             {visibleBookmarks.length > 0 && <button type="button" className="min-h-11 self-start underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
                 savedPassagesHeading.current?.scrollIntoView({ block: 'nearest' });
