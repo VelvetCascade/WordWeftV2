@@ -4,7 +4,7 @@ import { ArrowRight, Bell, BookOpen, CheckCheck, MessageCircle, Reply, Settings,
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostTarget } from '../utils/community';
-import { navigatePath } from '../utils/navigation';
+import { navigatePath, isNavigationLocked, restoreLockedNavigation } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
@@ -110,6 +110,9 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     unreadCount, unreadCountStatus, notifications, listIncomplete, olderNotice, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
     hasMore, onLoadMore, isLoading, error, onRetry,
 }) => {
+    const [retryingFailedList, setRetryingFailedList] = useState(false);
+    useEffect(() => { if (!isLoading) setRetryingFailedList(false); }, [isLoading]);
+    const [blockedLink, setBlockedLink] = useState('');
     const [isOpen, setIsOpen] = useState(false);
     const [keepMarkAllResult, setKeepMarkAllResult] = useState(false);
     const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
@@ -169,7 +172,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     }, []);
 
     return <>
-        <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setIsOpen(true); }}
+        <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setBlockedLink(""); setIsOpen(true); }}
             aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? 'notification-preview' : undefined} aria-describedby={hasKnownUnread ? unreadDescriptionId : undefined}>
             <Bell size={20} aria-hidden="true" />
             {hasKnownUnread && <span className="v2-notifications-badge" aria-hidden="true">{presentedUnreadStatus !== 'known' || !confirmedUnreadCount ? '•' : confirmedUnreadCount > 99 ? `${(99).toLocaleString()}+` : formattedUnreadCount}</span>}
@@ -191,12 +194,19 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         if (event.detail === 0 && document.activeElement === event.currentTarget) setKeepMarkAllResult(true);
                         onMarkAllRead();
                     }}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : hasKnownUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : 'Read status unavailable'}</button>}</div>}
+                    {retryingFailedList && isLoading && <p className="v2-notifications-error" role="status">Reloading notification preview…</p>}
+                    {blockedLink && <p className="v2-notifications-error" role="status">{blockedLink}</p>}
                     {error && <div className="v2-notifications-error" role="alert"><p id="notification-preview-retry-error">{error}</p>{onRetry && <button type="button" aria-describedby="notification-preview-retry-error" data-notice-retry onClick={event => {
                         keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
                         if (keyboardRetry.current) previewHeading.current?.focus({ preventScroll: true });
+                        setRetryingFailedList(true);
                         onRetry();
                     }} disabled={isLoading}>Reload notifications</button>}</div>}
-                    {listIncomplete && notifications.length > 0 && <p className="v2-notifications-error" role="status">Some notifications couldn’t be shown. The available notices are below.</p>}
+                    {listIncomplete && notifications.length > 0 && !error && <div className="v2-notifications-error"><p id="notification-preview-partial" role="status">{isLoading ? 'Retrying missing notifications…' : 'Some notifications couldn’t be shown. The available notices are below.'}</p>{onRetry && <button type="button" aria-describedby="notification-preview-partial" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
+                        if (isLoading) return;
+                        keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+                        onRetry();
+                    }}>Retry missing notifications</button>}</div>}
                     <div className="v2-notifications-list" aria-busy={isLoading}>
                         {notifications.map(notification => {
                             const Icon = getNotificationIcon(notification.type);
@@ -210,6 +220,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                                     event.preventDefault();
                                 }
+                                if (target && isNavigationLocked()) {
+                                    restoreLockedNavigation();
+                                    setBlockedLink('Save your changes before opening this notification.');
+                                    return;
+                                }
                                 if (!notification.read) {
                                     if (!target && event.detail === 0 && document.activeElement === event.currentTarget) keyboardReadRow.current = notification.id;
                                     onMarkRead(notification.id);
@@ -222,7 +237,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 }
                             } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" aria-hidden="true" fallbackLabel={copy.actor || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
-                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} />{!notification.read && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
+                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} />{!notification.read && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{!notification.read && !target && <small className="mt-1 block font-semibold underline underline-offset-2">Mark as read</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
                                 {!notification.read && <span className="v2-notification-unread" aria-hidden="true" />}
                             </Row>;
                         })}
@@ -238,6 +253,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                     <a href="/notifications" className="v2-notifications-footer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
+                        if (isNavigationLocked()) {
+                            restoreLockedNavigation();
+                            setBlockedLink('Save your changes before opening all notifications.');
+                            return;
+                        }
                         setIsOpen(false);
                         onNavigate({ name: 'notifications' });
                     }}>View all notifications <ArrowRight size={17} aria-hidden="true" /></a>
