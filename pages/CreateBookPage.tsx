@@ -274,7 +274,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     setTitlePasteWarning(exceeds);
                                     if (exceeds) event.preventDefault();
                                 }} required placeholder="The Last Sky-Sailor" autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches} />
-                                <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Shorten your title before saving.</span>}</p>
+                                <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Remove {(title.length - STORY_TITLE_LIMIT).toLocaleString()} {title.length - STORY_TITLE_LIMIT === 1 ? 'character' : 'characters'} to save.</span>}</p>
                                 {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
                             </div>
                             <div className="ww-create-field">
@@ -299,12 +299,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     <p className="font-semibold">Introduction preview from your synopsis</p>
                                     <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{fallbackIntroduction}</p>
                                 </div>}
-                                {summaryOverLimit && <p id="story-summary-over-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full introduction is still here. Shorten it to {STORY_SUMMARY_LIMIT.toLocaleString()} characters before saving.</p>}
+                                {summaryOverLimit && <p id="story-summary-over-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full introduction is still here. Remove {(summary.length - STORY_SUMMARY_LIMIT).toLocaleString()} {summary.length - STORY_SUMMARY_LIMIT === 1 ? 'character' : 'characters'} to save.</p>}
                             </div>
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span id="synopsis-count">{description.length.toLocaleString()} / {SYNOPSIS_LIMIT.toLocaleString()} characters</span></div>
                                 <textarea id="description" dir="auto" ref={synopsisInput} aria-label="Synopsis" aria-invalid={synopsisOverLimit || undefined} aria-describedby={synopsisOverLimit ? 'synopsis-count synopsis-limit' : 'synopsis-count'} value={description} onChange={e => setDescription(e.target.value)} rows={6} placeholder="What makes this story impossible to put down?" />
-                                {synopsisOverLimit && <p id="synopsis-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full synopsis is still here. Shorten it to {SYNOPSIS_LIMIT.toLocaleString()} characters or fewer before saving.</p>}
+                                {synopsisOverLimit && <p id="synopsis-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full synopsis is still here. Remove {(description.length - SYNOPSIS_LIMIT).toLocaleString()} {description.length - SYNOPSIS_LIMIT === 1 ? 'character' : 'characters'} to save.</p>}
                             </div>
                         </section>
 
@@ -335,7 +335,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     >Clear</button>}
                                 </div>
                                 <p role="status" aria-atomic="true" className="text-sm text-text-body dark:text-dark-text-body">
-                                    {!isLoadingGenres && !genresError && genreSearch.trim() ? `${filteredGenres.length.toLocaleString()} matching ${filteredGenres.length === 1 ? 'genre' : 'genres'}` : ''}
+                                    {!isLoadingGenres && !genresError && genreSearch.trim() ? `${filteredGenres.length.toLocaleString()} matching ${genresIncomplete ? 'available ' : ''}${filteredGenres.length === 1 ? 'genre' : 'genres'}` : ''}
                                 </p>
                                 <div className="ww-create-genres">
                                     <div className={isLoadingGenres || genresError || genresIncomplete ? 'w-full' : 'hidden'}>
@@ -351,7 +351,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                         <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={selectedGenres.includes(g) ? 'selected' : ''}>
                                             {selectedGenres.includes(g) && <Check size={13} aria-hidden="true" />}<bdi dir="auto">{g}</bdi>
                                         </button>
-                                        )) : <p>{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available right now.'}</p>}
+                                        )) : <p>{genreSearch.trim() ? genresIncomplete ? 'No matches in the genres that loaded. Retry to check the rest.' : 'No genres match your search.' : 'No genres are available right now.'}</p>}
                                     </>}
                                 </div>
                                 {hiddenSelectedGenres.length > 0 && <div>
