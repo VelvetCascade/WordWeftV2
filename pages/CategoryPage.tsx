@@ -1,6 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { navigatePath } from '../utils/navigation';
 
+import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from '../utils/discoveryFilters';
 import type { Book } from '../types';
@@ -264,6 +265,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         firstPageIds.add(book.id);
         return true;
       });
+      partial = partial || content.length < firstPage.length;
       let loadedPage = 0;
       while (loadedPage < restorePage && res.hasMore === true && active && requestSequence === requestSequenceRef.current) {
         try {
@@ -273,7 +275,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           if (next.content.length && !available.length) throw new Error('This page of stories could not be loaded.');
           partial = partial || available.length < next.content.length;
           res = next;
-          content = appendBrowsePage(content, available);
+          const combined = appendBrowsePage(content, available);
+          partial = partial || combined.length < content.length + available.length;
+          content = combined;
           loadedPage++;
         } catch {
           if (!active || requestSequence !== requestSequenceRef.current) return;
@@ -327,7 +331,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         if (appended || response.hasMore !== true) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
       }
       setBooks(current => appendBrowsePage(current, available));
-      if (available.length < response.content.length) setCatalogPartial(true);
+      if (available.length < response.content.length || appendBrowsePage(books, available).length < books.length + available.length) setCatalogPartial(true);
       setPage(nextPage);
       setHasMore(response.hasMore === true);
       setPagingUnconfirmed(typeof response.hasMore !== "boolean");
@@ -426,7 +430,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     changeGenreSearch(value, mobile);
   };
   const clearGenreSearchOnEscape = (event: React.KeyboardEvent<HTMLInputElement>, mobile = false) => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (composingGenreSearch.current === mobile || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
       event.stopPropagation();
       return;
@@ -437,7 +441,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     changeGenreSearch('', mobile);
   };
   const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
-  const storyCountLabel = Number.isSafeInteger(totalBooks) && totalBooks >= books.length
+  const storyCountLabel = !catalogPartial && Number.isSafeInteger(totalBooks) && totalBooks >= books.length
     ? `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`
     : `Showing ${books.length.toLocaleString()} ${books.length === 1 ? 'story' : 'stories'} · Total unavailable`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
@@ -447,8 +451,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     event.preventDefault();
     if (composingLibrarySearch.current || composingLibraryEnter.current) return;
     const query = libraryQuery.trim();
-    if (query.length < 2 || query.length > 200) {
-      setLibrarySearchError(query.length < 2 ? 'Enter at least two characters to search.' : 'Use 200 characters or fewer to search.');
+    if (!meetsMinimumSearchLength(query) || query.length > 200) {
+      setLibrarySearchError(!meetsMinimumSearchLength(query) ? 'Enter at least two characters to search.' : 'Use 200 characters or fewer to search.');
       librarySearchInput.current?.focus();
       return;
     }
