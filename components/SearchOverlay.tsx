@@ -274,13 +274,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                         onClick={handleSuggestionLink}
                                         onMouseMove={() => { if (!suggestionsPending) { setSelectedByKeyboard(false); setSelectedIndex(i); } }}
                                     >
-                                        <ResilientImage
+                                        <span aria-hidden="true" className="contents"><ResilientImage
                                             src={book.coverUrl}
                                             alt={book.title}
                                             fallbackLabel={book.title}
                                             variant="cover"
                                             className="search-overlay-book-cover"
-                                        />
+                                        /></span>
                                         <div className="search-overlay-item-text">
                                             <div dir="auto" className="search-overlay-item-title">{book.title}</div>
                                             <div className="search-overlay-item-subtitle">
@@ -295,7 +295,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             {book.genres && book.genres.length > 0 && (
                                                 <div className="search-overlay-genres">
                                                     {book.genres.slice(0, 3).map((g) => (
-                                                        <span key={g} className="search-overlay-genre-pill">{g}</span>
+                                                        <span key={g} className="search-overlay-genre-pill max-w-full !whitespace-normal [overflow-wrap:anywhere]">{g}</span>
                                                     ))}
                                                 </div>
                                             )}
@@ -329,12 +329,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             onClick={handleSuggestionLink}
                                             onMouseMove={() => { if (!suggestionsPending) { setSelectedByKeyboard(false); setSelectedIndex(idx); } }}
                                         >
-                                            <ResilientImage
+                                            <span aria-hidden="true" className="contents"><ResilientImage
                                                 src={author.avatarUrl}
                                                 alt={author.name}
                                                 fallbackLabel={author.name}
                                                 className="search-overlay-avatar"
-                                            />
+                                            /></span>
                                             <div className="search-overlay-item-text">
                                                 <div dir="auto" className="search-overlay-item-title">{author.name}</div>
                                                 {author.bio && (
