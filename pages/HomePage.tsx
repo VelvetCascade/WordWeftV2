@@ -626,11 +626,19 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       const available = [...new Map(response.content.filter(book => book && typeof book.id === 'string' && book.id.trim())
         .map(book => [book.id, book] as const)).values()];
       if (response.content.length && !available.length) throw new Error('Stories could not be loaded. Please try again.');
-      setBooks(available);
-      setDiscoveryIncomplete(available.length !== response.content.length);
-      setLoadedSortComplete(response.hasMore === false && available.length === response.content.length
-        && (!Number.isSafeInteger(response.totalElements) || response.totalElements === available.length));
-      if (available.length > 3 || response.hasMore === true || Number.isSafeInteger(response.totalElements) && response.totalElements > available.length) setShelfSortAvailable(true);
+      const incomplete = available.length !== response.content.length;
+      setBooks(previous => keepReadable && incomplete
+        ? [...new Map([...previous, ...available].map(book => [book.id, book] as const)).values()].slice(0, 7)
+        : available);
+      setDiscoveryIncomplete(incomplete);
+      const rawHasMore: unknown = response.hasMore;
+      const hasMore = rawHasMore === true || rawHasMore === 'true' ? true : rawHasMore === false || rawHasMore === 'false' ? false : undefined;
+      const rawTotal: unknown = response.totalElements;
+      const total = typeof rawTotal === 'string' && /^\d+$/.test(rawTotal.trim()) ? Number(rawTotal) : rawTotal;
+      const knownTotal = typeof total === 'number' && Number.isSafeInteger(total) && total >= 0 ? total : null;
+      setLoadedSortComplete(hasMore === false && available.length === response.content.length
+        && (knownTotal === null || knownTotal === available.length));
+      if (available.length > 3 || hasMore === true || knownTotal !== null && knownTotal > available.length) setShelfSortAvailable(true);
       setLoadedSortMode(sortMode);
       setDiscoveryRetry('idle');
       if (window.location.pathname === '/home' || window.location.pathname === '/') applyMetadata(metadataFor(parseRoute('/home'), { books: available.filter(isPublicBook) }));
@@ -800,12 +808,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       }}><summary>Artwork credits</summary><p id="home-artwork-new-tab">Artwork sources open in a new tab.</p><ul>{featuredArtwork.map(art => <li key={art.file}><a href={art.source} target="_blank" rel="noopener noreferrer" aria-describedby="home-artwork-new-tab">{art.title}</a><span>{art.artist}{art.date ? `, ${art.date}` : ''} · {art.genre}</span></li>)}</ul><p>The Metropolitan Museum of Art, Open Access. Public domain images (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer" aria-describedby="home-artwork-new-tab">CC0</a>).</p></details>}
     </section>}
     {shelfSortAvailable && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading" ref={shelfHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div>
-      {loadError ? <div className="ww-section-retry" role="alert"><p>Couldn’t load “{requestedOrder}”. Still showing “{loadedOrder}”.</p><button type="button" ref={sortRetryButton} className="v2-button secondary" onClick={event => {
+      {loadError ? <div className="ww-section-retry" role="alert"><p id="home-sort-error">Couldn’t load “{requestedOrder}”. {books.length ? <>Still showing “{loadedOrder}”.</> : 'There are no earlier stories to show.'}</p><button type="button" ref={sortRetryButton} aria-describedby="home-sort-error" className="v2-button secondary" onClick={event => {
           restoreSortRetryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
           if (restoreSortRetryFocus.current) shelfHeading.current?.focus({ preventScroll: true });
           setAttempt(value => value + 1);
         }}>Retry sort</button></div>
-        : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”. Still showing “{loadedOrder}”.</p>
+        : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”.{books.length > 0 && <> Still showing “{loadedOrder}”.</>}</p>
         : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `${loadedSortComplete ? 'All ' : ''}${books.length === 1 ? `${books.length.toLocaleString()} story` : `${books.length.toLocaleString()} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.${loadedSortComplete ? '' : ' The full total isn’t confirmed.'}` : loadedSortComplete ? `No stories are available for “${loadedOrder}”.` : `No stories were returned for “${loadedOrder}”.`} Try another sort to see more.</p>}
       <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
