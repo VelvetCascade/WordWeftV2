@@ -89,6 +89,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     };
     const noteHeading = useRef<HTMLHeadingElement>(null);
     const helpSearch = useRef<HTMLInputElement>(null);
+    const firstHelpQuestion = useRef<HTMLElement>(null);
     const jumpToNote = () => {
         noteHeading.current?.focus({ preventScroll: true });
         noteHeading.current?.scrollIntoView({ block: 'start' });
@@ -186,6 +187,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         }
     }, [error, isSubmitting]);
     const [nameError, setNameError] = useState('');
+    const longName = formData.name.length > 100;
     const [subjectError, setSubjectError] = useState('');
     const subjectTooLong = formData.subject.length > SUBJECT_LIMIT;
     const [messageError, setMessageError] = useState('');
@@ -208,7 +210,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     };
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (messageTooLong || isSubmitting || (receiptKey && contactReceipts.get(receiptKey)?.status === 'pending')) return;
+        if (messageTooLong || subjectTooLong || isSubmitting || (receiptKey && contactReceipts.get(receiptKey)?.status === 'pending')) return;
         if (!formData.name.trim() || formData.name.length > 100) {
             setNameError(!formData.name.trim() ? 'Enter your name, not just spaces.' : 'Use 100 characters or fewer for your name.');
             const name = document.getElementById('contact-name');
@@ -280,6 +282,13 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         setQueryComposition(null);
                         setQuery(event.currentTarget.value);
                     }}
+                    onKeyDown={event => {
+                        if (event.key !== 'Enter' || event.nativeEvent.isComposing || composingHelp.current || !keywords.length) return;
+                        const first = firstHelpQuestion.current;
+                        if (!first) return;
+                        event.preventDefault();
+                        first.focus();
+                    }}
                     onChange={event => { if (composingHelp.current) setQueryComposition(event.currentTarget.value); else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { composingHelp.current = false; setQueryComposition(null); setQuery(''); helpSearch.current?.focus(); }}>Clear</button>}</div>
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
@@ -288,8 +297,9 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             {query.trim() && !keywords.length ? <p className="mb-3 text-sm font-medium">Enter a word to search help topics.</p>
                                 : keywords.length > 0 && topics.length > 0 ? <p className="mb-3 text-sm font-medium">{topics.length.toLocaleString()} matching help {topics.length === 1 ? 'topic' : 'topics'}</p> : null}
                         </div>
-                        <div className="wv-faq-list">{topics.map(([question, answer, policy]) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-accent underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
+                        <div className="wv-faq-list">{topics.map(([question, answer, policy], index) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined}>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-accent underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
                             <div role="status"><h3>No matching help topics</h3><p>Try another word, or get help from WordWeft.</p></div>
+                            <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
                         </div>}</div>
                         <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p><button ref={copyTrigger} type="button" className="wv-button mt-3" onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <><input ref={manualCopyInput} readOnly aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 min-h-11 w-full min-w-0 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} /><button type="button" className="wv-button mt-2 min-h-11" onClick={() => {
@@ -317,17 +327,20 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
-                                <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input dir="auto" id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || undefined} aria-describedby={nameError ? 'contact-name-error' : undefined} /></label>{nameError && <p id="contact-name-error" className="wv-error mt-2" role="alert">{nameError}</p>}</div>
+                                <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input dir="auto" id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || longName || undefined} aria-describedby={nameError || longName ? 'contact-name-error' : undefined} /></label>{(nameError || longName) && <p id="contact-name-error" className="wv-error mt-2" role={nameError ? "alert" : "status"}>{nameError || "Use 100 characters or fewer for your name."}</p>}</div>
                                 <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={formData.email} onChange={handleChange} required readOnly={!!currentUser.email} aria-describedby={currentUser.email ? "contact-email-note" : undefined} /></label>{currentUser.email && <span className="wv-contact-email-note" id="contact-email-note">Uses the email on your account.</span>}</div>
                             </div>
-                            <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                            <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" aria-describedby={formData.category === "privacy" ? "contact-topic-guidance" : undefined} value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{formData.category === "privacy" && <p id="contact-topic-guidance" className="wv-hint">Describe the privacy request without adding passwords, payment details, or identity documents.</p>}
                             <label className="wv-field" htmlFor="contact-subject"><span id="contact-subject-label">Subject</span> <span aria-hidden="true">*</span><input dir="auto" id="contact-subject" aria-labelledby="contact-subject-label" name="subject" aria-invalid={!!subjectError || subjectTooLong || undefined} aria-describedby={subjectError ? "contact-subject-length contact-subject-error" : "contact-subject-length"} value={formData.subject} onChange={handleChange} required placeholder="A short description" /><span id="contact-subject-length" className="wv-hint">{formData.subject.length.toLocaleString()} of {SUBJECT_LIMIT.toLocaleString()} characters{subjectTooLong && !subjectError && <span role="status" className="block font-semibold">{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, "subject")}</span>}</span>{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block" role="alert">{subjectError}</span>}</label>
                             <label className="wv-field" htmlFor="contact-message"><span id="contact-message-label">Your message</span> <span aria-hidden="true">*</span><textarea dir="auto" id="contact-message" name="message" aria-labelledby="contact-message-label" aria-describedby={messageError ? "contact-message-length contact-message-error" : "contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." /></label>{messageError && <p id="contact-message-error" className="wv-error -mt-3" role="alert">{messageError}</p>}<p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, "message")}</span>}</p>
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
                             {sendErrorText && <p ref={sendErrorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
-                            {messageTooLong && <p id="contact-send-length-reason" className="wv-hint">{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, 'message')}</p>}
-                            <button type="submit" aria-describedby={messageTooLong ? 'contact-send-length-reason' : undefined} onClick={event => {
+                            {(messageTooLong || subjectTooLong) && <div id="contact-send-length-reason" className="wv-hint">
+                                {subjectTooLong && <p>{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, 'subject')}</p>}
+                                {messageTooLong && <p>{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, 'message')}</p>}
+                            </div>}
+                            <button type="submit" aria-describedby={(messageTooLong || subjectTooLong) ? 'contact-send-length-reason' : undefined} onClick={event => {
                                 if (isSubmitting) { event.preventDefault(); return; }
                                 const active = document.activeElement;
                                 // Do not send a support message from Enter in another form field.
@@ -337,7 +350,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                     return;
                                 }
                                 keyboardSubmit.current = event.detail === 0;
-                            }} disabled={messageTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button>{isSubmitting && <p className="wv-hint">Sending this message. You can edit it again if sending fails.</p>}
+                            }} disabled={messageTooLong || subjectTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button>{isSubmitting && <p className="wv-hint">Sending this message. You can edit it again if sending fails.</p>}
                         </form>}
                     </section>
                 </div>
