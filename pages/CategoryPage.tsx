@@ -11,7 +11,7 @@ import { Squares2X2Icon, Bars3Icon, ChevronDownIcon, FunnelIcon, XMarkIcon, Star
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { applyMetadata } from '../utils/pageMetadata';
-import { metadataFor, parseRoute, isPublicBook } from '../seo/metadata.mjs';
+import { metadataFor, parseRoute, isPublicBook, publicBookTitle } from '../seo/metadata.mjs';
 import { ResilientImage } from '../components/ResilientImage';
 import { useDialog } from '../hooks/useDialog';
 import '../styles/discovery-v2.css';
@@ -59,26 +59,27 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     if (!window.getSelection()?.toString()) onClick();
   }}>
     <a className="ww-list-cover-link rounded-xl" href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">
-      <ResilientImage src={book.coverUrl} alt="" fallbackLabel={book.title} variant="cover" className="size-full object-cover rounded-xl" />
+      <ResilientImage src={book.coverUrl} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" className="size-full object-cover rounded-xl" />
     </a>
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
-        {book.genres.map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} className="text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{g}</a>)}
+        {book.genres.map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} dir="auto" className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{g}</a>)}
       </div>
-      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{book.title}</bdi></a></h3>
+      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{publicBookTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
         {book.reviewsCount === 0 ? <span>No ratings yet</span> : <>
           {Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && <>
             <StarIcon className="w-4 h-4 text-amber-600 mr-1" aria-hidden="true" />
-            <span>{book.rating}</span>
+            <span><span className="sr-only">Rated </span>{book.rating.toLocaleString()}<span className="sr-only"> out of {(5).toLocaleString()}</span></span>
             {book.reviewsCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}
           </>}
+          {!(Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5) && <><span>Rating unavailable</span>{book.reviewsCount > 0 && <span className="mx-2" aria-hidden="true">·</span>}</>}
           {book.reviewsCount > 0 && <span>{book.reviewsCount.toLocaleString()} {book.reviewsCount === 1 ? 'review' : 'reviews'}</span>}
         </>}
       </div>
-      <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{book.summary}</p>
-      <button type="button" tabIndex={-1} onClick={onClick} className="font-sans font-semibold text-sm text-accent hover:underline">Open story →</button>
+      <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].find(value => typeof value === "string" && value.trim()) || "No synopsis available."}</p>
+      <a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true" className="font-sans font-semibold text-sm text-accent hover:underline">Open story <span aria-hidden="true">→</span></a>
     </div>
   </div>
 );
