@@ -51,11 +51,12 @@ const Section: React.FC<{
             const menu = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
             const mobile = !!menu?.getClientRects().length;
             if (menu && mobile) menu.open = true;
+            const keyboard = event.detail === 0;
             requestAnimationFrame(() => {
-                const target = mobile ? menu?.querySelector('summary')
+                const target = mobile ? (keyboard ? menu?.querySelector<HTMLAnchorElement>(`a[href="#terms-${CSS.escape(id)}"]`) : null) ?? menu?.querySelector('summary')
                     : contents?.querySelector<HTMLAnchorElement>(`.wv-policy-desktop a[href="#terms-${CSS.escape(id)}"]`);
                 target?.focus({ preventScroll: true });
-                if (!mobile) target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                if (!mobile || keyboard) target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
             });
         }}>Back to contents</a>}
     </section>
