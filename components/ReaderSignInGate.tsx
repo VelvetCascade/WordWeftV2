@@ -6,7 +6,7 @@ interface ReaderSignInGateProps {
     locked: boolean;
     bookTitle: string;
     onAuthenticate: (view: ReaderAuthView) => void;
-    preview?: { href: string; onOpen: (keyboard: boolean) => void };
+    preview?: { href: string; title: string; onOpen: (keyboard: boolean) => void };
 }
 
 export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
@@ -37,11 +37,14 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                 <button type="button" className="reader-sign-in-secondary" onClick={() => onAuthenticate('signup')}>Create account</button>
             </div>
             {locked && preview ? (
-                <a href={preview.href} className="reader-sign-in-preview-link inline-flex items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
+                <>
+                <p id={`${headingId}-preview`} className="[overflow-wrap:anywhere]">Preview chapter: <bdi dir="auto">{preview.title}</bdi></p>
+                <a href={preview.href} aria-describedby={`${headingId}-preview`} className="reader-sign-in-preview-link inline-flex items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
                     if (event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                     event.preventDefault();
                     preview.onOpen(event.detail === 0);
                 }}>Read the preview</a>
+                </>
             ) : null}
         </section>
     );
