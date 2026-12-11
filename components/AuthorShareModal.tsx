@@ -456,7 +456,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         try {
             const link = document.createElement('a');
             link.download = `wordweft-author-${author.name.replace(/\s+/g, '-').toLowerCase()}.png`;
-            link.href = canvasRef.current.toDataURL('image/png');
+            const png = canvasRef.current.toDataURL('image/png');
+            if (!png.startsWith('data:image/png;base64,') || png.length <= 'data:image/png;base64,'.length) throw new Error('No card image was exported');
+            link.href = png;
             link.click();
             setCardDownloadMessage('requested');
         } catch {
@@ -525,13 +527,13 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             <div className="flex flex-col gap-2">
                                 <label htmlFor={`${tabId}-public-link`} className="cursor-text text-xs font-semibold uppercase tracking-wider text-gray-500">Profile Link</label>
                                 <div className="flex gap-2">
-                                    <input id={`${tabId}-public-link`} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
-                                    <button onClick={handleCopyLink} aria-busy={copying || undefined} aria-disabled={copying || undefined} aria-label={copying ? 'Copying author link' : copied ? 'Author link copied' : 'Copy author link'} className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}>
+                                    <input id={`${tabId}-public-link`} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                    <button onClick={handleCopyLink} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} aria-busy={copying || undefined} aria-disabled={copying || undefined} aria-label={copying ? 'Copying author link' : copied ? 'Author link copied' : 'Copy author link'} className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}>
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                     </button>
                                 </div>
                                 <span className={copying ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copying ? 'Copying author link…' : copied ? 'Author link copied' : ''}</span>
-                                {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
+                                {copyError && <p id={`${tabId}-copy-error`} role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>
                     )}
@@ -544,7 +546,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </p>
 
                             {authorBooksStatus === 'loading' && <p role="status" className="mb-3 text-sm">Waiting for published stories before building the card…</p>}
-                            {authorBooksStatus === 'error' && <p role="alert" className="mb-3 text-sm">Published stories couldn’t be loaded. Use Quick Share to share the profile link, or close this panel and retry the story list.</p>}
+                            {authorBooksStatus === 'error' && <div className="mb-3 text-sm"><p role="alert">Published stories couldn’t be loaded. You can still share the profile link.</p><button type="button" className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                setActiveTab('quick');
+                                if (event.detail === 0) shareTabButtons.current.quick?.focus();
+                            }}>Go to Quick Share</button></div>}
                             {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="font-semibold underline" onClick={event => {
                                 retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
                                 if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });
