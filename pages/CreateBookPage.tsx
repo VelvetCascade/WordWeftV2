@@ -50,6 +50,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [isLoadingGenres, setIsLoadingGenres] = useState(true);
     const [genreAttempt, setGenreAttempt] = useState(0);
     const [genreSearch, setGenreSearch] = useState('');
+    const composingGenreSearch = useRef(false);
+    const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
     const genreSearchInput = useRef<HTMLInputElement>(null);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
@@ -230,7 +232,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="title">Story title</label>
-                                <input type="text" id="title" value={title} maxLength={STORY_TITLE_LIMIT} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(false); setTitle(event.target.value); }} onPaste={event => {
+                                <input type="text" id="title" dir="auto" value={title} maxLength={STORY_TITLE_LIMIT} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(false); setTitle(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
                                     const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
@@ -251,18 +253,18 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             {category === 'Other' && (
                                 <div className="ww-create-field">
                                     <label htmlFor="customCategory">Custom format</label>
-                                    <input type="text" id="customCategory" ref={customFormatInput} value={customCategory} onChange={e => { setCustomCategory(e.target.value); if (e.target.value.trim()) setCustomFormatError(false); }} required placeholder="e.g., LitRPG" aria-invalid={customFormatError || undefined} aria-describedby={customFormatError ? 'custom-format-error' : undefined} />
+                                    <input type="text" id="customCategory" dir="auto" ref={customFormatInput} value={customCategory} onChange={e => { setCustomCategory(e.target.value); if (e.target.value.trim()) setCustomFormatError(false); }} required placeholder="e.g., LitRPG" aria-invalid={customFormatError || undefined} aria-describedby={customFormatError ? 'custom-format-error' : undefined} />
                                     {customFormatError && <p id="custom-format-error" role="alert" className="text-sm font-semibold text-danger dark:text-red-300">Enter the custom format, not just spaces.</p>}
                                 </div>
                             )}
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="story-summary">A short introduction <small>(optional)</small></label><span id="story-summary-count">{summary.length} / {STORY_SUMMARY_LIMIT} characters</span></div>
-                                <input ref={summaryInput} id="story-summary" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : 'story-summary-count'} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
+                                <input ref={summaryInput} id="story-summary" dir="auto" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : 'story-summary-count'} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
                                 {summaryOverLimit && <p id="story-summary-over-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full introduction is still here. Shorten it to {STORY_SUMMARY_LIMIT} characters before saving.</p>}
                             </div>
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span id="synopsis-count">{description.length.toLocaleString()} / {SYNOPSIS_LIMIT.toLocaleString()} characters</span></div>
-                                <textarea id="description" ref={synopsisInput} aria-label="Synopsis" aria-invalid={synopsisOverLimit || undefined} aria-describedby={synopsisOverLimit ? 'synopsis-count synopsis-limit' : 'synopsis-count'} value={description} onChange={e => setDescription(e.target.value)} rows={6} placeholder="What makes this story impossible to put down?" />
+                                <textarea id="description" dir="auto" ref={synopsisInput} aria-label="Synopsis" aria-invalid={synopsisOverLimit || undefined} aria-describedby={synopsisOverLimit ? 'synopsis-count synopsis-limit' : 'synopsis-count'} value={description} onChange={e => setDescription(e.target.value)} rows={6} placeholder="What makes this story impossible to put down?" />
                                 {synopsisOverLimit && <p id="synopsis-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full synopsis is still here. Shorten it to {SYNOPSIS_LIMIT.toLocaleString()} characters or fewer before saving.</p>}
                             </div>
                         </section>
@@ -274,7 +276,25 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span>{selectedGenres.length} selected</span></div>
-                                <input id="genre-search" ref={genreSearchInput} type="search" placeholder="Search genres" value={genreSearch} onChange={e => setGenreSearch(e.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) event.preventDefault(); }} />
+                                <div className="flex flex-wrap items-center gap-2">
+                                <input className="flex-1 min-w-[12ch]" id="genre-search" ref={genreSearchInput} type="search" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
+                                    onCompositionStart={event => { composingGenreSearch.current = true; setGenreSearchDraft(event.currentTarget.value); }}
+                                    onCompositionEnd={event => { composingGenreSearch.current = false; setGenreSearch(event.currentTarget.value); setGenreSearchDraft(null); }}
+                                    onChange={event => {
+                                        const next = event.currentTarget.value;
+                                        if (composingGenreSearch.current) setGenreSearchDraft(next);
+                                        else setGenreSearch(next);
+                                    }} onKeyDown={event => { if (event.key === 'Enter' && !composingGenreSearch.current && !event.nativeEvent.isComposing && event.keyCode !== 229) event.preventDefault(); }} />
+                                    {genreSearchDraft === null && genreSearch && <button
+                                        type="button"
+                                        aria-label="Clear genre search"
+                                        className="min-h-[44px] min-w-[44px] shrink-0 rounded-md border border-current px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                        onClick={() => {
+                                            setGenreSearch('');
+                                            genreSearchInput.current?.focus({ preventScroll: true });
+                                        }}
+                                    >Clear</button>}
+                                </div>
                                 <div className="ww-create-genres">
                                     {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <>
                                         <p role="alert">{genresError}</p>
@@ -332,7 +352,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="customDisclaimer">Author’s content note <span className="text-text-body dark:text-dark-text-body">(optional)</span></label>
-                                <textarea id="customDisclaimer" rows={3} maxLength={contentNoteLimit} value={customDisclaimer} aria-describedby={notePasteWarning ? 'content-note-limit content-note-paste' : 'content-note-limit'} onChange={event => { setNotePasteWarning(false); setCustomDisclaimer(event.target.value); }} onPaste={event => {
+                                <textarea id="customDisclaimer" dir="auto" rows={3} maxLength={contentNoteLimit} value={customDisclaimer} aria-describedby={notePasteWarning ? 'content-note-limit content-note-paste' : 'content-note-limit'} onChange={event => { setNotePasteWarning(false); setCustomDisclaimer(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
                                     const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
