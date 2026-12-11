@@ -11,8 +11,10 @@ export function notificationCopy(notification: { message?: unknown; metadata?: {
     const actor = typeof rawActor === 'string' ? rawActor.trim() : '';
     const text = typeof notification.message === 'string' ? notification.message.trim() : '';
     const message = text || 'Notification details unavailable';
-    const alreadyNamed = actor && text.toLocaleLowerCase().startsWith(`${actor.toLocaleLowerCase()} `);
-    return { actor, message: alreadyNamed ? message.slice(actor.length).trimStart() : message };
+    const afterActor = actor && text.slice(0, actor.length).toLocaleLowerCase() === actor.toLocaleLowerCase()
+        ? text.slice(actor.length) : '';
+    const remainder = /^(?:\s|[:：])/u.test(afterActor) ? afterActor.replace(/^\s*[:：]?\s*/u, '') : '';
+    return { actor, message: remainder || message };
 }
 
 export function groupNotificationDays<T extends {createdAt: string}>(notifications: T[]): Array<{day: string; items: T[]}> {
