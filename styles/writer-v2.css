@@ -496,7 +496,11 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-writer-v2 .ww-funnel-table tbody th { display: table-cell; }
 .ww-writer-v2 .ww-funnel-table tbody th > small { float: left; width: 30px; }
 .ww-writer-v2 .ww-funnel-table td:last-child { white-space: normal; line-height: 1.6; }
-.ww-writer-v2 .ww-funnel-chapter { display: block; margin-left: 38px; min-width: 0; }
+.ww-writer-v2 .ww-funnel-chapter { display: block; min-width: 0; }
+.ww-writer-v2 .ww-funnel-chapter-cell { display: grid; grid-template-columns: minmax(var(--funnel-number-min, 30px), max-content) minmax(0, 1fr); gap: 8px; align-items: start; }
+.ww-writer-v2 .ww-funnel-chapter-cell > small { white-space: nowrap; }
+.ww-writer-v2 .ww-funnel-chapter-cell > .ww-funnel-chapter { margin: 0; }
+@media (max-width: 480px) { .ww-writer-v2 .ww-funnel-chapter-cell { --funnel-number-min: 22px; gap: 5px; } }
 .ww-writer-v2 .ww-funnel-chapter strong, .ww-writer-v2 .ww-funnel-story { display: block; white-space: normal; overflow-wrap: anywhere; }
 .ww-writer-v2 .ww-funnel-story { margin-top: 5px; color: var(--studio-muted) !important; font-size: 11px; font-weight: 400; }
 @media (max-width:720px) { .ww-writer-v2 .ww-analytics-side { grid-template-columns: 1fr; } }
