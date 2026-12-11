@@ -726,7 +726,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 type={connectionModalType || 'followers'}
             />
             
-            <ReportModal isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} targetType="USER" targetId={author.id} targetTitle={`Profile: ${author.name}`} />
+            <ReportModal isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} targetType="USER" targetId={author.id} targetLabel="Profile" targetTitle={author.name} />
             <Footer />
 
             {/* Author profile share modal */}
