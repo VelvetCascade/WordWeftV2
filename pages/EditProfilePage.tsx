@@ -553,6 +553,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               {isDirty && <span>Unsaved changes</span>}
             </header>
             {activeSection === 'profile' && <>
+            <div className="mb-2">
+              <h3 className="text-sm font-semibold">Profile photo</h3>
+              <p className="text-sm text-text-body dark:text-dark-text-body">This photo appears on your public profile.</p>
+              {Boolean(user.avatarUrl) && !avatarUrl && <p role="status" className="mt-2 text-sm">The photo is removed from this draft. Save changes to update your public profile.</p>}
+            </div>
             <div className={`ww-settings-photo ${avatarUrl ? '' : 'no-photo'}`}>
             {!avatarUrl && <ResilientImage alt="" fallbackLabel={name || 'Writer'} className="ww-settings-photo-initials" />}
             <ImageUpload
@@ -651,8 +656,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4">Social Media Links</h3>
               <div className="space-y-4">
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <div><label htmlFor="ww-settings-social-twitter" className="mb-1 block text-sm font-medium">X or Twitter</label><div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" aria-hidden="true">
                     <TwitterIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
@@ -667,11 +672,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     placeholder="https://x.com/username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.twitter ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />
-                  {socialErrors.twitter && <p id="ww-settings-social-twitter-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.twitter}</p>}
+                  </div>{socialErrors.twitter && <p id="ww-settings-social-twitter-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.twitter}</p>}
                 </div>
 
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <div><label htmlFor="ww-settings-social-instagram" className="mb-1 block text-sm font-medium">Instagram</label><div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" aria-hidden="true">
                     <InstagramIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
@@ -686,11 +691,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     placeholder="https://instagram.com/username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.instagram ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />
-                  {socialErrors.instagram && <p id="ww-settings-social-instagram-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.instagram}</p>}
+                  </div>{socialErrors.instagram && <p id="ww-settings-social-instagram-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.instagram}</p>}
                 </div>
 
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <div><label htmlFor="ww-settings-social-threads" className="mb-1 block text-sm font-medium">Threads</label><div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" aria-hidden="true">
                     <ThreadsIcon className="w-5 h-5 text-gray-400" />
                   </div>
                   <input
@@ -705,7 +710,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     placeholder="https://threads.com/@username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.threads ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />
-                  {socialErrors.threads && <p id="ww-settings-social-threads-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.threads}</p>}
+                  </div>{socialErrors.threads && <p id="ww-settings-social-threads-error" className="text-xs text-danger mt-1 [overflow-wrap:anywhere]">{socialErrors.threads}</p>}
                 </div>
               </div>
             </div>
