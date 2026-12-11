@@ -53,7 +53,7 @@ const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     if (Number.isFinite(starts) && Number.isFinite(ends) && ends < starts) return 'unknown';
     if (event.timing === 'ended' || event.timing === 'upcoming') return event.timing;
     if (Number.isFinite(starts) && now < starts) return 'upcoming';
-    if (Number.isFinite(ends) && now > ends) return 'ended';
+    if (Number.isFinite(ends) && now >= ends) return 'ended';
     return 'active';
 };
 
@@ -592,12 +592,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         });
                         const submittedIds = new Set(stories?.map(story => story.bookId));
                         const eligible = eligibleBooks(event);
-                        const matchingDrafts = writtenBooks.filter(book => book.publicationStatus === 'draft' && matchesEventGenre(book, event));
+                        const matchingDrafts = [...new Map(writtenBooks.filter(book => book.publicationStatus === 'draft' && matchesEventGenre(book, event)).map(book => [book.id, book])).values()];
                         const choiceLabels = eventStoryLabels(eligible);
                         const eventControlId = encodeURIComponent(event.id);
                         const selectedStoryId = selectedStories[event.id];
                         const selectedStory = eligible.find(book => book.id === selectedStoryId);
-                        const alreadySubmitted = writtenBooks.filter(book => book.publicationStatus === 'published' && submittedIds.has(book.id));
+                        const alreadySubmitted = [...new Map(writtenBooks.filter(book => book.publicationStatus === 'published' && submittedIds.has(book.id)).map(book => [book.id, book])).values()];
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
                         const prompt = readEventPrompt(event.prompt);
