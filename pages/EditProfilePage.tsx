@@ -150,9 +150,35 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmPasswordChecked, setConfirmPasswordChecked] = useState(false);
+  const [capsLockInPassword, setCapsLockInPassword] = useState(false);
+  const [copiedEmailStatus, setCopiedEmailStatus] = useState<{ owner: string; outcome: "copied" | "manual" } | null>(null);
+  const accountEmailInput = useRef<HTMLInputElement>(null);
+  const copyAccountEmail = async () => {
+    const email = typeof user.email === 'string' ? user.email.trim() : '';
+    if (!email) return;
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopiedEmailStatus({ owner: user.id, outcome: "copied" });
+    } catch {
+      accountEmailInput.current?.focus();
+      accountEmailInput.current?.select();
+      setCopiedEmailStatus({ owner: user.id, outcome: "manual" });
+    }
+  };
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  useEffect(() => {
+    const hideRevealed = () => {
+      if (!document.hidden) return;
+      setShowCurrentPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+    };
+    document.addEventListener('visibilitychange', hideRevealed);
+    return () => document.removeEventListener('visibilitychange', hideRevealed);
+  }, []);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordFieldError, setPasswordFieldError] = useState<{ field: 'currentPassword' | 'newPassword' | 'confirmPassword'; message: string } | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
@@ -476,6 +502,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const filteredGenres = searchGenreCatalog(allGenres, [], genreSearch, { foldLatinAccents: true });
   const favoritesFull = selectedGenres.length >= MAX_FAVORITE_GENRES;
   const showNewPasswordRequirements = isNewPasswordFocused || newPassword.length > 0;
+  const showConfirmationMismatch = confirmPasswordChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword && passwordFieldError?.field !== 'confirmPassword';
 
 
   return (
@@ -829,11 +856,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
               <label htmlFor="email" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Email</label>
-              <input type="email" id="email" value={typeof user.email === "string" ? user.email : ""} placeholder={user.email ? undefined : "Account email unavailable"} readOnly aria-describedby="settings-email-note" className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
+              <input type="email" id="email" ref={accountEmailInput} value={typeof user.email === "string" ? user.email : ""} placeholder={user.email ? undefined : "Account email unavailable"} readOnly aria-describedby="settings-email-note" className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
               <p id="settings-email-note" className="mt-1.5 text-xs text-gray-500">You can copy this email, but you can’t change it here.</p>
+              {typeof user.email === "string" && user.email.trim() && <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => void copyAccountEmail()}>Copy email</button>}
+              {copiedEmailStatus?.owner === user.id && <p role="status" className="text-sm">{copiedEmailStatus.outcome === "copied" ? "Account email copied." : "Copy isn’t available here. The email is selected so you can copy it manually."}</p>}
             </div>
             <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
-            <fieldset aria-label="Password fields" disabled={isPasswordSaving} className="m-0 min-w-0 space-y-6 border-0 p-0 disabled:opacity-70">
+            <fieldset aria-label="Password fields" onKeyUp={event => {
+              if (event.target instanceof HTMLInputElement) setCapsLockInPassword(event.getModifierState('CapsLock'));
+            }} onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setCapsLockInPassword(false);
+            }} disabled={isPasswordSaving} className="m-0 min-w-0 space-y-6 border-0 p-0 disabled:opacity-70">
               <div>
                 <label htmlFor="currentPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
                   Current Password
@@ -906,8 +939,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     id="confirmPassword" autoComplete="new-password" name="confirm-new-password"
                     value={confirmPassword}
                     onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
-                    aria-invalid={passwordFieldError?.field === 'confirmPassword' || undefined}
-                    aria-describedby={passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : undefined}
+                    onBlur={() => setConfirmPasswordChecked(true)}
+                    aria-invalid={passwordFieldError?.field === 'confirmPassword' || showConfirmationMismatch || undefined}
+                    aria-describedby={passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : showConfirmationMismatch ? 'settings-confirm-password-mismatch' : undefined}
                     placeholder="Confirm new password"
                     className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                   />
@@ -923,10 +957,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   </button>
                 </div>
                 {passwordFieldMessage('confirmPassword')}
+                {showConfirmationMismatch && <p id="settings-confirm-password-mismatch" role="status" className="text-sm text-danger">The confirmation doesn’t match your new password yet.</p>}
               </div>
             </fieldset>
 
-            {passwordError && <p role="alert" className="text-sm text-danger font-sans">{passwordError}</p>}
+            {capsLockInPassword && <p role="status" className="text-sm font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
+            {passwordError && <p id="settings-password-update-error" role="alert" className="text-sm text-danger font-sans">{passwordError}</p>}
             {passwordSuccess && <p role="status" className="text-sm text-success font-sans">{passwordSuccess}</p>}
 
             <p className="ww-account-security-note">Your email, birthday, private library and drafts are never shown on your public profile. <a href="/privacy">Read our privacy policy</a>.</p>
@@ -936,6 +972,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 ref={passwordSubmitRef}
                 type="submit"
                 aria-disabled={isPasswordSaving || undefined}
+                aria-describedby={passwordError ? "settings-password-update-error" : undefined}
                 aria-busy={isPasswordSaving || undefined}
                 className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors aria-disabled:opacity-50 aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
