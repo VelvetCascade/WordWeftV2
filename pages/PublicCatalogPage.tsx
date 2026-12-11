@@ -5,12 +5,14 @@ import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories } from '../seo/metadata.mjs';
+import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories, plainText } from '../seo/metadata.mjs';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import '../styles/support-v2.css';
 
 function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
-    if (typeof book.summary === 'string' && book.summary.trim()) return book.summary;
+    const rawSummary = typeof book.summary === 'string' ? book.summary.trim() : '';
+    const summary = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawSummary) ? plainText(rawSummary) : rawSummary;
+    if (summary) return summary;
     return typeof book.description === 'string' ? excerpt(book.description) : '';
 }
 
@@ -25,6 +27,9 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [data, setData] = useState<any>(null);
     const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
+    const [refreshingPartial, setRefreshingPartial] = useState(false);
+    const [partialError, setPartialError] = useState(false);
+    const refreshPath = useRef<string | null>(null);
     const [jumpError, setJumpError] = useState(false);
     const [alreadyThere, setAlreadyThere] = useState(false);
     const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState(false);
@@ -64,7 +69,13 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     useEffect(() => {
         if (route.page === 0) return;
         const controller = new AbortController();
-        setData(null); setError(false);
+        const preserveCards = refreshPath.current === path;
+        if (!preserveCards) {
+            setData(null);
+            setRefreshingPartial(false);
+        }
+        setError(false);
+        setPartialError(false);
         const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
         fetch(`${base}/public/seo/catalog?page=${route.page}${route.filter ? `&${route.filter}=${encodeURIComponent(route.value)}` : ''}`, { signal: controller.signal })
             .then(response => { if (!response.ok) throw new Error('Stories could not be loaded. Please try again.'); return response.json(); })
@@ -73,18 +84,30 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 if (!Array.isArray(result?.books)) throw new Error('Stories could not be loaded. Please try again.');
                 const books = catalogStoryRows(result.books);
                 if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
+                const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
                 const visible = { ...result, books, incompleteStories: hasIncompleteCatalogStories(result.books) };
                 setData(visible);
                 const meta = metadataFor(route, visible);
                 if (route.filter === 'tag' && route.page === 1 && books.length < 3) meta.index = false;
                 applyMetadata(meta);
-            }).catch(() => { if (!controller.signal.aborted) setError(true); });
+                if (restoreFocus && !visible.incompleteStories) catalog.current?.querySelector<HTMLElement>('[data-catalog-count]')?.focus();
+                setRefreshingPartial(false);
+                refreshPath.current = null;
+            }).catch(() => {
+                if (controller.signal.aborted) return;
+                if (preserveCards) {
+                    setPartialError(true);
+                    setRefreshingPartial(false);
+                    refreshPath.current = null;
+                } else setError(true);
+            });
         return () => controller.abort();
     }, [path, retry]);
+    const canOpenNextPage = !error && data?.hasMore === true && route.page < 100000;
     return <div className="wv-support">
         <main ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? <><bdi dir="auto">{route.value}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
-            <p role="status" aria-atomic="true" className="wv-hint">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} on this page` : null}</p>
+            <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} on this page` : null}</p>
             {route.page === 0 ? <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
@@ -92,7 +115,12 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>Try again to stay on the same page in this collection.</p><button className="wv-button" type="button" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint [overflow-wrap:anywhere]">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
-                {data.incompleteStories && <p className="wv-hint" role="status">Some stories on this page could not be shown.</p>}
+                {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{partialError ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : 'Some stories on this page could not be shown.'}</p><button type="button" data-catalog-retry-partial className="wv-button" aria-disabled={refreshingPartial} aria-describedby="catalog-partial-notice" onClick={() => {
+                    if (refreshingPartial) return;
+                    refreshPath.current = path;
+                    setRefreshingPartial(true);
+                    setRetry(value => value + 1);
+                }}>{refreshingPartial ? 'Retrying missing stories…' : 'Retry missing stories'}</button></div>}
                 {returnedStoryUnavailable && <p className="wv-hint" role="status">That story is no longer listed on this page.</p>}
                 <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -107,11 +135,11 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button mt-2">Search for <bdi dir="auto">{route.value}</bdi> <ArrowRight size={16} aria-hidden="true" /></a>}
                 </section>}
             </>}
-            {(route.page > 1 || (!error && data?.hasMore === true)) && (
+            {(route.page > 1 || canOpenNextPage) && (
                 <nav className="wv-catalog-pagination" aria-label="Pagination">
                     {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous: page {(route.page - 1).toLocaleString()}</a>}
                     <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}</span>
-                    {!error && data?.hasMore === true && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
+                    {canOpenNextPage && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
                     <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2" onSubmit={event => {
                         event.preventDefault();
