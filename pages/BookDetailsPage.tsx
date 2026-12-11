@@ -43,8 +43,9 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
     const likeCount = isStoryCounter(chapter.likesCount) ? chapter.likesCount.toLocaleString() : null;
     const viewCount = isStoryCounter(chapter.viewCount) ? chapter.viewCount : null;
     const commentCount = isStoryCounter(chapter.commentCount) ? chapter.commentCount : null;
-    const chapterProgressText = progress > 0 && progress < 1 ? 'Less than 1% read' : `${Math.round(progress)}% read`;
-    const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? chapterProgressText : index === 0 ? 'Start here' : 'Unread';
+    const chapterProgressText = progress > 0 && progress < 1 ? `Less than ${(1).toLocaleString()}% read`
+        : progress >= 89.5 && progress < 90 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(progress).toLocaleString()}% read`;
+    const actionLabel = chapter.status !== 'published' ? 'Not released' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? chapterProgressText : index === 0 ? 'Start here' : !signedIn ? 'Progress not tracked' : 'Unread';
     return (
         <article className={`ww-chapter-timeline-row ww-arrive-quiet ${isCompleted ? 'is-finished' : ''} ${current ? 'is-current' : ''} ${chapter.status !== 'published' ? 'is-unreleased' : ''}`}>
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : (index + 1).toLocaleString()}</span>
@@ -58,7 +59,7 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" aria-hidden="true" />{commentCount === null ? 'Comments unavailable' : `${commentCount.toLocaleString()} ${commentCount === 1 ? 'comment' : 'comments'}`}</span>
                     {isStoryCounter(chapter.wordCount) && chapter.wordCount > 0 && <span>· {Math.ceil(chapter.wordCount / 230).toLocaleString()} min</span>}
                 </div>
-                {progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, progress))} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
+                {progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progress)} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
             </div>
             {chapter.status !== 'published' || accessLabel === 'SIGN_IN' ? <LockClosedIcon className="ww-chapter-access-icon w-4 h-4" /> : null}
         </article>
@@ -1134,11 +1135,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const matchingChapters = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
         if (!chapterQuery) return true;
         const title = normalizeChapterTitle(chapter.title || '').trim();
+        const equivalentNumericTitle = !explicitChapterNumber && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title) && chapterSearchNumber(title) === chapterNumber;
         return hasChapterNumber
-            ? index + 1 === chapterNumber || (!explicitChapterNumber && title === chapterQuery)
-            : title.includes(chapterQuery);
+            ? index + 1 === chapterNumber || (!explicitChapterNumber && (title === chapterQuery || equivalentNumericTitle))
+            : title.includes(chapterQuery) || equivalentNumericTitle;
     });
 
+    const unreleasedChapterMatches = chapterQuery ? matchingChapters.filter(({ chapter }) => chapter.status !== "published").length : 0;
     const hasAvailableChapterMatch = !!chapterQuery && matchingChapters.some(({ chapter }) => chapter.status === 'published');
     const savedChapterHiddenBySearch = showContinueChapter && !!chapterQuery
         && !matchingChapters.some(({ index }) => index === resumeIndex);
@@ -1319,11 +1322,22 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-36 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
                                     {chapterSearch && composingChapterSearch === null && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
-                                <p className={chapterQuery ? 'mt-2 text-sm' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? 'No chapters match that title or number.' : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}</p>
+                                <p className={chapterQuery ? 'mt-2 text-sm' : undefined} role="status">{chapterQuery && (matchingChapters.length === 0 ? 'No chapters match that title or number.' : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}</p>
                                 {hasAvailableChapterMatch && <p id="story-chapter-search-keyboard-help" className="mt-1 text-sm text-text-body dark:text-dark-text-body">Press Enter or Down Arrow to focus the first available chapter.</p>}
                                 {savedChapterHiddenBySearch && resumeIndex !== null && <button type="button" className="mt-2 min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-dark-border" onClick={showSavedChapterInContents}>Show saved chapter {(resumeIndex + 1).toLocaleString()}</button>}
                             </div>}
-                            <div ref={fullChapterListRef} className="ww-story-full-contents">
+                            <div ref={fullChapterListRef} className="ww-story-full-contents" onKeyDown={event => {
+                                if (!["Home", "End", "ArrowUp", "ArrowDown"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented || event.nativeEvent.isComposing || !(event.target instanceof Element)) return;
+                                const focused = event.target.closest<HTMLAnchorElement>("a[data-chapter-read][href]");
+                                if (!focused) return;
+                                const chapters = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>("a[data-chapter-read][href]"));
+                                if (!chapters.length) return;
+                                const index = chapters.indexOf(focused);
+                                const next = event.key === "Home" ? 0 : event.key === "End" ? chapters.length - 1 : Math.max(0, Math.min(chapters.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)));
+                                event.preventDefault();
+                                chapters[next]?.focus({ preventScroll: true });
+                                chapters[next]?.scrollIntoView({ block: "nearest" });
+                            }}>
                                 {book.chapters.length === 0 && <p className="text-text-body dark:text-dark-text-body">No chapters have been released yet.</p>}
                                 {matchingChapters.map(({ chapter, index: i }) => {
                                     const chapterProgress = chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0;
