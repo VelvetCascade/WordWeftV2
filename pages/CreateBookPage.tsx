@@ -31,6 +31,9 @@ type StoryDetailsDraft = typeof emptyStoryDetails;
 const validStoryDraft = (value: unknown): value is StoryDetailsDraft => isCompatibleForm(emptyStoryDetails, value)
     && ['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(value.ageRating);
 
+const normalizeCreateGenreSearch = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD')
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+
 export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onUserUpdate }) => {
     const { trackEvent } = useAnalytics();
     const recovery = useRecoverableForm(currentUser.id, 'new-story', emptyStoryDetails, validStoryDraft);
@@ -49,6 +52,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [isLoadingGenres, setIsLoadingGenres] = useState(true);
     const [genreAttempt, setGenreAttempt] = useState(0);
+    const ageRatingInput = useRef<HTMLSelectElement>(null);
     const [genreSearch, setGenreSearch] = useState('');
     const composingGenreSearch = useRef(false);
     const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
@@ -152,6 +156,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         if (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') {
             if (!currentUser.dateOfBirth) {
                 setSubmitError('Add your date of birth in Profile Settings before creating an 18+ or 21+ story.');
+                ageRatingInput.current?.focus({ preventScroll: true });
+                ageRatingInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
                 return;
             }
         }
@@ -205,7 +211,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         }
     };
 
-    const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.trim().toLowerCase()));
+    const genreTerm = normalizeCreateGenreSearch(genreSearch);
+    const filteredGenres = allGenres.filter(genre => normalizeCreateGenreSearch(genre).includes(genreTerm));
     const hiddenSelectedGenres = selectedGenres.filter(genre => !filteredGenres.includes(genre));
 
     return (
@@ -295,15 +302,19 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                         }}
                                     >Clear</button>}
                                 </div>
+                                <p role="status" aria-atomic="true" className="text-sm text-text-body dark:text-dark-text-body">
+                                    {!isLoadingGenres && !genresError && genreSearch.trim() ? `${filteredGenres.length.toLocaleString()} matching ${filteredGenres.length === 1 ? 'genre' : 'genres'}` : ''}
+                                </p>
                                 <div className="ww-create-genres">
-                                    {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <>
-                                        <p role="alert">{genresError}</p>
-                                        <button type="button" onClick={retryGenres}>Retry loading genres</button>
-                                    </> : <>
-                                        {genresIncomplete && <div>
-                                            <p role="status">Some genres couldn’t be shown.</p>
-                                            <button type="button" onClick={retryGenres}>Retry loading genres</button>
-                                        </div>}
+                                    <div className={isLoadingGenres || genresError || genresIncomplete ? 'w-full' : 'hidden'}>
+                                        {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <p role="alert">{genresError}</p> : genresIncomplete ? <p role="status">Some genres couldn’t be shown.</p> : null}
+                                        {(genreAttempt > 0 && isLoadingGenres || genresError || genresIncomplete) && <button
+                                            type="button" onClick={retryGenres} aria-disabled={isLoadingGenres || undefined}
+                                            aria-busy={isLoadingGenres || undefined}
+                                            className="aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                        >{isLoadingGenres ? 'Retrying genres…' : 'Retry loading genres'}</button>}
+                                    </div>
+                                    {!isLoadingGenres && !genresError && <>
                                         {filteredGenres.length ? filteredGenres.map(g => (
                                         <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={selectedGenres.includes(g) ? 'selected' : ''}>
                                             {selectedGenres.includes(g) && <Check size={13} />}{g}
@@ -331,7 +342,13 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="ageRating">Age rating</label>
-                                <select id="ageRating" value={ageRating} onChange={e => setAgeRating(e.target.value as AgeRating)}>
+                                <select id="ageRating" ref={ageRatingInput} value={ageRating}
+                                    aria-invalid={submitError.startsWith('Add your date of birth') || undefined}
+                                    aria-describedby={!currentUser.dateOfBirth && (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') ? 'create-story-birthday-guidance' : undefined}
+                                    onChange={event => {
+                                        setAgeRating(event.target.value as AgeRating);
+                                        if (submitError.startsWith('Add your date of birth')) setSubmitError('');
+                                    }}>
                                     <option value="ALL_AGES">Everyone — suitable for all ages</option>
                                     <option value="TEEN_13">Teen 13+ — moderate themes</option>
                                     <option value="MATURE_18">Mature 18+ — explicit adult themes</option>
@@ -339,8 +356,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 </select>
                                 <small>Choose based on the strongest material anywhere in the story. Mature stories are hidden unless an eligible reader opts in.</small>
                                 {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUser.dateOfBirth && (
-                                    <p style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#c53030', fontWeight: 600 }}>
-                                        Date of birth is required before creating a Mature (18+) or Adult (21+) story. Add it in <a href="#/edit-profile" style={{ textDecoration: 'underline' }}>Profile Settings</a>.
+                                    <p id="create-story-birthday-guidance" style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#c53030', fontWeight: 600 }}>
+                                        Date of birth is required before creating a Mature (18+) or Adult (21+) story. Add it in <a href="/edit-profile?section=preferences&focus=birthday" style={{ textDecoration: 'underline' }}>Profile Settings</a>.
                                     </p>
                                 )}
                             </div>
@@ -405,7 +422,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             <p className="ww-create-submit-error" role="alert">
                                 {submitError}{' '}
                                 {submitError.startsWith('Add your date of birth') && (
-                                    <button type="button" onClick={() => replaceHash('/edit-profile')}>Open Profile Settings</button>
+                                    <a href="/edit-profile?section=preferences&amp;focus=birthday" className="underline">Open Profile Settings</a>
                                 )}
                             </p>
                         )}
