@@ -1025,9 +1025,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     setChapterOrderNotice({ bookId, text: `“${title}” moved to chapter ${newIndex + 1}.` });
                 }
             } else if (duplicate) {
-                const copy = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.find(chapter => chapter.id === duplicate.chapterId && chapter.status === 'draft');
-                pendingCopyFocus.current = copy?.id && keyboardOrigin ? { ownerId: currentUser.id, bookId, chapterId: copy.id, origin: keyboardOrigin } : null;
-                setCopiedChapter({ bookId, chapterId: copy?.id ?? null, title: copy?.title || '' });
+                const copy = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.find(chapter =>
+                    chapter.id === duplicate.chapterId && chapter.status === 'draft' && !chapter.publishedAt);
+                if (updatedUser.id !== currentUser.id || !copy?.id || book.chapters.some(chapter => chapter.id === copy.id)) {
+                    throw new Error('WordWeft didn’t confirm the new private draft. Check the chapter list before trying again.');
+                }
+                pendingCopyFocus.current = keyboardOrigin ? { ownerId: currentUser.id, bookId, chapterId: copy.id, origin: keyboardOrigin } : null;
+                setCopiedChapter({ bookId, chapterId: copy.id, title: copy.title || '' });
             }
             onUserUpdate(updatedUser);
         }
