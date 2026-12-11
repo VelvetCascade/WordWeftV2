@@ -124,7 +124,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [savingTaste, setSavingTaste] = useState(false);
     const [error, setError] = useState('');
     const [feedIncomplete, setFeedIncomplete] = useState(false);
-    const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed'>('idle');
+    const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed' | 'no-additional-openings'>('idle');
     const partialRequest = useRef<symbol | null>(null);
     const [tasteError, setTasteError] = useState('');
     const [liked, setLiked] = useState<Set<string>>(new Set());
@@ -193,7 +193,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const openingExcerpt = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawOpeningExcerpt)
         ? plainText(rawOpeningExcerpt) : rawOpeningExcerpt;
     const openingLikeCount = current && isHookLikeCount(current.likesCount) ? current.likesCount.toLocaleString() : null;
-    const minutes = current?.readingMinutes;
+    const rawMinutes: unknown = current?.readingMinutes;
+    const minutes = typeof rawMinutes === 'string' && /^\d+(?:\.\d+)?$/.test(rawMinutes.trim()) ? Number(rawMinutes) : rawMinutes;
     const openingReadingTime = typeof minutes === 'number' && Number.isFinite(minutes) && minutes >= 0
         ? minutes >= 1 ? `${Math.round(minutes).toLocaleString()} min chapter`
             : minutes > 0 || openingExcerpt || (current?.wordCount ?? 0) > 0 ? 'Chapter takes under 1 min' : 'Reading time unavailable'
@@ -337,11 +338,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             const readable = openingGenres(items);
             const incomplete = readable.length !== items.length;
             setGenresFailed(incomplete);
-            setGenres(incomplete && !readable.length ? shortGenreList : displayOpeningGenres(readable));
+            setGenres(previous => incomplete
+                ? displayOpeningGenres([...readable, ...previous])
+                : displayOpeningGenres(readable));
         }).catch(() => {
             if (!active) return;
             setGenresFailed(true);
-            setGenres(shortGenreList);
+            setGenres(previous => previous.length ? previous : shortGenreList);
         }).finally(() => { if (active) setGenresPending(false); });
         return () => { active = false; };
     }, [genresAttempt]);
@@ -386,7 +389,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             const stillIncomplete = readable.length < result.items.length;
             const shouldRestoreFocus = !stillIncomplete && keyboardTrigger && document.activeElement === keyboardTrigger;
             setFeedIncomplete(stillIncomplete);
-            setPartialRetry('idle');
+            setPartialRetry(!stillIncomplete && !newCards.length ? 'no-additional-openings' : 'idle');
             if (shouldRestoreFocus) requestAnimationFrame(() => {
                 if (feedGenerationRef.current === generation && (document.activeElement === document.body || document.activeElement === keyboardTrigger)) {
                     cardRef.current?.focus({ preventScroll: true });
@@ -610,8 +613,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                                 }
                             }}
                             onCompositionStart={event => { composingGenre.current = true; setGenreComposition(event.currentTarget.value); }}
-                            onCompositionEnd={event => { composingGenre.current = false; setGenreQuery(event.currentTarget.value); setGenreComposition(null); }}
-                            onChange={event => { setGenrePasteTooLong(false); if (composingGenre.current) setGenreComposition(event.currentTarget.value); else setGenreQuery(event.currentTarget.value); }} />{genrePasteTooLong && <p id="hook-genre-paste-limit" role="status" className="wv-hint">Nothing was pasted. Genre search supports up to {HOOK_GENRE_QUERY_LIMIT.toLocaleString()} characters.</p>}{genreComposition === null && genreQuery && <button type="button" disabled={savingTaste} className="wv-button mt-2 min-h-11" onClick={event => {
+                            onCompositionEnd={event => { if (!composingGenre.current) { event.currentTarget.value = genreQuery; return; } composingGenre.current = false; setGenreQuery(event.currentTarget.value); setGenreComposition(null); }}
+                            onChange={event => { setGenrePasteTooLong(false); if (composingGenre.current) setGenreComposition(event.currentTarget.value); else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = genreQuery; else setGenreQuery(event.currentTarget.value); }} />{genrePasteTooLong && <p id="hook-genre-paste-limit" role="status" className="wv-hint">Nothing was pasted. Genre search supports up to {HOOK_GENRE_QUERY_LIMIT.toLocaleString()} characters.</p>}{(genreComposition ?? genreQuery) && <button type="button" disabled={savingTaste} className="wv-button mt-2 min-h-11" onClick={event => {
+                            composingGenre.current = false;
+                            setGenreComposition(null);
                             setGenreQuery('');
                             setGenrePasteTooLong(false);
                             if (event.detail === 0) tasteSearch.current?.focus({ preventScroll: true });
@@ -638,6 +643,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
                     void loadFeed();
                 }}>Try again</button></div>}
+                {partialRetry === 'no-additional-openings' && !loading && !error && current && <p role="status" className="wv-hint">No additional openings loaded. You can keep reading this one.</p>}
                 {feedIncomplete && !loading && !error && current && <div className="wv-hint">
                     <p role="status" id="hook-missing-openings-status">{partialRetry === 'pending' ? 'Retrying missing openings. You can keep reading this one.'
                         : partialRetry === 'failed' ? 'The missing openings still couldn’t load. Your current opening is still here.'
@@ -676,6 +682,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <div className="wv-actions">
                         {seen.length > 0 ? <button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button>
                             : selectedTaste.length > 0 && <button type="button" onClick={openTasteSettings} className="wv-button wv-button-primary">Change genres <SlidersHorizontal size={16} /></button>}
+                        {seen.length > 0 && <button type="button" onClick={openTasteSettings} className="wv-button">Change genres <SlidersHorizontal size={16} aria-hidden="true" /></button>}
                         <a href="/category" className="wv-button">Browse stories</a>
                     </div>
                 </section> : null}
