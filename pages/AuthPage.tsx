@@ -759,7 +759,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </button>
                     )}
 
-                    <h1 ref={confirmationHeading} tabIndex={-1} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${view === 'otp' || view === 'forgot' ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
+                    <h1 ref={confirmationHeading} tabIndex={-1} aria-describedby={view === 'forgot' && resetRequested ? 'reset-request-receipt' : undefined} className={`text-3xl font-bold text-center text-text-rich dark:text-dark-text-rich mb-2 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${view === 'otp' || view === 'forgot' ? 'ww-reset-confirmation mx-auto w-fit' : ''}`}>
                         {view === 'login' && 'Welcome back'}
                         {view === 'signup' && 'Create an account'}
                         {view === 'forgot' && (resetRequested ? 'Check your inbox' : 'Reset your password')}
@@ -804,7 +804,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {view !== 'otp' && (
-                            <InputField id="email" label="Email Address" type="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); if (view === "login" && error) setError(null); }} />
+                            <InputField id="email" label="Email Address" type="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); if ((view === "login" || view === "forgot") && error) setError(null); }} />
                         )}
 
                         {view === 'otp' && (
@@ -911,8 +911,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             </>
                         )}
 
-                        {error && <p id="ww-auth-form-error" role="alert" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
-                        {successMsg && (view !== 'forgot' || resetRequested) && <p role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold">{successMsg}</p>}
+                        {error && <p id="ww-auth-form-error" role="alert" dir="auto" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>}
+                        {successMsg && (view !== 'forgot' || resetRequested) && <p id={view === 'forgot' ? 'reset-request-receipt' : undefined} role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold [overflow-wrap:anywhere]">{view === 'forgot' ? <>If an account uses <bdi dir="ltr">{resetRequestedEmail}</bdi>, a reset link is on its way. Check your inbox and spam folder.</> : successMsg}</p>}
 
                         <button type="submit" aria-describedby={error ? "ww-auth-form-error" : undefined} onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             {isLoading ? 'Processing...' : (
