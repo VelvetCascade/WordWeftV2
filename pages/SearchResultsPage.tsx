@@ -27,8 +27,8 @@ async function loadSearchPage(query: string, scope: SearchTab, page: number): Pr
     const data = await api.searchFull(query, scope, page, 12);
     const usable = (section: unknown): section is { items: unknown[] } =>
         !!section && typeof section === 'object' && 'items' in section && Array.isArray(section.items);
-    const books = usable(data?.books) ? data.books : undefined;
-    const authors = usable(data?.authors) ? data.authors : undefined;
+    const books = usable(data?.books) && !(data.books?.incompleteItems && !data.books.items.length) ? data.books : undefined;
+    const authors = usable(data?.authors) && !(data.authors?.incompleteItems && !data.authors.items.length) ? data.authors : undefined;
     if (scope === 'books' ? !books : scope === 'authors' ? !authors : (!books && !authors)) {
         throw new Error('The search response couldn’t be read. Please try again.');
     }
@@ -118,8 +118,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
                     try {
                         const next = await loadSearchPage(q, tab, loadedPage + 1);
-                        if (data.books && next.books) data.books = { ...next.books, items: mergeSearchPage(data.books.items, next.books.items) };
-                        if (data.authors && next.authors) data.authors = { ...next.authors, items: mergeSearchPage(data.authors.items, next.authors.items) };
+                        if (data.books && next.books) data.books = { ...next.books, items: mergeSearchPage(data.books.items, next.books.items), incompleteItems: data.books.incompleteItems || next.books.incompleteItems };
+                        if (data.authors && next.authors) data.authors = { ...next.authors, items: mergeSearchPage(data.authors.items, next.authors.items), incompleteItems: data.authors.incompleteItems || next.authors.incompleteItems };
                         loadedPage++;
                     } catch (restoreError) {
                         if (!requestGateRef.current.isLatest(requestId)) return;
@@ -148,10 +148,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     books: data.books ? {
                         ...data.books,
                         items: mergeSearchPage(prev.books?.items || [], data.books.items),
+                        incompleteItems: prev.books?.incompleteItems || data.books.incompleteItems,
                     } : prev.books,
                     authors: data.authors ? {
                         ...data.authors,
                         items: mergeSearchPage(prev.authors?.items || [], data.authors.items),
+                        incompleteItems: prev.authors?.incompleteItems || data.authors.incompleteItems,
                     } : prev.authors,
                 }));
             }
@@ -438,6 +440,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 if (results.unavailable) openPreviewScope(results.unavailable, event);
                             }}>{results.unavailable === 'books' ? 'Try Books search' : 'Try Users search'}</button>
                         </div>}
+                        {((activeTab !== 'authors' && results.books?.incompleteItems)
+                            || (activeTab !== 'books' && results.authors?.incompleteItems))
+                            && <p className="wv-hint mb-4" role="status">Some search results couldn’t be shown.</p>}
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
                             <div className="search-results-section">
