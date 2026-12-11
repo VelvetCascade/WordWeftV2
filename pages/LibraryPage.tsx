@@ -16,7 +16,7 @@ import { isCurrentHistoryTraversal, navigatePath, openReaderFromStory } from '..
 import { plainText } from '../seo/metadata.mjs';
 import { completedChapterCount, isReadingFinished, knownChapterProgress, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
-import { hasNewReleasedChapter, nextUnreadChapterIndex, readingTimestamp } from '../utils/readingTools';
+import { nextUnreadChapterIndex, readingTimestamp } from '../utils/readingTools';
 import { useDialog } from '../hooks/useDialog';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 
@@ -93,10 +93,30 @@ const knownLibraryTimestamp = (value: unknown): number => {
     return Number.isFinite(parsed) && parsed <= Date.now() + 60_000 ? parsed : NaN;
 };
 const knownLibraryReadTime = knownLibraryTimestamp;
+function hasNewReleasedChapter(chapters: LibraryBook['chapters'], progress?: BookProgress) {
+    if (!progress || !Object.values(progress.chapters ?? {}).some(row => (knownChapterProgress(row?.progress) ?? 0) > 0)) return false;
+    const lastRead = knownLibraryReadTime(progress.lastReadTimestamp);
+    if (!Number.isFinite(lastRead)) return false;
+    return chapters.some(chapter => chapter.status === 'published' && hasLibraryChapterId(chapter)
+        && !progress.chapters?.[chapter.id] && knownLibraryTimestamp(chapter.publishedAt) > lastRead);
+}
 const knownLibraryProgress = (value: unknown): number | null => {
     const percent = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
     return typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null;
 };
+function normalizeLibraryChapterProgress(progress: BookProgress): BookProgress {
+    if (!progress?.chapters || typeof progress.chapters !== 'object') return progress;
+    let changed = false;
+    const chapters = Object.fromEntries(Object.entries(progress.chapters).map(([id, chapter]) => {
+        if (typeof chapter?.progress !== 'string') return [id, chapter];
+        const numeric = knownLibraryProgress(chapter.progress);
+        if (numeric === null) return [id, chapter];
+        changed = true;
+        return [id, { ...chapter, progress: numeric }];
+    }));
+    return changed ? { ...progress, chapters } : progress;
+}
+
 const libraryPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 const libraryProgressLabel = (percent: number) => percent < 1 ? `Less than ${libraryPercent.format(0.01)}`
     : percent >= 99.5 && percent < 100 ? `More than ${libraryPercent.format(0.99)}` : libraryPercent.format(percent / 100);
@@ -106,7 +126,17 @@ const hasLibraryChapterId = (chapter: LibraryBook['chapters'][number]) =>
 
 function libraryResumeChapterIndex(chapters: LibraryBook['chapters'], progress?: BookProgress) {
     const identifiable = chapters.map(chapter => hasLibraryChapterId(chapter) ? chapter : { ...chapter, status: 'unavailable' });
-    return resumeChapterIndex(identifiable, progress);
+    const savedId = typeof progress?.lastReadChapterId === 'string' ? progress.lastReadChapterId.trim() : '';
+    if (!progress || !savedId || identifiable.some(chapter => chapter.status === 'published' && chapter.id === savedId)) {
+        return resumeChapterIndex(identifiable, progress);
+    }
+    // A chapter ID is stronger evidence than its old position. If it no longer
+    // resolves, prefer a chapter the reader actually started.
+    const partial = identifiable.findIndex(chapter => {
+        const percent = knownChapterProgress(progress.chapters?.[chapter.id]?.progress);
+        return chapter.status === 'published' && percent !== null && percent > 0 && percent < 90;
+    });
+    return partial >= 0 ? partial : resumeChapterIndex(identifiable, { ...progress, lastReadChapterIndex: -1 });
 }
 
 function libraryStoryHref(book: LibraryBook, progress?: BookProgress) {
@@ -142,7 +172,12 @@ const LibraryBookCard: React.FC<{
         : unknownChapterStatus ? 'Released chapter count unavailable' : 'Chapters coming soon';
     const hasStarted = !storyUnavailable && !readingPlaceUnavailable && hasStartedReleasedChapter(book, progressInfo);
     const chapterIndex = libraryResumeChapterIndex(book.chapters, progressInfo) ?? 0;
-    const firstUnfinishedIndex = nextUnreadChapterIndex(book.chapters, progressInfo);
+    const identifiableChapters = book.chapters.map(chapter => hasLibraryChapterId(chapter) ? chapter : { ...chapter, status: 'unavailable' });
+    let firstUnfinishedIndex = nextUnreadChapterIndex(identifiableChapters, progressInfo);
+    if (firstUnfinishedIndex === chapterIndex) {
+        const laterUnfinished = nextUnreadChapterIndex(identifiableChapters.slice(chapterIndex + 1), progressInfo);
+        firstUnfinishedIndex = laterUnfinished < 0 ? -1 : chapterIndex + 1 + laterUnfinished;
+    }
     const nextUnreadTitle = book.chapters[firstUnfinishedIndex]?.title;
     const nextUnreadLabel = typeof nextUnreadTitle === "string" && nextUnreadTitle.trim() ? nextUnreadTitle.trim() : "";
     const hasEarlierUnfinished = firstUnfinishedIndex >= 0 && firstUnfinishedIndex < chapterIndex;
@@ -474,14 +509,15 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 if (!progress || typeof progress !== 'object' || Array.isArray(progress)) {
                     throw new Error('WordWeft couldn’t read your saved reading progress.');
                 }
-                setAllProgress(progress);
+                const normalizedProgress = Object.fromEntries(Object.entries(progress).map(([id, value]) => [id, normalizeLibraryChapterProgress(value)]));
+                setAllProgress(normalizedProgress);
                 if (loadAttempt === 0 && !viewChosen.current) {
                     const savedBooks = new Map(user.library
                         .filter(shelf => shelf.id !== '1' && shelf.name !== 'My List')
                         .flatMap(shelf => shelf.books)
                         .filter(book => matureContentAllowed || !isMatureBook(book))
                         .map(book => [book.id, book]));
-                    const started = Object.entries(progress).flatMap(([id, item]) => {
+                    const started = Object.entries(normalizedProgress).flatMap(([id, item]) => {
                         const book = savedBooks.get(id);
                         return book && !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, item) ? [{ book, item }] : [];
                     });
@@ -499,7 +535,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const refresh = (event: Event) => {
             const detail = (event as CustomEvent).detail;
             if (detail?.userId !== user.id || !active || !detail.progress) return;
-            setAllProgress(previous => ({ ...previous, [detail.bookId]: detail.progress }));
+            setAllProgress(previous => ({ ...previous, [detail.bookId]: normalizeLibraryChapterProgress(detail.progress) }));
         };
         window.addEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh);
         return () => { active = false; window.removeEventListener(api.READING_PROGRESS_UPDATED_EVENT, refresh); };
@@ -876,13 +912,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         <label className="ww-library-shelf-search min-w-0 max-[420px]:flex-1">Find a shelf<input ref={shelfSearchRef} type="search" dir="auto" value={shelfQueryDraft ?? shelfQuery}
                             onCompositionStart={event => { shelfQueryComposing.current = true; setShelfQueryDraft(event.currentTarget.value); }}
                             onCompositionEnd={event => {
-                                if (!shelfQueryComposing.current) return;
+                                if (!shelfQueryComposing.current) { event.currentTarget.value = shelfQuery; return; }
                                 shelfQueryComposing.current = false;
                                 setShelfQueryDraft(null);
                                 setShelfQuery(event.currentTarget.value);
                             }}
                             onChange={event => {
                                 if (shelfQueryComposing.current) setShelfQueryDraft(event.currentTarget.value);
+                                else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = shelfQuery;
                                 else setShelfQuery(event.currentTarget.value);
                             }}
                             placeholder="Search shelf names" className="[&::-webkit-search-cancel-button]:hidden" /></label>
