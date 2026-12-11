@@ -707,7 +707,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionError}</p>}
             </div>
         </div>
-        <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : 'Private'}</span>
+        <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
         <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index)}`}>
             <a
                 href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}/edit`}
@@ -715,13 +715,13 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
             >
                 <PencilIcon className="w-4 h-4" aria-hidden="true" /> Edit
             </a>
-            <button
+            {(chapter.status === 'draft' || chapter.status === 'published' || chapter.status === 'scheduled') && <button
                 onClick={chapter.status === 'scheduled' ? onCancelSchedule : onPublishToggle}
                 disabled={isBusy}
                 className={`flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-wait ${chapter.status === 'published' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-green-50 text-green-700 hover:bg-green-100'}`}
             >
                 {isBusy ? 'Working…' : chapter.status === 'published' ? 'Unpublish' : chapter.status === 'scheduled' ? 'Cancel schedule' : 'Publish'}
-            </button>
+            </button>}
             {chapter.status === 'published' && (
                 <button
                     onClick={onShare}
@@ -883,11 +883,21 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
     const performChapterPublishToggle = async (chapterId: string) => {
         const action = `chapter-status:${chapterId}`;
-        if (pendingAction) return;
+        if (!book || pendingAction) return;
+        const index = book.chapters.findIndex(chapter => chapter.id === chapterId);
+        if (index < 0) return;
+        const expectedStatus = book.chapters[index].status === 'published' ? 'draft' : 'published';
+        const affected = expectedStatus === 'draft'
+            ? book.chapters.slice(index).filter(chapter => chapter.status === 'published' || chapter.status === 'scheduled').map(chapter => chapter.id)
+            : [chapterId];
         setPendingAction(action);
         setChapterStatusError('');
         try {
             const updatedUser = await api.toggleChapterPublication(currentUser.id, bookId, chapterId);
+            const updatedStory = updatedUser?.id === currentUser.id && updatedUser.writtenBooks?.find(story => story.id === bookId);
+            if (!updatedStory || !affected.every(id => updatedStory.chapters?.some(chapter => chapter.id === id && chapter.status === expectedStatus))) {
+                throw new Error('WordWeft didn’t confirm the chapter status change. Check the chapter list before trying again.');
+            }
             onUserUpdate(updatedUser);
             setErrorMsg(null);
             setChapterStatusTarget(null);
@@ -906,8 +916,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (chapter.status === 'published') {
             const laterReleases = book.chapters.slice(index + 1).flatMap((item, offset) => {
                 if (item.status !== 'published' && item.status !== 'scheduled') return [];
-                const ordinal = `Chapter ${index + offset + 2}`;
-                const titlePoints = Array.from(item.title?.trim() || '');
+                const ordinal = `Chapter ${(index + offset + 2).toLocaleString()}`;
+                const titlePoints = Array.from(typeof item.title === 'string' ? item.title.trim() : '');
                 const title = titlePoints.slice(0, 64).join('') + (titlePoints.length > 64 ? '…' : '');
                 return [{ label: `${ordinal}${title && title !== ordinal ? `: “${title}”` : ''} (${item.status})`, status: item.status }];
             });
@@ -1248,7 +1258,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         </div>
                         {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" aria-describedby={chapterSearch.trim() && visibleChapters.length ? "studio-chapter-search-keys" : undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
                             onKeyDown={event => {
-                                if (event.key !== 'Enter' || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 const chapter = event.currentTarget.closest('section')?.querySelector<HTMLAnchorElement>('.ww-manage-chapter-list a[href$="/edit"]');
                                 if (!chapter) return;
                                 event.preventDefault();
@@ -1274,7 +1284,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             }}>Clear</button>}</div><label>Status<select aria-label="Chapter status"  value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length === book.chapters.length
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
-                        {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">Press Enter to focus the first matching chapter.</p>}
+                        {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">Press Enter or Down Arrow to focus the first matching chapter.</p>}
                         {chapterOrderNotice?.bookId === bookId && <p className="ww-planning-help mb-3 font-semibold" role="status">{chapterOrderNotice.text}</p>}
                         {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>Private draft created: “<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         <div className="ww-manage-chapter-list">
@@ -1399,7 +1409,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     ? `“${chapterStatusTarget?.title}” belongs to a private story. Publishing it will also publish the story and ${chapterStatusTarget?.laterCount ? `${chapterStatusTarget.laterCount} preceding ${chapterStatusTarget.laterCount === 1 ? 'chapter' : 'chapters'}` : 'make this its first public chapter'}.`
                     : chapterStatusTarget?.mode === 'unpublish-single'
                         ? `Readers will no longer be able to open “${chapterStatusTarget.title}”. Your writing stays saved as a private draft.`
-                        : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.${chapterStatusTarget?.laterReleaseLabels?.length ? ` Affected releases in your current chapter list: ${chapterStatusTarget.laterReleaseLabels.join('; ')}${chapterStatusTarget.laterCount > 3 ? `; and ${chapterStatusTarget.laterCount - 3} more` : ''}.` : ''}${chapterStatusTarget?.hasLaterSchedule ? ' Any affected scheduled releases will be cancelled.' : ''}`}
+                        : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount.toLocaleString()} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.${chapterStatusTarget?.laterReleaseLabels?.length ? ` Affected releases in your current chapter list: ${chapterStatusTarget.laterReleaseLabels.join('; ')}${chapterStatusTarget.laterCount > 3 ? `; and ${chapterStatusTarget.laterCount - 3} more` : ''}.` : ''}${chapterStatusTarget?.hasLaterSchedule ? ' Any affected scheduled releases will be cancelled.' : ''}`}
                 confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish chapter' : 'Unpublish chapters'}
                 processingLabel="Updating chapters…"
                 tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}
