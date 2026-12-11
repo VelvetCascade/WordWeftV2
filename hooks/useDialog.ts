@@ -59,7 +59,13 @@ export function useDialog(open: boolean, onClose: () => void, dismissible = true
     });
     const keydown = (event: KeyboardEvent) => {
       if (dialogStack[dialogStack.length - 1] !== identity || event.isComposing || event.keyCode === 229) return;
-      if (event.key === 'Escape' && dismissibleRef.current) { event.preventDefault(); closeRef.current(); }
+      if (event.key === 'Escape') {
+        if (!event.defaultPrevented && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && dismissibleRef.current) {
+          event.preventDefault();
+          closeRef.current();
+        }
+        return;
+      }
       if (event.key !== 'Tab') return;
       const items = controls();
       if (!items.length) { event.preventDefault(); ref.current?.focus(); return; }
