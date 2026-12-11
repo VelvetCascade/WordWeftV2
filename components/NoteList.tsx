@@ -16,12 +16,18 @@ const NOTE_LIMIT = 10_000;
 const noteText = (value: unknown) => typeof value === 'string' ? value : '';
 const noteTitle = (value: unknown) => noteText(value).trim() ? noteText(value) : 'Untitled note';
 
+const noteSegmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : undefined;
+const noteCharacters = (text: string) => noteSegmenter
+    ? Array.from(noteSegmenter.segment(text), segment => segment.segment)
+    : Array.from(text);
+
 function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: string }) {
     const [open, setOpen] = useState(false);
     const previewSource = content.trim();
     const lines = previewSource.split(/\r\n?|\n/);
     const prefix = lines.slice(0, 4).join('\n');
-    const points = Array.from(prefix);
+    const points = noteCharacters(prefix);
     if (lines.length <= 4 && points.length <= 320) {
         return <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>;
     }
@@ -46,8 +52,8 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
                 return left;
             };
             const from = folded.length === previewSource.length ? offset : originalOffset(offset);
-            const before = Array.from(previewSource.slice(0, from));
-            const tail = Array.from(previewSource.slice(from));
+            const before = noteCharacters(previewSource.slice(0, from));
+            const tail = noteCharacters(previewSource.slice(from));
             const start = before.slice(-68).join('').trimStart();
             const end = tail.slice(0, 240).join('').trimEnd();
             matchExcerpt = (before.length > 68 ? '…' : '') + start + end + (tail.length > 240 ? '…' : '');
@@ -94,7 +100,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     useLayoutEffect(() => {
         if (busyAction || !keepKeyboardSaveFocus.current) return;
         keepKeyboardSaveFocus.current = false;
-        if (expanded && error && document.activeElement === expandedHeading.current) expandedSaveError.current?.focus();
+        if (error && document.activeElement === expandedHeading.current) expandedSaveError.current?.focus();
     }, [busyAction, error, expanded]);
     const prefix = useId();
     useEffect(() => { setEditing(null); setDeleteTarget(null); setDeleteError(''); setExpanded(false); setError(''); setSuccess(''); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); }, [bookId, chapterId, ownerId]);
@@ -103,13 +109,18 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const closeEditor = () => { setEditing(null); setExpanded(false); setError(''); };
     const save = async (draft: typeof emptyNote, clear: () => void, event: React.MouseEvent<HTMLButtonElement>) => {
         if (!draft.content.trim() || busyAction || !editing) return;
-        keepKeyboardSaveFocus.current = expanded && event.detail === 0 && document.activeElement === event.currentTarget;
-        // The fieldset is disabled during a save; retain a reachable position in the expanded dialog.
+        keepKeyboardSaveFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+        // Keep keyboard focus in the editor while its fields are disabled.
         if (keepKeyboardSaveFocus.current) expandedHeading.current?.focus({ preventScroll: true });
         setBusyAction('save'); setError(''); setSuccess('');
         try {
             const payload = { ...draft, title: draft.title.trim(), bookId, chapterId: scopedChapterId || null };
             const saved = editing === 'new' ? await api.createNote(payload) : await api.updateNote(editing.id, payload);
+            if (!saved || typeof saved.id !== 'string' || !saved.id.trim() || saved.bookId !== bookId
+                || (editing !== 'new' && saved.id !== editing.id) || (saved.chapterId || null) !== payload.chapterId
+                || saved.content !== payload.content || (saved.title ?? '') !== payload.title) {
+                throw new Error('WordWeft couldn’t confirm this note was saved. Your draft is still here.');
+            }
             setNotes(current => editing === 'new' ? [...current, saved] : current.map(note => note.id === saved.id ? saved : note));
             clear(); closeEditor(); setSuccess('Private note saved online.'); notifyPlanningUpdated(bookId);
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'The note could not be saved. Your draft is kept here.'); }
@@ -130,12 +141,12 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         <div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={scope === 'story'} disabled={!!editing} onClick={() => changeScope('story')}>Story-wide notes</button>{availableChapterId && <button aria-pressed={scope === 'chapter'} disabled={!!editing} onClick={() => changeScope('chapter')}>This chapter</button>}</div>
         <p className="ww-planning-help">{scopedChapterId ? `Notes linked to ${scopeLabel}.` : 'Notes for the whole story, without a chapter link.'}{chapterId === 'new' && ' Save this chapter first to add chapter notes.'}{editing && ' Finish or cancel this note to change scope.'}</p>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="notes" />
-        {!expanded && error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p role="status">{success}</p>}
+        {success && <p role="status">{success}</p>}
         {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined}>
             <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => <>
-                <div className="ww-note-editor-heading"><h4 ref={expandedHeading} tabIndex={expanded ? -1 : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
+                <div className="ww-note-editor-heading"><h4 ref={expandedHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
                 <div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>
-                {expanded && error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
+                {error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
                 <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} dir="auto" autoFocus maxLength={NOTE_TITLE_LIMIT} value={draft.title} aria-describedby={titlePasteWarning ? `${prefix}-title-paste-warning` : undefined} onPaste={event => {
                     const field = event.currentTarget;
                     const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
