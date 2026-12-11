@@ -11,9 +11,12 @@ import { notifyPlanningUpdated } from '../utils/planningTools';
 import '../styles/story-planning.css';
 
 const MAX_LINKED_CHARACTERS = 20;
+const STORY_DETAIL_TITLE_LIMIT = 120;
 const knownLinkIds = (value: unknown): string[] => Array.isArray(value)
     ? value.filter((id): id is string => typeof id === 'string' && Boolean(id.trim()))
     : [];
+const searchableStoryDetail = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD')
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 const emptyEntry = { kind: 'CHARACTER' as StoryBibleKind, title: '', detail: '', visibility: 'PRIVATE' as 'PRIVATE' | 'PUBLIC', revealChapterId: '', characterIds: [] as string[] };
 export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { bookId: string; ownerId: string; chapters: Chapter[]; canPersist?: boolean }) {
     const collection = usePlanningCollection<StoryBibleEntry>(bookId, useCallback(() => api.getStoryBibleEntries(bookId), [bookId, ownerId]));
@@ -21,13 +24,16 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
     const [editing, setEditing] = useState<StoryBibleEntry | 'new' | null>(null);
     const [deleting, setDeleting] = useState<StoryBibleEntry | null>(null);
     const [query, setQuery] = useState('');
+    const [searchComposition, setSearchComposition] = useState<string | null>(null);
+    const isComposingSearch = useRef(false);
     const searchInput = useRef<HTMLInputElement>(null);
     const [kind, setKind] = useState('');
     const [chapterFilter, setChapterFilter] = useState(() => new URLSearchParams(location.search).get('chapter') || '');
     const [preview, setPreview] = useState(false);
     const [previewChapter, setPreviewChapter] = useState('');
     const [entryPreviewChapter, setEntryPreviewChapter] = useState('');
-    React.useEffect(() => { setEntryPreviewChapter(''); }, [editing]);
+    const [titlePasteWarning, setTitlePasteWarning] = useState(false);
+    React.useEffect(() => { setEntryPreviewChapter(''); setTitlePasteWarning(false); }, [editing]);
     const [busy, setBusy] = useState(false);
     const lock = useRef(false);
     const [error, setError] = useState('');
@@ -79,7 +85,8 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
     };
     const chapterChoices = chapters.map((chapter, index) => ({ id: chapter.id, status: chapter.status, label: storyBibleChapterLabel(chapter, index) }));
     const releasedChapterChoices = chapterChoices.filter(chapter => chapter.status === 'published');
-    const entries = collection.data.filter(entry => (!kind || entry.kind === kind) && (!chapterFilter || entry.revealChapterId === chapterFilter) && `${entry.title} ${entry.detail} ${knownLinkIds(entry.characterIds).map(id => cast.data.find(character => character.id === id)?.name || '').join(' ')}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    const searchTerm = searchableStoryDetail(query);
+    const entries = collection.data.filter(entry => (!kind || entry.kind === kind) && (!chapterFilter || entry.revealChapterId === chapterFilter) && searchableStoryDetail(`${entry.title ?? ''} ${entry.detail ?? ''} ${knownLinkIds(entry.characterIds).map(id => cast.data.find(character => character.id === id)?.name || '').join(' ')}`).includes(searchTerm));
     return <div className="ww-story-tool ww-bible-tool">
         <div className="ww-story-tool-heading"><div><p>Let your world grow with the story. Record changing motivations, relationships, secrets, and lore; choose exactly when readers learn them.</p></div><button ref={addEntryButton} className="ww-story-tool-add focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!!editing || busy} onClick={() => { newEntryOrigin.current = 'toolbar'; entryFromLink.current = null; setEditing('new'); setSuccess(''); }}><span aria-hidden="true">+</span>Add entry</button></div>
         <PlanningLoadState loading={collection.loading} error={collection.loadError} retry={collection.retry} label="Story Bible" />
@@ -99,7 +106,17 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
             <h4>{editing === 'new' ? 'New Story Bible entry' : 'Edit Story Bible entry'}</h4>
             <div className="ww-planning-fields">
                 <div className="ww-planning-pair"><div className="ww-planning-field"><label htmlFor={`${prefix}-kind`}>Entry type</label><select id={`${prefix}-kind`} value={draft.kind} onChange={event => update({ ...draft, kind: event.target.value as StoryBibleKind })}>{Object.entries(bibleKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div><div className="ww-planning-field"><label htmlFor={`${prefix}-visibility`}>Who can see it?</label><select id={`${prefix}-visibility`} value={draft.visibility} onChange={event => update({ ...draft, visibility: event.target.value as 'PRIVATE' | 'PUBLIC' })}><option value="PRIVATE">Private · only you</option><option value="PUBLIC">Readers · follow reveal rule</option></select></div></div>
-                <div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Entry title <small>{draft.title.length}/120</small></label><input dir="auto" id={`${prefix}-title`} autoFocus maxLength={120} value={draft.title} onChange={event => update({ ...draft, title: event.target.value })} placeholder="What changes or becomes known?" /></div>
+                <div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Entry title <small>{draft.title.length}/{STORY_DETAIL_TITLE_LIMIT}</small></label><input dir="auto" id={`${prefix}-title`} autoFocus maxLength={STORY_DETAIL_TITLE_LIMIT} value={draft.title}
+                    aria-describedby={titlePasteWarning ? `${prefix}-title-paste-warning` : undefined}
+                    onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }}
+                    onPaste={event => {
+                        const field = event.currentTarget;
+                        const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                        const selection = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                        const overLimit = field.value.length - selection + text.length > STORY_DETAIL_TITLE_LIMIT;
+                        setTitlePasteWarning(overLimit);
+                        if (overLimit) event.preventDefault();
+                    }} placeholder="What changes or becomes known?" />{titlePasteWarning && <p id={`${prefix}-title-paste-warning`} role="status" className="ww-bible-help">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}</div>
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-detail`}>Detail <small>{draft.detail.length}/3000</small></label><textarea dir="auto" id={`${prefix}-detail`} rows={5} maxLength={3000} value={draft.detail} onChange={event => update({ ...draft, detail: event.target.value })} /></div>
                 <fieldset aria-describedby={linkDescriptions || undefined}><legend>Linked characters {draft.kind === 'RELATIONSHIP' ? '(choose two)' : draft.kind === 'CHARACTER' || draft.kind === 'MOTIVATION' ? '(at least one)' : '(optional)'}</legend><PlanningLoadState loading={cast.loading} error={cast.loadError} retry={cast.retry} label="character choices" /><div className="ww-bible-cast">{cast.data.map(character => <button key={character.id} type="button" aria-pressed={draft.characterIds.includes(character.id)} onClick={() => update({ ...draft, characterIds: draft.characterIds.includes(character.id) ? draft.characterIds.filter(id => id !== character.id) : [...draft.characterIds, character.id] })}>{character.name}</button>)}{!castChoicesUnverified && unverifiedCharacterIds.map(id => <button type="button" key={id} onClick={() => update({ ...draft, characterIds: draft.characterIds.filter(value => value !== id) })}>Remove unavailable character</button>)}</div>{unavailableLinks && <p id={`${prefix}-unavailable-links`} className="ww-bible-help font-semibold" role="status">Remove the unavailable character {unverifiedCharacterIds.length === 1 ? 'link' : 'links'} before saving. Your other links and entry text stay unchanged.</p>}{castChoicesUnverified && unverifiedCharacterIds.length > 0 && <p className="ww-bible-help" role="status">{cast.loadError ? 'Existing links are kept. Retry character choices to check which links are available.' : 'Existing links are kept while character choices load.'}</p>}{!cast.loading && !cast.loadError && !cast.data.length && <p className="ww-bible-help">Add your cast in Characters, or choose World & lore for an entry without a character.</p>}{relationshipCount !== null && <p id={`${prefix}-relationship-count`} className="ww-bible-help" role="status">{relationshipCount} of 2 linked characters.{relationshipCount > 2 ? ` Remove ${relationshipCount - 2} linked ${relationshipCount === 3 ? 'character' : 'characters'} to save.` : ''}</p>}{showLinkLimit && <p id={`${prefix}-link-limit`} className="ww-bible-help font-semibold" role="status">{overLinkLimit ? `An entry can link up to ${MAX_LINKED_CHARACTERS} characters. Remove ${draft.characterIds.length - MAX_LINKED_CHARACTERS} to save.` : `Linked ${MAX_LINKED_CHARACTERS} characters, the limit for one entry.`}</p>}</fieldset>
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-reveal`}>Reader reveal</label><select id={`${prefix}-reveal`} value={draft.revealChapterId} onChange={event => update({ ...draft, revealChapterId: event.target.value })}><option value="">Available from the start</option>{chapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>After {chapter.label}{chapter.status !== 'published' ? ' · not released' : ''}</option>)}{draft.revealChapterId && !chapters.some(chapter => chapter.id === draft.revealChapterId) && <option value={draft.revealChapterId}>Previously selected chapter · unavailable</option>}</select><small>{draft.visibility === 'PRIVATE' ? 'Private entries remain visible only to you, regardless of the reveal rule.' : 'Readers must complete this published chapter. Draft and unavailable chapter reveals stay hidden. Secret details also require an explicit reveal.'}</small></div>
@@ -110,8 +127,22 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
             }}>Cancel</button><button type="button" className="primary" disabled={!canPersist || busy || unavailableLinks || overLinkLimit || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)} onClick={() => save(draft, clear)}>{busy ? 'Saving…' : 'Save entry'}</button></div>
         </>; }}</PlanningDraftForm>}
         {!collection.loading && !collection.loadError && !collection.data.length && !editing && <div className="ww-tool-empty"><span>Living world</span><h4>Your world, revealed at the right time.</h4><p>Start with a character’s changing goal, a relationship, or a rule of your world. New entries are private until you choose to share them.</p><button ref={firstEntryButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { newEntryOrigin.current = 'empty'; setEditing('new'); }}>Create the first entry →</button></div>}
-        {collection.data.length > 0 && <><div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search Story Bible<input ref={searchInput} type="search" id={`${prefix}-search`} value={query} onChange={event => setQuery(event.target.value)} placeholder="Detail, character, or relationship" /></label><label htmlFor={`${prefix}-type-filter`}>Entry type<select id={`${prefix}-type-filter`} value={kind} onChange={event => setKind(event.target.value)}><option value="">All types</option>{Object.entries(bibleKinds).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><label htmlFor={`${prefix}-chapter-filter`}>Reveal chapter<select id={`${prefix}-chapter-filter`} value={chapterFilter} onChange={event => setChapterFilter(event.target.value)}><option value="">All chapters</option>{chapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></label></div><button type="button" className="ww-studio-text-link" aria-expanded={preview} onClick={() => setPreview(value => !value)}>{preview ? 'Close reader preview' : 'Preview what readers know'}</button>
+        {collection.data.length > 0 && <><div className="ww-planning-controls"><div className="min-w-0"><label htmlFor={`${prefix}-search`}>Search Story Bible</label><div className="flex min-w-0 items-center gap-2"><input className="min-w-0 flex-1 [&::-webkit-search-cancel-button]:appearance-none" ref={searchInput} type="search" id={`${prefix}-search`} value={searchComposition ?? query}
+            onCompositionStart={event => { isComposingSearch.current = true; setSearchComposition(event.currentTarget.value); }}
+            onCompositionEnd={event => { isComposingSearch.current = false; setQuery(event.currentTarget.value); setSearchComposition(null); }}
+            onChange={event => {
+                const value = event.currentTarget.value;
+                if (isComposingSearch.current) setSearchComposition(value);
+                else setQuery(value);
+            }} placeholder="Detail, character, or relationship" />
+            {searchComposition === null && query && <button type="button" aria-label="Clear Story Bible search"
+                className="min-h-11 min-w-11 shrink-0 rounded-md px-2 font-semibold underline focus-visible:outline focus-visible:outline-2"
+                onClick={event => { event.preventDefault(); setQuery(''); searchInput.current?.focus({ preventScroll: true }); }}>Clear</button>}
+            </div></div><label htmlFor={`${prefix}-type-filter`}>Entry type<select id={`${prefix}-type-filter`} value={kind} onChange={event => setKind(event.target.value)}><option value="">All types</option>{Object.entries(bibleKinds).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><label htmlFor={`${prefix}-chapter-filter`}>Reveal chapter<select id={`${prefix}-chapter-filter`} value={chapterFilter} onChange={event => setChapterFilter(event.target.value)}><option value="">All chapters</option>{chapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></label></div><button type="button" className="ww-studio-text-link" aria-expanded={preview} onClick={() => setPreview(value => !value)}>{preview ? 'Close reader preview' : 'Preview what readers know'}</button>
             {preview && <section className="ww-bible-preview" aria-label="Story Bible reader preview"><label>Completed through<select value={previewChapter} onChange={event => setPreviewChapter(event.target.value)}><option value="">Before the first chapter</option>{releasedChapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></label><StoryBibleEntries entries={previewBibleEntries(collection.data, chapters, previewChapter)} characters={cast.data} />{previewBibleEntries(collection.data, chapters, previewChapter).length === 0 && <p className="ww-bible-help">No entries are revealed in this context.</p>}</section>}
+            <div role="status" aria-atomic="true" className="ww-bible-help">
+                {(searchTerm || kind || chapterFilter) && entries.length > 0 ? `${entries.length.toLocaleString()} matching ${entries.length === 1 ? 'entry' : 'entries'}` : ''}
+            </div>
             <StoryBibleEntries entries={entries} characters={cast.data} chapters={chapters} busy={busy || !!editing} onEdit={entry => { setEditing(entry); setSuccess(''); }} onDelete={canPersist ? setDeleting : undefined} />{!entries.length && <p role="status">No entries match these filters. <button type="button" onClick={event => { setQuery(''); setKind(''); setChapterFilter(''); if (event.detail === 0) searchInput.current?.focus(); }}>Clear filters</button></p>}
         </>}
         <ConfirmDialog isOpen={canPersist&&!!deleting} title="Delete Story Bible entry?" message={`“${deleting?.title || 'This entry'}” will be removed from your plan and reader guides.`} error={error} confirmLabel="Delete entry" isProcessing={busy} onCancel={() => { setDeleting(null); setError(''); }} onConfirm={remove} />
