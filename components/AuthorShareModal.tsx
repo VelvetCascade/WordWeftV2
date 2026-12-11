@@ -277,12 +277,13 @@ async function drawAuthorPoster(
     drawStatBox(startX, currentY, fullBoxW, statBoxH, authorBooks.length ? views.value : (0).toLocaleString(), views.partial ? 'Known Views' : 'Story Views', true);
     
     // Box 2: Half width left (Published Works)
-    const publishedWorks = authorBooks.length.toString();
+    const publishedWorks = authorBooks.length.toLocaleString();
     drawStatBox(startX, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, publishedWorks, 'Published Works');
     
     // Box 3: Half width right (Followers)
-    const followersCount = [author.followersCount, author.stats?.followers].find(value =>
-        typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+    const followersCount = [author.followersCount, author.stats?.followers].map((raw: unknown) =>
+        typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw,
+    ).find((value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
     const followers = followersCount === undefined ? 'Unavailable' : followersCount.toLocaleString();
     drawStatBox(startX + statBoxW + gridSpacing, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, followers, 'Followers');
     
@@ -506,7 +507,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 {typeof author.avatarUrl === "string" && author.avatarUrl.trim() && <span className="w-16 h-16 shrink-0 overflow-hidden rounded-full shadow-sm" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="w-full h-full object-cover" /></span>}
                                 <div className="flex-1 min-w-0">
                                     <h4 dir="auto" className="font-sans font-bold leading-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{author.name}</h4>
-                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1">WordWeft Author</p>
+                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1">{publicCardBooks.length > 0 ? 'WordWeft Author' : 'WordWeft profile'}</p>
                                 </div>
                             </div>
 
@@ -549,7 +550,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {activeTab === 'card' && (
                         <div className="animate-fade-in flex flex-col items-center">
                             <p ref={cardIntroRef} tabIndex={-1} className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
-                                Download a portfolio card featuring stories readers can find without signing in.
+                                {authorBooksStatus === 'ready' && publicCardBooks.length === 0
+                                    ? 'Download a profile card. There are no stories readers can open without signing in to include yet.'
+                                    : 'Download a portfolio card featuring stories readers can find without signing in.'}
                             </p>
 
                             {authorBooksStatus === 'loading' && <p role="status" className="mb-3 text-sm">Waiting for published stories before building the card…</p>}
@@ -582,10 +585,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 disabled={cardStatus !== 'ready'}
                                 className="mt-6 w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary disabled:opacity-50 flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                {cardStatus === 'loading' ? 'Preparing card…' : 'Download Card'}
+                                {cardStatus === 'loading' ? 'Preparing card…' : cardDownloadMessage === 'error' ? 'Retry card download' : 'Download Card'}
                             </button>
                             {cardDownloadMessage === 'requested' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
-                            {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. Try Download Card again.</p>}</>}
+                            {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}</>}
                         </div>
                     )}
                 </div>
