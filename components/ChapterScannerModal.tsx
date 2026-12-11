@@ -22,6 +22,8 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     const [step, setStep] = useState<1 | 2>(1);
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState('');
+    const [retryingCast, setRetryingCast] = useState(false);
+    const castRetryOrigin = useRef<HTMLButtonElement | null>(null);
     const submissionRef = useRef(false);
     const stepHeading = useRef<HTMLHeadingElement>(null);
     const stepContent = useRef<HTMLDivElement>(null);
@@ -41,6 +43,8 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
         stepFocusRequested.current = false;
         setStep(1);
         setError('');
+        setRetryingCast(false);
+        castRetryOrigin.current = null;
     }, [isOpen]);
 
     useEffect(() => {
@@ -49,6 +53,16 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
         stepContent.current?.scrollTo(0, 0);
         stepHeading.current?.focus({ preventScroll: true });
     }, [isOpen, step]);
+
+    useEffect(() => {
+        if (!isOpen || !retryingCast || castAvailability === 'loading') return;
+        const origin = castRetryOrigin.current;
+        castRetryOrigin.current = null;
+        setRetryingCast(false);
+        if (castAvailability === 'ready' && origin && (document.activeElement === origin || document.activeElement === document.body)) {
+            stepHeading.current?.focus({ preventScroll: true });
+        }
+    }, [castAvailability, isOpen, retryingCast]);
 
     if (!isOpen) return null;
     const addCharacters = async () => {
@@ -72,15 +86,24 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
                     <span className="ww-editor-scanner-step">Step {step} of 2</span>
                     <h3 ref={stepHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{step === 1 ? 'Review suggested characters' : 'Link character names'}</h3>
                     {error && <p className="ww-editor-scanner-error" role="alert"><AlertTriangle size={18} aria-hidden="true" />{error}</p>}
-                    {castAvailability === 'failed' && <div className="ww-editor-scanner-empty" role="alert">Could not load this story’s cast. Retry before adding or linking characters. <button type="button" onClick={onRetryCast}>Retry loading cast</button></div>}
-                    {castAvailability === 'loading' && <p role="status">Loading this story’s cast…</p>}
+                    {(castAvailability === 'failed' || retryingCast) && <div className="ww-editor-scanner-empty">
+                        {retryingCast ? <p role="status">Loading this story’s cast…</p> : <p role="alert">Could not load this story’s cast. Retry before adding or linking characters.</p>}
+                        <button type="button" aria-disabled={retryingCast || undefined} aria-busy={retryingCast || undefined}
+                            className="aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                if (retryingCast || castAvailability !== 'failed') return;
+                                castRetryOrigin.current = document.activeElement === event.currentTarget ? event.currentTarget : null;
+                                setRetryingCast(true);
+                                onRetryCast();
+                            }}>{retryingCast ? 'Retrying cast…' : 'Retry loading cast'}</button>
+                    </div>}
+                    {!retryingCast && castAvailability === 'loading' && <p role="status">Loading this story’s cast…</p>}
                     {step === 1 ? <>
                         <p>Review names found in dialogue and character actions. Only likely matches start selected; check the passage and identity before adding them.</p>
                         {castAvailability !== 'ready' ? null : status === 'scanning' ? <p role="status">Looking for character names…</p> : status === 'failed' ? <div className="ww-editor-scanner-empty" role="alert">The scan could not finish. Your chapter is unchanged. <button type="button" onClick={retry}>Try scanning again</button></div> : candidates.length ? <CharacterSuggestionList candidates={candidates} selectedNames={selectedNames} disabled={isProcessing} onToggle={toggle} /> : <div className="ww-editor-scanner-empty">No new character names found with enough context. You can still link your existing cast, or add a character in the story guide.</div>}
                         <small>Characters are added to this story’s guide. Nothing is linked in your text until you choose the next step.</small>
                     </> : <>
                         <p>Turn plain character names in this chapter into profiles readers can open. Newly added characters are included.</p>
-                        {castAvailability === 'ready' && linkResult.occurrences.length > 0 && <ul className="ww-character-scan-occurrences" aria-label="Names to link">{linkResult.occurrences.map(occurrence => <li key={`${occurrence.name}:${occurrence.label}`}><strong>{occurrence.label}</strong><span>{occurrence.label !== occurrence.name ? ` → ${occurrence.name} · ` : ''}{occurrence.count} {occurrence.count === 1 ? 'occurrence' : 'occurrences'}</span></li>)}</ul>}
+                        {castAvailability === 'ready' && linkResult.occurrences.length > 0 && <ul className="ww-character-scan-occurrences" aria-label="Names to link">{linkResult.occurrences.map(occurrence => <li key={`${occurrence.name}:${occurrence.label}`}><strong><bdi dir="auto">{occurrence.label}</bdi></strong><span>{occurrence.label !== occurrence.name && <> → <bdi dir="auto">{occurrence.name}</bdi> · </>}{occurrence.count} {occurrence.count === 1 ? 'occurrence' : 'occurrences'}</span></li>)}</ul>}
                         {castAvailability === 'ready' && <div className="ww-editor-scanner-result"><Link2 size={27} aria-hidden="true" /><strong>{linkResult.count} {linkResult.count === 1 ? 'mention' : 'mentions'} ready to link</strong><p>{linkResult.count ? 'Existing mentions and code stay as they are. Linking changes this draft and saves automatically.' : 'There are no plain names matching your cast. Add characters in the story guide or type @ to insert a mention yourself.'}</p></div>}
                     </>}
                 </div>
