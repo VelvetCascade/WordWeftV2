@@ -1102,7 +1102,13 @@ export async function scheduleChapter(bookId: string, chapterId: string, schedul
         headers: getHeaders(),
         body: JSON.stringify({ scheduledAt, expectedRevision })
     });
-    return manuscriptWriteResponse(response);
+    const saved = await manuscriptWriteResponse(response);
+    const chapter = saved.writtenBooks?.find(book => book.id === bookId)?.chapters.find(item => item.id === chapterId);
+    const confirmedTime = Date.parse(chapter?.scheduledAt ?? '');
+    if (chapter?.status !== 'scheduled' || !Number.isFinite(confirmedTime) || confirmedTime !== Date.parse(scheduledAt)) {
+        throw new Error('Check the chapter’s scheduled time before trying again.');
+    }
+    return saved;
 }
 
 export async function cancelChapterSchedule(bookId: string, chapterId: string, expectedRevision?: number): Promise<ManuscriptWriteResult> {
