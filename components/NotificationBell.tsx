@@ -60,6 +60,24 @@ const getNotificationTarget = (notification: AppNotification): Page | null => {
     }
 };
 
+const readNotificationHref = (notification: AppNotification, target: Page | null): string | undefined => {
+    if (!notification.read || !target) return;
+    if (target.name === 'author' && target.authorId) return `/author/${encodeURIComponent(target.authorId)}`;
+    if (target.name === 'community-post' && target.postId) return `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`;
+    if (target.name === 'reader' && target.bookId && target.chapterId) {
+        const chapter = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`;
+        if (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY') {
+            const params = new URLSearchParams({ discussion: 'all' });
+            if (notification.metadata?.commentId) params.set('comment', notification.metadata.commentId);
+            return `${chapter}?${params}`;
+        }
+        if (notification.type === 'AUTHOR_NEW_CHAPTER') return chapter;
+    }
+    if (target.name === 'book-details' && target.bookId && ['AUTHOR_NEW_STORY', 'BOOK_UPDATE', 'AUTHOR_NEW_CHAPTER'].includes(notification.type)) {
+        return `/book/${encodeURIComponent(target.bookId)}`;
+    }
+};
+
 interface NotificationBellProps {
     unreadCount: number;
     unreadCountStatus: 'loading' | 'known' | 'unavailable';
@@ -169,15 +187,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             const copy = notificationCopy(notification);
                             const target = getNotificationTarget(notification);
                             const actionable = !notification.read || !!target;
-                            const notificationHref = notification.read && target?.name === 'community-post' && target.postId
-                                ? `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`
-                                : notification.read && ['AUTHOR_NEW_STORY', 'BOOK_UPDATE', 'AUTHOR_NEW_CHAPTER'].includes(notification.type)
-                                ? target?.name === 'book-details' && target.bookId
-                                    ? `/book/${encodeURIComponent(target.bookId)}`
-                                    : target?.name === 'reader' && target.bookId && target.chapterId
-                                        ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
-                                        : undefined
-                                : undefined;
+                            const notificationHref = readNotificationHref(notification, target);
                             const Row = notificationHref ? 'a' : actionable ? 'button' : 'div';
                             return <Row href={notificationHref} className={`v2-notification-item ww-arrive-quiet focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${notification.read ? '' : 'is-unread'}`} key={notification.id} data-notice-row={notification.id} tabIndex={actionable ? undefined : -1} onClick={actionable ? event => {
                                 if (notificationHref) {
