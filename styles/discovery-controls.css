@@ -125,3 +125,5 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
 
 .search-book-card:focus-visible { outline: 2px solid var(--ww-brand); outline-offset: 3px; }
 .search-book-card:focus-visible .search-book-card-cover-overlay { opacity: 1; }
+
+.search-overlay-container .search-overlay-item-meta { color: var(--ww-muted); }
