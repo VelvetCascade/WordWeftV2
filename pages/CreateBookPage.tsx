@@ -44,6 +44,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         setCustomDisclaimer = field('customDisclaimer'), setIsAIGenerated = field('isAIGenerated'),
         setCoverUrl = field('coverUrl'), setCoverFileId = field('coverFileId'), setCustomCategory = field('customCategory');
     const [genresError, setGenresError] = useState('');
+    const [genresIncomplete, setGenresIncomplete] = useState(false);
+    const genreRetryOrigin = useRef<HTMLButtonElement | null>(null);
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [isLoadingGenres, setIsLoadingGenres] = useState(true);
     const [genreAttempt, setGenreAttempt] = useState(0);
@@ -78,13 +80,30 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     useEffect(() => {
         let active = true;
         api.getGenres()
-            .then(fetchedGenres => { if (active) setAllGenres(fetchedGenres); })
+            .then(fetchedGenres => {
+                if (!active) return;
+                const usable = fetchedGenres.filter(genre => typeof genre === 'string' && genre.trim());
+                if (fetchedGenres.length > 0 && !usable.length) throw new Error('Genres unavailable');
+                setAllGenres(usable);
+                setGenresIncomplete(usable.length !== fetchedGenres.length);
+            })
             .catch(() => { if (active) setGenresError('Genres could not load. You can also add them from story details later.'); })
             .finally(() => { if (active) setIsLoadingGenres(false); });
         return () => { active = false; };
     }, [genreAttempt]);
 
-    const retryGenres = () => {
+    useEffect(() => {
+        const origin = genreRetryOrigin.current;
+        if (!origin || isLoadingGenres) return;
+        genreRetryOrigin.current = null;
+        if (!genresError && (document.activeElement === document.body || document.activeElement === origin)) {
+            genreSearchInput.current?.focus({ preventScroll: true });
+        }
+    }, [genresError, isLoadingGenres]);
+
+    const retryGenres = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (isLoadingGenres) return;
+        genreRetryOrigin.current = event.detail === 0 && event.currentTarget === document.activeElement ? event.currentTarget : null;
         setGenresError('');
         setIsLoadingGenres(true);
         setGenreAttempt(attempt => attempt + 1);
@@ -260,11 +279,17 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <>
                                         <p role="alert">{genresError}</p>
                                         <button type="button" onClick={retryGenres}>Retry loading genres</button>
-                                    </> : filteredGenres.length ? filteredGenres.map(g => (
+                                    </> : <>
+                                        {genresIncomplete && <div>
+                                            <p role="status">Some genres couldn’t be shown.</p>
+                                            <button type="button" onClick={retryGenres}>Retry loading genres</button>
+                                        </div>}
+                                        {filteredGenres.length ? filteredGenres.map(g => (
                                         <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={selectedGenres.includes(g) ? 'selected' : ''}>
                                             {selectedGenres.includes(g) && <Check size={13} />}{g}
                                         </button>
-                                    )) : <p>{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available right now.'}</p>}
+                                        )) : <p>{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available right now.'}</p>}
+                                    </>}
                                 </div>
                                 {hiddenSelectedGenres.length > 0 && <div>
                                     <small>Selected genres outside these results</small>
