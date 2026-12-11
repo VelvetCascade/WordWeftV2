@@ -397,7 +397,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
                             {/* Bio */}
                             {author.bio && (
-                                <p className="text-text-body dark:text-dark-text-body max-w-2xl text-lg leading-relaxed mb-4 [overflow-wrap:anywhere]">
+                                <p dir="auto" className="text-text-body dark:text-dark-text-body max-w-2xl text-lg leading-relaxed mb-4 whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
                                     {author.bio}
                                 </p>
                             )}
