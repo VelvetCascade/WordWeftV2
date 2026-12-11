@@ -23,7 +23,7 @@ interface WriterDashboardProps { currentUser: User; onUserUpdate: (user: User) =
 import { readerPassageExcerpt } from '../utils/readingTools';
 
 type StudioView = 'overview' | 'stories' | 'comments';
-const storyStatusFilters = ['all', 'published', 'draft'] as const;
+const storyStatusFilters = ['all', 'published', 'draft', 'unknown'] as const;
 type StoryStatusFilter = typeof storyStatusFilters[number];
 function InboxReaderMessage({ text, context }: { text: string; context: string }) {
     const [expanded, setExpanded] = useState(false);
@@ -87,7 +87,7 @@ const studioStoryTitle = (title: unknown) => typeof title === 'string' && title.
 // Ignore Latin accents without collapsing distinct spellings in other scripts.
 const normalizeStorySearch = (text: string) => text.trim()
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
-    .toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/ς/gu, 'σ');
+    .replace(/[\u2010\u2011]/gu, '-').toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/ς/gu, 'σ');
 const studioPath = (book: Book) => `/write/book/${book.id}/manage`;
 const editPath = (book: Book, chapter?: Chapter) => `/write/book/${book.id}/chapter/${chapter?.id || 'new'}/edit`;
 
@@ -242,7 +242,11 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const storySearchInput = useRef<HTMLInputElement>(null);
     const storySearchQuery = normalizeStorySearch(search);
     const matchingStoryTitles = allBooks.filter(book => normalizeStorySearch(studioStoryTitle(book.title)).includes(storySearchQuery));
-    const visibleBooks = filter === 'all' ? matchingStoryTitles : matchingStoryTitles.filter(book => book.publicationStatus === filter);
+    const visibleStatusFilters = unknownPublication > 0 || filter === 'unknown' ? storyStatusFilters : storyStatusFilters.filter(value => value !== 'unknown');
+    const hasStoryStatus = (book: Book, value: StoryStatusFilter) => value === 'unknown'
+        ? book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'
+        : book.publicationStatus === value;
+    const visibleBooks = filter === 'all' ? matchingStoryTitles : matchingStoryTitles.filter(book => hasStoryStatus(book, filter));
     const matchesUnderOtherStatus = storySearchQuery && filter !== 'all' && visibleBooks.length === 0 ? matchingStoryTitles.length : 0;
     const showAllStoryStatuses = (event: React.MouseEvent<HTMLButtonElement>) => {
         const keyboard = event.detail === 0;
@@ -256,8 +260,8 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
 
     const handleStoryStatusKey = (event: React.KeyboardEvent<HTMLButtonElement>, current: StoryStatusFilter) => {
         if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const index = storyStatusFilters.indexOf(current);
-        const length = storyStatusFilters.length;
+        const index = visibleStatusFilters.indexOf(current);
+        const length = visibleStatusFilters.length;
         const nextIndex = event.key === 'ArrowRight' ? (index + 1) % length
             : event.key === 'ArrowLeft' ? (index - 1 + length) % length
             : event.key === 'Home' ? 0
@@ -265,7 +269,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             : -1;
         if (nextIndex < 0) return;
         event.preventDefault();
-        const next = storyStatusFilters[nextIndex];
+        const next = visibleStatusFilters[nextIndex];
         setFilter(next);
         event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-story-status="${next}"]`)?.focus();
     };
@@ -457,7 +461,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 <div className="ww-studio-quickstart"><WriterQuickStart currentUser={currentUser} /></div>
             </>}
 
-            {view === 'stories' && <section ref={storiesSection}><div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status">{storyStatusFilters.map(value => <button type="button" role="tab" id={`studio-story-status-${value}`} aria-controls="studio-stories-panel" aria-selected={filter === value} tabIndex={filter === value ? 0 : -1} data-story-status={value} className={filter === value ? 'active' : ''} key={value} onKeyDown={event => handleStoryStatusKey(event, value)} onClick={() => setFilter(value)}>{value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : 'Published'}<small>{(value === 'all' ? allBooks.length : value === 'draft' ? drafts.length : published.length).toLocaleString()}</small></button>)}</div><div className="flex min-w-0 items-center gap-2.5 text-[var(--studio-blue)] max-[760px]:min-h-[49px] max-[760px]:border-t max-[760px]:border-[var(--studio-line)]"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={storySearchInput} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" type="search" dir="auto" value={storySearchComposition ?? search} onCompositionStart={event => {
+            {view === 'stories' && <section ref={storiesSection}><div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status" className="flex-wrap">{visibleStatusFilters.map(value => <button type="button" role="tab" id={`studio-story-status-${value}`} aria-controls="studio-stories-panel" aria-selected={filter === value} tabIndex={filter === value ? 0 : -1} data-story-status={value} className={filter === value ? 'active' : ''} key={value} onKeyDown={event => handleStoryStatusKey(event, value)} onClick={() => setFilter(value)}>{value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : value === 'unknown' ? 'Status unavailable' : 'Published'}<small>{(value === 'all' ? matchingStoryTitles.length : matchingStoryTitles.filter(book => hasStoryStatus(book, value)).length).toLocaleString()}</small></button>)}</div><div className="flex min-w-0 items-center gap-2.5 text-[var(--studio-blue)] max-[760px]:min-h-[49px] max-[760px]:border-t max-[760px]:border-[var(--studio-line)]"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={storySearchInput} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" type="search" dir="auto" value={storySearchComposition ?? search} onCompositionStart={event => {
                 composingStorySearch.current = true;
                 setStorySearchComposition(event.currentTarget.value);
             }} onChange={event => {
@@ -467,7 +471,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 if (!composingStorySearch.current) return;
                 resetStorySearchComposition();
                 setSearch(event.currentTarget.value);
-            }} placeholder="Search your stories" aria-label="Search your stories" />{search.length > 0 && <button type="button" aria-label="Clear story search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetStorySearchComposition(); setSearch(''); storySearchInput.current?.focus(); }}>Clear</button>}</div></div><p role="status" className="mb-4 text-sm text-[var(--studio-muted)] empty:mb-0">{storySearchQuery ? visibleBooks.length > 0 ? `${visibleBooks.length.toLocaleString()} matching ${visibleBooks.length === 1 ? 'story' : 'stories'}` : 'No matching stories.' : ''}</p><div id="studio-stories-panel" role="tabpanel" aria-labelledby={`studio-story-status-${filter}`} tabIndex={visibleBooks.length ? undefined : 0} className="ww-studio-stories is-story-library rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{visibleBooks.length ? visibleBooks.map(renderStory) : <div className="ww-studio-empty"><NotebookPen size={32} /><h3>{storySearchQuery ? 'No matching stories.' : emptyStatusFilter ? (filter === 'published' ? 'No published stories yet.' : 'No private drafts yet.') : 'A blank page is a beginning.'}</h3><p>{matchesUnderOtherStatus > 0 ? `${matchesUnderOtherStatus.toLocaleString()} matching ${matchesUnderOtherStatus === 1 ? 'story is' : 'stories are'} outside this status filter.` : storySearchQuery ? 'Try another title or change the status filter.' : emptyStatusFilter ? 'Your other stories are still in Studio.' : 'Your stories stay private until you choose to publish.'}</p>{matchesUnderOtherStatus > 0 ? <button type="button" className="ww-studio-primary" onClick={showAllStoryStatuses}>Search all story statuses <ArrowRight size={18} aria-hidden="true" /></button> : emptyStatusFilter ? <button type="button" className="ww-studio-primary" onClick={showAllStoryStatuses}>Show all stories <ArrowRight size={18} /></button> : storySearchQuery ? <div className="flex flex-wrap justify-center gap-2"><button type="button" className="ww-studio-primary" onClick={() => {
+            }} placeholder="Search your stories" aria-label="Search your stories" />{search.length > 0 && <button type="button" aria-label="Clear story search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetStorySearchComposition(); setSearch(''); storySearchInput.current?.focus(); }}>Clear</button>}</div></div><p role="status" className="mb-4 text-sm text-[var(--studio-muted)] empty:mb-0">{storySearchQuery ? visibleBooks.length > 0 ? `${visibleBooks.length.toLocaleString()} matching ${visibleBooks.length === 1 ? 'story' : 'stories'}` : 'No matching stories.' : ''}</p><div id="studio-stories-panel" role="tabpanel" aria-labelledby={`studio-story-status-${filter}`} tabIndex={visibleBooks.length ? undefined : 0} className="ww-studio-stories is-story-library rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{visibleBooks.length ? visibleBooks.map(renderStory) : <div className="ww-studio-empty"><NotebookPen size={32} /><h3>{storySearchQuery ? 'No matching stories.' : emptyStatusFilter ? (filter === 'published' ? 'No published stories yet.' : filter === 'unknown' ? 'No stories with unavailable status.' : 'No private drafts yet.') : 'A blank page is a beginning.'}</h3><p>{matchesUnderOtherStatus > 0 ? `${matchesUnderOtherStatus.toLocaleString()} matching ${matchesUnderOtherStatus === 1 ? 'story is' : 'stories are'} outside this status filter.` : storySearchQuery ? 'Try another title or change the status filter.' : emptyStatusFilter ? 'Your other stories are still in Studio.' : 'Your stories stay private until you choose to publish.'}</p>{matchesUnderOtherStatus > 0 ? <button type="button" className="ww-studio-primary" onClick={showAllStoryStatuses}>Search all story statuses <ArrowRight size={18} aria-hidden="true" /></button> : emptyStatusFilter ? <button type="button" className="ww-studio-primary" onClick={showAllStoryStatuses}>Show all stories <ArrowRight size={18} /></button> : storySearchQuery ? <div className="flex flex-wrap justify-center gap-2"><button type="button" className="ww-studio-primary" onClick={() => {
                     storySearchInput.current?.focus(); storySearchInput.current?.select();
                 }}>Edit search</button><button type="button" className="ww-studio-text-link min-h-11" onClick={() => { resetStorySearchComposition(); setSearch(''); storySearchInput.current?.focus(); }}>Clear search</button></div> : <a className="ww-studio-primary" href="/write/book/create">Create a story <Plus size={18} /></a>}</div>}</div></section>}
 
