@@ -2555,10 +2555,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {chapterContent.access !== 'AUTH_REQUIRED' ? <nav className={`reader-dock ${isToolbarVisible ? 'reader-dock-visible' : 'reader-dock-hidden'}`} aria-label="Reader controls">
                 <button ref={dockContentsRef} aria-label="Open contents" aria-haspopup="dialog" aria-expanded={isTocVisible} aria-controls={contentsPresent ? "reader-chapter-contents-dialog" : undefined} onClick={openContents} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
-                <button aria-label={previousDockLabel} data-chapter-destination onClick={event => goToChapter(previousReleasedIndex, event.detail === 0)} disabled={previousReleasedIndex < 0} data-label={previousDockLabel}><ChevronLeftIcon className="w-5 h-5" /></button>
+                {previousReleasedIndex >= 0 ? <a href={readerChapterPath(book.id, book.chapters[previousReleasedIndex].id)}
+                    aria-label={previousDockLabel} data-chapter-destination data-label={previousDockLabel} onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        goToChapter(previousReleasedIndex, event.detail === 0);
+                    }}><ChevronLeftIcon className="w-5 h-5" aria-hidden="true" /></a>
+                    : <button aria-label={previousDockLabel} data-chapter-destination data-label={previousDockLabel} type="button" disabled><ChevronLeftIcon className="w-5 h-5" /></button>}
                 {isPreview ? <span className="reader-dock-progress" aria-label={`Preview of chapter ${dockChapterPosition} of ${dockChapterTotal}`} role="img"><strong className="col-span-3">Preview</strong></span>
                     : <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPosition} of ${dockChapterTotal}; ${displayScrollPercent} read in this chapter`}><strong>{dockChapterPosition}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotal}</small></span>}
-                <button aria-label={nextDockLabel} data-chapter-destination onClick={event => goToChapter(nextReleasedIndex, event.detail === 0)} disabled={nextReleasedIndex < 0} data-label={nextDockLabel}><ChevronRightIcon className="w-5 h-5" /></button>
+                {nextReleasedIndex >= 0 ? <a href={readerChapterPath(book.id, book.chapters[nextReleasedIndex].id)}
+                    aria-label={nextDockLabel} data-chapter-destination data-label={nextDockLabel} onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        goToChapter(nextReleasedIndex, event.detail === 0);
+                    }}><ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
+                    : <button aria-label={nextDockLabel} data-chapter-destination data-label={nextDockLabel} type="button" disabled><ChevronRightIcon className="w-5 h-5" /></button>}
                 <span className="reader-dock-divider" />
                 <button aria-label="Open reading appearance settings" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined} onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
                 <button aria-label="Open chapter discussion" onClick={() => openCommentDrawer(null)} disabled={chapterContent.access !== 'FULL'} data-label="Discuss"><ChatBubbleLeftIcon className="w-5 h-5" /></button>
