@@ -1161,7 +1161,12 @@ export async function deleteChapter(bookId: string, chapterId: string): Promise<
         method: 'DELETE',
         headers: getHeaders()
     });
-    return mapBackendUserToFrontend(await handleResponse(response));
+    const data = await handleResponse(response);
+    const book = Array.isArray(data?.writtenBooks) ? data.writtenBooks.find((item: { id?: string } | null) => item?.id === bookId) : null;
+    if (!Array.isArray(book?.chapters) || book.chapters.some((item: { id?: string } | null) => typeof item?.id !== 'string' || item.id === chapterId)) {
+        throw new Error('WordWeft didn’t confirm the chapter was deleted. It may still be in this story. Check before trying again.');
+    }
+    return mapBackendUserToFrontend(data);
 }
 
 export async function getBookReviews(bookId: string): Promise<Review[]> {
