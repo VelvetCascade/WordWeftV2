@@ -423,7 +423,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 <nav id="reading-growth-shortcuts" tabIndex={-1} className="wv-growth-nav scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 ref={challengeHeading} id="challenges-title" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
-                    {currentUser && !loadingChallenges && !challengeError && challengeIncomplete && <p role="status" className="wv-hint">Some reading challenges couldn’t load.</p>}
+                    {currentUser && !loadingChallenges && !challengeError && challengeIncomplete && <div className="wv-hint">
+                        <p role="status">Some reading challenges couldn’t load.</p>
+                        <button type="button" className="wv-button wv-button-plain" data-challenge-recovery-target onClick={click => {
+                            keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
+                            if (keyboardChallengeRetry.current) challengeHeading.current?.focus({ preventScroll: true });
+                            setChallengeReload(value => value + 1);
+                        }}>Retry missing challenges</button>
+                    </div>}
                     {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track chapter, reading-time and story-completion challenges automatically.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p>Reading challenges could not be loaded.</p><button type="button" className="wv-button" data-challenge-recovery-target onClick={click => {
                         keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardChallengeRetry.current) challengeHeading.current?.focus({ preventScroll: true });
@@ -436,11 +443,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             && challenge.progress < challenge.target ? (challenge.progress / challenge.target) * 100 : reportedPercent;
                         const joinErrorId = `challenge-join-error-${encodeURIComponent(challenge.id)}`;
                         const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && (!challenge.completed || percent === 100);
-                        return <article key={challenge.id} className="wv-challenge-card">
+                        return <article key={challenge.id} className="wv-challenge-card" aria-labelledby={`challenge-title-${encodeURIComponent(challenge.id)}`}>
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
-                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
+                        }}><Check size={14} /> {challenge.completed ? 'Completed' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto">{challenge.description}</p>}
                         {challenge.metric === 'minutes' && <div className="mt-2 text-xs leading-relaxed text-[var(--support-ink)]">{estimatedMinutesGuidance}</div>}
                         <div className="wv-challenge-progress">
                             <div><span>{challengeProgressLabel(challenge)}</span>{tracked && hasPercent && <span>{percent > 99 && percent < 100 ? `More than ${(99).toLocaleString()}%` : `${percent.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`}</span>}</div>
@@ -480,7 +487,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const earlierSubmitted = currentUser && (timing === 'ended' || (open && (eligible.length > 0 || receipt)))
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = event.timing === 'upcoming' && Date.parse(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
-                        return <article key={event.id} className="wv-event-card"><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{event.genre}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
+                        return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{event.genre}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
                         }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{event.title}</h3>{event.prompt && <blockquote dir="auto">“{event.prompt}”</blockquote>}<p dir="auto">{event.description}</p></header>
