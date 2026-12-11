@@ -96,9 +96,11 @@ const MAX_READER_THREAD_INDENT = 3;
 const readerCommentTimestamp = (value: unknown) =>
     typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
 
-function readerCommentDate(value: unknown): string {
+function ReaderCommentDate({ value, className }: { value: unknown; className: string }) {
     const timestamp = readerCommentTimestamp(value);
-    return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'Date unavailable';
+    if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
+    const date = new Date(timestamp);
+    return <time className={className} dateTime={date.toISOString()}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</time>;
 }
 
 
@@ -192,7 +194,7 @@ const CommentItem: React.FC<{
                                 href={identity.href}
                             ><span className="block [overflow-wrap:anywhere]">{identity.name}</span></a>
                                 : <span className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{identity.name}</span>}
-                            <span className="shrink-0 whitespace-nowrap text-[10px] text-gray-400">{readerCommentDate(comment.createdAt)}</span>
+                            <ReaderCommentDate className="shrink-0 whitespace-nowrap text-[10px] text-gray-400" value={comment.createdAt} />
                         </div>
                         {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to {parentName}</p>}
                         <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words text-start [unicode-bidi:plaintext]">{comment.content}</p>
@@ -203,6 +205,9 @@ const CommentItem: React.FC<{
                     {(!viewerId || (comment.userId !== viewerId && comment.user?.id !== viewerId)) && <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>}
                     <button
                         ref={replyTriggerRef}
+                        aria-describedby={`reader-reply-context-${encodeURIComponent(comment.id)}`}
+                        aria-expanded={onSignInToReply ? undefined : isReplying}
+                        aria-controls={!onSignInToReply && isReplying ? `reader-reply-form-${encodeURIComponent(comment.id)}` : undefined}
                         aria-disabled={isSubmitting || undefined}
                         onClick={onSignInToReply ? () => onSignInToReply(comment.id) : () => {
                             if (isSubmitting) return;
@@ -215,9 +220,10 @@ const CommentItem: React.FC<{
                     </button>
                 </div>
 
+                <span id={`reader-reply-context-${encodeURIComponent(comment.id)}`} className="sr-only">Reply to <bdi dir="auto">{identity.name}</bdi></span>
                 {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">{isReplying && replyContent ? 'An earlier reply was posted. Your new draft is still here.' : 'Reply posted.'}</p>}
                 {isReplying && !onSignInToReply && (
-                    <form onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
+                    <form id={`reader-reply-form-${encodeURIComponent(comment.id)}`} onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
                         {replyError && <p role="alert" className="reader-thread-error">{replyError}</p>}
                         <label className="sr-only" htmlFor={`reply-${comment.id}`}>Reply to {identity.name}</label>
                         <textarea
@@ -2397,7 +2403,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                 <h4 className="reader-discussion-author min-w-0 [overflow-wrap:anywhere] font-sans font-bold">
                                                     {identity.href ? <a href={identity.href} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{identity.name}</a> : identity.name}
                                                 </h4>
-                                                <span className="reader-discussion-date shrink-0 text-xs">{readerCommentDate(comment.createdAt)}</span>
+                                                <ReaderCommentDate className="reader-discussion-date shrink-0 text-xs" value={comment.createdAt} />
                                             </div>
 
                                             {comment.paragraphIndex !== null && (
@@ -2429,7 +2435,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                             {comments.filter(r => r.parentId === comment.id).length > 0 && (
                                                 <div className="reader-discussion-replies mt-3 text-xs font-semibold flex items-center gap-1">
                                                     <ArrowUturnLeftIcon className="w-3 h-3" />
-                                                    {comments.filter(r => r.parentId === comment.id).length} {comments.filter(r => r.parentId === comment.id).length === 1 ? 'Reply' : 'Replies'}
+                                                    {comments.filter(r => r.parentId === comment.id).length.toLocaleString()} {comments.filter(r => r.parentId === comment.id).length === 1 ? 'Reply' : 'Replies'}
                                                 </div>
                                             )}
 
