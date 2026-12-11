@@ -1,4 +1,4 @@
-import { profileSocialLink } from '../utils/profilePresentation';
+import { profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
@@ -99,6 +99,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [bio, setBio] = useState(draft?.bio ?? user.bio ?? '');
   const [location, setLocation] = useState(draft?.location ?? user.location ?? '');
   const [website, setWebsite] = useState(draft?.website ?? user.website ?? '');
+  const websiteField = useRef<HTMLInputElement>(null);
+  const websiteInvalid = Boolean(website.trim() && !profileWebsiteLink(website));
   const [dateOfBirth, setDateOfBirth] = useState(draft?.dateOfBirth ?? user.dateOfBirth ?? '');
   const [birthDateError, setBirthDateError] = useState(false);
   const birthDateInput = useRef<HTMLInputElement>(null);
@@ -328,6 +330,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       return;
     }
 
+    if (section === 'profile' && websiteInvalid) {
+      websiteField.current?.focus();
+      return;
+    }
     if (section === 'profile' && (twErr || igErr || thErr)) {
       const errors = { twitter: twErr, instagram: igErr, threads: thErr };
       setSocialErrors(errors);
@@ -578,13 +584,19 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   Website
                 </label>
                 <input
-                  type="url"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
                   id="website"
+                  ref={websiteField}
+                  aria-invalid={websiteInvalid || undefined}
+                  aria-describedby={websiteInvalid ? 'ww-settings-website-error' : undefined}
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
                   placeholder="https://yoursite.com"
                   className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                 />
+                {websiteInvalid && <p id="ww-settings-website-error" className="mt-1 text-xs text-danger">Enter a website address like example.com or https://example.com.</p>}
               </div>
             </div>
 
