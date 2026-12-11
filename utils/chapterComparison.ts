@@ -38,12 +38,17 @@ function textOf(node: DOMNode): string {
     if ('data-footnote' in node.attribs) return `[Footnote: ${node.attribs['data-footnote']}]`;
     return node.children.map(textOf).join('');
 }
+const comparisonGraphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+function graphemes(value: string): string[] {
+    return comparisonGraphemes ? Array.from(comparisonGraphemes.segment(value), part => part.segment) : Array.from(value);
+}
+
 function descriptions(node: DOMNode, labels = new Set<string>()): string[] {
     if (!('name' in node) || !('children' in node)) return [...labels];
     const name = aliases[node.name] || node.name;
     const emphasis = ({ strong: 'Bold', em: 'Italic', u: 'Underline', s: 'Strikethrough' } as Record<string, string>)[name];
     if (emphasis) {
-        const words = Array.from(textOf(node).replace(/\s+/gu, ' ').trim());
+        const words = graphemes(textOf(node).replace(/\s+/gu, ' ').trim());
         const snippet = words.slice(0, 55).join('').trimEnd();
         labels.add(snippet ? `${emphasis}: “${snippet}${words.length > 55 ? '…' : ''}”` : emphasis);
     }
@@ -134,7 +139,17 @@ export function chapterDiff(before: string, after: string): { rows: DiffRow[]; a
 }
 
 export function changedWords(before: string, after: string): { before: WordChange[]; after: WordChange[] } {
-    const tokens = (text: string) => text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) || [];
+    const tokens = (text: string) => {
+        const result: string[] = [];
+        let previousKind: 'space' | 'word' | 'symbol' | undefined;
+        for (const unit of graphemes(text)) {
+            const kind = /^\s+$/u.test(unit) ? 'space' : /^[\p{L}\p{N}\p{M}_]+$/u.test(unit) ? 'word' : 'symbol';
+            if (kind !== 'symbol' && kind === previousKind) result[result.length - 1] += unit;
+            else result.push(unit);
+            previousKind = kind;
+        }
+        return result;
+    };
     const result = compare(tokens(before), tokens(after), value => value);
     return { before: result.operations.filter(op => op.kind !== 'add').map(op => ({ text: op.value, changed: op.kind === 'delete' })),
         after: result.operations.filter(op => op.kind !== 'delete').map(op => ({ text: op.value, changed: op.kind === 'add' })) };
@@ -153,7 +168,7 @@ export function diffGroups(rows: DiffRow[], context = 2): DiffGroup[] {
 }
 
 export function chapterMetadataChanges(before: ChapterSnapshot, after: ChapterSnapshot) {
-    const warnings = (values?: readonly string[]) => [...new Set(values || [])].sort().map(value => value.replaceAll('_', ' ').toLowerCase()).join(', ') || 'None';
+    const warnings = (values?: readonly string[]) => [...new Set((values || []).map(value => value.trim()).filter(Boolean))].sort().map(value => value.replaceAll('_', ' ').toLowerCase()).join(', ') || 'None';
     return [
         { label: 'Title', before: before.title || 'Untitled chapter', after: after.title || 'Untitled chapter' },
         { label: 'Content warnings', before: warnings(before.contentWarnings), after: warnings(after.contentWarnings) },
