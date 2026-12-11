@@ -370,6 +370,18 @@ export async function updateUserProfile(userId: string, updatedData: Partial<Use
             ? 'WordWeft didn’t confirm the visibility change. Your reading statistics may still be private.'
             : 'WordWeft didn’t confirm the visibility change. Your reading statistics may still be visible on your public profile.');
     }
+    if (Array.isArray(updatedData.favoriteGenres)) {
+        const genreKeys = (value: unknown): string[] | null =>
+            Array.isArray(value) && value.every(genre => typeof genre === 'string' && genre.trim())
+                ? [...new Set(value.map(genre => genre.trim().normalize('NFC').toLowerCase()))].sort()
+                : null;
+        const confirmed = genreKeys(profile?.favoriteGenres);
+        const requested = genreKeys(updatedData.favoriteGenres);
+        if (!confirmed || !requested || confirmed.length !== requested.length
+            || confirmed.some((genre, index) => genre !== requested[index])) {
+            throw new Error('WordWeft didn’t confirm your favorite genres. Your choices are still here.');
+        }
+    }
     return updated;
 }
 
