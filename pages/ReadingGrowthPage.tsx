@@ -3,7 +3,7 @@ import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, Send, Target } f
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
 import { Footer } from '../components/Footer';
-import { plainText } from '../seo/metadata.mjs';
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/support-v2.css';
@@ -22,7 +22,8 @@ const normalizeChallengeCount = (value: unknown): number | null => {
 const challengePercentFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
 const challengePercentLabel = (percent: number) => percent > 0 && percent < 0.01 ? `Less than ${challengePercentFormat.format(0.0001)}`
     : percent > 99 && percent < 100 ? `More than ${challengePercentFormat.format(0.99)}` : challengePercentFormat.format(percent / 100);
-const hasJoinedChallenge = (challenge: ReadingChallenge) => challenge.joined === true || challenge.completed === true;
+const confirmedChallengeMembership = (value: unknown) => value === true || value === 'true';
+const hasJoinedChallenge = (challenge: ReadingChallenge) => confirmedChallengeMembership(challenge.joined) || challenge.completed === true;
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
     const unit = challenge.metric === 'minutes' ? 'estimated reading minute'
         : challenge.metric === 'chapters' ? 'chapter' : challenge.metric === 'books' ? 'book' : null;
@@ -39,6 +40,7 @@ type DisplayEventTiming = GenreEvent['timing'] | 'unknown';
 const parseEventTime = (value: unknown, allowDateOnly = false): number => {
     if (typeof value !== 'string' || !value.trim()) return NaN;
     const text = value.trim();
+    if (/^\d+$/u.test(text)) return NaN;
     if (!allowDateOnly && /^\d{4}-\d{2}-\d{2}$/u.test(text)) return NaN;
     const calendarDay = text.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
     if (calendarDay) {
@@ -76,10 +78,10 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
     })}</time></>;
 };
 
-const readEventPrompt = (value: unknown) => {
+const readEventProse = (value: unknown) => {
     if (typeof value !== 'string') return '';
     const prompt = value.trim();
-    return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(prompt) ? plainText(prompt) : prompt;
+    return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(prompt) ? manuscriptPlainText(prompt) : prompt;
 };
 
 const hasEventStoryId = (story: GenreEvent['stories'][number]) =>
@@ -474,17 +476,21 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         setJoinErrors(previous => ({ ...previous, [challengeId]: '' }));
         try {
             const updated = await api.joinReadingChallenge(challengeId);
-            if (updated?.id !== challengeId || updated.joined !== true) {
+            if (updated?.id !== challengeId || !confirmedChallengeMembership(updated.joined)) {
                 if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
                 setJoinErrors(previous => ({ ...previous, [challengeId]: 'WordWeft couldn’t confirm you joined. You can try again.' }));
                 return;
             }
+            const confirmedProgress = normalizeChallengeCount(updated.progress);
+            const confirmedTarget = normalizeChallengeCount(updated.target);
             setChallenges(previous => previous.map(item => item.id === updated.id ? {
                 ...updated,
+                joined: true,
                 title: typeof updated.title === 'string' && updated.title.trim() ? updated.title : item.title,
                 description: typeof updated.description === 'string' ? updated.description : item.description,
                 metric: updated.metric === 'minutes' || updated.metric === 'chapters' || updated.metric === 'books' ? updated.metric : item.metric,
-                target: isChallengeCount(updated.target) && updated.target > 0 ? updated.target : item.target,
+                progress: confirmedProgress ?? item.progress,
+                target: confirmedTarget !== null && confirmedTarget > 0 ? confirmedTarget : item.target,
             } : item));
         } catch {
             if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
@@ -606,7 +612,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const alreadySubmitted = [...new Map(writtenBooks.filter(book => book.publicationStatus === 'published' && submittedIds.has(book.id)).map(book => [book.id, book])).values()];
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
-                        const prompt = readEventPrompt(event.prompt);
+                        const prompt = readEventProse(event.prompt);
+                        const description = readEventProse(event.description);
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
                         const earlierSubmitted = currentUser && (!open || eligible.length > 0 || receipt)
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
@@ -614,7 +621,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
-                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{prompt && <blockquote dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">“{prompt}”</blockquote>}{typeof event.description === "string" && event.description.trim() && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{event.description}</p>}</header>
+                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{prompt && <blockquote dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">“{prompt}”</blockquote>}{description && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{description}</p>}</header>
                             {!stories && <div className="wv-hint">
                                 <p role="status" id={`event-story-list-status-${eventControlId}`}>{storyRefreshStatus[event.id] === 'checking' ? 'Loading this event’s stories…' 
                                     : storyRefreshStatus[event.id] === 'failed' ? 'WordWeft still couldn’t load the stories for this event. Try again.'
