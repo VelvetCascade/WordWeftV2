@@ -28,7 +28,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             </h2>
             <p>
                 {locked
-                    ? `Continue ${bookTitle} by signing in. Your place in the story will be kept for you.`
+                    ? <>Continue <bdi dir="auto" className="[overflow-wrap:anywhere]">{bookTitle}</bdi> by signing in. Your place in the story will be kept for you.</>
                     : 'Sign in to finish this chapter and continue through the story. Your place will be kept for you.'}
             </p>
             <p>A free account lets you finish the chapter, save your place and follow the writer. We’ll return you to this story after sign-in.</p>
