@@ -434,9 +434,9 @@ const CommentDrawer: React.FC<{
                 <div className="p-4 border-b border-gray-200 dark:border-dark-border flex justify-between items-center gap-3 bg-gray-50 dark:bg-dark-surface-alt">
                     <div className="min-w-0">
                         <h3 id="reader-thread-title" className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich">
-                            {paragraphIndex !== null ? `Passage ${paragraphIndex + 1}` : 'Chapter discussion'}
+                            {paragraphIndex !== null ? `Passage ${(paragraphIndex + 1).toLocaleString()}` : 'Chapter discussion'}
                         </h3>
-                        <p id="reader-thread-chapter" className="break-words text-xs">{chapterTitle}</p>
+                        <p id="reader-thread-chapter" dir="auto" className="[overflow-wrap:anywhere] text-xs">{chapterTitle}</p>
                     </div>
                     <button ref={discussionCloseButton} className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
@@ -449,7 +449,7 @@ const CommentDrawer: React.FC<{
                         </div>
                     )}
 
-                    {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" data-discussion-retry onClick={retryComments}>Retry comments</button></div>}
+                    {commentsError && <div role="alert" className="reader-thread-error"><span id="reader-drawer-comment-error">{commentsError}</span><button type="button" data-discussion-retry aria-describedby="reader-drawer-comment-error" onClick={retryComments}>Retry comments</button></div>}
                     {missingLinkedComment && <p ref={missingLinkedCommentRef} tabIndex={-1} role="status" className="reader-thread-error">This linked comment isn’t available. You can still read the chapter discussion.</p>}
                     {commentsLoading && <p role="status">Loading comments…</p>}
                     {topLevelComments.length === 0 && !commentsError && !commentsLoading ? (
@@ -471,7 +471,7 @@ const CommentDrawer: React.FC<{
                                 <button type="button" className="reader-return-passage" onClick={() => {
                                     const index = c.paragraphIndex!;
                                     if (!onReturnToPassage(index)) setMissingPassageCommentId(c.id);
-                                }}>Return to passage {c.paragraphIndex + 1}</button>
+                                }}>Return to passage {(c.paragraphIndex + 1).toLocaleString()}</button>
                                 {missingPassageCommentId === c.id && <p role="alert" className="reader-thread-error">This passage is no longer available. You can still read its discussion.</p>}
                             </>}
                             <CommentItem
@@ -2366,12 +2366,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         onClick={() => openCommentDrawer(null, 'chapter')}
                         className="bg-accent text-white font-sans font-semibold px-4 py-2 rounded-lg hover:bg-primary transition-colors text-sm"
                     >
-                        Add General Comment
+                        {currentUser ? 'Add General Comment' : 'Sign in to comment'}
                     </button>
                 </div>
 
                 <div ref={inlineDiscussionResults} tabIndex={-1} className="space-y-6">
-                    {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button ref={inlineDiscussionRetry} type="button" onClick={retryInlineDiscussion}>Retry comments</button></div>}
+                    {commentsError && <div role="alert" className="reader-thread-error"><span id="reader-inline-comment-error">{commentsError}</span><button ref={inlineDiscussionRetry} type="button" aria-describedby="reader-inline-comment-error" onClick={retryInlineDiscussion}>Retry comments</button></div>}
                     {discussionLoading && <p role="status">Loading comments…</p>}
                     {comments.filter(c => !c.parentId).length === 0 && !commentsError && !discussionLoading ? (
                         <p className="text-center text-gray-500 py-8">No discussions yet.</p>
@@ -2414,7 +2414,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                     className="reader-passage-context w-full text-left mt-2 mb-3 border-l-4 p-3 rounded-r-lg transition-colors group"
                                                 >
                                                     <p className="reader-passage-context-label text-xs font-bold uppercase mb-1 flex items-center gap-2">
-                                                        In response to paragraph #{comment.paragraphIndex + 1}
+                                                        In response to paragraph #{(comment.paragraphIndex + 1).toLocaleString()}
                                                         <span className="opacity-0 group-hover:opacity-100 transition-opacity text-accent">Jump to paragraph ↗</span>
                                                     </p>
                                                 </button>
