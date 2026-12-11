@@ -59,6 +59,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   useEffect(() => { setRevealedWarningKey(saved => saved === warningKey ? saved : null); }, [warningKey]);
   useEffect(() => { const controller = new AbortController(); setLoading(true); setPost(null); setPostDeleted(false); setError(''); setRevealedWarningKey(null); api.getPost(postId, controller.signal).then(setPost).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [postId, currentUser?.id, retry]);
   const back = getReturnNavigation('/community', 'Back to community');
+  const circleRules = Array.isArray(post?.circle.rules) ? post.circle.rules.filter(rule => typeof rule === 'string' && rule.trim()) : [];
   return <CommunitySession user={currentUser} onSignIn={onSignIn}>
     <div ref={detail} className="community-post-page">
       <a href={back.href} className="community-back focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
@@ -79,8 +80,8 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         })} onDelete={() => { setPost(null); setPostDeleted(true); }} onWarningRevealChange={revealed => setRevealedWarningKey(revealed ? warningKey : null)} />
           {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
         </main>
-        <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2>{post.circle.name}</h2><p>{post.circle.description}</p><a className="community-button" href={`#/community/circle/${encodeURIComponent(post.circle.slug)}`}>Explore circle</a>
-          {post.circle.rules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2><ol>{post.circle.rules.map((rule, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span><p>{rule}</p></li>)}</ol></section>}
+        <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{post.circle.name}</h2><p dir="auto" className="[unicode-bidi:plaintext]">{post.circle.description}</p><a className="community-button" href={`/community/circle/${encodeURIComponent(post.circle.slug)}`}>Explore circle</a>
+          {circleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2><ol>{circleRules.map((rule, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span><p>{rule}</p></li>)}</ol></section>}
         </aside>
       </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted." headingRef={deletedReceiptHeading}>
         This post is no longer visible in the community. <a className="community-button" href="/community">Browse discussions</a>
