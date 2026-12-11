@@ -12,6 +12,7 @@ import { bookPath, chapterPath } from '../../seo/metadata.mjs';
 
 const isPollCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const pollPercentage = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 const pollCountLabel = (value: number) => `${value.toLocaleString()} ${value === 1 ? 'vote' : 'votes'}`;
 
 export const communityWarningKey = (warnings: unknown) => JSON.stringify([...new Set(communityVisibleWarnings(warnings))].sort());
@@ -21,11 +22,12 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const attachedChapterUnavailable = !!post.attachment?.chapterId
     && post.attachment.chapterIndex === null && post.attachment.chapterTitle === null;
   const attachedChapterIndex = post.attachment?.chapterIndex;
-  const attachedChapterLabel = post.attachment?.chapterTitle?.trim()
-    ? post.attachment.chapterTitle
+  const rawChapterTitle = post.attachment?.chapterTitle;
+  const attachedChapterLabel = typeof rawChapterTitle === 'string' && rawChapterTitle.trim()
+    ? rawChapterTitle
     : post.attachment?.chapterId && !attachedChapterUnavailable && typeof attachedChapterIndex === 'number'
       && Number.isSafeInteger(attachedChapterIndex) && attachedChapterIndex >= 0
-      ? `Chapter ${attachedChapterIndex + 1}` : null;
+      ? `Chapter ${(attachedChapterIndex + 1).toLocaleString()}` : null;
   const warningKey = communityWarningKey(post.contentWarnings);
   const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
   const revealed = revealedWarningKey === warningKey;
@@ -186,8 +188,13 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       dismissAction(); setReason('');
     } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
   };
-  const readablePollOptions = Array.isArray(post.pollOptions) ? post.pollOptions.filter(option =>
-    option && typeof option.id === 'string' && option.id.trim() && typeof option.text === 'string' && option.text.trim()) : [];
+  const seenPollOptions = new Set<string>();
+  const readablePollOptions = Array.isArray(post.pollOptions) ? post.pollOptions.filter(option => {
+    const id = typeof option?.id === 'string' ? option.id.trim() : '';
+    if (!id || seenPollOptions.has(id) || typeof option.text !== 'string' || !option.text.trim()) return false;
+    seenPollOptions.add(id);
+    return true;
+  }) : [];
   const incompletePollOptions = !Array.isArray(post.pollOptions) || readablePollOptions.length < post.pollOptions.length;
   const attachedBookId = typeof post.attachment?.bookId === 'string' && post.attachment.bookId.trim() ? post.attachment.bookId.trim() : null;
   const attachedChapterId = typeof post.attachment?.chapterId === 'string' && post.attachment.chapterId.trim() ? post.attachment.chapterId.trim() : null;
@@ -200,7 +207,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
   return <article className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>
     <header className="community-post-header"><CommunityAuthor author={post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
-      if (event.key !== 'Escape' || !menuOpen) return;
+      if (event.key !== 'Escape' || !menuOpen || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
       event.stopPropagation();
       setMenuOpen(false);
@@ -239,8 +246,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
           const percentage = optionCount !== null && total !== null && optionCount <= total
             ? (total ? optionCount / total * 100 : 0) : null;
           const rounded = percentage === null ? null : Math.round(percentage);
-          const percentageLabel = rounded === null ? null : rounded === 0 && option.voteCount > 0 ? `<${(1).toLocaleString()}%`
-            : rounded === 100 && option.voteCount < post.voteCount ? `>${(99).toLocaleString()}%` : `${rounded.toLocaleString()}%`;
+          const percentageLabel = rounded === null ? null : rounded === 0 && option.voteCount > 0 ? `<${pollPercentage.format(0.01)}`
+            : rounded === 100 && option.voteCount < post.voteCount ? `>${pollPercentage.format(0.99)}` : pollPercentage.format(rounded / 100);
           return showResults ? <div key={option.id} className={`community-poll-result ${post.votedOptionId === option.id ? 'selected' : ''}`}>
             {percentage !== null && <span className="community-poll-bar" style={{ width: `${percentage}%` }} />}
             <span className="flex-wrap"><bdi dir="auto">{option.text}</bdi>{post.votedOptionId === option.id && <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold"><Check size={14} aria-hidden="true" /> Your vote</span>}</span>
