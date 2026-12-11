@@ -12,15 +12,26 @@ interface BookCardProps {
   coverTabStop?: boolean;
 }
 
-export const hasConflictingStoryRating = (book: Pick<Book, 'rating' | 'reviewsCount'>) =>
-  book.reviewsCount === 0 && Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5;
+function readCardNumber(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || !/^\d+(?:\.\d+)?$/.test(value.trim())) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+export const hasConflictingStoryRating = (book: Pick<Book, 'rating' | 'reviewsCount'>) => {
+  const score = readCardNumber(book.rating);
+  return readCardNumber(book.reviewsCount) === 0 && score !== null && score >= 1 && score <= 5;
+};
 
 export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rating' | 'reviewsCount'>; grid?: boolean }) {
-  const hasScore = Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && book.reviewsCount !== 0;
-  if (book.reviewsCount !== 0 && !hasScore) return null;
+  const score = readCardNumber(book.rating);
+  const isUnrated = readCardNumber(book.reviewsCount) === 0;
+  const hasScore = score !== null && score >= 1 && score <= 5 && !isUnrated;
+  if (!isUnrated && !hasScore) return null;
   return <>
     <span className={grid ? 'ww-book-rating' : undefined} title={hasScore ? 'Rating' : undefined}>
-      {hasScore ? <><StarIcon className={grid ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" /><span className="sr-only">Rated </span>{book.rating.toLocaleString()}<span className="sr-only"> out of {(5).toLocaleString()}</span></> : hasConflictingStoryRating(book) ? 'Rating unavailable' : 'No ratings yet'}
+      {hasScore ? <><StarIcon className={grid ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" /><span className="sr-only">Rated </span>{score.toLocaleString()}<span className="sr-only"> out of {(5).toLocaleString()}</span></> : hasConflictingStoryRating(book) ? 'Rating unavailable' : 'No ratings yet'}
     </span>
     {grid && <span className="ww-book-meta-dot" aria-hidden="true" />}
   </>;
@@ -28,16 +39,30 @@ export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rati
 
 export function StoryCardAuthor({ author, prefix = false, linkClassName }: { author?: Book['author'] | null; prefix?: boolean; linkClassName?: string }) {
   const name = typeof author?.name === "string" ? author.name.trim() : "";
+  const id = typeof author?.id === "string" ? author.id.trim() : "";
   if (!name) return <>Author unavailable</>;
-  return <>{prefix && 'by '}{author?.id
-    ? <a href={`/author/${encodeURIComponent(author.id)}`} className={linkClassName}><bdi>{name}</bdi></a>
+  return <>{prefix && 'by '}{id
+    ? <a href={`/author/${encodeURIComponent(id)}`} className={linkClassName}><bdi>{name}</bdi></a>
     : <bdi>{name}</bdi>}</>;
 }
 
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true }) => {
-  const title = publicBookTitle(book);
+  const rawTitle = publicBookTitle(book);
+  const title = rawTitle.replace(/&(amp|quot|apos|lt|gt|nbsp|#(?:[0-9]+|x[0-9a-f]+));/gi, (entity, code: string) => {
+    const entities: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' };
+    const key = code.toLowerCase();
+    if (key[0] !== '#') return entities[key] ?? entity;
+    const point = key[1] === 'x' ? Number.parseInt(key.slice(2), 16) : Number(key.slice(1));
+    return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : entity;
+  });
   const primaryGenre = book.genres?.[0];
-  const viewsKnown = Number.isSafeInteger(book.viewCount) && book.viewCount >= 0;
+  const views = readCardNumber(book.viewCount);
+  const viewsKnown = views !== null && Number.isSafeInteger(views) && views >= 0;
+  const statusKey = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
+  const status = statusKey === 'ongoing' ? 'Ongoing'
+    : statusKey === 'hiatus' ? 'Hiatus'
+    : statusKey === 'completed' ? 'Completed'
+    : 'Story status unavailable';
   const titleId = React.useId();
 
   return (
@@ -69,8 +94,8 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
         <p><StoryCardAuthor author={book.author} /></p>
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
-          <span title="Views"><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" /> {viewsKnown ? <>{book.viewCount.toLocaleString()}<span className="sr-only"> {book.viewCount === 1 ? "view" : "views"}</span></> : "Views unavailable"}</span>
-          <span className="ww-book-status">{book.readingStatus}</span>
+          <span title="Views"><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" /> {viewsKnown ? <>{views.toLocaleString()}<span className="sr-only"> {views === 1 ? "view" : "views"}</span></> : "Views unavailable"}</span>
+          <span className="ww-book-status">{status}</span>
         </div>
       </div>
     </article>
