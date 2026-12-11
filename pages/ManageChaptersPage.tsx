@@ -80,6 +80,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [category, setCategory] = useState(book.category || '');
     const customCategory = book.category && !BOOK_CATEGORIES.includes(book.category) ? book.category : null;
     const [readingStatus, setReadingStatus] = useState<StoryStatus>(book.readingStatus || 'Ongoing');
+    const readingStatusKnown = readingStatus === 'Ongoing' || readingStatus === 'Hiatus' || readingStatus === 'Completed';
     const rawDisclosure: unknown = book.isAIGenerated;
     const savedDisclosure = rawDisclosure === true || rawDisclosure === 'true';
     const [isAIGenerated, setIsAIGenerated] = useState(savedDisclosure);
@@ -138,7 +139,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         unlockDetails.current = null;
         unlock?.();
         onClose();
-        navigatePath('/edit-profile');
+        navigatePath('/edit-profile?section=preferences&focus=birthday');
     };
 
     useEffect(() => {
@@ -333,18 +334,19 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 ))}
                             </select>
                             {customCategory && <p id="story-details-custom-category" className="mt-1 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
-                                Saved custom category: {customCategory}
+                                Saved custom category: <bdi dir="auto">{customCategory}</bdi>
                             </p>}
                         </div>
                         <div>
                             <label htmlFor="story-details-status" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Story status</label>
                             <select id="story-details-status" aria-describedby="story-details-status-help" value={readingStatus} onChange={e => setReadingStatus(e.target.value as StoryStatus)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
+                                {!readingStatusKnown && <option value={readingStatus}>Current status unavailable</option>}
                                 <option value="Ongoing">Ongoing</option>
                                 <option value="Hiatus">On hiatus</option>
                                 <option value="Completed">Completed</option>
                             </select>
                             <p id="story-details-status-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                {readingStatus === 'Hiatus' ? 'Updates are paused.' : readingStatus === 'Completed' ? 'The story is finished.' : 'New chapters are expected.'} Readers can see this status. You can change it any time.
+                                {readingStatusKnown ? <>{readingStatus === 'Hiatus' ? 'Updates are paused.' : readingStatus === 'Completed' ? 'The story is finished.' : 'New chapters are expected.'} Readers can see this status. You can change it any time.</> : 'WordWeft couldn’t identify the saved status. Choose one if you want to update it.'}
                             </p>
                         </div>
                         <div>
@@ -403,7 +405,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                         setGenreAttempt(value => value + 1);
                                     }}>Retry loading genres</button>
                                 </div>}
-                                {genreStatus === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-text-body dark:text-dark-text-body py-2">No genres match your search.</p>}
+                                {genreStatus === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genre choices are available right now.'}</p>}
                             </div>
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
@@ -421,7 +423,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             )}
                             {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth && (
                                 <p className="text-xs text-red-600 dark:text-red-400 mt-1 font-semibold">
-                                    Date of birth is required before setting this rating. Add it in <a href="/edit-profile" className="underline" onClick={event => {
+                                    Date of birth is required before setting this rating. Add it in <a href="/edit-profile?section=preferences&focus=birthday" className="inline-flex min-h-11 items-center underline" onClick={event => {
                                         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                                         event.preventDefault();
                                         if (isSaving || isCoverUploading) return;
@@ -436,7 +438,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             </div>
                             <p id="story-details-warning-count" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{contentWarnings.length.toLocaleString()} {contentWarnings.length === 1 ? 'warning' : 'warnings'} selected.</p>
                             <label htmlFor="story-details-note" className="block text-sm font-bold mt-4 mb-1 dark:text-dark-text-body">Author’s content note</label>
-                            <textarea id="story-details-note" dir="auto" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-limit story-details-note-paste' : 'story-details-note-limit'} onChange={event => {
+                            <textarea id="story-details-note" dir="auto" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-audience story-details-note-limit story-details-note-paste' : 'story-details-note-audience story-details-note-limit'} onChange={event => {
                                 setCustomDisclaimer(event.target.value);
                                 setNotePasteWarning(false);
                             }} onPaste={event => {
@@ -447,6 +449,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 setNotePasteWarning(exceeds);
                                 if (exceeds) event.preventDefault();
                             }} maxLength={contentNoteLimit} rows={3} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" placeholder="Optional context for readers" />
+                            <p id="story-details-note-audience" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Readers can see this note with the story’s content guidance. Use it for context you want to share publicly.</p>
                             <p id="story-details-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
                             {notePasteWarning && <p id="story-details-note-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten what you copied or make room in the content note first.</p>}
                         </div>
