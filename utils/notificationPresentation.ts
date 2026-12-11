@@ -28,6 +28,9 @@ export function notificationTimestamp(value: unknown): number {
     return Date.parse(text);
 }
 
+export const notificationCalendarDay = (value: unknown) =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value.trim()) ? value.trim() : null;
+
 export function groupNotificationDays<T extends {createdAt: string}>(notifications: T[]): Array<{day: string; items: T[]}> {
     const groups = new Map<string, T[]>();
     const byDate = notifications
@@ -38,7 +41,7 @@ export function groupNotificationDays<T extends {createdAt: string}>(notificatio
             return b.timestamp - a.timestamp;
         });
     for (const { notification, timestamp } of byDate) {
-        const day = Number.isNaN(timestamp) ? 'Date unavailable' : new Date(timestamp).toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'});
+        const day = Number.isNaN(timestamp) ? 'Date unavailable' : new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', ...(notificationCalendarDay(notification.createdAt) ? { timeZone: 'UTC' } : {}) });
         groups.set(day, [...(groups.get(day) || []), notification]);
     }
     return [...groups].map(([day, items]) => ({day, items}));
