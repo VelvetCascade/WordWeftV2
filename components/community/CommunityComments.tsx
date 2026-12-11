@@ -94,7 +94,9 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
   const likeCountId = useId();
   const formattedLikes = Number.isSafeInteger(comment.likeCount) && comment.likeCount >= 0 ? comment.likeCount.toLocaleString() : null;
   const active = comment.status === 'ACTIVE';
-  const canReply = active && post.status === 'ACTIVE' && !post.locked;
+  const rawLock: unknown = post.locked;
+  const postLocked = rawLock === true || rawLock === 'true';
+  const canReply = active && post.status === 'ACTIVE' && !postLocked;
   const showContent = canShowCommunityContent(comment.status, comment.canModerate);
   const isOwnComment = !!user?.id && comment.author?.id === user.id;
   const replyAuthorName = typeof comment.author?.name === 'string' && comment.author.name.trim() ? comment.author.name.trim() : '';
@@ -150,6 +152,8 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
   </article>;
 };
 export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (delta: number) => void }> = ({ post, onCountChange }) => {
+  const rawLock: unknown = post.locked;
+  const postLocked = rawLock === true || rawLock === 'true';
   const [comments, setComments] = useState<CommunityComment[]>([]);
   const [postedComment, setPostedComment] = useState<{ id: string; viewerId?: string } | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -169,10 +173,11 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     setLoading(true); setError(''); setComments([]); setCursor(null); setMore(false); setIncompleteComments(false); setCommentPageNotice('');
     api.getComments(post.id, undefined, controller.signal).then(page => {
       if (controller.signal.aborted) return;
+      if (!Array.isArray(page?.items)) throw new Error('WordWeft couldn’t read the comments. Try loading them again.');
       const readable = page.items.filter(comment => readableComment(comment, post.id));
       setIncompleteComments(readable.length !== page.items.length);
       setComments(mergeById(readable, [...request.added.values()]));
-      setCursor(page.nextCursor);
+      setCursor(typeof page.nextCursor === 'string' && page.nextCursor.trim() ? page.nextCursor : null);
     }).catch(err => {
       if (!controller.signal.aborted) setError(communityError(err));
     }).finally(() => {
@@ -193,6 +198,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     try {
       const page = await api.getComments(post.id, cursor);
       if (current !== generation.current) return;
+      if (!Array.isArray(page?.items)) throw new Error('WordWeft couldn’t read the comments. Try loading them again.');
       const readable = page.items.filter(comment => readableComment(comment, post.id));
       if (readable.length !== page.items.length) setIncompleteComments(true);
       const newIds = readable.filter(comment => !known.has(comment.id)).map(comment => comment.id);
@@ -201,8 +207,8 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       }
       if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: newIds, failed: false };
       setComments(previous => mergeById(previous, readable));
-      setCursor(page.nextCursor);
-      if (!newIds.length && !page.nextCursor) setCommentPageNotice('No additional readable comments on the last page.');
+      setCursor(typeof page.nextCursor === 'string' && page.nextCursor.trim() ? page.nextCursor : null);
+      if (!newIds.length && !(typeof page.nextCursor === 'string' && page.nextCursor.trim())) setCommentPageNotice('No additional readable comments on the last page.');
       setError('');
     } catch (err) {
       if (current === generation.current) {
@@ -292,7 +298,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const replyTotalKnown = Number.isSafeInteger(post.commentCount) && post.commentCount >= shownActiveCount;
   const conversationCount = replyTotalKnown ? `${post.commentCount.toLocaleString()} ${post.commentCount === 1 ? 'comment' : 'comments'}`
     : shownActiveCount ? `${shownActiveCount.toLocaleString()} ${shownActiveCount === 1 ? 'comment' : 'comments'} shown · Total unavailable` : 'Comment count unavailable';
-  return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : post.locked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
+  return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : postLocked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={post.id} postId={post.id} onAdded={added} />}
     <p role="status" className={visibleReceipt ? 'community-muted mt-2' : 'sr-only'}>{visibleReceipt ? (visibleReceipt.parentCommentId ? 'Reply posted.' : 'Comment posted.') : ''}</p>
     {visibleReceipt && <a className="community-button min-h-11" href={`#comment-${encodeURIComponent(visibleReceipt.id)}`}>{visibleReceipt.parentCommentId ? "View your reply" : "View your comment"}</a>}
     {linkedComment && deferredLinkedComment === linkedComment.id && <div className="community-locked-note">
@@ -312,7 +318,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     {commentPageNotice && <p role="status" className="community-muted">{commentPageNotice}</p>}
     {incompleteComments && !loading && <p role="status" className="community-muted">Some comments couldn’t be shown.</p>}
     {!loading && !comments.length && !cursor && !error && !incompleteComments && (
-      post.status !== 'ACTIVE' || post.locked
+      post.status !== 'ACTIVE' || postLocked
         ? <p className="community-muted">No comments have been posted.</p>
         : <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>
     )}
