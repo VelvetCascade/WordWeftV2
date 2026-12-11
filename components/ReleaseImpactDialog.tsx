@@ -4,6 +4,7 @@ import * as api from '../api/client';
 import { useDialog } from '../hooks/useDialog';
 import { ReleaseChangesList } from './ReleaseChangesList';
 import { X } from 'lucide-react';
+import { releaseRatingLabel, releaseNotificationSummary } from '../utils/publishing';
 import '../styles/publishing-editor.css';
 
 export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePublishedUpdates = false, onClose, onBack, onPublished }: {
@@ -23,6 +24,7 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
     const reviewHeading = useRef<HTMLHeadingElement>(null);
     const refreshButton = useRef<HTMLButtonElement>(null);
     const returnToRefresh = useRef(false);
+    const expiredFromReview = useRef(false);
     const dialog = useDialog(true, onClose, !publishing);
     useEffect(() => {
         let active = true;
@@ -39,6 +41,11 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
             refreshButton.current?.focus();
         }
     }, [loading, impact]);
+    useLayoutEffect(() => {
+        if (loading || impact || !expiredFromReview.current) return;
+        expiredFromReview.current = false;
+        refreshButton.current?.focus({ preventScroll: true });
+    }, [loading, impact]);
     const refreshReview = (event: React.MouseEvent<HTMLButtonElement>) => {
         returnToRefresh.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (returnToRefresh.current) reviewHeading.current?.focus({ preventScroll: true });
@@ -53,6 +60,7 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
         catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not publish the release.'); setImpact(null); setApproved(false); setArtworkApproved(false); }
         finally { busy.current = false; setPublishing(false); }
     };
+    const noChanges = impact && !impact.storyBecomesPublic && impact.chapters.every(chapter => chapter.changeType === 'UNCHANGED');
     const lastChapter = impact?.chapters.at(-1);
     const includesPublishedEdits = impact?.chapters.some(chapter =>
         chapter.changeType === 'UPDATE' || (!chapter.changeType && chapter.status === 'published')
@@ -63,13 +71,14 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
             <div className="min-h-0 overflow-y-auto overscroll-contain">
                 {loading && <p role="status">Checking every affected chapter…</p>}
                 {error && <p role="alert">{error}</p>}
-                {impact && <><p>{impact.storyBecomesPublic ? 'This private story becomes public and can appear in discovery.' : 'The story stays public. Readers can open these released versions immediately.'}</p><p>Story rating after release: <strong>{impact.resultingAgeRating.replaceAll('_', ' ').toLowerCase()}</strong></p>
+                {impact && <><p>{impact.storyBecomesPublic ? 'This private story becomes public and can appear in discovery.' : 'The story stays public. Readers can open these released versions immediately.'}</p><p>Story rating after release: <strong>{releaseRatingLabel(impact.resultingAgeRating)}</strong></p>
                     {includePublishedUpdates && lastChapter && <p>This release includes {includesPublishedEdits ? 'saved updates to published chapters' : 'chapters'} through Chapter {lastChapter.number}. Later drafts and updates stay private.</p>}
-                    <ReleaseChangesList {...{ bookId, impact, includePublishedUpdates }} releaseChapterId={chapterId} disabled={publishing} onStale={message => { setError(message); setImpact(null); setApproved(false); setArtworkApproved(false); }} />
-                    <p>A new story or chapter release notifies followers. Updates to an already published chapter do not send another notification.</p>
+                    <ReleaseChangesList {...{ bookId, impact, includePublishedUpdates }} releaseChapterId={chapterId} disabled={publishing} onStale={message => { expiredFromReview.current = !!dialog.current?.contains(document.activeElement); setError(message); setImpact(null); setApproved(false); setArtworkApproved(false); }} />
+                    <p>{releaseNotificationSummary(impact)}</p>
                     <label className="ww-editor-artwork-check"><input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} disabled={publishing} />I approve every chapter, visibility change, rating and schedule change listed above.</label>
                     <label className="ww-editor-artwork-check"><input type="checkbox" checked={artworkApproved} onChange={event => setArtworkApproved(event.target.checked)} disabled={publishing} />Artwork in this story is mine or used with permission.</label></>}
-                <div className="ww-session-actions">{!impact && !loading && <button ref={refreshButton} onClick={refreshReview}>Refresh release review</button>}<button disabled={!impact || !approved || !artworkApproved || impact.chapters.some(chapter => !chapter.complete) || (!impact.storyBecomesPublic && impact.chapters.every(chapter => chapter.changeType === 'UNCHANGED')) || publishing} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish this release'}</button>{onBack && <button type="button" disabled={publishing} onClick={onBack}>Back to chapter selection</button>}<button disabled={publishing} onClick={onClose}>Keep drafts private</button></div>
+                {noChanges && <p role="status">No new chapters or saved edits are included in this release. Change the chapter selection or save an edit first.</p>}
+                <div className="ww-session-actions">{!impact && !loading && <button ref={refreshButton} onClick={refreshReview}>Refresh release review</button>}<button disabled={!impact || !approved || !artworkApproved || impact.chapters.some(chapter => !chapter.complete) || !!noChanges || publishing} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish this release'}</button>{onBack && <button type="button" disabled={publishing} onClick={onBack}>Back to chapter selection</button>}<button disabled={publishing} onClick={onClose}>Keep drafts private</button></div>
             </div>
         </div>
     </div>;
