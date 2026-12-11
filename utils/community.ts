@@ -31,8 +31,12 @@ export function mergeById<T extends { id: string }>(previous: T[], incoming: T[]
 }
 export function groupComments(comments: CommunityComment[]) {
   const chronological = (left: CommunityComment, right: CommunityComment) => {
-    const time = (Date.parse(left.createdAt) || 0) - (Date.parse(right.createdAt) || 0);
-    return time || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
+    const stamp = (value: unknown) => typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    const first = stamp(left.createdAt), second = stamp(right.createdAt);
+    const firstKnown = Number.isFinite(first), secondKnown = Number.isFinite(second);
+    if (firstKnown !== secondKnown) return firstKnown ? -1 : 1;
+    if (firstKnown && secondKnown && first !== second) return first - second;
+    return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
   };
   const ordered = [...comments].sort(chronological);
   const roots = ordered.filter(comment => !comment.parentCommentId);
@@ -50,8 +54,13 @@ export function communityReplyTargetId(comment: Pick<CommunityComment, 'id'>): s
 export function canShowCommunityContent(status: CommunityComment['status'], canModerate: boolean): boolean {
   return status === 'ACTIVE' || status === 'REMOVED' && canModerate;
 }
-export function canShowCommunityDiscussion(contentWarnings: string[], revealed: boolean): boolean {
-  return contentWarnings.length === 0 || revealed;
+export function communityVisibleWarnings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.map(warning => typeof warning === 'string' && warning.trim() ? warning : 'UNAVAILABLE')
+    : ['UNAVAILABLE'];
+}
+export function canShowCommunityDiscussion(contentWarnings: unknown, revealed: boolean): boolean {
+  return communityVisibleWarnings(contentWarnings).length === 0 || revealed;
 }
 export function optimisticReaction<T extends { liked: boolean; likeCount: number; saved?: boolean }>(post: T, kind: 'like' | 'save', active: boolean): T {
   return kind === 'save' ? { ...post, saved: active } : { ...post, liked: active, likeCount: Math.max(0, post.likeCount + (active === post.liked ? 0 : active ? 1 : -1)) };
