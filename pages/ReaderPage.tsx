@@ -2242,7 +2242,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             </main>
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser ? !!chapter.isLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
-                <div><span>YOUR CURRENT READ</span><h2>{storyDisplayTitle}</h2></div>
+                <div><span>YOUR CURRENT READ</span><h2>{storyDisplayTitle}</h2>
+                    {book.chapters.length > 12 && <button type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        const list = outlineChapterList.current;
+                        const current = list?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+                        if (!list || !current) return;
+                        const target = current.getBoundingClientRect();
+                        const bounds = list.getBoundingClientRect();
+                        list.scrollTo({ top: list.scrollTop + target.top - bounds.top - (list.clientHeight - target.height) / 2, behavior: 'instant' });
+                        if (event.detail === 0) current.focus({ preventScroll: true });
+                    }}>Jump to current chapter</button>}
+                </div>
                 <nav ref={outlineChapterList} aria-label="Chapter outline">{book.chapters.map((item, index) => {
                     const released = item.status === 'published';
                     const current = index === currentChapterIndex ? 'page' : undefined;
