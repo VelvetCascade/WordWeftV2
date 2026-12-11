@@ -32,7 +32,7 @@ export const TermsPage: React.FC = () => {
                     <p className="wv-eyebrow">WordWeft policies</p>
                     <h1>Terms of Service</h1>
                     <p className="wv-lead">These Terms explain the rules for reading, writing, publishing and participating on WordWeft. They include our current age-rating and mature-content policy.</p>
-                    <p className="wv-policy-date">Effective {TERMS_EFFECTIVE_DATE}</p>
+                    <p className="wv-policy-date">Effective <time dateTime="2026-09-22">{TERMS_EFFECTIVE_DATE}</time></p>
                 </div>
             </header>
             <main className="wv-support-shell wv-legal-layout">
