@@ -15,8 +15,9 @@ const estimatedMinutesGuidance = 'Finish chapters to earn estimated reading minu
 
 const isChallengeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-const challengePercentLabel = (percent: number) => percent > 0 && percent < 0.01 ? `Less than ${(0.01).toLocaleString()}%`
-    : percent > 99 && percent < 100 ? `More than ${(99).toLocaleString()}%` : `${percent.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
+const challengePercentFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
+const challengePercentLabel = (percent: number) => percent > 0 && percent < 0.01 ? `Less than ${challengePercentFormat.format(0.0001)}`
+    : percent > 99 && percent < 100 ? `More than ${challengePercentFormat.format(0.99)}` : challengePercentFormat.format(percent / 100);
 const hasJoinedChallenge = (challenge: ReadingChallenge) => challenge.joined === true || challenge.completed === true;
 const challengeProgressLabel = (challenge: ReadingChallenge) => {
     const unit = challenge.metric === 'minutes' ? 'estimated reading minute'
@@ -36,8 +37,9 @@ const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     const starts = Date.parse(event.startAt), ends = Date.parse(event.endAt);
     if (Number.isFinite(starts) && Number.isFinite(ends) && ends < starts) return 'unknown';
     if (event.timing === 'ended' || event.timing === 'upcoming') return event.timing;
-    if (!Number.isFinite(starts) || !Number.isFinite(ends)) return event.timing;
-    return now < starts ? 'upcoming' : now > ends ? 'ended' : 'active';
+    if (Number.isFinite(starts) && now < starts) return 'upcoming';
+    if (Number.isFinite(ends) && now > ends) return 'ended';
+    return 'active';
 };
 
 const openingKey = (event: GenreEvent) => JSON.stringify([event.id, event.startAt]);
