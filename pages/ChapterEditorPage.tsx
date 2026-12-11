@@ -726,6 +726,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         } catch (error) {
             console.error("Failed to save chapter:", error);
             setSaveState('unsaved');
+            if (status === 'published' && error instanceof api.UnconfirmedReleaseError) {
+                setPublicationImpact(null);
+                setReleaseConfirmed(false);
+                setArtworkConfirmed(false);
+            }
             if ((error as { status?: number }).status === 409) {
                 setPublicationImpact(null);
                 if (status !== 'published') { conflictRef.current = true; setSessionNotice('A newer server draft needs comparison. Your version is still in the editor.'); }
