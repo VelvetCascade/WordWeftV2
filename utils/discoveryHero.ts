@@ -4,14 +4,14 @@ export type DiscoveryHeroGroup = 'stories' | 'novels' | 'poems';
 export type DiscoveryHeroGroups = Record<DiscoveryHeroGroup, Book[]>;
 export const DISCOVERY_HERO_GROUPS: DiscoveryHeroGroup[] = ['stories', 'novels', 'poems'];
 
-const format = (book: Book) => (book.category || '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+const format = (book: Book) => (typeof book.category === 'string' ? book.category : '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
 const novelFormats = new Set(['novel', 'web novel', 'light novel', 'graphic novel']);
 const poemFormats = new Set(['poetry', 'poem', 'poems', 'poetry collection', 'collection of poems', 'poetry anthology']);
 const nonStoryFormats = new Set(['guide', 'essay', 'essays', 'memoir', 'biography', 'self help', 'non fiction']);
 const isNovel = (book: Book) => novelFormats.has(format(book));
-const isPoem = (book: Book) => poemFormats.has(format(book)) || (!format(book) && (book.genres || []).some(genre => genre.trim().toLowerCase() === 'poetry'));
+const isPoem = (book: Book) => poemFormats.has(format(book)) || (!format(book) && (Array.isArray(book.genres) ? book.genres : []).some(genre => typeof genre === 'string' && genre.trim().toLowerCase() === 'poetry'));
 const isStory = (book: Book) => !isPoem(book) && !nonStoryFormats.has(format(book));
-const displayable = (book: Book) => !!book?.id && !!book.title?.trim() && book.publicationStatus === 'published'
+const displayable = (book: Book) => typeof book?.id === 'string' && Boolean(book.id.trim()) && typeof book.title === 'string' && Boolean(book.title.trim()) && book.publicationStatus === 'published'
     && (book as Book & { isDiscoverable?: boolean }).isDiscoverable !== false;
 const uniqueBooks = (books: Book[]) => {
     const seen = new Set<string>();
