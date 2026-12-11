@@ -33,3 +33,19 @@ export function profileSocialLink(network: ProfileSocialNetwork, value: unknown)
     const link = value.trim();
     return profileSocialPatterns[network].test(link) ? link : null;
 }
+
+export const summarizeStoryCount = (books: ReadonlyArray<{ viewCount?: unknown; likesCount?: unknown }>, key: 'viewCount' | 'likesCount') => {
+    let total = 0;
+    let reported = 0;
+    for (const book of books) {
+        const count = book[key];
+        if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) continue;
+        total += count;
+        reported++;
+    }
+    return {
+        value: reported && Number.isSafeInteger(total) ? total.toLocaleString() : 'Unavailable',
+        partial: reported > 0 && reported < books.length,
+    };
+};
+
