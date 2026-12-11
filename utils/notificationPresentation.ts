@@ -27,7 +27,7 @@ export function groupNotificationDays<T extends {createdAt: string}>(notificatio
             return b.timestamp - a.timestamp;
         });
     for (const { notification, timestamp } of byDate) {
-        const day = Number.isNaN(timestamp) ? 'Earlier activity' : new Date(timestamp).toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'});
+        const day = Number.isNaN(timestamp) ? 'Date unavailable' : new Date(timestamp).toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'});
         groups.set(day, [...(groups.get(day) || []), notification]);
     }
     return [...groups].map(([day, items]) => ({day, items}));
