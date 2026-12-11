@@ -10,7 +10,13 @@ function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: Diff
         if (focusRow === undefined || !open) return;
         details.current?.querySelector<HTMLElement>('.ww-diff-row[tabindex="-1"]')?.focus();
     }, [focusRow]);
-    return <details ref={details} className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)}><summary>{open ? "Hide" : "Show"} {rows.length.toLocaleString()} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
+    return <details ref={details} className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)} onKeyDown={event => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+    }}><summary>{open ? "Hide" : "Show"} {rows.length.toLocaleString()} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
         {open && <>{render(rows.slice(0, limit), focusRow)}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={event => { if (event.detail === 0) setFocusRow(limit); setLimit(value => value + 100); }}>Show next {Math.min(100, rows.length - limit).toLocaleString()} unchanged lines</button>}</>}
     </details>;
 }
@@ -44,6 +50,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
     const diff = useMemo(() => chapterDiff(before?.content || '', after.content), [before?.content, after.content]);
     const metadata = useMemo(() => chapterMetadataChanges(before || { title: '', content: '' }, after).filter(change => compareReaderDetails || change.label === 'Title'), [before, after, compareReaderDetails]);
     const groups = useMemo(() => diffGroups(diff.rows), [diff.rows]);
+    const manuscriptRef = useRef<HTMLDivElement>(null);
     const highlights = useMemo(() => {
         const result = new Map<DiffRow, ReturnType<typeof changedWords>['before']>();
         // Pair changed paragraphs in each edit run, never across unchanged prose.
@@ -62,7 +69,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
         return result;
     }, [diff.rows]);
     const lineNumber = new Intl.NumberFormat(undefined, { useGrouping: false });
-    const renderRows = (rows: DiffRow[], focusRow?: number) => rows.map((row, index) => <div tabIndex={index === focusRow ? -1 : undefined} className={`ww-diff-row ww-diff-${row.kind}`} key={`${row.before || '-'}:${row.after || '-'}:${index}`}>
+    const renderRows = (rows: DiffRow[], focusRow?: number) => rows.map((row, index) => <div tabIndex={index === focusRow || row.kind !== "equal" ? -1 : undefined} className={`ww-diff-row ww-diff-${row.kind}`} key={`${row.before || '-'}:${row.after || '-'}:${index}`}>
         <span className="ww-diff-number">{row.before ? <><span className="sr-only">{beforeLabel} line {lineNumber.format(row.before)}</span><span aria-hidden="true">{lineNumber.format(row.before)}</span></> : null}</span>
         <span className="ww-diff-number">{row.after ? <><span className="sr-only">{afterLabel} line {lineNumber.format(row.after)}</span><span aria-hidden="true">{lineNumber.format(row.after)}</span></> : null}</span>
         <span className="ww-diff-sign"><span className="sr-only">{row.kind === 'add' ? 'Added: ' : row.kind === 'delete' ? 'Deleted: ' : 'Unchanged: '}</span><span aria-hidden="true">{row.kind === 'add' ? '+' : row.kind === 'delete' ? '−' : ' '}</span></span>
@@ -73,10 +80,15 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
     return <section className="ww-chapter-diff" aria-label="Chapter differences">
         <header className="ww-diff-heading"><div><strong>{beforeLabel}</strong><span aria-hidden="true"> → </span><strong>{afterLabel}</strong></div><div className="ww-diff-counts"><span className="ww-diff-added">+{diff.added.toLocaleString()} added</span><span className="ww-diff-deleted">−{diff.deleted.toLocaleString()} deleted</span></div></header>
         <p className="ww-diff-help">Paragraphs and story elements are numbered as lines. Formatting changes appear beside the passage.</p>
-        {metadata.length > 0 && <details className="ww-diff-details" open={!diff.added && !diff.deleted}><summary>{metadata.length} chapter {metadata.length === 1 ? 'detail' : 'details'} changed · {metadata.map(change => change.label.toLowerCase()).join(', ')}</summary><dl className="ww-diff-metadata">{metadata.map(change => <div key={change.label}><dt>{change.label}</dt><dd>{before && <div className="ww-diff-delete"><span className="ww-diff-sign" aria-label="Deleted">−</span><bdi dir="auto" className="[overflow-wrap:anywhere]">{change.before}</bdi></div>}<div className="ww-diff-add"><span className="ww-diff-sign" aria-label="Added">+</span><bdi dir="auto" className="[overflow-wrap:anywhere]">{change.after}</bdi></div></dd></div>)}</dl></details>}
+        {metadata.length > 0 && <details className="ww-diff-details" open={!diff.added && !diff.deleted}><summary>{metadata.length.toLocaleString()} chapter {metadata.length === 1 ? 'detail' : 'details'} changed · {metadata.map(change => change.label.toLowerCase()).join(', ')}</summary><dl className="ww-diff-metadata">{metadata.map(change => <div key={change.label}><dt>{change.label}</dt><dd>{before && <div className="ww-diff-delete"><span className="ww-diff-sign" aria-label="Deleted">−</span><bdi dir="auto" className="[overflow-wrap:anywhere]">{change.before}</bdi></div>}<div className="ww-diff-add"><span className="ww-diff-sign" aria-label="Added">+</span><bdi dir="auto" className="[overflow-wrap:anywhere]">{change.after}</bdi></div></dd></div>)}</dl></details>}
         {!diff.added && !diff.deleted && <p className="ww-diff-empty">{metadata.length ? 'Chapter text and formatting are unchanged.' : compareReaderDetails ? 'No changes between these versions.' : 'No title or manuscript changes between these versions.'}</p>}
         {diff.simplified && <p className="ww-diff-help" role="status">Large rewrite: the changed portion is shown as a complete replacement.</p>}
-        {diff.rows.length > 0 && <div className="ww-diff-manuscript" role="region" aria-label="Manuscript changes" tabIndex={0}>
+        {(diff.added > 0 || diff.deleted > 0) && <button type="button" className="my-2 min-h-11 rounded font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+            const first = manuscriptRef.current?.querySelector<HTMLElement>('.ww-diff-row:not(.ww-diff-equal)');
+            first?.focus({ preventScroll: true });
+            first?.scrollIntoView({ block: 'nearest' });
+        }}>Go to first change</button>}
+        {diff.rows.length > 0 && <div ref={manuscriptRef} className="ww-diff-manuscript" role="region" aria-label="Manuscript changes" tabIndex={0}>
             <div className="ww-diff-column-labels" aria-hidden="true"><span>Old</span><span>New</span><span /><span>Manuscript</span></div>
             {groups.map((group, index) => group.kind === 'context' ? <UnchangedLines key={index} rows={group.rows} render={renderRows} /> : <React.Fragment key={index}>{renderRows(group.rows)}</React.Fragment>)}
         </div>}
