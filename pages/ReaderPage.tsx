@@ -1862,10 +1862,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (!chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
     if (!chapterContent && restrictedChapterId === chapter.id) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
-            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title" key="restricted-chapter">
-                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle} · {chapterDisplayTitle}</p>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title" aria-describedby="restricted-chapter-explanation" key="restricted-chapter">
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
                 <h1 id="restricted-chapter-title" ref={restrictedChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter isn’t available to you</h1>
-                <p role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
+                <p id="restricted-chapter-explanation" role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
                 <div className="reader-sign-in-gate-actions">
                     <button type="button" className="reader-sign-in-primary" onClick={handleReturnToStory}>Back to story</button>
                 </div>
@@ -1875,11 +1875,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     if (showChapterRetry) return (
         <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
-                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle} · {chapterDisplayTitle}</p>
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
                 <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
-                <p role="status">{isChapterLoading ? 'Loading this chapter again. You can still go back to the story.' : 'Try loading this chapter again, or go back to the story.'}</p>
+                <p id="reader-retry-state" role="status">{isChapterLoading ? 'Loading this chapter again. You can still go back to the story.' : 'Try loading this chapter again, or go back to the story.'}</p>
                 <div className="reader-sign-in-gate-actions">
-                    <button type="button" ref={chapterRetryButton} aria-disabled={isChapterLoading || undefined} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    <button type="button" ref={chapterRetryButton} aria-describedby="reader-retry-state" aria-busy={isChapterLoading || undefined} aria-disabled={isChapterLoading || undefined} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         if (isChapterLoading) return;
                         keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
                         setIsChapterLoading(true);
