@@ -25,6 +25,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
     const connectionNamePrefix = React.useId();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [partialConnections, setPartialConnections] = useState(false);
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
     const [notice, setNotice] = useState('');
     const noticeRef = useRef<HTMLParagraphElement>(null);
@@ -53,12 +54,19 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
             let active = true;
             setIsLoading(true);
             setError('');
+            setPartialConnections(false);
             setFollowErrors({});
             setNotice('');
             focusNotice.current = false;
             const fetchFn = type === 'followers' ? api.getUserFollowers : api.getUserFollowing;
             fetchFn(userId).then(data => {
-                if (active) setUsers(data);
+                if (!active) return;
+                if (!Array.isArray(data)) throw new Error('These connections could not be loaded.');
+                const readable = data.filter(user => user && typeof user.id === 'string' && user.id.trim() &&
+                    typeof user.name === 'string' && user.name.trim());
+                if (data.length && !readable.length) throw new Error('These connections could not be loaded.');
+                setPartialConnections(readable.length < data.length);
+                setUsers(readable);
             }).catch(failure => {
                 if (active) setError(failure instanceof Error ? failure.message : 'These connections could not be loaded.');
             }).finally(() => {
@@ -159,6 +167,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ isOpen, onCl
                         </div>
                     </div>}
                     {!isLoading && !error && users.length > 0 && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{visibleUsers.length.toLocaleString()} {visibleUsers.length === 1 ? "profile" : "profiles"} shown</p>}
+                    {!isLoading && !error && partialConnections && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Some connections couldn’t be shown.</p>}
                     {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice}</p>}
                     {isLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
