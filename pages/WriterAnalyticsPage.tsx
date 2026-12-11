@@ -1,3 +1,4 @@
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../api/client';
 import type { Book, WriterAnalytics, WriterStoryAnalytics } from '../types';
@@ -57,6 +58,9 @@ const EMPTY_ANALYTICS: WriterAnalytics = {
     releaseMarkers: [],
 };
 
+const analyticsReadableTitle = (value: unknown) => typeof value === 'string'
+    ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
+    : '';
 const storyLabelKey = (label: string | undefined) => (label || '').trim().normalize('NFC').toLocaleLowerCase();
 
 const readStoryDirectory = (stories: unknown): { items: WriterStoryAnalytics[]; incomplete: boolean } | null => {
@@ -388,7 +392,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             }
             const story = ownedById.get(marker.bookId);
             const savedTitle = story?.chapters?.find(chapter => chapter.id === marker.chapterId)?.title;
-            const chapterTitle = (typeof marker.chapterTitle === 'string' && marker.chapterTitle.trim()) || (typeof savedTitle === 'string' && savedTitle.trim()) || 'Untitled chapter';
+            const chapterTitle = analyticsReadableTitle(marker.chapterTitle) || analyticsReadableTitle(savedTitle) || 'Untitled chapter';
             const storyTitle = storyTitles.get(marker.bookId) || (typeof story?.title === 'string' && story.title.trim()) || 'Untitled story';
             const release = { storyTitle: selectedBookId ? undefined : storyTitle, chapterTitle };
             releases.set(date, [...(releases.get(date) || []), release]);
@@ -407,7 +411,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const labels = new Map<string, string>();
         for (const story of storyOptions) {
             const ownedTitle = ownedById.get(story.bookId)?.title;
-            const title = story.title?.trim() || (typeof ownedTitle === 'string' && ownedTitle.trim()) || 'Untitled story';
+            const title = analyticsReadableTitle(story.title) || analyticsReadableTitle(ownedTitle) || 'Untitled story';
             labels.set(story.bookId, title);
             const key = storyLabelKey(title);
             titleGroups.set(key, [...(titleGroups.get(key) || []), story]);
@@ -451,8 +455,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const knownOwnedTitle = !storyUnavailable && selectedBookId
         ? ownedBooks?.find(book => book.id === selectedBookId)?.title : undefined;
     const selectedStoryLabel = selectedStory
-        ? storyOptionLabels.get(selectedStory.bookId) || selectedStory.title
-        : typeof knownOwnedTitle === 'string' ? knownOwnedTitle.trim() : '';
+        ? storyOptionLabels.get(selectedStory.bookId) || analyticsReadableTitle(selectedStory.title)
+        : analyticsReadableTitle(knownOwnedTitle);
 
     return (
         <div className="ww-writer-analytics">
@@ -649,7 +653,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                         <tbody>
                                             {chapterFunnel.map(row => {
                                                 const hasNumber = isAnalyticsCount(row.chapterNumber) && row.chapterNumber > 0;
-                                                const title = (typeof row.title === 'string' ? row.title.trim() : '') || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
+                                                const title = analyticsReadableTitle(row.title) || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
                                                 const ownedStory = ownedBooks?.find(book => book.id === row.bookId);
                                                 const ownedTitle = ownedStory?.title;
                                                 const ownedChapters = Array.isArray(ownedStory?.chapters) ? ownedStory.chapters : [];
@@ -659,8 +663,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                 const storyTitle = storyOptions.find(story => story.bookId === row.bookId)?.title
                                                     || (typeof ownedTitle === 'string' && ownedTitle.trim()) || 'Story unavailable';
                                                 const nextChapter = knownPosition >= 0 ? ownedChapters[knownPosition + 1] : undefined;
-                                                const nextIsPrivate = nextChapter?.status === 'draft' || nextChapter?.status === 'scheduled';
-                                                const releaseListKnown = ownedChapters.length > 0 && knownPosition >= 0;
+                                                const nextIsPrivate = nextChapter?.status === 'draft';
+                                                const nextIsScheduled = nextChapter?.status === 'scheduled';
+                                                const releaseListKnown = ownedChapters.length > 0 && knownPosition >= 0 && (!nextChapter || nextChapter.status === 'draft' || nextChapter.status === 'scheduled' || nextChapter.status === 'published');
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
@@ -668,7 +673,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : nextIsScheduled ? 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
