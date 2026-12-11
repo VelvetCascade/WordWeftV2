@@ -582,7 +582,8 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
         <div className="search-book-card-cover-wrapper">
             <ResilientImage
                 src={book.coverUrl}
-                alt={book.title}
+                alt=""
+                aria-hidden="true"
                 fallbackLabel={book.title}
                 variant="cover"
                 className="search-book-card-cover"
@@ -646,6 +647,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         href={`/author/${encodeURIComponent(author.id)}`}
         data-search-author-result={author.id}
         className="search-author-card"
+        aria-label={`View profile: ${author.name}`}
         style={{ animationDelay: `${Math.min(index * 80, 180)}ms` }}
     >
         <ResilientImage
@@ -657,7 +659,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
             className="search-author-card-avatar"
         />
         <div className="search-author-card-info">
-            <h3 dir="auto" className="search-author-card-name">{author.name}</h3>
+            <h3 dir="auto" className="search-author-card-name">{highlightBookSearchMatch(author.name, query)}</h3>
             {typeof author.bio === 'string' && author.bio.trim() && (
                 <p dir="auto" className="search-author-card-bio text-start">
                     {highlightBookSearchMatch(authorSearchExcerpt(author, query), query)}
