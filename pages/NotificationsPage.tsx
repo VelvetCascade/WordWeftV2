@@ -458,7 +458,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                 </div>
                 <div id="notification-filter-results" role="tabpanel" aria-labelledby={`notification-filter-${activeFilter}`} className="min-w-0">
-                {normalizedSearch && !isLoading && !error && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
+                {normalizedSearch && !isLoading && (!error || retrySingleRead || retryAllRead) && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
                     {filtered.length.toLocaleString()} {filtered.length === 1 ? 'match' : 'matches'} in {hasMore ? 'loaded notifications' : 'notifications'}
                 </p>}
                 {(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread && <p id="notification-mark-all-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
