@@ -31,9 +31,10 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
         }
     },[sending,error]);
     const replyLength = recovery.value.text.length;
-    const atLimit = replyLength >= REPLY_LIMIT;
+    const atLimit = replyLength === REPLY_LIMIT;
+    const overLimit = replyLength > REPLY_LIMIT;
     const send=async(event:React.FormEvent)=>{
-        event.preventDefault();if(!recovery.value.text.trim()||sending)return;
+        event.preventDefault();if(!recovery.value.text.trim()||sending||overLimit)return;
         if(keyboardAttempt.current)formRef.current?.focus({preventScroll:true});
         setSending(true);setError('');
         try{const reply=await api.addChapterComment(thread.bookId,thread.chapterId,thread.paragraphIndex,recovery.value.text.trim(),thread.id);recovery.clear();onSent(reply, keyboardAttempt.current && document.activeElement === formRef.current);}
@@ -47,5 +48,5 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
             event.preventDefault();
             setPasteWarning(true);
         }else setPasteWarning(false);
-    }} rows={3} maxLength={REPLY_LIMIT} aria-describedby={`${id}-length${atLimit ? ` ${id}-limit` : ''}${pasteWarning ? ` ${id}-paste-warning` : ''}${error ? ` ${id}-error` : ''}`} autoFocus required/><small id={`${id}-length`} className="block text-text-body dark:text-dark-text-body">{replyLength.toLocaleString()} / {REPLY_LIMIT.toLocaleString()} characters</small>{atLimit && <p id={`${id}-limit`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Reply limit reached. Remove text to add more.</p>}{pasteWarning&&<p id={`${id}-paste-warning`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Shorten what you copied or free up space in your reply first.</p>}<FormDraftNotice {...recovery} onDiscard={recovery.discard}/></fieldset><div><button type="button" onClick={onCancel} disabled={sending}>Cancel</button><button className="ww-studio-primary" disabled={sending||!recovery.value.text.trim()} onClick={event=>{keyboardAttempt.current=event.detail===0&&document.activeElement===event.currentTarget;}}>{sending?'Sending…':'Post reply'}<ArrowRight size={16}/></button></div></form>;
+    }} rows={3} maxLength={REPLY_LIMIT} aria-invalid={overLimit || undefined} aria-describedby={`${id}-length ${atLimit || overLimit ? ` ${id}-limit` : ''}${pasteWarning ? ` ${id}-paste-warning` : ''}${error ? ` ${id}-error` : ''}`} autoFocus required/><small id={`${id}-length`} className="block text-text-body dark:text-dark-text-body">{replyLength.toLocaleString()} / {REPLY_LIMIT.toLocaleString()} characters</small>{(atLimit || overLimit) && <p id={`${id}-limit`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">{overLimit ? `Remove ${(replyLength - REPLY_LIMIT).toLocaleString()} ${replyLength - REPLY_LIMIT === 1 ? "character" : "characters"} before posting. Your full reply is still here.` : "Reply limit reached. Remove text to add more."}</p>}{pasteWarning&&<p id={`${id}-paste-warning`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Shorten what you copied or free up space in your reply first.</p>}<FormDraftNotice {...recovery} onDiscard={recovery.discard}/></fieldset><div><button type="button" onClick={onCancel} disabled={sending}>Cancel</button><button className="ww-studio-primary" disabled={sending||overLimit||!recovery.value.text.trim()} onClick={event=>{keyboardAttempt.current=event.detail===0&&document.activeElement===event.currentTarget;}}>{sending?'Sending…':'Post reply'}<ArrowRight size={16}/></button></div></form>;
 };
