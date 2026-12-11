@@ -328,6 +328,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     }, [ownedBooks, storyOptions]);
 
     const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
+    const allStoriesParams = new URLSearchParams(window.location.search);
+    allStoriesParams.delete('book');
+    const allStoriesHref = `/write/analytics${allStoriesParams.size ? `?${allStoriesParams}` : ''}`;
     const selectedStory = !storyUnavailable && selectedBookId
         ? storyOptions.find(story => story.bookId === selectedBookId)
         : undefined;
@@ -365,10 +368,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     if (isLoading) return;
                     setIsLoading(true);
                     setRefreshKey(value => value + 1);
-                }} aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
+                }} aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} aria-describedby={isLoading ? "ww-statistics-refresh-status" : undefined}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
             </header>
             <div className="ww-analytics-feedback" aria-live="polite">
-                {isLoading && <p role="status">{lastLoadedAt && loadedBookId === selectedBookId
+                {isLoading && <p id="ww-statistics-refresh-status" role="status">{lastLoadedAt && loadedBookId === selectedBookId
                     ? 'Showing last loaded statistics while refreshing.' : 'Gathering your reader signals…'}</p>}
                 {(storyListState === 'failed' || storyListState === 'partial') && <p role="alert">{storyListState === 'partial' ? 'Some stories couldn’t be shown in the story picker.' : 'The full story list could not load.'} <button type="button" ref={storyListRetryButton} onClick={event => {
                     storyListFocusRecovery.current = event.detail === 0 && document.activeElement === event.currentTarget ? selectedBookId : null;
@@ -391,14 +394,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 <section className="ww-analytics-empty" role="status">
                     <h2>Statistics are unavailable for this story.</h2>
                     <p>You can still view statistics for your other stories.</p>
-                    <button type="button" onClick={event => {
+                    <a href={allStoriesHref} className="inline-flex min-h-11 items-center rounded underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                        event.preventDefault();
                         const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
-                        const params = new URLSearchParams(window.location.search);
-                        params.delete('book');
-                        const destination = `/write/analytics${params.size ? `?${params}` : ''}`;
-                        navigatePath(destination);
-                        if (keyboard && routePath() === destination) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
-                    }}>View all stories</button>
+                        navigatePath(allStoriesHref);
+                        if (keyboard && routePath() === allStoriesHref) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
+                    }}>View all stories</a>
                 </section>
             ) : !isLoading && !error && !selectedBookId && storyListReady && storyOptions.length === 0 ? (
                 <section className="ww-analytics-empty">
@@ -418,6 +420,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             heading.focus({ preventScroll: true });
                             heading.scrollIntoView({ block: 'start', behavior: 'instant' });
                         }}>Jump to chapter journey</a>
+                        {([['reader-momentum-heading', 'Jump to reader momentum'], ['reader-sources-heading', 'Jump to reader sources']] as const).map(([id, label]) => <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center rounded-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                            if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                            const heading = document.getElementById(id);
+                            if (!heading) return;
+                            event.preventDefault();
+                            heading.focus({ preventScroll: true });
+                            heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+                        }}>{label}</a>)}
                     </nav>
                     <section className="ww-analytics-summary" aria-label="Analytics summary">
                         <MetricCard label="Unique readers" value={analyticsCountLabel(summary.uniqueReaders)} note="distinct readers in the last 400 days, plus saved progress" />
@@ -430,7 +440,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
 
                     <section className="ww-analytics-panel ww-trend-panel">
                         <div className="ww-analytics-panel-head">
-                            <div><span>Last {(14).toLocaleString()} days · UTC</span><h2>Reader momentum</h2>{trendYearRange && <p className="text-sm">{trendYearRange} · UTC</p>}</div>
+                            <div><span>Last {(14).toLocaleString()} days · UTC</span><h2 id="reader-momentum-heading" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2">Reader momentum</h2>{trendYearRange && <p className="text-sm">{trendYearRange} · UTC</p>}</div>
                             {trendAvailable && !trendPartial && <div className="ww-trend-legend"><i aria-hidden="true" /><span>Readers</span><i aria-hidden="true" /><span>Views</span>{hasVisibleRelease && <span className="ww-trend-release-key"><b aria-hidden="true" />Chapter release</span>}</div>}
                         </div>
                         {trendAvailable ? <>
@@ -531,7 +541,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
 
                         <aside className="ww-analytics-side">
                             <section className="ww-analytics-panel">
-                                <div className="ww-analytics-panel-head"><div><span>Discovery</span><h2>Reader sources</h2></div></div>
+                                <div className="ww-analytics-panel-head"><div><span>Discovery</span><h2 id="reader-sources-heading" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2">Reader sources</h2></div></div>
                                 {referrersIncomplete && <p className="ww-analytics-honest-empty" role="status">Some reader sources couldn’t be shown.</p>}
                                 {!referrersAvailable ? <p className="ww-analytics-honest-empty" role="status">Reader source data unavailable.</p> : referrers.length ? (
                                     <div className="ww-referrer-list" role="list" aria-label="Reader sources">{referrers.map(source => (
