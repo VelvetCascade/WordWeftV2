@@ -36,3 +36,17 @@
 @media (max-width: 640px) and (min-height: 741px) {
   .reader-experience.reader-v2 .content-disclaimer-actions { flex-direction: column; }
 }
+
+/* Keep the actual warning above the fold at large text sizes in landscape. */
+@media (max-height: 420px) {
+  .reader-experience.reader-v2 .content-disclaimer-card { padding: 14px 16px; }
+  .reader-experience.reader-v2 .content-disclaimer-card :is(.content-disclaimer-icon, .content-disclaimer-kicker) {
+    display: none;
+  }
+  .reader-experience.reader-v2 .content-disclaimer-body { display: grid; align-content: start; }
+  .reader-experience.reader-v2 .content-disclaimer-body > .age-rating-badge { justify-self: center; margin-top: 6px; }
+  .reader-experience.reader-v2 .content-disclaimer-card h2 { order: -1; margin: 6px; font-size: 1.25rem; line-height: 1.08; }
+}
+@media (max-height: 420px) and (max-width: 420px) {
+  .reader-experience.reader-v2 .content-disclaimer-card h2 { font-size: 1rem; }
+}
