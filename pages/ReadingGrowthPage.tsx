@@ -202,20 +202,28 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             }
         }
     }, [submissionReceipts]);
+    const [submissionNeedsCheck, setSubmissionNeedsCheck] = useState<Record<string, boolean>>({});
     const [submissionErrors, setSubmissionErrors] = useState<Record<string, string>>({});
     const [selectedStories, setSelectedStories] = useState<Record<string, string>>({});
     const [joinErrors, setJoinErrors] = useState<Record<string, string>>({});
     const ownerId = currentUser?.id;
-    const joinOwner = useRef(ownerId);
+    const actionOwner = useRef(ownerId);
     const [joinNeedsCheck, setJoinNeedsCheck] = useState<Record<string, boolean>>({});
     useLayoutEffect(() => {
-        if (joinOwner.current === ownerId) return;
-        joinOwner.current = ownerId;
+        if (actionOwner.current === ownerId) return;
+        actionOwner.current = ownerId;
         pendingJoins.current.clear();
         keyboardJoin.current = null;
         setJoining(new Set());
         setJoinNeedsCheck({});
         setJoinErrors({});
+        pendingSubmissions.current.clear();
+        keyboardSubmission.current.clear();
+        setSubmitting(new Set());
+        setSubmissionNeedsCheck({});
+        setSubmissionErrors({});
+        setSelectedStories({});
+        setSubmissionReceipts({});
     }, [ownerId]);
     const openingDirectoryScope = JSON.stringify([ownerId ?? null, eventReload]);
     const [loadedOpeningScope, setLoadedOpeningScope] = useState<string | null>(null);
@@ -515,7 +523,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             let updated: ReadingChallenge | undefined;
             if (checking) {
                 const challenges = await api.getReadingChallenges();
-                if (joinOwner.current !== requestOwner) return;
+                if (actionOwner.current !== requestOwner) return;
                 const matches = Array.isArray(challenges) ? challenges.filter(item => item?.id === challengeId) : [];
                 updated = matches.find(hasJoinedChallenge);
                 if (!updated && matches.length && matches.every(item => {
@@ -529,7 +537,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 }
             } else {
                 updated = await api.joinReadingChallenge(challengeId);
-                if (joinOwner.current !== requestOwner) return;
+                if (actionOwner.current !== requestOwner) return;
             }
             if (updated?.id !== challengeId || !hasJoinedChallenge(updated)) {
                 markUnconfirmed(checking ? 'WordWeft still couldn’t confirm whether you joined.' : 'WordWeft couldn’t confirm whether you joined. Check your membership before trying again.');
@@ -548,7 +556,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 target: confirmedTarget !== null && confirmedTarget > 0 ? confirmedTarget : item.target,
             } : item));
         } catch (failure) {
-            if (joinOwner.current !== requestOwner) return;
+            if (actionOwner.current !== requestOwner) return;
             if (checking || !(failure instanceof api.ApiError) || failure.status === 408 || failure.status >= 500 || failure.status < 400) {
                 markUnconfirmed(checking ? 'WordWeft still couldn’t confirm whether you joined.' : 'WordWeft couldn’t confirm whether you joined. Check your membership before trying again.');
             } else {
@@ -556,7 +564,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 setJoinErrors(previous => ({ ...previous, [challengeId]: failure.message.trim() || 'Could not join this challenge. Please try again.' }));
             }
         } finally {
-            if (joinOwner.current === requestOwner) {
+            if (actionOwner.current === requestOwner) {
                 pendingJoins.current.delete(challengeId);
                 setJoining(new Set(pendingJoins.current));
             }
@@ -565,29 +573,59 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
 
     const submit = async (event: GenreEvent, keyboardTrigger: HTMLButtonElement | null) => {
         if (!currentUser) { onSignIn(); return; }
-        if (eventTimingAt(event, Date.now()) !== 'active') { setEventClock(Date.now()); return; }
+        const checking = submissionNeedsCheck[event.id] === true;
+        if (!checking && eventTimingAt(event, Date.now()) !== 'active') { setEventClock(Date.now()); return; }
         const bookId = selectedStories[event.id];
-        const selectedBook = eligibleBooks(event).find(book => book.id === bookId);
-        if (!selectedBook) return;
-        if (pendingSubmissions.current.has(event.id)) return;
+        const selectedBook = (checking ? writtenBooks : eligibleBooks(event)).find(book => book.id === bookId);
+        if (!selectedBook || pendingSubmissions.current.has(event.id)) return;
+        const requestOwner = currentUser.id;
         if (keyboardTrigger) keyboardSubmission.current.set(event.id, { trigger: keyboardTrigger, bookId });
         pendingSubmissions.current.add(event.id);
         setSubmitting(new Set(pendingSubmissions.current));
         setSubmissionErrors(previous => ({ ...previous, [event.id]: '' }));
-        try {
-            const updated = await api.submitStoryToGenreEvent(event.id, bookId);
-            if (updated?.id !== event.id || !knownEventStories(updated)?.some(story => story.bookId === bookId)) {
-                throw new Error('WordWeft couldn’t confirm your submission. Your selected story is still here.');
-            }
-            setEvents(previous => previous.map(item => item.id === updated.id ? { ...item, ...updated } : item));
-            setSelectedStories(previous => ({ ...previous, [event.id]: '' }));
-            setSubmissionReceipts(previous => ({ ...previous, [event.id]: { bookId, title: displayEventStoryTitle(selectedBook.title) } }));
-        } catch (submitError) {
+        const markUnconfirmed = () => {
             keyboardSubmission.current.delete(event.id);
-            setSubmissionErrors(previous => ({ ...previous, [event.id]: submitError instanceof Error ? submitError.message : 'Could not submit this story.' }));
+            setSubmissionNeedsCheck(previous => ({ ...previous, [event.id]: true }));
+            const message = checking ? 'WordWeft still couldn’t confirm whether your story was submitted.'
+                : 'WordWeft couldn’t confirm whether your story was submitted. Check the event before trying again.';
+            setSubmissionErrors(previous => ({ ...previous, [event.id]: message }));
+        };
+        try {
+            let updated: GenreEvent | undefined;
+            if (checking) {
+                const latest = await api.getGenreEvents();
+                if (actionOwner.current !== requestOwner) return;
+                updated = Array.isArray(latest) ? latest.find(item => item?.id === event.id && knownEventStories(item) !== null) : undefined;
+            } else {
+                updated = await api.submitStoryToGenreEvent(event.id, bookId);
+                if (actionOwner.current !== requestOwner) return;
+            }
+            const stories = updated?.id === event.id ? knownEventStories(updated) : null;
+            if (!updated || !stories) { markUnconfirmed(); return; }
+            if (!stories.some(story => story.bookId === bookId)) {
+                if (!checking) { markUnconfirmed(); return; }
+                keyboardSubmission.current.delete(event.id);
+                setSubmissionNeedsCheck(previous => ({ ...previous, [event.id]: false }));
+                setSubmissionErrors(previous => ({ ...previous, [event.id]: 'Your story isn’t listed in this event. You can submit again if the event is still open.' }));
+                return;
+            }
+            setEvents(previous => previous.map(item => item.id === event.id ? { ...item, ...(checking ? { stories } : updated) } : item));
+            setSelectedStories(previous => ({ ...previous, [event.id]: '' }));
+            setSubmissionNeedsCheck(previous => ({ ...previous, [event.id]: false }));
+            setSubmissionReceipts(previous => ({ ...previous, [event.id]: { bookId, title: displayEventStoryTitle(selectedBook.title) } }));
+        } catch (failure) {
+            if (actionOwner.current !== requestOwner) return;
+            if (checking || !(failure instanceof api.ApiError) || failure.status === 408 || failure.status >= 500 || failure.status < 400) {
+                markUnconfirmed();
+            } else {
+                keyboardSubmission.current.delete(event.id);
+                setSubmissionErrors(previous => ({ ...previous, [event.id]: failure.message.trim() || 'Could not submit this story.' }));
+            }
         } finally {
-            pendingSubmissions.current.delete(event.id);
-            setSubmitting(new Set(pendingSubmissions.current));
+            if (actionOwner.current === requestOwner) {
+                pendingSubmissions.current.delete(event.id);
+                setSubmitting(new Set(pendingSubmissions.current));
+            }
         }
     };
 
@@ -703,7 +741,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     onClick={click => void refreshEventStories(event.id, click.detail === 0 ? click.currentTarget : undefined)}>
                                     {storyRefreshStatus[event.id] === 'checking' ? 'Loading stories…' : 'Retry this event’s stories'}
                                 </button>
-                            </div>}{stories?.length === 0 && <p className="wv-hint">No stories have been added to this event yet.</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{hasMoreEventStories && !eventStoryListExpanded
+                            </div>}{stories?.length === 0 && <p className="wv-hint">{submissionNeedsCheck[event.id] ? "No stories were listed at the last check." : "No stories have been added to this event yet."}</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{hasMoreEventStories && !eventStoryListExpanded
                                 ? `Showing ${visibleEventStories.length.toLocaleString()} of ${shownStories.length.toLocaleString()} stories`
                                 : `${shownStories.length.toLocaleString()} ${shownStories.length === 1 ? 'story' : 'stories'} shown`}</p>
                                 {hasMoreEventStories && <button type="button" aria-expanded={eventStoryListExpanded} aria-controls={`event-story-grid-${eventControlId}`} className="wv-button wv-button-plain my-2" onClick={() => {
@@ -723,15 +761,15 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     : 'The opening hasn’t been confirmed yet.'}</p>
                                 <button type="button" className="wv-button wv-button-plain" aria-describedby={`event-title-${encodeURIComponent(event.id)} event-opening-status-${encodeURIComponent(event.id)}`} aria-disabled={openingStatus === 'checking' || undefined}
                                     onClick={click => void checkEventOpenings([event], click.detail === 0 ? click.currentTarget : undefined)}>Check whether submissions are open</button>
-                            </div>}{submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser && !eventGenre ? <p>This event’s genre couldn’t be confirmed. Check back before preparing a submission.</p> : !currentUser ? <div>
+                            </div>}{submissionNeedsCheck[event.id] ? <button type="button" aria-describedby={`event-title-${eventControlId}${submissionErrors[event.id] ? ` event-submission-error-${eventControlId}` : ''}`} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} className="wv-button wv-button-plain" onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)}>{submitting.has(event.id) ? 'Checking submission…' : 'Check submission'}</button> : submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser && !eventGenre ? <p>This event’s genre couldn’t be confirmed. Check back before preparing a submission.</p> : !currentUser ? <div>
                                 <p id={`event-guest-requirements-${encodeURIComponent(event.id)}`} className="[overflow-wrap:anywhere]">{eventGenre ? <>To submit, you’ll need a published story in <bdi dir="auto">{eventGenre}</bdi>.</> : "You’ll need a published story in the event’s genre to submit."}</p>
                                 <button type="button" onClick={() => onSignInToEvent(event.id)} aria-describedby={`event-title-${encodeURIComponent(event.id)} event-guest-requirements-${encodeURIComponent(event.id)}`} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} aria-hidden="true" /></button>
                             </div> : eligible.length > 0 ? <div>{selectedStory && <p id={`event-submit-destination-${eventControlId}`} className="mb-2 [overflow-wrap:anywhere]">
                                 Submitting to: <strong><bdi dir="auto">{displayTitle}</bdi></strong>
-                            </p>}<label htmlFor={`event-story-${eventControlId}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${eventControlId}`} aria-describedby={`event-title-${eventControlId}`} dir="auto" disabled={submitting.has(event.id)} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
+                            </p>}<label htmlFor={`event-story-${eventControlId}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${eventControlId}`} aria-describedby={`event-title-${eventControlId}`} dir="auto" disabled={submitting.has(event.id) || submissionNeedsCheck[event.id]} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
                                 setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }));
                                 setSubmissionErrors(previous => previous[event.id] ? { ...previous, [event.id]: '' } : previous);
-                            }}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} dir="auto" value={book.id}>{choiceLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</option>)}</select><button type="button" disabled={!eligible.some(book => book.id === selectedStories[event.id])} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} aria-describedby={selectedStory ? `event-submit-destination-${eventControlId} event-selected-story-${eventControlId}${submissionErrors[event.id] ? ` event-submission-error-${eventControlId}` : ""}` : undefined} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70"><Send size={16} /> {submitting.has(event.id) ? 'Submitting…' : submissionErrors[event.id] ? 'Retry submission' : 'Submit story'}</button></div>{selectedStory && <div className="mt-2">
+                            }}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} dir="auto" value={book.id}>{choiceLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</option>)}</select><button type="button" disabled={!eligible.some(book => book.id === selectedStories[event.id])} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} aria-describedby={selectedStory ? `event-submit-destination-${eventControlId} event-selected-story-${eventControlId}${submissionErrors[event.id] ? ` event-submission-error-${eventControlId}` : ""}` : undefined} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70"><Send size={16} /> {submissionNeedsCheck[event.id] ? submitting.has(event.id) ? 'Checking submission…' : 'Check submission' : submitting.has(event.id) ? 'Submitting…' : submissionErrors[event.id] ? 'Retry submission' : 'Submit story'}</button></div>{selectedStory && <div className="mt-2">
                                 <p id={`event-selected-story-${eventControlId}`} className="[overflow-wrap:anywhere]">Selected story: <strong><bdi dir="auto">{choiceLabels.get(selectedStory.id) ?? displayEventStoryTitle(selectedStory.title)}</bdi></strong></p>
                                 <a href={`/book/${encodeURIComponent(selectedStory.id)}`} target="_blank" rel="noopener" aria-describedby={`event-selected-story-${eventControlId}`} className="wv-button wv-button-plain">Check selected story (opens in a new tab) <ArrowRight size={15} aria-hidden="true" /></a>
                             </div>}</div> : receipt ? null : alreadySubmitted.length > 0 ? <>
