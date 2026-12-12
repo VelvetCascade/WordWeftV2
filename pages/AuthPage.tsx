@@ -39,9 +39,9 @@ const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> =
             <h4 className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Password Requirements</h4>
             <ul className="space-y-1.5">
                 {requirements.map((req, i) => (
-                    <li key={i} className={`text-xs flex items-center gap-2 transition-colors duration-200 ${req.valid ? 'text-success font-medium' : 'text-gray-500 dark:text-gray-400'}`}>
+                    <li key={i} className={`text-xs flex items-center gap-2 transition-colors duration-200 ${req.valid ? 'text-success dark:text-green-300 font-medium' : 'text-gray-500 dark:text-gray-400'}`}>
                         {req.valid ? (
-                            <CheckCircleIcon className="w-4 h-4 text-success flex-shrink-0" aria-hidden="true" />
+                            <CheckCircleIcon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                         ) : (
                             <div className="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-600 flex-shrink-0" />
                         )}
