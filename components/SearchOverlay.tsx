@@ -4,7 +4,7 @@ import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { useDelayedFlag, usePresence } from '../hooks/usePresence';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import type { SearchBookResult, SearchAuthorResult } from '../types';
 import * as api from '../api/client';
 import { StarIcon } from './icons/Icons';
@@ -150,14 +150,18 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const moveKeyboardSelection = (index: number) => {
         setSelectedByKeyboard(true);
         setSelectedIndex(index);
-        const results = overlayRef.current?.querySelector<HTMLElement>('.search-overlay-results');
-        const option = results?.querySelectorAll<HTMLElement>('.search-overlay-item')[index];
-        if (!results || !option) return;
-        const viewport = results.getBoundingClientRect();
-        const row = option.getBoundingClientRect();
-        if (row.top < viewport.top) results.scrollTop += row.top - viewport.top;
-        else if (row.bottom > viewport.bottom) results.scrollTop += row.bottom - viewport.bottom;
     };
+
+    useLayoutEffect(() => {
+        if (!isOpen || suggestionsPending || !selectedByKeyboard || selectedIndex < 0) return;
+        // Reveal the active row in both scroll areas without moving the backdrop.
+        const overlay = overlayRef.current;
+        const option = overlay?.querySelector<HTMLElement>('.search-overlay-item-active');
+        if (!overlay || !option) return;
+        const backdropScroll = overlay.scrollTop;
+        option.scrollIntoView({ block: 'center' });
+        overlay.scrollTop = backdropScroll;
+    }, [isOpen, overlayRef, selectedByKeyboard, selectedIndex, suggestionsPending]);
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         // IME uses Enter and arrows to pick a candidate before text is committed.
