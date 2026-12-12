@@ -125,6 +125,10 @@ html .reader-experience.reader-v2 .reader-conversation-rail { right: 24px; width
   html .ww-app .ww-writer-v2 .ww-analytics-header { flex-direction: row; align-items: end; }
   html .ww-app .ww-writer-v2 .ww-analytics-header label { width: 330px; min-width: 280px; flex-shrink: 0; }
 }
+/* Let browser keyboard focus scroll past the fixed mobile navigation. */
+@media (max-width: 900px) {
+  html:has(.v2-bottom-nav) { scroll-padding-block-end: calc(70px + env(safe-area-inset-bottom, 0px)); }
+}
 /* Use the compact navigation before desktop links and account controls collide on tablets. */
 @media (min-width: 761px) and (max-width: 900px) {
   html .v2-nav { grid-template-columns: minmax(0,1fr) auto; height: 60px; }
