@@ -292,9 +292,10 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     setQuery(''); setDebouncedQuery(''); setError(''); setActionMessage('');
   }, [section]);
   useEffect(() => {
+    if (query === debouncedQuery) return;
     const timer = window.setTimeout(() => { setDebouncedQuery(query); setPage(0); }, 300);
     return () => window.clearTimeout(timer);
-  }, [query]);
+  }, [query, debouncedQuery]);
   useEffect(() => {
     if (!isAdmin || section === 'settings') return;
     let active = true;
