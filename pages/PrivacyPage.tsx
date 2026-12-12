@@ -35,7 +35,7 @@ const Section: React.FC<{ number: string; title: string; children: React.ReactNo
                 const target = isMobile ? (event.detail === 0 ? mobileMenu?.querySelector<HTMLElement>(`a[href='#privacy-${number}']`) : null) ?? mobileMenu?.querySelector('summary')
                     : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#privacy-${number}']`) ?? contents?.querySelector<HTMLElement>('.wv-policy-desktop a');
                 target?.focus({ preventScroll: true });
-                if (isMobile && event.detail === 0) target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                if (isMobile && event.detail === 0) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
             });
         }}>Back to contents</a>
     </section>

@@ -56,7 +56,7 @@ const Section: React.FC<{
                 const target = mobile ? (keyboard ? menu?.querySelector<HTMLAnchorElement>(`a[href="#terms-${CSS.escape(id)}"]`) : null) ?? menu?.querySelector('summary')
                     : contents?.querySelector<HTMLAnchorElement>(`.wv-policy-desktop a[href="#terms-${CSS.escape(id)}"]`);
                 target?.focus({ preventScroll: true });
-                if (!mobile || keyboard) target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                if (!mobile || keyboard) target?.scrollIntoView({ block: mobile ? 'center' : 'nearest', inline: 'nearest', behavior: 'instant' });
             });
         }}>Back to contents</a>}
     </section>

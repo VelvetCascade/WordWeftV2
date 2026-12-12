@@ -19,7 +19,7 @@ const returnToRuleContents = (number: string, event: React.MouseEvent<HTMLAnchor
         const target = useMobile ? (keyboard ? mobile?.querySelector<HTMLElement>(`a[href='#safety-${number}']`) : null) ?? mobile?.querySelector('summary')
             : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#safety-${number}']`);
         target?.focus({ preventScroll: true });
-        if (useMobile && keyboard) target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        if (useMobile && keyboard) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
 };
 
