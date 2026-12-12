@@ -26,7 +26,14 @@ const storyByline = (book, prefix = 'By ') => {
   return prefix + (author.id ? `<a href="${authorPath(author.id)}">${h(author.name)}</a>` : h(author.name));
 };
 const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="200" height="300" loading="lazy"><h2 dir="auto">${h(publicBookTitle(book))}</h2></a>${cardByline(book)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
-const pagination = (route, data) => `<nav class="seo-pagination" aria-label="Pagination">${route.page > 1 ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : ''}${data.hasMore === true && route.page < 100000 ? `<a rel="next" href="${h(route.path)}?page=${route.page + 1}">Next page</a>` : ''}</nav>`;
+const pagination = (route, data) => {
+  const hasPrevious = route.page > 1;
+  const hasNext = data.hasMore === true && route.page < 100000;
+  if (!hasPrevious && !hasNext) return '';
+  const previous = hasPrevious ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : '';
+  const next = hasNext ? `<a rel="next" href="${h(route.path)}?page=${route.page + 1}">Next page</a>` : '';
+  return `<nav class="seo-pagination" aria-label="Pagination">${previous}<strong aria-current="page">Page ${route.page.toLocaleString('en')}</strong>${next}</nav>`;
+};
 const readerGate = (book, chapters, chapter, locked) => {
   const returnQuery = new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
   const signIn = '/auth?' + returnQuery;
@@ -75,7 +82,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) };
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
   const error = (status, title, message) => {
-    const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter'].includes(route.kind);
+    const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const invalidCatalogPage = status === 404 && route.kind === 'catalog' && route.page === 0;
     const actionPath = canRetry ? route.path + (route.page > 1 ? `?page=${route.page}` : '') : invalidCatalogPage ? route.path : '';
     const actionLabel = invalidCatalogPage ? 'Go to first page' : 'Try again';

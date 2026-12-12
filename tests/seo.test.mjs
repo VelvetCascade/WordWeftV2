@@ -91,6 +91,23 @@ test('server errors remain retryable, rather than becoming missing content', asy
   const result = await response('/book/story', { fetchJson: async () => { throw new Error('offline'); } });
   assert.equal(result.status, 503); assert.equal(result.headers['Retry-After'], '60');
 });
+test('an unavailable older chapter link offers a retry to that exact chapter', async () => {
+  const path = '/read/book/story/chapter/1';
+  const offline = await response(path, { fetchJson: async () => { throw new Error('offline'); } });
+  assert.equal(offline.status, 503);
+  assert.match(offline.body, /href="\/read\/book\/story\/chapter\/1">Try again<\/a>/);
+  const recovered = await response(path);
+  assert.equal(recovered.status, 308);
+  assert.equal(recovered.headers.Location, '/book/story/chapter/second');
+});
+test('HTML-first catalogue and author pages show the current page', async () => {
+  for (const path of ['/genre/Fantasy?page=2', '/author/writer?page=2']) {
+    const result = await response(path, { fetchJson: async () => ({ books: [book], author, hasMore: true }) });
+    assert.equal(result.status, 200);
+    assert.match(result.body, /aria-current="page">Page 2<\/strong>/);
+    assert.match(result.body, /rel="next"[^>]+page=3/);
+  }
+});
 test('account pages are noindex without exposing query tokens', async () => {
   for (const path of ['/auth', '/write/book/private/manage', '/profile', '/library', '/edit-profile', '/notifications', '/search?q=secret', '/reset-password?token=PRIVATE_TOKEN']) {
     const result = await response(path);
