@@ -284,11 +284,16 @@ async function drawAuthorPoster(
     if (biography.trim()) {
         ctx.font = '28px "Inter", sans-serif';
         ctx.fillStyle = '#5c4737';
-        ctx.direction = posterDirection(biography);
-        const bioLines = wrapText(ctx, biography, cardW - 160);
+        const bioLines = biography.split('\n').flatMap(paragraph => {
+            const direction = posterDirection(paragraph);
+            ctx.direction = direction;
+            const lines = wrapText(ctx, paragraph, cardW - 160);
+            return (lines.length ? lines : ['']).map(text => ({ text, direction }));
+        });
         
-        bioLines.slice(0, 3).forEach(line => {
-            ctx.fillText(line, W / 2, currentY);
+        bioLines.slice(0, 3).forEach(({ text, direction }) => {
+            ctx.direction = direction;
+            ctx.fillText(text, W / 2, currentY);
             currentY += 40;
         });
         if (bioLines.length > 3) {
