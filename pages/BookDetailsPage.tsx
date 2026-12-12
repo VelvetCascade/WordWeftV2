@@ -924,6 +924,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [pendingChapterLikes, setPendingChapterLikes] = useState<Set<string>>(new Set());
     const reviewDialogRef = useDialog(isReviewComposeOpen, () => setIsReviewComposeOpen(false), pendingAction !== 'save-review');
     const ownReviewHeading = useRef<HTMLHeadingElement>(null);
+    const dismissReviewShareNudge = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) ownReviewHeading.current?.focus();
+        setShowReviewShareNudge(false);
+    };
+
     const keyboardReviewSubmission = useRef(false);
     const reviewComposerTrigger = useRef<HTMLButtonElement | null>(null);
     const confirmReviewFocus = useRef<{ bookId: string; userId: string; reviewId: string; trigger: HTMLButtonElement | null } | null>(null);
@@ -1985,12 +1990,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
             {/* R2: Post-review share nudge */}
             {!storyIsPrivateDraft && showReviewShareNudge && (
-                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border shadow-lifted rounded-2xl px-5 py-4 flex items-start gap-4 animate-fade-in">
+                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border shadow-lifted rounded-2xl px-5 py-4 flex items-start gap-4 animate-fade-in max-[480px]:gap-2 max-[480px]:px-3">
                     <CheckCircleIcon className="w-6 h-6 text-success flex-shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm text-text-rich dark:text-dark-text-rich">Your review is live!</p>
-                        <p className="text-xs text-text-body dark:text-dark-text-body mt-0.5">Help {storyDisplayTitle} reach more readers.</p>
-                        <div className="flex gap-3 mt-2">
+                        <p className="text-xs text-text-body dark:text-dark-text-body mt-0.5 [overflow-wrap:anywhere]">Help {storyDisplayTitle} reach more readers.</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                             <button
                                 onClick={() => { setShowReviewShareNudge(false); setIsShareModalOpen(true); }}
                                 className="text-sm font-bold text-accent hover:underline"
@@ -1998,15 +2003,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 Share this Book
                             </button>
                             <button
-                                onClick={() => setShowReviewShareNudge(false)}
-                                className="text-sm text-gray-400 hover:text-text-body dark:hover:text-dark-text-body"
+                                onClick={dismissReviewShareNudge}
+                                className="min-h-[44px] rounded text-sm text-text-body underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body"
                             >
                                 Maybe Later
                             </button>
                         </div>
                     </div>
-                    <button onClick={() => setShowReviewShareNudge(false)} className="text-gray-400 hover:text-text-body flex-shrink-0">
-                        <XMarkIcon className="w-4 h-4" />
+                    <button type="button" onClick={dismissReviewShareNudge} aria-label="Dismiss review sharing prompt" className="inline-flex size-[44px] shrink-0 items-center justify-center rounded-lg text-text-body hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body dark:hover:bg-white/10">
+                        <XMarkIcon className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
             )}
