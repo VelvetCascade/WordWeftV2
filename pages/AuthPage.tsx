@@ -701,45 +701,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const showPrivacy = () => setModalContent({
         title: "Privacy Policy",
         content: (
-            <div className="space-y-6 text-sm">
-                <p className="text-xs text-gray-500">Last Updated: February 15, 2026 · Contact: wordweftstudio@gmail.com</p>
-                {/* Shortened privacy content for brevity in file editing */}
-                <div><h4 className="font-bold mb-1">1. What Data We Collect</h4>
-                    <p><strong>Account:</strong> Username, email, encrypted password, display name, bio, profile image, social links (optional), country (optional). We never store plain text passwords.</p>
-                    <p><strong>Usage:</strong> Stories read, chapters opened, reading time, scroll depth, bookmarks, likes, follows, comments, search queries, tags, library shelves, drafts & published content.</p>
-                    <p><strong>Technical:</strong> IP address, browser/device type, OS, session timestamps, cookies, crash & performance logs — used only for security, debugging, and abuse prevention.</p>
-                    <p><strong>Payments (Future):</strong> Handled by third-party processors. We do NOT store card numbers, CVV, or bank credentials. We may store transaction ID, payout amount, and tax info if required by law.</p>
-                    <p><strong>Communications:</strong> Support messages, moderation reports, appeal requests, notifications.</p></div>
-                <div><h4 className="font-bold mb-1">2. How We Use Your Data</h4>
-                    <p><strong>Platform Operation:</strong> Authentication, saving drafts, syncing progress, libraries, comments.</p>
-                    <p><strong>Safety:</strong> Detect spam/bots, prevent fraud, enforce content rules.</p>
-                    <p><strong>Improvements:</strong> Performance optimization, bug fixing, feature analytics.</p>
-                    <p><strong>Communication:</strong> Security alerts, account notices, optional newsletters.</p>
-                    <p className="font-medium">We do NOT sell personal data to advertisers.</p></div>
-                <div><h4 className="font-bold mb-1">3. Cookies & Tracking</h4>
-                    <p>We use cookies to keep you logged in, remember preferences, prevent spam, and improve speed. You can disable cookies but some features may not work. We do not use cross-site ad tracking cookies.</p></div>
-                <div><h4 className="font-bold mb-1">4. Content Visibility & Public Data</h4>
-                    <p>Visible to others: username, profile picture, bio, published stories, comments, follower counts. Private data is never publicly displayed.</p></div>
-                <div><h4 className="font-bold mb-1">5. Data Sharing</h4>
-                    <p><strong>Service Providers:</strong> Hosting, database, email, payment processors — only minimum required data. <strong>Legal:</strong> We may disclose data if required by court order, law enforcement, or legal compliance.</p></div>
-                <div><h4 className="font-bold mb-1">6. User Content Responsibility</h4>
-                    <p>Content you publish is public. You are responsible for not sharing personal addresses, private contacts, or confidential documents. We are not responsible for data you voluntarily publish.</p></div>
-                <div><h4 className="font-bold mb-1">7. Data Retention</h4>
-                    <p>Account data: until deletion. Drafts: until deleted. Logs: up to 12 months. Payments: as required by law. Backups: up to 90 days. Deleted content may remain temporarily in backups.</p></div>
-                <div><h4 className="font-bold mb-1">8. Account Deletion</h4>
-                    <p>You may request deletion anytime. After deletion: profile removed, private data erased, content anonymized or deleted. Some data retained for fraud/legal compliance.</p></div>
-                <div><h4 className="font-bold mb-1">9. Security Measures</h4>
-                    <p>We use encrypted passwords, HTTPS, access control, abuse detection, and rate limiting. However, no internet service is 100% secure.</p></div>
-                <div><h4 className="font-bold mb-1">10. Children's Privacy</h4>
-                    <p>Users under 13 are not allowed. If detected: account removed and data deleted. Parents may contact us for removal.</p></div>
-                <div><h4 className="font-bold mb-1">11. International Users</h4>
-                    <p>Your data may be stored on servers outside your country. By using WordWeft you consent to cross-border data processing.</p></div>
-                <div><h4 className="font-bold mb-1">12. Your Rights</h4>
-                    <p>You may request: access to your data, correction, deletion, or restriction of processing. Contact: <a href="mailto:wordweftstudio@gmail.com" className="text-accent hover:underline">wordweftstudio@gmail.com</a></p></div>
-                <div><h4 className="font-bold mb-1">13. Changes to Policy</h4>
-                    <p>We may update this policy anytime. Major changes will be notified. Continued use = acceptance.</p></div>
-                <div><h4 className="font-bold mb-1">14. Contact</h4>
-                    <p>Contact us at: <a href="mailto:wordweftstudio@gmail.com" className="text-accent hover:underline">wordweftstudio@gmail.com</a></p></div>
+            <div className="text-sm">
+                <p>Read the full policy to see what information WordWeft collects, how cookies are used, and how to make a privacy request.</p>
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 max-w-full items-center rounded-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                    Read the full Privacy Policy (opens in a new tab)
+                </a>
+                <p className="mt-3">Your sign-up form will stay open here.</p>
             </div>
         )
     });
