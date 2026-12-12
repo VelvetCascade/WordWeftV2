@@ -9,6 +9,7 @@ export interface WritingDemoModalProps {
     isOpen: boolean;
     onClose: () => void;
     onStartWriting?: () => void;
+    finishLabel?: string;
     onOpenTool?: (tool: WritingTourTool) => void;
 }
 
@@ -21,7 +22,7 @@ const topics = [
 ];
 
 /** The tour describes the live studio instead of maintaining a second, simulated editor. */
-export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onClose, onStartWriting, onOpenTool }) => {
+export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onClose, onStartWriting, finishLabel = 'Start writing', onOpenTool }) => {
     const [step, setStep] = useState(0);
     const stepPositionId = React.useId();
     const contentRef = useRef<HTMLDivElement>(null);
@@ -118,7 +119,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                     <div><button type="button" className="ww-writing-tour-back" aria-describedby={stepPositionId} disabled={step === 0} onClick={event => {
                         firstStepKeyboardBack.current = step === 1 && event.detail === 0;
                         setStep(value => Math.max(0, value - 1));
-                    }}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-writing-tour-next" aria-describedby={stepPositionId} onClick={() => step < topics.length - 1 ? setStep(step + 1) : (onStartWriting || onClose)()}>{step === topics.length - 1 ? 'Start writing' : 'Next'}<ArrowRight size={17} aria-hidden="true" /></button></div>
+                    }}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-writing-tour-next" aria-describedby={stepPositionId} onClick={() => step < topics.length - 1 ? setStep(step + 1) : (onStartWriting || onClose)()}>{step === topics.length - 1 ? finishLabel : 'Next'}<ArrowRight size={17} aria-hidden="true" /></button></div>
                 </footer>
             </div>
         </div>

@@ -555,6 +555,15 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
     const titleInputRef = useRef<HTMLTextAreaElement>(null);
     const manuscriptStage = useRef<HTMLElement>(null);
+    const returnToManuscriptAfterTour = useRef(false);
+    useEffect(() => {
+        if (showDemoModal || !returnToManuscriptAfterTour.current) return;
+        const frame = requestAnimationFrame(() => {
+            returnToManuscriptAfterTour.current = false;
+            manuscriptStage.current?.focus();
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [showDemoModal]);
     const retryChapterLoadButton = useRef<HTMLButtonElement>(null);
     const restoreLoadFocus = useRef<string | null>(null);
     const loadIdentity = JSON.stringify([currentUser.id, bookId, chapterId]);
@@ -1476,6 +1485,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             <WritingDemoModal 
                 isOpen={showDemoModal} 
                 onClose={handleCloseDemo} 
+                finishLabel="Return to manuscript"
+                onStartWriting={() => {
+                    returnToManuscriptAfterTour.current = true;
+                    void handleCloseDemo();
+                }}
                 onOpenTool={(tool: WritingTourTool) => {
                     if (tool === 'guide') setIsSidebarOpen(true);
                     if (tool === 'scanner') setIsScannerOpen(true);
