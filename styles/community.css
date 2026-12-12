@@ -74,8 +74,8 @@
 .community-book-attachment small { display: block; font-size: 11px; color: var(--ww-muted); }
 .community-book-attachment strong { display: block; color: var(--ww-ink); font-family: 'WordWeft Serif', Georgia, serif; font-size: 17px; font-weight: 550; line-height: 1.25; margin: 4px 0; overflow-wrap: anywhere; }
 .community-book-attachment > span > span { display: block; font-size: 11px; }
-.community-poll { display: grid; gap: 8px; margin-top: 20px; }
-.community-poll > small { font-size: 11px; color: var(--ww-muted); margin: 3px 0; }
+.community-poll { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 20px; }
+.community-poll > small { overflow-wrap: anywhere; font-size: 11px; color: var(--ww-muted); margin: 3px 0; }
 .community-poll-option { border: 1px solid var(--ww-line); border-radius: 7px; padding: 11px 14px; color: var(--ww-copy); text-align: left; background: transparent; font-size: 14px; }
 .community-poll-option:hover { background: var(--ww-brand-soft); border-color: var(--ww-brand); }
 .community-poll-result { display: flex; justify-content: space-between; position: relative; isolation: isolate; overflow: hidden; gap: 15px; border: 1px solid var(--ww-line); border-radius: 7px; padding: 10px 12px; font-size: 13px; }
