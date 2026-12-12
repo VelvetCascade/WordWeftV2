@@ -10,6 +10,10 @@ import { CommunityModal } from './CommunityShared';
 import { ResilientImage } from '../ResilientImage';
 
 const POST_TITLE_LIMIT = 140;
+const readAttachmentChapterTitle = (chapter: AttachmentChoice['chapters'][number]) =>
+  typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title.trim()
+    : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : 'Untitled chapter';
+
 
 interface Props { circles: Circle[]; directoryState?: 'loading' | 'ready' | 'error'; onRetryDirectory?: () => void; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost, keyboard: boolean) => void }
 export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = 'ready', onRetryDirectory, initialCircleId, initialType = 'UPDATE', bookId, chapterId, editing, onClose, onSaved }) => {
@@ -98,6 +102,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const [lookupError, setLookupError] = useState('');
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [lookupFailed, setLookupFailed] = useState(false);
+  const [lookupPartial, setLookupPartial] = useState(false);
   const [retryingLookup, setRetryingLookup] = useState(false);
   const lookupRetryButton = useRef<HTMLButtonElement>(null);
   const lookupEmpty = useRef<HTMLParagraphElement>(null);
@@ -193,16 +198,35 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       setLookupLoading(false);
       setLookupError('');
       setLookupFailed(false);
+      setLookupPartial(false);
       return;
     }
     const controller = new AbortController();
-    setLookupLoading(true); setLookupError(''); setLookupFailed(false);
+    setLookupLoading(true); setLookupError(''); setLookupFailed(false); setLookupPartial(false);
     const timeout = window.setTimeout(() => {
       const initialBookId = !query && !didChooseInitialAttachment.current ? bookId : undefined;
       api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: initialBookId }, controller.signal).then(items => {
         if (controller.signal.aborted) return;
-        const eligible = draft.type === 'RECOMMENDATION' ? items.filter(item => !item.owned) : items;
+        if (!Array.isArray(items)) throw new Error('WordWeft couldn’t read the story results. Try loading them again.');
+        const seen = new Set<string>();
+        let partial = false;
+        const readable = items.flatMap(item => {
+          if (!item || typeof item.bookId !== 'string' || !item.bookId.trim() || typeof item.owned !== 'boolean' || !Array.isArray(item.chapters)) {
+            partial = true;
+            return [];
+          }
+          if (seen.has(item.bookId)) return [];
+          seen.add(item.bookId);
+          const chapters = item.chapters.filter(chapter => chapter && typeof chapter.id === 'string' && chapter.id.trim());
+          partial ||= chapters.length !== item.chapters.length;
+          const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'Untitled story';
+          const authorName = typeof item.authorName === 'string' && item.authorName.trim() ? item.authorName.trim() : '';
+          return [{ ...item, title, authorName, chapters }];
+        });
+        if (items.length && !readable.length) throw new Error('WordWeft couldn’t read the story results. Try loading them again.');
+        const eligible = draft.type === 'RECOMMENDATION' ? readable.filter(item => !item.owned) : readable;
         setAttachmentOption(0);
+        setLookupPartial(partial);
         setChoices(eligible);
         if (initialBookId && !didChooseInitialAttachment.current) {
           const initial = eligible.find(item => item.bookId === initialBookId);
@@ -356,6 +380,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             {retryingLookup ? 'Retrying story lookup…' : 'Retry story lookup'}
           </button>}
         </div>}
+        {!lookupOverLimit && !lookupLoading && !lookupFailed && lookupPartial && <p role="status" className="community-muted">Some published stories couldn’t be shown. {choices.length ? 'You can still choose from the available results.' : 'Try another search.'}</p>}
         {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <p className="community-muted" role="status">
           {new Intl.NumberFormat().format(choices.length)} {choices.length === 1 ? 'matching story' : 'matching stories'}
         </p>}
@@ -369,7 +394,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             patch({ attachment: item, chapterId: sameStoryChapter });
           }}>
             <ResilientImage src={item.coverUrl} alt="" aria-hidden="true" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
-            <span><strong dir="auto" className="text-start">{item.title}</strong><small>by <bdi dir="auto">{item.authorName}</bdi></small></span>
+            <span><strong dir="auto" className="text-start">{item.title}</strong><small>{item.authorName ? <>by <bdi dir="auto">{item.authorName}</bdi></> : 'Author unavailable'}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>)}
         </div>}
@@ -390,7 +415,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             <option value="">Whole story</option>
             {attachedChapterMissing && <option value={draft.chapterId} disabled>Saved chapter unavailable</option>}
             {chapterAttachment.chapters.filter(chapter => chapter && typeof chapter.id === 'string' && chapter.id.trim()).map(chapter => (
-              <option key={chapter.id} dir="auto" value={chapter.id}>{typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : 'Untitled chapter'}</option>
+              <option key={chapter.id} dir="auto" value={chapter.id}>{readAttachmentChapterTitle(chapter)}</option>
             ))}
           </select></label>
           {chapterAttachmentBlocked
@@ -399,7 +424,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
               : 'The chapter saved in this draft is no longer available. Choose another chapter or attach the whole story.'}</p>
               {savedChapterCheckFailed && <button type="button" className="community-button min-h-11" onClick={() => setChapterCheckAttempt(value => value + 1)}>Retry chapter check</button>}
             </div>
-            : attachedChapter && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{attachedChapter.title?.trim() || (Number.isSafeInteger(attachedChapter.index) && attachedChapter.index >= 0 ? `Chapter ${(attachedChapter.index + 1).toLocaleString()}` : 'Untitled chapter')}</bdi></small>}
+            : attachedChapter && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{readAttachmentChapterTitle(attachedChapter)}</bdi></small>}
         </>}
         {errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
