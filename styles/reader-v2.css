@@ -813,6 +813,17 @@
     min-inline-size: 5.5rem;
   }
 }
+/* Keep the authored caption over the visible table area, not the off-screen columns. */
+@supports (inline-size: 1cqi) {
+  .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table] { container-type: inline-size; }
+  .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table] > caption {
+    position: sticky;
+    inset-inline-start: 0;
+    inline-size: 100cqi;
+    max-inline-size: 100cqi;
+    overflow-wrap: anywhere;
+  }
+}
 .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table]:focus-visible {
   outline: 2px solid var(--reader-accent);
   outline-offset: 3px;
