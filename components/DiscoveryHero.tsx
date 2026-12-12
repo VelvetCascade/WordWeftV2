@@ -4,6 +4,7 @@ import type { Book } from '../types';
 import { ResilientImage } from './ResilientImage';
 import { DISCOVERY_HERO_GROUPS, groupDiscoveryBooks, nextDiscoveryGroup, normalizeDiscoveryGroups } from '../utils/discoveryHero';
 import type { DiscoveryHeroGroup, DiscoveryHeroGroups } from '../utils/discoveryHero';
+import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 interface DiscoveryHeroProps {
   groups?: Partial<DiscoveryHeroGroups>;
@@ -15,6 +16,7 @@ interface DiscoveryHeroProps {
   onWrite?: () => void;
 }
 const emptyBooks: Book[] = [];
+const rotationPreferenceKey = 'ww_featured_books_rotation';
 const hasInteractiveFocus = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('a,button,input,select,textarea,[role="button"]');
 
 /** Shared by the live discovery screen and its public, crawlable entry. */
@@ -26,7 +28,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   const [pendingGroup, setPendingGroup] = useState<DiscoveryHeroGroup | null>(null);
   const [entering, setEntering] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const [rotationPaused, setRotationPaused] = useState(false);
+  const [rotationPaused, setRotationPaused] = useState(() => readOptionalSessionValue(rotationPreferenceKey) === 'paused');
   const [focused, setFocused] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -163,7 +165,11 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
         </div>
       )}
       {canRotate && !rotationPaused && focused && <p role="status" className="text-end text-xs text-[var(--ww-muted)]">Featured books stay still while you use these controls.</p>}
-      {canRotate && <div className="flex justify-end"><button type="button" className="min-h-11 px-2 text-xs font-semibold text-[var(--ww-muted)] underline underline-offset-4" onClick={() => setRotationPaused(previous => !previous)}>{rotationPaused ? 'Resume featured books' : 'Pause featured books'}</button></div>}
+      {canRotate && <div className="flex justify-end"><button type="button" className="min-h-11 px-2 text-xs font-semibold text-[var(--ww-muted)] underline underline-offset-4" onClick={() => {
+        const paused = !rotationPaused;
+        setRotationPaused(paused);
+        writeOptionalSessionValue(rotationPreferenceKey, paused ? 'paused' : 'playing');
+      }}>{rotationPaused ? 'Resume featured books' : 'Pause featured books'}</button></div>}
     </div>
   </section>;
 }
