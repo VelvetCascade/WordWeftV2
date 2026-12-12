@@ -10,6 +10,7 @@ import { XMarkIcon } from './icons/Icons';
 
 const unsavedNotes = new Map<string, string>();
 const FIND_PAGE_SIZE = 50;
+const FIND_QUERY_LIMIT = 200;
 const PRIVATE_NOTE_LIMIT = 4000;
 const FIND_EXCERPT_LENGTH = 180;
 const SAVED_EXCERPT_LIMIT = 180;
@@ -81,6 +82,7 @@ export const ReaderPassageTools: React.FC<{
     }, [open]);
     const [note, setNote] = useState('');
     const [query, setQuery] = useState('');
+    const [queryPasteWarning, setQueryPasteWarning] = useState(false);
     const [queryComposition, setQueryComposition] = useState<string | null>(null);
     const composingQuery = useRef(false);
     const updateQuery = (value: string) => {
@@ -324,14 +326,22 @@ export const ReaderPassageTools: React.FC<{
                 savedPassagesHeading.current?.focus({ preventScroll: true });
             }}>Jump to saved passages</button>}
             <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2">
-                <input ref={findInputRef} dir="auto" id="reader-find" data-dialog-focus={preferFindFocus && paragraphIndex === null && !recoveredBookmarkId || undefined} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={['reader-find-chapter', isPreview && 'reader-find-preview-help', matches.length > 0 && 'reader-find-keyboard-help'].filter(Boolean).join(' ') || undefined} type="search" value={queryComposition ?? query}
+                <input ref={findInputRef} dir="auto" id="reader-find" data-dialog-focus={preferFindFocus && paragraphIndex === null && !recoveredBookmarkId || undefined} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={['reader-find-chapter', isPreview && 'reader-find-preview-help', matches.length > 0 && 'reader-find-keyboard-help', queryPasteWarning && 'reader-find-paste-warning'].filter(Boolean).join(' ') || undefined} type="search" maxLength={FIND_QUERY_LIMIT} value={queryComposition ?? query}
                     onPaste={event => {
                         const raw = event.clipboardData.getData('text/plain');
                         const pasted = raw.replace(/[\r\n]+/g, ' ');
+                        const input = event.currentTarget;
+                        const start = input.selectionStart ?? input.value.length;
+                        const end = input.selectionEnd ?? start;
+                        if (input.value.length - (end - start) + pasted.length > FIND_QUERY_LIMIT) {
+                            event.preventDefault();
+                            setQueryPasteWarning(true);
+                            return;
+                        }
+                        setQueryPasteWarning(false);
                         if (pasted === raw) return;
                         event.preventDefault();
-                        const input = event.currentTarget;
-                        input.setRangeText(pasted, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, 'end');
+                        input.setRangeText(pasted, start, end, 'end');
                         if (composingQuery.current) setQueryComposition(input.value);
                         else updateQuery(input.value);
                     }}
@@ -342,17 +352,19 @@ export const ReaderPassageTools: React.FC<{
                         updateQuery(event.currentTarget.value);
                     }}
                     onChange={event => {
+                        setQueryPasteWarning(false);
                         if (composingQuery.current) setQueryComposition(event.currentTarget.value);
                         else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query;
                         else updateQuery(event.currentTarget.value);
                     }}
                     onKeyDown={event => {
-                        if (event.key === 'Escape' && (queryComposition ?? query).length > 0
+                        if (event.key === 'Escape' && ((queryComposition ?? query).length > 0 || queryPasteWarning) && !composingQuery.current
                             && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                             event.preventDefault();
                             event.stopPropagation();
                             resetQueryComposition();
                             updateQuery('');
+                            setQueryPasteWarning(false);
                             return;
                         }
                         if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -362,8 +374,9 @@ export const ReaderPassageTools: React.FC<{
                         first.focus();
                     }}
                     placeholder="A name, phrase, or word" />
-                {(queryComposition ?? query).length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetQueryComposition(); updateQuery(''); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
+                {(queryComposition ?? query).length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetQueryComposition(); updateQuery(''); setQueryPasteWarning(false); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
             </div>
+            {queryPasteWarning && <p id="reader-find-paste-warning" role="status" className="[overflow-wrap:anywhere]">Nothing was pasted. Passage search supports up to {FIND_QUERY_LIMIT.toLocaleString()} characters.</p>}
             <p id="reader-find-chapter" className="[overflow-wrap:anywhere]">Searching chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p>
             {matches.length > 0 && <p id="reader-find-keyboard-help">Press Enter or Down Arrow to focus the first match on this page.</p>}
             {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
