@@ -44,6 +44,20 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const catalog = useRef<HTMLDivElement>(null);
     const catalogHeading = useRef<HTMLHeadingElement>(null);
     const retryPathFromKeyboard = useRef<string | null>(null);
+    const partialRetryReturn = useRef<string | null>(null);
+    useEffect(() => {
+        if (partialRetryReturn.current === null || !data) return;
+        const recoveryPath = partialRetryReturn.current;
+        partialRetryReturn.current = null;
+        if (recoveryPath !== path || document.activeElement !== document.body) return;
+        const target = catalog.current?.querySelector<HTMLElement>(data.books.length ? '[data-catalog-count]' : '[data-catalog-empty]');
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        const bounds = target.getBoundingClientRect();
+        if (bounds.top < 96 || bounds.bottom > window.innerHeight - 64) {
+            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+    }, [path, data]);
     useEffect(() => {
         if (retryPathFromKeyboard.current !== path || (!data && !error)) return;
         retryPathFromKeyboard.current = null;
@@ -123,12 +137,12 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
                 const hasMore = result.hasMore === 'true' ? true : result.hasMore === 'false' ? false : result.hasMore;
                 const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
+                if (restoreFocus && !visible.incompleteStories) partialRetryReturn.current = path;
                 setData(visible);
                 if (preserveCards && visible.incompleteStories) setPartialOutcome('still-incomplete');
                 const meta = metadataFor(route, visible);
                 if (route.filter === 'tag' && route.page === 1 && books.length < 3) meta.index = false;
                 applyMetadata(meta);
-                if (restoreFocus && !visible.incompleteStories) catalog.current?.querySelector<HTMLElement>('[data-catalog-count]')?.focus();
                 setRefreshingPartial(false);
                 refreshPath.current = null;
             }).catch(() => {
@@ -148,7 +162,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     return <div className="wv-support">
         <div ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? <><bdi dir="auto">{route.value}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
-            <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} ${data.incompleteStories ? 'shown on this page' : 'on this page'}` : null}</p>
+            <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} ${data.incompleteStories ? 'shown on this page' : 'on this page'}` : null}</p>
             {route.page === 0 ? <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
@@ -170,7 +184,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         ? { entryId, path, bookId: book.id, position } : null });
                 }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={catalogDisplayTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{catalogDisplayTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
-                    <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
+                    <h2 tabIndex={-1} data-catalog-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
                     <a href={route.page > 1 ? route.path : '/category'} className="wv-button wv-button-primary">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
                     {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button mt-2">Search for <bdi dir="auto">{route.value}</bdi> <ArrowRight size={16} aria-hidden="true" /></a>}
