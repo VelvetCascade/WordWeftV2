@@ -467,12 +467,14 @@ export async function getDiscoveryHero(): Promise<DiscoveryHeroGroups> {
     return handleResponse(response);
 }
 
+export type ListedBook = Book & { chapterListAvailable: boolean };
+
 export async function getBooks(filters: {
     sort?: 'most_read' | 'most_viewed' | 'recent_update' | 'new';
     genre?: string;
     page?: number;
     size?: number;
-}): Promise<{ content: Book[]; hasMore: boolean; totalElements: number; page: number }> {
+}): Promise<{ content: ListedBook[]; hasMore: boolean; totalElements: number; page: number }> {
     const params = new URLSearchParams();
     if (filters.sort) params.append('sort', filters.sort);
     if (filters.genre) params.append('genre', filters.genre);
@@ -480,7 +482,14 @@ export async function getBooks(filters: {
     params.append('size', String(filters.size ?? 12));
     const response = await fetch(`${API_BASE_URL}/books?${params.toString()}`, { headers: getHeaders() });
     const data = await handleResponse(response);
-    if (data && data.content) data.content = data.content.map(mapBackendBookToFrontend);
+    if (data && data.content) data.content = data.content.map((row: Book | null) => {
+        if (!row) return row;
+        const chapterListAvailable = Array.isArray(row.chapters);
+        return {
+            ...mapBackendBookToFrontend(chapterListAvailable ? row : { ...row, chapters: [] }),
+            chapterListAvailable,
+        };
+    });
     return data;
 }
 
