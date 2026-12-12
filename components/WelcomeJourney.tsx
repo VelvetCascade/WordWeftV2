@@ -179,7 +179,7 @@ const ReaderFeatures: React.FC = () => {
         {
             icon: <Palette size={22} strokeWidth={1.5} />,
             title: 'Reading Themes',
-            desc: 'Switch between Light, Sepia, and Dark modes, adjust font sizes, and enjoy a distraction-free reading experience.',
+            desc: 'Choose Paper, Sepia, or Night in Reading preferences. You can also adjust the text size.',
             demo: 'reader-themes',
         },
         {
@@ -373,9 +373,9 @@ const WriterWorldDemo: React.FC = () => (
 
 const ReaderThemeDemo: React.FC = () => {
     const themes = [
-        { name: 'Light', bg: '#FBF9F6', text: '#3E2723' },
+        { name: 'Paper', bg: '#FBF9F6', text: '#3E2723' },
         { name: 'Sepia', bg: '#FBF0D9', text: '#5B4636' },
-        { name: 'Dark', bg: '#261F1D', text: '#BCAAA4' },
+        { name: 'Night', bg: '#261F1D', text: '#BCAAA4' },
     ];
     const [active, setActive] = useState(0);
 

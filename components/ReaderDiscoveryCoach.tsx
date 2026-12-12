@@ -22,7 +22,7 @@ const NUDGES: CoachNudge[] = [
         id: 'theme-switcher',
         session: 1,
         icon: 'Aa',
-        message: 'Choose light, sepia, or dark in reading settings.',
+        message: 'Choose Paper, Sepia, or Night in Reading preferences.',
         position: 'right-center',
         delayMs: 3000,
         durationMs: 8000,
