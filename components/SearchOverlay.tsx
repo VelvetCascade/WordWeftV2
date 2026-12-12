@@ -120,6 +120,15 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         if (meetsMinimumSearchLength(val)) debounceTimer.current = setTimeout(() => fetchAutocomplete(val), 250);
     };
 
+    const retrySuggestions = (event: React.MouseEvent<HTMLButtonElement>) => {
+        // A refreshed list may reorder results, so an old row index must not
+        // silently become a different story or writer.
+        setSelectedIndex(-1);
+        setSelectedByKeyboard(false);
+        if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
+        void fetchAutocomplete(query);
+    };
+
     const navigateToBook = (bookId: string) => {
         onClose();
         navigatePath(`/book/${encodeURIComponent(bookId)}`);
@@ -398,10 +407,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                     <div className="search-overlay-error" role="alert">
                         <strong>Quick suggestions could not be loaded.</strong>
                         <span id="quick-suggestions-error" className="max-w-full [overflow-wrap:anywhere]">{searchError}</span>
-                        <button type="button" aria-describedby="quick-suggestions-error" onClick={event => {
-                            if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
-                            void fetchAutocomplete(query);
-                        }}>Try again</button>
+                        <button type="button" aria-describedby="quick-suggestions-error" onClick={retrySuggestions}>Try again</button>
                         <button type="button" className="ww-recovery-action" onClick={navigateToFullSearch}>Search all fields instead</button>
                     </div>
                 )}
@@ -409,10 +415,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 {/* No results */}
                 {meetsMinimumSearchLength(query) && !suggestionsPending && !searchError && incompleteSuggestions && <div className="search-overlay-empty">
                     <p role="status">Some quick suggestions couldn’t be shown.</p>
-                    <button type="button" className="ww-recovery-action" onClick={event => {
-                        if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
-                        void fetchAutocomplete(query);
-                    }}>Retry suggestions</button>
+                    <button type="button" className="ww-recovery-action" onClick={retrySuggestions}>Retry suggestions</button>
                 </div>}
                 {meetsMinimumSearchLength(query) && !suggestionsPending && !searchError && !incompleteSuggestions && totalResults === 0 && (
                     <div className="search-overlay-empty">
