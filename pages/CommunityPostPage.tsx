@@ -28,6 +28,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
   const detail = useRef<HTMLDivElement>(null);
   const deletedReceiptHeading = useRef<HTMLHeadingElement>(null);
+  const unavailableHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (postDeleted && document.activeElement === document.body) deletedReceiptHeading.current?.focus();
   }, [postDeleted]);
@@ -50,7 +51,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
     if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
     const target = error
       ? detail.current?.querySelector<HTMLElement>('[role="alert"] button')
-      : detail.current?.querySelector<HTMLElement>('main article h1') ?? detail.current?.querySelector<HTMLElement>('.community-back');
+      : (post ? detail.current?.querySelector<HTMLElement>('article h1') : unavailableHeading.current) ?? detail.current?.querySelector<HTMLElement>('.community-back');
     if (target?.tagName === 'H1') target.tabIndex = -1;
     target?.focus();
   }, [postId, currentUser?.id, loading, error, post]);
@@ -106,7 +107,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         </aside>
       </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted." headingRef={deletedReceiptHeading}>
         {deletedPostTitle ? <>“<bdi dir="auto">{deletedPostTitle}</bdi>” is no longer visible in the community.</> : "This post is no longer visible in the community."} <a className="community-button" href="/community">Browse discussions</a>
-      </CommunityEmpty></div> : <CommunityEmpty title="This conversation is no longer available.">Visit the community to find another conversation. <a className="community-button min-h-11" href="/community">Browse discussions</a></CommunityEmpty>}
+      </CommunityEmpty></div> : <CommunityEmpty title="This conversation is no longer available." headingRef={unavailableHeading}>Visit the community to find another conversation. <a className="community-button min-h-11" href="/community">Browse discussions</a></CommunityEmpty>}
     </div>
   </CommunitySession>;
 };
