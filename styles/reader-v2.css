@@ -791,6 +791,14 @@
   color: var(--reader-muted);
   font: 500 12px/1.4 Rubik, sans-serif;
 }
+/* The reader's own scroll hints are instructions, not opening prose. */
+.reader-experience.reader-v2 .reader-copy .reader-table-scroll-hint::first-letter,
+.reader-experience.reader-v2 .reader-copy > .reader-comment-block:first-child > .reader-table-scroll-hint:first-child::first-letter {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
 .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table] {
   margin-top: 0.4rem;
 }
