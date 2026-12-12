@@ -1,7 +1,7 @@
 /* The quote button normally centres on the selected words. At the edge of
-   a phone that can cut off the action, so place it in the mobile action area
+   a touch screen that can cut off the action, so place it in the mobile action area
    above the reading dock instead of at the text-selection coordinates. */
-@media (max-width: 420px) {
+@media (max-width: 420px), (hover: none) and (pointer: coarse) {
   html .reader-experience.reader-v2 > .ww-reader-quote-action {
     position: fixed !important;
     top: auto !important;
