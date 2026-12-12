@@ -592,36 +592,20 @@ async function drawQuoteCard(
         while (ending.length && ctx.measureText(ending.join('') + '…').width > quoteWidth) ending.pop();
         displayedQuote[maxQuoteLines - 1] = ending.join('').trimEnd() + '…';
     }
-    ctx.fillStyle = t.text;
     const lineHeight = Math.round(quoteFontSize * 62 / 46);
     const totalQuoteHeight = displayedQuote.length * lineHeight;
-    const quoteStartY = Math.max(240, (H / 2) - (totalQuoteHeight / 2) - 30);
-    displayedQuote.forEach((line, i) => {
-        ctx.fillText(line, W / 2, quoteStartY + i * lineHeight);
-    });
-
     ctx.restore();
 
-    // --- Divider line ---
-    const divY = quoteStartY + displayedQuote.length * lineHeight + 44;
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - 60, divY);
-    ctx.lineTo(W / 2 + 60, divY);
-    ctx.strokeStyle = t.cardBorder;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // --- Book / Chapter info ---
-    let infoY = divY + 36;
+    // Measure wrapped credits before positioning the quote, leaving the footer clear.
     const creditWidth = W - 160;
-    const drawCredit = (text: string, weight: number, initialSize: number, spacing: number, color: string) => {
+    const measureCredit = (text: string, weight: number, initialSize: number, spacing: number, color: string) => {
         let size = initialSize;
-        const setFont = () => { ctx.font = `${weight} ${size}px "Inter", sans-serif`; };
-        setFont();
+        const font = () => `${weight} ${size}px "Inter", sans-serif`;
+        ctx.font = font();
         let lines = wrapText(ctx, text, creditWidth);
         while (lines.length > 2 && size > 22) {
             size -= 2;
-            setFont();
+            ctx.font = font();
             lines = wrapText(ctx, text, creditWidth);
         }
         const visible = lines.slice(0, 2);
@@ -630,25 +614,58 @@ async function drawQuoteCard(
             while (tail.length && ctx.measureText(tail.join('') + '…').width > creditWidth) tail.pop();
             visible[1] = tail.join('').trimEnd() + '…';
         }
-        ctx.fillStyle = color;
-        visible.forEach(line => {
-            ctx.fillText(line, W / 2, infoY);
-            infoY += spacing;
-        });
+        return { lines: visible, font: font(), spacing, color };
     };
-    if (chapter) {
-        drawCredit(quoteCredit(chapter.title) || 'Untitled chapter', 600, 32, 42, t.subtext);
-        drawCredit(`from "${quoteCredit(publicBookTitle(book)) || 'Untitled story'}"`, 500, 28, 38, t.subtext);
-    } else {
-        drawCredit(quoteCredit(publicBookTitle(book)) || 'Untitled story', 600, 34, 42, t.text);
+    const storyTitle = quoteCredit(publicBookTitle(book)) || 'Untitled story';
+    const credits = chapter ? [
+        measureCredit(quoteCredit(chapter.title) || 'Untitled chapter', 600, 32, 42, t.subtext),
+        measureCredit(`from "${storyTitle}"`, 500, 28, 38, t.subtext),
+    ] : [
+        measureCredit(storyTitle, 600, 34, 42, t.text),
+    ];
+    credits.push(measureCredit(`by ${quoteCredit(book.author?.name) || 'Unknown Author'}`, 500, 28, 35, t.subtext));
+
+    const footerTop = H - 84;
+    const dividerGap = 44;
+    const creditGap = 36;
+    const creditsHeight = credits.reduce((height, credit) => height + credit.lines.length * credit.spacing, 0);
+    const preferredQuoteY = Math.max(240, (H / 2) - (totalQuoteHeight / 2) - 30);
+    const lastSafeQuoteY = footerTop - 16 - creditsHeight - creditGap - dividerGap - totalQuoteHeight;
+    const quoteStartY = Math.min(preferredQuoteY, lastSafeQuoteY);
+
+    ctx.save();
+    ctx.direction = rtlQuote ? 'rtl' : 'ltr';
+    setQuoteFont();
+    ctx.fillStyle = t.text;
+    displayedQuote.forEach((line, i) => {
+        ctx.fillText(line, W / 2, quoteStartY + i * lineHeight);
+    });
+    ctx.restore();
+
+    // --- Divider line ---
+    const divY = quoteStartY + totalQuoteHeight + dividerGap;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 60, divY);
+    ctx.lineTo(W / 2 + 60, divY);
+    ctx.strokeStyle = t.cardBorder;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    let infoY = divY + creditGap;
+    for (const credit of credits) {
+        ctx.font = credit.font;
+        ctx.fillStyle = credit.color;
+        for (const line of credit.lines) {
+            ctx.fillText(line, W / 2, infoY);
+            infoY += credit.spacing;
+        }
     }
-    drawCredit(`by ${quoteCredit(book.author?.name) || 'Unknown Author'}`, 500, 28, 35, t.subtext);
 
     // --- Footer branding ---
     const brandText = 'WORDWEFT';
     ctx.font = 'bold 22px "Inter", sans-serif';
     const bm = ctx.measureText(brandText);
-    const pW = bm.width + 52, pH = 42, pX = (W - pW) / 2, pY = H - 84;
+    const pW = bm.width + 52, pH = 42, pX = (W - pW) / 2, pY = footerTop;
     roundRect(ctx, pX, pY, pW, pH, pH / 2);
     ctx.fillStyle = t.card;
     ctx.fill();
