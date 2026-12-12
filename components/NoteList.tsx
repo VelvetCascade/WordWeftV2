@@ -8,6 +8,7 @@ import { filterPlanningNotes, normalizeNoteSearchText } from '../utils/planningS
 import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { useDialog } from '../hooks/useDialog';
 import { PlanningLoadState } from './PlanningLoadState';
+import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 
 interface NoteListProps { bookId: string; ownerId: string; chapterId?: string; chapterTitle?: string; compact?: boolean; initialScope?: 'story' | 'chapter'; onScopeChange?: (scope: 'story' | 'chapter') => void; }
 const emptyNote = { title: '', content: '' };
@@ -64,8 +65,7 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
             if (event.defaultPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
             event.preventDefault();
             event.stopPropagation();
-            event.currentTarget.open = false;
-            event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+            closeDisclosureAndRevealSummary(event.currentTarget);
         }}>
             <summary className="ww-studio-text-link min-h-11 cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{open ? 'Show less' : 'Read full note'}</summary>
             <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>
