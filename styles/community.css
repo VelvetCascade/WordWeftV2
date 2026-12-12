@@ -369,3 +369,12 @@
 }
 
 .dark .community-interest-options label { background: var(--ww-paper-strong); color: var(--ww-ink); }
+
+/* The icon-only share button needs a full touch target on the post page. */
+@media (max-width: 767px) {
+  .community-post-page .community-post-actions > button[aria-label="Share discussion"] {
+    flex: 0 0 auto;
+    min-inline-size: 44px;
+    justify-content: center;
+  }
+}
