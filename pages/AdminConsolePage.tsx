@@ -25,16 +25,24 @@ const sections: { key: Section; label: string; icon: typeof LayoutDashboard }[] 
 const number = (value: number | null | undefined) => new Intl.NumberFormat('en-US').format(value ?? 0);
 const isKnownCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const storyCount = (value: unknown) => isKnownCount(value) ? number(value) : 'Unavailable';
+const calendarOnlyDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 const recordedDate = (value: unknown) => {
-  const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
-  return Number.isFinite(timestamp) ? new Date(timestamp) : null;
+  const text = typeof value === 'string' ? value.trim() : '';
+  const timestamp = text ? Date.parse(text) : NaN;
+  if (!Number.isFinite(timestamp)) return null;
+  const parsed = new Date(timestamp);
+  return calendarOnlyDate(text) && parsed.toISOString().slice(0, 10) !== text ? null : parsed;
 };
 const date = (value?: string | null) =>
-  recordedDate(value)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) ?? 'Not recorded';
+  recordedDate(value)?.toLocaleDateString(undefined, {
+    day: 'numeric', month: 'short', year: 'numeric',
+    timeZone: calendarOnlyDate(value) ? 'UTC' : undefined,
+  }) ?? 'Not recorded';
 
 const AuditTime = ({ value }: { value: string }) => {
   const timestamp = recordedDate(value);
   if (!timestamp) return <>Not recorded</>;
+  if (calendarOnlyDate(value)) return <><time dateTime={value.trim()}>{date(value)}</time> · Time not recorded</>;
   return <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleString(undefined, {
     day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'longOffset',
   })}</time>;
