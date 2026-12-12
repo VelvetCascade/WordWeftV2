@@ -987,6 +987,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const removalStartedFromShelves = useRef(false);
+    const shelvesCoveredByConfirmation = confirmation === 'library' && removalStartedFromShelves.current;
     const openLibraryRemoval = (fromShelves = false) => {
         removalStartedFromShelves.current = fromShelves;
         setLibraryRemovalError(null);
@@ -1869,7 +1870,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
             {/* Manage Shelves Modal */}
             {isManageShelvesModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+                <div inert={shelvesCoveredByConfirmation} className={`fixed inset-0 z-50 items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200 ${shelvesCoveredByConfirmation ? 'hidden' : 'flex'}`}>
                     <div ref={shelvesDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="manage-shelves-title" aria-describedby="manage-shelves-story" className="ww-story-shelves-panel bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6 transform transition-all scale-100">
                         <div className="flex justify-between items-center mb-6">
                             <h3 id="manage-shelves-title" tabIndex={-1} data-dialog-focus className="rounded-sm text-xl font-bold font-sans text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Manage shelves</h3>
@@ -1954,7 +1955,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 {isSavingShelves ? 'Saving...' : 'Save Changes'}
                             </button>
                             <button
-                                onClick={() => { setIsManageShelvesModalOpen(false); openLibraryRemoval(true); }}
+                                onClick={() => openLibraryRemoval(true)}
                                 disabled={isSavingShelves || pendingAction === 'remove-library'}
                                 className="w-full py-2.5 font-bold text-danger bg-danger/10 hover:bg-danger/20 rounded-xl transition-colors text-sm"
                             >
@@ -1982,10 +1983,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 processingLabel={confirmation === 'review' ? 'Deleting…' : 'Removing…'}
                 isProcessing={pendingAction === 'delete-review' || pendingAction === 'remove-library'}
                 onCancel={() => {
-                    if (confirmation === 'library' && removalStartedFromShelves.current) {
-                        removalStartedFromShelves.current = false;
-                        setIsManageShelvesModalOpen(true);
-                    }
+                    if (confirmation === 'library') removalStartedFromShelves.current = false;
                     setConfirmation(null);
                 }}
                 onConfirm={confirmation === 'review' ? handleDeleteReview : handleRemoveFromLibrary}
