@@ -106,13 +106,13 @@ const preciseNotificationTime = (date: Date) => date.toLocaleString(undefined, {
 const NotificationTimestamp = ({ value }: { value: unknown }) => {
     const className = 'ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block';
     const timestamp = notificationTimestamp(value);
-    if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
+    if (!Number.isFinite(timestamp)) return <span className={className} data-notification-timestamp>Date unavailable</span>;
     const date = new Date(timestamp);
     const calendarDay = notificationCalendarDay(value);
-    if (calendarDay) return <time className={className} dateTime={calendarDay}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>;
+    if (calendarDay) return <time className={className} data-notification-timestamp dateTime={calendarDay}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>;
     const precise = preciseNotificationTime(date);
     const displayed = getTimeAgo(date);
-    return <time className={className} dateTime={date.toISOString()} title={precise}>{displayed === precise ? displayed : <>
+    return <time className={className} data-notification-timestamp dateTime={date.toISOString()} title={precise}>{displayed === precise ? displayed : <>
         <span aria-hidden="true">{displayed}</span><span className="sr-only">{displayed}. Recorded at {precise}.</span>
     </>}</time>;
 };
@@ -713,7 +713,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <NotificationTimestamp value={n.createdAt} />
                                     {!n.read && <span className="mb-1 inline-block w-fit rounded-full border border-current px-2 py-0.5 text-xs font-semibold text-accent">Unread</span>}
                                     {target ? <span className="ww-notification-action">{target.name === 'book-details' ? 'Open story' : notificationAction(n.type)} →</span> : <>
-                                        {notificationDestinationExpected(n.type) && <span className="ww-notification-time block">Destination unavailable</span>}
+                                        {notificationDestinationExpected(n.type) && <span className="ww-notification-time ww-notification-destination-unavailable block">Destination unavailable</span>}
                                         {!n.read && <span className="ww-notification-action">Mark as read</span>}
                                     </>}
                                 </div>

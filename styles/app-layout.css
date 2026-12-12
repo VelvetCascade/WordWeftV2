@@ -63,7 +63,8 @@ html .reader-experience.reader-v2 .reader-conversation-rail { right: 24px; width
   html .ww-app .ww-notification-tabs button[aria-selected=true] { border-left-color: var(--account-teal); color: var(--account-teal) !important; background: var(--account-soft) !important; }
   .ww-notification-row .ww-notification-copy { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 24px; align-items: start; }
   .ww-notification-copy > p { max-width: 75ch; grid-column: 1; }
-  .ww-notification-copy > .ww-notification-time { grid-column: 2; grid-row: 1; white-space: nowrap; }
+  .ww-notification-copy > [data-notification-timestamp] { grid-column: 2; grid-row: 1; white-space: nowrap; }
+  .ww-notification-copy > .ww-notification-destination-unavailable { grid-column: 1; }
 }
 @media (max-width: 1499px) { html .reader-experience.reader-v2 .reader-conversation-rail { display: none; } }
 @media (min-width: 1500px) {
