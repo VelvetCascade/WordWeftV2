@@ -1051,9 +1051,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         navigatePath(pendingExit.path,
             pendingExit.replaceEntryId !== undefined && pendingExit.replaceEntryId === window.history.state?.wordWeftEntryId);
     };
+    const manuscriptCopyTitle = (value: string) => value.trim() || `Chapter ${chapterNumber.toLocaleString()}`;
     const formattedManuscript = (title: string, content: string) => {
         const escapeText = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-        const header = `<!doctype html><meta charset="utf-8"><title>Manuscript draft</title><h1 dir="auto">${escapeText(title)}</h1>`;
+        const header = `<!doctype html><meta charset="utf-8"><title>${escapeText(title)}</title><h1 dir="auto">${escapeText(title)}</h1>`;
         if (!content.includes('data-footnote')) return header + content;
 
         const manuscript = document.createElement('template');
@@ -1076,7 +1077,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         return header + (notes.length ? manuscript.innerHTML + footnotes : content);
     };
     const exportDraft = (format: 'html' | 'text' = 'html', snapshot = { title, content }) => {
-        const { title, content } = snapshot;
+        const { content } = snapshot;
+        const title = manuscriptCopyTitle(snapshot.title);
         let url: string | undefined;
         try {
             const body = format === 'text' ? `${title}\n\n${manuscriptPlainText(content)}` : formattedManuscript(title, content);
@@ -1097,7 +1099,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             return false;
         }
     };
-    const copyManuscript = async () => navigator.clipboard.writeText(`${title}\n\n${manuscriptPlainText(content)}`);
+    const copyManuscript = async () => navigator.clipboard.writeText(`${manuscriptCopyTitle(title)}\n\n${manuscriptPlainText(content)}`);
     const copyManuscriptWithFeedback = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (manuscriptCopyInFlight.current) return;
         manuscriptCopyInFlight.current = true;
