@@ -59,7 +59,7 @@ export function renderPublicBody(route, data) {
     return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${h(label)}</h1><p>${h(metadataFor(route, data).description)}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${data.incompleteStories ? '<p role="status">Some stories on this page could not be shown.</p>' : ''}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
   }
   if (route.kind === 'author') {
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1>${h(data.author.name)}</h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${data.books.length ? bookCards(data.books) : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>'}${pagination(route, data)}`);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(data.author.name)}</bdi></h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${data.books.length ? bookCards(data.books) : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>'}${pagination(route, data)}`);
   }
   const book = data, chapters = publicChapters(book);
   if (route.kind === 'chapter') {
