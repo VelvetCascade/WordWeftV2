@@ -20,7 +20,7 @@ const pollCountLabel = (value: number) => `${value.toLocaleString()} ${value ===
 
 export const communityWarningKey = (warnings: unknown) => JSON.stringify([...new Set(communityVisibleWarnings(warnings))].sort());
 
-export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
+export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean, keyboard: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
   const { user, requireAuth } = useCommunitySession();
   const postLikeTotal = readCommunityCount(post.likeCount);
   const postReplyTotal = readCommunityCount(post.commentCount);
@@ -96,7 +96,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const setWarningRevealed = (next: boolean, event: React.MouseEvent<HTMLButtonElement>) => {
     restoreWarningToggle.current = event.detail === 0 && document.activeElement === event.currentTarget;
     setRevealedWarningKey(next ? warningKey : null);
-    onWarningRevealChange?.(next);
+    onWarningRevealChange?.(next, restoreWarningToggle.current);
   };
   const react = async (kind: 'like' | 'save', keyboardTrigger?: HTMLButtonElement) => {
     if (!requireAuth() || pending) return;

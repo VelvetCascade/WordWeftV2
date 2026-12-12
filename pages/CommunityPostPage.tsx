@@ -57,6 +57,19 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   }, [postId, currentUser?.id, loading, error, post]);
   // The browser can resolve a native fragment before the asynchronous post mounts.
   const initialConversation = useRef(typeof window !== 'undefined' && window.location.hash === '#community-conversation' ? window.location.href : null);
+  const linkedWarningConversation = useRef(initialConversation.current);
+  const revealConversationByKeyboard = useRef<string | null>(null);
+  useEffect(() => {
+    const requested = revealConversationByKeyboard.current;
+    if (!requested || !revealedWarningKey) return;
+    revealConversationByKeyboard.current = null;
+    const conversation = detail.current?.querySelector<HTMLElement>('#community-conversation');
+    if (window.location.href !== requested || !conversation ||
+        !document.activeElement?.matches('button.community-warning-toggle[aria-expanded="true"]')) return;
+    conversation.focus({ preventScroll: true });
+    conversation.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [revealedWarningKey]);
+
   useEffect(() => {
     if (!post || loading || !initialConversation.current) return;
     const url = initialConversation.current;
@@ -99,7 +112,13 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
           return reactionCommentCount !== undefined && previous.commentCount !== reactionCommentCount
             ? { ...updated, commentCount: previous.commentCount }
             : updated;
-        })} onDelete={() => { setDeletedPostTitle(readableCircleLabel(post.title)); setPost(null); setPostDeleted(true); }} onWarningRevealChange={revealed => setRevealedWarningKey(revealed ? warningKey : null)} />
+        })} onDelete={() => { setDeletedPostTitle(readableCircleLabel(post.title)); setPost(null); setPostDeleted(true); }} onWarningRevealChange={(revealed, keyboard) => {
+            if (revealed && linkedWarningConversation.current === window.location.href) {
+              if (keyboard) revealConversationByKeyboard.current = window.location.href;
+              linkedWarningConversation.current = null;
+            }
+            setRevealedWarningKey(revealed ? warningKey : null);
+          }} />
           {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
         </div>
         <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{circleName || 'Discussion circle'}</h2><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{readableCircleProse(circle?.description) || "No circle description is available."}</p>{circleSlug ? <a className="community-button" href={`/community/circle/${encodeURIComponent(circleSlug)}`}><span>Explore {circleName ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{circleName}</bdi> : 'circle'}</span></a> : <a className="community-button" href="/community">Browse circles</a>}
