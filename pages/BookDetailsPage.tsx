@@ -758,6 +758,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     useEffect(() => { setReturnedChapterUnavailable(false); }, [bookId, chapterSearch, storyViewerId]);
     const chapterListHeadingRef = useRef<HTMLHeadingElement>(null);
     const fullChapterListRef = useRef<HTMLDivElement>(null);
+    const chapterSearchResultRef = useRef<HTMLParagraphElement>(null);
     const chapterRailRef = useRef<HTMLElement>(null);
     const chapterRailScrollRef = useRef<HTMLDivElement>(null);
     const [chapterRailClips, setChapterRailClips] = useState(false);
@@ -1656,7 +1657,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 <label className="block text-sm font-semibold" htmlFor="story-chapter-search">Find a chapter</label>
                                 <div className="mt-2 flex flex-wrap items-center gap-2 max-[420px]:flex-col max-[420px]:items-stretch">
                                     <input ref={chapterSearchRef} dir="auto" id="story-chapter-search" type="search" value={composingChapterSearch ?? chapterSearch} maxLength={chapterSearchLimit}
-                                        aria-describedby={[hasAvailableChapterMatch && 'story-chapter-search-keyboard-help', chapterSearchPasteWarning && 'story-chapter-search-paste-limit'].filter(Boolean).join(' ') || undefined}
+                                        aria-describedby={[(hasAvailableChapterMatch || chapterQuery) && 'story-chapter-search-keyboard-help', chapterSearchPasteWarning && 'story-chapter-search-paste-limit'].filter(Boolean).join(' ') || undefined}
                                         onPaste={event => {
                                             const field = event.currentTarget;
                                             const raw = event.clipboardData.getData('text/plain');
@@ -1681,12 +1682,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                                 return;
                                             }
                                             if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterQuery || composingChapterSearch !== null
-                                                || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.keyCode === 229) return;
+                                                || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.keyCode === 229) return;
                                             const firstMatch = fullChapterListRef.current?.querySelector<HTMLAnchorElement>('a[data-chapter-read]');
-                                            if (!firstMatch) return;
+                                            const target = firstMatch ?? chapterSearchResultRef.current;
+                                            if (!target) return;
                                             event.preventDefault();
-                                            firstMatch.focus({ preventScroll: true });
-                                            firstMatch.closest('article')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                            target.focus({ preventScroll: true });
+                                            (firstMatch?.closest('article') ?? target).scrollIntoView({ block: 'center', behavior: 'instant' });
                                         }}
                                         onCompositionStart={event => { chapterSearchComposing.current = true; setComposingChapterSearch(event.currentTarget.value); }}
                                         onCompositionEnd={event => {
@@ -1708,12 +1710,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     }}>Restore chapter search: <bdi dir="auto">“{pausedChapterSearch}”</bdi></button>}
                                 {chapterSearchPasteWarning && <p id="story-chapter-search-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
                                 {composingChapterSearch !== null && <p role="status" className="mt-2 text-sm">Finish typing to update the chapter results.</p>}
-                                <p className={chapterQuery ? 'mt-2 text-sm [overflow-wrap:anywhere]' : undefined} role={composingChapterSearch === null ? "status" : undefined}>{chapterQuery && (matchingChapters.length === 0 ? <>No chapters match <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</> : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}{unknownChapterMatches > 0 && ` · ${unknownChapterMatches.toLocaleString()} with release status unavailable`}</p>
-                                {chapterQuery && matchingChapters.length === 0 && <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                                <p ref={chapterSearchResultRef} tabIndex={chapterQuery ? -1 : undefined} className={chapterQuery ? 'mt-2 rounded-sm text-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2' : undefined} role={composingChapterSearch === null ? "status" : undefined}>{chapterQuery && (matchingChapters.length === 0 ? <>No chapters match <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</> : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}{unknownChapterMatches > 0 && ` · ${unknownChapterMatches.toLocaleString()} with release status unavailable`}</p>
+                                {chapterQuery && !hasAvailableChapterMatch && <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                                     chapterSearchRef.current?.focus({ preventScroll: true });
                                     chapterSearchRef.current?.select();
                                 }}>Edit chapter search</button>}
-                                {hasAvailableChapterMatch && <p id="story-chapter-search-keyboard-help" className="mt-1 text-sm text-text-body dark:text-dark-text-body">Press Enter or Down Arrow to focus the first available chapter.</p>}
+                                {(hasAvailableChapterMatch || chapterQuery) && <p id="story-chapter-search-keyboard-help" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{hasAvailableChapterMatch
+                                    ? 'Press Enter or Down Arrow to focus the first available chapter.'
+                                    : 'Press Enter or Down Arrow to go to the search result message.'}</p>}
                                 {savedChapterHiddenBySearch && resumeIndex !== null && <button type="button" className="mt-2 min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-dark-border" onClick={showSavedChapterInContents}>Show saved chapter {(resumeIndex + 1).toLocaleString()}</button>}
                             </div>}
                             <div ref={fullChapterListRef} className="ww-story-full-contents" onKeyDown={moveChapterLinkFocus}>
