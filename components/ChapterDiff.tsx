@@ -85,9 +85,16 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
         {!diff.added && !diff.deleted && <p className="ww-diff-empty">{metadata.length ? 'Chapter text and formatting are unchanged.' : compareReaderDetails ? 'No changes between these versions.' : 'No title or manuscript changes between these versions.'}</p>}
         {diff.simplified && <p className="ww-diff-help" role="status">Large rewrite: the changed portion is shown as a complete replacement.</p>}
         {(diff.added > 0 || diff.deleted > 0) && <button type="button" className="my-2 min-h-11 rounded font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => {
-            const first = manuscriptRef.current?.querySelector<HTMLElement>('.ww-diff-row:not(.ww-diff-equal)');
-            first?.focus({ preventScroll: true });
-            first?.scrollIntoView({ block: 'nearest' });
+            const manuscript = manuscriptRef.current;
+            const first = manuscript?.querySelector<HTMLElement>('.ww-diff-row:not(.ww-diff-equal)');
+            if (!manuscript || !first) return;
+            first.focus({ preventScroll: true });
+            first.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            const labels = manuscript.querySelector('.ww-diff-column-labels');
+            if (labels) {
+                const covered = labels.getBoundingClientRect().bottom - first.getBoundingClientRect().top;
+                if (covered > 0) manuscript.scrollTop -= covered + 2;
+            }
         }}>Go to first change</button>}
         {diff.rows.length > 0 && <div ref={manuscriptRef} className="ww-diff-manuscript" role="region" aria-label="Manuscript changes" tabIndex={0}>
             <div className="ww-diff-column-labels" aria-hidden="true"><span>Old</span><span>New</span><span /><span>Manuscript</span></div>
