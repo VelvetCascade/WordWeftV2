@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, BookOpen, CheckCircle2, ClipboardList,
   FileText, History, LayoutDashboard, LockKeyhole, RefreshCw, Search, Settings2,
   ShieldAlert, ShieldCheck, Users, XCircle } from 'lucide-react';
@@ -218,6 +218,16 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const searchChanging = query !== debouncedQuery || (!error && directoryResultKey !== directoryKey);
   const [reload, setReload] = useState(0);
   const [reviewId, setReviewId] = useState<string | null>(null);
+  const reviewReasonField = useRef<HTMLTextAreaElement>(null);
+  const reviewTriggers = useRef(new Map<string, HTMLButtonElement>());
+  const pendingReviewFocus = useRef<{ id: string; target: 'reason' | 'trigger' } | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingReviewFocus.current;
+    pendingReviewFocus.current = null;
+    if (!pending || section !== 'reports') return;
+    if (pending.target === 'reason' && reviewId === pending.id) reviewReasonField.current?.focus();
+    if (pending.target === 'trigger' && !reviewId) reviewTriggers.current.get(pending.id)?.focus();
+  }, [reviewId, section]);
   const [reviewError, setReviewError] = useState('');
   const [reason, setReason] = useState('');
   const [reasonPasteBlocked, setReasonPasteBlocked] = useState(false);
@@ -326,13 +336,15 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           filterOptions={[{ value: 'ALL', label: 'All stories' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Drafts' }, { value: 'removed', label: 'Removed by staff' }]}
           page={page} onPage={setPage} pageData={stories} loading={loading} searchChanging={searchChanging} error={error} onRetry={() => setReload(v => v + 1)}>
           <table className="ac-table"><thead><tr><th>Story</th><th>Status</th><th>Chapters</th><th>Reads</th><th>Views</th><th>Created</th><th>Details</th><th>Action</th></tr></thead><tbody>
-            {stories?.items.map(story => <tr key={story.id}>
-              <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{story.title || 'Untitled story'}</strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
+            {stories?.items.map(story => {
+              const title = typeof story.title === 'string' && story.title.trim() ? story.title.trim() : 'Untitled story';
+              return <tr key={story.id}>
+              <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{title}</strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
               <td><Badge text={story.removed ? 'Removed' : story.status?.trim() || 'Status unavailable'} /></td>
               <td>{isKnownCount(story.publishedChapters) && isKnownCount(story.chapters) ? `${number(story.publishedChapters)}/${number(story.chapters)}` : 'Unavailable'}</td><td>{storyCount(story.reads)}</td><td>{storyCount(story.views)}</td><td>{date(story.createdAt)}</td>
-              <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${story.title?.trim() || 'untitled story'} in a new tab`}>Open <span>(new tab)</span><ArrowRight size={15} aria-hidden="true" /></a> : <span className="ac-muted">{story.removed ? 'Removed' : story.status === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
-              <td><button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: story.title, action: story.removed ? 'RESTORE' : 'REMOVE' })}>{story.removed ? 'Restore' : 'Remove'}</button></td>
-            </tr>)}
+              <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} in a new tab`}>Open <span>(new tab)</span><ArrowRight size={15} aria-hidden="true" /></a> : <span className="ac-muted">{story.removed ? 'Removed' : story.status === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
+              <td><button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: title, action: story.removed ? 'RESTORE' : 'REMOVE' })}>{story.removed ? 'Restore' : 'Remove'}</button></td>
+            </tr>; })}
             {!stories?.items.length && <tr><td colSpan={8} className="ac-empty">No stories match your search.</td></tr>}
           </tbody></table>
         </Directory>}
@@ -356,7 +368,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
-                  <textarea id="ac-reason" disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
+                  <textarea id="ac-reason" ref={reviewReasonField} disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
                     aria-describedby={['ac-reason-count', reasonPasteBlocked ? 'ac-reason-paste' : '', reviewError ? 'ac-review-error' : ''].filter(Boolean).join(' ')}
                     onChange={event => { setReason(event.target.value); setReviewError(''); setReasonPasteBlocked(false); }}
                     onPaste={event => {
@@ -370,10 +382,19 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   {reasonPasteBlocked && <p id="ac-reason-paste" role="status">Nothing was pasted. Decision reasons can be up to 1,000 characters.</p>}
                   <div><button type="button" className="ac-primary" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'RESOLVED')}><CheckCircle2 size={16} /> Resolve</button>
                   <button type="button" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'DISMISSED')}><XCircle size={16} /> Dismiss</button>
-                  <button type="button" disabled={saving} onClick={() => { setReviewId(null); setReason(''); setReasonPasteBlocked(false); }}>Cancel</button></div>
+                  <button type="button" disabled={saving} onClick={event => {
+                    if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'trigger' };
+                    setReviewId(null); setReason(''); setReasonPasteBlocked(false);
+                  }}>Cancel</button></div>
                   {reviewError && <p id="ac-review-error" className="ac-decision-error mt-3" role="alert">{reviewError}</p>}
                   {saving && <p role="status">Recording this decision…</p>}</div>
-                : <button className="ac-outline" type="button" disabled={saving} onClick={() => { setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false); }}>Review report <ArrowRight size={16} /></button>}
+                : <button className="ac-outline" type="button" disabled={saving} ref={button => {
+                    if (button) reviewTriggers.current.set(report.id, button);
+                    else reviewTriggers.current.delete(report.id);
+                  }} onClick={event => {
+                    if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'reason' };
+                    setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false);
+                  }}>Review report <ArrowRight size={16} /></button>}
               </> : <div className="ac-resolution"><CheckCircle2 size={16} /> {report.resolutionReason || 'Decision recorded.'}</div>}
             </article>)}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
