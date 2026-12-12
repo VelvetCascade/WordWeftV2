@@ -187,7 +187,11 @@ async function drawAuthorPoster(
         ctx.arc(W / 2, currentY + avatarRadius, avatarRadius, 0, Math.PI * 2);
         ctx.closePath();
         ctx.clip();
-        ctx.drawImage(avatarImg, W / 2 - avatarRadius, currentY, avatarRadius * 2, avatarRadius * 2);
+        const cropSize = Math.min(avatarImg.naturalWidth, avatarImg.naturalHeight);
+        const cropLeft = (avatarImg.naturalWidth - cropSize) / 2;
+        const cropTop = (avatarImg.naturalHeight - cropSize) / 2;
+        ctx.drawImage(avatarImg, cropLeft, cropTop, cropSize, cropSize,
+            W / 2 - avatarRadius, currentY, avatarRadius * 2, avatarRadius * 2);
         ctx.restore();
         
         // Avatar glowing ring
