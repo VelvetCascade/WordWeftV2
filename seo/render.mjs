@@ -33,7 +33,7 @@ const publicCover = (book, { decorative = false } = {}) => {
 const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(publicBookTitle(book))}</h2></a>${cardByline(book)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
-  const hasNext = data.hasMore === true && route.page < 100000;
+  const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;
   if (!hasPrevious && !hasNext) return '';
   const previous = hasPrevious ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : '';
   const next = hasNext ? `<a rel="next" href="${h(route.path)}?page=${route.page + 1}">Next page</a>` : '';
