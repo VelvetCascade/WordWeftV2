@@ -168,6 +168,18 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const refreshPending = useRef(false);
+  const focusAfterRetry = useRef(false);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const applicationCount = useRef<HTMLParagraphElement>(null);
+  const emptyHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (loading || !focusAfterRetry.current) return;
+    focusAfterRetry.current = false;
+    if (document.activeElement !== document.body) return;
+    const target = error ? retryButton.current : applicationCount.current ?? emptyHeading.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [loading, error]);
   const [movedReview, setMovedReview] = useState<Pick<FoundingWriterApplication, 'storyTitle' | 'status'> | null>(null);
   const applyFilter = (value: typeof filter) => {
     setFilter(value);
@@ -238,10 +250,15 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
           <button type="button" className="fw-secondary-button" onClick={() => chooseFilter(movedReview.status)}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
         </div>}
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
-        {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button className="fw-secondary-button" type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
+        {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button ref={retryButton} className="fw-secondary-button scroll-mt-[112px]" type="button" onClick={event => {
+          if (refreshPending.current) return;
+          refreshPending.current = true;
+          focusAfterRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
+          setReload(value => value + 1);
+        }}>Try again</button></div>}
         {!loading && !error && partialApplications && <p role="status">Some incomplete applications couldn’t be shown. You can refresh to try again.</p>}
-        {!loading && !error && loadedFilter === filter && applications.length > 0 && <p role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
-        {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2>No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
+        {!loading && !error && loadedFilter === filter && applications.length > 0 && <p ref={applicationCount} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2" role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
+        {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2 ref={emptyHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2">No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
         {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
           <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
         </div>}
