@@ -355,6 +355,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const canLoadMoreInView = hasMore && !noUnreadToFind;
     const allLoadedAndRead = noUnreadToFind || (activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0);
     const categoryIsEmpty = !hasMore && !normalizedSearch && notifications.length > 0 && activeFilter !== 'ALL' && activeFilter !== 'UNREAD';
+    const searchNavigationAvailable = !!normalizedSearch && (filtered.length > 0 ||
+        (!isLoading && (!error || loadMoreError) && !(activeFilter === 'UNREAD' && isMarkingAllRead)));
 
     return (
         <div className="account-v2-notifications min-h-screen flex flex-col bg-gray-50 dark:bg-dark-background transition-colors duration-300 pb-20 xl:pb-0">
@@ -558,11 +560,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             }
                             if (!searchQuery) return;
                             if (event.key === 'Enter') {
-                                if (!normalizedSearch || !filtered.length) return;
-                                const firstResult = notificationsMain.current?.querySelector<HTMLElement>('#notification-filter-results .ww-notification-row');
-                                if (!firstResult) return;
+                                if (!searchNavigationAvailable) return;
+                                const destination = notificationsMain.current?.querySelector<HTMLElement>(filtered.length
+                                    ? '#notification-filter-results .ww-notification-row'
+                                    : '#notification-empty-result');
+                                if (!destination) return;
                                 event.preventDefault();
-                                firstResult.focus();
+                                destination.focus();
                             }
                             if (event.key === 'Escape') {
                                 event.preventDefault();
@@ -570,10 +574,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 setSearchQuery('');
                             }
                         }}
-                        aria-keyshortcuts={searchQuery ? normalizedSearch && filtered.length ? 'Escape Enter' : 'Escape' : undefined}
+                        aria-keyshortcuts={searchQuery ? searchNavigationAvailable ? 'Escape Enter' : 'Escape' : undefined}
                         placeholder="Search notifications..."
                         aria-label="Search notifications"
-                        aria-describedby={[hasMore && 'notification-search-loaded-help', normalizedSearch && filtered.length > 0 && 'notification-search-keyboard-help', pasteWarning && 'notification-search-paste-limit'].filter(Boolean).join(' ') || undefined}
+                        aria-describedby={[hasMore && 'notification-search-loaded-help', searchNavigationAvailable && 'notification-search-keyboard-help', pasteWarning && 'notification-search-paste-limit'].filter(Boolean).join(' ') || undefined}
                         ref={notificationSearch}
                         className="min-w-0 flex-1 px-4 py-2.5 font-sans text-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-text-body dark:text-dark-text-body outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-sm"
                     />
@@ -588,7 +592,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ? 'Load older notifications below to search further back.'
                     : 'Open All to load and search older activity.'}</p>}
 
-                {normalizedSearch && filtered.length > 0 && <p id="notification-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Press Enter in search to go to the first match.</p>}
+                {searchNavigationAvailable && <p id="notification-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{filtered.length > 0 ? 'Press Enter in search to go to the first match.' : 'Press Enter in search to go to the results message.'}</p>}
                 </div>
                 <div id="notification-filter-results" role="tabpanel" aria-labelledby={`notification-filter-${activeFilter}`} className="min-w-0">
                 {normalizedSearch && !isLoading && (!error || retrySingleRead || retryAllRead) && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
