@@ -1014,6 +1014,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     onClose={() => setIsShareOpen(false)}
                     author={authorName === author.name ? author : { ...author, name: authorName }}
                     authorBooks={listedBooks}
+                    authorBooksIncomplete={bookListIncomplete}
                     authorBooksStatus={booksLoading ? "loading" : booksLoadError ? "error" : "ready"}
                 />
             )}

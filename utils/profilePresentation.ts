@@ -40,7 +40,8 @@ export const summarizeStoryCount = (books: ReadonlyArray<{ viewCount?: unknown; 
     let total = 0;
     let reported = 0;
     for (const book of books) {
-        const count = book[key];
+        const raw = book[key];
+        const count = typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : raw;
         if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) continue;
         total += count;
         reported++;

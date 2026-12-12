@@ -16,6 +16,7 @@ interface AuthorShareModalProps {
     onClose: () => void;
     author: User | { id: string; name: string; avatarUrl: string; bio?: string; stats?: any; publicReadingStats?: boolean; };
     authorBooks: Book[];
+    authorBooksIncomplete?: boolean;
     authorBooksStatus?: 'loading' | 'ready' | 'error';
     url?: string;
 }
@@ -148,7 +149,8 @@ function extractColorsFromImage(img: HTMLImageElement): [string, string] {
 async function drawAuthorPoster(
     canvas: HTMLCanvasElement,
     author: any,
-    authorBooks: Book[]
+    authorBooks: Book[],
+    authorBooksIncomplete: boolean,
 ) {
     const W = 1080;
     const H = 1350; // Premium 4:5 portrait aspect ratio for Instagram/Socials
@@ -280,11 +282,11 @@ async function drawAuthorPoster(
 
     // Box 1: Use confirmed public-story view counts, not inferred reads.
     const views = summarizeStoryCount(authorBooks, 'viewCount');
-    drawStatBox(startX, currentY, fullBoxW, statBoxH, authorBooks.length ? views.value : (0).toLocaleString(), views.partial ? 'Known Views' : 'Story Views', true);
+    drawStatBox(startX, currentY, fullBoxW, statBoxH, authorBooks.length || authorBooksIncomplete ? views.value : (0).toLocaleString(), authorBooksIncomplete || views.partial ? 'Known Views' : 'Story Views', true);
     
     // Box 2: Half width left (Published Works)
-    const publishedWorks = authorBooks.length.toLocaleString();
-    drawStatBox(startX, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, publishedWorks, 'Published Works');
+    const publishedWorks = authorBooksIncomplete && !authorBooks.length ? 'Unavailable' : authorBooks.length.toLocaleString();
+    drawStatBox(startX, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, publishedWorks, authorBooksIncomplete ? 'Stories Shown' : 'Published Works');
     
     // Box 3: Half width right (Followers)
     const followersCount = [author.followersCount, author.stats?.followers].map((raw: unknown) =>
@@ -298,7 +300,7 @@ async function drawAuthorPoster(
         drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, author.stats.totalWordsRead.toLocaleString(), 'Words Read');
     } else {
         const chapters = authorBooks.reduce((count, book) => count + publicChapters(book).length, 0);
-        drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, chapters.toLocaleString(), 'Published Chapters');
+        drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, authorBooksIncomplete && !authorBooks.length ? 'Unavailable' : chapters.toLocaleString(), authorBooksIncomplete ? 'Known Chapters' : 'Published Chapters');
     }
 
     ctx.restore(); // End glass card clip
@@ -333,6 +335,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     author,
     authorBooks,
     authorBooksStatus = 'ready',
+    authorBooksIncomplete = false,
     url,
 }) => {
     const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
@@ -389,7 +392,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         if (!isOpen || activeTab !== 'card' || !canvas || authorBooksStatus !== 'ready') return;
         let active = true;
         const draftCanvas = document.createElement('canvas');
-        drawAuthorPoster(draftCanvas, author, publicCardBooks).then(() => {
+        drawAuthorPoster(draftCanvas, author, publicCardBooks, authorBooksIncomplete).then(() => {
             if (!active) return;
             canvas.width = draftCanvas.width;
             canvas.height = draftCanvas.height;
@@ -399,7 +402,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
             setCardStatus('ready');
         }).catch(() => { if (active) setCardStatus('error'); });
         return () => { active = false; };
-    }, [isOpen, activeTab, author, publicCardBooks, cardAttempt, authorBooksStatus]);
+    }, [isOpen, activeTab, author, publicCardBooks, cardAttempt, authorBooksIncomplete, authorBooksStatus]);
 
     const dialogRef = useDialog(isOpen, onClose);
     const tabId = useId();
@@ -560,7 +563,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {activeTab === 'card' && (
                         <div className="animate-fade-in flex flex-col items-center">
                             <p ref={cardIntroRef} tabIndex={-1} className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
-                                {authorBooksStatus === 'ready' && publicCardBooks.length === 0
+                                {authorBooksStatus === 'ready' && authorBooksIncomplete
+                                    ? 'Some stories couldn’t be loaded. The card uses only the public stories WordWeft could check.'
+                                    : authorBooksStatus === 'ready' && publicCardBooks.length === 0
                                     ? 'Download a profile card. There are no stories readers can open without signing in to include yet.'
                                     : 'Download a portfolio card featuring stories readers can find without signing in.'}
                             </p>
