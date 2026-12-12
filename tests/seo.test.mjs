@@ -129,6 +129,15 @@ test('HTML-first reader keeps story and chapter content notes separately labeled
   assert.match(result.body, /Story content notes:<\/strong> <bdi dir="auto">Violence<\/bdi>/);
   assert.match(result.body, /Chapter content notes:<\/strong> <bdi dir="auto">Grief<\/bdi>/);
 });
+test('public story HTML offers a focusable chapter shortcut and natural title direction', async () => {
+  const story = { ...book, title: 'الجسر عند الفجر (Book 2)' };
+  const detail = await response('/book/story', { fetchJson: async () => story });
+  const chapter = await response('/book/story/chapter/first', { fetchJson: async () => story });
+  assert.match(detail.body, /<h1 dir="auto">الجسر عند الفجر/);
+  assert.match(chapter.body, /<h1 dir="auto">The Beginning/);
+  assert.match(detail.body, /href="#published-chapters">Jump to published chapters/);
+  assert.match(detail.body, /id="published-chapters" tabindex="-1">Published chapters/);
+});
 test('account pages are noindex without exposing query tokens', async () => {
   for (const path of ['/auth', '/write/book/private/manage', '/profile', '/library', '/edit-profile', '/notifications', '/search?q=secret', '/reset-password?token=PRIVATE_TOKEN']) {
     const result = await response(path);
