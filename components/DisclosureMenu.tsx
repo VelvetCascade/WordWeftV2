@@ -7,8 +7,18 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
     const trigger = useRef<HTMLElement>(null);
     const content = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
-    const [placement, setPlacement] = useState<'above' | 'below'>('below');
+    const [placement, setPlacement] = useState<'above' | 'below' | 'overlap'>('below');
     const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
+    const [overlapTop, setOverlapTop] = useState<number | undefined>(undefined);
+    const focusAction = (item?: HTMLElement) => {
+        const panel = content.current;
+        if (!item || !panel) return;
+        item.focus({ preventScroll: true });
+        const bounds = item.getBoundingClientRect();
+        const frame = panel.getBoundingClientRect();
+        if (bounds.top < frame.top + 3) panel.scrollTop -= frame.top + 3 - bounds.top;
+        else if (bounds.bottom > frame.bottom - 3) panel.scrollTop += bounds.bottom - frame.bottom + 3;
+    };
     const close = (restoreFocus = false) => {
         if (root.current) root.current.open = false;
         setOpen(false);
@@ -18,13 +28,23 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
         if (!open) return;
         const position = () => {
             const anchor = trigger.current?.getBoundingClientRect();
-            if (!anchor || !content.current) return;
+            const frame = root.current?.getBoundingClientRect();
+            if (!anchor || !frame || !content.current) return;
             const nav = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect().height || 0;
-            const below = innerHeight - nav - anchor.bottom - 12;
-            const above = anchor.top - 100;
+            const safeTop = 96;
+            const safeBottom = innerHeight - nav - 8;
+            const below = safeBottom - anchor.bottom - 4;
+            const above = anchor.top - safeTop - 4;
+            if (Math.max(above, below) < 58) {
+                setPlacement('overlap');
+                setOverlapTop(safeTop - frame.top);
+                setMaxHeight(Math.max(44, safeBottom - safeTop));
+                return;
+            }
             const up = content.current.scrollHeight > below && above > below;
             setPlacement(up ? 'above' : 'below');
-            setMaxHeight(Math.max(44, up ? above : below));
+            setOverlapTop(undefined);
+            setMaxHeight(up ? above : below);
         };
         position();
         window.addEventListener('resize', position);
@@ -45,7 +65,7 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
             const next = event.key === 'Home' || (index < 0 && event.key === 'ArrowDown') ? 0
                 : event.key === 'End' || index < 0 ? items.length - 1
                 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-            items[next]?.focus();
+            focusAction(items[next]);
         };
         document.addEventListener('pointerdown', outside);
         document.addEventListener('keydown', keyboard);
@@ -62,11 +82,11 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
                 const fromEnd = event.key === 'ArrowUp';
                 requestAnimationFrame(() => {
                     const actions = content.current?.querySelectorAll<HTMLElement>('a[href],button:not(:disabled)');
-                    if (actions?.length) actions[fromEnd ? actions.length - 1 : 0]?.focus();
+                    if (actions?.length) focusAction(actions[fromEnd ? actions.length - 1 : 0]);
                 });
             }
         }}><MoreHorizontal size={21} /></summary>
-        <div ref={content} className={contentClassName} data-placement={placement} style={{ maxHeight }} onClickCapture={event => {
+        <div ref={content} className={contentClassName} data-placement={placement} style={{ maxHeight, top: placement === 'overlap' ? overlapTop : undefined }} onClickCapture={event => {
             const action = (event.target as HTMLElement).closest('a[href],button:not(:disabled)');
             if (!action) return;
             // Native new-tab or saved-link gestures should leave this menu alone.
