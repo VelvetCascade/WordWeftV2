@@ -314,7 +314,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     useEffect(() => {
         if (initialSectionHandled.current || loadingChallenges || loadingEvents) return;
         const fragment = window.location.hash;
-        if (fragment !== '#events-title' && fragment !== '#challenges-title') {
+        let headingId = '';
+        try { headingId = decodeURIComponent(fragment.slice(1)); } catch { /* Leave malformed fragments alone. */ }
+        const eventAnchor = headingId.startsWith('event-title-');
+        if (!eventAnchor && headingId !== 'events-title' && headingId !== 'challenges-title') {
             initialSectionHandled.current = true;
             return;
         }
@@ -322,8 +325,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         const frame = requestAnimationFrame(() => {
             initialSectionHandled.current = true;
             if (window.location.hash !== fragment) return;
-            const heading = document.getElementById(fragment.slice(1));
-            if (!heading) return;
+            const heading = document.getElementById(headingId);
+            if (!heading || (eventAnchor && !eventSection.current?.contains(heading))) return;
             const top = heading.getBoundingClientRect().top;
             if (window.scrollY === 0 && (top < 65 || top > window.innerHeight - 80)) {
                 heading.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -608,7 +611,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     </div>}
                     {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p id="event-directory-error">Genre events could not be loaded.</p><button type="button" className="wv-button" aria-describedby="event-directory-error" data-event-recovery-target onClick={click => { keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
                         if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
-                        setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map(event => {
+                        setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map((event, eventIndex) => {
+                        const nextEvent = events[eventIndex + 1];
                         const displayTitle = decodeGrowthLabel(event.title) || "Unnamed genre event";
                         const eventGenre = typeof event.genre === "string" && event.genre.trim() ? event.genre : null;
                         const stories = knownEventStories(event);
@@ -641,7 +645,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
-                        }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{prompt && <blockquote dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">“{prompt}”</blockquote>}{description && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{description}</p>}</header>
+                        }} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{nextEvent && <a href={`#${encodeURIComponent(`event-title-${encodeURIComponent(nextEvent.id)}`)}`} aria-label={`Next event: ${decodeGrowthLabel(nextEvent.title) || 'Unnamed genre event'}`} className="wv-button wv-button-plain my-1">Next event <ArrowRight size={16} aria-hidden="true" /></a>}{prompt && <blockquote dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">“{prompt}”</blockquote>}{description && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{description}</p>}</header>
                             {!stories && <div className="wv-hint">
                                 <p role="status" id={`event-story-list-status-${eventControlId}`}>{storyRefreshStatus[event.id] === 'checking' ? 'Loading this event’s stories…' 
                                     : storyRefreshStatus[event.id] === 'failed' ? 'WordWeft still couldn’t load the stories for this event. Try again.'
