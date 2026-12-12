@@ -452,7 +452,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-writer-v2 .ww-editor-mobile-save.unsaved { color: #997244; }
   .ww-writer-v2 .ww-editor-actions { gap: 7px; padding-top: 0; border-top: 0; }
   .ww-writer-v2 .ww-editor-actions .ww-editor-save-state, .ww-writer-v2 .ww-editor-actions .ww-editor-focus { display: none !important; }
-  .ww-writer-v2 .ww-editor-actions button { min-height: 39px; padding: 0 12px; font-size: 12px; }
+  .ww-writer-v2 .ww-editor-actions button { min-height: 44px; padding: 0 12px; font-size: 12px; }
   .ww-writer-v2 .ww-editor-actions .ww-editor-preview svg { display: none; }
   .ww-writer-v2 .ww-editor-actions .ww-editor-publish-button { min-width: 81px; }
   .ww-editor-workspace { display: block; height: calc(100dvh - 66px); }
