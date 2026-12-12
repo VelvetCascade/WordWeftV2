@@ -59,7 +59,11 @@ export function renderPublicBody(route, data) {
     return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${h(label)}</h1><p>${h(metadataFor(route, data).description)}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${data.incompleteStories ? '<p role="status">Some stories on this page could not be shown.</p>' : ''}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
   }
   if (route.kind === 'author') {
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(data.author.name)}</bdi></h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${data.books.length ? bookCards(data.books) : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>'}${pagination(route, data)}`);
+    const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
+    const portfolio = data.portfolioUnavailable
+      ? `<p>Published stories couldn’t be loaded.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry published stories</a>`
+      : data.books.length ? bookCards(data.books) : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(data.author.name)}</bdi></h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
   }
   const book = data, chapters = publicChapters(book);
   if (route.kind === 'chapter') {
@@ -162,7 +166,8 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (route.kind === 'chapter' && !publicChapters(data).some(ch => ch.id === route.chapterId)) return error(404, 'Chapter unavailable', 'This chapter is not publicly available.');
     } else if (route.kind === 'author') {
       data = await fetchJson(`/author/${segment(route.id)}?page=${route.page}`);
-      if (!data || (route.page > 1 && !data.books?.length)) return error(404, 'Author page unavailable', 'This author page is unavailable.');
+      if (!data || (route.page > 1 && Array.isArray(data.books) && !data.books.length)) return error(404, 'Author page unavailable', 'This author page is unavailable.');
+      if (!Array.isArray(data.books)) data = { ...data, books: [], portfolioUnavailable: true };
     } else {
       data = await fetchJson(`/catalog?page=${route.page}${route.filter ? `&${route.filter}=${segment(route.value)}` : ''}`);
       if (data && !Array.isArray(data.books)) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
