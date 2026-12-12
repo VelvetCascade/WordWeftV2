@@ -154,3 +154,21 @@
   .ww-reading-preview-controls #editor-preview-only-help { padding-block: 4px; }
   .ww-reading-preview-stage { padding: 6px 12px; }
 }
+
+/* On short screens, the fixed-height controls must not consume the entire
+   recovery list or comparison. Give the sheet one vertical scroll surface. */
+@media (max-height: 480px) {
+  .ww-version-dialog:is([aria-labelledby="version-history-title"], [aria-labelledby="published-comparison-title"]) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ww-version-dialog:is([aria-labelledby="version-history-title"], [aria-labelledby="published-comparison-title"]) > * {
+    flex-shrink: 0;
+  }
+  .ww-version-dialog:is([aria-labelledby="version-history-title"], [aria-labelledby="published-comparison-title"]) > :is(.ww-version-list, .ww-version-comparison) {
+    overflow: visible;
+  }
+  .ww-version-dialog:is([aria-labelledby="version-history-title"], [aria-labelledby="published-comparison-title"]) > .ww-version-comparison {
+    overflow-wrap: anywhere;
+  }
+}
