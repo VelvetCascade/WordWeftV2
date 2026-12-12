@@ -469,7 +469,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 </div>
                                 <div className="ml-3 text-text-body dark:text-dark-text-body">
                                     <p id="story-details-disclosure-label" className="font-sans font-bold text-sm flex items-center gap-1.5"><span aria-hidden="true">✨</span> AI Generated Content</p>
-                                    <p id="story-details-disclosure-help" className="text-xs text-gray-500">Flag this book as containing AI-generated text or structure. This only labels the story; it does not change your writing.</p>
+                                    <p id="story-details-disclosure-help" className="text-xs text-text-body dark:text-dark-text-body">Flag this book as containing AI-generated text or structure. This only labels the story; it does not change your writing.</p>
                                 </div>
                             </label>
                         </div>
@@ -607,7 +607,7 @@ const PublishStoryDialog: React.FC<{
                                 />
                                 <span className="min-w-0">
                                     <strong id={`${rowId}-title`} className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
-                                    <small id={`${rowId}-details`} className="text-gray-500">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : hasKnownStatus(chapter) ? 'Add a title and content before publishing' : 'Publication status unavailable. Refresh before including this chapter.'}</small>
+                                    <small id={`${rowId}-details`} className="text-text-body dark:text-dark-text-body">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : hasKnownStatus(chapter) ? 'Add a title and content before publishing' : 'Publication status unavailable. Refresh before including this chapter.'}</small>
                                     {complete && !prefixComplete && <small id={`${rowId}-blocked`} className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">{hasKnownStatus(chapters[firstIncompleteIndex]) ? 'Finish' : 'Confirm the status of'} Chapter {(firstIncompleteIndex + 1).toLocaleString()} before including this one.</small>}
                                 </span>
                             </label>
