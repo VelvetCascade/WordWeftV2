@@ -160,6 +160,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const composingLibraryTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(composingLibraryTimer.current), []);
   const [librarySearchError, setLibrarySearchError] = useState('');
+  const libraryPasteLimitWarning = `Nothing was pasted. Use ${(200).toLocaleString()} characters or fewer to search.`;
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
@@ -645,7 +646,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 const end = input.selectionEnd ?? start;
                 if (input.value.length - (end - start) + text.length > 200) {
                   event.preventDefault();
-                  setLibrarySearchError(`Nothing was pasted. Use ${(200).toLocaleString()} characters or fewer to search.`);
+                  setLibrarySearchError(libraryPasteLimitWarning);
                 } else if (text !== raw) {
                   event.preventDefault();
                   input.setRangeText(text, start, end, 'end');
@@ -656,10 +657,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
               onCompositionStart={() => { composingLibrarySearch.current = true; }}
               onCompositionEnd={event => { if (!composingLibrarySearch.current) event.currentTarget.value = libraryQuery; composingLibrarySearch.current = false; }}
               onKeyDown={event => {
-                if (event.key === 'Escape' && libraryQuery && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+                const blockedPaste = librarySearchError === libraryPasteLimitWarning;
+                if (event.key === 'Escape' && (libraryQuery || blockedPaste) && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
                     && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !composingLibrarySearch.current) {
                   event.preventDefault();
-                  setLibraryQuery('');
+                  if (!blockedPaste) setLibraryQuery('');
                   setLibrarySearchError('');
                   return;
                 }
