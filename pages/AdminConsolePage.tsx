@@ -181,6 +181,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [users, setUsers] = useState<AdminPage<AdminUser> | null>(null);
   const [stories, setStories] = useState<AdminPage<AdminStory> | null>(null);
   const [reports, setReports] = useState<AdminPage<AdminReport> | null>(null);
+  const [reportResultKey, setReportResultKey] = useState<string | null>(null);
   const [audit, setAudit] = useState<AdminAuditPage | null>(null);
   const [decisionTarget, setDecisionTarget] = useState<AdminActionTarget | null>(null);
   const [loading, setLoading] = useState(false);
@@ -223,7 +224,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       if (section === 'members') setUsers(result as AdminPage<AdminUser>);
       if (section === 'stories') setStories(result as AdminPage<AdminStory>);
       if (section === 'members' || section === 'stories') setDirectoryResultKey(directoryKey);
-      if (section === 'reports') setReports(result as AdminPage<AdminReport>);
+      if (section === 'reports') { setReports(result as AdminPage<AdminReport>); setReportResultKey(directoryKey); }
       if (section === 'audit') setAudit(result as AdminAuditPage);
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load the data.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -306,7 +307,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{story.title || 'Untitled story'}</strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
               <td><Badge text={story.removed ? 'Removed' : story.status?.trim() || 'Status unavailable'} /></td>
               <td>{isKnownCount(story.publishedChapters) && isKnownCount(story.chapters) ? `${number(story.publishedChapters)}/${number(story.chapters)}` : 'Unavailable'}</td><td>{storyCount(story.reads)}</td><td>{storyCount(story.views)}</td><td>{date(story.createdAt)}</td>
-              <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer">Open <ArrowRight size={15} /></a> : <span className="ac-muted">{story.removed ? 'Removed' : story.status === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
+              <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${story.title?.trim() || 'untitled story'} in a new tab`}>Open <span>(new tab)</span><ArrowRight size={15} aria-hidden="true" /></a> : <span className="ac-muted">{story.removed ? 'Removed' : story.status === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
               <td><button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: story.title, action: story.removed ? 'RESTORE' : 'REMOVE' })}>{story.removed ? 'Restore' : 'Remove'}</button></td>
             </tr>)}
             {!stories?.items.length && <tr><td colSpan={8} className="ac-empty">No stories match your search.</td></tr>}
@@ -314,7 +315,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         </Directory>}
 
         {section === 'reports' && <section className="ac-panel ac-directory">
-          <div className="ac-panel-heading"><div><span className="ac-kicker">Trust and safety</span><h2>Content reports</h2><p>Review reports individually. Decisions are recorded with your administrator ID.</p></div><span className="ac-count">{number(reports?.total)}</span></div>
+          <div className="ac-panel-heading"><div><span className="ac-kicker">Trust and safety</span><h2>Content reports</h2><p>Review reports individually. Decisions are recorded with your administrator ID.</p></div><span className="ac-count" aria-live="polite">{error ? 'Count unavailable' : loading || reportResultKey !== directoryKey ? 'Counting…' : storyCount(reports?.total)}</span></div>
           <div className="ac-filters"><label className="ac-select"><span>Status</span><select value={filter} onChange={event => { setFilter(event.target.value); setPage(0); setReviewId(null); }}>
             {[['PENDING','Pending'],['ALL','All'],['RESOLVED','Resolved'],['DISMISSED','Dismissed']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
           </select></label></div>
