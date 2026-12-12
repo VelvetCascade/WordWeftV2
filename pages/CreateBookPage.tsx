@@ -362,8 +362,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     </div>
                                     {(allGenres.length > 0 || !isLoadingGenres && !genresError) && <>
                                         {filteredGenres.length ? filteredGenres.map(g => (
-                                        <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={selectedGenres.includes(g) ? 'selected' : ''}>
-                                            {selectedGenres.includes(g) && <Check size={13} aria-hidden="true" />}<bdi dir="auto">{g}</bdi>
+                                        <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={`max-w-full min-w-0 text-start ${selectedGenres.includes(g) ? 'selected' : ''}`}>
+                                            {selectedGenres.includes(g) && <Check size={13} className="shrink-0" aria-hidden="true" />}<bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
                                         </button>
                                         )) : <p>{genreSearch.trim() ? genresIncomplete ? 'No matches in the genres that loaded. Retry to check the rest.' : 'No genres match your search.' : 'No genres are available right now.'}</p>}
                                     </>}
@@ -371,10 +371,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 {hiddenSelectedGenres.length > 0 && <div>
                                     <small>Selected genres outside these results</small>
                                     <div className="ww-create-genres" role="group" aria-label="Selected genres outside these results">
-                                        {hiddenSelectedGenres.map(genre => <button key={genre} type="button" className="selected" aria-label={`Remove ${genre}`} onClick={event => {
+                                        {hiddenSelectedGenres.map(genre => <button key={genre} type="button" className="selected max-w-full min-w-0 text-start" aria-label={`Remove ${genre}`} onClick={event => {
                                             toggleGenre(genre);
                                             if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
-                                        }}><Check size={13} aria-hidden="true" /><bdi dir="auto">{genre}</bdi></button>)}
+                                        }}><Check size={13} className="shrink-0" aria-hidden="true" /><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></button>)}
                                     </div>
                                 </div>}
                             </div>
