@@ -59,13 +59,17 @@ export function renderPublicBody(route, data) {
   const book = data, chapters = publicChapters(book);
   if (route.kind === 'chapter') {
     const chapter = chapters.find(ch => ch.id === route.chapterId), index = chapters.indexOf(chapter);
-    const warnings = [...new Set([...catalogTextValues(book.contentWarnings), ...catalogTextValues(chapter.contentWarnings)])];
+    const warningRow = (label, values) => {
+      const warnings = [...new Set(catalogTextValues(values))];
+      return warnings.length ? `<div><strong>${label}</strong> <bdi dir="auto">${h(warnings.join(', '))}</bdi></div>` : '';
+    };
+    const warningRows = warningRow('Story content notes:', book.contentWarnings) + warningRow('Chapter content notes:', chapter.contentWarnings);
     const preview = chapter.access === 'PREVIEW';
     const jump = (position, label) => {
       const target = chapters[position];
       return target ? `<a href="${chapterPath(book.id, target.id)}">${label}: <bdi dir="auto">${h(publicChapterTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</a>` : '';
     };
-    return wrapPublic(`<a href="${bookPath(book.id)}">${h(publicBookTitle(book))}</a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1>${h(publicChapterTitle(chapter, index))}</h1></header>${preview && chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warnings.length ? `<aside>Content notes: ${h(warnings.join(', '))}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${paragraphs(chapter.content, { preserveLines: true })}</article>` : ''}${readerGate(book, chapters, chapter, !preview)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
+    return wrapPublic(`<a href="${bookPath(book.id)}">${h(publicBookTitle(book))}</a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1>${h(publicChapterTitle(chapter, index))}</h1></header>${preview && chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warningRows ? `<aside class="seo-content-notes" aria-label="Content notes">${warningRows}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${paragraphs(chapter.content, { preserveLines: true })}</article>` : ''}${readerGate(book, chapters, chapter, !preview)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
   }
   const openPreview = chapters[0]?.access === 'PREVIEW' ? undefined : chapters.find(chapter => chapter.access === 'PREVIEW');
   const startReading = chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}">${chapters[0].access === 'PREVIEW' ? 'Start reading →' : 'First chapter: sign in required'}</a>` : '';

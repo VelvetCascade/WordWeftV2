@@ -122,6 +122,13 @@ test('HTML-first story cards label missing bylines and covers without inventing 
   assert.match(detail.body, /class="seo-missing-cover">No cover available/);
   assert.doesNotMatch(detail.body, /alt="Cover of A &amp; B"/);
 });
+test('HTML-first reader keeps story and chapter content notes separately labeled', async () => {
+  const story = { ...book, contentWarnings: ['Violence'], chapters: book.chapters.map(chapter => chapter.id === 'first' ? { ...chapter, contentWarnings: ['Grief'] } : chapter) };
+  const result = await response('/book/story/chapter/first', { fetchJson: async () => story });
+  assert.equal(result.status, 200);
+  assert.match(result.body, /Story content notes:<\/strong> <bdi dir="auto">Violence<\/bdi>/);
+  assert.match(result.body, /Chapter content notes:<\/strong> <bdi dir="auto">Grief<\/bdi>/);
+});
 test('account pages are noindex without exposing query tokens', async () => {
   for (const path of ['/auth', '/write/book/private/manage', '/profile', '/library', '/edit-profile', '/notifications', '/search?q=secret', '/reset-password?token=PRIVATE_TOKEN']) {
     const result = await response(path);
