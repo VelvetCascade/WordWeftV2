@@ -1,30 +1,82 @@
-/* A short landscape viewport should leave room to see the chapter list. */
+/* Keep the chapter list usable beside search on short landscape screens. */
+.reader-toc-options { display: contents; }
+
 @media (max-height: 480px) and (orientation: landscape) {
   html .reader-experience.reader-v2 .reader-toc-overlay {
     padding: 8px;
   }
 
   html .reader-experience.reader-v2 .reader-toc-panel {
+    height: calc(100dvh - 16px);
     max-height: calc(100dvh - 16px);
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-
-  html .reader-experience.reader-v2 .reader-toc-panel > :is(.reader-toc-header, .reader-toc-overall, .reader-toc-list) {
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto minmax(84px, 1fr) auto;
+    overflow-y: auto;
   }
 
   html .reader-experience.reader-v2 .reader-toc-header {
-    padding: 10px 18px 8px;
+    grid-area: 1 / 1 / 2 / -1;
+    align-items: center;
+    padding: 8px 16px;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-header > div {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-header > div > span:first-child {
+    grid-area: 1 / 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   html .reader-experience.reader-v2 .reader-toc-header h3 {
-    margin: 4px 0;
+    grid-area: 2 / 1;
+    font-size: 21px !important;
+    margin: 2px 0;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-header p {
+    grid-area: 1 / 2 / span 2;
+    max-width: 220px;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-header > div > button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-options {
+    display: block;
+    grid-area: 2 / 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-finder {
+    padding: 4px 10px 8px 16px;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-list {
+    grid-area: 2 / 1 / 3 / -1;
+    padding: 4px 16px;
+    overflow-y: auto;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-options ~ .reader-toc-list {
+    grid-column: 2;
   }
 
   html .reader-experience.reader-v2 .reader-toc-panel > :is(.ww-bible-guide-action, .reader-toc-return) {
-    margin: 6px 12px 10px;
+    grid-row: 3;
+    margin: 6px 12px 8px;
   }
 }
 
