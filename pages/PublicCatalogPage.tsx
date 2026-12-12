@@ -72,6 +72,26 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         });
         return () => cancelAnimationFrame(frame);
     }, [data, path]);
+    useEffect(() => {
+        if (data?.loadedCatalogPath !== path || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftCatalogPaginationReturn;
+        if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || typeof saved.href !== 'string') return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftCatalogPaginationReturn: null });
+            if (document.activeElement !== document.body && document.activeElement !== catalogHeading.current) return;
+            const links = catalog.current?.querySelectorAll<HTMLAnchorElement>('[data-catalog-pagination] a[href]');
+            const destination = Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href)
+                ?? catalogHeading.current;
+            if (!destination) return;
+            destination.focus({ preventScroll: true });
+            const rect = destination.getBoundingClientRect();
+            if (rect.top < 96 || rect.bottom > window.innerHeight - 56) {
+                destination.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [data, path]);
     const route = parseRoute(path);
     useEffect(() => {
         if (route.page === 0) return;
@@ -100,7 +120,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
                 const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
                 const hasMore = result.hasMore === 'true' ? true : result.hasMore === 'false' ? false : result.hasMore;
-                const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books) };
+                const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
                 setData(visible);
                 if (preserveCards && visible.incompleteStories) setPartialOutcome('still-incomplete');
                 const meta = metadataFor(route, visible);
@@ -155,7 +175,14 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 </section>}
             </>}
             {(route.page > 1 || canOpenNextPage || canCheckNextPage) && (
-                <nav className="wv-catalog-pagination" aria-label="Pagination">
+                <nav className="wv-catalog-pagination [&_a:focus-visible]:outline [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2" aria-label="Pagination" data-catalog-pagination onClick={event => {
+                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+                    if (!link) return;
+                    const entryId = readHistoryState().wordWeftEntryId;
+                    updateHistoryState({ wordWeftCatalogPaginationReturn: event.detail === 0 && document.activeElement === link && entryId
+                        ? { entryId, path, href: link.getAttribute('href') } : null });
+                }}>
                     {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous: page {(route.page - 1).toLocaleString()}</a>}
                     <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}{!error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories && <small className="block text-xs font-normal">Last page</small>}</span>
                     {canCheckNextPage && <><p id="public-catalogue-more-unknown" className="wv-hint">The end of this collection hasn’t been confirmed.</p><a aria-describedby="public-catalogue-more-unknown" className="wv-button" href={`${route.path}?page=${route.page + 1}`}>Check page {(route.page + 1).toLocaleString()} <ArrowRight size={16} aria-hidden="true" /></a></>}
