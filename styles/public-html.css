@@ -17,3 +17,19 @@
     min-height: 44px;
   }
 }
+
+.seo-landing .seo-missing-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: 1rem;
+  border: 1px solid var(--ww-line);
+  border-radius: 12px;
+  background: var(--ww-paper);
+  color: var(--ww-muted);
+  text-align: center;
+  font-size: 0.875rem;
+}
+.seo-book-grid .seo-missing-cover { margin-bottom: 1rem; }
+.seo-book-header .seo-missing-cover { width: min(100%, 240px); flex: 0 0 auto; }

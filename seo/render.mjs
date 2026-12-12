@@ -1,4 +1,4 @@
-import { SITE_ORIGIN, staticPages, primaryDiscoveryLinks } from './content.mjs';
+import { DEFAULT_IMAGE, SITE_ORIGIN, staticPages, primaryDiscoveryLinks } from './content.mjs';
 import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRoute, metadataFor, renderHead, bookPath, chapterPath, authorPath, segment, isPublicBook, publicChapters, publicChapterTitle, publicBookAuthor, publicBookTitle, catalogStoryRows, hasIncompleteCatalogStories, catalogTextValues } from './metadata.mjs';
 
 const navigation = `<nav class="seo-public-nav" aria-label="Main navigation"><a href="/">WordWeft</a><a href="/category">Browse stories</a><a href="/writing-tools">Writing tools</a><a href="/features">Features</a><a href="/auth">Sign in</a></nav>`;
@@ -17,7 +17,7 @@ const links = (values, kind) => catalogTextValues(values).map(value => `<a href=
 const cardByline = book => {
   const author = publicBookAuthor(book);
   const id = author?.id;
-  const name = author?.name || 'WordWeft writer';
+  const name = author?.name || 'Author unavailable';
   return id ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name)}</span>`;
 };
 const storyByline = (book, prefix = 'By ') => {
@@ -25,7 +25,12 @@ const storyByline = (book, prefix = 'By ') => {
   if (!author) return 'Author unavailable';
   return prefix + (author.id ? `<a href="${authorPath(author.id)}">${h(author.name)}</a>` : h(author.name));
 };
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="200" height="300" loading="lazy"><h2 dir="auto">${h(publicBookTitle(book))}</h2></a>${cardByline(book)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const publicCover = (book, { decorative = false } = {}) => {
+  const source = safeImage(book.coverUrl);
+  if (source === DEFAULT_IMAGE) return `<span class="seo-missing-cover"${decorative ? ' aria-hidden="true"' : ''}>No cover available</span>`;
+  return `<img src="${h(source)}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
+};
+const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(publicBookTitle(book))}</h2></a>${cardByline(book)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
   const hasNext = data.hasMore === true && route.page < 100000;
@@ -67,7 +72,7 @@ export function renderPublicBody(route, data) {
   const readingActions = openPreview
     ? `<div class="seo-story-actions">${startReading}<a class="seo-chapter-jump" href="${chapterPath(book.id, openPreview.id)}">Read an open preview</a></div>`
     : startReading;
-  return wrapPublic(`<header class="seo-book-header"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="240" height="360"><div><p class="ww-page-eyebrow">${h(book.category || 'Original fiction')}</p><h1>${h(publicBookTitle(book))}</h1><p>${storyByline(book)}</p><p>${h(typeof book.readingStatus === 'string' && book.readingStatus.trim() || 'Status unavailable')} · ${chapters.length} published ${chapters.length === 1 ? 'chapter' : 'chapters'}</p><p>${h(typeof book.ageRating === 'string' && book.ageRating.trim() ? book.ageRating.replaceAll('_', ' ') : 'Age rating unavailable')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div><p>${h(book.summary)}</p>${readingActions}</div></header><section><h2>About this story</h2>${paragraphs(book.description || book.summary)}</section>${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2>Published chapters</h2><ol class="seo-chapters">${chapters.map((ch, index) => `<li><a href="${chapterPath(book.id, ch.id)}">${h(publicChapterTitle(ch, index))}</a> <span>${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</ol></section>`);
+  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow">${h(book.category || 'Original fiction')}</p><h1>${h(publicBookTitle(book))}</h1><p>${storyByline(book)}</p><p>${h(typeof book.readingStatus === 'string' && book.readingStatus.trim() || 'Status unavailable')} · ${chapters.length} published ${chapters.length === 1 ? 'chapter' : 'chapters'}</p><p>${h(typeof book.ageRating === 'string' && book.ageRating.trim() ? book.ageRating.replaceAll('_', ' ') : 'Age rating unavailable')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div><p>${h(book.summary)}</p>${readingActions}</div></header><section><h2>About this story</h2>${paragraphs(book.description || book.summary)}</section>${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2>Published chapters</h2><ol class="seo-chapters">${chapters.map((ch, index) => `<li><a href="${chapterPath(book.id, ch.id)}">${h(publicChapterTitle(ch, index))}</a> <span>${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</ol></section>`);
 }
 
 export function documentHtml(template, meta, body, { noindex = false, persistNoindex = false } = {}) {
