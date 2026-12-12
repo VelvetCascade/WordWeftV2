@@ -23,6 +23,8 @@ const sections: { key: Section; label: string; icon: typeof LayoutDashboard }[] 
 ];
 
 const number = (value: number | null | undefined) => new Intl.NumberFormat('en-US').format(value ?? 0);
+const isKnownCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const storyCount = (value: unknown) => isKnownCount(value) ? number(value) : 'Unavailable';
 const recordedDate = (value: unknown) => {
   const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
   return Number.isFinite(timestamp) ? new Date(timestamp) : null;
@@ -301,9 +303,9 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           page={page} onPage={setPage} pageData={stories} loading={loading} searchChanging={searchChanging} error={error} onRetry={() => setReload(v => v + 1)}>
           <table className="ac-table"><thead><tr><th>Story</th><th>Status</th><th>Chapters</th><th>Reads</th><th>Views</th><th>Created</th><th>Details</th><th>Action</th></tr></thead><tbody>
             {stories?.items.map(story => <tr key={story.id}>
-              <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{story.title || 'Untitled story'}</strong><small>by {story.authorName} · {story.category || 'Uncategorized'}</small></div></div></td>
+              <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{story.title || 'Untitled story'}</strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
               <td><Badge text={story.removed ? 'Removed' : story.status?.trim() || 'Status unavailable'} /></td>
-              <td>{story.publishedChapters}/{story.chapters}</td><td>{number(story.reads)}</td><td>{number(story.views)}</td><td>{date(story.createdAt)}</td>
+              <td>{isKnownCount(story.publishedChapters) && isKnownCount(story.chapters) ? `${number(story.publishedChapters)}/${number(story.chapters)}` : 'Unavailable'}</td><td>{storyCount(story.reads)}</td><td>{storyCount(story.views)}</td><td>{date(story.createdAt)}</td>
               <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer">Open <ArrowRight size={15} /></a> : <span className="ac-muted">{story.removed ? 'Removed' : story.status === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
               <td><button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: story.title, action: story.removed ? 'RESTORE' : 'REMOVE' })}>{story.removed ? 'Restore' : 'Remove'}</button></td>
             </tr>)}
