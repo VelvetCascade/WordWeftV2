@@ -206,6 +206,17 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [selectedStories, setSelectedStories] = useState<Record<string, string>>({});
     const [joinErrors, setJoinErrors] = useState<Record<string, string>>({});
     const ownerId = currentUser?.id;
+    const joinOwner = useRef(ownerId);
+    const [joinNeedsCheck, setJoinNeedsCheck] = useState<Record<string, boolean>>({});
+    useLayoutEffect(() => {
+        if (joinOwner.current === ownerId) return;
+        joinOwner.current = ownerId;
+        pendingJoins.current.clear();
+        keyboardJoin.current = null;
+        setJoining(new Set());
+        setJoinNeedsCheck({});
+        setJoinErrors({});
+    }, [ownerId]);
     const openingDirectoryScope = JSON.stringify([ownerId ?? null, eventReload]);
     const [loadedOpeningScope, setLoadedOpeningScope] = useState<string | null>(null);
     const openingRequest = useRef<symbol | null>(null);
@@ -493,31 +504,62 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         pendingJoins.current.add(challengeId);
         setJoining(new Set(pendingJoins.current));
         setJoinErrors(previous => ({ ...previous, [challengeId]: '' }));
+        const checking = joinNeedsCheck[challengeId] === true;
+        const requestOwner = currentUser.id;
+        const markUnconfirmed = (message: string) => {
+            if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
+            setJoinNeedsCheck(previous => ({ ...previous, [challengeId]: true }));
+            setJoinErrors(previous => ({ ...previous, [challengeId]: message }));
+        };
         try {
-            const updated = await api.joinReadingChallenge(challengeId);
-            if (updated?.id !== challengeId || !confirmedChallengeMembership(updated.joined)) {
-                if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
-                setJoinErrors(previous => ({ ...previous, [challengeId]: 'WordWeft couldn’t confirm you joined. You can try again.' }));
+            let updated: ReadingChallenge | undefined;
+            if (checking) {
+                const challenges = await api.getReadingChallenges();
+                if (joinOwner.current !== requestOwner) return;
+                const matches = Array.isArray(challenges) ? challenges.filter(item => item?.id === challengeId) : [];
+                updated = matches.find(hasJoinedChallenge);
+                if (!updated && matches.length && matches.every(item => {
+                    const joined: unknown = item.joined;
+                    return joined === false || joined === 'false';
+                })) {
+                    if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
+                    setJoinNeedsCheck(previous => ({ ...previous, [challengeId]: false }));
+                    setJoinErrors(previous => ({ ...previous, [challengeId]: 'You haven’t joined this challenge yet. You can try joining again.' }));
+                    return;
+                }
+            } else {
+                updated = await api.joinReadingChallenge(challengeId);
+                if (joinOwner.current !== requestOwner) return;
+            }
+            if (updated?.id !== challengeId || !hasJoinedChallenge(updated)) {
+                markUnconfirmed(checking ? 'WordWeft still couldn’t confirm whether you joined.' : 'WordWeft couldn’t confirm whether you joined. Check your membership before trying again.');
                 return;
             }
+            setJoinNeedsCheck(previous => ({ ...previous, [challengeId]: false }));
             const confirmedProgress = normalizeChallengeCount(updated.progress);
             const confirmedTarget = normalizeChallengeCount(updated.target);
             setChallenges(previous => previous.map(item => item.id === updated.id ? {
                 ...updated,
                 joined: true,
-                title: typeof updated.title === 'string' && updated.title.trim() ? updated.title : item.title,
+                title: decodeGrowthLabel(updated.title) || item.title,
                 description: typeof updated.description === 'string' ? updated.description : item.description,
                 metric: updated.metric === 'minutes' || updated.metric === 'chapters' || updated.metric === 'books' ? updated.metric : item.metric,
                 progress: confirmedProgress ?? item.progress,
                 target: confirmedTarget !== null && confirmedTarget > 0 ? confirmedTarget : item.target,
             } : item));
         } catch (failure) {
-            if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
-            const message = failure instanceof Error && failure.message.trim() ? failure.message : 'Could not join this challenge. Please try again.';
-            setJoinErrors(previous => ({ ...previous, [challengeId]: message }));
+            if (joinOwner.current !== requestOwner) return;
+            if (checking || !(failure instanceof api.ApiError) || failure.status === 408 || failure.status >= 500 || failure.status < 400) {
+                markUnconfirmed(checking ? 'WordWeft still couldn’t confirm whether you joined.' : 'WordWeft couldn’t confirm whether you joined. Check your membership before trying again.');
+            } else {
+                if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
+                setJoinErrors(previous => ({ ...previous, [challengeId]: failure.message.trim() || 'Could not join this challenge. Please try again.' }));
+            }
         } finally {
-            pendingJoins.current.delete(challengeId);
-            setJoining(new Set(pendingJoins.current));
+            if (joinOwner.current === requestOwner) {
+                pendingJoins.current.delete(challengeId);
+                setJoining(new Set(pendingJoins.current));
+            }
         }
     };
 
@@ -597,7 +639,9 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 : <p className="wv-hint mt-2">Tracking starts when you join.</p>}
                         </div>
                         {joinErrors[challenge.id] && <p id={joinErrorId} dir="auto" className="wv-error mt-3 text-start [overflow-wrap:anywhere]" role="alert">{joinErrors[challenge.id]}</p>}
-                        {!tracked && <button type="button" aria-disabled={joining.has(challenge.id) || undefined} aria-busy={joining.has(challenge.id) || undefined} aria-describedby={joinErrors[challenge.id] ? `${goalLabelId} ${joinErrorId}` : goalLabelId} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary max-w-full aria-disabled:cursor-wait aria-disabled:opacity-70"><span className="min-w-0 [overflow-wrap:anywhere]">{joining.has(challenge.id) ? <>Joining <bdi dir="auto">{challenge.title}</bdi>…</> : <>{joinErrors[challenge.id] ? 'Retry joining ' : 'Join '}<bdi>{challenge.title}</bdi></>}</span></button>}
+                        {!tracked && <button type="button" aria-disabled={joining.has(challenge.id) || undefined} aria-busy={joining.has(challenge.id) || undefined} aria-describedby={joinErrors[challenge.id] ? `${goalLabelId} ${joinErrorId}` : goalLabelId} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary max-w-full aria-disabled:cursor-wait aria-disabled:opacity-70"><span className="min-w-0 [overflow-wrap:anywhere]">{joining.has(challenge.id)
+                            ? <>{joinNeedsCheck[challenge.id] ? 'Checking membership for ' : 'Joining '}<bdi dir="auto">{challenge.title}</bdi>…</>
+                            : <>{joinNeedsCheck[challenge.id] ? 'Check membership for ' : joinErrors[challenge.id] ? 'Retry joining ' : 'Join '}<bdi>{challenge.title}</bdi></>}</span></button>}
                     </article>; })}</div> : <div className="wv-empty"><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div>}
                 </section>
                 <section ref={eventSection} className="wv-growth-section" aria-labelledby="events-title">
