@@ -1051,12 +1051,35 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         navigatePath(pendingExit.path,
             pendingExit.replaceEntryId !== undefined && pendingExit.replaceEntryId === window.history.state?.wordWeftEntryId);
     };
+    const formattedManuscript = (title: string, content: string) => {
+        const escapeText = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        const header = `<!doctype html><meta charset="utf-8"><title>Manuscript draft</title><h1 dir="auto">${escapeText(title)}</h1>`;
+        if (!content.includes('data-footnote')) return header + content;
+
+        const manuscript = document.createElement('template');
+        manuscript.innerHTML = content;
+        const notes = Array.from(manuscript.content.querySelectorAll<HTMLElement>('span[data-footnote]')).flatMap((marker, index) => {
+            const note = marker.dataset.footnote?.trim();
+            if (!note) return [];
+            const number = readerFootnoteNumber(marker.dataset.footnoteIndex, marker.textContent ?? '', index + 1);
+            const id = `wordweft-export-footnote-${index + 1}`;
+            const link = document.createElement('a');
+            link.setAttribute('href', `#${id}`);
+            link.setAttribute('aria-label', `Footnote ${number}`);
+            link.textContent = String(number);
+            const sup = document.createElement('sup');
+            sup.append(link);
+            marker.replaceChildren(sup);
+            return [`<li id="${id}" value="${number}" tabindex="-1" dir="auto" style="white-space:pre-wrap">${escapeText(note)}</li>`];
+        });
+        const footnotes = notes.length ? `<section aria-labelledby="wordweft-export-footnotes"><h2 id="wordweft-export-footnotes">Footnotes</h2><ol>${notes.join('')}</ol></section>` : '';
+        return header + (notes.length ? manuscript.innerHTML + footnotes : content);
+    };
     const exportDraft = (format: 'html' | 'text' = 'html', snapshot = { title, content }) => {
         const { title, content } = snapshot;
-        const html = `<!doctype html><meta charset="utf-8"><title>Manuscript draft</title><h1>${title.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</h1>${content}`;
         let url: string | undefined;
         try {
-            const body = format === 'text' ? `${title}\n\n${manuscriptPlainText(content)}` : html;
+            const body = format === 'text' ? `${title}\n\n${manuscriptPlainText(content)}` : formattedManuscript(title, content);
             const objectUrl = URL.createObjectURL(new Blob([body], { type: format === 'text' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8' }));
             url = objectUrl;
             const link = document.createElement('a');
