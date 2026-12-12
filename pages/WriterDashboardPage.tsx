@@ -29,11 +29,26 @@ type StoryStatusFilter = typeof storyStatusFilters[number];
 function InboxReaderMessage({ text, context }: { text: string; context: string }) {
     const [expanded, setExpanded] = useState(false);
     const messageId = React.useId();
+    const messageRef = useRef<HTMLParagraphElement>(null);
+    const toggleRef = useRef<HTMLButtonElement>(null);
+    const keyboardToggle = useRef(false);
     const shortened = text.length > 1200;
     const displayText = shortened && !expanded ? readerPassageExcerpt(text, 1199) : text;
+    useLayoutEffect(() => {
+        if (!keyboardToggle.current) return;
+        keyboardToggle.current = false;
+        if (document.activeElement !== toggleRef.current) return;
+        const target = expanded ? messageRef.current : toggleRef.current;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: expanded ? 'start' : 'center', behavior: 'instant' });
+    }, [expanded]);
     return <>
-        <p id={messageId} dir="auto" className={`ww-studio-comment-content ${shortened && !expanded ? 'line-clamp-6' : ''}`}>{displayText}</p>
-        {shortened && <button type="button" aria-expanded={expanded} aria-controls={messageId} aria-describedby={context} onClick={() => setExpanded(value => !value)} className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{expanded ? 'Show less of this comment' : 'Read full comment'}</button>}
+        <p ref={messageRef} id={messageId} dir="auto" tabIndex={shortened && expanded ? -1 : undefined}
+            className={`ww-studio-comment-content scroll-mt-[96px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${shortened && !expanded ? 'line-clamp-6' : ''}`}>{displayText}</p>
+        {shortened && <button ref={toggleRef} type="button" aria-expanded={expanded} aria-controls={messageId} aria-describedby={context} onClick={event => {
+            keyboardToggle.current = event.detail === 0;
+            setExpanded(value => !value);
+        }} className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{expanded ? 'Show less of this comment' : 'Read full comment'}</button>}
     </>;
 }
 
