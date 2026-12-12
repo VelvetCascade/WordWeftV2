@@ -185,7 +185,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
             moveKeyboardSelection(Math.max(selectedIndex - 1, -1));
         } else if (e.key === 'Enter') {
             e.preventDefault();
-            if (!suggestionsPending && selectedIndex >= 0 && selectedIndex < totalResults) {
+            if (!suggestionsPending && selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults) {
                 if (selectedIndex < books.length) {
                     navigateToBook(books[selectedIndex].id);
                 } else {
