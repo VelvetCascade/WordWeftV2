@@ -203,6 +203,12 @@ const LibraryBookCard: React.FC<{
     const nextUnreadTitle = nextUnreadChapter?.title;
     const nextUnreadLabel = knownLibraryTitle(nextUnreadTitle);
     const hasEarlierUnfinished = firstUnfinishedIndex >= 0 && firstUnfinishedIndex < chapterIndex;
+    const nextProgressRecords = progressInfo?.chapters;
+    const nextKnownProgress = nextUnreadId ? knownChapterProgress(nextProgressRecords?.[nextUnreadId]?.progress) : null;
+    const nextProgressUnavailable = nextUnreadId && nextProgressRecords && Object.prototype.hasOwnProperty.call(nextProgressRecords, nextUnreadId) && nextKnownProgress === null;
+    const nextChapterLabel = nextProgressUnavailable ? 'Progress unavailable for chapter'
+        : hasEarlierUnfinished ? 'Earlier unfinished: chapter'
+        : nextKnownProgress !== null && nextKnownProgress > 0 ? 'Next unfinished: chapter' : 'Next unread: chapter';
     const chapter = book.chapters[chapterIndex];
     const currentChapterTitle = knownLibraryTitle(chapter?.title);
     const href = readingPlaceUnavailable ? `/book/${encodeURIComponent(book.id.trim())}` : libraryStoryHref(book, progressInfo);
@@ -231,7 +237,7 @@ const LibraryBookCard: React.FC<{
                     data-library-story={book.id} data-library-chapter={nextUnreadId}
                     className="inline-flex min-h-11 max-w-full items-center rounded-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
                     onClick={event => openLibraryStory(event, () => openReaderFromStory(book.id.trim(), firstUnfinishedIndex, nextUnreadId))}>
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{hasEarlierUnfinished ? 'Earlier unfinished: chapter' : 'Next unread: chapter'} {(firstUnfinishedIndex + 1).toLocaleString()}{nextUnreadLabel && <>: <bdi dir="auto">{nextUnreadLabel}</bdi></>}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{nextChapterLabel} {(firstUnfinishedIndex + 1).toLocaleString()}{nextUnreadLabel && <>: <bdi dir="auto">{nextUnreadLabel}</bdi></>}</span>
                 </a>
             </p>}
             <div className="ww-library-book-actions">{!storyUnavailable && <a href={href} onClick={event => openLibraryStory(event, open)} className="ww-library-book-open" tabIndex={-1} aria-hidden="true"><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></a>}<div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${displayTitle} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${displayTitle}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
