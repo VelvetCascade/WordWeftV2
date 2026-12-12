@@ -46,7 +46,16 @@ export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, o
             .find(anchor => anchor.dataset.timelineRevealId === last.id);
         if (!link) return;
         restoredReveal.current = true;
-        if (document.activeElement === document.body || document.activeElement === link) link.focus({ preventScroll: true });
+        if (document.activeElement !== document.body && document.activeElement !== link) return;
+        link.focus({ preventScroll: true });
+        const frame = requestAnimationFrame(() => {
+            if (!link.isConnected || document.activeElement !== link) return;
+            const bounds = link.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
+                link.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
     }, [entries, order]);
     const rememberRevealFocus = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
         if (event.detail === 0 && event.currentTarget === document.activeElement &&
