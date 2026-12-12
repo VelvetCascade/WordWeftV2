@@ -503,7 +503,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 }}>Retry story list</button></p>}
                 {storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
                 {error && <p role="alert"><span id="writer-statistics-error" className="[overflow-wrap:anywhere]">Statistics could not load: <bdi dir="auto">{error}</bdi></span> <button type="button" aria-describedby="writer-statistics-error" onClick={event => {
-                    if (event.detail === 0 && document.activeElement === event.currentTarget) refreshButton.current?.focus({ preventScroll: true });
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                        const target = refreshButton.current;
+                        target?.focus({ preventScroll: true });
+                        requestAnimationFrame(() => {
+                            if (target && document.activeElement === target) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        });
+                    }
                     setIsLoading(true);
                     setRefreshKey(value => value + 1);
                 }}>Try again</button></p>}
