@@ -285,7 +285,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     updateHistoryState({ wordWeftOwnConnections: { viewerId: user.id, list: connectionModalType, visit } });
                 }
             }} />
-            <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} authorBooksStatus={portfolioLoading ? 'loading' : profileLoadError ? 'error' : 'ready'} />
+            <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} onRetryAuthorBooks={() => setLoadAttempt(value => value + 1)} authorBooksStatus={portfolioLoading ? 'loading' : profileLoadError ? 'error' : 'ready'} />
             <Footer />
         </div>
     );

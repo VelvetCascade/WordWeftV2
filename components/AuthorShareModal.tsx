@@ -17,6 +17,7 @@ interface AuthorShareModalProps {
     author: User | { id: string; name: string; avatarUrl: string; bio?: string; stats?: any; publicReadingStats?: boolean; };
     authorBooks: Book[];
     authorBooksIncomplete?: boolean;
+    onRetryAuthorBooks?: () => void;
     authorBooksStatus?: 'loading' | 'ready' | 'error';
     url?: string;
 }
@@ -336,6 +337,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     authorBooks,
     authorBooksStatus = 'ready',
     authorBooksIncomplete = false,
+    onRetryAuthorBooks,
     url,
 }) => {
     const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
@@ -357,15 +359,19 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const [cardAttempt, setCardAttempt] = useState(0);
     const retryCardFocus = useRef(false);
     const cardIntroRef = useRef<HTMLParagraphElement>(null);
+    const bookListRetryButton = useRef<HTMLButtonElement>(null);
     const cardRetryButton = useRef<HTMLButtonElement>(null);
     const cardDownloadButton = useRef<HTMLButtonElement>(null);
     useLayoutEffect(() => {
         if (!isOpen || activeTab !== 'card') { retryCardFocus.current = false; return; }
-        if (!retryCardFocus.current || cardStatus === 'loading') return;
+        if (!retryCardFocus.current || authorBooksStatus === 'loading'
+            || (authorBooksStatus === 'ready' && cardStatus === 'loading')) return;
         retryCardFocus.current = false;
         if (document.activeElement !== cardIntroRef.current) return;
-        (cardStatus === 'error' ? cardRetryButton.current : cardDownloadButton.current)?.focus();
-    }, [activeTab, cardStatus, isOpen]);
+        const next = authorBooksStatus === 'error' ? bookListRetryButton.current
+            : cardStatus === 'error' ? cardRetryButton.current : cardDownloadButton.current;
+        next?.focus();
+    }, [activeTab, authorBooksStatus, cardStatus, isOpen]);
 
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
@@ -571,10 +577,20 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </p>
 
                             {authorBooksStatus === 'loading' && <p role="status" className="mb-3 text-sm">Waiting for published stories before building the card…</p>}
-                            {authorBooksStatus === 'error' && <div className="mb-3 text-sm"><p role="alert">Published stories couldn’t be loaded. You can still share the profile link.</p><button type="button" className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
-                                setActiveTab('quick');
-                                if (event.detail === 0) shareTabButtons.current.quick?.focus();
-                            }}>Go to Quick Share</button></div>}
+                            {authorBooksStatus === 'error' && <div className="mb-3 w-full text-sm">
+                                <p role="alert" id={`${tabId}-portfolio-stories-error`}>Published stories couldn’t be loaded. You can still share the profile link.</p>
+                                <div className="flex flex-wrap gap-x-4">
+                                    {onRetryAuthorBooks && <button type="button" ref={bookListRetryButton} aria-describedby={`${tabId}-portfolio-stories-error`} className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                        retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                                        if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });
+                                        onRetryAuthorBooks();
+                                    }}>Retry stories</button>}
+                                    <button type="button" className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                        setActiveTab('quick');
+                                        if (event.detail === 0) shareTabButtons.current.quick?.focus();
+                                    }}>Go to Quick Share</button>
+                                </div>
+                            </div>}
                             {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="font-semibold underline" onClick={event => {
                                 retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
                                 if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });

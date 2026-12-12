@@ -1015,6 +1015,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     author={authorName === author.name ? author : { ...author, name: authorName }}
                     authorBooks={listedBooks}
                     authorBooksIncomplete={bookListIncomplete}
+                    onRetryAuthorBooks={() => setBooksLoadAttempt(value => value + 1)}
                     authorBooksStatus={booksLoading ? "loading" : booksLoadError ? "error" : "ready"}
                 />
             )}
