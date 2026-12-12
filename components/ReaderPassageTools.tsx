@@ -97,6 +97,7 @@ export const ReaderPassageTools: React.FC<{
     const findInputRef = useRef<HTMLInputElement>(null);
     const privateNoteRef = useRef<HTMLTextAreaElement>(null);
     const findResultsRef = useRef<HTMLDivElement>(null);
+    const emptyFindResult = useRef<HTMLParagraphElement>(null);
     const [loadError, setLoadError] = useState(false);
     const [partialBookmarks, setPartialBookmarks] = useState(false);
     const [error, setError] = useState('');
@@ -382,9 +383,14 @@ export const ReaderPassageTools: React.FC<{
                         }
                         if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         const first = findResultsRef.current?.querySelector('button');
-                        if (!first) return;
+                        const target = first ?? (event.key === 'Enter' && query.trim() ? emptyFindResult.current : null);
+                        if (!target) return;
                         event.preventDefault();
-                        first.focus();
+                        if (first) first.focus();
+                        else {
+                            target.focus({ preventScroll: true });
+                            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        }
                     }}
                     placeholder="A name, phrase, or word" />
                 {(queryComposition ?? query).length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetQueryComposition(); updateQuery(''); setQueryPasteWarning(false); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
@@ -394,7 +400,7 @@ export const ReaderPassageTools: React.FC<{
             {matches.length > 0 && <p id="reader-find-keyboard-help">Press Enter or Down Arrow to focus the first match on this page.</p>}
             {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
             {query.trim() && <>
-                <p role="status" aria-atomic="true" className="[overflow-wrap:anywhere]">
+                <p ref={matches.length === 0 ? emptyFindResult : undefined} tabIndex={matches.length === 0 ? -1 : undefined} role="status" aria-atomic="true" className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                     {matches.length === 0 ? <>No passages match <bdi dir="auto">“{query.trim()}”</bdi> in {isPreview ? "this preview" : "this chapter"}.</>
                         : matches.length > FIND_PAGE_SIZE
                             ? `Showing ${(firstMatch + 1).toLocaleString()}–${lastMatch.toLocaleString()} of ${matches.length.toLocaleString()} matching passages`
