@@ -1525,7 +1525,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         <div className="ww-import-progress-mark" aria-hidden="true">
                             <span /><span /><span />
                         </div>
-                        <p className="ww-import-progress-eyebrow">Importing {importFileName}</p>
+                        <p className="ww-import-progress-eyebrow">Importing <bdi dir="auto">{importFileName}</bdi></p>
                         <h2 id="import-progress-title">{progressCopy.title}</h2>
                         <p id="import-progress-detail">{progressCopy.detail}</p>
                         <div className={`ww-import-progress-track ${progressCopy.determinate ? '' : 'indeterminate'}`} aria-hidden="true">

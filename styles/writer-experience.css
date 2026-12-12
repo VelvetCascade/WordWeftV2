@@ -22,3 +22,10 @@
 @media (prefers-reduced-motion: reduce) { .writer-qs-milestone { transition: none; } .writer-qs-milestone:not(:disabled):hover { transform: none; } }
 
 @media (max-width: 640px) { .ww-manage-chapter-filters input, .ww-manage-chapter-filters select { font-size: 16px; } }
+
+/* Show the exact manuscript filename, including on small viewports. */
+.ww-import-progress-overlay .ww-import-progress-card { max-height: calc(100dvh - 40px); overflow: auto; }
+.ww-import-progress-card .ww-import-progress-eyebrow {
+  overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
+}
+.ww-import-progress-eyebrow bdi { text-transform: none; }
