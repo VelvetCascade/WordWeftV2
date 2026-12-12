@@ -242,6 +242,18 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const circle = post.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
   const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
+  const openConversationOnThisPage = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const heading = document.getElementById('community-conversation');
+    if (!heading) return;
+    event.preventDefault();
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
+    const destination = new URL(window.location.href);
+    destination.hash = 'community-conversation';
+    if (window.location.hash !== destination.hash) window.history.replaceState(window.history.state, '', destination);
+  };
+  const menuOpensConversationHere = detail && showContent && !hidden;
   return <article className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>
     <header className="community-post-header"><CommunityAuthor author={post.author && authorName ? { ...post.author, name: authorName } : post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
       if (event.key !== 'Escape' || !menuOpen || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -250,7 +262,13 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       setMenuOpen(false);
       menuTrigger.current?.focus({ preventScroll: true });
     }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu"><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for <bdi dir="auto" className="[overflow-wrap:anywhere]">{post.title}</bdi></> : "Post actions"}</p>
-      {post.canEdit && post.status === 'ACTIVE' && <>{circle && Array.isArray(post.contentWarnings) && <button onClick={() => { setMenuOpen(false); setEditing(true); }}>Edit post</button>}<button onClick={event => prepareAction('DELETE', event)}>Delete post</button></>}
+      {post.canEdit && post.status === 'ACTIVE' && <>{circle && Array.isArray(post.contentWarnings) && <button onClick={event => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+          menuTrigger.current?.focus({ preventScroll: true });
+        }
+        setMenuOpen(false);
+        setEditing(true);
+      }}>Edit post</button>}<button onClick={event => prepareAction('DELETE', event)}>Delete post</button></>}
       {!own && post.status === 'ACTIVE' && <button onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           menuTrigger.current?.focus({ preventScroll: true });
@@ -259,7 +277,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         if (requireAuth()) setReporting(true);
       }}>Report post</button>}
       {post.canModerate && <>{(post.status === 'ACTIVE' ? [postPinned ? 'UNPIN' : 'PIN', postLocked ? 'UNLOCK' : 'LOCK', 'REMOVE'] : post.status === 'REMOVED' ? ['RESTORE'] : []).map(value => <button key={value} disabled={pending} onClick={event => prepareAction(value as PostModerationAction, event)}>{value === 'PIN' ? 'Pin in circle' : value === 'UNPIN' ? 'Unpin post' : value === 'LOCK' ? 'Lock discussion' : value === 'UNLOCK' ? 'Unlock discussion' : value === 'REMOVE' ? 'Remove post' : 'Restore post'}</button>)}</>}
-      <a href={href}>Open discussion</a>
+      <a href={menuOpensConversationHere ? '#community-conversation' : href} onClick={menuOpensConversationHere ? openConversationOnThisPage : undefined}>Open discussion</a>
     </div>}</div></header>
     <div className="community-post-meta">{circleSlug ? <a className="max-w-full [overflow-wrap:anywhere]" dir="auto" href={`/community/circle/${encodeURIComponent(circleSlug)}`}>{typeof circle?.name === "string" && circle.name.trim() ? circle.name : "Open this circle"}</a> : <span>Circle unavailable</span>}<span className="community-format-label">{POST_LABELS[post.type] || "Community post"}</span>{postPinned && <span><Pin size={12} /> Pinned</span>}{postLocked && <span><LockKeyhole size={12} /> Locked</span>}</div>
     {!showContent ? <p className="community-tombstone">{post.status === 'DELETED' ? 'This post has been deleted by its author.' : post.status === 'REMOVED' ? 'This post has been removed by moderation.' : 'This post is currently unavailable.'}</p> : <>
@@ -295,17 +313,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
           </div> : <button key={option.id} className="community-poll-option aria-disabled:opacity-70" disabled={own || postLocked || (pending && pendingVoteId !== option.id)} aria-disabled={pendingVoteId === option.id || undefined} aria-busy={pendingVoteId === option.id || undefined} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}><bdi dir="auto">{option.text}</bdi></button>;
         })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{mismatchedVoteTotal ? 'Vote total unconfirmed' : totalVotes !== null ? pollCountLabel(totalVotes) : 'Vote total unavailable'}{post.votedOptionId ? currentVoteLabel ? <> · Your vote: <bdi dir="auto">{currentVoteLabel}</bdi></> : ' · Your vote is recorded. The chosen option is unavailable.' : ' · Results'}{postLocked && ' · Voting is closed'}</> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
-      {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? event => {
-        if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const heading = document.getElementById('community-conversation');
-        if (!heading) return;
-        event.preventDefault();
-        heading.focus({ preventScroll: true });
-        heading.scrollIntoView({ block: 'start' });
-        const destination = new URL(window.location.href);
-        destination.hash = 'community-conversation';
-        if (window.location.hash !== destination.hash) window.history.replaceState(window.history.state, '', destination);
-      } : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{sharing ? 'Sharing…' : shared ? 'Copied' : 'Share'}</span></button></footer>}
+      {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{sharing ? 'Sharing…' : shared ? 'Copied' : 'Share'}</span></button></footer>}
     </>}
     {manualShareUrl && <div className="px-4 pb-4" onKeyDown={event => {
       if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
