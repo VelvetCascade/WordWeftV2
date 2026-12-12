@@ -991,8 +991,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
 
-                            <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm" alt="" variant="cover" fallbackLabel={book.title} />
+                            <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl max-[480px]:gap-[12px] max-[480px]:p-[12px]">
+                                <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm max-[480px]:w-[56px] max-[480px]:h-[84px]" alt="" variant="cover" fallbackLabel={book.title} />
                                 <div className="flex-1 min-w-0">
                                     <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{storyTitle}</bdi>{chapter ? <> · <bdi dir="auto">{chapterTitle}</bdi></> : null}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">{realAuthorName ? <>By <bdi dir="auto">{realAuthorName}</bdi></> : 'Author unavailable'}</p>
