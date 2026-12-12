@@ -18,7 +18,7 @@ import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
-import { profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
+import { hasQuickRating, profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
 import { countLabel } from '../utils/profilePresentation';
 import '../styles/discovery-v2.css';
 
@@ -440,7 +440,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                         <div dir="auto" className="hero-search-item-title line-clamp-2 !whitespace-normal [overflow-wrap:anywhere]">{book.title}</div>
                         <div className="hero-search-item-meta">
                           {book.author?.name && <span>by <bdi dir="auto">{book.author.name}</bdi></span>}
-                          {book.rating > 0 && (
+                          {hasQuickRating(book.rating) && (
                             <span className="hero-search-item-rating">
                               <StarIcon className="w-3 h-3" aria-hidden="true" />
                               {quickRatingText(book.rating)}

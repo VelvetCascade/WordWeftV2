@@ -15,6 +15,8 @@ export function profilePreviewText(value: unknown): string {
     return decoder.value.replace(/\s+/gu, ' ').trim();
 }
 
+export const hasQuickRating = (rating: number) => Number.isFinite(rating) && rating >= 1 && rating <= 5;
+
 const quickRatingFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 /** A rating just below the maximum must not appear to be a perfect score. */

@@ -1,5 +1,5 @@
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
-import { profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
+import { hasQuickRating, profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
 import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { useDelayedFlag, usePresence } from '../hooks/usePresence';
@@ -314,7 +314,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             <div dir="auto" className="search-overlay-item-title">{book.title}</div>
                                             <div className="search-overlay-item-subtitle">
                                                 {book.author?.name && <span>by <bdi dir="auto">{book.author.name}</bdi></span>}
-                                                {book.rating > 0 && (
+                                                {hasQuickRating(book.rating) && (
                                                     <span className="search-overlay-rating">
                                                         <StarIcon className="w-3 h-3" aria-hidden="true" />
                                                         {quickRatingText(book.rating)}
