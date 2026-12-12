@@ -67,6 +67,9 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
   const primary = [{ label: 'Read', href: '/category', icon: Compass, active: ['/', '/home', '/category', '/search', '/hooks'].includes(path) || path.startsWith('/genre') || path.startsWith('/book') || path.startsWith('/author') },
     { label: 'Write', href: '/write', icon: PenLine, active: path.startsWith('/write') },
     { label: 'Community', href: '/community', icon: MessageCircle, active: path.startsWith('/community') }];
+  const account = [{ label: 'Your profile', href: '/profile', icon: UserRound },
+    { label: 'Account settings', href: '/edit-profile', icon: Settings },
+    { label: 'Your library', href: '/library', icon: Library }];
   const more = [{ label: 'Hook feed', href: '/hooks', icon: Sparkles }, { label: 'Events & challenges', href: '/events', icon: Trophy },
     { label: 'Platform features', href: '/features', icon: BookOpen }, { label: 'Founding Writers', href: '/founding-writers', icon: Feather },
     { label: 'About WordWeft', href: '/about', icon: Info }, { label: 'Help & contact', href: '/contact', icon: MessageCircle }, { label: 'Support WordWeft', href: 'https://ko-fi.com/wordweftstudio', icon: Heart }];
@@ -93,7 +96,8 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
     {menuPresent && <div className="v2-menu-scrim ww-presence" data-state={menuOpen ? 'open' : 'closed'} inert={!menuOpen} aria-hidden={!menuOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
       <div className="v2-account-menu" ref={menuRef} onFocusCapture={revealMenuFocus} onClick={closeForCurrentDestination} role="dialog" aria-modal="true" aria-labelledby="navigation-title" tabIndex={-1}>
         <div className="v2-menu-heading"><div className="min-w-0"><small>{isAuthenticated ? 'YOUR ACCOUNT' : 'FIND YOUR NEXT CHAPTER'}</small><h2 id="navigation-title" dir="auto" className="[overflow-wrap:anywhere]">{currentUser?.name || 'Explore WordWeft'}</h2></div><button className="v2-icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X size={20} /></button></div>
-        {isAuthenticated && <div className="v2-menu-group"><a href="/profile"><UserRound size={18} />Your profile</a><a href="/edit-profile"><Settings size={18} />Account settings</a><a href="/library"><Library size={18} />Your library</a></div>}
+        {isAuthenticated && <div className="v2-menu-group">{account.map(item => <a key={item.href} href={item.href} aria-current={path === item.href ? 'page' : undefined}
+          className={path === item.href ? 'font-semibold underline underline-offset-4' : undefined}><item.icon size={18} aria-hidden="true" />{item.label}</a>)}</div>}
         <div className="v2-menu-group">{more.map(item => {
           const opensInNewTab = item.href.startsWith('https://');
           return <a href={item.href} key={item.href} aria-current={path === item.href ? 'page' : undefined}
