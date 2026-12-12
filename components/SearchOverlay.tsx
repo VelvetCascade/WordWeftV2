@@ -1,5 +1,5 @@
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
-import { profilePreviewText } from '../utils/searchSuggestionText';
+import { profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
 import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { useDelayedFlag, usePresence } from '../hooks/usePresence';
@@ -304,7 +304,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                                 {book.rating > 0 && (
                                                     <span className="search-overlay-rating">
                                                         <StarIcon className="w-3 h-3" aria-hidden="true" />
-                                                        {book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / {(5).toLocaleString()}
+                                                        {quickRatingText(book.rating)}
                                                     </span>
                                                 )}
                                             </div>

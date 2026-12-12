@@ -14,3 +14,12 @@ export function profilePreviewText(value: unknown): string {
     decoder.innerHTML = text.replaceAll('<', '&lt;');
     return decoder.value.replace(/\s+/gu, ' ').trim();
 }
+
+const quickRatingFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+
+/** A rating just below the maximum must not appear to be a perfect score. */
+export function quickRatingText(rating: number): string {
+    const maximum = (5).toLocaleString();
+    const score = rating < 5 && rating >= 4.995 ? `Almost ${maximum}` : quickRatingFormat.format(rating);
+    return `${score} / ${maximum}`;
+}
