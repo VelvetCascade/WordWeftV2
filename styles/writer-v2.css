@@ -668,3 +668,19 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
 .ww-writer-v2 .ww-manage-chapter-filters :is(input, select):focus-visible { outline: 2px solid var(--studio-blue) !important; outline-offset: 3px; }
 
 .ww-writer-v2 .ww-studio-story-filters input:focus-visible { outline: 2px solid var(--studio-blue) !important; outline-offset: 3px; }
+
+/* Keep an exit available when a keyboard enters focus mode on a small screen. */
+@media (max-width: 980px) {
+  .ww-editor-mobile-tools.has-focus-exit {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ww-editor-mobile-tools.has-focus-exit button {
+    min-width: 0;
+    gap: 4px;
+    padding-inline: 2px;
+  }
+  .ww-editor-mobile-tools.has-focus-exit button:first-child {
+    color: var(--studio-teal);
+  }
+}
