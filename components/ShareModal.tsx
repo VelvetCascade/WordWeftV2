@@ -974,7 +974,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 aria-selected={activeTab === tab.key}
                                 aria-controls={`${shareTabsId}-panel`}
                                 onClick={() => setActiveTab(tab.key)}
-                                className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${activeTab === tab.key ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}
+                                className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${activeTab === tab.key ? 'border-accent text-accent dark:border-dark-text-rich dark:text-dark-text-rich' : 'border-transparent text-text-body hover:text-text-rich dark:text-dark-text-body dark:hover:text-dark-text-rich'}`}
                             >
                                 {tab.label}
                             </button>
@@ -1045,7 +1045,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             <hr className="border-gray-200 dark:border-dark-border" />
 
                             <div className="flex flex-col gap-2">
-                                <label htmlFor={shareLinkId} className="text-xs font-semibold uppercase tracking-wider text-gray-500">{linkLabel}</label>
+                                <label htmlFor={shareLinkId} className="text-xs font-semibold uppercase tracking-wider text-text-body dark:text-dark-text-body">{linkLabel}</label>
                                 <div className="flex gap-2">
                                     <input id={shareLinkId} ref={pageLinkInput} dir="ltr" readOnly value={publicUrl} aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
                                     <button
