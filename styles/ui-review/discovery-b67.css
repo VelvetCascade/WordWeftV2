@@ -3,3 +3,9 @@
 .ww-app .search-results-page .search-book-card-rating > svg {
     color: var(--ww-brand);
 }
+
+/* Longer ratings and reading states need to share a narrow result card. */
+.ww-app .search-results-page .search-book-card-meta {
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
