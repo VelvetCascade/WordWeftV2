@@ -251,12 +251,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                         firstAnswer?.focus({ preventScroll: true });
                         firstAnswer?.scrollIntoView({ block: 'center' });
                     }}>Go to the first question</button></div>}
-                    {(error || receipt === 'failed') && <p id="feedback-send-error" ref={errorRef} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error || 'Your feedback wasn’t sent. Your answers are still here.'}</p>}
-                    <button type="button" className="wv-button" onClick={() => {
-                        const heading = document.getElementById('feedback-page-heading');
-                        heading?.focus({ preventScroll: true });
-                        heading?.scrollIntoView({ block: 'start' });
-                    }}>Back to the top of feedback</button>
+                    {(error || receipt === 'failed') && <p id="feedback-send-error" ref={errorRef} tabIndex={-1} dir="auto" className="wv-error text-start [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error || 'Your feedback wasn’t sent. Your answers are still here.'}</p>}
                     <div className="wv-feedback-submit"><p id="feedback-send-guidance" role={isSubmitting ? "status" : undefined} className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : !hasFeedback && !showMinimumResponse ? 'Answer at least one question before sending. Your responses are shared with the WordWeft team.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" aria-describedby={(error || receipt === 'failed') ? 'feedback-send-error feedback-send-guidance' : 'feedback-send-guidance'} aria-busy={isSubmitting || undefined} onClick={event => {
                         if (isSubmitting) { event.preventDefault(); return; }
                         // Enter in a single-line answer can implicitly click this button,
@@ -269,6 +264,11 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                         }
                         keyboardSubmit.current = event.detail === 0;
                     }} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Submitting…' : (error || receipt === 'failed') ? 'Retry sending feedback' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
+                    <button type="button" className="wv-button" onClick={() => {
+                        const heading = document.getElementById('feedback-page-heading');
+                        heading?.focus({ preventScroll: true });
+                        heading?.scrollIntoView({ block: 'start' });
+                    }}>Back to the top of feedback</button>
                 </form>
             </div>
         </div>}
