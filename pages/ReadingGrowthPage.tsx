@@ -349,10 +349,15 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             if (window.location.hash !== fragment) return;
             const heading = document.getElementById(headingId);
             if (!heading || (eventAnchor && !eventSection.current?.contains(heading))) return;
+            const active = document.activeElement;
+            if (eventAnchor && active !== document.body && active !== heading &&
+                !active?.matches('.wv-reading-growth h1')) return;
             const top = heading.getBoundingClientRect().top;
             if (window.scrollY === 0 && (top < 65 || top > window.innerHeight - 80)) {
                 heading.scrollIntoView({ block: 'start', behavior: 'instant' });
             }
+            // A delayed event card can scroll into view without becoming the next keyboard stop.
+            if (eventAnchor) heading.focus({ preventScroll: true });
         });
         return () => cancelAnimationFrame(frame);
     }, [loadingChallenges, loadingEvents]);
