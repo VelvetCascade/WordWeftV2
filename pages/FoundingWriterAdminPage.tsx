@@ -64,13 +64,20 @@ const ReviewCard: React.FC<{
   const [message, setMessage] = useState('');
   const [downloading, setDownloading] = useState(false);
   const downloadingFile = useRef(false);
+  const [downloadError, setDownloadError] = useState('');
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (downloadError && document.activeElement === downloadButton.current) {
+      downloadButton.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [downloadError]);
   const download = async () => {
     if (!application.chapterFileName || downloadingFile.current) return;
     downloadingFile.current = true;
     setDownloading(true);
-    setMessage('');
+    setDownloadError('');
     try { await downloadFoundingWriterChapters(application.id); }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Download failed. Please try again.'); }
+    catch (error) { setDownloadError(error instanceof Error ? error.message : 'Download failed. Please try again.'); }
     finally { downloadingFile.current = false; setDownloading(false); }
   };
 
@@ -111,7 +118,7 @@ const ReviewCard: React.FC<{
       </summary>
       <div className="fw-admin-body">
         <dl className="fw-admin-details">
-          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p id={`${reviewNotesId}-file`}><bdi dir="auto">{application.chapterFileName}</bdi> · {chapterFileSizeLabel(application.chapterFileSize)}</p><button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} aria-describedby={`${reviewNotesId}-file`} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p id={`${reviewNotesId}-file`}><bdi dir="auto">{application.chapterFileName}</bdi> · {chapterFileSizeLabel(application.chapterFileSize)}</p><button ref={downloadButton} className="fw-secondary-button scroll-mt-[96px] aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} aria-describedby={`${reviewNotesId}-file`} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button>{downloadError && <p className="fw-form-error" role="alert">{downloadError}</p>}<p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
           <div className="fw-admin-detail"><dt>Applicant</dt><dd>{application.fullName}</dd></div>
           <div className="fw-admin-detail"><dt>Pen name</dt><dd>{application.penName || 'Not provided'}</dd></div>
           <div className="fw-admin-detail"><dt>Country</dt><dd>{application.country}</dd></div>
