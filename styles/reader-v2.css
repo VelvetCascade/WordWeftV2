@@ -113,6 +113,14 @@
 .ww-story-page.ww-story-v2 .ww-chapter-timeline-content h4 { color: var(--reading-ink) !important; font: 700 17px/1.4 'WordWeft Serif', Georgia, serif !important; margin: 6px 0 0; }
 .ww-chapter-timeline-content h4 a { display: block; }
 .ww-chapter-timeline-content h4 a:hover { color: var(--reading-umber); }
+@media (max-width: 640px) {
+  .ww-chapter-timeline-content h4 a[data-chapter-read] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .ww-chapter-timeline-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--reading-muted, #77736D); font: 400 11px/1.5 Rubik, sans-serif; }
 .ww-chapter-timeline-stats > span,
 .ww-chapter-timeline-stats > button { display: inline-flex; align-items: center; gap: 3px; }
