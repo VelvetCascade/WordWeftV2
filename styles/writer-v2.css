@@ -407,6 +407,8 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-studio-story-row > .ww-studio-status { position: absolute; top: 72px; left: 64px; font-size: 11px; padding: 3px 6px; }
   .ww-studio-story-copy { align-self: start; padding-top: 3px; padding-bottom: 24px; }
   .ww-studio-story-menu summary { width: 36px; height: 44px; }
+  .ww-studio-story-row > .ww-studio-story-menu summary { width: 44px; }
+  .ww-studio-story-row > .ww-studio-story-menu > div > :is(a,button) { min-height: 44px; }
   .ww-studio-story-filters { display: block; }
   .ww-studio-story-filters [role=tablist] { gap: 22px; }
   .ww-studio-story-filters > label { border-top: 1px solid var(--studio-line); min-height: 49px; }
@@ -523,7 +525,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-writer-v2 .ww-editor-mobile-tools button{color:var(--studio-blue)!important}.dark .ww-writer-v2 .ww-editor-mobile-tools button{color:var(--studio-ink)!important}
 
 @media(max-width:600px){
- .ww-studio-story-row{display:grid;grid-template-columns:52px minmax(0,1fr) 36px;gap:8px 12px;padding:18px 0}
+ .ww-studio-story-row{display:grid;grid-template-columns:52px minmax(0,1fr) 44px;gap:8px 12px;padding:18px 0}
  .ww-studio-story-cover{grid-column:1;grid-row:1/span 2;align-self:start}
  .ww-studio-story-copy{grid-column:2;grid-row:1;padding:0}
  .ww-studio-story-row>.ww-studio-status{position:static;grid-column:2;grid-row:2;justify-self:start;font-size:11px;padding:4px 6px}
