@@ -1114,7 +1114,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 isProcessing={bulkBusy}
                 error={shelfRemovalError}
                 onCancel={() => { if (!bulkBusy) setPendingShelfRemoval(null); }}
-                onConfirm={() => { if (pendingShelfRemoval) void organizeSelected('REMOVE', pendingShelfRemoval); }}
+                onConfirm={event => {
+                    if (pendingShelfRemoval) void organizeSelected('REMOVE', pendingShelfRemoval,
+                        event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined);
+                }}
             />
             <ConfirmDialog
                 isOpen={!!pendingPublicAdd}
@@ -1126,7 +1129,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 error={publicAddError}
                 tone="warning"
                 onCancel={() => { if (!bulkBusy) setPendingPublicAdd(null); }}
-                onConfirm={() => { if (pendingPublicAdd) void organizeSelected('ADD', pendingPublicAdd); }}
+                onConfirm={event => {
+                    if (pendingPublicAdd) void organizeSelected('ADD', pendingPublicAdd,
+                        event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined);
+                }}
             />
             <Footer />
         </div>
