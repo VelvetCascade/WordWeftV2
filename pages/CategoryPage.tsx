@@ -682,7 +682,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           {quickGenres.length > 0 && (
             <div className="ww-library-quick-genres">
               <span>Start with</span>
-              {quickGenres.map(item => <button type="button" key={item.name} aria-pressed={selectedGenres.includes(item.name)} onClick={() => toggleGenre(item.name)} className={selectedGenres.includes(item.name) ? 'active' : ''}><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{item.name}</bdi> <GenreStoryCount count={item.bookCount} /></button>)}
+              {quickGenres.map(item => {
+                const selected = selectedGenres.includes(item.name);
+                return <button type="button" key={item.name} aria-pressed={selected} onClick={() => toggleGenre(item.name)} className={selected ? 'active' : ''}>
+                  {selected && <span aria-hidden="true" data-quick-genre-selected className="me-1 font-bold">✓</span>}
+                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{item.name}</bdi> <GenreStoryCount count={item.bookCount} />
+                </button>;
+              })}
             </div>
           )}
         </div>

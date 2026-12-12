@@ -39,6 +39,7 @@
  .ww-app .ww-library-container>p{margin-bottom:12px;font-size:13px}
  .ww-app .ww-library-quick-genres{flex-wrap:nowrap;overflow:auto;padding-bottom:4px;white-space:nowrap}
  .ww-app .ww-library-quick-genres>*{flex-shrink:0}
+ .ww-app .ww-library-quick-genres>button{white-space:normal;text-align:start}
  .ww-app .v2-browse-layout{margin-top:12px}
  .ww-app .ww-library-search{padding:6px 8px!important}
  .ww-app .ww-library-search input{font-size:13px;min-width:0}
