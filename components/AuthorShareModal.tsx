@@ -146,12 +146,33 @@ function extractColorsFromImage(img: HTMLImageElement): [string, string] {
     ];
 }
 
+function getPosterText(author: AuthorShareModalProps['author'], books: Book[], incomplete: boolean) {
+    const views = summarizeStoryCount(books, 'viewCount');
+    const followers = [('followersCount' in author ? author.followersCount : undefined), author.stats?.followers].map((raw: unknown) =>
+        typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw,
+    ).find((value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+    const chapters = books.reduce((sum, book) => sum + publicChapters(book).length, 0);
+    const wordsRead = author.stats?.totalWordsRead;
+    const showWordsRead = author.publicReadingStats === true && typeof wordsRead === 'number'
+        && Number.isSafeInteger(wordsRead) && wordsRead >= 0;
+    const count = (value: number) => incomplete && !books.length ? 'Unavailable' : value.toLocaleString();
+    return {
+        biography: formatAuthorBio(author.bio),
+        stats: [
+            { label: incomplete || views.partial ? 'Known Views' : 'Story Views', value: books.length || incomplete ? views.value : (0).toLocaleString() },
+            { label: incomplete ? 'Stories Shown' : 'Published Works', value: count(books.length) },
+            { label: 'Followers', value: followers === undefined ? 'Unavailable' : followers.toLocaleString() },
+            showWordsRead ? { label: 'Words Read', value: wordsRead.toLocaleString() }
+                : { label: incomplete ? 'Known Chapters' : 'Published Chapters', value: count(chapters) },
+        ] as const,
+    };
+}
+
 // Canvas Drawing
 async function drawAuthorPoster(
     canvas: HTMLCanvasElement,
-    author: any,
-    authorBooks: Book[],
-    authorBooksIncomplete: boolean,
+    author: AuthorShareModalProps['author'],
+    { biography, stats }: ReturnType<typeof getPosterText>,
 ) {
     const W = 1080;
     const H = 1350; // Premium 4:5 portrait aspect ratio for Instagram/Socials
@@ -234,7 +255,6 @@ async function drawAuthorPoster(
     currentY += 80;
 
     // ── 5. Bio ──
-    const biography = formatAuthorBio(author.bio);
     if (biography.trim()) {
         ctx.font = '28px "Inter", sans-serif';
         ctx.fillStyle = '#5c4737';
@@ -281,28 +301,10 @@ async function drawAuthorPoster(
         ctx.fillText(label.toUpperCase(), x + w / 2, y + 85);
     };
 
-    // Box 1: Use confirmed public-story view counts, not inferred reads.
-    const views = summarizeStoryCount(authorBooks, 'viewCount');
-    drawStatBox(startX, currentY, fullBoxW, statBoxH, authorBooks.length || authorBooksIncomplete ? views.value : (0).toLocaleString(), authorBooksIncomplete || views.partial ? 'Known Views' : 'Story Views', true);
-    
-    // Box 2: Half width left (Published Works)
-    const publishedWorks = authorBooksIncomplete && !authorBooks.length ? 'Unavailable' : authorBooks.length.toLocaleString();
-    drawStatBox(startX, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, publishedWorks, authorBooksIncomplete ? 'Stories Shown' : 'Published Works');
-    
-    // Box 3: Half width right (Followers)
-    const followersCount = [author.followersCount, author.stats?.followers].map((raw: unknown) =>
-        typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw,
-    ).find((value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
-    const followers = followersCount === undefined ? 'Unavailable' : followersCount.toLocaleString();
-    drawStatBox(startX + statBoxW + gridSpacing, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, followers, 'Followers');
-    
-    // Box 4: Keep the public card consistent with the profile's reading-stat setting.
-    if (author.publicReadingStats === true && Number.isSafeInteger(author.stats?.totalWordsRead) && author.stats.totalWordsRead >= 0) {
-        drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, author.stats.totalWordsRead.toLocaleString(), 'Words Read');
-    } else {
-        const chapters = authorBooks.reduce((count, book) => count + publicChapters(book).length, 0);
-        drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, authorBooksIncomplete && !authorBooks.length ? 'Unavailable' : chapters.toLocaleString(), authorBooksIncomplete ? 'Known Chapters' : 'Published Chapters');
-    }
+    drawStatBox(startX, currentY, fullBoxW, statBoxH, stats[0].value, stats[0].label, true);
+    drawStatBox(startX, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, stats[1].value, stats[1].label);
+    drawStatBox(startX + statBoxW + gridSpacing, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, stats[2].value, stats[2].label);
+    drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, stats[3].value, stats[3].label);
 
     ctx.restore(); // End glass card clip
 
@@ -377,6 +379,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const publicUrl = url || authorShareUrl(author.id);
     const publicCardBooks = useMemo(() => authorBooks.filter(book =>
         isPublicBook(book) && publicChapters(book).length > 0), [authorBooks]);
+    const posterText = useMemo(() => getPosterText(author, publicCardBooks, authorBooksIncomplete), [author, publicCardBooks, authorBooksIncomplete]);
     useEffect(() => {
         if (isOpen) { setCopied(false); setCopyError(''); setCopying(false); }
         return () => { copyAttempt.current += 1; copyingRef.current = false; };
@@ -398,7 +401,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         if (!isOpen || activeTab !== 'card' || !canvas || authorBooksStatus !== 'ready') return;
         let active = true;
         const draftCanvas = document.createElement('canvas');
-        drawAuthorPoster(draftCanvas, author, publicCardBooks, authorBooksIncomplete).then(() => {
+        drawAuthorPoster(draftCanvas, author, posterText).then(() => {
             if (!active) return;
             canvas.width = draftCanvas.width;
             canvas.height = draftCanvas.height;
@@ -408,7 +411,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
             setCardStatus('ready');
         }).catch(() => { if (active) setCardStatus('error'); });
         return () => { active = false; };
-    }, [isOpen, activeTab, author, publicCardBooks, cardAttempt, authorBooksIncomplete, authorBooksStatus]);
+    }, [isOpen, activeTab, author, posterText, cardAttempt, authorBooksStatus]);
 
     const dialogRef = useDialog(isOpen, onClose);
     const tabId = useId();
@@ -619,7 +622,19 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 {cardStatus === 'loading' ? 'Preparing card…' : cardDownloadMessage === 'error' ? 'Retry card download' : 'Download Card'}
                             </button>
                             {cardDownloadMessage === 'requested' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
-                            {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}</>}
+                            {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
+                            {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                                <summary tabIndex={0} className="min-h-11 cursor-pointer py-3 font-semibold focus-visible:outline focus-visible:outline-2">Read card as text</summary>
+                                <div className="space-y-2 pb-3 [overflow-wrap:anywhere]">
+                                    <p className="font-semibold"><bdi>{author.name}</bdi></p>
+                                    {posterText.biography && <p dir="auto" className="whitespace-pre-line">{posterText.biography}</p>}
+                                    <dl>
+                                        {posterText.stats.map(({ label, value }) => <div className="flex justify-between gap-3 py-1" key={label}>
+                                            <dt>{label}</dt><dd>{value}</dd>
+                                        </div>)}
+                                    </dl>
+                                </div>
+                            </details>}</>}
                         </div>
                     )}
                 </div>
