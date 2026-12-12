@@ -2170,6 +2170,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && (domNode.attribs.class || '').split(/\s+/).includes('mention')) {
                 const id = domNode.attribs['data-id'];
                 const character = characters.find(c => c.id === id);
+                if (!character && characterSnapshot?.context === characterContext) {
+                    return <span dir="auto"><bdi>{domToReact(domNode.children, parseOptions)}</bdi> <small className="opacity-80">(guide entry unavailable)</small></span>;
+                }
                 return (
                     <button type="button"
                         onClick={() => character && setViewingCharacter(character)}
