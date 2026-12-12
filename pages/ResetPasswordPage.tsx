@@ -32,6 +32,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             setPasteLimitField({ field, excess });
         }
     };
+    const renderPasteWarning = (field: 'new' | 'confirm') => pasteLimitField?.field === field && (
+        <p id="ww-reset-paste-limit" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. The {pasteLimitField?.field === 'new' ? 'new' : 'confirmation'} password can be up to {(64).toLocaleString()} characters. Shorten this entry by {pasteLimitField.excess.toLocaleString()} {pasteLimitField.excess === 1 ? 'character' : 'characters'} before trying again.</p>
+    );
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
@@ -238,6 +241,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             {showNewPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
+                                    {renderPasteWarning('new')}
                                     {capsLockField === 'new' && <p id="ww-new-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                     {requirementsError && <p id="ww-reset-requirements-error" role="alert" className="mt-2 text-xs font-semibold text-danger">{PASSWORD_REQUIREMENTS}</p>}
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
@@ -296,12 +300,12 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             {showConfirmPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
+                                    {renderPasteWarning('confirm')}
                                 </div>
 
                                 {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                 {showConfirmationHint && <p id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger">The confirmation doesn’t match your new password yet.</p>}
                                 {confirmationMatches && <p id="ww-reset-confirmation-match" role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Passwords match.</p>}
-                                {pasteLimitField && <p id="ww-reset-paste-limit" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. The {pasteLimitField?.field === 'new' ? 'new' : 'confirmation'} password can be up to {(64).toLocaleString()} characters. Shorten this entry by {pasteLimitField.excess.toLocaleString()} {pasteLimitField.excess === 1 ? 'character' : 'characters'} before trying again.</p>}
                                 {visibleError && <p id="ww-reset-error" role="alert" dir="auto" className="text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}{visibleError === UNCONFIRMED_RESET && <> <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Request a new reset link</a></>}</p>}
 
 

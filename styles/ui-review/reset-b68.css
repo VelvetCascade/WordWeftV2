@@ -22,3 +22,10 @@
 .ww-app .account-v2-auth :is(#newPassword, #confirmPassword) {
   padding-inline-end: 64px;
 }
+
+/* Keep the checklist heading subordinate to the form title. */
+.ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements > h2 {
+  font: 650 1rem/1.3 'Rubik', sans-serif !important;
+  letter-spacing: normal;
+  margin: 0 0 .5rem !important;
+}
