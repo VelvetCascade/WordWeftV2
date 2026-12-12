@@ -823,6 +823,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 (focused === trigger || focused === input || focused === document.body)) {
                 input.focus({ preventScroll: true });
                 input.select();
+                input.scrollIntoView({ block: 'center' });
                 if (input.selectionStart === 0 && input.selectionEnd === publicUrl.length) {
                     setCopyError('Link selected. Use your keyboard or copy menu to copy it.');
                     return;
@@ -1046,15 +1047,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
                             <div className="flex flex-col gap-2">
                                 <label htmlFor={shareLinkId} className="text-xs font-semibold uppercase tracking-wider text-text-body dark:text-dark-text-body">{linkLabel}</label>
-                                <div className="flex gap-2">
-                                    <input id={shareLinkId} ref={pageLinkInput} dir="ltr" readOnly value={publicUrl} aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                <div className="flex gap-2 max-[480px]:flex-wrap max-[480px]:gap-[8px]">
+                                    <input id={shareLinkId} ref={pageLinkInput} dir="ltr" readOnly value={publicUrl} aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm max-[480px]:w-full max-[480px]:flex-none max-[480px]:px-[10px] max-[480px]:py-[8px] text-text-body dark:text-dark-text-body" />
                                     <button
                                         onClick={handleCopyLink} aria-disabled={copyPending || undefined} aria-busy={copyPending || undefined}
                                         aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined}
                                         aria-label={copyPending ? `Copying ${linkLabel.toLowerCase()}` : copied ? `${linkLabel} copied` : `Copy ${linkLabel.toLowerCase()}`}
-                                        className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}
+                                        className={`px-4 py-2 rounded-xl font-semibold max-[480px]:min-h-[44px] max-[480px]:min-w-[44px] max-[480px]:px-[10px] max-[480px]:py-[6px] max-[480px]:[&>svg]:size-[20px] flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}
                                     >
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
+                                        <span className="hidden text-xs max-[480px]:inline">{copyPending ? 'Copying…' : copied ? 'Copied' : `Copy ${linkLabel.toLowerCase()}`}</span>
                                     </button>
                                 </div>
                                 <span className={copyPending ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copyPending ? 'Copying link…' : copied ? `${linkLabel} copied` : ''}</span>
