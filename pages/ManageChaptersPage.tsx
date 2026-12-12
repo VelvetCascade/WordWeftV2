@@ -582,11 +582,11 @@ const PublishStoryDialog: React.FC<{
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isPublishing) onClose(); }}>
             <section ref={dialogRef} tabIndex={-1} className="ww-studio-dialog w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-dark-surface" role="dialog" aria-modal="true" aria-labelledby="publish-story-title">
                 <header className="border-b p-5 dark:border-dark-border">
-                    <h3 id="publish-story-title" className="text-xl font-bold text-text-rich dark:text-dark-text-rich">Publish story</h3>
+                    <h3 id="publish-story-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-xl font-bold text-text-rich dark:text-dark-text-rich">Publish story</h3>
+                </header>
+                <div role="region" aria-label="Release instructions and chapters" tabIndex={0} className="ww-publish-story-chapters max-h-[55vh] space-y-2 overflow-y-auto p-5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
                     <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">Choose the last chapter in this release. New chapters and saved updates to earlier published chapters are reviewed together. Later drafts stay private.</p>
                     <p role="status" className={selectedIds.length === 0 && chapters.length > 0 ? "mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" : "sr-only"}>{selectedIds.length === 0 && chapters.length > 0 ? firstIncompleteIndex === 0 ? (hasKnownStatus(chapters[0]) ? "Finish the first chapter before reviewing a release." : "Confirm the first chapter’s status before reviewing a release.") : "Select a chapter to review what will be released." : ""}</p>
-                </header>
-                <div className="max-h-[55vh] space-y-2 overflow-y-auto p-5">
                     <p role="status" className={selectedLast ? "pb-2 text-sm font-semibold text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedLast && <>Release ends with Chapter {selectedIds.length.toLocaleString()}: <bdi dir="auto">{selectedLast.title}</bdi></>}</p>
                     {chapters.length === 0 && <p className="text-sm text-gray-500">Create a chapter before publishing this story.</p>}
                     {chapters.map((chapter, index) => {
