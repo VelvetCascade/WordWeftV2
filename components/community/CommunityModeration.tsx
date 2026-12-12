@@ -5,6 +5,21 @@ import { communityError } from '../../utils/community';
 import { CommunityEmpty, CommunityLoading, CommunityModal } from './CommunityShared';
 
 const reportTitle = (report: ModerationReport) => typeof report.targetTitle === 'string' && report.targetTitle.trim() ? report.targetTitle : 'Untitled reported item';
+function ReportDate({ value }: { value: unknown }) {
+  const source = typeof value === 'string' ? value.trim() : '';
+  const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(source)?.[0];
+  const midnight = calendarDay ? new Date(`${calendarDay}T00:00:00Z`) : null;
+  const calendarValid = !midnight || (Number.isFinite(midnight.getTime()) && midnight.toISOString().slice(0, 10) === calendarDay);
+  const date = new Date(source);
+  if (!calendarValid || /^\d+$/u.test(source) || !Number.isFinite(date.getTime())) {
+    return <p className="community-muted">Report date unavailable</p>;
+  }
+  const format: Intl.DateTimeFormatOptions = source === calendarDay
+    ? { dateStyle: 'medium', timeZone: 'UTC' }
+    : { dateStyle: 'medium', timeStyle: 'short' };
+  return <p className="community-muted">Reported <time dateTime={source}>{date.toLocaleString(undefined, format)}</time></p>;
+}
+
 export const CommunityModeration = () => {
   const [reports, setReports] = useState<ModerationReport[]>([]);
   const [partialQueue, setPartialQueue] = useState(false);
@@ -54,7 +69,7 @@ export const CommunityModeration = () => {
   return <section className="community-moderation"><h2 ref={heading} tabIndex={-1}>Moderation desk</h2><p className="community-muted">Pending community reports · Reporter identities stay private.</p>
     {receipt && <p ref={receiptRef} role="status" tabIndex={-1} className="community-publish-audience focus-visible:outline focus-visible:outline-2">
       {receipt.resolution === 'DISMISS' ? 'Report dismissed:' : 'Reported content removed:'} <bdi>{receipt.ticket}</bdi>
-    </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => <article className="community-report" key={report.id}><small><bdi>{report.ticketNumber}</bdi> · {typeof report.category === 'string' && report.category.trim() ? report.category.replaceAll('_', ' ') : 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : report.targetType === 'COMMUNITY_POST' ? 'Reported post' : 'Report type unavailable'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start">{reportTitle(report)}</h3>{Number.isFinite(Date.parse(report.createdAt)) && <p className="community-muted">Reported <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time></p>}
+    </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => <article className="community-report" key={report.id}><small><bdi>{report.ticketNumber}</bdi> · {typeof report.category === 'string' && report.category.trim() ? report.category.replaceAll('_', ' ') : 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : report.targetType === 'COMMUNITY_POST' ? 'Reported post' : 'Report type unavailable'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start">{reportTitle(report)}</h3><ReportDate value={report.createdAt} />
     <p className="community-post-body text-start [unicode-bidi:plaintext] whitespace-pre-wrap">{report.description || 'No additional context supplied.'}</p><div className="community-dialog-actions">{typeof report.postId === 'string' && report.postId.trim()
       ? <a className="community-button" href={`/community/post/${encodeURIComponent(report.postId.trim())}${report.targetType === 'COMMUNITY_COMMENT' && typeof report.targetId === 'string' && report.targetId.trim() ? `#comment-${encodeURIComponent(report.targetId.trim())}` : ''}`}>View discussion</a>
       : <span className="community-muted">Discussion link unavailable</span>}<button className="community-button" onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'DISMISS' }); }}>Dismiss</button><button className="community-button" disabled={report.targetType !== 'COMMUNITY_POST' && report.targetType !== 'COMMUNITY_COMMENT'} onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'REMOVE' }); }}>Remove content</button></div></article>)}{partialQueue && !loading && !queueError && <div className="community-muted"><p role="status">Some reports couldn’t be shown. Refresh the queue to try again.</p><button type="button" className="community-button min-h-11" onClick={() => setRetry(value => value + 1)}>Refresh report queue</button></div>}{!loading && !partialQueue && !reports.length && !queueError && <CommunityEmpty title="The queue is clear.">There are no pending community reports.</CommunityEmpty>}{(queueError || retrying) && !selection && <div className="community-error">
