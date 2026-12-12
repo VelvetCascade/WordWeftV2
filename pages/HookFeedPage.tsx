@@ -78,7 +78,7 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
         keyboardExpand.current = null;
         if (document.activeElement === trigger || document.activeElement === document.body) {
             excerptRef.current?.focus({ preventScroll: true });
-            excerptRef.current?.scrollIntoView({ block: 'start' });
+            excerptRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
         }
     }, [expanded]);
     useLayoutEffect(() => {
@@ -110,7 +110,7 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
         return () => observer.disconnect();
     }, [text, expanded]);
     return <div className="wv-hook-excerpt-wrap">
-        <blockquote id="hook-opening" dir="auto" tabIndex={-1} ref={excerptRef} className={`hook-feed-excerpt focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
+        <blockquote id="hook-opening" dir="auto" tabIndex={-1} ref={excerptRef} className={`hook-feed-excerpt scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
         {(expanded || hasMore) && <button type="button" className="wv-hook-expand" ref={expandControl} onClick={event => { restoreCollapsedControl.current = expanded; keyboardCollapse.current = expanded && event.detail === 0 ? event.currentTarget : null; keyboardExpand.current = !expanded && event.detail === 0 ? event.currentTarget : null; setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter opening' : 'Read the full opening'}</button>}
     </div>;
 };
