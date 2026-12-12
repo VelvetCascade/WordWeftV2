@@ -910,6 +910,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const storyDisplayTitle = publicBookTitle(book);
     const chapter = book?.chapters[currentChapterIndex];
+    const isEmptyPreview = useMemo(() => {
+        if (chapterContent?.access !== 'PREVIEW') return false;
+        // Discard empty paragraph markup, not readable visual content such as a scene break or image.
+        return !chapterContent.content.replace(/<\/?p\s*>|<br\s*\/?>|&nbsp;|&#0*160;|&#x0*a0;/gi, '').trim();
+    }, [chapterContent]);
     const isWordCount = (value: unknown): value is number =>
         typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
     const readWordCount = (raw: unknown): number | null => {
@@ -2410,7 +2415,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         }}>Retry character guide</button>
                     </div>
                 )}
-                {chapterContent.access !== 'AUTH_REQUIRED' ? (
+                {isEmptyPreview ? (
+                    <p className="mx-auto my-6 max-w-prose text-sm">No preview content is available for this chapter.</p>
+                ) : chapterContent.access !== 'AUTH_REQUIRED' ? (
                     <div
                         ref={moodContentRef}
                         className={`ww-prose reader-copy reader-font-${readerFont} ${cipherFontFamily ? 'has-cipher-font' : ''}`}
