@@ -32,9 +32,16 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                 ? header.offsetHeight + (Number.parseFloat(headerStyle?.top || '0') || 0) + 8
                 : 0;
             const padding = { top: Math.max(12, roomAbove), right: 12, bottom: Math.max(12, roomBelow), left: 12 };
+            const markerBounds = marker.getBoundingClientRect();
+            const preferredGap = 10;
+            const aboveMarker = markerBounds.top - padding.top - preferredGap;
+            const belowMarker = window.innerHeight - padding.bottom - markerBounds.bottom - preferredGap;
+            // When neither side has room for the header and a few lines, let
+            // the note extend past its marker without covering Reader controls.
+            const allowMarkerOverlap = Math.max(aboveMarker, belowMarker) < 124;
             void computePosition(marker, popup, {
                 placement: 'bottom',
-                middleware: [offset(10), flip({ padding }), shift({ padding }), size({ padding, apply({ availableWidth, availableHeight, elements }) {
+                middleware: [offset(preferredGap), flip({ padding }), shift({ padding, crossAxis: allowMarkerOverlap }), size({ padding, apply({ availableWidth, availableHeight, elements }) {
                     Object.assign(elements.floating.style, { maxWidth: `${Math.max(0, availableWidth)}px`, maxHeight: `${Math.max(0, availableHeight)}px` });
                 } }), hide({ padding })],
             }).then(({ x, y, middlewareData }) => {
