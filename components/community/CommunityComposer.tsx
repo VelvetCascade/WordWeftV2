@@ -27,6 +27,36 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const { value: draft, setValue: setDraft } = recovery;
   const restoredCircleId = useRef(recovery.restored ? draft.circleId : null);
 
+  const restoredChapterBookId = !editing && recovery.restored && draft.chapterId ? draft.attachment?.bookId : undefined;
+  const restoredChapterKey = restoredChapterBookId ? JSON.stringify([restoredChapterBookId, draft.chapterId, draft.type]) : null;
+  const [chapterCheckAttempt, setChapterCheckAttempt] = useState(0);
+  const [chapterCheck, setChapterCheck] = useState<{ key: string; attempt: number; choice: AttachmentChoice | null } | null>(null);
+  const chapterCheckNotice = useId();
+  useEffect(() => {
+    if (!restoredChapterBookId || !restoredChapterKey) return;
+    const controller = new AbortController();
+    const mark = (choice: AttachmentChoice | null) => {
+      if (!controller.signal.aborted) setChapterCheck({ key: restoredChapterKey, attempt: chapterCheckAttempt, choice });
+    };
+    api.getAttachments({ bookId: restoredChapterBookId, owned: draft.type === 'RELEASE' ? true : undefined }, controller.signal)
+      .then(items => {
+        const choice = Array.isArray(items) ? items.find(item => item?.bookId === restoredChapterBookId) : undefined;
+        const eligible = choice && (draft.type !== 'RELEASE' || choice.owned)
+          && (draft.type !== 'RECOMMENDATION' || !choice.owned) && Array.isArray(choice.chapters)
+          && choice.chapters.every(chapter => chapter && typeof chapter.id === 'string' && chapter.id.trim());
+        mark(eligible ? choice : null);
+      }).catch(() => mark(null));
+    return () => controller.abort();
+  }, [restoredChapterBookId, restoredChapterKey, chapterCheckAttempt, draft.type]);
+
+  const currentChapterCheck = restoredChapterKey && chapterCheck?.key === restoredChapterKey && chapterCheck.attempt === chapterCheckAttempt ? chapterCheck : null;
+  const checkingSavedChapter = !!restoredChapterKey && !currentChapterCheck;
+  const savedChapterCheckFailed = !!currentChapterCheck && !currentChapterCheck.choice;
+  const chapterAttachment = currentChapterCheck?.choice ?? draft.attachment;
+  const attachedChapter = chapterAttachment?.chapters.find(chapter => chapter?.id === draft.chapterId);
+  const attachedChapterMissing = !!chapterAttachment && !!draft.chapterId && !attachedChapter;
+  const chapterAttachmentBlocked = !editing && (checkingSavedChapter || savedChapterCheckFailed || attachedChapterMissing);
+
   const [query, setLookupQuery] = useState('');
   const [attachmentComposition, setAttachmentComposition] = useState<string | null>(null);
   const composingAttachmentQuery = useRef(false);
@@ -190,7 +220,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     return () => { controller.abort(); window.clearTimeout(timeout); };
   }, [query, draft.type, bookId, editing, lookupAttempt, lookupOverLimit]);
   const submit = async (event: React.FormEvent) => {
-    event.preventDefault(); if (pending || draftCircleBlocked) return;
+    event.preventDefault(); if (pending || draftCircleBlocked || chapterAttachmentBlocked) return;
     const keyboard = (event.nativeEvent as SubmitEvent).submitter?.matches(':focus-visible') ?? false;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
     if (!editing && !allowed.includes(draft.type)) validation.type = 'Choose a format supported by this circle.';
@@ -353,9 +383,25 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         </div>}
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
         {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
-        {draft.attachment && <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} onChange={event => patch({ chapterId: event.target.value || undefined })}><option value="">Whole story</option>{draft.attachment.chapters.map(chapter => (
-          <option key={chapter.id} value={chapter.id}>{typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : 'Untitled chapter'}</option>
-        ))}</select></label>}{draft.attachment && draft.chapterId && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{draft.attachment.chapters.find(chapter => chapter.id === draft.chapterId)?.title?.trim() || "Untitled chapter"}</bdi></small>}{errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
+        {chapterAttachment && <>
+          <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : undefined}
+            aria-invalid={attachedChapterMissing && !checkingSavedChapter && !savedChapterCheckFailed || undefined}
+            onChange={event => patch({ attachment: chapterAttachment, chapterId: event.target.value || undefined })}>
+            <option value="">Whole story</option>
+            {attachedChapterMissing && <option value={draft.chapterId} disabled>Saved chapter unavailable</option>}
+            {chapterAttachment.chapters.filter(chapter => chapter && typeof chapter.id === 'string' && chapter.id.trim()).map(chapter => (
+              <option key={chapter.id} dir="auto" value={chapter.id}>{typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : 'Untitled chapter'}</option>
+            ))}
+          </select></label>
+          {chapterAttachmentBlocked
+            ? <div><p id={chapterCheckNotice} role="status" className="community-muted">{checkingSavedChapter ? 'Checking the chapter saved in this draft…'
+              : savedChapterCheckFailed ? 'WordWeft couldn’t check the chapter saved in this draft.'
+              : 'The chapter saved in this draft is no longer available. Choose another chapter or attach the whole story.'}</p>
+              {savedChapterCheckFailed && <button type="button" className="community-button min-h-11" onClick={() => setChapterCheckAttempt(value => value + 1)}>Retry chapter check</button>}
+            </div>
+            : attachedChapter && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{attachedChapter.title?.trim() || (Number.isSafeInteger(attachedChapter.index) && attachedChapter.index >= 0 ? `Chapter ${(attachedChapter.index + 1).toLocaleString()}` : 'Untitled chapter')}</bdi></small>}
+        </>}
+        {errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}
       <fieldset className="community-warning-options"><legend>Content guidance</legend><p>A content warning hides the post and its attachment until a reader chooses to reveal them.</p><div>{Object.entries(WARNING_LABELS).map(([warning, label]) => <label key={warning}><input type="checkbox" checked={draft.contentWarnings?.includes(warning)} onChange={event => patch({ contentWarnings: event.target.checked ? [...draft.contentWarnings!, warning] : draft.contentWarnings?.filter(item => item !== warning) })} />{label}</label>)}</div></fieldset>
@@ -368,7 +414,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         if (pending) { event.preventDefault(); return; }
         const active = document.activeElement;
         if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form) event.preventDefault();
-      }} className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={pending || undefined} aria-busy={pending || undefined} aria-describedby={audienceId} disabled={bodyOverLimit > 0 || draftCircleBlocked}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
+      }} className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={pending || undefined} aria-busy={pending || undefined} aria-describedby={[audienceId, chapterAttachmentBlocked ? chapterCheckNotice : undefined].filter(Boolean).join(' ')} disabled={bodyOverLimit > 0 || draftCircleBlocked || chapterAttachmentBlocked}>{pending ? 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
     </form>
   </CommunityModal>;
 };
