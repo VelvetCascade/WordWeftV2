@@ -198,7 +198,9 @@ const LibraryBookCard: React.FC<{
         const laterUnfinished = nextUnreadChapterIndex(identifiableChapters.slice(chapterIndex + 1), progressInfo);
         firstUnfinishedIndex = laterUnfinished < 0 ? -1 : chapterIndex + 1 + laterUnfinished;
     }
-    const nextUnreadTitle = book.chapters[firstUnfinishedIndex]?.title;
+    const nextUnreadChapter = book.chapters[firstUnfinishedIndex];
+    const nextUnreadId = hasLibraryChapterId(nextUnreadChapter) ? nextUnreadChapter.id.trim() : null;
+    const nextUnreadTitle = nextUnreadChapter?.title;
     const nextUnreadLabel = knownLibraryTitle(nextUnreadTitle);
     const hasEarlierUnfinished = firstUnfinishedIndex >= 0 && firstUnfinishedIndex < chapterIndex;
     const chapter = book.chapters[chapterIndex];
@@ -224,7 +226,14 @@ const LibraryBookCard: React.FC<{
                 {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{displayStatus === 'Completed' ? 'Finished story' : displayStatus === 'Hiatus' ? 'Caught up · Story on hiatus' : displayStatus === 'Ongoing' ? 'Caught up · Ongoing story' : 'Caught up · Story status unavailable'}</span> : hasStarted ? <div className="ww-library-book-progress">{overallProgress !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label={`Reading progress for ${displayTitle}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress} aria-valuetext={libraryProgressLabel(overallProgress)}><span style={{ width: `${overallProgress}%` }} /></div>}<p>{chapter ? <>{hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} {(chapterIndex + 1).toLocaleString()}{currentChapterTitle && <>: <bdi dir="auto">{currentChapterTitle}</bdi></>}</> : 'Reading in progress'} · {overallProgress === null ? 'Overall progress unavailable' : `${libraryProgressLabel(overallProgress)} read`}</p></div> : <p className="ww-library-book-chapters">{releasedChapterLabel} · {readingPlaceLoading ? 'Checking reading place…' : readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
             </div>
             {newChapterCount > 0 && <span className="ww-library-update-badge">{newReleasedChaptersLabel(newChapterCount)}</span>}
-            {hasStarted && !isCompleted && firstUnfinishedIndex >= 0 && <p className="ww-library-next-unread">{hasEarlierUnfinished ? 'Earlier unfinished: chapter' : 'Next unread: chapter'} {(firstUnfinishedIndex + 1).toLocaleString()}{nextUnreadLabel && firstUnfinishedIndex !== chapterIndex && <>: <bdi dir="auto" className="[overflow-wrap:anywhere]">{nextUnreadLabel}</bdi></>}</p>}
+            {hasStarted && !isCompleted && nextUnreadId && <p className="ww-library-next-unread min-w-0">
+                <a href={`/book/${encodeURIComponent(book.id.trim())}/chapter/${encodeURIComponent(nextUnreadId)}`}
+                    data-library-story={book.id} data-library-chapter={nextUnreadId}
+                    className="inline-flex min-h-11 max-w-full items-center rounded-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                    onClick={event => openLibraryStory(event, () => openReaderFromStory(book.id.trim(), firstUnfinishedIndex, nextUnreadId))}>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{hasEarlierUnfinished ? 'Earlier unfinished: chapter' : 'Next unread: chapter'} {(firstUnfinishedIndex + 1).toLocaleString()}{nextUnreadLabel && <>: <bdi dir="auto">{nextUnreadLabel}</bdi></>}</span>
+                </a>
+            </p>}
             <div className="ww-library-book-actions">{!storyUnavailable && <a href={href} onClick={event => openLibraryStory(event, open)} className="ww-library-book-open" tabIndex={-1} aria-hidden="true"><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></a>}<div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${displayTitle} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${displayTitle}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
         </article>
     );
@@ -830,7 +839,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (!bookId) return;
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftLibraryReturn: event.detail === 0 && document.activeElement === link && entryId
-            ? { entryId, userId: user.id, bookId, shelfId: activeShelf.id, view: activeView, query } : null });
+            ? { entryId, userId: user.id, bookId, chapterId: link.dataset.libraryChapter, shelfId: activeShelf.id, view: activeView, query } : null });
     };
     useEffect(() => {
         if (isProgressLoading || !isCurrentHistoryTraversal()) return;
@@ -839,7 +848,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.userId !== user.id ||
             destination.shelfId !== activeShelf.id || destination.view !== activeView || destination.query !== query ||
             typeof destination.bookId !== 'string') return;
-        const target = libraryBookListRef.current?.querySelector<HTMLAnchorElement>(`a[data-library-story="${CSS.escape(destination.bookId)}"]`);
+        const bookSelector = `a[data-library-story="${CSS.escape(destination.bookId)}"]`;
+        const chapterLink = typeof destination.chapterId === 'string'
+            ? libraryBookListRef.current?.querySelector<HTMLAnchorElement>(`${bookSelector}[data-library-chapter="${CSS.escape(destination.chapterId)}"]`)
+            : null;
+        const target = chapterLink ?? libraryBookListRef.current?.querySelector<HTMLAnchorElement>(`${bookSelector}:not([data-library-chapter])`);
         if (!target) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftLibraryReturn: null });
