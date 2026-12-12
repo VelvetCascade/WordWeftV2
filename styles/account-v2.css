@@ -194,6 +194,7 @@
 
 .account-v2-welcome .wj-content { min-height: 0; overflow-y: auto; align-items: safe center; scrollbar-width: thin; }
 .account-v2-welcome .wj-nav { flex-shrink: 0; }
+.account-v2-welcome .wj-nav-back { color: var(--account-ink); }
 
 /* Keep the tour controls inside the sheet when their text is enlarged. */
 @media (max-width: 760px) {
