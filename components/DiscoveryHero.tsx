@@ -17,6 +17,7 @@ interface DiscoveryHeroProps {
 }
 const emptyBooks: Book[] = [];
 const rotationPreferenceKey = 'ww_featured_books_rotation';
+const pausedFormatKey = 'ww_featured_books_paused_format';
 const hasInteractiveFocus = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('a,button,input,select,textarea,[role="button"]');
 
 /** Shared by the live discovery screen and its public, crawlable entry. */
@@ -24,11 +25,19 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   const catalog = useMemo(() => groups ? normalizeDiscoveryGroups(groups) : groupDiscoveryBooks(books), [groups, books]);
   const available = DISCOVERY_HERO_GROUPS.filter(group => catalog[group].length > 0);
   const availableKey = available.join(',');
-  const [activeGroup, setActiveGroup] = useState<DiscoveryHeroGroup>(() => available[0] || 'stories');
+  const [activeGroup, setActiveGroup] = useState<DiscoveryHeroGroup>(() => {
+    const savedFormat = readOptionalSessionValue(rotationPreferenceKey) === 'paused' ? readOptionalSessionValue(pausedFormatKey) : null;
+    return DISCOVERY_HERO_GROUPS.find(group => group === savedFormat) ?? available[0] ?? 'stories';
+  });
   const [pendingGroup, setPendingGroup] = useState<DiscoveryHeroGroup | null>(null);
   const [entering, setEntering] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [rotationPaused, setRotationPaused] = useState(() => readOptionalSessionValue(rotationPreferenceKey) === 'paused');
+  const rememberRotation = (paused: boolean, group: DiscoveryHeroGroup) => {
+    setRotationPaused(paused);
+    writeOptionalSessionValue(pausedFormatKey, paused ? group : '');
+    writeOptionalSessionValue(rotationPreferenceKey, paused ? 'paused' : 'playing');
+  };
   const [focused, setFocused] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -158,7 +167,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
           {available.map(group => (
             <button key={group} type="button" aria-controls="home-featured-books" aria-pressed={activeGroup === group}
               className={`min-h-11 px-2 text-xs capitalize underline-offset-4 ${activeGroup === group ? 'font-semibold underline text-[var(--ww-brand)]' : 'text-[var(--ww-muted)] hover:underline'}`}
-              onClick={() => { setRotationPaused(true); setPendingGroup(null); setEntering(false); setActiveGroup(group); }}>
+              onClick={() => { rememberRotation(true, group); setPendingGroup(null); setEntering(false); setActiveGroup(group); }}>
               {group}
             </button>
           ))}
@@ -166,9 +175,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
       )}
       {canRotate && !rotationPaused && focused && <p role="status" className="text-end text-xs text-[var(--ww-muted)]">Featured books stay still while you use these controls.</p>}
       {canRotate && <div className="flex justify-end"><button type="button" className="min-h-11 px-2 text-xs font-semibold text-[var(--ww-muted)] underline underline-offset-4" onClick={() => {
-        const paused = !rotationPaused;
-        setRotationPaused(paused);
-        writeOptionalSessionValue(rotationPreferenceKey, paused ? 'paused' : 'playing');
+        rememberRotation(!rotationPaused, activeGroup);
       }}>{rotationPaused ? 'Resume featured books' : 'Pause featured books'}</button></div>}
     </div>
   </section>;
