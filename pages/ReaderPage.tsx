@@ -2013,7 +2013,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [book?.id, chapter?.id, isLoading, isChapterLoading, chapterContent, showChapterRetry, restrictedChapterId, unavailableChapter]);
     if ((isLoading && !showBookRetry) || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} loadingStory={!book} />;
     if (book && !chapter && chapterId) return (
-        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading" aria-describedby="missing-chapter-explanation">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle}</p>
                 <h1 id="missing-chapter-heading" ref={missingChapterHeading} tabIndex={-1} className="focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-[var(--reader-accent)]">This chapter isn’t available</h1>
@@ -2022,11 +2022,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold">Back to story</a>
                 </div>
             </section>
-        </main>
+        </div>
     );
     if (!book) {
         const canRetry = bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
-        return <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+        return <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-book-entry-status">
                 <h1 id="reader-book-entry-status">{canRetry ? 'This story couldn’t load' : 'This story isn’t available'}</h1>
                 <p id="reader-story-retry-state" role="status">{canRetry && isLoading ? 'Loading this story again. You can still browse other stories.' : canRetry ? 'Try loading the story again without losing this chapter’s address.' : 'Check the link, or browse for another story.'}</p>
@@ -2040,10 +2040,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <a href="/category" className="reader-sign-in-preview-link inline-flex min-h-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Browse stories</a>
                 </div>
             </section>
-        </main>;
+        </div>;
     }
     if (!chapter) return (
-        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-no-chapters-title">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]" dir="auto">{storyDisplayTitle}</p>
                 <h1 id="reader-no-chapters-title">There’s no chapter to open here</h1>
@@ -2052,10 +2052,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <a className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
                 </div>
             </section>
-        </main>
+        </div>
     );
     if (!chapterContent && restrictedChapterId === chapter.id) return (
-        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title" aria-describedby="restricted-chapter-explanation" key="restricted-chapter">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
                 <h1 id="restricted-chapter-title" ref={restrictedChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter isn’t available to you</h1>
@@ -2068,10 +2068,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     }}>Back to story</a>
                 </div>
             </section>
-        </main>
+        </div>
     );
     if (showChapterRetry) return (
-        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
                 <p id="reader-retry-chapter-context" className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
                 <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
@@ -2086,10 +2086,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-preview-link inline-flex items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Back to story</a>
                 </div>
             </section>
-        </main>
+        </div>
     );
     if (!chapterContent && unavailableChapter?.bookId === book.id && unavailableChapter.chapterId === chapter.id) return (
-        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="unavailable-chapter-title">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
                 <h1 id="unavailable-chapter-title" ref={unavailableChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter is no longer available</h1>
@@ -2098,17 +2098,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <a className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
                 </div>
             </section>
-        </main>
+        </div>
     );
     if (!chapterContent) return (
-        <main className={`reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-unclassified-chapter-title" aria-describedby="reader-unclassified-chapter-help">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
                 <h1 id="reader-unclassified-chapter-title" ref={unclassifiedChapterHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This chapter couldn’t open</h1>
                 <p id="reader-unclassified-chapter-help">You can return to the story and choose another chapter.</p>
                 <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Back to story</a>
             </section>
-        </main>
+        </div>
     );
 
     const releasedChapters = book.chapters.filter(item => item.status === 'published');
@@ -2378,9 +2378,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             )}
 
             {/* Content */}
-            <main 
+            <div 
                 ref={contentRef} 
-                className={`reader-manuscript reader-width-${readerWidth} mx-auto flex-1 relative z-10`}
+                className={`reader-surface-content reader-manuscript reader-width-${readerWidth} mx-auto flex-1 relative z-10`}
                 onCopy={(e) => e.preventDefault()}
                 onCut={(e) => e.preventDefault()}
                 onContextMenu={(e) => e.preventDefault()}
@@ -2518,7 +2518,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     if (event.detail === 0 && document.activeElement === event.currentTarget) progressStatusLabel.current?.focus({ preventScroll: true });
                     saveProgress();
                 }}>Retry saving your place</button>}{readingMinutes !== null && <span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100))).toLocaleString()} min left in this chapter</span>}</div>}
-            </main>
+            </div>
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
                 <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>

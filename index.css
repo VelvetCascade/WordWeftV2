@@ -9516,8 +9516,8 @@ body {
     backdrop-filter: blur(20px) saturate(140%) !important;
 }
 
-.ww-page-reader main { max-width: 760px !important; padding-inline: clamp(24px, 5vw, 64px) !important; }
-.ww-page-reader main > h1 { font-size: clamp(2.8rem, 6vw, 4.4rem) !important; font-weight: 600 !important; line-height: 1.02 !important; }
+.ww-page-reader div:where(.reader-surface-content) { max-width: 760px !important; padding-inline: clamp(24px, 5vw, 64px) !important; }
+.ww-page-reader div:where(.reader-surface-content) > h1 { font-size: clamp(2.8rem, 6vw, 4.4rem) !important; font-weight: 600 !important; line-height: 1.02 !important; }
 .ww-page-reader .ww-prose { font-size: 1.08rem; line-height: 1.92 !important; }
 
 /* Footer */
@@ -11116,14 +11116,14 @@ body {
     border-color: var(--reader-line) !important;
 }
 
-.ww-page-reader main.reader-manuscript {
+.ww-page-reader div.reader-manuscript {
     width: 100%;
     padding: 144px 28px 150px !important;
 }
-.ww-page-reader main.reader-manuscript.reader-width-narrow { max-width: 640px !important; }
-.ww-page-reader main.reader-manuscript.reader-width-standard { max-width: 760px !important; }
-.ww-page-reader main.reader-manuscript.reader-width-wide { max-width: 900px !important; }
-.ww-page-reader .reader-focus-mode main.reader-manuscript { padding-top: 92px !important; }
+.ww-page-reader div.reader-manuscript.reader-width-narrow { max-width: 640px !important; }
+.ww-page-reader div.reader-manuscript.reader-width-standard { max-width: 760px !important; }
+.ww-page-reader div.reader-manuscript.reader-width-wide { max-width: 900px !important; }
+.ww-page-reader .reader-focus-mode div.reader-manuscript { padding-top: 92px !important; }
 
 .reader-back-button,
 .reader-header-actions button,
@@ -11199,7 +11199,7 @@ body {
 
 @media (max-width: 720px) {
     .ww-story-header { top: 62px !important; }
-    .ww-page-reader main.reader-manuscript { padding: 112px 22px 132px !important; }
+    .ww-page-reader div.reader-manuscript { padding: 112px 22px 132px !important; }
     .reader-header-inner { padding-inline: 8px; }
     .reader-back-button { gap: 5px; }
     .reader-back-button strong { max-width: clamp(86px, 29vw, 145px); }
