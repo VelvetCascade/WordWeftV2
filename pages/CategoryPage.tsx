@@ -103,16 +103,14 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
       </div>
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{getStoryDisplayTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
-      <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
+      <div className="mb-3 flex items-center gap-x-2 gap-y-1 text-sm text-gray-600 [flex-wrap:wrap] dark:text-gray-400">
         {reviewCount === 0 ? <span>{rating !== null ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
-          {rating !== null && <>
-            <StarIcon className="w-4 h-4 text-amber-600 mr-1" aria-hidden="true" />
+          {rating !== null ? <span className="inline-flex items-center gap-1">
+            <StarIcon className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
             <span><span aria-hidden="true">{ratingLabel} / {(5).toLocaleString()}</span><span className="sr-only">Rated {ratingLabel} out of {(5).toLocaleString()}</span></span>
-            {reviewCount !== 0 && <span className="mx-2" aria-hidden="true">·</span>}
-          </>}
-          {rating === null && <><span>Rating unavailable</span>{reviewCount !== 0 && <span className="mx-2" aria-hidden="true">·</span>}</>}
+          </span> : <span>Rating unavailable</span>}
           {!Number.isSafeInteger(reviewCount) ? <span>Review count unavailable</span>
-            : reviewCount > 0 && <span>{reviewCount.toLocaleString()} {reviewCount === 1 ? 'review' : 'reviews'}</span>}
+            : <span>{reviewCount.toLocaleString()} {reviewCount === 1 ? 'review' : 'reviews'}</span>}
         </>}
       </div>
       <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].map(value => typeof value === "string" ? plainText(value) : "").find(Boolean) || "No synopsis available."}</p>
