@@ -311,6 +311,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const googleButtonRef = useRef<HTMLDivElement>(null);
     const [googleButtonReady, setGoogleButtonReady] = useState(false);
     const [googleButtonTimedOut, setGoogleButtonTimedOut] = useState(false);
+    const [showGoogleAvailability, setShowGoogleAvailability] = useState(false);
+    const googleAvailabilityRef = useRef<HTMLParagraphElement>(null);
+    const googleAvailabilityMessage = !import.meta.env.VITE_GOOGLE_CLIENT_ID
+        ? 'Google sign-in is unavailable. You can continue with email.'
+        : googleButtonTimedOut
+            ? 'Google sign-in didn’t load. Continue with email, or reload to try Google again.'
+            : 'Google sign-in is still loading. You can continue with email.';
+    useEffect(() => {
+        const notice = googleAvailabilityRef.current;
+        if (!showGoogleAvailability || !notice) return;
+        const bounds = notice.getBoundingClientRect();
+        if (bounds.top < 0 || bounds.bottom > window.innerHeight - 24) {
+            notice.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        }
+    }, [showGoogleAvailability]);
 
     // --- Stable refs for Google GIS callback (avoids stale closure) ---
     const googleCallbackRef = useRef<(response: any) => void>(() => {});
@@ -410,6 +425,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     useEffect(() => {
         setGoogleButtonReady(false);
         setGoogleButtonTimedOut(false);
+        setShowGoogleAvailability(false);
         if (view === 'otp' || view === 'forgot') return; // No Google button on these views
         let waitId: number | undefined;
         let timeoutId: number | undefined;
@@ -805,9 +821,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     {(view === 'login' || view === 'signup') && (
                         <>
                             {/* Google Sign-in Button Container */}
-                            <div className={`ww-google-signin w-full flex justify-center mb-2 ${isLoading ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={isLoading}>
+                            <div className={`ww-google-signin w-full flex flex-col justify-center mb-2 ${isLoading ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={isLoading}>
                                 <div ref={googleButtonRef} className={`w-full overflow-hidden rounded-xl ${googleButtonReady ? '' : 'absolute opacity-0 pointer-events-none'}`}></div>
-                                {!googleButtonReady && <button type="button" className="ww-google-fallback" disabled={isLoading} onClick={() => setError(!import.meta.env.VITE_GOOGLE_CLIENT_ID ? 'Google sign-in is unavailable in this environment. You can continue with email.' : googleButtonTimedOut ? 'Google sign-in didn’t load. Continue with email, or reload the page to try Google again.' : 'Google sign-in is still loading. Please try again, or continue with email.')}><img src="/design-v2/assets/google-mark.png" alt="" width={20} height={20} /> Continue with Google</button>}
+                                {!googleButtonReady && <>
+                                    <button type="button" className="ww-google-fallback" disabled={isLoading} aria-describedby={showGoogleAvailability ? 'ww-google-availability' : undefined} onClick={() => setShowGoogleAvailability(true)}><img src="/design-v2/assets/google-mark.png" alt="" width={20} height={20} /> Continue with Google</button>
+                                    {showGoogleAvailability && <p ref={googleAvailabilityRef} id="ww-google-availability" role="status" className="ww-account-message error mt-2 w-full text-center text-xs text-danger [overflow-wrap:anywhere]" style={{ scrollMarginBlock: 24 }}>{googleAvailabilityMessage}</p>}
+                                </>}
                             </div>
 
                             <div className="flex items-center my-6">
