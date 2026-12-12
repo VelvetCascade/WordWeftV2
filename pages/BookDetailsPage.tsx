@@ -155,7 +155,7 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
                         aria-label={`Rate ${starValue.toLocaleString()} out of ${(5).toLocaleString()} stars`}
                         aria-checked={rating === starValue}
                     >
-                        <StarIcon className={`w-6 h-6 transition-colors ${starValue <= ((!disabled && hoverRating) || rating) ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />
+                        <StarIcon className={`w-6 h-6 transition-colors ${starValue <= ((!disabled && hoverRating) || rating) ? 'text-amber-700 dark:text-amber-400' : 'text-gray-300 dark:text-gray-600'}`} />
                     </button>
                 );
             })}
