@@ -86,6 +86,18 @@ function ReaderCommentCount({ id, value }: { id: string; value: string }) {
 const EMPTY_READER_CHARACTERS: Character[] = [];
 const rangeIncludesHiddenSpoiler = (range: Range | undefined, manuscript: HTMLElement | null) => !!range && !range.collapsed && !!manuscript &&
     Array.from(manuscript.querySelectorAll('[data-revealed="false"].spoiler-text')).some(node => range.intersectsNode(node));
+const readerQuoteText = (selection: Selection | null, manuscript: HTMLElement | null) => {
+    const displayed = selection?.toString().trim() ?? '';
+    if (!displayed || !selection?.rangeCount || !manuscript) return displayed;
+    const opening = manuscript.querySelector('.reader-copy > div:first-child > p:first-child, .reader-copy > p:first-child');
+    if (!opening || !selection.getRangeAt(0).intersectsNode(opening)) return displayed;
+    // Chromium may omit the space after a standalone floated drop cap.
+    // Restore only that authored space; keep the rendered selection for the rest.
+    const range = selection.getRangeAt(0);
+    const prefix = opening.textContent?.trimStart().match(/^(\p{Letter})[^\S\r\n]+([\p{Letter}\p{Number}]+)/u);
+    if (!prefix || !range.toString().trimStart().startsWith(prefix[0]) || !displayed.startsWith(prefix[1] + prefix[2])) return displayed;
+    return prefix[1] + ' ' + displayed.slice(prefix[1].length);
+};
 const lampPointerLimit = (fine: boolean, reducedMotion: boolean) => !fine ? 'mouse' : reducedMotion ? 'motion' : null;
 
 interface ReaderPageProps {
@@ -782,7 +794,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         if (!quoteLimitChapter) return;
         const clearResolvedWarning = () => {
-            if ((window.getSelection()?.toString().trim().length ?? 0) <= MAX_READER_QUOTE_LENGTH) setQuoteLimitChapter(null);
+            if (readerQuoteText(window.getSelection(), contentRef.current).length <= MAX_READER_QUOTE_LENGTH) setQuoteLimitChapter(null);
         };
         document.addEventListener('selectionchange', clearResolvedWarning);
         return () => document.removeEventListener('selectionchange', clearResolvedWarning);
@@ -792,7 +804,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!quoteTooltipPos) return;
         const dismissStaleQuote = () => {
             const selection = window.getSelection();
-            if (selection && !selection.isCollapsed && selection.toString().trim() === selectedQuote) return;
+            if (selection && !selection.isCollapsed && readerQuoteText(selection, contentRef.current) === selectedQuote) return;
             quoteSelectionAnchorRef.current = null;
             setQuoteTooltipPos(null);
             setSelectedQuote('');
@@ -2386,7 +2398,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onContextMenu={(e) => e.preventDefault()}
                 onMouseUp={() => {
                     const selection = window.getSelection();
-                    const text = selection?.toString().trim() || '';
+                    const text = readerQuoteText(selection, contentRef.current);
                     const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
                     const hiddenSpoiler = rangeIncludesHiddenSpoiler(range, contentRef.current);
                     setQuoteSpoilerChapter(hiddenSpoiler ? chapter.id : null);
