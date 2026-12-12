@@ -64,7 +64,7 @@ const Metric = ({ label, value, detail }: { label: string; value: number; detail
   </div>
 );
 
-function Overview({ data, navigate }: { data: AdminOverview; navigate: (section: Section) => void }) {
+function Overview({ data, navigate }: { data: AdminOverview; navigate: (section: Section, keyboardTrigger?: HTMLButtonElement) => void }) {
   const rawActivity = Array.isArray(data.activity) ? data.activity : null;
   const activity = rawActivity?.filter(item =>
     item && typeof item.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.day)
@@ -100,7 +100,7 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
       </section>
       <section className="ac-panel">
         <div className="ac-panel-heading"><div><span className="ac-kicker">Action required</span><h2>Review queue</h2></div><ClipboardList size={19} /></div>
-        <button className="ac-queue-row" type="button" onClick={() => navigate('reports')}>
+        <button className="ac-queue-row" type="button" onClick={event => navigate('reports', event.detail === 0 ? event.currentTarget : undefined)}>
           <span className="ac-queue-icon"><ShieldAlert size={20} /></span><span><strong>Content reports</strong><small>Review member-submitted reports</small></span>
           <b>{number(data.pendingReports)}</b><ArrowRight size={17} />
         </button>
@@ -114,7 +114,7 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
     <section className="ac-panel ac-summary">
       <div><span className="ac-kicker">Catalog snapshot</span><h2>What's on WordWeft</h2><p>Live counts from the production database, not sample traffic or analytics estimates.</p></div>
       <div className="ac-breakdown"><div><strong>{number(data.stories)}</strong><span>All stories</span></div><div><strong>{number(data.publishedStories)}</strong><span>Published</span></div><div><strong>{number(data.draftStories)}</strong><span>Drafts</span></div></div>
-      <button type="button" className="ac-text-button" onClick={() => navigate('stories')}>Browse story directory <ArrowRight size={17} /></button>
+      <button type="button" className="ac-text-button" onClick={event => navigate('stories', event.detail === 0 ? event.currentTarget : undefined)}>Browse story directory <ArrowRight size={17} /></button>
     </section>
   </>;
 }
@@ -234,10 +234,24 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [saving, setSaving] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
 
-  const navigate = useCallback((target: Section) => {
+  const sectionHeading = useRef<HTMLHeadingElement>(null);
+  const pendingSectionFocus = useRef<{ target: Section; trigger: HTMLButtonElement } | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingSectionFocus.current;
+    pendingSectionFocus.current = null;
+    if (!pending || pending.target !== section) return;
+    if (document.activeElement !== pending.trigger && document.activeElement !== document.body) return;
+    const heading = sectionHeading.current;
+    if (!heading) return;
+    heading.dataset.sectionEntry = 'true';
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [section]);
+  const navigate = useCallback((target: Section, keyboardTrigger?: HTMLButtonElement) => {
+    pendingSectionFocus.current = keyboardTrigger && target !== section ? { target, trigger: keyboardTrigger } : null;
     setSection(target); setPage(0); setFilter(target === 'reports' ? 'PENDING' : 'ALL');
     setQuery(''); setDebouncedQuery(''); setError(''); setActionMessage('');
-  }, []);
+  }, [section]);
   useEffect(() => {
     const timer = window.setTimeout(() => { setDebouncedQuery(query); setPage(0); }, 300);
     return () => window.clearTimeout(timer);
@@ -290,7 +304,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       <a className="ac-brand" href="/"><span className="ac-brand-mark">W</span><span>WordWeft<small>Administration</small></span></a>
       <div className="ac-sidebar-label">WORKSPACE</div>
       <nav className="ac-sidebar-links" aria-label="Admin sections">
-        {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={() => navigate(item.key)} aria-current={section === item.key ? 'page' : undefined}>
+        {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={event => navigate(item.key, event.detail === 0 ? event.currentTarget : undefined)} aria-current={section === item.key ? 'page' : undefined}>
           <item.icon size={18} /> {item.label} {item.key === 'reports' && overview && overview.pendingReports > 0 && <span className="ac-nav-count">{overview.pendingReports}</span>}
         </button>)}
         <a href="/admin/founding-writers"><FileText size={18} /> Writer applications <ArrowDownRight size={15} /></a>
@@ -302,7 +316,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     <div className="ac-main">
       <header className="ac-topbar"><span><ShieldCheck size={15} aria-hidden="true" /> Admin workspace</span><button type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} className={loading ? 'ac-spin' : ''} /> Refresh</button></header>
       <div className="ac-content">
-        <div className="ac-intro"><div><p className="ac-kicker">WORDWEFT / ADMINISTRATION</p><h1>{sections.find(item => item.key === section)?.label}</h1><p>{section === 'overview' ? 'A clear view of the people, stories and activity behind the platform.'
+        <div className="ac-intro"><div><p className="ac-kicker">WORDWEFT / ADMINISTRATION</p><h1 ref={sectionHeading} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.sectionEntry; }}>{sections.find(item => item.key === section)?.label}</h1><p>{section === 'overview' ? 'A clear view of the people, stories and activity behind the platform.'
           : section === 'members' ? 'Find accounts, check verification and see publishing activity.'
           : section === 'stories' ? 'Inspect published work and drafts without opening private manuscripts.'
           : section === 'reports' ? 'Review safety reports with a recorded decision and reason.'
@@ -415,7 +429,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         {section === 'settings' && <div className="ac-settings-grid">
           <section className="ac-panel"><span className="ac-kicker">Account security</span><h2>Administrator access</h2><p>Only accounts with the server-assigned <code>ROLE_ADMIN</code> role can access the console APIs. No self-service role changes are available.</p><div className="ac-settings-foot"><LockKeyhole size={18} /> Access controlled by Spring Security</div></section>
           <section className="ac-panel"><span className="ac-kicker">Editorial workflow</span><h2>Founding Writers</h2><p>Review writer applications, download submitted manuscripts and manage application decisions in the existing review desk.</p><a className="ac-text-button" href="/admin/founding-writers">Open writer applications <ArrowRight size={17} /></a></section>
-          <section className="ac-panel"><span className="ac-kicker">Platform moderation</span><h2>Report handling</h2><p>Each report can be resolved or dismissed once, with a reason and an admin audit ID. Content removal is a separate editorial action.</p><button className="ac-text-button" type="button" onClick={() => navigate('reports')}>Review report queue <ArrowRight size={17} /></button></section>
+          <section className="ac-panel"><span className="ac-kicker">Platform moderation</span><h2>Report handling</h2><p>Each report can be resolved or dismissed once, with a reason and an admin audit ID. Content removal is a separate editorial action.</p><button className="ac-text-button" type="button" onClick={event => navigate('reports', event.detail === 0 ? event.currentTarget : undefined)}>Review report queue <ArrowRight size={17} /></button></section>
           <section className="ac-panel"><span className="ac-kicker">Deployment</span><h2>Operational configuration</h2><p>Infrastructure credentials, payment settings and secrets are intentionally not exposed or editable from the browser.</p><a className="ac-text-button" href="https://github.com/VelvetCascade/WordWeftV2/blob/production/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer">Deployment instructions <ArrowRight size={17} /></a></section>
         </div>}
 
