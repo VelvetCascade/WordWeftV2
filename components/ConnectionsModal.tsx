@@ -236,12 +236,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
         <div className="account-v2-dialog fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose}>
             <div ref={dialogRef} id={dialogId} tabIndex={-1} className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-labelledby="connections-modal-title" aria-describedby={subjectName && !isOwnList ? "connections-modal-owner" : undefined} onClick={event => event.stopPropagation()}>
                 <div className="p-4 border-b border-gray-100 dark:border-dark-border flex justify-between items-center">
-                    <div className="min-w-0"><h3 id="connections-modal-title" tabIndex={-1} data-dialog-focus className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h3>{subjectName && !isOwnList && <p id="connections-modal-owner" className="text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{type === "followers" ? "People following " : "People followed by "}<bdi dir="auto">{subjectName}</bdi></p>}</div>
+                    <div className="min-w-0"><h3 id="connections-modal-title" tabIndex={-1} data-dialog-focus className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h3></div>
                     <button type="button" onClick={onClose} aria-label="Close connections" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                         <XMarkIcon className="w-5 h-5 text-gray-500" />
                     </button>
                 </div>
-                <div className="flex-1 overflow-y-auto p-2">
+                <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                    {subjectName && !isOwnList && <p id="connections-modal-owner" className="px-3 pt-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{type === "followers" ? "People following " : "People followed by "}<bdi dir="auto">{subjectName}</bdi></p>}
                     {!showLoading && !error && (users.length > 8 || keepNameSearch) && <div className="p-3">
                         <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
                         <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} onFocus={() => setKeepNameSearch(true)} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
