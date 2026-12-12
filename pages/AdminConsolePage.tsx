@@ -46,13 +46,13 @@ const ErrorState = ({ message, retry }: { message: string; retry: React.MouseEve
 const Badge = ({ text, tone }: { text: string; tone?: string }) => <span className={`ac-badge ${tone || text.toLowerCase()}`}>{text}</span>;
 const isPastLastAdminPage = (page: number, size: number, total: number) => page > 0 && page * size >= total;
 
-const Pager = ({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (value: number) => void }) => {
+const Pager = ({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (value: number, event: React.MouseEvent<HTMLButtonElement>) => void }) => {
   const pastLastPage = isPastLastAdminPage(page, size, total);
   return <nav className="ac-pager" aria-label="Table pages">
     <span>{pastLastPage ? 'No results on this page' : total === 0 ? 'No results' : `${page * size + 1}–${Math.min((page + 1) * size, total)} of ${number(total)}`}</span>
-    {pastLastPage && <button type="button" onClick={() => onChange(0)}>First page</button>}
-    <button type="button" disabled={page === 0} onClick={() => onChange(page - 1)}>Previous</button>
-    <button type="button" disabled={(page + 1) * size >= total} onClick={() => onChange(page + 1)}>Next</button>
+    {pastLastPage && <button type="button" onClick={event => onChange(0, event)}>First page</button>}
+    <button type="button" disabled={page === 0} onClick={event => onChange(page - 1, event)}>Previous</button>
+    <button type="button" disabled={(page + 1) * size >= total} onClick={event => onChange(page + 1, event)}>Next</button>
   </nav>;
 };
 
@@ -153,8 +153,22 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
   const searchRef = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const [draftQuery, setDraftQuery] = useState<string | null>(null);
+  const pageSummaryRef = useRef<HTMLParagraphElement>(null);
   const pastLastPage = pageData && isPastLastAdminPage(page, pageData.size, pageData.total);
   const filteredEmpty = pageData?.total === 0 && (query.trim() !== '' || filter !== 'ALL');
+  const goToPage = (nextPage: number, event: React.MouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0 && document.activeElement === event.currentTarget) pageSummaryRef.current?.focus();
+    onPage(nextPage);
+  };
+  const pageNumber = number(page + 1);
+  const firstRow = pageData ? page * pageData.size + 1 : 0;
+  const lastRow = pageData ? Math.min((page + 1) * pageData.size, pageData.total) : 0;
+  const resultRange = firstRow === lastRow ? number(firstRow) : `${number(firstRow)}–${number(lastRow)}`;
+  const pageSummary = error ? `Page ${pageNumber} could not load.`
+    : loading || searchChanging ? `Loading page ${pageNumber}…`
+    : pastLastPage ? `Page ${pageNumber} is no longer available.`
+    : pageData?.total ? `Page ${pageNumber} · Showing ${resultRange} of ${number(pageData.total)}`
+    : 'No matching results.';
   const clearFilters = () => {
     composing.current = false;
     setDraftQuery(null);
@@ -180,11 +194,12 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
         }} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
       <label className="ac-select"><span>Filter</span><select value={filter} onChange={event => onFilter(event.target.value)}>{filterOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
+    {pageData && <p ref={pageSummaryRef} tabIndex={-1} role="status" className="ac-muted my-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{pageSummary}</p>}
     {draftQuery !== null ? <div className="ac-state" role="status"><p>Finish typing to update search results.</p></div>
       : searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : pastLastPage ? (
       <div className="ac-directory-empty">
         <p>The list has changed. Go to the first page without changing your search or filters.</p>
-        <Pager page={page} total={pageData.total} size={pageData.size} onChange={onPage} />
+        <Pager page={page} total={pageData.total} size={pageData.size} onChange={goToPage} />
       </div>
     ) : filteredEmpty ? (
       <div className="ac-directory-empty">
@@ -193,7 +208,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
       </div>
     ) : <>
       <AdminTableScroll title={heading}>{children}</AdminTableScroll>
-      {pageData && <Pager page={page} size={pageData.size} total={pageData.total} onChange={onPage} />}
+      {pageData && <Pager page={page} size={pageData.size} total={pageData.total} onChange={goToPage} />}
     </>}
   </section>;
 }
