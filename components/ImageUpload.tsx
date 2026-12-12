@@ -213,13 +213,13 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             <div className={`flex flex-col gap-2 ${className}`}>
                 {label && <label className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body">{label}</label>}
                 
-                <div className="flex items-start gap-4">
+                <div className="flex min-w-0 flex-wrap items-start gap-4">
                     {/* Preview Thumbnail */}
                     <div className="relative group shrink-0">
                         {previewSource ? <img
                             src={previewSource}
                             alt={!value && emptySelectionDescription ? "" : selectedPreviewFailed ? "Placeholder preview" : cropShape === "circle" ? "Portrait preview" : "Story cover preview"}
-                            className={`w-24 h-24 ${previewShape} object-cover ring-2 ring-gray-100 dark:ring-dark-border bg-gray-50 flex-shrink-0`}
+                            className={`w-[96px] h-[96px] ${previewShape} object-cover ring-2 ring-gray-100 dark:ring-dark-border bg-gray-50 flex-shrink-0`}
                             onLoad={() => {
                                 if (previewSource === value) keyboardPreviewRetry.current = null;
                                 if (previewSource === previewRetryFor) {
@@ -231,7 +231,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                                 setFailedPreviewUrls(previous => new Set(previous).add(previewSource));
                                 if (previewSource === previewRetryFor) setPreviewRetryFor(null);
                             }}
-                        /> : <span role="img" aria-label={value ? 'Image preview unavailable' : 'No image selected'} className={`grid h-24 w-24 content-center justify-items-center gap-1 ${previewShape} bg-gray-50 text-text-muted ring-2 ring-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-muted dark:ring-dark-border`}>
+                        /> : <span role="img" aria-label={value ? 'Image preview unavailable' : 'No image selected'} className={`grid h-[96px] w-[96px] content-center justify-items-center gap-1 ${previewShape} bg-gray-50 text-text-muted ring-2 ring-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-muted dark:ring-dark-border`}>
                             <ImageOff size={20} aria-hidden="true" />
                             <span className="text-xs" aria-hidden="true">{value ? 'No preview' : 'No image'}</span>
                         </span>}
@@ -248,7 +248,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     </div>
 
                     {/* Upload Controls */}
-                    <div className="flex-1 flex flex-col justify-center gap-2">
+                    <div className="flex min-w-0 max-w-full flex-[1_1_10rem] flex-col justify-center gap-2">
                         <input 
                             type="file" 
                             ref={fileInputRef}
@@ -265,9 +265,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             aria-describedby={[`${uniqueId.current}-requirements`, error && `${uniqueId.current}-error`].filter(Boolean).join(" ")}
                             onClick={() => fileInputRef.current?.click()}
                             ref={chooseImageButton}
-                            className={`inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:opacity-50 [@media(pointer:coarse)]:min-h-11`}
+                            className={`inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max max-w-full [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:opacity-50 [@media(pointer:coarse)]:min-h-11`}
                         >
-                            {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4" />}
+                            {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4 shrink-0" />}
                             {uploading ? 'Processing...' : 'Choose Image'}
                         </button>
                         <p id={`${uniqueId.current}-requirements`} className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
