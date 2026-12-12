@@ -1,6 +1,7 @@
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { useReleaseClock } from '../hooks/useReleaseClock';
+import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, chapterPath } from '../seo/metadata.mjs';
 import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
@@ -583,13 +584,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     });
     const [book, setBook] = useState<Book | null>(null);
-    const savedReleaseDate = book?.nextScheduledReleaseAt;
-    const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
-    const releaseValue = typeof savedReleaseDate === 'string' ? savedReleaseDate.trim() : '';
-    const releaseDay = /^\d{4}-\d{2}-\d{2}$/.test(releaseValue) ? new Date(`${releaseValue}T00:00:00Z`) : null;
-    const releaseCalendarDate = releaseDay && Number.isFinite(releaseDay.getTime())
-        && releaseDay.toISOString().slice(0, 10) === releaseValue ? releaseDay : null;
-    const nextReleaseTime = !releaseDay && releaseValue ? Date.parse(releaseValue) : NaN;
+    const { hasReleaseAnnouncement, floatingRelease, releaseDayKey, releaseCalendarDate, nextReleaseTime } = storyReleasePresentation(book?.nextScheduledReleaseAt);
     const releaseClock = useReleaseClock(nextReleaseTime);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
@@ -2508,7 +2503,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         event.preventDefault();
                         goToChapter(earlierUnfinishedIndex, event.detail === 0);
                     }}><span>Resume Chapter {(earlierUnfinishedIndex + 1).toLocaleString()}{typeof earlierUnfinished.title === 'string' && earlierUnfinished.title.trim() && <>: <bdi dir="auto">{earlierUnfinished.title}</bdi></>}</span></a>}
-                    {nextReleasedIndex < 0 && <div className="reader-ending-context">{endingStatus === 'completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{releaseCalendarDate ? <>Next chapter announced for <time dateTime={releaseValue}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>. No release time was provided.</> : Number.isFinite(nextReleaseTime)
+                    {nextReleasedIndex < 0 && <div className="reader-ending-context">{endingStatus === 'completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{releaseCalendarDate ? <>Next chapter announced for <time dateTime={releaseDayKey}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>. {floatingRelease ? 'Release time zone unavailable.' : 'No release time was provided.'}</> : Number.isFinite(nextReleaseTime)
                         ? nextReleaseTime > releaseClock ? <>Next chapter scheduled for <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>.</> : 'The scheduled time has passed. Check the story for the latest release.'
                         : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : laterReleaseUnknown ? null : endingStatus === 'hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.'}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={async () => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } onUserUpdate({ ...currentUser, following: [...currentUser.following, writerId] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
                     {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p role="alert">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`}>Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}

@@ -2,6 +2,7 @@ import { manuscriptPlainText } from '../utils/manuscriptText';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { plainText, publicBookTitle } from '../seo/metadata.mjs';
 import { useReleaseClock } from '../hooks/useReleaseClock';
+import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Book, User, Shelf, LibraryBook, BookProgress, Review } from '../types';
@@ -528,17 +529,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const { trackEvent } = useAnalytics();
     const [book, setBook] = useState<Book | null>(null);
     const [chapterRosterIncomplete, setChapterRosterIncomplete] = useState(false);
-    const savedReleaseDate = book?.nextScheduledReleaseAt;
-    const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
-    const releaseValue = typeof savedReleaseDate === 'string' ? savedReleaseDate.trim() : '';
-    const floatingRelease = /^\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/.test(releaseValue);
-    const dateOnlyRelease = /^\d{4}-\d{2}-\d{2}$/.test(releaseValue);
-    const releaseDayKey = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/.exec(releaseValue)?.[0];
-    const releaseDay = releaseDayKey ? new Date(`${releaseDayKey}T00:00:00Z`) : null;
-    const validReleaseDay = !releaseDay || (Number.isFinite(releaseDay.getTime()) && releaseDay.toISOString().slice(0, 10) === releaseDayKey);
-    const releaseCalendarDate = (dateOnlyRelease || floatingRelease) && validReleaseDay ? releaseDay : null;
-    const nextReleaseTime = !dateOnlyRelease && !floatingRelease && validReleaseDay && releaseValue ? Date.parse(releaseValue) : NaN;
-    const releaseDateUnavailable = hasReleaseAnnouncement && !releaseCalendarDate && !Number.isFinite(nextReleaseTime);
+    const { floatingRelease, releaseDayKey, releaseCalendarDate, nextReleaseTime, releaseDateUnavailable } = storyReleasePresentation(book?.nextScheduledReleaseAt);
     const releaseClock = useReleaseClock(nextReleaseTime);
     const releaseUpcoming = nextReleaseTime > releaseClock;
     const [isLoading, setIsLoading] = useState(true);
