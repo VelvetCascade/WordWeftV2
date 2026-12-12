@@ -207,6 +207,8 @@
 }
 
 
+.account-v2-welcome .wj-features-showcase > [role="status"] { color: var(--account-copy); }
+
 .account-v2-welcome .wj-theme-buttons { flex-wrap: wrap; }
 .account-v2-welcome .wj-theme-btn { min-height: 44px; }
 
