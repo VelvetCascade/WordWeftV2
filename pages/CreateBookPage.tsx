@@ -152,6 +152,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         return true;
     });
     const repeatedTagCount = enteredTags.length - parsedTags.length;
+    const unconfirmedCreate = 'WordWeft didn’t confirm this new story. Your draft is still here.';
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (isSubmittingRef.current || isCoverUploading || composingGenreSearch.current) return;
@@ -214,7 +215,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                 typeof book.id === 'string' && !!book.id.trim() && !existingBookIds.has(book.id)
                 && book.publicationStatus === 'draft' && typeof book.title === 'string' && book.title.trim() === newBookData.title) : [];
             if (matches.length !== 1) {
-                throw new Error('WordWeft didn’t confirm this new story. Your draft is still here. Check My Stories before trying again.');
+                throw new Error(unconfirmedCreate);
             }
             const [createdBook] = matches;
             recovery.clear();
@@ -227,7 +228,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             replaceHash(`/write/book/${encodeURIComponent(createdBook.id)}/manage`);
         } catch (error) {
             console.error("Failed to create story:", error);
-            setSubmitError(error instanceof Error ? error.message : 'The story could not be created. Please try again.');
+            const refused = error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+            setSubmitError(refused ? error.message : unconfirmedCreate);
         } finally {
             setIsSubmitting(false);
             isSubmittingRef.current = false;
@@ -475,15 +477,18 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                         {submitError && (
                             <p id="create-story-submit-error" dir="auto" className="ww-create-submit-error [overflow-wrap:anywhere]" role="alert">
                                 {submitError}{' '}
+                                {submitError === unconfirmedCreate && (
+                                    <>Before trying again, <a href="/write?view=stories" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline focus-visible:outline focus-visible:outline-2">Check My Stories (opens in a new tab)</a>.</>
+                                )}
                                 {submitError.startsWith('Add your date of birth') && (
                                     <a href="/edit-profile?section=preferences&amp;focus=birthday" className="underline">Open Profile Settings</a>
                                 )}
                             </p>
                         )}
-                        <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>{recovery.dirty && recovery.location !== "none" ? "Keep draft and leave" : "Cancel"}</button>
                         <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>
+                        <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>{recovery.dirty && recovery.location !== "none" ? "Keep draft and leave" : "Cancel"}</button>
                     </footer>
                 </form>
             </div>
