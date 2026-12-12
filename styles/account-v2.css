@@ -19,7 +19,7 @@
 .account-v2-auth .ww-auth-close{top:22px!important;right:22px!important;min-width:44px;min-height:44px}
 .account-v2-auth .ww-auth-back{top:22px!important;left:22px!important;min-width:44px;min-height:44px}
 .account-v2-auth .ww-reset-back{position:absolute;top:22px;left:22px;min-width:44px;min-height:44px}
-.account-v2-auth .ww-auth-card form{display:grid;gap:21px}.account-v2-auth .ww-auth-card form>*{margin-top:0!important}
+.account-v2-auth .ww-auth-card form{display:grid;grid-template-columns:minmax(0,1fr);gap:21px}.account-v2-auth .ww-auth-card form>*{margin-top:0!important}
 .account-v2-auth label,.account-v2-settings label,.account-v2-dialog label{color:var(--account-ink)!important;font-size:13px;font-weight:600;margin-bottom:9px}
 .account-v2-auth input:not([type='checkbox']):not([type='hidden']),.account-v2-auth select,.account-v2-settings input:not([type='checkbox']),.account-v2-settings textarea,.account-v2-dialog input:not([type='checkbox']),.account-v2-dialog select,.account-v2-dialog textarea{min-height:50px;border:1px solid var(--account-line)!important;border-radius:5px!important;background:#fff!important;color:var(--account-ink)!important;box-shadow:none!important;font-size:15px;line-height:1.5}
 .account-v2-auth input:not([type='checkbox']):not([type='hidden']){background:transparent!important}
@@ -215,3 +215,10 @@
 
 .account-v2-profile .ww-profile-action-link { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 16px; border-radius:8px; background:var(--account-umber); color:#fff; text-decoration:none; font:700 13px/1.4 Rubik,sans-serif; }
 .dark .account-v2-profile .ww-profile-action-link { background:var(--ww-brand-strong); color:var(--ww-on-brand); }
+
+
+#signup-password-requirements { container: signup-checklist / inline-size; }
+@container signup-checklist (max-width: 13rem) {
+  .signup-password-rule { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 8px; row-gap: 2px; }
+  .signup-password-rule .signup-password-rule-status { grid-column: 2; max-width: none; text-align: start; }
+}
