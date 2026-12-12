@@ -340,6 +340,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const nativeShareInFlight = useRef(false);
     const [nativeSharePending, setNativeSharePending] = useState(false);
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
+    const sharePanelRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        if (isOpen && sharePanelRef.current) sharePanelRef.current.scrollTop = 0;
+    }, [activeTab, isOpen]);
     const [cardStatus, setCardStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [cardAttempt, setCardAttempt] = useState(0);
     const retryCardFocus = useRef(false);
@@ -499,7 +503,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                 </div>
 
                 {/* Content */}
-                <div id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${activeTab}`} className="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar">
+                <div ref={sharePanelRef} id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${activeTab}`} className="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar">
                     {/* ========== QUICK SHARE TAB ========== */}
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
