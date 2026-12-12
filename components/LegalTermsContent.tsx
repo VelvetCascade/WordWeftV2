@@ -70,7 +70,7 @@ const List: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const PolicyLink: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => {
     const openInNewTab = React.useContext(TermsInDialog) && href.startsWith('/');
     return (
-        <a className="font-semibold text-accent underline decoration-accent/35 underline-offset-4 hover:decoration-accent" href={href} target={openInNewTab ? '_blank' : undefined} rel={openInNewTab ? 'noopener noreferrer' : undefined}>
+        <a className="font-semibold text-accent underline decoration-accent/35 underline-offset-4 hover:decoration-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-[var(--ww-brand)] dark:decoration-current" href={href} target={openInNewTab ? '_blank' : undefined} rel={openInNewTab ? 'noopener noreferrer' : undefined}>
             {children}{openInNewTab && ' (opens in a new tab)'}
         </a>
     );
