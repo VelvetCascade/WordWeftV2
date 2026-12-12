@@ -533,6 +533,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const rawAuthorBio = typeof author.bio === 'string' ? author.bio : '';
     const hasBioMarkup = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawAuthorBio);
     const bioProse = hasBioMarkup ? rawAuthorBio.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+        .replace(/\s+/g, ' ')
+        .replace(/<br\b[^>]*>/gi, '\n')
+        .replace(/<\/(?:p|div)\s*>/gi, '\n\n')
+        .replace(/<(?:p|div)\b[^>]*>/gi, '')
         .replace(/<\/?(?:strong|em|b|i|u|span|a|mark|small|s|code)\b[^>]*>/giu, '').replace(/<[^>]*>/g, ' ') : rawAuthorBio;
     const decodeBioEntities = (text: string) => {
         if (typeof document === 'undefined' || !/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(text)) return text;
@@ -540,7 +544,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         decoder.innerHTML = text.replace(/</g, '&lt;');
         return decoder.value;
     };
-    const authorBioText = hasBioMarkup ? decodeBioEntities(bioProse).replace(/\s+/g, ' ').trim() : decodeBioEntities(bioProse);
+    const authorBioText = hasBioMarkup
+        ? decodeBioEntities(bioProse).replace(/[^\S\r\n]+/g, ' ').replace(/ *\r?\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+        : decodeBioEntities(bioProse);
     const hasAuthorBio = Boolean(authorBioText.trim());
     const interestLabels: Record<string, string> = { READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' };
     const visibleCommunityInterests = Array.isArray(author.communityInterests)
