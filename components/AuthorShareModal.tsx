@@ -58,6 +58,17 @@ const posterCharacters = (text: string): string[] => typeof Intl.Segmenter === '
     ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), part => part.segment)
     : Array.from(text);
 
+function posterDirection(text: string): 'rtl' | 'ltr' {
+    if (CSS.supports('selector(:dir(rtl))')) {
+        const probe = document.createElement('bdi');
+        probe.dir = 'auto';
+        probe.textContent = text;
+        return probe.matches(':dir(rtl)') ? 'rtl' : 'ltr';
+    }
+    const firstLetter = text.match(/\p{Letter}/u)?.[0] || '';
+    return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(firstLetter) ? 'rtl' : 'ltr';
+}
+
 function fitPosterName(ctx: CanvasRenderingContext2D, name: string, maxWidth: number) {
     if (ctx.measureText(name).width <= maxWidth) return name;
     const chars = posterCharacters(name);
@@ -181,6 +192,9 @@ async function drawAuthorPoster(
     canvas.height = H;
     const ctx = canvas.getContext('2d')!;
 
+    ctx.direction = 'ltr';
+    const nameDirection = posterDirection(author.name);
+
     // Load avatar first for background color extraction
     const avatarImg = await loadImage(typeof author.avatarUrl === "string" ? author.avatarUrl.trim() : undefined);
 
@@ -236,6 +250,7 @@ async function drawAuthorPoster(
         ctx.textBaseline = 'middle';
         ctx.font = '700 76px "Inter", sans-serif';
         ctx.fillStyle = '#4d3327';
+        ctx.direction = nameDirection;
         ctx.fillText(initials, W / 2, currentY + avatarRadius, avatarRadius * 1.6);
         ctx.restore();
     }
@@ -246,7 +261,9 @@ async function drawAuthorPoster(
     ctx.textBaseline = 'top';
     ctx.font = 'bold 54px "Inter", sans-serif';
     ctx.fillStyle = '#2f2118';
+    ctx.direction = nameDirection;
     ctx.fillText(fitPosterName(ctx, author.name, cardW - 120), W / 2, currentY, cardW - 120);
+    ctx.direction = 'ltr';
     currentY += 70;
     
     ctx.font = 'bold 24px "Inter", sans-serif';
@@ -258,6 +275,7 @@ async function drawAuthorPoster(
     if (biography.trim()) {
         ctx.font = '28px "Inter", sans-serif';
         ctx.fillStyle = '#5c4737';
+        ctx.direction = posterDirection(biography);
         const bioLines = wrapText(ctx, biography, cardW - 160);
         
         bioLines.slice(0, 3).forEach(line => {
@@ -269,6 +287,7 @@ async function drawAuthorPoster(
             currentY += 40;
         }
         currentY += 40;
+        ctx.direction = 'ltr';
     }
 
     // ── 6. Asymmetrical Premium Stats Layout ──
