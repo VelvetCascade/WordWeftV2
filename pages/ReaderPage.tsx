@@ -934,8 +934,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return isWordCount(value) ? value : null;
     };
     const suppliedWordCount = readWordCount(chapterContent?.fullWordCount) ?? readWordCount(chapter?.wordCount);
+    const suppliedPreviewWordCount = readWordCount(chapterContent?.previewWordCount);
+    const needsWordCountEstimate = chapterContent?.access === 'PREVIEW' ? suppliedPreviewWordCount === null
+        : chapterContent?.access === 'FULL' && suppliedWordCount === null;
     const estimatedWordCount = useMemo(() => {
-        if (suppliedWordCount !== null || chapterContent?.access !== 'FULL' || chapterContent.obfuscated || !chapterContent.content) return null;
+        if (!needsWordCountEstimate || !chapterContent || chapterContent.obfuscated || !chapterContent.content) return null;
         const rawText = chapterContent.content.replace(/<[^>]*>/g, ' ');
         // Decode text in a detached element; do not insert the chapter HTML into the page.
         const decoder = document.createElement('textarea');
@@ -951,8 +954,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (segment.isWordLike) count++;
         }
         return count;
-    }, [chapterContent, suppliedWordCount]);
-    const wordCount = suppliedWordCount ?? estimatedWordCount;
+    }, [chapterContent, needsWordCountEstimate]);
+    const wordCount = suppliedWordCount ?? (chapterContent?.access === 'FULL' ? estimatedWordCount : null);
     const chapterDisplayTitle = knownChapterTitle(chapter?.title)
         || (chapter && chapterContent?.chapterId === chapter.id ? knownChapterTitle(chapterContent.chapterTitle) : '')
         || (chapter ? `Chapter ${(currentChapterIndex + 1).toLocaleString()}` : '');
@@ -2290,15 +2293,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const isPreview = chapterContent.access === 'PREVIEW';
-    const previewWords = readWordCount(chapterContent.previewWordCount);
+    const previewWords = suppliedPreviewWordCount ?? (isPreview ? estimatedWordCount : null);
+    const previewCountEstimated = isPreview && suppliedPreviewWordCount === null && estimatedWordCount !== null;
     const estimateMinutes = (count: number | null) => count === null || count === 0 ? null : Math.ceil(count / 230);
     const readingMinutes = estimateMinutes(wordCount);
     const displayedMinutes = isPreview ? estimateMinutes(previewWords) : readingMinutes;
     const readingEstimateLabel = displayedMinutes === null ? 'Reading time unavailable'
-        : `${displayedMinutes.toLocaleString()} min ${isPreview ? 'preview' : 'read'}`;
+        : `${previewCountEstimated ? 'About ' : ''}${displayedMinutes.toLocaleString()} min ${isPreview ? 'preview' : 'read'}`;
     const wordsLabel = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}`;
     const wordCountLabel = isPreview
         ? previewWords === null ? 'Preview word count unavailable'
+            : previewCountEstimated ? `About ${wordsLabel(previewWords)} in preview`
             : wordCount !== null && wordCount >= previewWords ? `${previewWords.toLocaleString()} of ${wordsLabel(wordCount)}`
                 : `${wordsLabel(previewWords)} in preview`
         : wordCount === null ? 'Word count unavailable' : estimatedWordCount !== null ? `About ${wordsLabel(wordCount)}` : wordsLabel(wordCount);
