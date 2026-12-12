@@ -1254,8 +1254,8 @@ export async function deleteChapter(bookId: string, chapterId: string): Promise<
     return mapBackendUserToFrontend(data);
 }
 
-export async function getBookReviews(bookId: string): Promise<Review[]> {
-    const response = await fetch(`${API_BASE_URL}/books/${bookId}/reviews`);
+export async function getBookReviews(bookId: string, fresh = false): Promise<Review[]> {
+    const response = await fetch(`${API_BASE_URL}/books/${encodeURIComponent(bookId)}/reviews`, fresh ? { cache: 'no-store' } : undefined);
     return await handleResponse(response, { requireArray: true });
 }
 
