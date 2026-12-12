@@ -63,8 +63,13 @@ export function ReaderTable({ children, ...props }: React.TableHTMLAttributes<HT
         const table = tableRef.current;
         if (!table || (later ? atEnd : atStart)) return;
         const direction = getComputedStyle(table).direction === 'rtl' ? -1 : 1;
+        const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+        if (keyboard) table.focus({ preventScroll: true });
         table.scrollBy({ left: Math.max(44, table.clientWidth - 32) * direction * (later ? 1 : -1), behavior: 'instant' });
         updateEdges(table);
+        if (keyboard) requestAnimationFrame(() => {
+            if (table.isConnected && document.activeElement === table) revealReaderBlock(table);
+        });
     };
     const describedBy = [props['aria-describedby'], scrollable ? hintId : null].filter(Boolean).join(' ') || undefined;
     return <>
