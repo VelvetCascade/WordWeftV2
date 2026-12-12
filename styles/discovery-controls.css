@@ -20,6 +20,8 @@
 .ww-search-scope{font-size:12px;line-height:1.6;padding:12px 20px;color:var(--ww-muted);border-bottom:1px solid var(--ww-line)}
 .ww-overlay-submit,.ww-recovery-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:7px;font-size:13px;color:var(--ww-brand);border:1px solid var(--ww-line);background:var(--ww-paper)}
 .ww-overlay-submit:disabled{opacity:.5}
+/* Keep page navigation behind the modal, including at the bottom edge. */
+.search-overlay-backdrop{max-height:none!important}
 .search-overlay-close-btn{min-width:44px;min-height:44px;padding:10px!important;flex-shrink:0}
 .search-overlay-input{min-width:0}
 .search-overlay-input-wrapper{gap:8px}
