@@ -13,6 +13,7 @@
 .ww-writer-v2 button, .ww-writer-v2 input, .ww-writer-v2 select, .ww-writer-v2 textarea { font-family: Rubik, sans-serif; }
 .ww-writer-v2 button, .ww-writer-v2 a { -webkit-tap-highlight-color: transparent; }
 .ww-writer-v2 button:disabled { cursor: not-allowed; opacity: .5; }
+.ww-writer-v2 button.writer-qs-milestone.is-complete:disabled { color: var(--studio-teal); opacity: 1; cursor: default; }
 .ww-writer-v2 :focus-visible { outline-color: #344e83 !important; outline-offset: 3px; }
 .ww-writer-v2 h1, .ww-writer-v2 h2, .ww-writer-v2 h3 { color: var(--studio-ink); }
 .ww-writer-v2.ww-writer-shell { display: grid; grid-template-columns: 216px minmax(0,1fr); width: min(1320px, calc(100% - 56px)); min-height: calc(100dvh - 136px); margin: 24px auto; border: 1px solid var(--studio-line); border-radius: 14px; background: var(--studio-surface) !important; }
