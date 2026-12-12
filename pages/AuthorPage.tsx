@@ -190,29 +190,34 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const paginationTrigger = useRef<HTMLAnchorElement | null>(null);
     const publishedStoryGrid = useRef<HTMLDivElement>(null);
     const [missingReturnedStory, setMissingReturnedStory] = useState<{ authorId: string; page: number } | null>(null);
-    const rememberPublishedStory = (event: React.MouseEvent<HTMLDivElement>) => {
+    const rememberPublishedStory = (event: React.MouseEvent<HTMLDivElement>, shelfHeadingId?: string) => {
         if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey ||
             event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
         const link = event.target.closest<HTMLAnchorElement>('a[href^="/book/"]');
         const href = link?.getAttribute('href');
         const entryId = readHistoryState().wordWeftEntryId;
         if (!link || document.activeElement !== link || !href || !entryId) return;
-        updateHistoryState({ wordWeftAuthorStoryReturn: { authorId, entryId, page, href, titleLink: !!link.closest('h3') } });
+        updateHistoryState({ wordWeftAuthorStoryReturn: { authorId, entryId, page, href, titleLink: !!link.closest('h3'), shelfHeadingId } });
         flushHistoryState();
     };
     useEffect(() => {
-        if (isLoading || booksLoading || booksLoadError || activeTab !== 'published' || !isCurrentHistoryTraversal()) return;
+        if (isLoading || activeTab !== 'published' || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftAuthorStoryReturn;
         if (!saved || saved.authorId !== authorId || saved.entryId !== state.wordWeftEntryId || saved.page !== page) return;
-        const links = Array.from(publishedStoryGrid.current?.querySelectorAll<HTMLAnchorElement>('a[href^="/book/"]') ?? []);
+        const fromShelf = typeof saved.shelfHeadingId === 'string' && saved.shelfHeadingId.startsWith('author-shelf-');
+        if (!fromShelf && (booksLoading || booksLoadError)) return;
+        const candidate = fromShelf ? document.getElementById(saved.shelfHeadingId) : null;
+        const shelfHeading = candidate?.closest('section[aria-label="Public shelves"]') ? candidate : null;
+        const storyScope = fromShelf ? shelfHeading?.parentElement : publishedStoryGrid.current;
+        const links = Array.from(storyScope?.querySelectorAll<HTMLAnchorElement>('a[href^="/book/"]') ?? []);
         const target = links.find(link => link.getAttribute('href') === saved.href && !!link.closest('h3') === saved.titleLink);
-        const destination = target ?? publishedPageHeading.current;
+        const destination = target ?? shelfHeading ?? publishedPageHeading.current ?? authorResultHeading.current;
         if (!destination) return;
         const frame = requestAnimationFrame(() => {
             if (!destination.isConnected) return;
             updateHistoryState({ wordWeftAuthorStoryReturn: undefined });
-            if (!target) setMissingReturnedStory({ authorId, page });
+            if (!target && !fromShelf) setMissingReturnedStory({ authorId, page });
             const active = document.activeElement;
             if (active !== document.body && active?.id !== 'main-content' && active !== authorResultHeading.current) return;
             destination.focus({ preventScroll: true });
@@ -791,7 +796,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     ? shelfRefresh.failed ? 'This shelf still couldn’t load. The rest of the portfolio remains available.' : 'Reloading stories on this shelf…'
                     : shelf.incompleteBooks && shelf.books.length ? 'Some stories on this shelf couldn’t be shown. The available stories are still here.' : 'Stories on this shelf could not be loaded.'}</p>
                 <button type="button" aria-describedby={`${publicShelfHeadingId(shelf.id)}-refresh`} aria-disabled={shelfRefresh?.authorId === authorId && !shelfRefresh.failed || undefined} className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => void refreshPublicShelf(shelf.id, event.currentTarget)}>Retry loading <bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}</button>
-            </div> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">{shelf.hasStoriesOutsideGuestView ? 'No stories are available on this shelf in this view.' : 'No stories on this shelf yet.'}</p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{publicShelves.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+            </div> : shelf.books.length === 0 && <p className="mb-2 text-sm text-text-body dark:text-dark-text-body">{shelf.hasStoriesOutsideGuestView ? 'No stories are available on this shelf in this view.' : 'No stories on this shelf yet.'}</p>}<div onClickCapture={event => rememberPublishedStory(event, publicShelfHeadingId(shelf.id))} className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div>{publicShelves.length > 1 && <a href="#author-shelf-shortcuts" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     const link = document.querySelector<HTMLAnchorElement>(`#author-shelf-shortcuts a[href="#${publicShelfHeadingId(shelf.id)}"]`);
                     if (!link) return;
@@ -849,7 +854,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 }} className="mt-3 min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white">Retry stories</button>
                             </div>
                         ) : pageBooks.length > 0 ? (
-                            <div ref={publishedStoryGrid} onClickCapture={rememberPublishedStory} className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
+                            <div ref={publishedStoryGrid} onClickCapture={event => rememberPublishedStory(event)} className="ww-account-story-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
                                 {pageBooks.map(book => (
                                     <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`}/>
                                 ))}
