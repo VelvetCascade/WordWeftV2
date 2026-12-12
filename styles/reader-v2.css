@@ -774,6 +774,7 @@
 
 /* Table cells have neighboring text rather than an outside annotation rail.
    Keep their actions in a small footer inside the cell at every viewport. */
+.reader-experience.reader-v2 :is(td, th) > .reader-comment-block:last-child { margin-bottom: 0; }
 .reader-experience.reader-v2 :is(td, th) .reader-comment-button,
 .reader-experience.reader-v2 :is(td, th) .reader-passage-bookmark { position: static; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: 8px; vertical-align: middle; opacity: 1 !important; pointer-events: auto; }
 

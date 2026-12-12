@@ -3,13 +3,19 @@ import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 /** Keep authored table semantics, with a visible and keyboard-accessible
  * horizontal scroll affordance only when the reading viewport clips columns. */
-export function ReaderTable({ children, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
+const TablePassageActionsVisible = React.createContext(true);
+export function ReaderTablePassageActions({ children }: { children: React.ReactNode }) {
+    return React.useContext(TablePassageActionsVisible) ? <>{children}</> : null;
+}
+
+export function ReaderTable({ children, hasPassageActions = false, ...props }: React.TableHTMLAttributes<HTMLTableElement> & { hasPassageActions?: boolean }) {
     const tableRef = useRef<HTMLTableElement>(null);
     const columnControls = useRef<HTMLDivElement>(null);
     const hintId = useId();
     const tableId = useId();
     const controlledId = props.id || tableId;
     const [scrollable, setScrollable] = useState(false);
+    const [showPassageActions, setShowPassageActions] = useState(false);
     const [caption, setCaption] = useState('');
     const [atStart, setAtStart] = useState(true);
     const [atEnd, setAtEnd] = useState(false);
@@ -80,6 +86,12 @@ export function ReaderTable({ children, ...props }: React.TableHTMLAttributes<HT
             <button type="button" aria-controls={controlledId} disabled={atEnd} onClick={jumpToColumns(true)} className="disabled:opacity-60 min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Last columns</button>
             {[false, true].map(later => <button key={String(later)} type="button" aria-controls={controlledId} aria-disabled={later ? atEnd : atStart} onClick={stepColumns(later)} className="aria-disabled:opacity-60 min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{later ? 'Later columns' : 'Earlier columns'}</button>)}
         </div>}
+        {hasPassageActions && <button type="button" aria-controls={controlledId} aria-expanded={showPassageActions}
+            className="inline-flex min-h-11 items-center rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+            onClick={event => {
+                event.stopPropagation();
+                setShowPassageActions(visible => !visible);
+            }}>{showPassageActions ? 'Hide table passage actions' : 'Show table passage actions'}</button>}
         <table {...props} id={controlledId} ref={tableRef} data-reader-scroll-table={scrollable || undefined} tabIndex={scrollable ? 0 : props.tabIndex ?? -1} className={`${props.className || ''} focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--reader-accent)]`} aria-describedby={describedBy} onKeyDown={event => {
             props.onKeyDown?.(event);
             if (!scrollable || event.defaultPrevented || event.target !== event.currentTarget || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.key !== 'Home' && event.key !== 'End')) return;
@@ -89,7 +101,7 @@ export function ReaderTable({ children, ...props }: React.TableHTMLAttributes<HT
             table.scrollTo({ left: event.key === 'End' ? table.scrollWidth * direction : 0, behavior: 'instant' });
             updateEdges(table);
         }} onScroll={event => { updateEdges(event.currentTarget); props.onScroll?.(event); }}>
-            {children}
+            <TablePassageActionsVisible.Provider value={showPassageActions}>{children}</TablePassageActionsVisible.Provider>
         </table>
     </>;
 }

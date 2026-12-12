@@ -43,7 +43,7 @@ import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
-import { ReaderTable } from '../components/ReaderTable';
+import { ReaderTable, ReaderTablePassageActions } from '../components/ReaderTable';
 import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
@@ -2166,6 +2166,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     let blockIndex = 0;
     let footnoteOrdinal = 0;
+    let tableOrdinal = 0;
+
+    const passageBlockTags = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'pre'];
+    const hasTablePassage = (node: { type: string; name?: string; children?: { type: string }[] }): boolean =>
+        node.type === 'tag' && node.name !== 'table'
+            && (!!node.name && passageBlockTags.includes(node.name) || !!node.children?.some(hasTablePassage));
 
     const parseOptions = {
         replace: (domNode: any) => {
@@ -2219,7 +2225,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
 
             if (domNode.type === 'tag' && domNode.name === 'table') {
-                return <ReaderTable {...attributesToProps(domNode.attribs)}>{domToReact(domNode.children, parseOptions)}</ReaderTable>;
+                return <ReaderTable {...attributesToProps(domNode.attribs)} key={`${chapter.id}:table:${++tableOrdinal}`} hasPassageActions={chapterContent.access === 'FULL' && domNode.children.some(hasTablePassage)}>{domToReact(domNode.children, parseOptions)}</ReaderTable>;
             }
 
             // Handle Footnotes
@@ -2237,7 +2243,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
 
             // Handle Block Elements for Comments
-            if (domNode.type === 'tag' && ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'pre'].includes(domNode.name)) {
+            if (domNode.type === 'tag' && passageBlockTags.includes(domNode.name)) {
                 const index = blockIndex++;
                 const count = paragraphCommentCount(index);
                 const discussionLabel = count > 0 ? `Open ${count.toLocaleString()} paragraph ${count === 1 ? 'comment' : 'comments'}` : 'Comment on this paragraph';
@@ -2269,7 +2275,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             domToReact(domNode.children, parseOptions)
                         )}
                         {chapterContent.access === 'FULL' ? (
-                            <><button type="button" className="reader-passage-bookmark" aria-label={`Save passage ${(index + 1).toLocaleString()} or add a private note`} onClick={event => { event.stopPropagation(); setPreferPassageInputFocus(event.detail === 0); setPassageIndex(index); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-4 h-4" /></button><button
+                            <ReaderTablePassageActions><button type="button" className="reader-passage-bookmark" aria-label={`Save passage ${(index + 1).toLocaleString()} or add a private note`} onClick={event => { event.stopPropagation(); setPreferPassageInputFocus(event.detail === 0); setPassageIndex(index); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-4 h-4" /></button><button
                                 onClick={(event) => { event.stopPropagation(); setRevealedCommentIndex(null); openCommentDrawer(index); }}
                                 className={`reader-comment-button absolute top-0 p-2 rounded-full transition-all duration-200 z-20 ${count > 0 ? 'has-comments text-accent bg-accent/10' : 'text-gray-400 hover:text-accent hover:bg-gray-100 dark:hover:bg-dark-surface-alt'}`}
                                 title={discussionLabel}
@@ -2279,7 +2285,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     <ChatBubbleLeftIcon className="w-4 h-4" />
                                     {count > 0 && <span className="absolute -top-2 -right-2 bg-accent text-white text-[10px] font-bold px-1.5 rounded-full min-w-[16px] text-center" aria-hidden="true">{count >= 1000 ? compactPassageCommentCount.format(count) : count.toLocaleString()}</span>}
                                 </div>
-                            </button></>
+                            </button></ReaderTablePassageActions>
                         ) : null}
                     </div>
                 );
