@@ -7,6 +7,10 @@
 .seo-skip-link:focus { transform:none; outline:2px solid currentColor; outline-offset:-4px; }
 .seo-public-nav { display:flex; align-items:center; flex-wrap:wrap; gap:1rem 2rem; padding:1.25rem max(5vw, 1rem); background:var(--ww-paper); border-bottom:1px solid var(--ww-line); font:600 .9rem Rubik,sans-serif; }
 .seo-public-nav a:first-child { font-size:1.4rem; margin-right:auto; color:var(--ww-ink); }
+@media(max-width:700px) {
+    .seo-public-nav { row-gap:4px; padding-block:8px; }
+    .seo-public-nav a { display:inline-flex; align-items:center; min-height:44px; min-width:44px; max-width:100%; overflow-wrap:anywhere; }
+}
 .seo-landing { max-width:1120px; margin:auto; padding:3rem 1.5rem 5rem; color:var(--ww-copy); }
 .seo-landing h1,.seo-landing h2 { color:var(--ww-ink); font-family:Rubik,sans-serif; font-weight:750; line-height:1.15; text-wrap:balance; }
 .seo-landing h1 { font-size:clamp(2.25rem,5.5vw,4.5rem); letter-spacing:-.055em; max-width:920px; margin:1rem 0 1.5rem; }
