@@ -432,12 +432,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (ownerId) api.getReadingChallenges().then(items => {
             if (!active) return;
             if (!Array.isArray(items)) { markError(); return; }
-            const knownChallengeNames = new Map(items.flatMap(item =>
-                item && typeof item.id === 'string' && item.id.trim() && typeof item.title === 'string' && item.title.trim()
-                    ? [[item.id, item.title] as const] : []));
+            const knownChallengeNames = new Map(items.flatMap(item => {
+                const title = decodeGrowthLabel(item?.title);
+                return item && typeof item.id === 'string' && item.id.trim() && title ? [[item.id, title] as const] : [];
+            }));
             const available = items.flatMap(item => {
                 if (!item || typeof item.id !== 'string' || !item.id.trim()) return [];
-                if (typeof item.title === 'string' && item.title.trim()) return [item];
+                const title = decodeGrowthLabel(item.title);
+                if (title) return [{ ...item, title }];
                 const knownName = knownChallengeNames.get(item.id);
                 return knownName || hasJoinedChallenge(item) ? [{ ...item, title: knownName ?? 'Unnamed reading challenge' }] : [];
             });
