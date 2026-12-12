@@ -144,6 +144,10 @@ interface ReadingGrowthPageProps {
 export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUser, onSignIn, onSignInToEvent }) => {
     const [challenges, setChallenges] = useState<ReadingChallenge[]>([]);
     const [events, setEvents] = useState<GenreEvent[]>([]);
+    const [expandedEventStoryLists, setExpandedEventStoryLists] = useState<ReadonlySet<string>>(() => {
+        const ids: unknown = readHistoryState().wordWeftExpandedEventStoryLists;
+        return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
+    });
     const [eventClock, setEventClock] = useState(Date.now);
     useEffect(() => {
         const boundaries = events.flatMap(event => [parseEventTime(event.startAt), parseEventTime(event.endAt) + 1]);
@@ -614,6 +618,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             storyIds.add(story.bookId);
                             return true;
                         });
+                        const eventStoryPreviewSize = 6;
+                        const hasMoreEventStories = shownStories.length > eventStoryPreviewSize;
+                        const eventStoryListExpanded = expandedEventStoryLists.has(event.id);
+                        const visibleEventStories = eventStoryListExpanded ? shownStories : shownStories.slice(0, eventStoryPreviewSize);
                         const submittedIds = new Set(stories?.map(story => story.bookId));
                         const eligible = eligibleBooks(event);
                         const matchingDrafts = [...new Map(writtenBooks.filter(book => book.publicationStatus === 'draft' && matchesEventGenre(book, event)).map(book => [book.id, book])).values()];
@@ -645,7 +653,17 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     onClick={click => void refreshEventStories(event.id, click.detail === 0 ? click.currentTarget : undefined)}>
                                     {storyRefreshStatus[event.id] === 'checking' ? 'Loading stories…' : 'Retry this event’s stories'}
                                 </button>
-                            </div>}{stories?.length === 0 && <p className="wv-hint">No stories have been added to this event yet.</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{shownStories.length.toLocaleString()} {shownStories.length === 1 ? "story" : "stories"} shown</p><div>{shownStories.map(story => <a key={story.bookId} href={`/book/${encodeURIComponent(story.bookId)}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
+                            </div>}{stories?.length === 0 && <p className="wv-hint">No stories have been added to this event yet.</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{hasMoreEventStories && !eventStoryListExpanded
+                                ? `Showing ${visibleEventStories.length.toLocaleString()} of ${shownStories.length.toLocaleString()} stories`
+                                : `${shownStories.length.toLocaleString()} ${shownStories.length === 1 ? 'story' : 'stories'} shown`}</p>
+                                {hasMoreEventStories && <button type="button" aria-expanded={eventStoryListExpanded} aria-controls={`event-story-grid-${eventControlId}`} className="wv-button wv-button-plain my-2" onClick={() => {
+                                    const next = new Set(expandedEventStoryLists);
+                                    if (next.has(event.id)) next.delete(event.id);
+                                    else next.add(event.id);
+                                    setExpandedEventStoryLists(next);
+                                    updateHistoryState({ wordWeftExpandedEventStoryLists: Array.from(next) });
+                                }}>{eventStoryListExpanded ? 'Show fewer stories' : `Show all ${shownStories.length.toLocaleString()} stories`}</button>}
+                                <div id={`event-story-grid-${eventControlId}`}>{visibleEventStories.map(story => <a key={story.bookId} href={`/book/${encodeURIComponent(story.bookId)}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
