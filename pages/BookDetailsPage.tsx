@@ -90,10 +90,17 @@ function storyResumeChapterIndex(chapters: Book['chapters'], progress?: BookProg
     return partialIndex >= 0 ? partialIndex : resumeChapterIndex(chapters, { ...progress, lastReadChapterIndex: -1 });
 }
 
-const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number; current?: boolean; signedIn: boolean; readingPlaceStatus?: 'checking' | 'ready' | 'unavailable'; likeError?: string; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, signedIn, readingPlaceStatus = 'ready', likeError, onToggleLike, isLikePending, currentChapterLinkRef }) => {
+function storyChapterDisplayProgress(chapter: Book['chapters'][number], progress: BookProgress | null): number | null {
+    const chapters = progress?.chapters;
+    if (chapter.status !== 'published' || !chapters || !Object.prototype.hasOwnProperty.call(chapters, chapter.id)) return 0;
+    return knownChapterProgress(chapters[chapter.id]?.progress);
+}
+
+const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number | null; current?: boolean; signedIn: boolean; readingPlaceStatus?: 'checking' | 'ready' | 'unavailable'; likeError?: string; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, signedIn, readingPlaceStatus = 'ready', likeError, onToggleLike, isLikePending, currentChapterLinkRef }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
-    const invalidProgress = typeof progress !== 'number' || !Number.isFinite(progress) || progress < 0 || progress > 100;
-    const isCompleted = !invalidProgress && progress >= 90;
+    const invalidProgress = progress === null;
+    const progressValue = progress ?? 0;
+    const isCompleted = !invalidProgress && progressValue >= 90;
     const releaseStatusUnavailable = chapter.status !== 'published' && chapter.status !== 'draft' && chapter.status !== 'scheduled';
     const accessUnknown = chapter.accessLabel !== undefined && !(['FULL', 'PREVIEW', 'SIGN_IN'] as unknown[]).includes(chapter.accessLabel);
     const accessLabel = signedIn && chapter.accessLabel === 'SIGN_IN' ? 'FULL' : chapter.accessLabel ?? 'FULL';
@@ -102,9 +109,9 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
     const likeCount = isStoryCounter(chapter.likesCount) ? chapter.likesCount.toLocaleString() : null;
     const viewCount = isStoryCounter(chapter.viewCount) ? chapter.viewCount : null;
     const commentCount = isStoryCounter(chapter.commentCount) ? chapter.commentCount : null;
-    const chapterProgressText = progress > 0 && progress < 1 ? `Less than ${(1).toLocaleString()}% read`
-        : progress >= 89.5 && progress < 90 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(progress).toLocaleString()}% read`;
-    const actionLabel = chapter.status !== 'published' ? releaseStatusUnavailable ? 'Release status unavailable' : 'Not released' : accessUnknown ? 'Check chapter access' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : invalidProgress ? 'Progress unavailable' : isCompleted ? 'Finished' : current ? 'Continue' : progress > 0 ? chapterProgressText : signedIn && readingPlaceStatus !== 'ready' ? (readingPlaceStatus === 'checking' ? 'Checking progress…' : 'Progress unavailable') : index === 0 ? 'Start here' : !signedIn ? 'Progress not tracked' : 'Unread';
+    const chapterProgressText = progressValue > 0 && progressValue < 1 ? `Less than ${(1).toLocaleString()}% read`
+        : progressValue >= 89.5 && progressValue < 90 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(progressValue).toLocaleString()}% read`;
+    const actionLabel = chapter.status !== 'published' ? releaseStatusUnavailable ? 'Release status unavailable' : 'Not released' : accessUnknown ? 'Check chapter access' : accessLabel === 'PREVIEW' ? 'Preview' : accessLabel === 'SIGN_IN' ? 'Sign in to read' : invalidProgress ? 'Progress unavailable' : isCompleted ? 'Finished' : current ? 'Continue' : progressValue > 0 ? chapterProgressText : signedIn && readingPlaceStatus !== 'ready' ? (readingPlaceStatus === 'checking' ? 'Checking progress…' : 'Progress unavailable') : index === 0 ? 'Start here' : !signedIn ? 'Progress not tracked' : 'Unread';
     return (
         <article className={`ww-chapter-timeline-row ww-arrive-quiet ${isCompleted ? 'is-finished' : ''} ${current ? 'is-current' : ''} ${chapter.status !== 'published' ? 'is-unreleased' : ''}`}>
             <span className="ww-chapter-timeline-marker" aria-hidden="true">{isCompleted ? '✓' : current ? '•' : (index + 1).toLocaleString()}</span>
@@ -119,7 +126,7 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
                     {isStoryCounter(chapter.wordCount) && chapter.wordCount > 0 && <span>· {Math.ceil(chapter.wordCount / 230).toLocaleString()} min</span>}
                 </div>}
                 {likeError && <p id={likeErrorDescription} role="alert" className="mt-2 text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{likeError}</p>}
-                {!invalidProgress && progress > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progress)} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progress)}%` }} /></div>}
+                {!invalidProgress && progressValue > 0 && !isCompleted && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label="Chapter reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progressValue)} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progressValue)}%` }} /></div>}
             </div>
             {releaseStatusUnavailable ? <span aria-hidden="true" className="ww-chapter-access-icon inline-grid h-5 w-5 place-items-center rounded-full border border-current text-xs font-bold">?</span>
                 : chapter.status !== 'published' || accessLabel === 'SIGN_IN' ? <LockClosedIcon aria-hidden="true" className="ww-chapter-access-icon w-4 h-4" /> : null}
@@ -1615,7 +1622,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
                         {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span role="status">{canShareStory ? "Saved to your library. Share this story?" : "Saved to your library."}</span>{canShareStory && <button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button>}</div>}
                     </div>
-                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}{chapterRosterIncomplete && book.chapters.length > 0 ? ' shown' : ''}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
+                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}{chapterRosterIncomplete && book.chapters.length > 0 ? ' shown' : ''}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={storyChapterDisplayProgress(chapter, readingProgress)} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
                         requestAnimationFrame(() => {
                             const heading = chapterListHeadingRef.current;
@@ -1753,7 +1760,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     ? 'No releases could be confirmed. Some chapter release statuses are unavailable.'
                                     : <>No chapters have been released yet.{book.chapters.length > 0 && ' Unreleased chapters are shown below.'}</>}</p>}
                                 {matchingChapters.map(({ chapter, index: i }) => {
-                                    const chapterProgress = chapter.status === 'published' ? readingProgress?.chapters?.[chapter.id]?.progress || 0 : 0;
+                                    const chapterProgress = storyChapterDisplayProgress(chapter, readingProgress);
                                     return (
                                         <ChapterItem
                                             bookId={book.id}
