@@ -15,7 +15,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { countLabel } from '../utils/profilePresentation';
 import { readerPassageExcerpt } from '../utils/readingTools';
-import { plainText } from '../seo/metadata.mjs';
+import { formatAuthorBio } from '../utils/authorBio';
 
 type SearchTab = 'all' | 'books' | 'authors';
 type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 'all'> };
@@ -820,9 +820,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
 // ─── Author Result Card ───────────────────────────────────────
 
 function authorSearchExcerpt(author: SearchAuthorResult, query: string): string {
-    const rawBio = typeof author.bio === 'string' ? author.bio : '';
-    const bio = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawBio)
-        ? plainText(rawBio.replace(/<\/?(?:strong|em|b|i|u|span|a|mark|small|s|code)\b[^>]*>/giu, '')) : rawBio;
+    const bio = formatAuthorBio(author.bio);
     const fallback = readerPassageExcerpt(bio, 100);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
