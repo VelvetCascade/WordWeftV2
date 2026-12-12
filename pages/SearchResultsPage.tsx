@@ -323,7 +323,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const focused = document.activeElement;
         const mayMove = focused === document.body || focused === retry.trigger || focused === searchRetryLoading.current;
         if (isLoading) {
-            if (mayMove && !inlineRetry) searchRetryLoading.current?.focus({ preventScroll: true });
+            const loading = searchRetryLoading.current;
+            if (mayMove && !inlineRetry && loading && loading !== focused) {
+                loading.focus({ preventScroll: true });
+                loading.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
             return;
         }
         searchRetryFocus.current = null;
