@@ -2318,7 +2318,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <ReaderDiscoveryCoach
                     signedIn={!!currentUser}
                     hasFullChapterActions={chapterContent.access === "FULL"}
-                    paused={isFocusMode}
+                    paused={isFocusMode || preferencesPresent || contentsPresent || morePresent || isPassageToolsOpen}
                     hasMentions={chapter?.content?.includes('href="/author/') || chapter?.content?.includes('mention')}
                     hasSpoilers={/<span\b[^>]*(?:\bdata-spoiler(?:\s|=|>)|\bclass\s*=\s*["'][^"']*\bspoiler-text\b)/i.test(chapterContent.content || '')}
                 />
