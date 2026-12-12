@@ -42,7 +42,7 @@ const Section: React.FC<{ number: string; title: string; children: React.ReactNo
     </section>
 );
 
-const BulletList: React.FC<{ items: string[] }> = ({ items }) => (
+const BulletList: React.FC<{ items: React.ReactNode[] }> = ({ items }) => (
     <ul className="space-y-1.5 pl-4">
         {items.map((item, i) => (
             <li key={i} className="flex items-start gap-2">
@@ -237,7 +237,7 @@ export const PrivacyPage: React.FC = () => {
                         <BulletList items={[
                             "Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to WordWeft or other websites on the Internet.",
                             "Google's use of advertising cookies enables it and its partners to serve ads to users based on their visit to WordWeft and/or other sites across the Web.",
-                            "Users may opt out of personalized advertising by visiting Google's Ads Settings at https://www.google.com/settings/ads or via http://www.aboutads.info."
+                            <>To opt out of personalized advertising, visit <a href="https://adssettings.google.com/partnerads" target="_blank" rel="noopener noreferrer" aria-describedby="privacy-ad-choice-link-help" className="font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)]">Google’s partner ad settings</a> or use <a href="https://optout.aboutads.info/" target="_blank" rel="noopener noreferrer" aria-describedby="privacy-ad-choice-link-help" className="font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)]">WebChoices</a> for participating companies. <span id="privacy-ad-choice-link-help">Both links open in a new tab.</span></>
                         ]} />
                     </SubSection>
 
