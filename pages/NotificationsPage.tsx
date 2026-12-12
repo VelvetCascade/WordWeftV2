@@ -206,8 +206,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const preferencesHeading = useRef<HTMLHeadingElement>(null);
     const keyboardPreferencesOpen = useRef(false);
     useLayoutEffect(() => {
-        if (showSettings && keyboardPreferencesOpen.current) preferencesHeading.current?.focus();
+        const shouldFocus = showSettings && keyboardPreferencesOpen.current;
         keyboardPreferencesOpen.current = false;
+        const heading = preferencesHeading.current;
+        if (!shouldFocus || !heading) return;
+        heading.focus({ preventScroll: true });
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement === heading) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
     }, [showSettings]);
     const [preferences, setPreferences] = useState<NotificationPreferences>({
         follows: true, comments: true, storyUpdates: true, systemAnnouncements: true,
@@ -415,7 +422,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         event.stopPropagation();
                         setShowSettings(false);
                         preferencesToggle.current?.focus();
-                    }} className="ww-notification-preferences bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border shadow-sm p-5 mb-5 animate-fade-in">
+                    }} className="ww-notification-preferences bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border shadow-sm p-5 mb-5 max-[480px]:p-[16px] animate-fade-in">
                         <h3 id="notification-preferences-heading" ref={preferencesHeading} tabIndex={-1} className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             Notification Preferences
                         </h3>
@@ -432,8 +439,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             { key: 'storyUpdates' as const, label: 'Story Updates', desc: 'New chapters and stories from authors you follow' },
                             { key: 'systemAnnouncements' as const, label: 'System Announcements', desc: 'Updates from the developers' },
                         ].map(({ key, label, desc }, i, arr) => (
-                            <div key={key} className={`flex items-center justify-between py-3 ${i !== arr.length - 1 ? 'border-b border-gray-100 dark:border-dark-border' : ''}`}>
-                                <div>
+                            <div key={key} className={`flex items-center justify-between gap-[12px] py-3 max-[480px]:flex-wrap ${i !== arr.length - 1 ? 'border-b border-gray-100 dark:border-dark-border' : ''}`}>
+                                <div className="min-w-0 flex-1 [overflow-wrap:anywhere] max-[480px]:flex-[1_1_8rem]">
                                     <p className="font-sans m-0 text-sm font-semibold text-text-body dark:text-dark-text-body">
                                         {label} <span aria-hidden="true" className="ml-1 rounded border border-current px-1 text-xs font-medium">{preferences[key] ? 'On' : 'Off'}</span>
                                     </p>
@@ -462,10 +469,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     aria-describedby={`notification-pref-description-${key}${preferenceError?.key === key ? ` notification-pref-error-${key}` : ""}`}
                                     aria-busy={pendingPreference === key}
                                     aria-disabled={pendingPreference !== null || checkingPreferences || preferenceError?.settingsUncertain || undefined}
-                                    className="grid h-11 w-11 shrink-0 place-items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-60"
+                                    className="ml-auto grid h-[44px] w-[44px] shrink-0 place-items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-60"
                                 >
-                                    <span aria-hidden="true" className={`ww-notification-switch-track relative block h-6 w-11 rounded-full transition-colors duration-200 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}>
-                                        <span className={`absolute top-0.5 left-0.5 bg-white w-5 h-5 rounded-full shadow transition-transform duration-200 transform ${preferences[key] ? 'translate-x-5' : 'translate-x-0'}`} />
+                                    <span aria-hidden="true" className={`ww-notification-switch-track relative block h-[24px] w-[44px] rounded-full transition-colors duration-200 ${preferences[key] ? 'bg-accent' : 'bg-gray-200 dark:bg-gray-700'}`}>
+                                        <span className={`absolute top-[2px] left-[2px] bg-white w-[20px] h-[20px] rounded-full shadow transition-transform duration-200 transform ${preferences[key] ? 'translate-x-[20px]' : 'translate-x-0'}`} />
                                     </span>
                                 </button>
                             </div>
