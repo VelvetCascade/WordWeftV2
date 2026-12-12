@@ -1181,7 +1181,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 if (event.key === 'Escape') event.stopPropagation();
                 return;
             }
-            if (event.key === 'Escape' && chapterSearch) {
+            if (event.key === 'Escape' && (chapterSearch || chapterSearchPasteWarning)) {
                 event.preventDefault();
                 event.stopPropagation();
                 setChapterSearchPasteWarning(false);
