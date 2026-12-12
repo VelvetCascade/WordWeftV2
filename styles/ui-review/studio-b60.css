@@ -1,8 +1,17 @@
-/* Make the active lesson readable without a swipe on short landscape screens. */
-@media (orientation: landscape) and (min-width: 580px) and (max-width: 680px) and (max-height: 420px) {
+/* Keep the lesson readable even on the narrower landscape phone sizes. */
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 680px) and (max-height: 420px) {
   .ww-writing-tour .ww-writing-tour-body {
     display: grid;
-    grid-template-columns: 172px minmax(0, 1fr);
+    grid-template-columns: clamp(140px, 29vw, 172px) minmax(0, 1fr);
+  }
+
+  .ww-writing-tour #writing-tour-topics-phone-help {
+    display: none;
+  }
+
+  .ww-writing-tour .ww-writing-tour-header,
+  .ww-writing-tour .ww-writing-tour-footer {
+    padding-block: 8px;
   }
 
   .ww-writing-tour .ww-writing-tour-topics {

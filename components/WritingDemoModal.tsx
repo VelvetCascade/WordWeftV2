@@ -40,15 +40,23 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
 
     useLayoutEffect(() => {
         const list = topicsRef.current;
-        if (!isOpen || !list || list.scrollWidth <= list.clientWidth) return;
+        if (!isOpen || !list) return;
         const selected = list.querySelector<HTMLButtonElement>('[aria-current="step"]');
         if (!selected) return;
         const viewport = list.getBoundingClientRect();
         const item = selected.getBoundingClientRect();
         const left = viewport.left + list.clientLeft;
         const right = left + list.clientWidth;
-        if (item.left < left) list.scrollLeft += item.left - left;
-        else if (item.right > right) list.scrollLeft += item.right - right;
+        if (list.scrollWidth > list.clientWidth) {
+            if (item.left < left) list.scrollLeft += item.left - left;
+            else if (item.right > right) list.scrollLeft += item.right - right;
+        }
+        if (list.scrollHeight > list.clientHeight) {
+            const top = viewport.top + list.clientTop;
+            const bottom = top + list.clientHeight;
+            if (item.top < top) list.scrollTop += item.top - top;
+            else if (item.bottom > bottom) list.scrollTop += item.bottom - bottom;
+        }
     }, [isOpen, step]);
 
     if (!isOpen) return null;
