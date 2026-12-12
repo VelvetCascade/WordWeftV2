@@ -1686,6 +1686,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             return chapterNumber === index + 1 || (!explicitOrdinal && (title === query || equivalentNumericTitle));
         });
         const entries = onlyReleased ? matches.filter(({ chapter }) => chapter.status === 'published') : matches;
+        const hasAvailableChapter = entries.some(({ chapter }) => chapter.status === 'published');
         const hiddenUnreleasedMatches = Boolean(query && onlyReleased && !entries.length && matches.length);
         const releaseStatusUnknown = (status: string) => !['published', 'draft', 'scheduled'].includes(status);
         const unreleasedMatches = query ? entries.filter(({ chapter }) => chapter.status === 'draft' || chapter.status === 'scheduled').length : 0;
@@ -1769,9 +1770,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     {searchable && <div className="reader-toc-finder">
                         <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
-                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby={[entries.some(({ chapter }) => chapter.status === 'published') ? "reader-toc-search-shortcut" : "", contentsPasteTooLong ? "reader-toc-paste-limit" : ""].filter(Boolean).join(" ") || undefined} dir="auto" id="reader-toc-chapter-search"  onKeyDown={event => {
+                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby={[hasAvailableChapter || query ? "reader-toc-search-shortcut" : "", contentsPasteTooLong ? "reader-toc-paste-limit" : ""].filter(Boolean).join(" ") || undefined} dir="auto" id="reader-toc-chapter-search"  onKeyDown={event => {
                             if ((event.key !== "ArrowDown" && (event.key !== "Enter" || !query)) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented || composingContentsQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-                            const target = contentsDialogRef.current?.querySelector<HTMLAnchorElement>(".reader-toc-list a[data-contents-chapter-id][href]");
+                            const dialog = contentsDialogRef.current;
+                            const target = dialog?.querySelector<HTMLElement>(".reader-toc-list a[data-contents-chapter-id][href]")
+                                ?? (query ? dialog?.querySelector<HTMLElement>("#reader-toc-search-result") : null);
                             if (!target) return;
                             event.preventDefault();
                             target.focus({ preventScroll: true });
@@ -1817,14 +1820,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             }}>Restore chapter search: <bdi dir="auto">“{pausedContentsQuery}”</bdi></button>}
                         {contentsPasteTooLong && <p id="reader-toc-paste-limit" role="status">Nothing was pasted. Chapter search supports up to {contentsQueryLimit.toLocaleString()} characters.</p>}
                         {canFilterUnreleased && <button type="button" aria-pressed={onlyReleased} className="mt-1 rounded-md border border-[var(--reader-line)] px-3 aria-pressed:border-[var(--reader-accent)] aria-pressed:font-bold" onClick={() => setReleasedContentsBook(onlyReleased ? null : book.id)}>{onlyReleased && <span aria-hidden="true">✓ </span>}Released only</button>}
-                        <span id="reader-toc-search-shortcut" className="sr-only">{query ? 'Press Enter or Down Arrow to focus the first available chapter in these results.' : 'Press Down Arrow to focus the first available chapter.'}</span>
-                        {query && <p role="status">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>No chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
+                        <span id="reader-toc-search-shortcut" className="sr-only">{!query ? 'Press Down Arrow to focus the first available chapter.'
+                            : hasAvailableChapter ? 'Press Enter or Down Arrow to focus the first available chapter in these results.'
+                            : 'Press Enter or Down Arrow to go to the search result message.'}</span>
+                        {query && <p id="reader-toc-search-result" tabIndex={-1} role="status" className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>No chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
                             {unreleasedMatches > 0 && (entries.length === 1 ? ' · Not released yet' : ` · ${unreleasedMatches.toLocaleString()} not released yet`)}
                             {unknownReleaseMatches > 0 && (entries.length === 1 ? ' · Release status unavailable' : ` · ${unknownReleaseMatches.toLocaleString()} with release status unavailable`)}</p>}
                         {hiddenUnreleasedMatches && <button type="button" onClick={event => {
                             setReleasedContentsBook(null);
                             if (event.detail === 0) contentsSearchInput.current?.focus({ preventScroll: true });
                         }}>{hiddenUnknownReleases ? 'Show all matching chapters' : 'Show unreleased matches'}</button>}
+                        {query && !hasAvailableChapter && !hiddenUnreleasedMatches && <button type="button" onClick={() => {
+                            contentsSearchInput.current?.focus();
+                        }}>Edit chapter search</button>}
                     </div>}
                     {currentUser && knownOverall && <>
                         <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall reading progress: {new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(overall / 100)}</p>
