@@ -169,16 +169,16 @@ const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string
     return (
         <div className="account-v2-dialog fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="account-legal-title" className="bg-surface dark:bg-dark-surface w-full max-w-2xl max-h-[80vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-300">
-                <div className="p-6 border-b border-gray-100 dark:border-dark-border flex justify-between items-center">
-                    <h3 id="account-legal-title" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-xl font-sans font-bold text-text-rich dark:text-dark-text-rich">{title}</h3>
-                    <button type="button" onClick={onClose} aria-label="Close legal terms" className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-2 focus-visible:outline focus-visible:outline-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
-                        <XMarkIcon className="w-6 h-6" />
+                <div className="shrink-0 p-6 [@media(max-height:420px)]:p-[12px] border-b border-gray-100 dark:border-dark-border flex justify-between gap-2 items-center">
+                    <h3 id="account-legal-title" tabIndex={-1} data-dialog-focus className="min-w-0 rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-xl [@media(max-height:420px)]:text-lg [@media(max-height:420px)]:leading-tight font-sans font-bold text-text-rich dark:text-dark-text-rich">{title}</h3>
+                    <button type="button" onClick={onClose} aria-label="Close legal terms" className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-2 [@media(max-height:420px)]:p-[8px] focus-visible:outline focus-visible:outline-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+                        <XMarkIcon className="w-6 h-6 [@media(max-height:420px)]:size-[20px]" />
                     </button>
                 </div>
-                <div role="region" aria-labelledby="account-legal-title" tabIndex={0} className="p-8 overflow-y-auto overscroll-contain font-serif text-text-body dark:text-dark-text-body prose prose-sm dark:prose-invert focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
+                <div role="region" aria-labelledby="account-legal-title" tabIndex={0} className="min-h-0 min-w-0 p-8 [@media(max-height:420px)]:p-[12px] [overflow-wrap:anywhere] overflow-y-auto overscroll-contain font-serif text-text-body dark:text-dark-text-body prose prose-sm dark:prose-invert focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
                     {content}
                 </div>
-                <div className="p-6 border-t border-gray-100 dark:border-dark-border flex justify-end">
+                <div className="shrink-0 p-6 [@media(max-height:420px)]:hidden border-t border-gray-100 dark:border-dark-border flex justify-end">
                     <button onClick={onClose} className="min-h-[44px] min-w-[44px] bg-accent text-white px-6 py-2 rounded-xl font-sans font-semibold hover:bg-primary transition-colors focus-visible:outline focus-visible:outline-2">Close</button>
                 </div>
             </div>
