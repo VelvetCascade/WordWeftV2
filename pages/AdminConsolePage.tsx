@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, BookOpen, CheckCircle2, ClipboardList,
   FileText, History, LayoutDashboard, LockKeyhole, RefreshCw, Search, Settings2,
   ShieldAlert, ShieldCheck, Users, XCircle } from 'lucide-react';
@@ -119,6 +119,29 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
   </>;
 }
 
+function AdminTableScroll({ title, children }: { title: string; children: React.ReactNode }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const hintId = useId();
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    const measure = () => setScrolls(element.scrollWidth > element.clientWidth + 1);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(element);
+    if (element.firstElementChild) observer?.observe(element.firstElementChild);
+    window.addEventListener('resize', measure);
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
+  return <>
+    {scrolls && <p id={hintId} className="ac-table-hint">Scroll sideways to see more columns. On a keyboard, focus the table and use the arrow keys.</p>}
+    <div ref={viewport} className="ac-table-scroll" role={scrolls ? 'region' : undefined}
+      tabIndex={scrolls ? 0 : undefined} aria-label={scrolls ? `${title} table` : undefined}
+      aria-describedby={scrolls ? hintId : undefined}>{children}</div>
+  </>;
+}
+
 function Directory<T>({ heading, description, placeholder, filterOptions, filter, onFilter, query, onQuery,
   pageData, page, onPage, loading, searchChanging, error, onRetry, children }: {
     heading: string; description: string; placeholder: string;
@@ -169,7 +192,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
         <button type="button" className="ac-outline" onClick={clearFilters}>Clear search and filters</button>
       </div>
     ) : <>
-      <div className="ac-table-scroll">{children}</div>
+      <AdminTableScroll title={heading}>{children}</AdminTableScroll>
       {pageData && <Pager page={page} size={pageData.size} total={pageData.total} onChange={onPage} />}
     </>}
   </section>;
@@ -360,10 +383,10 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         </section>}
 
         {section === 'audit' && <section className="ac-panel ac-directory"><div className="ac-panel-heading"><div><span className="ac-kicker">Accountability</span><h2>Moderation history</h2><p>Staff actions recorded in the existing moderation audit collection. Decisions include the acting admin ID, time and reason.</p></div><span className="ac-count">{number(audit?.total)}</span></div>
-          {loading ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : <><div className="ac-table-scroll"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
+          {loading ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : <><AdminTableScroll title="Moderation history"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
             {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td><AuditTime value={row.createdAt} /></td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td className="ac-audit-reason">{row.reason}</td></tr>)}
             {!audit?.items.length && <tr><td colSpan={5} className="ac-empty">No moderation actions recorded.</td></tr>}
-          </tbody></table></div>
+          </tbody></table></AdminTableScroll>
           {audit && <Pager page={page} total={audit.total} size={30} onChange={setPage} />}
           </>}
         </section>}

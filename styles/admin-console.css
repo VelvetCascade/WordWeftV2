@@ -82,6 +82,8 @@
 .ac-select { display:flex; align-items:center; gap:9px; color:var(--ac-copy); font-size:11px; }
 .ac-select select { padding:10px 29px 10px 12px; min-height:41px; border:1px solid #ded6cd; border-radius:9px; background:white; color:var(--ac-ink); font-size:12px; }
 .ac-table-scroll { width:100%; overflow-x:auto; }
+.ac-table-scroll:focus-visible { outline:2px solid var(--ac-accent); outline-offset:-2px; }
+.ac-table-hint { margin:0; padding-bottom:8px; color:var(--ac-copy); font-size:12px; line-height:1.5; }
 .ac-table { border-collapse:collapse; width:100%; min-width:770px; text-align:left; }
 .ac-table th { background:#f7f4ef; color:#83746b; font-size:10px; letter-spacing:.05em; font-weight:750; padding:13px 12px; }
 .ac-table td { padding:14px 12px; border-bottom:1px solid #eee8e0; color:#6e6057; font-size:11px; vertical-align:middle; }
