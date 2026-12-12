@@ -9,3 +9,16 @@
     justify-self: start;
   }
 }
+
+/* Make the visible mobile picker hit area belong to the native controls. */
+@media (max-width: 700px) {
+  .ww-library-v2 .ww-library-page-content .ww-library-tools-v2 > :is(.ww-library-shelf-select, .ww-library-sort) {
+    padding: 0;
+  }
+
+  .ww-library-v2 .ww-library-page-content .ww-library-tools-v2 > :is(.ww-library-shelf-select, .ww-library-sort) > select {
+    min-height: 44px;
+    padding-inline: 12px;
+    border-radius: inherit;
+  }
+}
