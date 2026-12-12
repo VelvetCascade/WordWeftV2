@@ -10,3 +10,8 @@
     max-height: 88dvh;
   }
 }
+
+/* Cap the scrollable form, not the backdrop that shields the editor. */
+.ww-writer-v2 .ww-schedule-backdrop {
+  max-height: none !important;
+}

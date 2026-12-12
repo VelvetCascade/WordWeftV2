@@ -53,3 +53,18 @@
 .dark .ww-version-dialog > header span { color: var(--studio-blue, #9bb4e3); }
 @media(max-width:600px) { .ww-diff-copies, .ww-version-comparison-selectors { grid-template-columns: 1fr; } .ww-version-comparison-selectors select { font-size: 16px; } .ww-diff-row, .ww-diff-column-labels { grid-template-columns: 36px 36px 18px minmax(0,1fr); } .ww-diff-prose { padding-right: 8px; } .ww-diff-manuscript { max-height: 50dvh; } }
 @media(forced-colors:active) { .ww-diff-row mark { border: 1px solid Mark; } .ww-diff-delete,.ww-diff-add { color: CanvasText; } }
+
+.ww-release-review-body:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@media (max-height: 440px) {
+  .ww-release-dialog > header {
+    align-items: flex-start;
+  }
+  .ww-release-dialog > header h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.15;
+  }
+}

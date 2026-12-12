@@ -73,8 +73,9 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
     );
     return <div className="ww-editor-sheet-backdrop" onMouseDown={event => event.target === event.currentTarget && !publishing && onClose()}>
         <div ref={dialog} className="ww-session-dialog ww-release-dialog !flex !flex-col !overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="story-release-review-title" aria-describedby="story-release-review-book" tabIndex={-1}>
-            <header className="shrink-0 pb-2"><div><small id="story-release-review-book" className="[overflow-wrap:anywhere]"><bdi dir="auto">{bookTitle}</bdi></small><h2 id="story-release-review-title" ref={reviewHeading} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review the complete release</h2></div><button aria-label="Close release review" disabled={publishing} onClick={onClose}><X size={20} /></button></header>
-            <div className="min-h-0 overflow-y-auto overscroll-contain">
+            <header className="shrink-0 pb-2"><div><h2 id="story-release-review-title" ref={reviewHeading} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review the complete release</h2></div><button aria-label="Close release review" disabled={publishing} onClick={onClose}><X size={20} /></button></header>
+            <div className="ww-release-review-body min-h-0 overflow-y-auto overscroll-contain" role="region" aria-label="Release details and approvals" tabIndex={0}>
+                <small id="story-release-review-book" className="block [overflow-wrap:anywhere]"><bdi dir="auto">{bookTitle}</bdi></small>
                 {loading && <p role="status">Checking every affected chapter…</p>}
                 {error && <p role="alert">{error}</p>}
                 {publishUnconfirmed && <p role="status">WordWeft couldn’t verify whether the release went through. Return to the chapter list and refresh it before trying again.</p>}
