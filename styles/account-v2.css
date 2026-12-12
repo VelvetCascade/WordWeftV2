@@ -84,6 +84,8 @@
 .account-v2-author .ww-account-story-grid .ww-book-info h3,.account-v2-profile .ww-account-story-grid .ww-book-info h3{font:500 23px/1.3 'WordWeft Serif',Georgia,serif!important}
 .account-v2-author .ww-account-story-grid .ww-book-meta,.account-v2-profile .ww-account-story-grid .ww-book-meta{font-size:12px}
 .account-v2-profile .ww-profile-section-head h2{font:650 26px/1.3 'Rubik',sans-serif}.account-v2-profile .ww-profile-empty{background:transparent;border-radius:8px;min-height:270px}
+.account-v2-profile .ww-profile-section-head p{color:var(--account-copy)}
+.account-v2-profile .ww-profile-section-head>div>span{color:var(--account-umber)}
 .account-v2-profile .ww-profile-section-head>button,.account-v2-profile .ww-profile-empty button{background:var(--account-umber);border-radius:8px;font-family:'Rubik',sans-serif;min-height:44px}
 .account-v2-profile .ww-profile-empty h3{color:var(--account-ink);font:650 22px/1.4 'Rubik',sans-serif}.account-v2-author .ww-author-content .rounded-2xl{border-radius:8px;box-shadow:none}
 .account-v2-notifications{background:var(--account-paper)!important;padding-top:44px}.account-v2-notifications .ww-notification-main{max-width:940px!important;padding:0 28px 72px}
