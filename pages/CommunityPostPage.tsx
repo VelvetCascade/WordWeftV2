@@ -63,7 +63,10 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
     const focused = document.activeElement;
     const postHeading = detail.current?.querySelector('article h1');
     if (window.location.href !== url || window.scrollY > 0 || (focused !== document.body && focused !== postHeading)) return;
-    detail.current?.querySelector<HTMLElement>('#community-conversation')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const conversation = detail.current?.querySelector<HTMLElement>('#community-conversation');
+    if (!conversation) return;
+    conversation.focus({ preventScroll: true });
+    conversation.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [post, loading]);
   const warningKey = post ? communityWarningKey(post.contentWarnings) : null;
   useEffect(() => { setRevealedWarningKey(saved => saved === warningKey ? saved : null); }, [warningKey]);
@@ -76,7 +79,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const circle = post?.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
   const suppliedCircleRules = Array.isArray(circle?.rules) ? circle.rules : [];
-  const circleRules = suppliedCircleRules.map(readableCircleProse).filter(Boolean);
+  const circleRules = suppliedCircleRules.map((rule, index) => ({ text: readableCircleProse(rule), number: index + 1 })).filter(rule => rule.text);
   const circleName = readableCircleLabel(circle?.name) || null;
   return <CommunitySession user={currentUser} onSignIn={onSignIn}>
     <div ref={detail} className="community-post-page">
@@ -99,7 +102,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
           {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
         </main>
         <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{circleName || 'Discussion circle'}</h2><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{readableCircleProse(circle?.description) || "No circle description is available."}</p>{circleSlug ? <a className="community-button" href={`/community/circle/${encodeURIComponent(circleSlug)}`}><span>Explore {circleName ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{circleName}</bdi> : 'circle'}</span></a> : <a className="community-button" href="/community">Browse circles</a>}
-          {suppliedCircleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2>{circleRules.length < suppliedCircleRules.length && <p role="status" className="community-muted">Some circle rules couldn’t be shown.</p>}<ol>{circleRules.map((rule, index) => <li key={index}><span>{(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 whitespace-pre-line text-start [overflow-wrap:anywhere]">{rule}</p></li>)}</ol></section>}
+          {suppliedCircleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2>{circleRules.length < suppliedCircleRules.length && <p role="status" className="community-muted">Some circle rules couldn’t be shown.</p>}<ol>{circleRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 whitespace-pre-line text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol></section>}
         </aside>
       </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted." headingRef={deletedReceiptHeading}>
         {deletedPostTitle ? <>“<bdi dir="auto">{deletedPostTitle}</bdi>” is no longer visible in the community.</> : "This post is no longer visible in the community."} <a className="community-button" href="/community">Browse discussions</a>
