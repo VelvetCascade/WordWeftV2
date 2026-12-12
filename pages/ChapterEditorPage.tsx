@@ -13,7 +13,7 @@ import { RichTextEditor } from '../components/RichTextEditor';
 import { SpoilerReveal } from '../components/SpoilerReveal';
 import { readerFootnoteNumber } from '../utils/readerFootnoteNumber';
 import { FootnoteTooltip } from '../components/FootnoteTooltip';
-import parse, { attributesToProps, domToReact, htmlToDOM, type DOMNode } from 'html-react-parser';
+import { attributesToProps, domToReact, htmlToDOM, type DOMNode } from 'html-react-parser';
 import { useFeedback } from '../contexts/FeedbackContext';
 import { WritingDemoModal, type WritingTourTool } from '../components/WritingDemoModal';
 import { MoodAtmosphere } from '../components/MoodAtmosphere';
@@ -71,8 +71,18 @@ const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString
 const chapterReadingTimeSuffix = (wordCount: number) =>
     wordCount > 0 ? ` · ${Math.ceil(wordCount / 230).toLocaleString()} min read` : '';
 
+// The editor saves empty paragraphs as markup; a zero word count also covers
+// real content such as a standalone image or scene break.
+const isBlankPreviewNode = (node: DOMNode): boolean => {
+    if (node.type === 'text') return !node.data.trim();
+    if (node.type === 'comment') return true;
+    return node.type === 'tag' && (node.name === 'p' || node.name === 'br') &&
+        Object.keys(node.attribs).length === 0 && node.children.every(child => isBlankPreviewNode(child as DOMNode));
+};
+
 const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; approximateWordCount?: boolean; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, approximateWordCount, characters, passageIndex, notice, onCharacterClick }) => {
     const previewProseRef = React.useRef<HTMLDivElement>(null);
+    const previewCanvasRef = useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
     const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
     const [previewAnchorMissing, setPreviewAnchorMissing] = useState(false);
@@ -108,17 +118,22 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const [theme, setTheme] = useState<'light' | 'sepia' | 'dark'>(() => document.documentElement.classList.contains('dark') ? 'dark' : 'light');
     const present = usePresence(isOpen);
     useEffect(() => {
-        if (!isOpen || passageIndex === undefined) return;
+        if (!isOpen) return;
         const frame = requestAnimationFrame(() => {
-            const prose = previewProseRef.current;
-            const passage = prose?.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr')[passageIndex];
-            const canvas = prose?.closest('.ww-reading-preview-canvas');
-            if (canvas && passage) canvas.scrollTop += passage.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientHeight * .25;
+            const canvas = previewCanvasRef.current;
+            if (!canvas) return;
+            // Near the first passage, start at the chapter heading and notice.
+            canvas.scrollTop = 0;
+            if (passageIndex === undefined || passageIndex <= 0) return;
+            const passage = previewProseRef.current?.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr')[passageIndex];
+            if (passage) canvas.scrollTop = passage.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientHeight * .25;
         });
         return () => cancelAnimationFrame(frame);
     }, [isOpen, passageIndex]);
     if (!present) return null;
 
+    const previewNodes = htmlToDOM(content);
+    const isBlankPreview = previewNodes.every(isBlankPreviewNode);
     let footnoteOrdinal = 0;
     const options = {
         replace: (domNode: any) => {
@@ -259,7 +274,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 {previewAnchorMissing && <p role="status" className="shrink-0 border-b border-border bg-background px-4 py-2 text-sm text-text-body dark:border-dark-border dark:bg-dark-background dark:text-dark-text-body">This link points to a spot that isn’t in this preview.</p>}
                 <p id="editor-preview-link-destination" className="sr-only">Opens in a new tab, leaving this preview open.</p>
                 <div className="ww-reading-preview-stage">
-                    <div role="region" aria-label="Chapter preview" tabIndex={0} className={`ww-reading-preview-canvas reader-experience reader-v2 reader-theme-${theme} ww-reading-preview-${viewport}`} data-preview-viewport={viewport} data-preview-theme={theme}>
+                    <div ref={previewCanvasRef} role="region" aria-label="Chapter preview" tabIndex={0} className={`ww-reading-preview-canvas reader-experience reader-v2 reader-theme-${theme} ww-reading-preview-${viewport}`} data-preview-viewport={viewport} data-preview-theme={theme}>
                         <MoodAtmosphere contentRef={previewProseRef} active={true} />
                         <main className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
                             <span>Chapter {chapterNumber.toLocaleString()}{chapterReadingTimeSuffix(wordCount)}</span>
@@ -273,9 +288,10 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                                 {notice.warnings.length > 0 && <ul aria-label="Content warnings" className="mt-2 list-disc space-y-1 pl-4 font-semibold">{notice.warnings.map((warning, index) => <li key={index}>{displayContentWarning(warning)}</li>)}</ul>}
                                 {notice.note && <p dir="auto" className="mt-2 text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{notice.note}</p>}
                             </section>}
-                            <div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
-                                {parse(content, options)}
-                            </div>
+                            {isBlankPreview ? <p className="text-sm">This draft has no chapter content yet.</p> :
+                                <div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
+                                    {domToReact(previewNodes, options)}
+                                </div>}
                         </main>
                     </div>
                 </div>
