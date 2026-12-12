@@ -713,9 +713,16 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                     </section>}
                     {preview.chapters.length > 8 && <div className="my-2 flex flex-wrap gap-2">
                         {(['first', 'last'] as const).map(which => <button key={which} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2" onClick={() => {
-                            const item = dialogRef.current?.querySelector<HTMLElement>(`.ww-import-preview-chapters li:${which}-child`);
-                            item?.focus({ preventScroll: true });
-                            item?.scrollIntoView({ block: 'nearest' });
+                            const dialog = dialogRef.current;
+                            const item = dialog?.querySelector<HTMLElement>(`.ww-import-preview-chapters li:${which}-child`);
+                            if (!dialog || !item) return;
+                            item.focus({ preventScroll: true });
+                            item.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                            const actions = dialog.querySelector<HTMLElement>('.ww-import-preview-actions');
+                            const bottom = item.getBoundingClientRect().bottom;
+                            if (actions && bottom + 8 > actions.getBoundingClientRect().top) {
+                                dialog.scrollBy({ top: bottom + 8 - actions.getBoundingClientRect().top, behavior: 'instant' });
+                            }
                         }}>Jump to {which} chapter</button>)}
                     </div>}
                     {preview.chapters.length > 0 && <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2"><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{(typeof chapter.title === "string" && chapter.title.trim()) || "Untitled chapter"}</bdi></span><small>{chapterWords(chapter.wordCount)}</small></li>)}</ol>}
