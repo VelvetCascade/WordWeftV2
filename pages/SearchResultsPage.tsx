@@ -432,10 +432,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 setInputValue(event.currentTarget.value);
                             }}
                             onKeyDown={event => {
-                                if (event.key === 'Escape' && draftDiffers && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+                                if (event.key === 'Escape' && (draftDiffers || searchPasteWarning) && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
                                     !composingSearch.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                                     event.preventDefault();
-                                    setInputValue(query);
+                                    if (draftDiffers) setInputValue(query);
                                     setSearchPasteWarning(false);
                                     return;
                                 }
