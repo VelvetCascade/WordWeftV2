@@ -744,6 +744,14 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     (genreShelvesError || genreShelvesIncomplete ? genreRetryTarget.current : genreShelfHeading.current)?.focus({ preventScroll: true });
   }, [genreShelvesLoading, genreShelvesError, genreShelvesIncomplete, selectedShelf]);
   const shelfScroller = useRef<HTMLDivElement>(null);
+  const shelfPositions = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    shelfPositions.current.clear();
+  }, [viewerId]);
+  useLayoutEffect(() => {
+    if (!selectedShelf) return;
+    shelfScroller.current?.scrollTo({ left: shelfPositions.current.get(selectedShelf) ?? 0, behavior: 'instant' });
+  }, [selectedShelf, viewerId]);
   const [shelfClips, setShelfClips] = useState(false);
   useEffect(() => {
     const rail = shelfScroller.current;
@@ -855,6 +863,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       event.preventDefault();
       choices[next].focus();
     }}>{availableShelves.map(genre => <button type="button" key={genre} aria-pressed={(selectedShelf) === genre} aria-controls="home-genre-shelf-stories" onClick={() => {
+      if (selectedShelf && shelfScroller.current) shelfPositions.current.set(selectedShelf, shelfScroller.current.scrollLeft);
       setActiveShelf(genre);
       updateHistoryState({ wordWeftHomeShelf: { path: window.location.pathname + window.location.search, viewerId, genre } });
     }}><bdi dir="auto">{genre}</bdi></button>)}</div>{(genreShelvesIncomplete || genreShelvesError) && <div className="ww-section-retry">
