@@ -17,6 +17,9 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         const marker = markerRef.current;
         const popup = popupRef.current;
         const reader = marker.closest('.reader-experience.reader-v2');
+        const inScrollingTable = !!marker.closest('table[data-reader-scroll-table]');
+        const dialog = marker.closest('[role="dialog"][aria-modal="true"]');
+        if (inScrollingTable) popup.style.position = 'fixed';
         const dock = reader?.querySelector<HTMLElement>('.reader-dock');
         const header = reader?.querySelector<HTMLElement>('.reader-header');
         let disposed = false;
@@ -39,18 +42,35 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
             // When neither side has room for the header and a few lines, let
             // the note extend past its marker without covering Reader controls.
             const allowMarkerOverlap = Math.max(aboveMarker, belowMarker) < 124;
+            // A scrollable table clips its cells, not the note floating above them.
+            const collision = inScrollingTable ? { padding, boundary: dialog ?? [] } : { padding };
             void computePosition(marker, popup, {
                 placement: 'bottom',
-                middleware: [offset(preferredGap), flip({ padding }), shift({ padding, crossAxis: allowMarkerOverlap }), size({ padding, apply({ availableWidth, availableHeight, elements }) {
+                strategy: inScrollingTable ? 'fixed' : 'absolute',
+                middleware: [offset(preferredGap), flip(collision), shift({ ...collision, crossAxis: allowMarkerOverlap }), size({ ...collision, apply({ availableWidth, availableHeight, elements }) {
                     Object.assign(elements.floating.style, { maxWidth: `${Math.max(0, availableWidth)}px`, maxHeight: `${Math.max(0, availableHeight)}px` });
-                } }), hide({ padding })],
+                } }), hide({ padding: inScrollingTable ? 0 : padding })],
             }).then(({ x, y, middlewareData }) => {
                 if (disposed) return;
                 if (middlewareData.hide?.referenceHidden) {
                     setIsOpen(false);
                     return;
                 }
-                setPosition({ left: x, top: y });
+                if (!inScrollingTable) {
+                    setPosition({ left: x, top: y });
+                    return;
+                }
+                // Size containment on a table can offset a fixed descendant.
+                // Clamp the actual popup box, not just its local coordinates.
+                popup.style.left = `${x}px`;
+                const bounds = popup.getBoundingClientRect();
+                const surface = dialog?.getBoundingClientRect();
+                const left = Math.max(0, surface?.left ?? 0) + padding.left;
+                const right = Math.min(window.innerWidth, surface?.right ?? window.innerWidth) - padding.right;
+                const visibleLeft = Math.max(left, Math.min(bounds.left, right - bounds.width));
+                const correctedLeft = x + visibleLeft - bounds.left;
+                popup.style.left = `${correctedLeft}px`;
+                setPosition({ left: correctedLeft, top: y });
             });
         };
         const stopUpdating = autoUpdate(marker, popup, update);
