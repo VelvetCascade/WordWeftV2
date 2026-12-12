@@ -258,7 +258,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                 setLoadAttempt(attempt => attempt + 1);
             }}>Retry</button></div>}
 
-            <main className="container mx-auto px-4 py-10 sm:px-6">
+            <div className="container mx-auto px-4 py-10 sm:px-6">
                 <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading" ref={readingHeading} tabIndex={-1} className="focus-visible:!outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories you choose to share</h2><p>Your reading history and chapter progress stay private. Visitors can see shelves you mark public and, if you turn on public reading statistics, totals like time spent reading.</p></div><a ref={publicPreviewLink} href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     const entryId = readHistoryState().wordWeftEntryId;
@@ -278,7 +278,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     }}>Retry published work</button></div>
                     : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
                 </section>}
-            </main>
+            </div>
 
             <ConnectionsModal isOpen={!!connectionModalType} onClose={() => { resumeOwnConnectionVisit.current = undefined; setConnectionModalType(null); }} resumeVisit={resumeOwnConnectionVisit.current} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} onOpenProfile={visit => {
                 if (connectionModalType && window.location.pathname === '/profile') {

@@ -92,7 +92,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         if (event.detail === 0 && document.activeElement === event.currentTarget) retryFocus.current = { postId, viewerId: currentUser?.id, trigger: event.currentTarget };
         setRetry(value => value + 1);
       }} /> : post ? <div className="community-detail-layout">
-        <main><CommunityPostCard key={post.id} post={post} detail onUpdate={(updated, reactionCommentCount) => setPost(previous => {
+        <div><CommunityPostCard key={post.id} post={post} detail onUpdate={(updated, reactionCommentCount) => setPost(previous => {
           if (!previous || previous.id !== updated.id) return previous;
           // A slow reaction may carry a count from before a comment was posted or removed here.
           return reactionCommentCount !== undefined && previous.commentCount !== reactionCommentCount
@@ -100,7 +100,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
             : updated;
         })} onDelete={() => { setDeletedPostTitle(readableCircleLabel(post.title)); setPost(null); setPostDeleted(true); }} onWarningRevealChange={revealed => setRevealedWarningKey(revealed ? warningKey : null)} />
           {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
-        </main>
+        </div>
         <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{circleName || 'Discussion circle'}</h2><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{readableCircleProse(circle?.description) || "No circle description is available."}</p>{circleSlug ? <a className="community-button" href={`/community/circle/${encodeURIComponent(circleSlug)}`}><span>Explore {circleName ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{circleName}</bdi> : 'circle'}</span></a> : <a className="community-button" href="/community">Browse circles</a>}
           {suppliedCircleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2>{circleRules.length < suppliedCircleRules.length && <p role="status" className="community-muted">Some circle rules couldn’t be shown.</p>}<ol>{circleRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 whitespace-pre-line text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol></section>}
         </aside>

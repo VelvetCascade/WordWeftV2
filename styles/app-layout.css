@@ -32,7 +32,7 @@ html .ww-app .account-v2-settings .ww-settings-layout { grid-template-columns: 2
 html .ww-app .account-v2-settings > .container > .flex > button { margin: 0; min-width: 44px; min-height: 44px; }
 html .ww-app .account-v2-settings > .container > p { margin-left: 60px !important; }
 .ww-settings-context { display: none; }
-html .ww-app .account-v2-notifications main { max-width: none !important; padding-inline: 32px; }
+html .ww-app .account-v2-notifications .ww-notification-main { max-width: none !important; padding-inline: 32px; }
 html .ww-app :is(.community-page,.community-post-page) { max-width: none; padding-inline: 32px; }
 html .ww-app .community-layout { grid-template-columns: 230px minmax(0,1fr) 280px; gap: 36px; }
 html .ww-app .community-detail-layout { grid-template-columns: minmax(0,1fr) 280px; gap: 36px; }
@@ -151,7 +151,7 @@ html .reader-experience.reader-v2 .reader-conversation-rail { right: 24px; width
   html .ww-app .ww-account-profile-banner { margin-inline: 20px; }
   html .ww-app .account-v2-settings .ww-settings-layout { display: block; }
   html .ww-app .account-v2-settings > .container > p { margin-left: 0 !important; }
-  html .ww-app :is(.community-page,.community-post-page,.account-v2-notifications main) { padding-inline: 20px; }
+  html .ww-app :is(.community-page,.community-post-page,.account-v2-notifications .ww-notification-main) { padding-inline: 20px; }
   html .ww-app :is(.community-layout,.community-detail-layout) { display: block; }
   html .ww-app .wv-catalog-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   html .ww-app .wv-hook-card { grid-template-columns: 1fr; }

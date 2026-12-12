@@ -194,7 +194,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     }, []);
     const { trackEvent } = useAnalytics();
     const notificationSearch = useRef<HTMLInputElement>(null);
-    const notificationsMain = useRef<HTMLElement>(null);
+    const notificationsMain = useRef<HTMLDivElement>(null);
     const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string; refresh?: boolean } | null>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
     const unreadFilter = useRef<HTMLButtonElement>(null);
@@ -360,7 +360,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
     return (
         <div className="account-v2-notifications min-h-screen flex flex-col bg-gray-50 dark:bg-dark-background transition-colors duration-300 pb-20 xl:pb-0">
-            <main ref={notificationsMain} className="flex-1 w-full max-w-3xl mx-auto px-4 py-6 md:py-8">
+            <div ref={notificationsMain} className="ww-notification-main flex-1 w-full max-w-3xl mx-auto px-4 py-6 md:py-8">
                 <ReturnNavigation fallbackPath="/edit-profile" fallbackLabel="Back to settings" />
                 {/* Header */}
                 <div className="ww-notifications-header flex flex-wrap items-center justify-between mb-6 gap-3">
@@ -760,7 +760,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 </div>}
                 </div>
                 </div>
-            </main>
+            </div>
         </div>
     );
 };
