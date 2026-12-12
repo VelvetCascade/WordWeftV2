@@ -138,6 +138,16 @@ test('public story HTML offers a focusable chapter shortcut and natural title di
   assert.match(detail.body, /href="#published-chapters">Jump to published chapters/);
   assert.match(detail.body, /id="published-chapters" tabindex="-1">Published chapters/);
 });
+test('public story shows reading guidance before chapter links and explains an empty preview', async () => {
+  const story = { ...book, contentWarnings: ['Violence'], customDisclaimer: 'Depictions of peril.', chapters: book.chapters.map(item => item.id === 'first' ? { ...item, content: '' } : item) };
+  const detail = await response('/book/story', { fetchJson: async () => story });
+  const preview = await response('/book/story/chapter/first', { fetchJson: async () => story });
+  const locked = await response('/book/story/chapter/second', { fetchJson: async () => story });
+  assert.match(detail.body, /aria-label="Story guidance"[^]*Violence[^]*Depictions of peril\.[^]*Start reading/);
+  assert.match(preview.body, /No preview text is available for this chapter\./);
+  assert.doesNotMatch(preview.body, /FIRST_END_SECRET/);
+  assert.doesNotMatch(locked.body, /No preview text is available for this chapter/);
+});
 test('account pages are noindex without exposing query tokens', async () => {
   for (const path of ['/auth', '/write/book/private/manage', '/profile', '/library', '/edit-profile', '/notifications', '/search?q=secret', '/reset-password?token=PRIVATE_TOKEN']) {
     const result = await response(path);
