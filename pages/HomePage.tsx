@@ -864,8 +864,15 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         genreRetryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (genreRetryFocus.current) genreShelfHeading.current?.focus({ preventScroll: true });
         setGenreShelvesAttempt(value => value + 1);
-      }}>Retry missing shelves</button></div>}<p id="home-shelf-contents-status" className="wv-hint [overflow-wrap:anywhere]" role="status">{countLabel(genreBooks[selectedShelf]?.length ?? 0, "story", "stories")} shown on the <bdi dir="auto">{selectedShelf}</bdi> shelf.</p>{shelfClips && <p id="home-shelf-scroll-hint" className="wv-hint mb-2">Swipe or scroll for more stories.</p>}<div id="home-genre-shelf-stories" ref={shelfScroller} className="v2-scroll-shelf focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" key={selectedShelf}
-      tabIndex={shelfClips ? 0 : undefined} role="region" aria-label={`Stories on the ${selectedShelf} shelf`} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+      }}>Retry missing shelves</button></div>}<p id="home-shelf-contents-status" className="wv-hint [overflow-wrap:anywhere]" role="status">{countLabel(genreBooks[selectedShelf]?.length ?? 0, "story", "stories")} shown on the <bdi dir="auto">{selectedShelf}</bdi> shelf.</p>{shelfClips && <p id="home-shelf-scroll-hint" className="wv-hint mb-2">Swipe or scroll for more stories. With the shelf focused, Home and End jump to either end.</p>}<div id="home-genre-shelf-stories" ref={shelfScroller} className="v2-scroll-shelf focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" key={selectedShelf}
+      tabIndex={shelfClips ? 0 : undefined} role="region" aria-label={`Stories on the ${selectedShelf} shelf`} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined} aria-keyshortcuts={shelfClips ? "Home End" : undefined} onKeyDown={event => {
+        if (!shelfClips || event.target !== event.currentTarget || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || (event.key !== 'Home' && event.key !== 'End')) return;
+        event.preventDefault();
+        const shelf = event.currentTarget;
+        const direction = getComputedStyle(shelf).direction === 'rtl' ? -1 : 1;
+        shelf.scrollTo({ left: event.key === 'Home' ? 0 : shelf.scrollWidth * direction, behavior: 'instant' });
+      }}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     {spotlightName && <section className="v2-author-spotlight"><ResilientImage src={spotlight?.avatarUrl} alt="" aria-hidden="true" fallbackLabel={spotlightName} /><div className="min-w-0 [overflow-wrap:anywhere]"><p className="ww-page-eyebrow">Meet a storyteller</p><h2 dir="auto" className="text-start">{spotlightName}</h2>{spotlightBio && <p dir="auto" className="text-start whitespace-pre-line">{spotlightBio}</p>}{spotlightId && <a href={`/author/${encodeURIComponent(spotlightId)}`} aria-label={`View writer profile: ${spotlightName}`}>View writer profile <ArrowRight size={16} aria-hidden="true" /></a>}</div></section>}
     <Footer />
   </div>;
