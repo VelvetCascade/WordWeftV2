@@ -665,6 +665,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [pausedChapterSearch, setPausedChapterSearch] = useState<string | null>(null);
     const chapterSearchLimit = 200;
     const chapterSearchRef = useRef<HTMLInputElement>(null);
+    const focusChapterFinder = (selectQuery = false) => {
+        const field = chapterSearchRef.current;
+        if (!field) return;
+        field.focus({ preventScroll: true });
+        if (selectQuery) field.select();
+        field.scrollIntoView({ block: 'center', behavior: 'instant' });
+    };
     const [composingChapterSearch, setComposingChapterSearch] = useState<string | null>(null);
     const chapterSearchComposing = useRef(false);
     useEffect(() => { chapterSearchComposing.current = false; setComposingChapterSearch(null); setChapterSearchPasteWarning(false); setPausedChapterSearch(null); updateChapterSearch(restoreChapterSearch(bookId, chapterSearchViewer)); }, [bookId, chapterSearchViewer]);
@@ -1723,22 +1730,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             if (chapterSearchComposing.current) setComposingChapterSearch(event.currentTarget.value);
                                             else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = chapterSearch;
                                             else setChapterSearch(event.currentTarget.value);
-                                        }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-36 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
+                                        }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-[80px] rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
                                     {(composingChapterSearch ?? chapterSearch) && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
                                 {pausedChapterSearch && !(composingChapterSearch ?? chapterSearch) && <button type="button"
                                     className="mt-2 min-h-11 max-w-full px-2 text-start font-semibold underline [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2"
                                     onClick={() => {
                                         setChapterSearch(pausedChapterSearch);
-                                        chapterSearchRef.current?.focus({ preventScroll: true });
+                                        focusChapterFinder();
                                     }}>Restore chapter search: <bdi dir="auto">“{pausedChapterSearch}”</bdi></button>}
                                 {chapterSearchPasteWarning && <p id="story-chapter-search-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
                                 {composingChapterSearch !== null && <p role="status" className="mt-2 text-sm">Finish typing to update the chapter results.</p>}
                                 <p ref={chapterSearchResultRef} tabIndex={chapterQuery ? -1 : undefined} className={chapterQuery ? 'mt-2 rounded-sm text-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2' : undefined} role={composingChapterSearch === null ? "status" : undefined}>{chapterQuery && (matchingChapters.length === 0 ? <>No chapters match <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</> : `${matchingChapters.length.toLocaleString()} ${matchingChapters.length === 1 ? 'chapter matches' : 'chapters match'}`)}{unreleasedChapterMatches > 0 && ` · ${unreleasedChapterMatches.toLocaleString()} not released yet`}{unknownChapterMatches > 0 && ` · ${unknownChapterMatches.toLocaleString()} with release status unavailable`}</p>
-                                {chapterQuery && !hasAvailableChapterMatch && <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
-                                    chapterSearchRef.current?.focus({ preventScroll: true });
-                                    chapterSearchRef.current?.select();
-                                }}>Edit chapter search</button>}
+                                {chapterQuery && !hasAvailableChapterMatch && <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => focusChapterFinder(true)}>Edit chapter search</button>}
                                 {(hasAvailableChapterMatch || chapterQuery) && <p id="story-chapter-search-keyboard-help" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{hasAvailableChapterMatch
                                     ? 'Press Enter or Down Arrow to focus the first available chapter.'
                                     : 'Press Enter or Down Arrow to go to the search result message.'}</p>}
@@ -1768,11 +1772,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     )
                                 })}
                             </div>
-                            {showChapterFinder && matchingChapters.length > 12 && <button type="button" className="mt-4 min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold underline underline-offset-4 dark:border-dark-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onClick={() => {
-                                const search = chapterSearchRef.current;
-                                search?.focus({ preventScroll: true });
-                                search?.scrollIntoView({ block: 'start', behavior: 'instant' });
-                            }}>Back to chapter search</button>}
+                            {showChapterFinder && matchingChapters.length > 12 && <button type="button" className="mt-4 min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold underline underline-offset-4 dark:border-dark-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onClick={() => focusChapterFinder()}>Back to chapter search</button>}
                         </section>
                     )}
 
