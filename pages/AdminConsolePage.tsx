@@ -41,8 +41,8 @@ const AuditTime = ({ value }: { value: string }) => {
 };
 
 const Loading = () => <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} /><p>Loading live data…</p></div>;
-const ErrorState = ({ message, retry }: { message: string; retry: () => void }) =>
-  <div className="ac-state" role="alert"><ShieldAlert size={25} /><h3>Couldn't load this section</h3><p>{message}</p><button onClick={retry} type="button">Try again</button></div>;
+const ErrorState = ({ message, retry }: { message: string; retry: React.MouseEventHandler<HTMLButtonElement> }) =>
+  <div className="ac-state" role="alert"><ShieldAlert size={25} /><h3>Couldn't load this section</h3><p>{message}</p><button onClick={retry} type="button" data-admin-section-retry>Try again</button></div>;
 const Badge = ({ text, tone }: { text: string; tone?: string }) => <span className={`ac-badge ${tone || text.toLowerCase()}`}>{text}</span>;
 const isPastLastAdminPage = (page: number, size: number, total: number) => page > 0 && page * size >= total;
 
@@ -147,7 +147,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
     heading: string; description: string; placeholder: string;
     filterOptions: { value: string; label: string }[]; filter: string; onFilter: (value: string) => void;
     query: string; onQuery: (value: string) => void; pageData: AdminPage<T> | null;
-    page: number; onPage: (page: number) => void; loading: boolean; searchChanging: boolean; error: string; onRetry: () => void;
+    page: number; onPage: (page: number) => void; loading: boolean; searchChanging: boolean; error: string; onRetry: React.MouseEventHandler<HTMLButtonElement>;
     children: React.ReactNode;
   }) {
   const searchRef = useRef<HTMLInputElement>(null);
@@ -235,6 +235,30 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [actionMessage, setActionMessage] = useState('');
 
   const sectionHeading = useRef<HTMLHeadingElement>(null);
+  const sectionContent = useRef<HTMLDivElement>(null);
+  const pendingKeyboardRetry = useRef<{ key: string; sawLoading: boolean } | null>(null);
+  const retrySection: React.MouseEventHandler<HTMLButtonElement> = event => {
+    const heading = sectionHeading.current;
+    if (heading && event.detail === 0 && document.activeElement === event.currentTarget) {
+      pendingKeyboardRetry.current = { key: directoryKey, sawLoading: false };
+      heading.dataset.sectionEntry = 'true';
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+    setReload(value => value + 1);
+  };
+  useLayoutEffect(() => {
+    const pending = pendingKeyboardRetry.current;
+    if (!pending) return;
+    if (!isAdmin || pending.key !== directoryKey) { pendingKeyboardRetry.current = null; return; }
+    if (loading) { pending.sawLoading = true; return; }
+    if (!pending.sawLoading) return;
+    pendingKeyboardRetry.current = null;
+    if (error && (document.activeElement === sectionHeading.current || document.activeElement === document.body)) {
+      sectionContent.current?.querySelector<HTMLButtonElement>('[data-admin-section-retry]')?.focus();
+    }
+  }, [directoryKey, error, isAdmin, loading]);
+
   const pendingSectionFocus = useRef<{ target: Section; trigger: HTMLButtonElement } | null>(null);
   useLayoutEffect(() => {
     const pending = pendingSectionFocus.current;
@@ -315,7 +339,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
 
     <div className="ac-main">
       <header className="ac-topbar"><span><ShieldCheck size={15} aria-hidden="true" /> Admin workspace</span><button type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} className={loading ? 'ac-spin' : ''} /> Refresh</button></header>
-      <div className="ac-content">
+      <div ref={sectionContent} className="ac-content">
         <div className="ac-intro"><div><p className="ac-kicker">WORDWEFT / ADMINISTRATION</p><h1 ref={sectionHeading} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.sectionEntry; }}>{sections.find(item => item.key === section)?.label}</h1><p>{section === 'overview' ? 'A clear view of the people, stories and activity behind the platform.'
           : section === 'members' ? 'Find accounts, check verification and see publishing activity.'
           : section === 'stories' ? 'Inspect published work and drafts without opening private manuscripts.'
@@ -325,14 +349,14 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           {section === 'overview' && <span className="ac-as-of">{loading ? 'Loading overview…' : error ? 'Overview unavailable' : recordedDate(overview?.generatedAt) ? `Overview updated ${date(overview?.generatedAt)}` : 'Overview update time unavailable'}</span>}
         </div>
 
-        {section === 'overview' && (loading && !overview ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : overview ? <Overview data={overview} navigate={navigate} /> : <Loading />)}
+        {section === 'overview' && (loading && !overview ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : overview ? <Overview data={overview} navigate={navigate} /> : <Loading />)}
 
         {actionMessage && section !== 'reports' && <p className="ac-action-message" role="status">{actionMessage}</p>}
 
         {section === 'members' && <Directory heading="Member directory" description="Results show only operational account fields. Passwords and private profile data are never returned."
           placeholder="Search name or email" query={query} onQuery={setQuery} filter={filter} onFilter={value => { setFilter(value); setPage(0); }}
           filterOptions={[{ value: 'ALL', label: 'All members' }, { value: 'ROLE_ADMIN', label: 'Admins' }, { value: 'ROLE_MODERATOR', label: 'Moderators' }, { value: 'ROLE_USER', label: 'Regular members' }]}
-          page={page} onPage={setPage} pageData={users} loading={loading} searchChanging={searchChanging} error={error} onRetry={() => setReload(v => v + 1)}>
+          page={page} onPage={setPage} pageData={users} loading={loading} searchChanging={searchChanging} error={error} onRetry={retrySection}>
           <table className="ac-table"><thead><tr><th>Member</th><th>Access</th><th>Joined</th><th>Verification</th><th>Published</th><th>Account</th><th>Action</th></tr></thead><tbody>
             {users?.items.map(user => <tr key={user.id}><td><div className="ac-person"><span className="ac-initial">{user.username?.slice(0, 1).toUpperCase() || '?'}</span><div><strong>{user.username}</strong><small>{user.email}</small></div></div></td>
               <td><Badge text={user.roles?.includes('ROLE_ADMIN') ? 'Admin' : user.roles?.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
@@ -348,7 +372,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         {section === 'stories' && <Directory heading="Story directory" description="Find titles, publishing state, chapters and readership. Private chapter text is not loaded."
           placeholder="Search story title" query={query} onQuery={setQuery} filter={filter} onFilter={value => { setFilter(value); setPage(0); }}
           filterOptions={[{ value: 'ALL', label: 'All stories' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Drafts' }, { value: 'removed', label: 'Removed by staff' }]}
-          page={page} onPage={setPage} pageData={stories} loading={loading} searchChanging={searchChanging} error={error} onRetry={() => setReload(v => v + 1)}>
+          page={page} onPage={setPage} pageData={stories} loading={loading} searchChanging={searchChanging} error={error} onRetry={retrySection}>
           <table className="ac-table"><thead><tr><th>Story</th><th>Status</th><th>Chapters</th><th>Reads</th><th>Views</th><th>Created</th><th>Details</th><th>Action</th></tr></thead><tbody>
             {stories?.items.map(story => {
               const title = typeof story.title === 'string' && story.title.trim() ? story.title.trim() : 'Untitled story';
@@ -369,7 +393,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
             {[['PENDING','Pending'],['ALL','All'],['RESOLVED','Resolved'],['DISMISSED','Dismissed']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
           </select></label></div>
           {actionMessage && <p className="ac-action-message" role="status">{actionMessage}</p>}
-          {loading ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : <>
+          {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <>
             <div className="ac-reports">{reports?.items.map(report => <article key={report.id} className="ac-report">
               <div className="ac-report-head"><span className="ac-kicker">{report.ticketNumber} · {date(report.createdAt)}</span><Badge text={report.status} /></div>
               <h3>{report.targetTitle || report.targetType}</h3>
@@ -418,7 +442,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         </section>}
 
         {section === 'audit' && <section className="ac-panel ac-directory"><div className="ac-panel-heading"><div><span className="ac-kicker">Accountability</span><h2>Moderation history</h2><p>Staff actions recorded in the existing moderation audit collection. Decisions include the acting admin ID, time and reason.</p></div><span className="ac-count">{number(audit?.total)}</span></div>
-          {loading ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : <><AdminTableScroll title="Moderation history"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
+          {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <><AdminTableScroll title="Moderation history"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
             {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td><AuditTime value={row.createdAt} /></td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td className="ac-audit-reason">{row.reason}</td></tr>)}
             {!audit?.items.length && <tr><td colSpan={5} className="ac-empty">No moderation actions recorded.</td></tr>}
           </tbody></table></AdminTableScroll>
