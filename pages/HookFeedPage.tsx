@@ -626,6 +626,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <div><p className="wv-eyebrow">Hook Feed</p><h1>Find your next read.</h1><p className="wv-lead">Read a short opening, then open the story or move to the next one.</p></div>
                     <button type="button" ref={tasteTrigger} onClick={openTasteSettings} className="wv-button"><SlidersHorizontal size={17} /> Tune my feed</button>
                 </header>
+                {appliedTaste.length > 0 && <p role="status" className="wv-hint mb-3 [overflow-wrap:anywhere]">
+                    <span className="font-semibold">Feed genres:</span>{' '}
+                    {appliedTaste.map((genre, position) => <React.Fragment key={genre}>{position > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
+                </p>}
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" disabled={savingTaste} onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
