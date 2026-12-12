@@ -54,7 +54,7 @@ export function renderPublicBody(route, data) {
     return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${h(label)}</h1><p>${h(metadataFor(route, data).description)}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${data.incompleteStories ? '<p role="status">Some stories on this page could not be shown.</p>' : ''}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
   }
   if (route.kind === 'author') {
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1>${h(data.author.name)}</h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${bookCards(data.books)}${pagination(route, data)}`);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1>${h(data.author.name)}</h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${data.books.length ? bookCards(data.books) : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>'}${pagination(route, data)}`);
   }
   const book = data, chapters = publicChapters(book);
   if (route.kind === 'chapter') {
@@ -68,7 +68,7 @@ export function renderPublicBody(route, data) {
     return wrapPublic(`<a href="${bookPath(book.id)}">${h(publicBookTitle(book))}</a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1>${h(publicChapterTitle(chapter, index))}</h1></header>${preview && chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warnings.length ? `<aside>Content notes: ${h(warnings.join(', '))}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${paragraphs(chapter.content, { preserveLines: true })}</article>` : ''}${readerGate(book, chapters, chapter, !preview)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
   }
   const openPreview = chapters[0]?.access === 'PREVIEW' ? undefined : chapters.find(chapter => chapter.access === 'PREVIEW');
-  const startReading = chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}">Start reading →</a>` : '';
+  const startReading = chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}">${chapters[0].access === 'PREVIEW' ? 'Start reading →' : 'First chapter: sign in required'}</a>` : '';
   const readingActions = openPreview
     ? `<div class="seo-story-actions">${startReading}<a class="seo-chapter-jump" href="${chapterPath(book.id, openPreview.id)}">Read an open preview</a></div>`
     : startReading;
