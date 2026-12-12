@@ -2113,6 +2113,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const writerId = book.author?.id;
     const writerName = typeof book.author?.name === "string" ? book.author.name.trim() : "";
     const followStatusAvailable = !currentUser || Array.isArray(currentUser.following);
+    const retrySignedInChapterAccess = currentUser ? (keyboard: boolean) => {
+        if (keyboard) keyboardChapterTarget.current = chapter.id;
+        setChapterContentAttempt(attempt => attempt + 1);
+    } : undefined;
     const nextChapterRequiresSignIn = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'SIGN_IN';
     const nextChapterIsPreview = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'PREVIEW';
     const chapterDestinationTitle = (index: number) => knownChapterTitle(book.chapters[index]?.title) || `Chapter ${(index + 1).toLocaleString()}`;
@@ -2421,14 +2425,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />
+                    <ReaderSignInGate locked={false} onRetryAccess={retrySignedInChapterAccess}
+                        storyHref={currentUser ? `/book/${encodeURIComponent(book.id)}` : undefined}
+                        bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
                         locked
-                        onRetryAccess={currentUser ? keyboard => {
-                            if (keyboard) keyboardChapterTarget.current = chapter.id;
-                            setChapterContentAttempt(attempt => attempt + 1);
-                        } : undefined}
+                        onRetryAccess={retrySignedInChapterAccess}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
                         bookTitle={storyDisplayTitle}
                         chapterTitle={chapterDisplayTitle}

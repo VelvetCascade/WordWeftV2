@@ -34,7 +34,9 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             </h2>
             <p id={`${headingId}-chapter`} className="[overflow-wrap:anywhere]">In <bdi dir="auto">{bookTitle}</bdi> · Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>
             <p>
-                {onRetryAccess ? 'You’re already signed in. Try checking access again, or return to the story.' : locked
+                {onRetryAccess ? locked
+                    ? 'You’re already signed in. Try checking access again, or return to the story.'
+                    : 'You’re already signed in. Keep reading the preview above, check chapter access again, or return to the story.' : locked
                     ? 'Sign in to open this chapter.'
                     : 'Sign in to finish this chapter and continue through the story. Your place will be kept for you.'}
             </p>
@@ -53,7 +55,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                     preview.onOpen(event.detail === 0);
                 }}>Read the preview</a>
                 </>
-            ) : locked && storyHref ? <a href={storyHref} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Back to story</a> : null}
+            ) : (locked || onRetryAccess) && storyHref ? <a href={storyHref} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Back to story</a> : null}
         </section>
     );
 };
