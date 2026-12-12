@@ -2,7 +2,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { navigatePath } from '../utils/navigation';
 
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from '../utils/discoveryFilters';
 import type { Book } from '../types';
 import { BookCard, StoryCardAuthor } from '../components/BookCard';
@@ -163,6 +163,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
   const openSortAtEnd = useRef(false);
   const allGenresRadioRef = useRef<HTMLInputElement>(null);
   const sidebarGenreSearchRef = useRef<HTMLInputElement>(null);
@@ -424,18 +425,79 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     return () => observer.disconnect();
   }, [hasMore, isLoading, isLoadingMore, loadMoreFailed, page, selectedGenres, sortOption]);
 
+  const sortViewport = () => {
+    const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+    const dock = document.querySelector('.v2-bottom-nav');
+    const bottom = dock?.getClientRects().length ? dock.getBoundingClientRect().top : window.innerHeight;
+    return { top: Math.max(0, header?.bottom ?? 0) + 8, bottom: Math.min(window.innerHeight, bottom) - 8 };
+  };
+
+  const revealSortTrigger = (trigger: HTMLButtonElement) => {
+    const bounds = trigger.getBoundingClientRect();
+    const viewport = sortViewport();
+    const delta = bounds.top < viewport.top ? bounds.top - viewport.top
+      : bounds.bottom > viewport.bottom ? bounds.bottom - viewport.bottom : 0;
+    if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
+  };
+
   const handleSortToggle = () => setIsSortOpen(prev => !prev);
   const closeSortMenu = () => {
     setIsSortOpen(false);
-    sortButtonRef.current?.focus({ preventScroll: true });
+    const trigger = sortButtonRef.current;
+    if (trigger) {
+      trigger.focus({ preventScroll: true });
+      revealSortTrigger(trigger);
+    }
   };
 
-  useEffect(() => {
-    if (!isSortOpen) return;
-    const choices = sortDropdownRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]');
-    if (openSortAtEnd.current) choices?.[choices.length - 1]?.focus({ preventScroll: true });
-    else sortDropdownRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus({ preventScroll: true });
+  const revealSortOption = (item?: HTMLButtonElement | null) => {
+    const panel = sortMenuRef.current;
+    if (!item || !panel) return;
+    item.focus({ preventScroll: true });
+    const itemBounds = item.getBoundingClientRect();
+    const panelBounds = panel.getBoundingClientRect();
+    if (itemBounds.bottom > panelBounds.bottom - 2) panel.scrollTop += itemBounds.bottom - panelBounds.bottom + 2;
+    else if (itemBounds.top < panelBounds.top + 2) panel.scrollTop -= panelBounds.top + 2 - itemBounds.top;
+  };
+
+  useLayoutEffect(() => {
+    const panel = sortMenuRef.current;
+    const trigger = sortButtonRef.current;
+    if (!isSortOpen || !panel || !trigger) return;
+    const placeMenu = () => {
+      const bounds = trigger.getBoundingClientRect();
+      const viewport = sortViewport();
+      const gap = 8;
+      const above = Math.max(0, bounds.top - viewport.top - gap);
+      const below = Math.max(0, viewport.bottom - bounds.bottom - gap);
+      const firstOption = panel.querySelector('[role="menuitemradio"]');
+      const rowHeight = (firstOption?.getBoundingClientRect().height ?? 44) + 6;
+      // Very short, zoomed windows sometimes have room only if the menu
+      // overlaps its opener. Keep the menu between the fixed bars in that case.
+      const overlay = Math.max(above, below) < rowHeight;
+      const openAbove = !overlay && panel.scrollHeight + 2 > below && above > below;
+      panel.style.top = overlay ? `${viewport.top - bounds.top}px` : openAbove ? 'auto' : 'calc(100% + 8px)';
+      panel.style.bottom = openAbove ? 'calc(100% + 8px)' : 'auto';
+      panel.style.maxHeight = `${Math.max(0, overlay ? viewport.bottom - viewport.top : openAbove ? above : below)}px`;
+      if (document.activeElement instanceof HTMLButtonElement && panel.contains(document.activeElement)) {
+        revealSortOption(document.activeElement);
+      }
+    };
+    revealSortTrigger(trigger);
+    placeMenu();
+    const choices = panel.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]');
+    revealSortOption(openSortAtEnd.current ? choices[choices.length - 1] : panel.querySelector<HTMLButtonElement>('[aria-checked="true"]'));
     openSortAtEnd.current = false;
+    window.addEventListener('resize', placeMenu);
+    const panelSize = new ResizeObserver(placeMenu);
+    panelSize.observe(panel);
+    panelSize.observe(trigger);
+    window.addEventListener('scroll', placeMenu, { passive: true });
+    return () => {
+      panelSize.disconnect();
+      window.removeEventListener('resize', placeMenu);
+      window.removeEventListener('scroll', placeMenu);
+    };
   }, [isSortOpen]);
 
   const handleSortMenuKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -452,7 +514,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const index = choices.indexOf(document.activeElement as HTMLButtonElement);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1
       : (index + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length;
-    choices[next].focus({ preventScroll: true });
+    revealSortOption(choices[next]);
   };
 
   const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true });
@@ -716,9 +778,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 <button id="browse-sort-control" ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); openSortAtEnd.current = event.key === 'ArrowUp'; setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                   Sort by: {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]} <ChevronDownIcon className={`w-4 h-4 transition-transform duration-200 ${isSortOpen ? 'rotate-180' : ''}`} />
                 </button>
-                {isSortOpen && <div className="absolute top-full mt-2 w-48 bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu" aria-labelledby="browse-sort-control" onKeyDown={handleSortMenuKeys}>
+                {isSortOpen && <div ref={sortMenuRef} className="absolute w-max min-w-48 max-w-[min(24rem,75vw)] overflow-y-auto overscroll-contain bg-white dark:bg-dark-surface rounded-xl shadow-lg py-2 border dark:border-dark-border" role="menu" aria-labelledby="browse-sort-control" onKeyDown={handleSortMenuKeys}>
                   {SORT_OPTIONS.map(([val, label]) => (
-                    <button type="button" role="menuitemradio" tabIndex={-1} aria-checked={sortOption === val} key={val} onClick={() => { setSortOption(val); closeSortMenu(); }} className="block w-full px-4 py-2 text-left text-sm text-text-body dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt">{label}</button>
+                    <button type="button" role="menuitemradio" tabIndex={-1} aria-checked={sortOption === val} key={val} onClick={() => { setSortOption(val); closeSortMenu(); }} className="block w-full px-4 py-2 text-left text-sm text-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt">{label}</button>
                   ))}
                 </div>}
               </div>
