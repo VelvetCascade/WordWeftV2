@@ -687,7 +687,19 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                             if (document.activeElement !== document.body) return;
                                             const current = document.getElementById(rowId);
                                             const next = nextRowId ? document.getElementById(nextRowId) : null;
-                                            (current ?? (moveWithinUnread ? next ?? unreadFilter.current : null))?.focus({ preventScroll: true });
+                                            const destination = current ?? (moveWithinUnread ? next ?? unreadFilter.current : null);
+                                            destination?.focus({ preventScroll: true });
+                                            if (destination && moveWithinUnread) {
+                                                const bounds = destination.getBoundingClientRect();
+                                                const visibleBottom = window.innerHeight - 68;
+                                                if (bounds.top < 96 || Math.min(bounds.bottom, bounds.top + 44) > visibleBottom) {
+                                                    if (bounds.height > visibleBottom - 96) {
+                                                        window.scrollBy({ top: bounds.top - 96, behavior: 'instant' });
+                                                    } else {
+                                                        destination.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                                                    }
+                                                }
+                                            }
                                         });
                                     }
                                     if (target && viewerId && event.detail === 0 && document.activeElement === event.currentTarget) {
