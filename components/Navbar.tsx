@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, Search, PenLine, MessageCircle, Library, Menu, X, Sun, Moon, LogOut, UserRound, Settings, Sparkles, Compass, Trophy, Feather, Info, ShieldCheck, Heart } from 'lucide-react';
+import { ArrowRight, BookOpen, Search, PenLine, MessageCircle, Library, Menu, X, Sun, Moon, LogOut, UserRound, Settings, Sparkles, Compass, Trophy, Feather, Info, ShieldCheck, Heart, ExternalLink } from 'lucide-react';
 import { SearchOverlay } from './SearchOverlay';
 import { ResilientImage } from './ResilientImage';
 import { WordWeftLogo } from './icons/WordWeftLogo';
@@ -81,8 +81,13 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
       <div className="v2-account-menu" ref={menuRef} onClick={closeForCurrentDestination} role="dialog" aria-modal="true" aria-labelledby="navigation-title" tabIndex={-1}>
         <div className="v2-menu-heading"><div className="min-w-0"><small>{isAuthenticated ? 'YOUR ACCOUNT' : 'FIND YOUR NEXT CHAPTER'}</small><h2 id="navigation-title" dir="auto" className="[overflow-wrap:anywhere]">{currentUser?.name || 'Explore WordWeft'}</h2></div><button className="v2-icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X size={20} /></button></div>
         {isAuthenticated && <div className="v2-menu-group"><a href="/profile"><UserRound size={18} />Your profile</a><a href="/edit-profile"><Settings size={18} />Account settings</a><a href="/library"><Library size={18} />Your library</a></div>}
-        <div className="v2-menu-group">{more.map(item => <a href={item.href} key={item.href} aria-current={path === item.href ? 'page' : undefined}
-          className={path === item.href ? 'font-semibold underline underline-offset-4' : undefined} target={item.href.startsWith('https://') ? '_blank' : undefined} rel={item.href.startsWith('https://') ? 'noopener noreferrer' : undefined}><item.icon size={18} />{item.label}</a>)}{currentUser?.roles?.includes('ROLE_ADMIN') && <><a href="/admin"><ShieldCheck size={18} />Admin console</a><a href="/admin/founding-writers"><Feather size={18} />Writer applications</a></>}{onForYouClick && <button onClick={() => { setMenuOpen(false); onForYouClick(); }}><Compass size={18} />Personalized discovery</button>}</div>
+        <div className="v2-menu-group">{more.map(item => {
+          const opensInNewTab = item.href.startsWith('https://');
+          return <a href={item.href} key={item.href} aria-current={path === item.href ? 'page' : undefined}
+            className={path === item.href ? 'font-semibold underline underline-offset-4' : undefined} target={opensInNewTab ? '_blank' : undefined} rel={opensInNewTab ? 'noopener noreferrer' : undefined}>
+            <item.icon size={18} aria-hidden="true" />{item.label}{opensInNewTab && <><span className="sr-only"> (opens in a new tab)</span><ExternalLink size={15} aria-hidden="true" className="ml-auto shrink-0" /></>}
+          </a>;
+        })}{currentUser?.roles?.includes('ROLE_ADMIN') && <><a href="/admin"><ShieldCheck size={18} />Admin console</a><a href="/admin/founding-writers"><Feather size={18} />Writer applications</a></>}{onForYouClick && <button onClick={() => { setMenuOpen(false); onForYouClick(); }}><Compass size={18} />Personalized discovery</button>}</div>
         <div className="v2-menu-group"><button onClick={toggleTheme}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}{theme === 'light' ? 'Use dark appearance' : 'Use light appearance'}</button>{themeSaveIssue && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.</p>}{isAuthenticated ? <button disabled={isLoggingOut} onClick={() => void onLogout()}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
       </div>
     </div>}
