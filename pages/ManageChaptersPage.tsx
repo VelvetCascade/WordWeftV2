@@ -18,7 +18,7 @@ import { DisclosureMenu } from '../components/DisclosureMenu';
 import { useDialog } from '../hooks/useDialog';
 import { validateManuscriptFile } from '../utils/manuscriptImport';
 import { importProgressCopy, type ImportProgressPhase } from '../utils/importProgress';
-import { lockNavigation, navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, lockNavigation, navigatePath } from '../utils/navigation';
 import { ArrowRight, ExternalLink, Plus, Search, Upload } from 'lucide-react';
 import '../styles/writer-experience.css';
 import { movePrivateChapter, parseImportUndo } from '../utils/writerExperience';
@@ -775,7 +775,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
         <div className="ww-manage-chapter-main flex items-center gap-4">
             <span id={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center"><span className="sr-only">Chapter </span>{(index + 1).toLocaleString()}</span>
             <div className="ww-manage-chapter-copy">
-                <a aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}><h4 tabIndex={-1} id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
+                <a data-studio-chapter-link aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}><h4 tabIndex={-1} id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status === 'draft' ? 'Private draft' : chapter.status === 'published' ? 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Status unavailable'}
@@ -895,6 +895,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     }, [copiedChapter, currentUser.id]);
     const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
     const chapterSearchInput = useRef<HTMLInputElement>(null);
+    const managedChapterListRef = useRef<HTMLDivElement>(null);
+
     const chapterSearchEmptyHeading = useRef<HTMLHeadingElement>(null);
     const composingChapterSearch = useRef(false);
     const [chapterSearchDraft, setChapterSearchDraft] = useState<string | null>(null);
@@ -965,6 +967,29 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const chapterStatusUnavailable = (chapter: Chapter) => chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled';
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
+    useEffect(() => {
+        if (!book || activeTab !== 'chapters' || !isManageChapterRoute(bookId) || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftStudioChapterReturn;
+        if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.bookId !== bookId
+            || saved.ownerId !== currentUser.id || typeof saved.href !== 'string'
+            || saved.search !== chapterSearch || saved.filter !== chapterFilter) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftStudioChapterReturn: null });
+            if (document.activeElement !== document.body) return;
+            const matching = managedChapterListRef.current?.querySelector<HTMLAnchorElement>(
+                `a[data-studio-chapter-link][href="${CSS.escape(saved.href)}"]`,
+            );
+            const target = matching ?? chapterSearchInput.current;
+            if (!target) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
+                target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [activeTab, book, bookId, chapterFilter, chapterSearch, currentUser.id]);
     const countedChapters = book?.chapters.flatMap(chapter => {
         const count = knownChapterMetric(chapter.wordCount);
         return count === null ? [] : [count];
@@ -1424,7 +1449,16 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         </div>}
                         {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>Private draft created: “<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         {!canVerifyChapterOrder && <p className="ww-planning-help mb-3" role="status">Reordering is unavailable because WordWeft couldn’t verify every chapter address. Your manuscript stays where it is.</p>}
-                        <div className="ww-manage-chapter-list">
+                        <div ref={managedChapterListRef} className="ww-manage-chapter-list" onClickCapture={event => {
+                            if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                            const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href$="/edit"]') : null;
+                            if (!link) return;
+                            const entryId = readHistoryState().wordWeftEntryId;
+                            updateHistoryState({ wordWeftStudioChapterReturn:
+                                entryId && event.detail === 0 && document.activeElement === link
+                                    ? { entryId, bookId, ownerId: currentUser.id, href: link.getAttribute('href'), search: chapterSearch, filter: chapterFilter }
+                                    : null });
+                        }}>
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => {
                                 const index = book.chapters.indexOf(chapter);
                                 return (
