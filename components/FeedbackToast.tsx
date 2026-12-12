@@ -1,5 +1,5 @@
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface ToastConfig {
     message: string;
@@ -18,6 +18,8 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
     const [exiting, setExiting] = useState(false);
     const [focusWithin, setFocusWithin] = useState(false);
     const [hovered, setHovered] = useState(false);
+    const toast = useRef<HTMLDivElement>(null);
+    const previousFocus = useRef<HTMLElement | null>(null);
 
     useEffect(() => {
         if (config) {
@@ -30,14 +32,20 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
         }
     }, [config]);
 
-    const handleDismiss = useCallback(() => {
+    const handleDismiss = useCallback((restoreFocus = false) => {
+        if (exiting) return;
+        const returnTo = restoreFocus ? previousFocus.current : null;
         setExiting(true);
         setTimeout(() => {
+            const active = document.activeElement;
+            if (returnTo?.isConnected && (active === document.body || toast.current?.contains(active))) {
+                returnTo.focus();
+            }
             setExiting(false);
             setVisible(false);
             onDismiss();
         }, 300);
-    }, [onDismiss]);
+    }, [exiting, onDismiss]);
 
     useEffect(() => {
         if (!config || focusWithin || hovered || exiting) return;
@@ -56,7 +64,20 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
 
     return (
         <div
-            onFocusCapture={() => setFocusWithin(true)}
+            ref={toast}
+            onFocusCapture={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                    previousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+                }
+                setFocusWithin(true);
+            }}
+            onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing
+                    || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                handleDismiss(true);
+            }}
             onBlurCapture={event => {
                 if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false);
             }}
@@ -81,7 +102,7 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
                     ))}
                 </div>
                 <button
-                    onClick={handleDismiss}
+                    onClick={event => handleDismiss(event.detail === 0)}
                     className="ww-feedback-dismiss text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors flex-shrink-0 ml-1"
                     aria-label="Dismiss"
                 >
