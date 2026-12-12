@@ -71,11 +71,11 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                         <SparklesIcon className="w-8 h-8 text-accent animate-pulse" />
                     </div>
                     <h2 className="text-2xl font-serif font-bold text-gray-900 dark:text-white">Smart Paste Assistant</h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Your pasted text is already in the editor. Reviewing names is optional.</p>
                 </div>
 
                 {/* Body */}
                 <div className="p-6 overflow-y-auto max-h-[50vh] flex flex-col gap-6">
+                    <p className="text-sm text-gray-600 dark:text-gray-400">Your pasted text is already in the editor. Reviewing names is optional.</p>
                     {isProcessing && <p role="status">Waiting for WordWeft to confirm the selected characters.</p>}
                     {error && <p className="ww-editor-scanner-error" role="alert">{error}</p>}
                     
