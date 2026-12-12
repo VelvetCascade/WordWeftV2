@@ -264,7 +264,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     </aside>
 
     <main className="ac-main">
-      <header className="ac-topbar"><span><span className="ac-live-dot" /> Production workspace</span><button type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} className={loading ? 'ac-spin' : ''} /> Refresh</button></header>
+      <header className="ac-topbar"><span><ShieldCheck size={15} aria-hidden="true" /> Admin workspace</span><button type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} className={loading ? 'ac-spin' : ''} /> Refresh</button></header>
       <div className="ac-content">
         <div className="ac-intro"><div><p className="ac-kicker">WORDWEFT / ADMINISTRATION</p><h1>{sections.find(item => item.key === section)?.label}</h1><p>{section === 'overview' ? 'A clear view of the people, stories and activity behind the platform.'
           : section === 'members' ? 'Find accounts, check verification and see publishing activity.'
@@ -272,7 +272,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           : section === 'reports' ? 'Review safety reports with a recorded decision and reason.'
           : section === 'audit' ? 'See who performed moderation actions and why.'
           : 'Security, access and the tools running the platform.'}</p></div>
-          <span className="ac-as-of">{overview ? `Updated ${date(overview.generatedAt)}` : 'Live production data'}</span>
+          {section === 'overview' && <span className="ac-as-of">{loading ? 'Loading overview…' : error ? 'Overview unavailable' : recordedDate(overview?.generatedAt) ? `Overview updated ${date(overview?.generatedAt)}` : 'Overview update time unavailable'}</span>}
         </div>
 
         {section === 'overview' && (loading && !overview ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : overview ? <Overview data={overview} navigate={navigate} /> : <Loading />)}
@@ -302,9 +302,9 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           <table className="ac-table"><thead><tr><th>Story</th><th>Status</th><th>Chapters</th><th>Reads</th><th>Views</th><th>Created</th><th>Details</th><th>Action</th></tr></thead><tbody>
             {stories?.items.map(story => <tr key={story.id}>
               <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{story.title || 'Untitled story'}</strong><small>by {story.authorName} · {story.category || 'Uncategorized'}</small></div></div></td>
-              <td><Badge text={story.removed ? 'Removed' : story.status || 'draft'} /></td>
+              <td><Badge text={story.removed ? 'Removed' : story.status?.trim() || 'Status unavailable'} /></td>
               <td>{story.publishedChapters}/{story.chapters}</td><td>{number(story.reads)}</td><td>{number(story.views)}</td><td>{date(story.createdAt)}</td>
-              <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer">Open <ArrowRight size={15} /></a> : <span className="ac-muted">{story.removed ? 'Removed' : 'Private draft'}</span>}</td>
+              <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer">Open <ArrowRight size={15} /></a> : <span className="ac-muted">{story.removed ? 'Removed' : story.status === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
               <td><button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: story.title, action: story.removed ? 'RESTORE' : 'REMOVE' })}>{story.removed ? 'Restore' : 'Remove'}</button></td>
             </tr>)}
             {!stories?.items.length && <tr><td colSpan={8} className="ac-empty">No stories match your search.</td></tr>}
