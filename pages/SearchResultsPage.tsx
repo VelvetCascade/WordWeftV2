@@ -744,7 +744,7 @@ function highlightBookSearchMatch(value: string, query: string) {
     let after = 0;
     for (const { start, end } of matches) {
         if (start > after) pieces.push(value.slice(after, start));
-        pieces.push(<mark key={start} className="rounded-sm bg-accent/15 text-inherit">{value.slice(start, end)}</mark>);
+        pieces.push(<mark key={start} className="rounded-sm bg-accent/15 text-[color:var(--ww-ink)]">{value.slice(start, end)}</mark>);
         after = end;
     }
     if (after < value.length) pieces.push(value.slice(after));
