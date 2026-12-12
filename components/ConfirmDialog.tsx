@@ -62,7 +62,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 aria-describedby="confirm-dialog-message"
                 className="w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-dark-border dark:bg-dark-surface [@media(max-height:360px)]:p-4"
             >
-                <h2 id="confirm-dialog-title" className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich">{title}</h2>
+                <h2 id="confirm-dialog-title" tabIndex={-1} data-dialog-focus-if-clipped className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{title}</h2>
                 <p id="confirm-dialog-message" className="mt-3 [overflow-wrap:anywhere] leading-relaxed text-text-body dark:text-dark-text-body">{message}</p>
                 {error && <p ref={errorRef} role="alert" dir="auto" tabIndex={-1} className="mt-3 text-start [overflow-wrap:anywhere] text-sm text-danger dark:text-red-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
                 {isProcessing && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Waiting for WordWeft to confirm this action.</p>}
