@@ -1,3 +1,4 @@
+import { revealReaderBlock } from '../utils/revealReaderBlock';
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 /** Keep authored table semantics, with a visible and keyboard-accessible
@@ -52,6 +53,9 @@ export function ReaderTable({ children, ...props }: React.TableHTMLAttributes<HT
         if (event.detail === 0 && document.activeElement === event.currentTarget) table.focus({ preventScroll: true });
         table.scrollTo({ left: end ? table.scrollWidth * direction : 0, behavior: 'instant' });
         updateEdges(table);
+        requestAnimationFrame(() => {
+            if (table.isConnected) revealReaderBlock(table);
+        });
     };
 
     const stepColumns = (later: boolean) => (event: React.MouseEvent<HTMLButtonElement>) => {

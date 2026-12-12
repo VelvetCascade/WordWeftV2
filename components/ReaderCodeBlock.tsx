@@ -1,3 +1,4 @@
+import { revealReaderBlock } from '../utils/revealReaderBlock';
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 /** Keep the author's line breaks, but make clipped code discoverable and reachable. */
@@ -37,18 +38,7 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
         const direction = getComputedStyle(block).direction === 'rtl' ? -1 : 1;
         if (event.detail === 0 && document.activeElement === event.currentTarget) block.focus({ preventScroll: true });
         block.scrollTo({ left: end ? block.scrollWidth * direction : 0, behavior: 'instant' });
-        const reader = block.closest('.reader-experience');
-        const header = reader?.querySelector('.reader-header');
-        const dock = reader?.querySelector('.reader-dock');
-        const visible = (element: Element | null | undefined): element is Element => !!element
-            && getComputedStyle(element).visibility === 'visible'
-            && !!element.getClientRects().length;
-        const top = Math.max(0, visible(header) ? header.getBoundingClientRect().bottom : 0) + 8;
-        const bottom = Math.min(window.innerHeight, visible(dock) ? dock.getBoundingClientRect().top : window.innerHeight);
-        const bounds = block.getBoundingClientRect();
-        if (bounds.top < top || bounds.top + Math.min(bounds.height, 48) > bottom) {
-            window.scrollBy({ top: bounds.top - top, behavior: 'instant' });
-        }
+        revealReaderBlock(block);
     };
     const describedBy = [props['aria-describedby'], scrollable ? hintId : null].filter(Boolean).join(' ') || undefined;
     return <>
