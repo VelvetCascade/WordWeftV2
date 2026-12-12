@@ -561,7 +561,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                 </div>
 
                 {/* Content */}
-                <div ref={sharePanelRef} id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${activeTab}`} className="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar">
+                <div ref={sharePanelRef} id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${activeTab}`} className={`p-6 overflow-y-auto max-h-[70vh] custom-scrollbar ${activeTab === "card" ? "max-[480px]:px-[12px]" : ""}`}>
                     {/* ========== QUICK SHARE TAB ========== */}
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
@@ -663,13 +663,13 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </button>
                             {cardDownloadMessage === 'requested' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
                             {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
-                            {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                            {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
                                 <summary tabIndex={0} className="min-h-11 cursor-pointer py-3 font-semibold focus-visible:outline focus-visible:outline-2">Read card as text</summary>
                                 <div className="space-y-2 pb-3 [overflow-wrap:anywhere]">
                                     <p className="font-semibold"><bdi>{author.name}</bdi></p>
                                     {posterText.biography && <p dir="auto" className="whitespace-pre-line">{posterText.biography}</p>}
                                     <dl>
-                                        {posterText.stats.map(({ label, value }) => <div className="flex justify-between gap-3 py-1" key={label}>
+                                        {posterText.stats.map(({ label, value }) => <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1" key={label}>
                                             <dt>{label}</dt><dd>{value}</dd>
                                         </div>)}
                                     </dl>
