@@ -44,3 +44,15 @@
   }
   .ww-app .report-modal-discard .report-actions button { width: auto; flex: 1 1 130px; }
 }
+
+/* Put the receipt message ahead of decoration on short screens. */
+@media (max-height: 420px) {
+  .ww-app .report-modal .report-success { padding: 0; }
+  .ww-app .report-modal .report-success > svg { display: none; }
+  .ww-app .report-modal .report-success .report-eyebrow { margin-top: 0; }
+  .ww-app .report-modal .report-success h2 { margin-top: 8px; font-size: 1.25rem; line-height: 1.1; }
+  .ww-app .report-modal:has(.report-success) .report-modal-dismiss > .report-modal-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
