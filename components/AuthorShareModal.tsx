@@ -162,7 +162,16 @@ function getPosterText(author: AuthorShareModalProps['author'], books: Book[], i
     const followers = [('followersCount' in author ? author.followersCount : undefined), author.stats?.followers].map((raw: unknown) =>
         typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw,
     ).find((value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
-    const chapters = books.reduce((sum, book) => sum + publicChapters(book).length, 0);
+    const chapters = books.reduce((sum, book) => {
+        const ids = new Set<string>();
+        return sum + publicChapters(book).filter(chapter => {
+            const id = typeof chapter.id === 'string' ? chapter.id.trim() : '';
+            if (!id) return true;
+            if (ids.has(id)) return false;
+            ids.add(id);
+            return true;
+        }).length;
+    }, 0);
     const wordsRead = author.stats?.totalWordsRead;
     const showWordsRead = author.publicReadingStats === true && typeof wordsRead === 'number'
         && Number.isSafeInteger(wordsRead) && wordsRead >= 0;
