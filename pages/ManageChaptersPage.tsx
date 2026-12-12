@@ -895,6 +895,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     }, [copiedChapter, currentUser.id]);
     const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
     const chapterSearchInput = useRef<HTMLInputElement>(null);
+    const chapterSearchEmptyHeading = useRef<HTMLHeadingElement>(null);
     const composingChapterSearch = useRef(false);
     const [chapterSearchDraft, setChapterSearchDraft] = useState<string | null>(null);
     const [chapterSearchPasteWarning, setChapterSearchPasteWarning] = useState(false);
@@ -1379,10 +1380,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 }
                                 if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 const chapter = event.currentTarget.closest('section')?.querySelector<HTMLAnchorElement>('.ww-manage-chapter-list a[href$="/edit"]');
-                                if (!chapter) return;
+                                const destination = chapter ?? (event.key === 'Enter' ? chapterSearchEmptyHeading.current : null);
+                                if (!destination) return;
                                 event.preventDefault();
-                                chapter.focus({ preventScroll: true });
-                                chapter.scrollIntoView({ block: 'center' });
+                                destination.focus({ preventScroll: true });
+                                destination.scrollIntoView({ block: 'center' });
                             }}
                             onCompositionStart={event => {
                                 composingChapterSearch.current = true;
@@ -1464,7 +1466,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3>{chapterSearch.trim() && <p className="[overflow-wrap:anywhere]">Searched for <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</p>}<p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : 'Try another title, chapter number, or status.'}</p>{chapterSearch.trim() && <p id="studio-chapter-filter-recovery" className="text-sm">{canExpandChapterSearch
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3 ref={chapterSearchEmptyHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">No chapters match.</h3>{chapterSearch.trim() && <p className="[overflow-wrap:anywhere]">Searched for <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</p>}<p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : 'Try another title, chapter number, or status.'}</p>{chapterSearch.trim() && <p id="studio-chapter-filter-recovery" className="text-sm">{canExpandChapterSearch
                             ? 'Search all statuses keeps the same chapter query and removes the status filter.'
                             : 'Show all chapters clears the chapter search and removes the status filter.'}</p>}<button type="button" aria-describedby={chapterSearch.trim() ? "studio-chapter-filter-recovery" : undefined} onClick={event => {
                             changeChapterControls(canExpandChapterSearch ? chapterSearch : '', 'all');
