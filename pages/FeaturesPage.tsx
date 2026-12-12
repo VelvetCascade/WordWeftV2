@@ -204,7 +204,7 @@ export const FeaturesPage: React.FC = () => {
     }, []);
     return <div className="wv-support wv-features">
         <WritingDemoModal isOpen={demoOpen} onClose={() => setDemoOpen(false)} onStartWriting={() => { setDemoOpen(false); window.location.hash = '/write'; }} />
-        <main className="wv-support-shell">
+        <div className="wv-support-shell">
             <header className="wv-feature-hero"><div className="wv-pagehead"><p className="wv-eyebrow">Read. Write. Return.</p><h1>Stories worth reading.<br />Tools for making yours.</h1><p className="wv-lead">Discover original fiction, follow writers, and draft your own work with chapters, characters and notes in one place.</p><div className="wv-actions"><button type="button" aria-haspopup="dialog" aria-expanded={demoOpen} onClick={() => setDemoOpen(true)} className="wv-button wv-button-primary"><PenLine size={17} /> See the writing workspace</button><a href="/category" className="wv-button"><BookOpen size={17} /> Browse stories</a></div><p className="wv-feature-note">Free to begin. You keep ownership of your work.</p></div><ResilientImage variant="cover" fallbackMessage="Artwork unavailable" src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-feature-art" /></header>
             <nav id="feature-section-navigation" tabIndex={-1} className="wv-feature-nav scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore features">{featureLinks.map(([id, label]) => <a href={`#${id}`} key={id} aria-current={id === currentFeature ? "location" : undefined} onClick={event => {
                 if (event.detail !== 0 || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -224,6 +224,6 @@ export const FeaturesPage: React.FC = () => {
                 nav?.focus({ preventScroll: true });
                 nav?.scrollIntoView({ block: 'start' });
             }}>Back to feature links</button>
-        </main><Footer />
+        </div><Footer />
     </div>;
 };

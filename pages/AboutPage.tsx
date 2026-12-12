@@ -13,7 +13,7 @@ export const AboutPage: React.FC = () => {
     useEffect(() => { trackEvent('content', 'page_view', 'about'); }, []);
     return (
         <div className="wv-support">
-            <main className="wv-support-shell">
+            <div className="wv-support-shell">
                 <ReturnNavigation />
                 <header className="wv-pagehead">
                     <p className="wv-eyebrow">About WordWeft</p>
@@ -58,7 +58,7 @@ export const AboutPage: React.FC = () => {
                         summary?.scrollIntoView({ block: 'nearest' });
                     }}>Close why we started WordWeft</button></div>
                 </details>
-            </main>
+            </div>
             <Footer />
         </div>
     );

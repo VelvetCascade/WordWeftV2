@@ -621,7 +621,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     return (
         <div className="wv-support wv-hooks">
-            <main className="wv-support-shell">
+            <div className="wv-support-shell">
                 <header className="wv-hook-header wv-pagehead">
                     <div><p className="wv-eyebrow">Hook Feed</p><h1>Find your next read.</h1><p className="wv-lead">Read a short opening, then open the story or move to the next one.</p></div>
                     <button type="button" ref={tasteTrigger} onClick={openTasteSettings} className="wv-button"><SlidersHorizontal size={17} /> Tune my feed</button>
@@ -715,7 +715,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         <a href="/category" className="wv-button">Browse stories</a>
                     </div>
                 </section> : null}
-            </main><Footer />
+            </div><Footer />
         </div>
     );
 };

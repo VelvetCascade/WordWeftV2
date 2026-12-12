@@ -301,7 +301,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     });
     return (
         <div className="wv-support">
-            <main className="wv-support-shell">
+            <div className="wv-support-shell">
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
                 <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
@@ -419,7 +419,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         </form>}
                     </section>
                 </div>
-            </main>
+            </div>
             <AdUnit format="horizontal" /><Footer />
         </div>
     );

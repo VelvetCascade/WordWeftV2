@@ -262,7 +262,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
 
   return (
     <div className="fw-page wv-support">
-      <main className="fw-main">
+      <div className="fw-main">
         <header className="fw-page-header">
           <div className="fw-content-shell">
             <p className="fw-eyebrow">Founding writers · Applications are open</p>
@@ -508,7 +508,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             <p>Email <a href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</a> if you have a question or know another writer who may be interested. Suggestions about the platform are welcome.</p>
           </div>
         </section>
-      </main>
+      </div>
       <Footer />
     </div>
   );

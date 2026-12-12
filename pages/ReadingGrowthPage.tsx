@@ -542,7 +542,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
 
     return (
         <div className="wv-support wv-reading-growth">
-            <main className="wv-support-shell">
+            <div className="wv-support-shell">
                 <header className="wv-pagehead"><p className="wv-eyebrow">Read at your own pace</p><h1>A little direction.<br />A new story to discover.</h1><p className="wv-lead">Choose a private reading goal or explore a curated genre event. Your pace and your progress stay yours.</p></header>
                 <nav id="reading-growth-shortcuts" tabIndex={-1} className="wv-growth-nav scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
@@ -692,7 +692,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         requestAnimationFrame(() => document.getElementById("reading-growth-shortcuts")?.focus({ preventScroll: true }));
                     }
                 }}>Back to reading goals and events shortcuts</a>}
-            </main><Footer />
+            </div><Footer />
         </div>
     );
 };

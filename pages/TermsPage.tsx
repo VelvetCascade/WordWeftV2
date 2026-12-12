@@ -35,7 +35,7 @@ export const TermsPage: React.FC = () => {
                     <p className="wv-policy-date">Effective <time dateTime="2026-09-22">{TERMS_EFFECTIVE_DATE}</time></p>
                 </div>
             </header>
-            <main className="wv-support-shell wv-legal-layout">
+            <div className="wv-support-shell wv-legal-layout">
                 <aside id="terms-contents" className="wv-policy-nav scroll-mt-32">
                     <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks activeSection={activeSection} /></nav>
                     <details className="wv-policy-mobile" onKeyDown={event => {
@@ -49,7 +49,7 @@ export const TermsPage: React.FC = () => {
                     <LegalTermsContent contentsId="terms-contents" />
                     <nav className="wv-policy-related" aria-label="Related policies"><a href="/privacy" className="wv-button">Privacy Policy <ArrowRight size={18} /></a><a href="/safety" className="wv-button wv-button-plain">Safety & Content Rules <ArrowRight size={18} /></a></nav>
                 </article>
-            </main>
+            </div>
             <Footer />
         </div>
     );

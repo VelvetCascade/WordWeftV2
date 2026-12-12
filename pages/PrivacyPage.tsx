@@ -99,7 +99,7 @@ export const PrivacyPage: React.FC = () => {
             </div>
 
             {/* Content */}
-            <main className="wv-support-shell wv-legal-layout">
+            <div className="wv-support-shell wv-legal-layout">
                 <aside id="privacy-contents" className="wv-policy-nav scroll-mt-32">
                     <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
                     <details className="wv-policy-mobile" onKeyDown={event => {
@@ -394,7 +394,7 @@ export const PrivacyPage: React.FC = () => {
                 <AdUnit format="horizontal" />
 
                 </article>
-            </main>
+            </div>
 
             <Footer />
         </div>
