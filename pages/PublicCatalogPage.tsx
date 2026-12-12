@@ -76,12 +76,14 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         if (data?.loadedCatalogPath !== path || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftCatalogPaginationReturn;
-        if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || typeof saved.href !== 'string') return;
+        if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || (saved.control !== 'page-number' && typeof saved.href !== 'string')) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftCatalogPaginationReturn: null });
             if (document.activeElement !== document.body && document.activeElement !== catalogHeading.current) return;
             const links = catalog.current?.querySelectorAll<HTMLAnchorElement>('[data-catalog-pagination] a[href]');
-            const destination = Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href)
+            const destination = (saved.control === 'page-number'
+                ? catalog.current?.querySelector<HTMLInputElement>('[data-catalog-pagination] input[name="page"]')
+                : Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href))
                 ?? catalogHeading.current;
             if (!destination) return;
             destination.focus({ preventScroll: true });
@@ -206,6 +208,10 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         setJumpError(false);
                         if (wantedPage === route.page) { setAlreadyThere(true); return; }
                         setAlreadyThere(false);
+                        const entryId = readHistoryState().wordWeftEntryId;
+                        const field = event.currentTarget.elements.namedItem('page');
+                        updateHistoryState({ wordWeftCatalogPaginationReturn: entryId && document.activeElement === field
+                            ? { entryId, path, control: 'page-number' } : null });
                         navigatePath(wantedPage === 1 ? route.path : `${route.path}?page=${wantedPage}`);
                     }}>
                         <label className="grid gap-1 text-xs font-semibold">Page number
