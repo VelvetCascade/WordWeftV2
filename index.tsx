@@ -6,6 +6,7 @@ import './styles/design-system.css';
 import './styles/discovery-v2.css';
 import './styles/app-layout.css';
 import './styles/interaction-polish.css';
+import './styles/public-html.css';
 import "./styles/ui-review/discovery.css";
 import "./styles/ui-review/reader.css";
 import "./styles/ui-review/studio.css";

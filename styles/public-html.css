@@ -1,0 +1,19 @@
+/* Public HTML must also work before JavaScript starts. */
+.seo-landing {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .seo-landing .seo-pagination[aria-label="Pagination"] {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+
+  .seo-landing .seo-pagination[aria-label="Pagination"] > a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
