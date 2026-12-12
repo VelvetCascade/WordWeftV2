@@ -1,3 +1,9 @@
+@media (max-width: 760px), (pointer: coarse) {
+  html .reader-experience.reader-v2 .reader-context-left .reader-back-button {
+    min-height: 44px;
+  }
+}
+
 /* Very narrow phones still need five full-size header targets. Keep the
    explicit destination, and omit the optional truncated title at this size. */
 @media (max-width: 300px) {
@@ -6,7 +12,6 @@
   }
 
   html .reader-experience.reader-v2 .reader-context-left .reader-back-button {
-    min-height: 44px;
     gap: 2px;
   }
 
