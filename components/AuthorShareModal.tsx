@@ -464,7 +464,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         if (copyingRef.current) return;
         copyingRef.current = true;
         setCopying(true);
-        const trigger = event.detail === 0 ? event.currentTarget : null;
+        const trigger = event.currentTarget;
         const attempt = ++copyAttempt.current;
         setCopyError('');
         try {
@@ -473,12 +473,19 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         } catch {
             if (attempt !== copyAttempt.current) return;
             setCopied(false);
-            setCopyError('Your browser could not copy the link. Select the link to copy it manually.');
             const publicLinkField = document.getElementById(`${tabId}-public-link`);
-            if (trigger && document.activeElement === trigger && publicLinkField instanceof HTMLInputElement) {
-                publicLinkField.focus();
+            const focused = document.activeElement;
+            if (trigger.isConnected && publicLinkField instanceof HTMLInputElement && publicLinkField.value === publicUrl
+                && (focused === trigger || focused === publicLinkField || focused === document.body)) {
+                publicLinkField.focus({ preventScroll: true });
                 publicLinkField.select();
+                publicLinkField.scrollIntoView({ block: 'center', behavior: 'instant' });
+                if (publicLinkField.selectionStart === 0 && publicLinkField.selectionEnd === publicUrl.length) {
+                    setCopyError('Link selected. Use your keyboard or copy menu to copy it.');
+                    return;
+                }
             }
+            setCopyError('Your browser could not copy the link. Select the link to copy it manually.');
         }
         finally {
             if (attempt === copyAttempt.current) { copyingRef.current = false; setCopying(false); }
