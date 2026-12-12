@@ -34,3 +34,22 @@
     display: none;
   }
 }
+
+/* Reserve meaningful room for the crop frame even on short zoomed screens. */
+@media (max-height: 420px) and (max-width: 700px) {
+  .crop-modal-header { padding: 6px 10px; gap: 8px; }
+  .crop-modal-title { min-width: 0; font-size: .78rem; line-height: 1.15; overflow-wrap: anywhere; }
+  .crop-modal-title > svg { display: none; }
+  .crop-modal-close-btn, .crop-modal-confirm-btn { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+  .crop-modal-confirm-btn { justify-content: center; padding: 6px 8px; }
+  .crop-modal-body { flex-direction: row; }
+  .crop-canvas-area { min-height: 0; min-width: 0; }
+  .crop-modal-footer { padding: 4px 8px; gap: 4px; }
+  .crop-toolbar-divider { display: none; }
+  .crop-preview-panel { width: 110px; flex: 0 0 110px; overflow: auto; flex-direction: column; }
+  .crop-preview-section { flex-direction: column; }
+}
+
+@media (max-height: 420px) and (max-width: 500px) {
+  .crop-modal-body > .crop-preview-panel { display: none; }
+}
