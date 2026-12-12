@@ -29,6 +29,7 @@ export const TERMS_SECTIONS = [
 ] as const;
 
 const TermsReturnTarget = React.createContext<string | null>(null);
+const TermsInDialog = React.createContext(false);
 
 const Section: React.FC<{
     id: string;
@@ -66,13 +67,17 @@ const List: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <ul className="list-disc space-y-2 pl-6 marker:text-accent">{children}</ul>
 );
 
-const PolicyLink: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => (
-    <a className="font-semibold text-accent underline decoration-accent/35 underline-offset-4 hover:decoration-accent" href={href}>
-        {children}
-    </a>
-);
+const PolicyLink: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => {
+    const openInNewTab = React.useContext(TermsInDialog) && href.startsWith('/');
+    return (
+        <a className="font-semibold text-accent underline decoration-accent/35 underline-offset-4 hover:decoration-accent" href={href} target={openInNewTab ? '_blank' : undefined} rel={openInNewTab ? 'noopener noreferrer' : undefined}>
+            {children}{openInNewTab && ' (opens in a new tab)'}
+        </a>
+    );
+};
 
 export const LegalTermsContent: React.FC<{ compact?: boolean; contentsId?: string }> = ({ compact = false, contentsId }) => (
+    <TermsInDialog.Provider value={compact}>
     <TermsReturnTarget.Provider value={contentsId ?? null}>
     <div className={compact ? 'space-y-8' : 'space-y-9'}>
         <Section id="agreement" number={1} title="Agreement and related policies">
@@ -211,4 +216,5 @@ export const LegalTermsContent: React.FC<{ compact?: boolean; contentsId?: strin
         </Section>
     </div>
     </TermsReturnTarget.Provider>
+    </TermsInDialog.Provider>
 );
