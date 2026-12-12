@@ -142,7 +142,7 @@ export interface Book {
   tags: string[];
   summary: string;
   chapters: Chapter[];
-  readingStatus: StoryStatus;
+  readingStatus?: StoryStatus;
   publicationStatus: 'draft' | 'published';
   publishedDate?: string;
   nextScheduledReleaseAt?: string;

@@ -1580,7 +1580,7 @@ function mapBackendBookToFrontend(backendBook: any): Book {
         isAIGenerated: backendBook.isAIGenerated ?? backendBook.aIGenerated ?? backendBook.aigenerated ?? backendBook.aiGenerated ?? false,
         isMature: backendBook.isMature ?? backendBook.mature ?? false,
         ageRating: backendBook.ageRating ?? ((backendBook.isMature ?? backendBook.mature) ? 'MATURE_18' : 'ALL_AGES'),
-        readingStatus: backendBook.readingStatus || 'Ongoing',
+        readingStatus: typeof backendBook.readingStatus === 'string' && backendBook.readingStatus.trim() ? backendBook.readingStatus : undefined,
         contentWarnings: normalizeBookWarnings(backendBook.contentWarnings),
         chapters: (backendBook.chapters || []).filter((chapter: unknown) => chapter != null).map((chapter: any) => ({
             ...chapter,
