@@ -45,6 +45,19 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
       window.removeEventListener('hashchange', update); window.removeEventListener('keydown', shortcut);
     };
   }, []);
+  const revealMenuFocus = (event: React.FocusEvent<HTMLDivElement>) => {
+    const panel = event.currentTarget;
+    const item = event.target;
+    if (!item.closest('.v2-menu-group')) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== item || !panel.isConnected || panel.closest('[inert]')) return;
+      const heading = panel.querySelector('.v2-menu-heading');
+      if (!heading || getComputedStyle(heading).position !== 'sticky') return;
+      const safeTop = heading.getBoundingClientRect().bottom + 4;
+      const top = item.getBoundingClientRect().top;
+      if (top < safeTop) panel.scrollTop -= safeTop - top;
+    });
+  };
   const closeForCurrentDestination = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -78,7 +91,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
       {[primary[0], { label: 'Library', href: '/library', icon: Library, active: path === '/library' }, primary[2], primary[1]].map(item => <a key={item.label} href={item.href} aria-current={item.active ? path === item.href ? 'page' : 'location' : undefined} className={item.active ? 'active' : ''}><item.icon size={20} /><span>{item.label === 'Read' ? 'Explore' : item.label}</span></a>)}
     </nav>
     {menuPresent && <div className="v2-menu-scrim ww-presence" data-state={menuOpen ? 'open' : 'closed'} inert={!menuOpen} aria-hidden={!menuOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
-      <div className="v2-account-menu" ref={menuRef} onClick={closeForCurrentDestination} role="dialog" aria-modal="true" aria-labelledby="navigation-title" tabIndex={-1}>
+      <div className="v2-account-menu" ref={menuRef} onFocusCapture={revealMenuFocus} onClick={closeForCurrentDestination} role="dialog" aria-modal="true" aria-labelledby="navigation-title" tabIndex={-1}>
         <div className="v2-menu-heading"><div className="min-w-0"><small>{isAuthenticated ? 'YOUR ACCOUNT' : 'FIND YOUR NEXT CHAPTER'}</small><h2 id="navigation-title" dir="auto" className="[overflow-wrap:anywhere]">{currentUser?.name || 'Explore WordWeft'}</h2></div><button className="v2-icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X size={20} /></button></div>
         {isAuthenticated && <div className="v2-menu-group"><a href="/profile"><UserRound size={18} />Your profile</a><a href="/edit-profile"><Settings size={18} />Account settings</a><a href="/library"><Library size={18} />Your library</a></div>}
         <div className="v2-menu-group">{more.map(item => {
