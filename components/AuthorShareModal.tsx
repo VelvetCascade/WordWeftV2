@@ -7,6 +7,7 @@ import { authorShareUrl } from '../utils/shareLinks';
 import { summarizeStoryCount } from '../utils/profilePresentation';
 import type { User, Book } from '../types';
 import { ShareIcon, XMarkIcon, DocumentDuplicateIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
+import { formatAuthorBio } from '../utils/authorBio';
 import { useTheme } from '../contexts/ThemeContext';
 
 interface AuthorShareModalProps {
@@ -230,10 +231,11 @@ async function drawAuthorPoster(
     currentY += 80;
 
     // ── 5. Bio ──
-    if (author.bio) {
+    const biography = formatAuthorBio(author.bio);
+    if (biography.trim()) {
         ctx.font = '28px "Inter", sans-serif';
         ctx.fillStyle = '#5c4737';
-        const bioLines = wrapText(ctx, author.bio, cardW - 160);
+        const bioLines = wrapText(ctx, biography, cardW - 160);
         
         bioLines.slice(0, 3).forEach(line => {
             ctx.fillText(line, W / 2, currentY);
