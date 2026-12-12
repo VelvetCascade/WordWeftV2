@@ -11,6 +11,10 @@
   html .reader-experience.reader-v2 .reader-outline-rail h2 {
     margin-top: 3px;
     font-size: 19px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 
   html .reader-experience.reader-v2 .reader-outline-rail footer {
