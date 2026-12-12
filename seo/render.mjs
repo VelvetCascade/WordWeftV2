@@ -1,5 +1,5 @@
 import { DEFAULT_IMAGE, SITE_ORIGIN, staticPages, primaryDiscoveryLinks } from './content.mjs';
-import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRoute, metadataFor, renderHead, bookPath, chapterPath, authorPath, segment, isPublicBook, publicChapters, publicChapterTitle, publicBookAuthor, publicBookTitle, catalogStoryRows, hasIncompleteCatalogStories, catalogTextValues } from './metadata.mjs';
+import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRoute, metadataFor, renderHead, bookPath, chapterPath, authorPath, segment, isPublicBook, publicChapters, publicChapterTitle, publicAuthorProfileName, publicBookAuthor, publicBookTitle, catalogStoryRows, hasIncompleteCatalogStories, catalogTextValues } from './metadata.mjs';
 
 const navigation = `<nav class="seo-public-nav" aria-label="Main navigation"><a href="/">WordWeft</a><a href="/category">Browse stories</a><a href="/writing-tools">Writing tools</a><a href="/features">Features</a><a href="/auth">Sign in</a></nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
@@ -63,7 +63,7 @@ export function renderPublicBody(route, data) {
     const portfolio = data.portfolioUnavailable
       ? `<p>Published stories couldn’t be loaded.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry published stories</a>`
       : data.books.length ? bookCards(data.books) : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(data.author.name)}</bdi></h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(publicAuthorProfileName(data.author))}</bdi></h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
   }
   const book = data, chapters = publicChapters(book);
   if (route.kind === 'chapter') {

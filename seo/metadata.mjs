@@ -9,6 +9,8 @@ export const segment = value => encodeURIComponent(String(value));
 export const bookPath = id => `/book/${segment(id)}`;
 export const chapterPath = (bookId, chapterId) => `${bookPath(bookId)}/chapter/${segment(chapterId)}`;
 export const authorPath = id => `/author/${segment(id)}`;
+export const publicAuthorProfileName = author =>
+    (typeof author?.name === 'string' ? plainText(author.name.replaceAll('<', '&lt;')) : '') || 'Author unavailable';
 export const catalogTextValues = values =>
   (Array.isArray(values) ? values : [values]).filter(value => typeof value === 'string' && value.trim()).map(value => value.trim());
 const validCatalogStory = book => typeof book?.id === 'string' && Boolean(book.id.trim());
@@ -108,11 +110,12 @@ export function metadataFor(route, data = null) {
     graph.push(breadcrumbs(crumbs));
   } else if (route.kind === 'author' && data) {
     const author = data.author || data;
-    title = `${author.name} — Stories & Author Profile | WordWeft`;
-    description = excerpt(author.bio || `Read published stories by ${author.name} on WordWeft.`);
+    const authorName = publicAuthorProfileName(author);
+    title = `${authorName} — Stories & Author Profile | WordWeft`;
+    description = excerpt(author.bio || `Read published stories by ${authorName} on WordWeft.`);
     image = safeImage(author.avatarUrl); type = 'profile';
     index = (data.books || []).some(isPublicBook);
-    graph = [{ '@type': 'ProfilePage', url: SITE_ORIGIN + path, mainEntity: { '@type': 'Person', name: author.name, description, url: SITE_ORIGIN + authorPath(author.id), image } }, breadcrumbs([['Home', '/'], [author.name, authorPath(author.id)]])];
+    graph = [{ '@type': 'ProfilePage', url: SITE_ORIGIN + path, mainEntity: { '@type': 'Person', name: authorName, description, url: SITE_ORIGIN + authorPath(author.id), image } }, breadcrumbs([['Home', '/'], [authorName, authorPath(author.id)]])];
   } else if (route.kind === 'catalog') {
     const label = route.value || 'Original';
     title = route.value ? `${label} Stories & Novels to Read Online | WordWeft` : route.path === '/home' ? 'Discover Stories & Independent Writers | WordWeft' : 'Browse Stories & Novels by Genre | WordWeft';
