@@ -1,3 +1,4 @@
+import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import React, { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Footer } from '../components/Footer';
@@ -39,10 +40,11 @@ export const TermsPage: React.FC = () => {
                 <aside id="terms-contents" className="wv-policy-nav scroll-mt-32">
                     <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks activeSection={activeSection} /></nav>
                     <details className="wv-policy-mobile" onKeyDown={event => {
-                        if (event.key !== "Escape" || !event.currentTarget.open) return;
+                        if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open ||
+                            event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
-                        event.currentTarget.open = false;
-                        event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+                        closeDisclosureAndRevealSummary(event.currentTarget);
                     }}><summary>On this page <span className="font-normal">({(TERMS_SECTIONS.length).toLocaleString()} sections)</span></summary><nav aria-label="Terms sections"><TermsLinks activeSection={activeSection} /></nav></details>
                 </aside>
                 <article className="wv-policy-prose">

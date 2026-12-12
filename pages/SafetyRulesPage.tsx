@@ -1,3 +1,4 @@
+import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 
 import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
@@ -107,10 +108,11 @@ export const SafetyRulesPage: React.FC = () => {
                 <aside id="safety-rule-contents" className="wv-policy-nav scroll-mt-28">
                     <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
                     <details className="wv-policy-mobile" onKeyDown={event => {
-                        if (event.key !== "Escape" || !event.currentTarget.open) return;
+                        if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open ||
+                            event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
-                        event.currentTarget.open = false;
-                        event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+                        closeDisclosureAndRevealSummary(event.currentTarget);
                     }}><summary>On this page <span className="font-normal">({policySections.length.toLocaleString()} sections)</span></summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
