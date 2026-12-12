@@ -162,7 +162,16 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; on
       <p role="status" className="community-muted">Unsent reply kept on this page.</p>
       <button type="button" className="community-button min-h-11" onClick={event => {
         setDraft({ viewerId: user?.id, text: '' });
-        if (event.detail === 0) replyButton.current?.focus({ preventScroll: true });
+        if (event.detail === 0) {
+          const target = replyButton.current;
+          target?.focus({ preventScroll: true });
+          requestAnimationFrame(() => {
+            if (!target || document.activeElement !== target) return;
+            const bounds = target.getBoundingClientRect();
+            const safeBottom = window.innerHeight - (window.matchMedia('(max-width: 767px)').matches ? 68 : 12);
+            if (bounds.top < 96 || bounds.bottom > safeBottom) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+          });
+        }
       }}>Discard unsent reply</button>
     </div>}{reply && canReply && <div ref={replyComposer}><CommentForm key={user?.id || "guest"} replyDraft={ownDraft} onReplyDraftChange={text => setDraft({ viewerId: user?.id, text })} postId={post.id} parentId={communityReplyTargetId(comment)} replyAuthor={replyAuthorName} onAdded={onAdded} onCancel={closeReply} onPendingChange={setReplyPending} /></div>}
     <ReportModal isOpen={report} onClose={() => setReport(false)} targetType="COMMUNITY_COMMENT" targetId={comment.id} targetTitle={replyAuthorName ? `Comment by ${replyAuthorName}` : 'Community comment'} />
