@@ -11992,10 +11992,29 @@ body[data-active-mood] .ww-prose h6 {
     .ww-feedback-toast-actions button { min-height: 40px; padding: 7px 9px !important; }
     .ww-feedback-dismiss { grid-column: 2; grid-row: 1; width: 40px; height: 40px; display: grid; place-items: center; margin: -7px -7px 0 0 !important; }
 
-    .ww-feedback-banner .container { min-height: 52px; padding-block: 7px !important; }
-    .ww-feedback-banner p { font-size: .69rem !important; line-height: 1.35; }
-    .ww-feedback-banner a { min-height: 40px; display: inline-flex; align-items: center; font-size: .7rem !important; white-space: nowrap; }
-    .ww-feedback-banner button { width: 40px; height: 40px; display: grid; place-items: center; }
+    .ww-feedback-banner .container {
+        min-height: 52px;
+        padding: 7px 16px !important;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+    .ww-feedback-banner p {
+        flex: 1 1 12ch;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: .69rem !important;
+        line-height: 1.35;
+    }
+    .ww-feedback-banner .container > div { flex: 0 1 auto; max-width: 100%; gap: 8px; }
+    .ww-feedback-banner a {
+        min-height: 44px;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        font-size: .7rem !important;
+        overflow-wrap: anywhere;
+    }
+    .ww-feedback-banner button { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; }
 
     .ww-feedback-modal-card,
     .ww-author-share-dialog { border-radius: 18px !important; }
