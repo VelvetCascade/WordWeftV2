@@ -769,12 +769,16 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
     }).slice(0, 3);
     const storyStatus = typeof book.readingStatus === "string" ? book.readingStatus.trim().toLowerCase() : "";
     const statusLabel = storyStatus === "completed" ? "Completed" : storyStatus === "hiatus" ? "Hiatus" : storyStatus === "ongoing" ? "Ongoing" : "";
+    const metadataId = React.useId();
+    const hasRating = Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5;
+    const descriptionIds = [hasRating ? `${metadataId}-rating` : '', statusLabel ? `${metadataId}-status` : ''].filter(Boolean).join(' ');
     return <a
         href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
         data-search-book-result={book.id}
         style={{ animationDelay: `${Math.min(index * 60, 180)}ms` }}
         aria-label={`Open ${title}${authorName ? ` by ${authorName}` : ''}`}
+        aria-describedby={descriptionIds || undefined}
     >
         <div className="search-book-card-cover-wrapper">
             <ResilientImage
@@ -795,8 +799,8 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                 {authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'}
             </p>
             <div className="search-book-card-meta">
-                {Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && (
-                    <span className="search-book-card-rating">
+                {hasRating && (
+                    <span className="search-book-card-rating" id={`${metadataId}-rating`}>
                         <StarIcon aria-hidden="true" className="w-4 h-4 text-amber-500" />
                         <span className="sr-only">Rated </span>
                         {book.rating < 5 && book.rating >= 4.995 ? "Almost " + (5).toLocaleString() : book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
@@ -804,8 +808,8 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                     </span>
                 )}
                 {statusLabel && (
-                    <span className={`search-book-card-status ${statusLabel === 'Completed' ? 'search-status-completed' : 'search-status-ongoing'}`}>
-                        {statusLabel}
+                    <span id={`${metadataId}-status`} className={`search-book-card-status ${statusLabel === 'Completed' ? 'search-status-completed' : 'search-status-ongoing'}`}>
+                        <span className="sr-only">Reading status: </span>{statusLabel}
                     </span>
                 )}
             </div>
