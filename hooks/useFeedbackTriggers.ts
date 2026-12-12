@@ -186,6 +186,7 @@ export function useFeedbackTriggers(enabled = true) {
 
     /** Handle toast quick response */
     const handleToastRespond = useCallback(async (feedbackType: string, rating: number) => {
+        const origin = window.location.href;
         try {
             await api.submitQuickFeedback({
                 feedbackType,
@@ -195,9 +196,10 @@ export function useFeedbackTriggers(enabled = true) {
             });
         } catch { /* silent fail */ }
 
-        // If low rating, open detail modal for follow-up
+        // A follow-up must not interrupt a dialog or a page opened since the rating.
         if (rating <= 1) {
             setTimeout(() => {
+                if (!enabledRef.current || window.location.href !== origin || !canOfferOptionalPrompt()) return;
                 setModalConfig({
                     mode: 'detail',
                     feedbackType,
