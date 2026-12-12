@@ -54,7 +54,7 @@ const storyChapterRows = (chapters: Book['chapters']): Book['chapters'] => {
         if (!chapter || typeof chapter.id !== 'string' || !chapter.id.trim() || seen.has(chapter.id)) return false;
         seen.add(chapter.id);
         return true;
-    }).map(chapter => ({ ...chapter, title: typeof chapter.title === 'string' ? chapter.title : '',
+    }).map(chapter => ({ ...chapter, title: typeof chapter.title === 'string' ? decodeLegacyStoryText(chapter.title) : '',
         likesCount: readStoryCounter(chapter.likesCount) ?? chapter.likesCount,
         viewCount: readStoryCounter(chapter.viewCount) ?? chapter.viewCount,
         commentCount: readStoryCounter(chapter.commentCount) ?? chapter.commentCount,
@@ -1453,7 +1453,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const mainButtonText = resumeIndex === null ? chapterRosterIncomplete && book.chapters.length === 0 ? 'Chapters unavailable' : hasUnknownReleaseStatus ? 'Release status unavailable' : 'Chapters coming soon' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : hasStartedReading ? 'Continue reading' : openingNeedsSignIn ? 'Sign in to read from the beginning' : openingAccessUnknown ? 'Check access to the first chapter' : !currentUser && openingChapter?.accessLabel === 'FULL' ? 'Read first chapter' : 'Read from beginning';
     const resumeChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !isFinished && resumeIndex !== null && resumeChapter?.status === 'published'
-        ? (typeof resumeChapter.title === 'string' && decodeLegacyStoryText(resumeChapter.title.trim())) || `Chapter ${(resumeIndex + 1).toLocaleString()}`
+        ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || `Chapter ${(resumeIndex + 1).toLocaleString()}`
         : undefined;
     const showContinueChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading && !isFinished && resumeIndex !== null && resumeIndex >= contentsPreviewLimit;
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
