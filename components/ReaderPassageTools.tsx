@@ -239,6 +239,14 @@ export const ReaderPassageTools: React.FC<{
     useEffect(() => { setFindPage(0); resetQueryComposition(); }, [chapterId]);
     useEffect(() => { if (!open) resetQueryComposition(); }, [open]);
     useEffect(() => { if (findResultsRef.current) findResultsRef.current.scrollTop = 0; }, [query, activeFindPage]);
+    const editPassageSearch = () => {
+        const search = findInputRef.current;
+        if (!search) return;
+        search.focus({ preventScroll: true });
+        search.select();
+        search.scrollIntoView({ block: 'center' });
+    };
+
     if (!open) return null;
     const save = async () => {
         if (paragraphIndex === null || busy || (userId && note.length > PRIVATE_NOTE_LIMIT)) return;
@@ -387,23 +395,14 @@ export const ReaderPassageTools: React.FC<{
                             ? `Showing ${(firstMatch + 1).toLocaleString()}–${lastMatch.toLocaleString()} of ${matches.length.toLocaleString()} matching passages`
                             : `${matches.length.toLocaleString()} ${matches.length === 1 ? 'passage matches' : 'passages match'}`}
                 </p>
-                {!matches.length && <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
-                    findInputRef.current?.focus({ preventScroll: true });
-                    findInputRef.current?.select();
-                }}>Edit passage search</button>}
+                {!matches.length && <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={editPassageSearch}>Edit passage search</button>}
                 {maxFindPage > 0 && <nav aria-label="Passage search pages" className="my-2 flex flex-wrap gap-2">
                     <p id="reader-find-page-position" className="basis-full">Page {(activeFindPage + 1).toLocaleString()} of {(maxFindPage + 1).toLocaleString()}</p>
                     {maxFindPage > 1 && <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(0); }}>First matches</button>}
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(activeFindPage - 1); }}>Previous matches</button>
                     <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(activeFindPage + 1); }}>Next matches</button>
                     {maxFindPage > 1 && <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(maxFindPage); }}>Last matches</button>}
-                    <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
-                        const search = findInputRef.current;
-                        if (!search) return;
-                        search.focus({ preventScroll: true });
-                        search.select();
-                        search.scrollIntoView({ block: 'nearest' });
-                    }}>Edit passage search</button>
+                    <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={editPassageSearch}>Edit passage search</button>
                 </nav>}
                 <div id="reader-find-results" ref={findResultsRef} role={matches.length ? "region" : undefined} aria-label={matches.length ? "Matching passages" : undefined} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => {
                     const excerpt = findExcerpt(match.text, match.offset, match.lastOffset);
