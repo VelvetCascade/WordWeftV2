@@ -1,3 +1,4 @@
+import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import React, { useState } from 'react';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, BookOpen, Plus } from 'lucide-react';
@@ -38,8 +39,7 @@ export const DiscoveryLandingPage: React.FC<{ path: string }> = ({ path }) => {
             <section className="wv-discovery-faq" aria-labelledby="ww-discovery-faq-title"><h2 id="ww-discovery-faq-title" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Before you begin</h2>{page.faqs.map(([question, answer]) => <details className="wv-faq" key={question} open={initialFaqs.includes(question)} onKeyDown={event => {
                 if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                 event.preventDefault();
-                event.currentTarget.open = false;
-                event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                closeDisclosureAndRevealSummary(event.currentTarget);
             }} onToggle={event => rememberFaq(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}</section>
             <nav className="wv-discovery-related" aria-label="Explore WordWeft"><h2>More to explore</h2><div>{links.map(link => <a className="wv-button" key={link.href} href={link.href}>{link.label} <ArrowRight size={16} /></a>)}<a className="wv-button wv-button-plain" href="/features">Explore all features <ArrowRight size={16} /></a></div></nav>
             <a className="wv-button mt-6" href="#ww-discovery-heading">Back to the top of this guide</a>

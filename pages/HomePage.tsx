@@ -1,3 +1,4 @@
+import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { ArrowRight, BookOpen, RefreshCw, Search, Sparkles } from 'lucide-react';
@@ -828,8 +829,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       {!!featuredArtwork.length && <details className="v2-artwork-credits" onKeyDown={event => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
         event.preventDefault();
-        event.currentTarget.open = false;
-        event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+        closeDisclosureAndRevealSummary(event.currentTarget);
       }}><summary>Artwork credits</summary><p id="home-artwork-new-tab">Artwork sources open in a new tab.</p><ul>{featuredArtwork.map(art => <li key={art.file}><a href={art.source} target="_blank" rel="noopener noreferrer" aria-describedby="home-artwork-new-tab">{art.title}</a><span>{art.artist}{art.date ? `, ${art.date}` : ''} · {art.genre}</span></li>)}</ul><p>The Metropolitan Museum of Art, Open Access. Public domain images (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer" aria-describedby="home-artwork-new-tab">CC0</a>).</p></details>}
     </section>}
     {shelfSortAvailable && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading" ref={shelfHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div>
