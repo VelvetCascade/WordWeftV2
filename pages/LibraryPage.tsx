@@ -384,9 +384,28 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const reviewingSelection = isOrganizing && showSelectedOnly && selectedBooks.size > 0;
     const selectionLimitReached = selectedBooks.size >= LIBRARY_SELECTION_LIMIT;
     const [bulkShelfId, setBulkShelfId] = useState('');
-    const [bulkAction, setBulkAction] = useState<{ kind: 'ADD' | 'REMOVE' | 'PUBLIC' | 'PRIVATE'; shelfId: string } | null>(null);
+    const [bulkAction, setBulkAction] = useState<{ kind: 'ADD' | 'REMOVE' | 'PUBLIC' | 'PRIVATE' | 'DELETE'; shelfId: string } | null>(null);
     const bulkBusy = bulkAction !== null;
     const shelfMutationInFlight = React.useRef(false);
+    const [shelfToDelete, setShelfToDelete] = useState<{ id: string; name: string; userId: string } | null>(null);
+    const [shelfDeleteError, setShelfDeleteError] = useState('');
+    const focusDeleteReceipt = React.useRef(false);
+    const deleteViewer = React.useRef<string | null>(user.id);
+    React.useEffect(() => {
+        deleteViewer.current = user.id;
+        return () => { deleteViewer.current = null; };
+    }, [user.id]);
+    React.useEffect(() => {
+        if (!focusDeleteReceipt.current || shelfToDelete || !actionStatus) return;
+        focusDeleteReceipt.current = false;
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement === document.body) {
+                actionStatusRef.current?.focus({ preventScroll: true });
+                actionStatusRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [actionStatus, shelfToDelete]);
     const [pendingPublicAdd, setPendingPublicAdd] = useState<PendingPublicAdd | null>(null);
     const [publicAddError, setPublicAddError] = useState('');
     const [pendingShelfRemoval, setPendingShelfRemoval] = useState<Pick<PendingPublicAdd, 'shelfId' | 'shelfName' | 'bookIds'> | null>(null);
@@ -400,6 +419,49 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         distinctShelfIds.add(shelf.id);
         return true;
     }).map(shelf => ({ ...shelf, name: libraryShelfName(shelf.name) })).sort((a,b) => a.name.localeCompare(b.name));
+    const removeCustomShelf = async (keyboard: boolean) => {
+        const request = shelfToDelete;
+        if (!request || request.userId !== user.id || shelfMutationInFlight.current || !customShelves.some(shelf => shelf.id === request.id)) return;
+        shelfMutationInFlight.current = true;
+        setBulkAction({ kind: 'DELETE', shelfId: request.id });
+        setShelfDeleteError('');
+        setActionError('');
+        setActionStatus('');
+        const reportUnconfirmed = 'WordWeft didn’t confirm the shelf was deleted. Try again to check the shelf.';
+        const hasConfirmedLibrary = (profile: User | null): profile is User => !!profile && profile.id === request.userId
+            && Array.isArray(profile.library) && profile.library.some(shelf => shelf.id === 'all');
+        try {
+            // Check the current account and shelf again before sending any deletion.
+            const fresh = await api.getMe();
+            if (deleteViewer.current !== request.userId) return;
+            if (!hasConfirmedLibrary(fresh)) { setShelfDeleteError(reportUnconfirmed); return; }
+            const currentShelf = fresh.library.find(shelf => shelf.id === request.id);
+            if (currentShelf && libraryShelfName(currentShelf.name) !== request.name) {
+                setShelfDeleteError('This shelf has a new name. Close this dialog and select it again before deleting.');
+                onUserUpdate(fresh);
+                return;
+            }
+            const stillExists = !!currentShelf;
+            const updated = stillExists ? await api.deleteShelf(encodeURIComponent(request.id)) : fresh;
+            if (deleteViewer.current !== request.userId) return;
+            if (!hasConfirmedLibrary(updated) || updated.library.some(shelf => shelf.id === request.id)) {
+                setShelfDeleteError(reportUnconfirmed);
+                return;
+            }
+            onUserUpdate(updated);
+            setActiveShelfId('all');
+            chooseView('all');
+            setBulkShelfId(id => id === request.id ? '' : id);
+            setShelfToDelete(null);
+            setActionStatus(<>{stillExists ? 'Shelf deleted: ' : 'This shelf is no longer in your library: '}<bdi dir="auto">{request.name}</bdi>. Your saved stories stay in your library.</>);
+            if (keyboard) focusDeleteReceipt.current = true;
+        } catch {
+            if (deleteViewer.current === request.userId) setShelfDeleteError(reportUnconfirmed);
+        } finally {
+            shelfMutationInFlight.current = false;
+            setBulkAction(null);
+        }
+    };
     const pendingPublicShelf = customShelves.find(shelf => shelf.id === pendingPublicShelfId);
     const pendingPublicBooks = new Map(pendingPublicShelf?.books.filter(book => book && typeof book.id === 'string' && book.id.trim()).map(book => [book.id, book] as const) ?? []);
     const pendingPublicBookCount = [...pendingPublicBooks.values()].filter(book => book.publicationStatus === 'published').length;
@@ -1036,6 +1098,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE', event.currentTarget);
                     else { setPublicShelfError(''); setPendingPublicShelfId(activeShelf.id); }
                 }}>{bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PRIVATE' ? 'Making private…' : bulkAction?.shelfId === activeShelf.id && bulkAction.kind === 'PUBLIC' ? 'Making public…' : activeShelf.visibility === 'PUBLIC' ? 'Make private' : 'Share on public profile'}</button>}</div>}
+                {customShelves.some(shelf => shelf.id === activeShelfId) && <button type="button"
+                    className="min-h-11 rounded-sm px-2 font-semibold text-danger underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-red-300"
+                    disabled={bulkBusy || checkingPrivacy}
+                    onClick={() => {
+                        setShelfDeleteError('');
+                        setShelfToDelete({ id: activeShelf.id, name: activeShelf.name, userId: user.id });
+                    }}>Delete this shelf</button>}
                 <div className="ww-library-organize"><button ref={organizeToggle} type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); setShowSelectedOnly(false); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size.toLocaleString()} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount.toLocaleString()} outside this view` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT.toLocaleString()}`}</span>{(hiddenSelectedCount > 0 || reviewingSelection) && <button type="button" aria-pressed={reviewingSelection} className="min-h-11" onClick={() => setShowSelectedOnly(value => !value)}>{reviewingSelection ? 'Return to filtered stories' : 'Review selected stories'}</button>}{selectedBooks.size > 0 && <button type="button" className="min-h-11" disabled={bulkBusy} onClick={event => {
                     setSelectedBooks(new Set());
                     setShowSelectedOnly(false);
@@ -1115,6 +1184,17 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><p id="library-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'mt-2 text-sm text-danger dark:text-red-300' : 'mt-2 text-sm text-text-body dark:text-dark-text-body'}>{shelfNameLength.toLocaleString()}/{shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ` · Remove ${(shelfNameLength - shelfNameLimit).toLocaleString()} ${shelfNameLength - shelfNameLimit === 1 ? 'character' : 'characters'} to create this shelf.` : ''}</p>{shelfNamePasteTooLong > 0 && <p id="library-shelf-name-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Shorten the shelf name by {shelfNamePasteTooLong.toLocaleString()} {shelfNamePasteTooLong === 1 ? 'character' : 'characters'}.</p>}{duplicateShelfName && <p id="library-shelf-duplicate-name" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">A shelf already has this name. A different name will make it easier to find.</p>}<fieldset disabled={isCreatingShelf} className="ww-shelf-visibility-options disabled:opacity-70"><legend>Who can see this shelf?</legend><label><input type="radio" name="new-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="new-shelf-visibility" aria-describedby={newShelfVisibility === "PUBLIC" ? "new-library-shelf-public-explanation" : undefined} checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your public profile</label></fieldset>{newShelfVisibility === "PUBLIC" && <p id="new-library-shelf-public-explanation" className="mt-2 text-sm text-text-body dark:text-dark-text-body">The shelf name will appear on your public profile. No stories are shared until you add them.</p>}{isCreatingShelf && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Creating this shelf as {newShelfVisibility === 'PUBLIC' ? 'Public' : 'Private'}. You can edit it again if saving fails.</p>}<div className="sticky bottom-0 z-10 mt-6 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface">{createShelfError && <p id="create-shelf-error" role="alert" className="mb-2 text-sm text-danger dark:text-red-300">{createShelfError}</p>}<div className="flex gap-3"><button type="button" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="flex-1 rounded-xl bg-gray-100 py-3 font-bold dark:bg-dark-surface-alt">Cancel</button><button type="button" disabled={!shelfNameLength || shelfNameTooLong} aria-describedby={[createShelfError && "create-shelf-error", shelfNameTooLong && "library-shelf-name-limit", newShelfVisibility === "PUBLIC" && "new-library-shelf-public-explanation"].filter(Boolean).join(" ") || undefined} aria-disabled={isCreatingShelf || undefined} aria-busy={isCreatingShelf || undefined} onClick={event => void createShelf(event.detail === 0)} className="flex-1 rounded-xl bg-accent py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isCreatingShelf ? 'Creating…' : newShelfVisibility === 'PUBLIC' ? 'Create public shelf' : 'Create shelf'}</button></div></div></div></div>}
 
             <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? 'Remove this book?' : 'Restart this book?'} message={libraryAction?.kind === 'remove' ? `${pendingStoryTitle ? `“${pendingStoryTitle}”` : 'This story'} will be removed from your library and all your shelves. You can save it again later.${customShelves.some(shelf => shelf.id === activeShelfId) ? ' To remove it only from this shelf, use Shelf tools → Organize stories.' : ''}` : (pendingStoryTitle ? <>Your reading progress for “<bdi dir="auto">{pendingStoryTitle}</bdi>” will return to the beginning.</> : 'Your saved reading progress will return to the beginning.')} confirmLabel={libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} error={libraryActionError} tone={libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={event => void runLibraryAction(event.detail === 0)} />
+            <ConfirmDialog
+                isOpen={!!shelfToDelete && shelfToDelete.userId === user.id}
+                title="Delete this custom shelf?"
+                message={shelfToDelete ? <>Delete “<bdi dir="auto">{shelfToDelete.name}</bdi>”? This can’t be undone. Your stories stay in your library and on any other shelves.</> : ''}
+                confirmLabel="Delete shelf"
+                processingLabel="Checking and deleting…"
+                isProcessing={bulkAction?.kind === 'DELETE'}
+                error={shelfDeleteError}
+                onCancel={() => { if (!shelfMutationInFlight.current) setShelfToDelete(null); }}
+                onConfirm={event => void removeCustomShelf(event.detail === 0)}
+            />
             <ConfirmDialog
                 isOpen={!!pendingPublicShelf}
                 title="Share this shelf publicly?"
