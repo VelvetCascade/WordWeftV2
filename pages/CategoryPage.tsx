@@ -584,7 +584,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         && composingGenreSearch.current !== mobile && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
       const group = event.currentTarget.closest(mobile ? '#browse-mobile-filters' : 'fieldset');
       const first = group?.querySelector<HTMLElement>('[data-browse-genre-match]');
-      if (first) { event.preventDefault(); first.focus(); }
+      if (first) {
+        event.preventDefault();
+        if (mobile) {
+          first.focus({ preventScroll: true });
+          first.scrollIntoView({ block: 'center', behavior: 'instant' });
+        } else first.focus();
+      }
       return;
     }
     if (event.key !== 'Escape' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -663,7 +669,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong><bdi dir="auto">{draftGenre[0]}</bdi></strong></p>
             <button type="button" className="min-h-11 rounded px-2 text-sm text-accent hover:underline" onClick={event => {
-              if (event.detail === 0 && document.activeElement === event.currentTarget) draftGenreSearchRef.current?.focus({ preventScroll: true });
+              if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                const search = draftGenreSearchRef.current;
+                search?.focus({ preventScroll: true });
+                requestAnimationFrame(() => {
+                  if (search && document.activeElement === search) search.scrollIntoView({ block: 'center', behavior: 'instant' });
+                });
+              }
               setDraftGenre([]);
             }}>Clear genre filter</button>
           </div>}
