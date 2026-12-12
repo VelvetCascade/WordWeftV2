@@ -159,6 +159,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         if (booksLoading) {
             if (retry.authorId === authorId && (document.activeElement === retry.trigger || document.activeElement === document.body)) {
                 storiesLoadingStatus.current?.focus({ preventScroll: true });
+                storiesLoadingStatus.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
             }
             return;
         }
