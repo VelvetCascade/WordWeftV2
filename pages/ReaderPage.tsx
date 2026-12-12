@@ -1889,12 +1889,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             ) : <button {...item} type="button" disabled>{label}</button>}</li>;
                         })}
                     </ul>
+                    <div className="reader-toc-actions">
                     <button className="ww-bible-guide-action" data-dialog-focus={contentsReturnedFromBible || undefined} onClick={() => {
                         contentsListPlace.current = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list')?.scrollTop ?? 0;
                         setIsTocVisible(false);
                         requestAnimationFrame(() => setIsStoryBibleOpen(true));
                     }}>Open Story Bible</button>
                     <button className="reader-toc-return" onClick={closeContents}>Return to chapter {(currentChapterIndex + 1).toLocaleString()}</button>
+                    </div>
                 </div>
             </div>
         );
