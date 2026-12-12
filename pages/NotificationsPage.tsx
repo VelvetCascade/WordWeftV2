@@ -197,6 +197,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const notificationsMain = useRef<HTMLDivElement>(null);
     const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string; refresh?: boolean } | null>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
+    const revealAllActivity = () => {
+        setActiveFilter('ALL');
+        const tab = allFilter.current;
+        if (!tab) return;
+        tab.focus({ preventScroll: true });
+        requestAnimationFrame(() => {
+            if (document.activeElement === tab) tab.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        });
+    };
     const unreadFilter = useRef<HTMLButtonElement>(null);
     const showSettings = currentView.settingsOpen;
     const setShowSettings = (settingsOpen: boolean) => setView(previous => ({
@@ -636,14 +645,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 notificationSearch.current?.focus();
                                 notificationSearch.current?.select();
                             }}>Edit notification search</button>}
-                            {normalizedSearch && activeFilter !== 'ALL' && <button type="button" className="ww-notification-clear-search min-h-11" onClick={() => {
-                                setActiveFilter('ALL');
-                                allFilter.current?.focus({ preventScroll: true });
-                            }}>Search all activity</button>}
-                            {!normalizedSearch && (allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={() => {
-                                setActiveFilter('ALL');
-                                allFilter.current?.focus({ preventScroll: true });
-                            }}>View all activity</button>}
+                            {normalizedSearch && activeFilter !== 'ALL' && <button type="button" className="ww-notification-clear-search min-h-11" onClick={revealAllActivity}>Search all activity</button>}
+                            {!normalizedSearch && (allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={revealAllActivity}>View all activity</button>}
                         </div>
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={readableNotificationDay(group.day, group.items[0]?.createdAt)}><h2 className="ww-notification-day">{readableNotificationDay(group.day, group.items[0]?.createdAt)}</h2>{group.items.map(n => {
