@@ -89,7 +89,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const form = recovery.value;
   const setForm = recovery.setValue;
   const [reviewing, setReviewing] = useState(false);
-  const reviewSection = useRef<HTMLDivElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const keyboardConfirmation = useRef<HTMLButtonElement | null>(null);
   const [chapterFile, setChapterFile] = useState<File | null>(null);
@@ -220,7 +220,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
     }
     if (!reviewing) {
       setReviewing(true);
-      requestAnimationFrame(() => { reviewSection.current?.scrollIntoView({ block: 'center', behavior: 'auto' }); reviewSection.current?.focus(); });
+      requestAnimationFrame(() => {
+        const heading = reviewHeading.current;
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
       return;
     }
     setSubmitting(true);
@@ -396,7 +400,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} dir="auto" className="text-start [unicode-bidi:plaintext]" required rows={5} aria-invalid={synopsisTooLong || blankField === 'storyDescription' || undefined} aria-describedby={['fw-synopsis-length', synopsisTooLong ? 'fw-synopsis-overflow' : '', blankField === 'storyDescription' ? 'fw-storyDescription-blank' : ''].filter(Boolean).join(' ')} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em id="fw-synopsis-length">{form.storyDescription.length.toLocaleString()} / {synopsisLimit.toLocaleString()} characters</em>{synopsisTooLong && <span id="fw-synopsis-overflow" className="fw-form-error fw-field-error" role="status">Your full synopsis is still here. Shorten it to 1,000 characters before reviewing.</span>}{blankText('storyDescription')}</label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
-                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" ref={chapterFileInput} required type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
+                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" className="scroll-mt-[112px]" ref={chapterFileInput} required type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
                         const file = event.currentTarget.files?.[0] ?? null;
                         const error = !file ? '' : file.size === 0 ? 'This chapter file is empty. Choose a file with your chapters.'
                           : file.size > 5 * 1024 * 1024 ? 'This chapter file is over 5 MB. Choose a smaller file.'
@@ -414,7 +418,13 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                         changeChapterConfirmation(null);
                         if (chapterFileInput.current) {
                           chapterFileInput.current.value = '';
-                          if (event.detail === 0) chapterFileInput.current.focus({ preventScroll: true });
+                          if (event.detail === 0) {
+                            requestAnimationFrame(() => {
+                              const field = chapterFileInput.current;
+                              field?.focus({ preventScroll: true });
+                              field?.scrollIntoView({ block: 'start', behavior: 'instant' });
+                            });
+                          }
                         }
                       }}>Remove selected chapter file</button>}
                       <div className="fw-confirmations"><label><input id="fw-confirm-chapter-file" required type="checkbox" checked={chapterFileConfirmed} disabled={!chapterFile} aria-describedby={!chapterFile ? 'fw-upload-help' : undefined} onChange={event => changeChapterConfirmation(event.target.checked ? chapterFile : null)} /><span>{chapterFile ? 'I confirm that this file contains at least three chapters.' : 'Choose a file, then confirm it contains at least three chapters.'}</span></label></div>
@@ -460,8 +470,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                   setProfileLinkInvalid(false);
                   setBlankField(null);
                 }} onDiscard={() => { recovery.discard(); setChapterFile(null); setConfirmedFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setStoryTitlePasteBlocked(false); setProfileLinkInvalid(false); setBlankField(null); }} guest={!currentUser} />
-                {reviewing && <div className="ww-form-review" ref={reviewSection} tabIndex={-1} aria-labelledby="fw-review-heading">
-                  <h3 id="fw-review-heading">Review your application</h3>
+                {reviewing && <div className="ww-form-review">
+                  <h3 id="fw-review-heading" ref={reviewHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Review your application</h3>
                   <dl><dt>Writer</dt><dd><bdi dir="auto">{form.fullName}</bdi>{form.penName && <> · <bdi dir="auto">{form.penName}</bdi></>}</dd><dt>Reply email</dt><dd>{form.email}</dd>
                     <dt>Country</dt><dd><bdi dir="auto">{form.country}</bdi></dd>
                     {form.instagramProfileUrl.trim() && <><dt>Public writing profile</dt><dd>{form.instagramProfileUrl}</dd></>}
