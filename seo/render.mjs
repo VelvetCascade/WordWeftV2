@@ -175,6 +175,10 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     } else {
       data = await fetchJson(`/catalog?page=${route.page}${route.filter ? `&${route.filter}=${segment(route.value)}` : ''}`);
       if (data && !Array.isArray(data.books)) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
+      const responsePage = typeof data?.page === 'string' && /^\d+$/.test(data.page.trim()) ? Number(data.page) : data?.page;
+      if (responsePage != null && responsePage !== route.page) {
+        return error(503, 'The requested page could not be loaded', 'WordWeft received results for a different page. Try again to load this page.');
+      }
       if (data && !data.books.length && route.page > 1) return error(404, 'No stories on this page', 'Go to the first page to browse this collection.', { backToFirstPage: true });
       if (!data || (!data.books.length && route.value)) return error(404, 'No stories at this address', 'Explore the library to find published stories.');
       const books = catalogStoryRows(data.books);
