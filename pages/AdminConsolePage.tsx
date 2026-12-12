@@ -374,13 +374,18 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           filterOptions={[{ value: 'ALL', label: 'All members' }, { value: 'ROLE_ADMIN', label: 'Admins' }, { value: 'ROLE_MODERATOR', label: 'Moderators' }, { value: 'ROLE_USER', label: 'Regular members' }]}
           page={page} onPage={setPage} pageData={users} loading={loading} searchChanging={searchChanging} error={error} onRetry={retrySection}>
           <table className="ac-table"><thead><tr><th>Member</th><th>Access</th><th>Joined</th><th>Verification</th><th>Published</th><th>Account</th><th>Action</th></tr></thead><tbody>
-            {users?.items.map(user => <tr key={user.id}><td><div className="ac-person"><span className="ac-initial">{user.username?.slice(0, 1).toUpperCase() || '?'}</span><div><strong>{user.username}</strong><small>{user.email}</small></div></div></td>
-              <td><Badge text={user.roles?.includes('ROLE_ADMIN') ? 'Admin' : user.roles?.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
-              <td>{date(user.joinedAt)}</td><td><Badge text={user.emailVerified ? 'Verified' : 'Unverified'} /></td>
-              <td>{number(user.publishedStories)}</td><td><Badge text={user.suspended ? 'Suspended' : 'Active'} /></td>
-              <td>{user.roles?.includes('ROLE_ADMIN') ? <span className="ac-muted">Protected admin</span>
-                : <button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'USER', id: user.id, label: user.username, action: user.suspended ? 'REINSTATE' : 'SUSPEND' })}>
-                  {user.suspended ? 'Reinstate' : 'Suspend'}</button>}</td></tr>)}
+            {users?.items.map(user => {
+              const roles = Array.isArray(user.roles) && user.roles.every(role => typeof role === 'string' && role.trim()) ? user.roles : null;
+              const isAdmin = roles?.includes('ROLE_ADMIN');
+              const suspended = typeof user.suspended === 'boolean' ? user.suspended : null;
+              return <tr key={user.id}><td><div className="ac-person"><span className="ac-initial">{user.username?.slice(0, 1).toUpperCase() || '?'}</span><div><strong>{user.username}</strong><small>{user.email}</small></div></div></td>
+                <td><Badge text={!roles ? 'Access unavailable' : isAdmin ? 'Admin' : roles.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
+                <td>{date(user.joinedAt)}</td><td><Badge text={user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Unverified' : 'Verification unavailable'} /></td>
+                <td>{number(user.publishedStories)}</td><td><Badge text={suspended === null ? 'Status unavailable' : suspended ? 'Suspended' : 'Active'} /></td>
+                <td>{isAdmin ? <span className="ac-muted">Protected admin</span> : !roles || suspended === null ? <span className="ac-muted">Action unavailable</span>
+                  : <button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'USER', id: user.id, label: user.username, action: suspended ? 'REINSTATE' : 'SUSPEND' })}>
+                    {suspended ? 'Reinstate' : 'Suspend'}</button>}</td></tr>;
+            })}
             {!users?.items.length && <tr><td colSpan={7} className="ac-empty">No members match your search.</td></tr>}
           </tbody></table>
         </Directory>}
