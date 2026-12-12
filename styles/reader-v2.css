@@ -799,6 +799,12 @@
   overflow-wrap: normal;
   word-break: normal;
 }
+/* A crowded mobile table needs room for complete words before overflow is measured. */
+@media (max-width: 767px) {
+  .reader-experience.reader-v2 .reader-copy table:has(> :is(thead, tbody, tfoot) > tr > :nth-child(4)) :is(th, td) {
+    min-inline-size: 5.5rem;
+  }
+}
 .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table]:focus-visible {
   outline: 2px solid var(--reader-accent);
   outline-offset: 3px;
