@@ -1,3 +1,4 @@
+import { closeDisclosureAndRevealSummary } from "../utils/disclosureFocus";
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
@@ -354,7 +355,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             event.preventDefault();
                             event.stopPropagation();
                             rememberHelpQuestion(question, false);
-                            event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                            closeDisclosureAndRevealSummary(event.currentTarget);
                         }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined}>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-accent underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
                             <div role="status"><h3 ref={noHelpResults} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No matching help topics</h3><p className="[overflow-wrap:anywhere]">No help topics matched <q><bdi>{query.trim()}</bdi></q>. Try another word, or get help from WordWeft.</p><p id="help-search-no-results-keys" className="wv-hint mt-2 text-sm">Press Enter in the search box to go to these suggestions.</p></div>
                             <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
