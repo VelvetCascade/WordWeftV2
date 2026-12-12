@@ -1,5 +1,5 @@
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
-import { publicBookTitle } from '../seo/metadata.mjs';
+import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { useReleaseClock } from '../hooks/useReleaseClock';
 import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, chapterPath } from '../seo/metadata.mjs';
@@ -920,7 +920,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const { triggerFeedback, startReadingTimer, checkReadingDuration } = useFeedback();
     const { trackEvent } = useAnalytics();
 
-    const storyDisplayTitle = publicBookTitle(book);
+    const storyDisplayTitle = getStoryDisplayTitle(book);
     const chapter = book?.chapters[currentChapterIndex];
     const isEmptyPreview = useMemo(() => {
         if (chapterContent?.access !== 'PREVIEW') return false;

@@ -4,7 +4,7 @@ import { StarIcon, EyeIcon } from './icons/Icons';
 import { AIBadge } from './AIBadge';
 import { AgeRatingBadge } from './AgeRatingBadge';
 import { ResilientImage } from './ResilientImage';
-import { publicBookTitle } from '../seo/metadata.mjs';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 
 interface BookCardProps {
   book: Book;
@@ -37,16 +37,8 @@ export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rati
   </>;
 }
 
-const decodeCardText = (raw: string) => raw.replace(/&(amp|quot|apos|lt|gt|nbsp|#(?:[0-9]+|x[0-9a-f]+));/gi, (entity, code: string) => {
-    const entities: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' };
-    const key = code.toLowerCase();
-    if (key[0] !== '#') return entities[key] ?? entity;
-    const point = key[1] === 'x' ? Number.parseInt(key.slice(2), 16) : Number(key.slice(1));
-    return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : entity;
-  });
-
 export function StoryCardAuthor({ author, prefix = false, linkClassName }: { author?: Book['author'] | null; prefix?: boolean; linkClassName?: string }) {
-  const name = typeof author?.name === "string" ? decodeCardText(author.name).trim() : "";
+  const name = typeof author?.name === "string" ? decodeDisplayEntities(author.name).trim() : "";
   const id = typeof author?.id === "string" ? author.id.trim() : "";
   if (!name) return <>Author unavailable</>;
   return <>{prefix && 'by '}{id
@@ -55,7 +47,7 @@ export function StoryCardAuthor({ author, prefix = false, linkClassName }: { aut
 }
 
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true }) => {
-  const title = decodeCardText(publicBookTitle(book)).trim() || 'Untitled story';
+  const title = getStoryDisplayTitle(book);
   const primaryGenre = Array.isArray(book.genres)
     ? book.genres.find((genre): genre is string => typeof genre === 'string' && Boolean(genre.trim()))?.trim()
     : undefined;

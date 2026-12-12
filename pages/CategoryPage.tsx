@@ -6,13 +6,14 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from '../utils/discoveryFilters';
 import type { Book } from '../types';
 import { BookCard, StoryCardAuthor } from '../components/BookCard';
+import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { CatalogPlaceholder } from '../components/ContentPlaceholder';
 import { Footer } from '../components/Footer';
 import { Squares2X2Icon, Bars3Icon, ChevronDownIcon, FunnelIcon, XMarkIcon, StarIcon, SearchIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { applyMetadata } from '../utils/pageMetadata';
-import { metadataFor, parseRoute, isPublicBook, publicBookTitle, plainText } from '../seo/metadata.mjs';
+import { metadataFor, parseRoute, isPublicBook, plainText } from '../seo/metadata.mjs';
 import { ResilientImage } from '../components/ResilientImage';
 import { useDialog } from '../hooks/useDialog';
 import '../styles/discovery-v2.css';
@@ -94,13 +95,13 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     if (!window.getSelection()?.toString()) onClick();
   }}>
     <a className="ww-list-cover-link rounded-xl" href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">
-      <ResilientImage src={book.coverUrl} alt="" fallbackLabel={publicBookTitle(book)} variant="cover" className="size-full object-cover rounded-xl" />
+      <ResilientImage src={book.coverUrl} alt="" fallbackLabel={getStoryDisplayTitle(book)} variant="cover" className="size-full object-cover rounded-xl" />
     </a>
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
         {listCardGenreNames(book.genres).map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} dir="auto" className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{g}</a>)}
       </div>
-      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{publicBookTitle(book)}</bdi></a></h3>
+      <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{getStoryDisplayTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
         {reviewCount === 0 ? <span>{rating !== null ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
