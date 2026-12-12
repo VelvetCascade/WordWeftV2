@@ -39,7 +39,13 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     const pending = failedPageFocus.current;
     failedPageFocus.current = null;
     if (pending.generation !== generation.current || (document.activeElement !== document.body && document.activeElement !== pending.trigger)) return;
-    feed.current?.querySelector<HTMLButtonElement>(':scope > .community-error > button')?.focus({ preventScroll: true });
+    const retry = feed.current?.querySelector<HTMLButtonElement>(':scope > .community-error > button');
+    if (!retry) return;
+    retry.focus({ preventScroll: true });
+    const bounds = retry.getBoundingClientRect();
+    if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
+      retry.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
   }, [error, loadingMore]);
   useLayoutEffect(() => {
     if (loading || initialRetryGeneration.current === null) return;
