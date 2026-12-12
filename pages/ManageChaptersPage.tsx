@@ -465,7 +465,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 <div className="relative">
                                     <input type="checkbox" id="editIsAIGenerated" className="sr-only" aria-labelledby="story-details-disclosure-label" aria-describedby="story-details-disclosure-help" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
                                     <div className={`block w-10 h-6 rounded-full transition-colors ${isAIGenerated ? 'bg-accent' : 'bg-gray-200 dark:bg-dark-surface-alt'}`}></div>
-                                    <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${isAIGenerated ? 'translate-x-4' : ''}`}></div>
+                                    <div className={`dot absolute left-1 top-1 w-4 h-4 rounded-full transition-transform ${isAIGenerated ? 'translate-x-4' : ''}`}></div>
                                 </div>
                                 <div className="ml-3 text-text-body dark:text-dark-text-body">
                                     <p id="story-details-disclosure-label" className="font-sans font-bold text-sm flex items-center gap-1.5"><span aria-hidden="true">✨</span> AI Generated Content</p>

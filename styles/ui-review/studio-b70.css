@@ -3,3 +3,11 @@
   outline: 3px solid var(--studio-blue);
   outline-offset: 4px;
 }
+
+/* Keep the switch position visible on the dark and light tracks. */
+.ww-writer-v2 .ww-story-details-dialog #editIsAIGenerated + div + .dot {
+  background-color: #717984;
+}
+.ww-writer-v2 .ww-story-details-dialog #editIsAIGenerated:checked + div + .dot {
+  background-color: #fff;
+}
