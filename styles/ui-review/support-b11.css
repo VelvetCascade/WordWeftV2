@@ -1,8 +1,8 @@
-/* Show how to read or write first on compact About pages; keep the artwork. */
-@media (max-width: 600px) {
-  .ww-app .wv-about-grid > .wv-about-art {
-    grid-row: 2;
+/* Keep the complete credited print visible on small About pages. */
+@media (max-width: 800px) {
+  .ww-app .wv-about-grid > figure .wv-about-art {
     height: auto;
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 599 / 384;
+    object-fit: contain;
   }
 }
